@@ -103,11 +103,42 @@ export const API = {
   // whitelist: POST (ADMIN/GESTOR direct add) / GET (whitelist contents) — DEC-29.
   whitelist: `${API_BASE}/api/users/whitelist`,
   whitelistRequests: `${API_BASE}/api/users/whitelist/requests`,
+  // Per-status counts of the review queue (ADMIN/GESTOR), without downloading the queue itself.
+  whitelistRequestsSummary: `${API_BASE}/api/users/whitelist/requests/summary`,
+  // One filtered page of the review queue (ADMIN/GESTOR): `status`, `page`, `size` (max 100).
+  whitelistRequestsPaged: `${API_BASE}/api/users/whitelist/requests/paged`,
   whitelistRequestById: (id: string) => `${API_BASE}/api/users/whitelist/requests/${id}`,
   // Git provider linking (SPEC-git-provider-linking §9.5). The provider in the
-  // URL is the enum name: GITHUB.
+  // URL is an encoded enum name: GITHUB, BITBUCKET or GITLAB.
   gitLinks: `${API_BASE}/api/users/me/git-links`,
-  gitLinkStart: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}/start`,
-  gitLinkCallback: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}/callback`,
-  gitLinkByProvider: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}`,
+  gitLinkStart: (provider: string) =>
+    `${API_BASE}/api/users/me/git-links/${encodeURIComponent(provider)}/start`,
+  gitLinkCallback: (provider: string) =>
+    `${API_BASE}/api/users/me/git-links/${encodeURIComponent(provider)}/callback`,
+  gitLinkByProvider: (provider: string) =>
+    `${API_BASE}/api/users/me/git-links/${encodeURIComponent(provider)}`,
+  // Market auctions of one course (tpi-market). Staff reads drafts and scheduled ones on
+  // `/drafts`, open ones on the collection, and any one with its version on `/{id}`.
+  marketAuctions: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions`,
+  marketAuctionDrafts: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/drafts`,
+  // TODO(backend): GET /auctions/history (ended and cancelled auctions) is not in tpi-market yet.
+  marketAuctionHistory: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/history`,
+  marketAuction: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}`,
+  marketAuctionDetail: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/detail`,
+  marketAuctionSchedule: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/schedule`,
+  marketAuctionCancel: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/cancel`,
+  // TODO(backend): POST /auctions/{id}/open (open a draft now) is not in tpi-market yet.
+  marketAuctionOpen: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/open`,
+  marketAuctionBids: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/bids`,
+  marketAuctionOwnBid: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/bids/mine`,
 } as const;

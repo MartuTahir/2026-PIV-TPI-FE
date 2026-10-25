@@ -1,3 +1,4 @@
+import { formatInstantDay } from '../../../core/format';
 import type { I18nParams } from '../../../core/i18n';
 import { PaginatedResponse, PaginationMeta } from '../../../core/models';
 import { CohortGroup } from './cohort-groups.models';
@@ -144,6 +145,45 @@ export function isParticipantInactive(status: string | null | undefined): boolea
   );
 }
 
+/**
+ * Checks if a participant status denotes an active enrollment or assignment.
+ */
+export function isParticipantActive(status: string | null | undefined): boolean {
+  const norm = (status ?? '').trim().toUpperCase();
+  return norm === 'ACTIVE' || norm === 'VALIDATED' || norm === 'CONFIRMED' || norm === 'ENROLLED';
+}
+
+/**
+ * Checks if a participant status is still waiting for a decision (validation of the enrollment).
+ */
+export function isParticipantPending(status: string | null | undefined): boolean {
+  const norm = (status ?? '').trim().toUpperCase();
+  return norm === 'PENDING' || norm === 'PENDING_REVIEW';
+}
+
+/**
+ * Whether a participant passes the status filter of the participants list. Without a filter only
+ * the active and pending participants are listed: the inactive ones show up only when asked for.
+ *
+ * @param status status of the participant
+ * @param filter '' (active and pending), 'ACTIVE', 'PENDING' or 'INACTIVE'
+ */
+export function matchesParticipantStatusFilter(
+  status: string | null | undefined,
+  filter: string,
+): boolean {
+  switch (filter) {
+    case 'ACTIVE':
+      return isParticipantActive(status);
+    case 'PENDING':
+      return isParticipantPending(status);
+    case 'INACTIVE':
+      return isParticipantInactive(status);
+    default:
+      return isParticipantActive(status) || isParticipantPending(status);
+  }
+}
+
 function resolveDateCandidate(candidate: unknown): string | null {
   if (!candidate) {
     return null;
@@ -276,6 +316,7 @@ export function formatRelativeTime(
   isoDate: string | null | undefined,
   translate: TranslateFn,
   nowMs: number = Date.now(),
+  locale = 'es-AR',
 ): string {
   if (!isoDate || typeof isoDate !== 'string' || !isoDate.trim()) {
     return '—';
@@ -325,11 +366,7 @@ export function formatRelativeTime(
     return ago(diffWeeks, 'week', 'weeksUnit');
   }
 
-  const date = new Date(time);
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const year = date.getFullYear();
-  return `${day}/${month}/${year}`;
+  return formatInstantDay(time, locale) ?? '—';
 }
 
 /**
@@ -383,4 +420,36 @@ export function getParticipantRoleBadge(role: CohortParticipantRole): {
     default:
       return { tone: 'neutral', label: role };
   }
+}
+
+/**
+ * Extracts normalized groups for a participant.
+ * Only students belong to groups.
+ */
+export function getParticipantGroups(participant: CohortParticipant): CohortGroup[] {
+  if (participant.role !== 'STUDENT') {
+    return [];
+  }
+  if (participant.groups && participant.groups.length > 0) {
+    return participant.groups;
+  }
+  // Fallback if participant only had groupId or groupName from legacy mock
+  if (participant.groupName) {
+    return [
+      {
+        id: participant.groupId ?? participant.groupName,
+        name: participant.groupName,
+        courseCohortId: '',
+      },
+    ];
+  }
+  return [];
+}
+
+/**
+ * Checks whether a participant belongs to a given group by ID or name.
+ */
+export function isParticipantInGroup(participant: CohortParticipant, groupId: string): boolean {
+  const groups = getParticipantGroups(participant);
+  return groups.some(g => g.id === groupId || g.name === groupId);
 }

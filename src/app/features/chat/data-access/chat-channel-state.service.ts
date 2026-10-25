@@ -14,6 +14,7 @@ import {
 } from './chat.models';
 import { referenceTo } from './chat-reply.logic';
 import { ChatMessageModeratedEvent } from './chat-reports.models';
+import { ChatSoundService } from './chat-sound.service';
 import { ChatStompService } from './chat-stomp.service';
 
 /** How long the screen waits for the agent before it says it took too long. */
@@ -45,6 +46,7 @@ function replyFields(
 export class ChatChannelStateService {
   private readonly stomp = inject(ChatStompService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly sound = inject(ChatSoundService, { optional: true });
 
   /** Active channel/room identifier currently loaded in the session. */
   readonly currentChannelId = signal<string | null>(null);
@@ -72,6 +74,11 @@ export class ChatChannelStateService {
 
   /** Connection status mirrored from the STOMP protocol service. */
   readonly connectionStatus = this.stomp.status;
+
+  /** Set of message ids the viewer reported in the current channel session. */
+  readonly reportedMessageIds = signal<ReadonlySet<string>>(new Set());
+  /** Reports the moderation let stand. The message keeps a reviewed mark and cannot be reported again. */
+  readonly clearedReportIds = signal<ReadonlySet<string>>(new Set());
 
   /** Computed flag indicating whether any messages in this channel are currently blocked. */
   readonly hasBlockedMessages = computed(() =>
@@ -123,6 +130,8 @@ export class ChatChannelStateService {
     this.messages.set([]);
     this.latestBlockedFeedback.set(null);
     this.replyToId.set(null);
+    this.reportedMessageIds.set(new Set());
+    this.clearedReportIds.set(new Set());
     this.clearWaiting();
     this.agentNotice.set(null);
 
@@ -167,6 +176,21 @@ export class ChatChannelStateService {
     }
     this.teardownSubscriptions();
     this.currentChannelId.set(null);
+    this.messages.set([]);
+    this.latestBlockedFeedback.set(null);
+    this.replyToId.set(null);
+    this.reportedMessageIds.set(new Set());
+    this.clearedReportIds.set(new Set());
+    this.clearWaiting();
+    this.agentNotice.set(null);
+  }
+
+  /**
+   * Empties the local thread of the channel on screen, without touching the live subscriptions.
+   * The server already hides the history for this person; dropping the local lines first keeps
+   * {@link seedDelivered} from merging them back when the history is fetched again.
+   */
+  clearLocalMessages(): void {
     this.messages.set([]);
     this.latestBlockedFeedback.set(null);
     this.replyToId.set(null);
@@ -494,6 +518,31 @@ export class ChatChannelStateService {
     this.latestBlockedFeedback.set(null);
   }
 
+  /** Records a message the viewer reported, so the view can show the review state. */
+  markReported(messageId: string): void {
+    this.reportedMessageIds.update(set => new Set([...set, messageId]));
+  }
+
+  /** The report was turned down: the message stands, with a reviewed mark, and cannot be reported again. */
+  markReportCleared(messageId: string): void {
+    this.markReported(messageId);
+    this.clearedReportIds.update(set => new Set([...set, messageId]));
+  }
+
+  /** The report was accepted: the message is blocked for breaking the conduct rules. */
+  markReportDenied(messageId: string): void {
+    this.markReported(messageId);
+    this.messages.update(list =>
+      list.map(message => {
+        const id = message.id || message.clientMessageId;
+        if (id !== messageId) {
+          return message;
+        }
+        return { ...message, status: 'BLOCKED', moderationStatus: 'BLOCKED' };
+      }),
+    );
+  }
+
   /**
    * Marks a pending message as successfully delivered.
    * Typically called when public broadcast or confirmation receipt arrives.
@@ -616,6 +665,9 @@ export class ChatChannelStateService {
             : message,
         ),
       );
+      if (this.reportedMessageIds().has(broadcast.messageId)) {
+        this.markReportCleared(broadcast.messageId);
+      }
       return;
     }
 
@@ -646,6 +698,7 @@ export class ChatChannelStateService {
     };
 
     this.messages.update(list => [...list, incomingMessage]);
+    this.sound?.onIncomingMessage(channelId, broadcast.authorId, broadcast.messageId);
   }
 
   private toDelivered(item: ChannelMessage, channelId: string, viewerId: string): LocalChatMessage {

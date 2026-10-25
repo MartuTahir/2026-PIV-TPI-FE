@@ -92,9 +92,33 @@ function isSameAttempt(open: OpenAttemptCommand, again: OpenAttemptCommand): boo
 }
 
 /** Which of our messages describes a Motor refusal that is not a gate reason. */
-function failureKey(error: ApiError): 'exhausted' | 'cooldown' | 'unavailable' | 'generic' {
+function failureKey(
+  error: ApiError,
+):
+  | 'exhausted'
+  | 'cooldown'
+  | 'unavailable'
+  | 'generic'
+  | 'session'
+  | 'forbidden'
+  | 'limited'
+  | 'validation'
+  | 'missing'
+  | 'contentPending' {
   if (error.slug === 'attempts-exhausted') return 'exhausted';
   if (error.slug === 'attempt-cooldown-active') return 'cooldown';
+  if (
+    error.slug === 'refactoring-baseline-not-ready' ||
+    error.slug === 'bug-fix-baseline-not-ready'
+  ) {
+    return 'contentPending';
+  }
+  if (error.problem.status === 401) return 'session';
+  if (error.problem.status === 403) return 'forbidden';
+  if (error.problem.status === 429) return 'limited';
+  if (error.problem.status === 400 || error.problem.status === 422) return 'validation';
+  if (error.problem.status === 404) return 'missing';
+  if (error.problem.status >= 500) return 'unavailable';
   if (error.slug === 'service-unavailable' || error.problem.status === 503) return 'unavailable';
   return 'generic';
 }
@@ -478,7 +502,7 @@ export class ChallengeAttemptService {
       this.toast.error(this.describeApiError(error));
       return;
     }
-    this.toast.info(this.i18n.t('attemptGate.openFailed'));
+    this.toast.error(this.i18n.t('attemptGate.openFailed'));
   }
 
   /** The same messages as {@link showOpenFailure}, as text for the preparing screen. */

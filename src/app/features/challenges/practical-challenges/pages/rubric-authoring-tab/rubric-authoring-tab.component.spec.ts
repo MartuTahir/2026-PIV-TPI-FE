@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -96,10 +97,14 @@ describe('RubricAuthoringTabComponent', () => {
   let fixture: ComponentFixture<RubricAuthoringTabComponent>;
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  const render = (aiEnabled = false): void => {
+  const render = (...args: [aiEnabled?: boolean, evaluatorIntention?: string | null]): void => {
     fixture = TestBed.createComponent(RubricAuthoringTabComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
-    fixture.componentRef.setInput('aiEnabled', aiEnabled);
+    const enabled = args.length > 0 ? args[0] : false;
+    fixture.componentRef.setInput('aiEnabled', enabled);
+    if (args[1] !== undefined) {
+      fixture.componentRef.setInput('evaluatorIntention', args[1]);
+    }
     fixture.detectChanges();
   };
 
@@ -768,6 +773,137 @@ describe('RubricAuthoringTabComponent', () => {
       expect(fixture.componentInstance.isSaving()).toBe(false);
       llmTab.saving.set(true);
       expect(fixture.componentInstance.isSaving()).toBe(true);
+    });
+
+    describe('evaluator intention from creation flow', () => {
+      it('asks for the cost confirmation before anything changes', () => {
+        evaluatorResource = evaluatorOf('INTERNAL');
+        render(true, 'LLM');
+
+        expect(fixture.componentInstance.costOpen()).toBe(true);
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(fixture.componentInstance.selection()).toBe('INTERNAL');
+        expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+        expect(llm.readRubric).not.toHaveBeenCalled();
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      });
+
+      it('activates LLM only after the confirmation and once the rubric is saved', () => {
+        evaluatorResource = evaluatorOf('INTERNAL');
+        render(true, 'LLM');
+
+        fixture.componentInstance.confirmLlm();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.costOpen()).toBe(false);
+        expect(fixture.componentInstance.preparingLlm()).toBe(true);
+        expect(fixture.componentInstance.showLlm()).toBe(true);
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+
+        const llmTab = fixture.debugElement.query(By.directive(LlmGradingRubricTabComponent))
+          .componentInstance as LlmGradingRubricTabComponent;
+        llmTab.saved.emit(storedLlmRubric);
+
+        expect(llm.selectEvaluator).toHaveBeenCalledWith('challenge-1', 'LLM');
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(toast.success).toHaveBeenCalledWith(
+          'Evaluador LLM activado para los intentos nuevos.',
+        );
+      });
+
+      it('keeps the internal evaluator when the teacher cancels, and does not ask again', () => {
+        evaluatorResource = evaluatorOf('INTERNAL');
+        render(true, 'LLM');
+
+        fixture.componentInstance.cancelLlm();
+        fixture.detectChanges();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.costOpen()).toBe(false);
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(fixture.componentInstance.selection()).toBe('INTERNAL');
+        expect(host().querySelector('app-rubric-editor')).not.toBeNull();
+        expect(llm.readRubric).not.toHaveBeenCalled();
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      });
+
+      it('waits for the evaluator in force before asking', () => {
+        const loaded = signal<unknown>(undefined);
+        evaluatorResource = {
+          ...resource(),
+          hasValue: vi.fn(() => loaded() !== undefined),
+          value: vi.fn(() => loaded()),
+        };
+        render(true, 'LLM');
+        expect(fixture.componentInstance.costOpen()).toBe(false);
+
+        loaded.set({ challengeId: 'challenge-1', evaluator: 'INTERNAL' });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.costOpen()).toBe(true);
+      });
+
+      it('does not ask when the evaluator in force cannot be read', () => {
+        evaluatorResource = { ...resource(), error: vi.fn(() => new Error('down')) };
+        render(true, 'LLM');
+
+        expect(fixture.componentInstance.costOpen()).toBe(false);
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+      });
+
+      it('ignores the LLM intention when the course does not have AI enabled', () => {
+        evaluatorResource = evaluatorOf('INTERNAL');
+        render(false, 'LLM');
+
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(fixture.componentInstance.showLlm()).toBe(false);
+        expect(host().querySelector('.evaluator generic-segmented')).toBeNull();
+        expect(host().querySelector('app-rubric-editor')).not.toBeNull();
+        expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      });
+
+      it('ignores the LLM intention while AI permission is undefined and stays off if denied', () => {
+        evaluatorResource = evaluatorOf('INTERNAL');
+        render(undefined, 'LLM');
+
+        expect(fixture.componentInstance.aiPending()).toBe(true);
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(host().querySelector('app-rubric-editor')).toBeNull();
+        expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+
+        fixture.componentRef.setInput('aiEnabled', false);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(fixture.componentInstance.showLlm()).toBe(false);
+        expect(host().querySelector('app-rubric-editor')).not.toBeNull();
+        expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      });
+
+      it('does not change default behavior when no intention is given', () => {
+        evaluatorResource = evaluatorOf('INTERNAL');
+        render(true, undefined);
+
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(fixture.componentInstance.selection()).toBe('INTERNAL');
+        expect(fixture.componentInstance.showLlm()).toBe(false);
+        expect(host().querySelector('app-rubric-editor')).not.toBeNull();
+        expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      });
+
+      it('does not enter preparation if the challenge already has LLM evaluator', () => {
+        evaluatorResource = evaluatorOf('LLM');
+        render(true, 'LLM');
+
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(fixture.componentInstance.costOpen()).toBe(false);
+        expect(fixture.componentInstance.evaluator()).toBe('LLM');
+        expect(fixture.componentInstance.selection()).toBe('LLM');
+        expect(fixture.componentInstance.showLlm()).toBe(true);
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      });
     });
   });
 });

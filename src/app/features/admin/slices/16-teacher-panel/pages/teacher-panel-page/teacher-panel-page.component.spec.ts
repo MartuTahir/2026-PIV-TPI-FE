@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -35,6 +36,11 @@ import {
 import { AdminUser } from '../../../../data-access/admin-users.model';
 import { SourceFreshness, StudentActivitySummary } from '../../../../data-access/reports.models';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
+import { Alert } from '../../../14-alerts/data-access/alerts.models';
+import { CsatKpi } from '../../../15-kpi-dashboard/data-access/csat-kpi.models';
+import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
 import { StudentRowView } from '../../data-access/teacher-panel.view';
@@ -124,6 +130,29 @@ const panel = (overrides: Partial<TeacherPanel> = {}): TeacherPanel => ({
   ...overrides,
 });
 
+const dashboardAlert = (courseId: string | null): Alert => ({
+  id: `alert-${courseId ?? 'platform'}`,
+  thresholdId: 'threshold-1',
+  indicator: 'FAILURE_RATE',
+  courseId,
+  currentValue: 20,
+  status: 'ACTIVE',
+  triggeredAt: '2026-10-24T10:00:00Z',
+  resolvedAt: null,
+  details: null,
+});
+
+const dashboardKpi = (courseId: string | null): CsatKpi => ({
+  courseId,
+  distribution: {},
+  responses: 0,
+  abstentions: null,
+  satisfiedPct: null,
+  detractorPct: null,
+  insufficientSample: false,
+  availableAfterCourseClose: false,
+});
+
 describe('TeacherPanelPageComponent', () => {
   let fixture: ComponentFixture<TeacherPanelPageComponent>;
   let http: HttpTestingController;
@@ -134,6 +163,8 @@ describe('TeacherPanelPageComponent', () => {
   let freshnessReads: TestRequest[];
   /** What those reads are answered with: the stats of the sources, or an error status. */
   let freshness: SourceIngestionStats[] | number;
+  const dashboardAlerts = signal<Alert[]>([]);
+  const dashboardKpis = signal<CsatKpi[]>([]);
 
   beforeEach(async () => {
     // Only the timer of the refresh is faked: requests and rendering keep their real clock.
@@ -142,6 +173,8 @@ describe('TeacherPanelPageComponent', () => {
     lookups = [];
     freshnessReads = [];
     freshness = [];
+    dashboardAlerts.set([]);
+    dashboardKpis.set([]);
     await TestBed.configureTestingModule({
       imports: [TeacherPanelPageComponent],
       providers: [
@@ -160,6 +193,8 @@ describe('TeacherPanelPageComponent', () => {
           ),
         ),
         { provide: Router, useValue: { navigate } },
+        { provide: BackofficeStatusService, useValue: { alerts: dashboardAlerts } },
+        { provide: KpiDashboardService, useValue: { courseKpis: dashboardKpis } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -412,13 +447,17 @@ describe('TeacherPanelPageComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
+      // It goes forward with the right arrow and the last step closes with the cross.
       const steps: string[] = [];
       for (let index = 0; index < 3; index++) {
         steps.push(document.querySelector('[role="dialog"] .step')?.textContent?.trim() ?? '');
         const navigation = document.querySelectorAll<HTMLButtonElement>(
           '[role="dialog"] .nav button',
         );
-        navigation[navigation.length - 1]?.click();
+        const closeCross = document.querySelector<HTMLButtonElement>(
+          '[role="dialog"] button[aria-label="Cerrar la ayuda"]',
+        );
+        (index < 2 ? navigation[navigation.length - 1] : closeCross)?.click();
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -682,6 +721,23 @@ describe('TeacherPanelPageComponent', () => {
 
     expect(listedNames()).toEqual(['Yago Amarillo']);
     expect(filterMenus()[0]).toContain('Riesgo medio');
+  });
+
+  it('should open filtered by the risk level the link asks for', async () => {
+    fixture.componentRef.setInput('risk', 'YELLOW');
+    openCourse();
+    await answer(panel());
+
+    expect(listedNames()).toEqual(['Yago Amarillo']);
+    expect(filterMenus()[0]).toContain('Riesgo medio');
+  });
+
+  it('should open with every student when the link asks for an unknown level', async () => {
+    fixture.componentRef.setInput('risk', 'PURPLE');
+    openCourse();
+    await answer(panel());
+
+    expect(listedNames().length).toBe(3);
   });
 
   it('should say no student matches when the filters leave nobody', async () => {
@@ -1490,6 +1546,40 @@ describe('TeacherPanelPageComponent', () => {
     // A role T02 serves `/course-cohorts/me` to.
     beforeEach(() => {
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+    });
+
+    it('knownCourseIds_catalogUnavailable_offersTheCoursesOfTheOverviewAlertsAndKpis', () => {
+      // GIVEN
+      dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT'), dashboardAlert('ALL')]);
+      dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI'), dashboardKpi(null)]);
+      fixture.detectChanges();
+
+      // WHEN
+      http
+        .expectOne(req => req.url.startsWith(MY_COURSES_URL))
+        .flush({ message: 'down' }, { status: 503, statusText: 'x' });
+      fixture.detectChanges();
+
+      // THEN
+      const picker = fixture.debugElement.query(By.directive(CoursePickerComponent))
+        .componentInstance as CoursePickerComponent;
+      expect(picker.extraIds()).toEqual(['COURSE-FROM-ALERT', 'COURSE-FROM-KPI']);
+    });
+
+    it('knownCourseIds_catalogAnswered_keepsTheListOfTheCatalog', () => {
+      // GIVEN
+      dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT')]);
+      dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI')]);
+      fixture.detectChanges();
+
+      // WHEN
+      answerMyCourses([cohort()]);
+      fixture.detectChanges();
+
+      // THEN: a course of an alert that the catalog does not list would only be one more unnamed option
+      const picker = fixture.debugElement.query(By.directive(CoursePickerComponent))
+        .componentInstance as CoursePickerComponent;
+      expect(picker.extraIds()).toEqual([]);
     });
 
     it('should ask for the courses of the user once, whatever the route', async () => {

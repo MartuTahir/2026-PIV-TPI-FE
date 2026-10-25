@@ -53,6 +53,7 @@
     <div class="toolbar" role="search" [attr.aria-label]="'studentAttempts.filtersLabel' | t">
       <div class="search-box">
         <generic-search-field
+          [clearLabel]="'kit.search.clear' | t"
           [label]="'studentAttempts.filtersLabel' | t"
           [value]="searchQuery()"
           [placeholder]="'studentAttempts.searchPlaceholder' | t"
@@ -119,10 +120,13 @@
   }
 
   @if (errorMessage(); as error) {
-    <div class="error-container" role="alert">
-      <generic-callout tone="danger" [title]="'studentAttempts.errors.title' | t">
-        <p>{{ error }}</p>
-      </generic-callout>
+    <div class="error-container">
+      <app-error-state
+        [title]="'studentAttempts.errors.title' | t"
+        [description]="error"
+        [retryLabel]="'common.actions.retry' | t"
+        (retry)="retryLoad()"
+      />
     </div>
   } @else if (isLoadingAssignedCourses()) {
     <!-- Assigned courses are loading: table stays clean without flashing attempt skeletons -->

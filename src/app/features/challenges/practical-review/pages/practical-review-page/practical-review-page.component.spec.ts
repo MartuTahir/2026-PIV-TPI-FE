@@ -1,5 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -165,12 +166,18 @@ describe('PracticalReviewPageComponent', () => {
     attemptParam = new BehaviorSubject(convertToParamMap({ attemptId }));
     TestBed.configureTestingModule({
       providers: [
+        provideSystemSettingsTesting(),
         {
           provide: CODE_TOKENIZER,
           useValue: (): Promise<() => never[][]> => Promise.resolve(() => []),
         },
         provideFakeI18n(
-          spanishSubset('practicalReview.help', 'core.helpHint', 'practicalReview.gradingFeedback'),
+          spanishSubset(
+            'practicalReview.help',
+            'core.helpHint',
+            'practicalReview.gradingFeedback',
+            'practicalReview.refactoring',
+          ),
         ),
         provideRouter([]),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
@@ -332,6 +339,70 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).toContain('evidencePanel.summary.studentUnavailable');
     });
 
+    it.each(['SUBMITTED', 'EVALUATING', 'PENDING_MANUAL', 'COMPLETED'])(
+      'lets the teacher inspect a %s delivery without a visible grade',
+      async status => {
+        await openTeacher({ ...DELIVERED, status, score: null, verdict: null });
+        await answerDelivery();
+        await answerSummary();
+        await answerName();
+
+        fixture.componentInstance.selectTab('technical');
+        await tick();
+        http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+        http.expectOne(TEACHER_REVIEWS).flush({ published: [], draft: null });
+        http
+          .expectOne('/api/practical-challenge/assessment/attempts/a1/regrades')
+          .flush({ regrades: [] });
+        http
+          .expectOne('/api/practical-challenge/assessment/attempts/a1/grade-adjustments')
+          .flush({ adjustments: [] });
+        await tick();
+
+        const root = fixture.nativeElement as HTMLElement;
+        const panel = root.querySelector<HTMLElement>('#student-review-panel-technical')!;
+        expect(panel.hidden).toBe(false);
+        expect(panel.querySelector('app-submission-code-viewer')).not.toBeNull();
+        expect(panel.textContent).toContain('Main.java');
+        expect(panel.querySelector('generic-empty-state')).toBeNull();
+        expect(fixture.componentInstance.current()?.score).toBeNull();
+      },
+    );
+
+    it.each(['technical', 'review'])(
+      'falls back to the summary when the requested %s tab has no delivery',
+      async tab => {
+        await open({ cohortId: 'cohort-1', tab }, { reviewMode: 'teacher' });
+        http
+          .expectOne(REVIEW('a1'))
+          .flush(review({ status: 'STARTED', score: null, verdict: null, submitted_at: null }));
+        await answerTeacherReads();
+        await answerSummary();
+        await answerName();
+
+        expect(fixture.componentInstance.activeTab()).toBe('summary');
+        const root = fixture.nativeElement as HTMLElement;
+        const summary = root.querySelector<HTMLElement>('#student-review-panel-summary')!;
+        expect(summary.hidden).toBe(false);
+        expect(root.querySelector('#student-review-panel-technical')).toBeNull();
+        http.expectNone(req => req.url.includes('/practical-challenge/'));
+      },
+    );
+
+    it('preserves a valid selected tab when the attempt finishes loading', async () => {
+      await open({ tab: 'technical' }, { reviewMode: 'teacher' });
+      fixture.componentInstance.selectTab('telemetry');
+      http
+        .expectOne(REVIEW('a1'))
+        .flush(review({ status: 'STARTED', score: null, verdict: null, submitted_at: null }));
+      await answerTeacherReads();
+      await answerSummary();
+      await answerName();
+
+      expect(fixture.componentInstance.activeTab()).toBe('telemetry');
+      http.match(req => req.url.includes('/evidence/') || req.url.includes('/participants'));
+    });
+
     it('shows no name and no unavailable text while the name is still loading', async () => {
       await openTeacher();
       await answerDelivery();
@@ -402,6 +473,56 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(fixture.componentInstance.backUrl()).toBe('/challenges/c1/tracking');
       expect(fixture.componentInstance.backQuery()).toEqual({ cohortId: 'cohort-1' });
+    });
+
+    it('goes back to the student breakdown when it was opened from there', async () => {
+      await open(
+        { challengeId: 'c1', cohortId: 'cohort-1', studentId: 'student-1' },
+        { reviewMode: 'teacher' },
+      );
+      http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+      await answerTeacherReads();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+
+      const component = fixture.componentInstance;
+      expect(component.backUrl()).toBe('/courses/cohort-1/grades');
+      expect(component.backQuery()).toEqual({ studentId: 'student-1', challengeId: 'c1' });
+      expect(component.backLabelKey()).toBe('courses.grades.breakdown.backToStudent');
+    });
+
+    it('opens the delivery tab when the address asks for it', async () => {
+      await open(
+        { challengeId: 'c1', cohortId: 'cohort-1', tab: 'technical' },
+        { reviewMode: 'teacher' },
+      );
+      const component = fixture.componentInstance;
+      expect(component.activeTab()).toBe('technical');
+      expect(component.codeOpen()).toBe(true);
+      expect(component.telemetryOpen()).toBe(false);
+      http
+        .match(() => true)
+        .forEach(req => req.flush(null, { status: 404, statusText: 'Not found' }));
+      await tick();
+      http
+        .match(() => true)
+        .forEach(req => req.flush(null, { status: 404, statusText: 'Not found' }));
+    });
+
+    it('ignores a tab the teacher route does not have', async () => {
+      await open(
+        { challengeId: 'c1', cohortId: 'cohort-1', tab: 'unknown' },
+        { reviewMode: 'teacher' },
+      );
+      expect(fixture.componentInstance.activeTab()).toBe('summary');
+      http
+        .match(() => true)
+        .forEach(req => req.flush(null, { status: 404, statusText: 'Not found' }));
+      await tick();
+      http
+        .match(() => true)
+        .forEach(req => req.flush(null, { status: 404, statusText: 'Not found' }));
     });
 
     it('names the page with the challenge title, which the teacher history does not carry', async () => {
@@ -727,6 +848,23 @@ describe('PracticalReviewPageComponent', () => {
     });
   }
 
+  it.each(['PENDING_MANUAL', 'COMPLETED'])(
+    'does not expose an ungraded %s delivery on the student route',
+    async status => {
+      await open({ tab: 'technical' });
+      http
+        .expectOne(REVIEW('a1'))
+        .flush(review({ ...DELIVERED, status, score: null, verdict: null }));
+      await answerList();
+      await tick();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(fixture.componentInstance.canInspectSubmission()).toBe(false);
+      expect(root.querySelector('app-submission-code-viewer')).toBeNull();
+      http.expectNone(req => req.url.includes('/practical-challenge/'));
+    },
+  );
+
   it('does not call Practical while Motor hides the grade', async () => {
     await open();
     http.expectOne(REVIEW('a1')).flush(review({ score: null, verdict: null }));
@@ -875,6 +1013,182 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('practicalReview.findings.title');
     expect(text()).toContain('practicalReview.rubric.unavailable');
     expect(text()).toContain('practicalReview.technical.evaluatedAt');
+  });
+
+  it('shows the refactoring evidence read from Practical to the teacher', async () => {
+    challengeBody = { id: 'c1', language: 'JAVA', type: 'REFACTORING' };
+    await openTeacher();
+    await answerDelivery();
+    await answerSummary();
+    await answerName();
+    await tick();
+    http.expectOne(PRACTICAL('a1', 'corrections/corr-1')).flush({
+      attempt_id: 'a1',
+      status: 'COMPLETED',
+      refactoring: {
+        behavior: { preserved: true, tests_passed: 8, tests_total: 8 },
+        maintainability: {
+          baseline: {
+            complexity_score: 40,
+            style_score: 60,
+            cyclomatic_complexity: 12,
+            max_nesting_depth: 4,
+          },
+          submitted: {
+            complexity_score: 50,
+            style_score: 58,
+            cyclomatic_complexity: 9,
+            max_nesting_depth: 3,
+          },
+          delta: { complexity_improvement_pct: 25, style_regression_pct: 3.33 },
+          thresholds: { min_complexity_improvement_pct: 10, max_style_regression_pct: 5 },
+          improved: true,
+        },
+        policy_version: 1,
+        tests_sha: 'abcdef1234567890',
+      },
+    });
+    await tick();
+    expect(text()).toContain('Corrección de refactoring');
+    expect(text()).toContain('Preservado');
+    expect(text()).toContain('Cumple la política');
+    expect(text()).toContain('8 de 8');
+    expect(text()).toContain('abcdef1');
+  });
+
+  it('falls back to the latest Practical correction when Motor returns no correction id', async () => {
+    challengeBody = { id: 'c1', language: 'JAVA', type: 'REFACTORING' };
+    await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+    http.expectOne(REVIEW('a1')).flush(review(DELIVERED, { correction_id: null }));
+    await answerTeacherReads();
+    await tick();
+    await answerDelivery();
+    await answerSummary();
+    await answerName();
+    await tick();
+
+    http.expectNone(PRACTICAL('a1', 'corrections/corr-1'));
+    http.expectOne(PRACTICAL('a1', 'correction')).flush({
+      attempt_id: 'a1',
+      status: 'COMPLETED',
+      refactoring: {
+        behavior: { preserved: true, tests_passed: 8, tests_total: 8 },
+        maintainability: { improved: true },
+        policy_version: 1,
+        tests_sha: 'abcdef1234567890',
+      },
+    });
+    await tick();
+
+    expect(text()).toContain('Corrección de refactoring');
+    expect(text()).toContain('Preservado');
+  });
+
+  it('falls back to the latest Practical correction when the correction id is not readable', async () => {
+    challengeBody = { id: 'c1', language: 'JAVA', type: 'REFACTORING' };
+    await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+    http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+    await answerTeacherReads();
+    await tick();
+    await answerDelivery();
+    await answerSummary();
+    await answerName();
+    await tick();
+
+    http
+      .expectOne(PRACTICAL('a1', 'corrections/corr-1'))
+      .flush({ title: 'not found' }, { status: 404, statusText: 'Not Found' });
+    await tick();
+    http.expectOne(PRACTICAL('a1', 'correction')).flush({
+      attempt_id: 'a1',
+      status: 'COMPLETED',
+      refactoring: {
+        behavior: { preserved: false, tests_passed: 7, tests_total: 8 },
+        maintainability: { improved: false },
+        policy_version: 1,
+        tests_sha: 'abcdef1234567890',
+      },
+    });
+    await tick();
+
+    expect(text()).toContain('No preservado');
+    expect(text()).toContain('No cumple la política');
+  });
+
+  it('shows no evidence instead of a retry when the correction is not available', async () => {
+    challengeBody = { id: 'c1', language: 'JAVA', type: 'REFACTORING' };
+    await openTeacher();
+    await answerDelivery();
+    await answerSummary();
+    await answerName();
+    await tick();
+    http
+      .expectOne(PRACTICAL('a1', 'corrections/corr-1'))
+      .flush({ title: 'not found' }, { status: 404, statusText: 'Not Found' });
+    await tick();
+    http
+      .expectOne(PRACTICAL('a1', 'correction'))
+      .flush({ title: 'not found' }, { status: 404, statusText: 'Not Found' });
+    await tick();
+
+    expect(text()).toContain('Esta correcci\u00f3n no incluye la comparaci\u00f3n de refactoring.');
+    expect(text()).not.toContain('No pudimos cargar la correcci\u00f3n de refactoring');
+    await drain();
+  });
+
+  it('reloads the refactoring correction when the result is refreshed', async () => {
+    challengeBody = { id: 'c1', language: 'JAVA', type: 'REFACTORING' };
+    await openTeacher();
+    await answerDelivery();
+    await answerSummary();
+    await answerName();
+    await tick();
+    http.expectOne(PRACTICAL('a1', 'corrections/corr-1')).flush({
+      attempt_id: 'a1',
+      status: 'COMPLETED',
+      refactoring: {
+        behavior: { preserved: true, tests_passed: 8, tests_total: 8 },
+        maintainability: { improved: true },
+        policy_version: 1,
+        tests_sha: 'abcdef1234567890',
+      },
+    });
+    await tick();
+
+    fixture.componentInstance.reloadCorrection();
+    await tick();
+    http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+    await tick();
+    for (let round = 0; round < 2; round++) {
+      http
+        .match(PRACTICAL('a1', 'corrections/corr-1'))
+        .filter(request => !request.cancelled)
+        .forEach(request =>
+          request.flush({
+            attempt_id: 'a1',
+            status: 'COMPLETED',
+            refactoring: {
+              behavior: { preserved: false, tests_passed: 7, tests_total: 8 },
+              maintainability: { improved: false },
+              policy_version: 1,
+              tests_sha: 'abcdef1234567890',
+            },
+          }),
+        );
+      await tick();
+    }
+    await drain();
+
+    expect(text()).toContain('No preservado');
+  });
+
+  it('does not read the refactoring correction for another challenge type', async () => {
+    await openTeacher();
+    await answerDelivery();
+    await answerSummary();
+    await answerName();
+    await tick();
+    http.expectNone(PRACTICAL('a1', 'corrections/corr-1'));
   });
 
   describe('code review', () => {
@@ -1497,7 +1811,10 @@ describe('PracticalReviewPageComponent', () => {
   /** Answers every read still open, including the ones a reload starts again. */
   const drain = async (): Promise<void> => {
     for (let round = 0; round < 4; round++) {
-      http.match(() => true).forEach(req => req.flush({}));
+      http
+        .match(() => true)
+        .filter(req => !req.cancelled)
+        .forEach(req => req.flush({}));
       await tick();
     }
   };

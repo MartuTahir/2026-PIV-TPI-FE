@@ -74,11 +74,20 @@ describe('grading feedback rules', () => {
     ).toBe('Code quality');
   });
 
-  it('formats the grade with at most two decimals, or nothing', () => {
-    expect(gradeText({ content: content(), grade: 85.5 }, 'en-US')).toBe('85.5');
-    expect(gradeText({ content: content(), grade: '100.00' }, 'en-US')).toBe('100');
-    expect(gradeText({ content: content(), grade: null }, 'en-US')).toBeNull();
-    expect(gradeText(null)).toBeNull();
+  it('delegates numeric grades to the active formatter and preserves empty or textual grades', () => {
+    const values: number[] = [];
+    const format = (value: number): string => {
+      values.push(value);
+      return String(value);
+    };
+    expect(gradeText({ content: content(), grade: 85.5 }, format)).toBe('85.5');
+    expect(gradeText({ content: content(), grade: '100.00' }, format)).toBe('100');
+    expect(gradeText({ content: content(), grade: 0 }, format)).toBe('0');
+    expect(gradeText({ content: content(), grade: 'PASS' }, format)).toBe('PASS');
+    expect(gradeText({ content: content(), grade: null }, format)).toBeNull();
+    expect(gradeText({ content: content(), grade: '' }, format)).toBeNull();
+    expect(gradeText(null, format)).toBeNull();
+    expect(values).toEqual([85.5, 100, 0]);
   });
 
   it('names the position of a comment', () => {

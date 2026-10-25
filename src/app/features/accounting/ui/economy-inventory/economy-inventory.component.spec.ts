@@ -6,6 +6,7 @@ import { GenericPagination, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
+import { SLOTS_PER_ROW } from '../../data-access/equip-layout';
 import { EconomyInventoryComponent } from './economy-inventory.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
@@ -109,6 +110,19 @@ describe('EconomyInventoryComponent', () => {
     ).toBe('Ayuda: Ítems disponibles');
   });
 
+  it('has the mascot peek up in the item popup, happy with the pick and startled by an error', () => {
+    const mood = (): string | null =>
+      popup()?.querySelector('.peek > app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
+    expect(host.querySelector('app-mascot')).toBeNull();
+
+    click(poolTile('Libro de Signals'));
+    expect(mood()).toBe('happy');
+
+    fixture.componentRef.setInput('saveError', 'accounting.inventory.saveFailed');
+    fixture.detectChanges();
+    expect(mood()).toBe('oops');
+  });
+
   it('shows the backpack in 3D with no robot and no visible title, named after the course', () => {
     expect(host.querySelector('.suitcase app-mascot')).toBeNull();
     expect(host.querySelector('.suitcase h2')).toBeNull();
@@ -118,8 +132,12 @@ describe('EconomyInventoryComponent', () => {
     );
   });
 
-  it('counts the slots in use', () => {
-    expect(text()).toContain('3 de 9 ranuras ocupadas');
+  it('counts the slots in use, with as many per row as there are effects', () => {
+    expect(text()).toContain(`3 de 9 ranuras ocupadas · ${SLOTS_PER_ROW} por fila`);
+  });
+
+  it('says each row takes the items of its kind and the ones for any challenge', () => {
+    expect(rows()[0].textContent).toContain('Ítems de Prácticos o generales');
   });
 
   it('has three rows of three slots: Prácticos, Teóricos and Accesorios', () => {
@@ -275,6 +293,58 @@ describe('EconomyInventoryComponent', () => {
     expect(selection).toHaveBeenCalledTimes(1);
   });
 
+  it('greys out the shield a challenge would not use and says why', () => {
+    show({
+      ...course,
+      unlockedItems: [],
+      equippedItems: [
+        item('shields', {
+          name: 'Escudo',
+          effect: 'ABSORB_FAILURE',
+          quantity: 2,
+          remainingUses: 1,
+          instanceIds: ['new', 'old'],
+          instanceCreated: { new: '2026-10-20T10:00:00Z', old: '2026-10-19T10:00:00Z' },
+        }),
+      ],
+    });
+    const filled = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot.tpi-filled'));
+    const spare = filled.filter(slot => slot.classList.contains('spare'));
+
+    expect(filled.length).toBe(2);
+    expect(spare.length).toBe(1);
+    expect(spare[0].getAttribute('aria-label')).toContain('de repuesto');
+
+    click(spare[0].querySelector<HTMLButtonElement>('generic-item-tile button'));
+
+    expect(popupText()).toContain('De repuesto: en los desafíos se usa antes otro ítem');
+  });
+
+  it('keeps the spare grey once saved, when the item also has a free unit', () => {
+    const shield = { name: 'Escudo', effect: 'ABSORB_FAILURE', remainingUses: 1 };
+    show({
+      ...course,
+      unlockedItems: [
+        item('shields', {
+          ...shield,
+          instanceIds: ['free'],
+          instanceCreated: { free: '2026-10-21T10:00:00Z' },
+        }),
+      ],
+      equippedItems: [
+        item('shields', {
+          ...shield,
+          quantity: 2,
+          instanceIds: ['new', 'old'],
+          instanceCreated: { new: '2026-10-20T10:00:00Z', old: '2026-10-19T10:00:00Z' },
+        }),
+      ],
+    });
+    const spare = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot.tpi-filled.spare'));
+
+    expect(spare.length).toBe(1);
+  });
+
   it('removes an item from its slot with "Quitar", without a remove button on the slot', () => {
     expect(host.querySelector('.tpi-slot-x')).toBeNull();
 
@@ -382,12 +452,47 @@ describe('EconomyInventoryComponent', () => {
     expect(popup()).toBeNull();
   });
 
-  it('closes the popup once the picked item is equipped', () => {
+  it('follows the last unit into its slot once equipped, still picked, offering "Quitar"', () => {
     click(poolTile('Libro de Signals'));
     press('Equipar');
+    fixture.detectChanges();
+
+    expect(selection).toHaveBeenCalledTimes(1);
+    expect(popupText()).toContain('En la mochila');
+    expect(popupText()).toContain('Quitar');
+
+    press('Quitar');
+    fixture.detectChanges();
 
     expect(popup()).toBeNull();
-    expect(selection).toHaveBeenCalledTimes(1);
+    expect(selection).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes the popup when its tile leaves the page: another page, filter or order', () => {
+    const many = Array.from({ length: 25 }, (_, i) =>
+      item(`General ${String(i).padStart(2, '0')}`),
+    );
+    show({ ...course, unlockedItems: many, equippedItems: [] });
+    click(poolTile('General 00'));
+    expect(popup()).not.toBeNull();
+
+    emit(GenericPagination, 'pageChange', 1);
+    expect(popup()).toBeNull();
+
+    click(poolTile('General 20'));
+    emit(GenericSearchField, 'valueChange', 'General 2');
+    expect(popup()).toBeNull();
+  });
+
+  it('moves focus into the popup and back to the tile when its close button is pressed', async () => {
+    click(poolTile('Libro de Signals'));
+    await fixture.whenStable();
+
+    expect(popup()?.contains(document.activeElement)).toBe(true);
+
+    click(popup()?.querySelector<HTMLButtonElement>('.popup-close button'));
+
+    expect(document.activeElement).toBe(poolTile('Libro de Signals'));
   });
 
   it('pages the available items with the kit pager and focuses the list', () => {

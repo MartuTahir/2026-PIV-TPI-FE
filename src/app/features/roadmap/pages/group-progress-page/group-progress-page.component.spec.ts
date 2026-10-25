@@ -43,28 +43,45 @@ function progressOf(group: CohortGroup, students: GroupProgress['students']): Gr
 
 /** What Roadmap answers for a group, on a given attempt (reloads bump it). */
 type Answer = GroupProgress | 'loading' | 'error';
-type AnswerFn = (groupId: string, attempt: number) => Answer;
+type AnswerFn = (groupId: string, attempt: number, page: number, pageSize: number) => Answer;
+type CohortAnswerFn = (groupId: string, attempt: number) => Answer;
 
 interface FakePort {
   port: GroupProgressDataPort;
   /** `[course, group]` of every query the page made, in order. */
   asked: [string, string][];
+  /** `[page, size]` of every query the page made, in order. */
+  askedPages: [number, number][];
   reload: ReturnType<typeof vi.fn>;
 }
 
 /** Reactive stand-in for the port: re-evaluates when the page changes the group or reloads. */
-function fakePort(answer: AnswerFn, cohortAnswer?: AnswerFn): FakePort {
+function fakePort(answer: AnswerFn, cohortAnswer?: CohortAnswerFn): FakePort {
   const asked: [string, string][] = [];
+  const askedPages: [number, number][] = [];
   const attempt = signal(0);
   const reload = vi.fn(() => attempt.update(count => count + 1));
   const port: FakePort['port'] = {
-    groupProgress: (courseCohortId, groupId) => {
+    groupProgress: (courseCohortId, groupId, page, pageSize) => {
       const state = computed<Answer | undefined>(() => {
         const course = courseCohortId();
         const group = groupId();
+        const currentPage = page();
+        const currentSize = pageSize();
         if (!course || !group) return undefined;
         asked.push([course, group]);
-        return answer(group, attempt());
+        askedPages.push([currentPage, currentSize]);
+        const current = answer(group, attempt(), currentPage, currentSize);
+        if (typeof current !== 'object') return current;
+        const from = currentPage * currentSize;
+        return {
+          ...current,
+          students: current.students.slice(from, from + currentSize),
+          page: currentPage,
+          size: currentSize,
+          totalElements: current.totalStudents,
+          totalPages: Math.ceil(current.totalStudents / currentSize),
+        };
       });
       const value = computed(() => {
         const current = state();
@@ -107,7 +124,7 @@ function fakePort(answer: AnswerFn, cohortAnswer?: AnswerFn): FakePort {
       } as unknown as ResourceRef<GroupProgressResult[] | undefined>;
     },
   };
-  return { port, asked, reload };
+  return { port, asked, askedPages, reload };
 }
 
 interface Setup {
@@ -115,7 +132,7 @@ interface Setup {
   /** Pages of the roster of Courses, in order. */
   roster?: CohortParticipantPageResponse[];
   answer?: AnswerFn;
-  cohort?: AnswerFn;
+  cohort?: CohortAnswerFn;
 }
 
 interface Created {
@@ -272,6 +289,23 @@ describe('GroupProgressPageComponent', () => {
     expect(rows[0].textContent).toContain('Ana Sosa');
     expect(rows[1].textContent).toContain('Zoe Vera');
     expect(text(fixture)).not.toContain('Estudiante u-zoe');
+  });
+
+  it('pages the roster instead of rendering every student at once', async () => {
+    const students = Array.from({ length: 12 }, (_, index) => ({
+      studentId: `u-${index}`,
+      xpTotal: 100 - index,
+      completedNodes: 0,
+      totalNodes: 5,
+    }));
+    const { fixture } = create({ answer: () => progressOf(G_2W1, students) });
+
+    await pick(fixture, G_2W1.id);
+
+    expect(bodyRows(fixture)).toHaveLength(10);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
+    ).not.toBeNull();
   });
 
   it('keeps the total of each student: it may differ inside the same group', async () => {
@@ -472,6 +506,26 @@ describe('GroupProgressPageComponent', () => {
     expect(text(fixture)).toContain('1 alumnos en 2W1');
   });
 
+  it('reloads the comparison from a failed row and restores its actual progress', async () => {
+    const { fixture, roadmap } = create({
+      cohort: (groupId, attempt) =>
+        groupId === G_2W2.id && attempt === 0
+          ? 'error'
+          : progressOf(groupId === G_2W1.id ? G_2W1 : G_2W2, []),
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const retry = root.querySelector<HTMLButtonElement>('button[aria-label*="Volver a consultar"]');
+    expect(retry).not.toBeNull();
+    retry?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(roadmap.reload).toHaveBeenCalledTimes(1);
+    expect(root.textContent).not.toContain('No pudimos cargar el avance');
+    expect(root.querySelectorAll('app-group-comparison-table tbody tr')).toHaveLength(2);
+  });
+
   it('keeps remaining groups visible when one group fails to load', async () => {
     const { fixture } = create({
       cohort: groupId =>
@@ -494,6 +548,6 @@ describe('GroupProgressPageComponent', () => {
     expect(rows?.[0].textContent).toContain('2W1');
     expect(rows?.[0].textContent).toContain('83% de avance promedio');
     expect(rows?.[1].textContent).toContain('2W2');
-    expect(rows?.[1].textContent).toContain('No se pudo cargar');
+    expect(rows?.[1].textContent).toContain('No pudimos cargar el avance');
   });
 });

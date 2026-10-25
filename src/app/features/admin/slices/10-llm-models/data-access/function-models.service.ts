@@ -26,9 +26,16 @@ export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
 export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
 
 /** Functions with a single platform model, without backups or calibration. */
-type SingleFunction = 'MODERATOR' | 'PRACTICAL_GRADER' | 'GENERATOR' | 'AUTHORING' | 'EMBEDDING';
+type SingleFunction =
+  | 'MODERATOR'
+  | 'PRACTICAL_GRADER'
+  | 'GENERATOR'
+  | 'AUTHORING'
+  | 'OPEN_ANSWER_GRADER'
+  | 'AGENT'
+  | 'EMBEDDING';
 
-/** The screen explains these read failures in place, so they raise no global toast. */
+/** The screen presents safe errors for these requests, so they raise no global toast. */
 const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /** A list response of llm-service: `{ items: [...] }`. */
@@ -38,9 +45,13 @@ interface Page<T> {
 
 const itemsOf = <T>(raw: unknown): readonly T[] => (raw as Page<T> | null)?.items ?? [];
 
-const idempotent = (key: string): { headers: HttpHeaders } => ({
+const idempotent = (key: string): { headers: HttpHeaders; context: HttpContext } => ({
   headers: new HttpHeaders({ 'Idempotency-Key': key }),
+  context: quiet(),
 });
+
+/** Only the Tutor and the Evaluator chain backups; the other functions have a principal only. */
+const hasBackups = (fn: LlmFunction): boolean => fn === 'TUTOR' || fn === 'EVALUATOR';
 
 const coursePath = (courseId: string): string => `/llm/courses/${encodeURIComponent(courseId)}`;
 
@@ -205,6 +216,15 @@ export class FunctionModelsService {
   }
 
   /**
+   * "Volver a heredar": the platform Agent goes back to the Tutor's model.
+   *
+   * @returns completes when the Agent has no model of its own
+   */
+  inheritAgentFromTutor(): Observable<void> {
+    return this.http.delete<void>(`${MODEL_ASSIGNMENTS_BASE}/agent`, { context: quiet() });
+  }
+
+  /**
    * "Guardar como candidato": the evaluator in use keeps evaluating until the candidate passes
    * the calibration.
    *
@@ -215,6 +235,7 @@ export class FunctionModelsService {
     return this.http.post<EvaluatorDeployment>(
       `${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}/select-for-calibration`,
       {},
+      { context: quiet() },
     );
   }
 
@@ -225,7 +246,9 @@ export class FunctionModelsService {
    * @returns completes when archived
    */
   dropEvaluatorCandidate(deploymentId: string): Observable<void> {
-    return this.http.delete<void>(`${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}`);
+    return this.http.delete<void>(`${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}`, {
+      context: quiet(),
+    });
   }
 
   /**
@@ -238,7 +261,7 @@ export class FunctionModelsService {
     return this.http.resource<readonly CourseAssignment[]>(
       () => {
         const id = courseId();
-        return id ? `${coursePath(id)}/model-assignments` : undefined;
+        return id ? { url: `${coursePath(id)}/model-assignments`, context: quiet() } : undefined;
       },
       { defaultValue: [], parse: itemsOf<CourseAssignment> },
     ) as HttpResourceRef<readonly CourseAssignment[]>;
@@ -266,7 +289,7 @@ export class FunctionModelsService {
    * @param courseId the course
    * @param fn the function
    * @param principal deployment of the principal
-   * @param backups deployments of the backups (Tutor only)
+   * @param backups deployments of the backups (sent for every function with backups, see `hasBackups`)
    * @returns the function as it stands
    */
   saveForCourse(
@@ -279,11 +302,14 @@ export class FunctionModelsService {
       `${coursePath(courseId)}/model-assignments/${fn.toLowerCase()}`,
       {
         principalModelDeploymentId: principal,
-        backups: backups.map((modelDeploymentId, index) => ({
-          modelDeploymentId,
-          priority: index + 1,
-        })),
+        ...(hasBackups(fn) && {
+          backups: backups.map((modelDeploymentId, index) => ({
+            modelDeploymentId,
+            priority: index + 1,
+          })),
+        }),
       },
+      { context: quiet() },
     );
   }
 
@@ -345,9 +371,11 @@ export class FunctionModelsService {
     use: PersonalKeyUse,
     modelDeploymentId: string,
   ): Observable<PersonalKeyActivation> {
-    return this.http.put<PersonalKeyActivation>(`${coursePath(courseId)}/personal-keys/${use}`, {
-      modelDeploymentId,
-    });
+    return this.http.put<PersonalKeyActivation>(
+      `${coursePath(courseId)}/personal-keys/${use}`,
+      { modelDeploymentId },
+      { context: quiet() },
+    );
   }
 
   /**
@@ -358,7 +386,25 @@ export class FunctionModelsService {
    * @returns completes when nothing is activated any more
    */
   deactivatePersonalKey(courseId: string, use: PersonalKeyUse): Observable<unknown> {
-    return this.http.delete<unknown>(`${coursePath(courseId)}/personal-keys/${use}`);
+    return this.http.delete<unknown>(`${coursePath(courseId)}/personal-keys/${use}`, {
+      context: quiet(),
+    });
+  }
+
+  /**
+   * "Probar": a real inference with my personal key that reopens it if it was suspended. If the
+   * provider fails its error comes back and the key stays as it was.
+   *
+   * @param courseId the course
+   * @param use the use of the key
+   * @returns the activation as it stays
+   */
+  probePersonalKey(courseId: string, use: PersonalKeyUse): Observable<PersonalKeyActivation> {
+    return this.http.post<PersonalKeyActivation>(
+      `${coursePath(courseId)}/personal-keys/${use}/probe`,
+      {},
+      { context: quiet() },
+    );
   }
 
   /**
@@ -371,6 +417,7 @@ export class FunctionModelsService {
   resetForCourse(courseId: string, fn: LlmFunction): Observable<CourseAssignment> {
     return this.http.delete<CourseAssignment>(
       `${coursePath(courseId)}/model-assignments/${fn.toLowerCase()}`,
+      { context: quiet() },
     );
   }
 }

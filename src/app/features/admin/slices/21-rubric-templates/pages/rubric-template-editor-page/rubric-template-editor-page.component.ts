@@ -203,7 +203,7 @@ export class RubricTemplateEditorPageComponent {
     });
   }
 
-  /** Validates, saves the draft (so what is published is what the admin sees) and publishes it. */
+  /** Saves the draft, publishes it and goes back to the templates: the editor has nothing left. */
   publish(): void {
     if (!this.validate()) {
       return;
@@ -222,7 +222,13 @@ export class RubricTemplateEditorPageComponent {
           this.publishing.set(false);
           if (published) {
             this.toast.success(this.i18n.t('admin.rubricTemplates.editor.published'));
-            this.template.reload();
+            // Published: the list shows the version as published. If the navigation is refused the
+            // editor reloads, so it never keeps showing a draft that no longer is one.
+            void this.router.navigateByUrl(RUBRIC_TEMPLATES_PATH).then(moved => {
+              if (!moved) {
+                this.template.reload();
+              }
+            });
           }
         },
         // Save failures are shown by persist(); this is the publish. A 409 means the version is
@@ -252,13 +258,16 @@ export class RubricTemplateEditorPageComponent {
         },
         error: (failure: unknown) => {
           this.creatingNext.set(false);
-          this.toast.error(
-            this.i18n.t(
-              failureAnswer(failure)?.status === 409
-                ? 'admin.rubricTemplates.errors.nextConflict'
-                : 'admin.rubricTemplates.errors.generic',
-            ),
-          );
+          const status = failureAnswer(failure)?.status;
+          const key =
+            status === 409
+              ? 'admin.rubricTemplates.errors.nextConflict'
+              : status === 403
+                ? 'admin.rubricTemplates.errors.forbidden'
+                : status === 0
+                  ? 'admin.rubricTemplates.errors.network'
+                  : 'admin.rubricTemplates.errors.generic';
+          this.toast.error(this.i18n.t(key));
         },
       });
   }

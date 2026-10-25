@@ -140,8 +140,8 @@ class CoursesServiceStub {
     return this.createCohortResponse;
   }
 
-  getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
-    return of([
+  professorsResponse: Observable<{ id: string; name: string; email?: string; role?: string }[]> =
+    of([
       {
         id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
         name: 'Prof. Casamayor',
@@ -153,6 +153,11 @@ class CoursesServiceStub {
         email: 'almada@utn.edu.ar',
       },
     ]);
+
+  getAssignableProfessors(): Observable<
+    { id: string; name: string; email?: string; role?: string }[]
+  > {
+    return this.professorsResponse;
   }
 
   deactivateCourseCohort(_id: string): Observable<void> {
@@ -288,6 +293,36 @@ describe('CourseListPageComponent', () => {
       expect(component.isCreateModalOpen()).toBe(false);
       expect(component.isCreateCohortModalOpen()).toBe(true);
       expect(component.availableCourseBases().map(base => base.id)).toEqual(['course-1']);
+      expect(component.newCourseBaseId()).toBe('course-1');
+    });
+
+    it('lets a professor create a subject only from inside the cohort form', () => {
+      authService.currentUser.set({
+        id: 'user-regular',
+        email: 'prof@utn.edu.ar',
+        firstName: 'Prof',
+        lastName: 'Regular',
+        role: 'teacher',
+      });
+      coursesService.mockCohortsSignal.set({
+        content: [],
+        page: 0,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
+      });
+      fixture.detectChanges();
+      expect(component.isGestor()).toBe(false);
+      component.institutionId.set('institution-1');
+
+      component.openCreateModal();
+      expect(component.isCreateModalOpen()).toBe(false);
+
+      component.isCreateCohortModalOpen.set(true);
+      component.openCreateModal();
+      expect(component.isCreateModalOpen()).toBe(true);
+
+      component.createCourseBase({ institutionId: 'institution-1', name: 'Programación IV' });
       expect(component.newCourseBaseId()).toBe('course-1');
     });
 
@@ -644,6 +679,41 @@ describe('CourseListPageComponent', () => {
       expect(component.availableCourseBases()[0].name).toBe('Programación IV');
       expect(component.isCreateCohortModalOpen()).toBe(true);
       expect(component.isLoadingCohortData()).toBe(false);
+    });
+
+    it('opens the cohort form without professors and says the list failed, instead of showing none', () => {
+      coursesService.professorsResponse = throwError(
+        () => new HttpErrorResponse({ error: {}, status: 500 }),
+      );
+
+      component.openCreateCohortModal();
+      fixture.detectChanges();
+
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+      expect(component.availableProfessors()).toEqual([]);
+      expect(compiled.querySelector('app-course-cohort-form-modal')?.textContent).toContain(
+        'La lista de docentes no se pudo cargar, así que por ahora no podés elegirlos acá.',
+      );
+    });
+
+    it('loads the professors again from the form when the list failed', () => {
+      coursesService.professorsResponse = throwError(
+        () => new HttpErrorResponse({ error: {}, status: 500 }),
+      );
+      component.openCreateCohortModal();
+      fixture.detectChanges();
+      coursesService.professorsResponse = of([{ id: 'prof-1', name: 'Prof. Paz' }]);
+
+      const retry = Array.from(
+        compiled.querySelectorAll<HTMLButtonElement>('app-course-cohort-form-modal button'),
+      ).find(button => button.textContent?.trim() === 'Reintentar');
+      retry?.click();
+      fixture.detectChanges();
+
+      expect(retry).toBeDefined();
+      expect(component.availableProfessors()).toEqual([{ id: 'prof-1', name: 'Prof. Paz' }]);
+      expect(component.professorsLoadError()).toBe('');
+      expect(component.isCreateCohortModalOpen()).toBe(true);
     });
 
     it('shows error when fetching course bases fails', () => {

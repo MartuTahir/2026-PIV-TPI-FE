@@ -6,12 +6,18 @@ import { inject, signal } from '@angular/core';
 import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
+import type {
+  CourseContent,
+  CourseContentDraft,
+} from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
 
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Activity, NodeType, Roadmap } from '../../data-access/roadmap/roadmap.models';
-import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
+import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
@@ -47,13 +53,34 @@ let wireEdges: BackendGraphViewEdge[] | null = null;
 let wireSections: BackendGraphViewSection[] | null = null;
 /** Makes the next graph read fail, to exercise the map's fallback to the section DTOs. */
 let graphFails = false;
+let graphReads = 0;
+let publishResult: Observable<CourseContent>;
+let publishCourseContent: (
+  courseCohortId: string,
+  draft: CourseContentDraft,
+  courseSectionId?: string,
+) => Observable<CourseContent>;
+
+const uploadedCourseContent: CourseContent = {
+  id: 'content-uploaded-1',
+  courseCohortId: COURSE_SEED_ID,
+  courseSectionId: 'section-1',
+  type: 'FILE',
+  title: 'apunte.pdf',
+  externalUrl: null,
+  fileName: 'apunte.pdf',
+  contentType: 'application/pdf',
+  size: 1024,
+  status: 'READY',
+  createdDatetime: '2026-10-24T10:00:00Z',
+};
 
 /**
  * The open roadmap as `GET /roadmaps/{id}/graph` carries it, with the positions the teacher saved
  * (the roadmap DTO does not keep them) and one edge per prereq of the roadmap.
  */
 function graphWireOf(roadmap: Roadmap | null, roadmapId: string): BackendGraphView {
-  const nodes: BackendGraphViewNode[] = (roadmap?.sections ?? []).flatMap(section =>
+  const nodes: BackendGraphViewNode[] = withSubsections(roadmap?.sections ?? []).flatMap(section =>
     section.activities.filter(isEditableActivity).map(activity => ({
       id: activity.id,
       sectionId: section.id,
@@ -81,7 +108,8 @@ function graphWireOf(roadmap: Roadmap | null, roadmapId: string): BackendGraphVi
     nodes,
     edges,
     layout: {
-      sections: (roadmap?.sections ?? []).map((section, index) => ({
+      // Like the backend, every zone at any depth is a section of the layout too (HU-58)
+      sections: withSubsections(roadmap?.sections ?? []).map((section, index) => ({
         id: section.id,
         name: section.name,
         sortOrder: section.order ?? index + 1,
@@ -100,12 +128,14 @@ class FakeRoadmapGraphViewService {
   private readonly store = inject(RoadmapStore);
   private readonly i18n = inject(I18nPort);
 
-  readCourseGraph(courseId: string): Observable<RoadmapGraphView> {
-    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(courseId));
+  readRoadmapGraph(roadmapId: string): Observable<RoadmapGraphView> {
+    graphReads += 1;
+    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(roadmapId));
   }
 
-  readRoadmapGraph(roadmapId: string): Observable<RoadmapGraphView> {
-    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(roadmapId));
+  readCourseGraph(courseId: string): Observable<RoadmapGraphView> {
+    graphReads += 1;
+    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(courseId));
   }
 
   private view(id: string): RoadmapGraphView {
@@ -129,6 +159,9 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     wireEdges = null;
     wireSections = null;
     graphFails = false;
+    graphReads = 0;
+    publishResult = of(uploadedCourseContent);
+    publishCourseContent = vi.fn(() => publishResult);
   });
   afterEach(() => {
     localStorage.clear();
@@ -141,6 +174,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         provideSpanishI18n(),
+        {
+          provide: CohortGroupsService,
+          useValue: { listGroups: () => ({ value: signal([]), error: () => undefined }) },
+        },
         // The map opens the Motor preview when the staff enters a challenge node.
         { provide: RoadmapRoleService, useValue: { role: (): string => 'TEACHER' } },
         // The map reads its nodes, positions and relations from the graph view (T-18.5).
@@ -151,6 +188,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
           useValue: {
             getCohortById: (): Observable<object> => of({ courseBaseName: 'Programación IV' }),
           },
+        },
+        {
+          provide: CourseContentService,
+          useValue: { publish: publishCourseContent },
         },
         {
           provide: ChallengePoolStore,
@@ -188,6 +229,35 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(kinds).toContain('section');
     expect(kinds).toContain('node');
     expect(component.edges().length).toBeGreaterThan(0);
+  });
+
+  it('publishes uploaded content in the page container and returns the confirmed content', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const file = new File(['content'], 'apunte.pdf', { type: 'application/pdf' });
+    const draft: CourseContentDraft = { type: 'FILE', title: 'apunte.pdf', file };
+
+    component.onAssistantContentUpload({ draft, courseSectionId: 'section-1' });
+    fixture.detectChanges();
+
+    expect(publishCourseContent).toHaveBeenCalledWith(COURSE_SEED_ID, draft, 'section-1');
+    expect(component.uploadedContent()).toEqual(uploadedCourseContent);
+    expect(component.contentUploadPending()).toBe(false);
+  });
+
+  it('keeps raw backend details out of content upload errors', async () => {
+    publishResult = throwError(() => ({ status: 500, error: { detail: 'internal stack trace' } }));
+    const fixture = await create();
+    const component = fixture.componentInstance;
+
+    component.onAssistantContentUpload({
+      draft: { type: 'LINK', title: 'Guía', url: 'https://example.test' },
+      courseSectionId: 'section-1',
+    });
+
+    expect(component.contentUploadError()).not.toContain('internal stack trace');
+    expect(component.contentUploadError()).not.toBeNull();
+    expect(component.contentUploadPending()).toBe(false);
   });
 
   it('leaves the units to Courses: none is created, edited or removed from the map (T-37.1)', async () => {
@@ -250,6 +320,49 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.nodes().some(n => n.id === created?.id && n.kind === 'node')).toBe(true);
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector(`#node-elem-${created?.id}`)).not.toBeNull();
+  });
+
+  it('does not PATCH item effects when an edit leaves them unchanged', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const activity = section?.activities[0];
+    if (!section || !activity) throw new Error('seed section without activities');
+    const updateItemEffects = vi.spyOn(component.store, 'updateItemEffects');
+
+    component.select(activity.id);
+    component.openEdit();
+    component.onSave({
+      title: activity.name,
+      description: activity.description ?? '',
+      allowedItemEffects: [],
+    });
+
+    expect(updateItemEffects).not.toHaveBeenCalled();
+  });
+
+  it('PATCHes item effects when an edit changes the allowed set', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const activity = section?.activities[0];
+    if (!section || !activity) throw new Error('seed section without activities');
+    const updateItemEffects = vi.spyOn(component.store, 'updateItemEffects');
+
+    component.select(activity.id);
+    component.openEdit();
+    component.onSave({
+      title: activity.name,
+      description: activity.description ?? '',
+      allowedItemEffects: ['ABSORB_FAILURE'],
+    });
+
+    expect(updateItemEffects).toHaveBeenCalledWith(
+      activity.id,
+      ['ABSORB_FAILURE'],
+      expect.any(Function),
+      expect.any(Function),
+    );
   });
 
   it('edits a node keeping its type when the dialog omits it', async () => {
@@ -348,14 +461,23 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const buttonsOf = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement[] =>
       Array.from(dialogOf(fixture)?.querySelectorAll<HTMLButtonElement>('button') ?? []);
 
-    const deleteButton = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement => {
-      const button = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.side-actions button',
-        ),
-      ).find(b => b.textContent?.trim() === 'Borrar');
-      if (!button) throw new Error('delete button not rendered');
-      return button;
+    const menuTrigger = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement => {
+      const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.side-primary generic-dropdown button',
+      );
+      if (!trigger) throw new Error('actions menu not rendered');
+      return trigger;
+    };
+
+    /** Opens the "more actions" menu of the selected node and returns its delete entry. */
+    const deleteButton = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLElement => {
+      menuTrigger(fixture).click();
+      fixture.detectChanges();
+      const item = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+        entry => entry.textContent?.trim() === 'Borrar',
+      );
+      if (!item) throw new Error('delete entry not rendered in the menu');
+      return item;
     };
 
     it('asks first, names the node and removes nothing yet', async () => {
@@ -442,12 +564,12 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(dialogOf(fixture)).toBeNull();
     });
 
-    it('gives the focus back to the delete button when it is cancelled', async () => {
+    it('gives the focus back to the actions menu when it is cancelled', async () => {
       const { fixture } = await withSelectedNode();
-      const trigger = deleteButton(fixture);
+      const trigger = menuTrigger(fixture);
       trigger.focus();
 
-      trigger.click();
+      deleteButton(fixture).click();
       fixture.detectChanges();
       expect(dialogOf(fixture)).not.toBeNull();
 
@@ -480,9 +602,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const [a, b, target] = ids.slice(-3);
 
     component.select(target);
+    component.requirementsSectionOpen.set(true);
     fixture.detectChanges();
     const rulesButton = Array.from(
-      root.querySelectorAll<HTMLElement>('.side-actions generic-button'),
+      root.querySelectorAll<HTMLElement>('.side-fold-body generic-button'),
     ).find(button => button.textContent?.includes('Reglas'));
     rulesButton?.click();
     fixture.detectChanges();
@@ -714,6 +837,197 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).querySelector('.side-subsections')).toBeNull();
+    });
+
+    /** The seed course with a zone that has a challenge in its second unit. */
+    function seedWithZoneNode(): { unitId: string; zoneNode: Activity } {
+      const seed = roadmapSeed();
+      const zoneNode: Activity = {
+        id: 'zone-node',
+        name: 'Quiz del bosque',
+        type: 'theoretical-challenge',
+        isMandatory: true,
+        allowedRetries: 1,
+        positionX: 0,
+        positionY: 0,
+      };
+      seed.sections[1].subsections = [
+        {
+          id: 'zone-1',
+          name: 'Bosque de práctica',
+          xpThreshold: 0,
+          order: 1,
+          activities: [zoneNode],
+          parentSectionId: seed.sections[1].id,
+        },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+      return { unitId: seed.sections[1].id, zoneNode };
+    }
+
+    it('draws each zone as a group of its own, with its nodes in it', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      const groups = component.groupBounds().map(group => [group.id, group.name]);
+      const node = component.nodes().find(n => n.id === 'zone-node')!;
+      expect(groups).toContainEqual([unitId, component.store.sectionById(unitId)!.name]);
+      expect(groups).toContainEqual(['zone-1', 'Bosque de práctica']);
+      expect(node.sectionId).toBe('zone-1');
+    });
+
+    it('creates a zone inside the selected unit from its panel', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      [...root.querySelectorAll<HTMLButtonElement>('button')]
+        .find(button => button.textContent?.trim() === '+ Zona')
+        ?.click();
+      fixture.detectChanges();
+      component.zoneDraft.set('Cueva de integración');
+      component.saveNewZone(unitId, new Event('submit'));
+      fixture.detectChanges();
+
+      expect(component.store.sectionById(unitId)?.subsections?.map(z => z.name)).toEqual([
+        'Bosque de práctica',
+        'Cueva de integración',
+      ]);
+      expect(component.store.sections().map(s => s.name)).not.toContain('Cueva de integración');
+      expect(component.zoneDraft()).toBeNull();
+    });
+
+    it('keeps the zone form open with a name the backend would refuse', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      component.openNewZone(unitId);
+      component.zoneDraft.set('Zo');
+
+      component.saveNewZone(unitId, new Event('submit'));
+
+      expect(component.zoneError()).toBe('Entre 3 y 80 caracteres');
+      expect(component.zoneDraft()).toBe('Zo');
+      expect(component.zoneParent()).toBe(unitId);
+      expect(component.store.sectionById(unitId)?.subsections).toHaveLength(1);
+    });
+
+    it("offers a zone's rule the units and zones before it, never its own unit (T-58.3)", async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      const offered = component.zoneCandidates('zone-1').map(candidate => candidate.id);
+
+      expect(offered).toContain(component.sections()[0].id);
+      expect(offered).not.toContain(unitId);
+      expect(offered).not.toContain('zone-1');
+    });
+
+    it('opens the rules editor of a zone from its row and saves its rule', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const firstUnit = component.sections()[0].id;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('[aria-label="Reglas de la zona Bosque de práctica"]')
+        ?.click();
+      fixture.detectChanges();
+      expect(component.zoneRulesFor()?.id).toBe('zone-1');
+
+      component.onZoneRulesSave('zone-1', { mode: 'AND', prerequisiteIds: [firstUnit] });
+      fixture.detectChanges();
+
+      expect(component.store.sectionById('zone-1')?.prerequisiteSectionIds).toEqual([firstUnit]);
+      expect(component.zoneRulesFor()).toBeNull();
+    });
+
+    it('creates a zone inside a zone from the zone row, and draws it as a group too', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      root
+        .querySelector<HTMLButtonElement>('[aria-label="Nueva zona de Bosque de práctica"]')
+        ?.click();
+      fixture.detectChanges();
+      expect(component.zoneParent()).toBe('zone-1');
+      component.zoneDraft.set('Claro del bosque');
+      component.saveNewZone('zone-1', new Event('submit'));
+      fixture.detectChanges();
+
+      const inner = component.store.sectionById('zone-1')?.subsections ?? [];
+      expect(inner.map(zone => zone.name)).toEqual(['Claro del bosque']);
+      expect(component.groupBounds().map(group => group.id)).toContain(inner[0].id);
+      expect(root.querySelector('.side-subsections-inner')?.textContent).toContain(
+        'Claro del bosque',
+      );
+    });
+  });
+
+  describe('side panel of a selected node (M-11)', () => {
+    async function withNodeSelected(): Promise<{
+      fixture: ComponentFixture<CourseMapPageComponent>;
+      component: CourseMapPageComponent;
+      root: HTMLElement;
+    }> {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const activity = component.sections()[0]?.activities[0];
+      if (!activity) throw new Error('seed section without activities');
+      component.select(activity.id);
+      fixture.detectChanges();
+      return { fixture, component, root: fixture.nativeElement as HTMLElement };
+    }
+
+    it('leads with one primary action and keeps the rest in a menu', async () => {
+      const { component, root } = await withNodeSelected();
+
+      const primary = Array.from(root.querySelectorAll('.side-primary generic-button')).map(
+        button => button.textContent?.trim(),
+      );
+      expect(primary[0]).toBeTruthy();
+      expect(primary.length).toBeLessThanOrEqual(2);
+      expect(root.querySelector('.side-primary generic-dropdown')).not.toBeNull();
+      // The old pile of equal buttons is gone
+      expect(root.querySelectorAll('.side-actions generic-button').length).toBe(0);
+      expect(component.nodeMenuItems().map(item => item.id)).toContain('connect');
+    });
+
+    it('puts the destructive action last in the menu and marks it as danger', async () => {
+      const { component } = await withNodeSelected();
+
+      const items = component.nodeMenuItems();
+      expect(items.at(-1)).toMatchObject({ id: 'delete', danger: true });
+      expect(items.filter(item => item.danger).length).toBe(1);
+    });
+
+    it('folds the requirements and the location until they are asked for', async () => {
+      const { component, root } = await withNodeSelected();
+
+      expect(component.requirementsSectionOpen()).toBe(false);
+      expect(component.locationSectionOpen()).toBe(false);
+      expect(root.querySelectorAll('.map-side generic-disclosure').length).toBe(2);
+      // The unit the node lives in stays visible while the section is folded
+      expect(component.selectedUnitName()).not.toBe('');
+    });
+
+    it('builds the requirements link as a URL with query params, not an encoded path', async () => {
+      const { component } = await withNodeSelected();
+
+      const url = component.requirementsLink('node', 'node-1').toString();
+      expect(url).toContain('/requirements?owner=node&id=node-1&returnUrl=');
+      expect(url).not.toContain('%3F');
     });
   });
 
@@ -987,6 +1301,42 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
     const wireOf = (component: CourseMapPageComponent): BackendGraphView =>
       graphWireOf(component.store.roadmap(), COURSE_SEED_ID);
+
+    it('re-reads each roadmap snapshot while keeping the content revision stable when identical', async () => {
+      const fixture = await create();
+      const internals = fixture.componentInstance as unknown as {
+        graphRequest: () => { revision: string };
+      };
+      const initialRevision = internals.graphRequest().revision;
+      const initialReads = graphReads;
+      const port = TestBed.inject(RoadmapDataPort);
+      const getRoadmap = port.getRoadmap.bind(port);
+      vi.spyOn(port, 'getRoadmap').mockImplementation(id =>
+        getRoadmap(id).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map((section, sectionIndex) => ({
+              ...section,
+              activities: section.activities.map((activity, activityIndex) =>
+                sectionIndex === 0 && activityIndex === 0
+                  ? { ...activity, name: `${activity.name} renamed` }
+                  : activity,
+              ),
+            })),
+          })),
+        ),
+      );
+
+      await readAgain(fixture);
+      const renamedRevision = internals.graphRequest().revision;
+      expect(renamedRevision).not.toBe(initialRevision);
+      const renamedReads = graphReads;
+      expect(renamedReads).toBeGreaterThan(initialReads);
+
+      await readAgain(fixture);
+      expect(internals.graphRequest().revision).toBe(renamedRevision);
+      expect(graphReads).toBeGreaterThan(renamedReads);
+    });
 
     it('draws a node where the teacher saved it instead of its automatic cell', async () => {
       const fixture = await create();

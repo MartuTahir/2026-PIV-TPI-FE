@@ -1,11 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
 
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { GenericDrawer, GenericPagination } from '@2026-p4-fe/ui';
 
@@ -578,6 +578,22 @@ describe('ChallengeListPageComponent', () => {
       expect(sent.hasContent).toBeUndefined();
     });
 
+    it('warns when the requested challenge cannot be located after a failed lookup', () => {
+      value.set({
+        content: [publishedChallenge],
+        page: 0,
+        size: 5,
+        totalElements: 6,
+        totalPages: 2,
+      });
+      getOwnChallenges.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      queryParams.next(convertToParamMap({ challenge: 'challenge-far' }));
+      TestBed.tick();
+      expect(page.restoreWarning()).toBe(true);
+      expect(page.currentChallenges()).toEqual([publishedChallenge]);
+      expect(page.selectedChallengeId()).toBeNull();
+    });
+
     it('stops scanning further pages once the component is gone', () => {
       const lookup = new Subject<ChallengeResponse>();
       getOwnChallenges.mockReturnValue(lookup);
@@ -1100,7 +1116,12 @@ describe('ChallengeListPageComponent', () => {
 
       page.publishChallenge(createdChallenge);
 
-      expect(updateChallengeStatus).toHaveBeenCalledWith('challenge-1', 'PUBLISHED');
+      expect(updateChallengeStatus).toHaveBeenCalledWith(
+        'challenge-1',
+        'PUBLISHED',
+        undefined,
+        expect.anything(),
+      );
       expect(value()?.content[0].status).toBe('PUBLISHED');
       expect(page.publishFeedback()?.tone).toBe('success');
       expect(reload).toHaveBeenCalledTimes(1);
@@ -1130,7 +1151,7 @@ describe('ChallengeListPageComponent', () => {
 
       expect(value()?.content[0].status).toBe('DRAFT');
       expect(page.publishFeedback()?.tone).toBe('danger');
-      expect(page.publishFeedback()?.message).toContain('contenido');
+      expect(page.publishFeedback()?.message).toContain('estado actual');
       expect(page.publishingChallengeId()).toBeNull();
       expect(reload).not.toHaveBeenCalled();
     });
@@ -1142,7 +1163,7 @@ describe('ChallengeListPageComponent', () => {
 
       page.publishChallenge(createdChallenge);
 
-      expect(page.publishFeedback()?.message).toContain('conectar');
+      expect(page.publishFeedback()?.message).toContain('Vuelve a intentarlo');
       expect(value()?.content[0].status).toBe('DRAFT');
     });
 
@@ -1164,7 +1185,12 @@ describe('ChallengeListPageComponent', () => {
 
       page.confirmPublish();
 
-      expect(updateChallengeStatus).toHaveBeenCalledWith('challenge-1', 'PUBLISHED');
+      expect(updateChallengeStatus).toHaveBeenCalledWith(
+        'challenge-1',
+        'PUBLISHED',
+        undefined,
+        expect.anything(),
+      );
       expect(page.publishCandidate()).toBeNull();
       expect(page.isPublishConfirmOpen()).toBe(false);
     });
@@ -1233,7 +1259,12 @@ describe('ChallengeListPageComponent', () => {
       confirm.click();
       await fixture.whenStable();
 
-      expect(updateChallengeStatus).toHaveBeenCalledWith('challenge-1', 'PUBLISHED');
+      expect(updateChallengeStatus).toHaveBeenCalledWith(
+        'challenge-1',
+        'PUBLISHED',
+        undefined,
+        expect.anything(),
+      );
       expect(root.querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
     });
   });
@@ -1599,6 +1630,56 @@ describe('ChallengeListPageComponent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('quiz edit action', () => {
+    const theoretical: Challenge = {
+      ...createdChallenge,
+      id: 'quiz-1',
+      type: 'THEORETICAL',
+      incomplete: false,
+    };
+
+    const select = async (challenge: Challenge): Promise<void> => {
+      value.set({ content: [challenge], page: 0, size: 10, totalElements: 1, totalPages: 1 });
+      page.openDrawerDetails(challenge);
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+    };
+
+    it('opens the action for a theoretical draft, whatever its attempts', async () => {
+      await select(theoretical);
+
+      expect(page.selectedQuizEdit()).toBe('available');
+    });
+
+    it('opens it for a published challenge too: its attempts keep their version', async () => {
+      await select({ ...theoretical, status: 'PUBLISHED' });
+
+      expect(page.selectedQuizEdit()).toBe('available');
+    });
+
+    it('closes it with the reason for an archived challenge', async () => {
+      await select({ ...theoretical, status: 'ARCHIVED' });
+
+      expect(page.selectedQuizEdit()).toBe('archived');
+    });
+
+    it('has no action for a practical challenge nor for a challenge of someone else', async () => {
+      await select(createdChallenge);
+      expect(page.selectedQuizEdit()).toBeNull();
+
+      await select({ ...theoretical, authorId: 'someone-else' });
+      expect(page.selectedQuizEdit()).toBeNull();
+    });
+
+    it('opens the composer on the quiz of the challenge and comes back to the catalog', () => {
+      page.openQuestionsEditor(theoretical);
+
+      expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/authoring', 'quiz-1'], {
+        queryParams: { edit: 1, returnUrl: '/challenges' },
+      });
+    });
   });
 });
 

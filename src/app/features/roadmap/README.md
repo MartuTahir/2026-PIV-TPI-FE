@@ -55,10 +55,10 @@ El ranking (puerto de datos, adaptador en memoria, reglas, tablas y el gabinete)
 La racha se muestra en dos lugares, siempre con el mismo HUD `app-streak`
 (`ui/streak/streak.component.ts`), que recibe dos números por `input()`:
 
-- **HUD del mundo** (`hex-world-page`): junto al `app-level-hud` en `.hud-progress`, con la racha del
-  alumno logueado leída del propio `RoadmapStore.progress()` (`currentStreak`/`maxStreak`, la misma
-  carga del progreso, sin llamada extra). Es el hogar de la HU-73: reemplaza el `7` fijo de DT-13.
-  Solo aparece en sesión de alumno (`isStudentSession()`): el staff no tiene racha propia.
+- **Pantalla de mundos** (`worlds-page`): junto al `app-level-hud`, con la racha del alumno logueado
+  leída del propio `RoadmapStore.progress()` (`currentStreak`/`maxStreak`, la misma carga del
+  progreso, sin llamada extra). Es el hogar de la HU-73: reemplaza el `7` fijo de DT-13. El mundo de
+  una unidad (`hex-world-page`) no la repite: su barra solo muestra la unidad y su progreso.
 - **Detalle del ranking** (`RankingDetailComponent`, feature `ranking`): muestra la racha **solo en la fila
   propia** (`@if (isMe())`). Es la racha del alumno que mira la pantalla; el staff y las filas ajenas o
   anónimas no la ven, y en esos casos la página ni siquiera pide el progreso (ver «Privacidad (HU-73)» más
@@ -106,6 +106,42 @@ también se ve como número (`.streak-max`), así que el dato no depende del col
   `features/ranking/pages/ranking-page/ranking-page.component.spec.ts` (la página pide el progreso solo para la fila
   propia y no para una ajena) y `data-access/roadmap-http/roadmap-mapper.spec.ts` (mapeo de `current_streak`/`max_streak`
   y fallback a 0 si faltan).
+
+## Animación de desbloqueo (unidades y nodos)
+
+Cuando una unidad de la comisión activa se desbloquea, el archipiélago
+(`pages/worlds-page`) lleva la cámara a su isla y dibuja un aro dorado en la base. Cuando se
+desbloquea un nodo de la unidad abierta, el mundo hex (`pages/hex-world-page`) hace lo mismo, nodo
+por nodo y **en cola**. En los dos casos aparece un cartel legible con «Unidad desbloqueada» o
+«Nodo desbloqueado», el nombre y la unidad (o la materia, si es una unidad).
+
+- **Detección (`domain/unlock-celebration.ts`)**: al entrar se toma un snapshot de bloqueados y
+  disponibles (`takeUnlockSnapshot`); con el progreso nuevo (store o canal de sincronización) el
+  runner calcula el diff `bloqueado → disponible` (`unlockedSince`). Solo se anima lo que estaba
+  **bloqueado** y pasó a disponible: nada de lo que ya estaba abierto al cargar, y nada que apareció
+  después sin haber estado bloqueado a la vista.
+- **Contexto**: la unidad y el nodo pertenecen a un `UnlockContext` (roadmap, comisión y — para
+  nodos — unidad abierta). Un roadmap, una comisión o una unidad distintos no solo se ignoran: el
+  runner descarta la cola y reinicia la base, así que un evento de otra pestaña en otro contexto
+  tampoco mueve la cámara.
+- **Volver a la vista de unidades**: el último estado que vio cada pantalla se guarda en
+  `UnlockBaselineStore` (en memoria, por tipo de pantalla y contexto). Al volver desde una unidad,
+  lo que se abrió mientras tanto sí se celebra; en una carga nueva no hay base y no se anima nada.
+  Con la pestaña oculta la cola se retiene y arranca al volver (`suspend`/`resume`).
+- **Cola y cancelación (`UnlockCelebrationRunner`)**: una celebración por vez. `Escape` cancela la
+  actual y descarta el resto; cambiar de unidad, de roadmap o de comisión también.
+- **Motor**: `World3dService.celebrateUnlockNode` y `Archipelago3dService.celebrateUnlockUnit`
+  hacen el viaje de cámara (`CameraController.focusOn`), y al llegar crean el aro con
+  `engine/unlock-ring.ts` (pulso de 2,6 s). `unlockBannerAnchor()` proyecta el objetivo a píxeles
+  para anclar el cartel. El aro y la cámara se liberan al terminar o al cancelar.
+- **Accesibilidad**: el cartel es `app-unlock-banner` (`ui/unlock-banner`), con `role="status"` y
+  `aria-live="polite"`; el texto dice siempre qué se desbloqueó y cómo se llama, así que el color y
+  el pulso son decorativos. Con `prefers-reduced-motion: reduce` no hay viaje de cámara: se muestran
+  el aro y el cartel, y el pulso del cartel se apaga por CSS.
+- **Textos**: `unlockCelebration.*` en `src/assets/i18n/{es,en}.json`.
+- **Tests**: `domain/unlock-celebration.spec.ts` (diff, filtro por contexto, cola y cancelación,
+  base guardada entre visitas) y `engine/camera-controller.spec.ts` (viaje, llegada, retención y
+  cancelación). `ui/unlock-banner/unlock-banner.component.spec.ts` cubre el anuncio y el cierre.
 
 ## Catálogo de insignias del curso (HU-20, T-30.2)
 
@@ -219,5 +255,5 @@ editor de lista redirigen ahí.
   Los datos de demostración (`data-access/mocks/`) se van con los adaptadores en memoria.
 - **Lint**: `ng lint` no tiene errores. Quedan 75 avisos (`explicit-function-return-type`, configurada como `warn`
   en TPI), sobre todo en funciones auxiliares de `engine/`.
-- **Componentes conectados**: algunos componentes de `ui/` inyectan servicios (`ranking-panel`, `ranking-detail`,
-  `avatar-panel`) y deberían pasar a recibir datos por `input()` desde su página.
+- **Componentes conectados**: algunos componentes de `ui/` inyectan servicios (`ranking-panel`, `ranking-detail`)
+  y deberían pasar a recibir datos por `input()` desde su página.

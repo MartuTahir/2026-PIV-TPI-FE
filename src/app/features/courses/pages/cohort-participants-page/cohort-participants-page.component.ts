@@ -6,19 +6,26 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { finalize, of } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
   GenericConfirmModal,
+  GenericDropdown,
+  type GenericMenuItem,
   GenericModal,
+  GenericPopover,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
+  type GenericTabItem,
+  GenericTabs,
   GenericTextarea,
   ToastService,
 } from '@2026-p4-fe/ui';
+import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -36,6 +43,7 @@ import {
   getParticipantRoleBadge,
   getParticipantStatusBadge,
   isParticipantInactive,
+  matchesParticipantStatusFilter,
 } from '../../data-access/cohort-participant.models';
 import {
   PARTICIPANT_CSV_COLUMNS,
@@ -117,12 +125,17 @@ function safeResourceContent<T>(
   selector: 'app-cohort-participants-page',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
+    GenericTabs,
+    CourseTabHeaderComponent,
     GenericConfirmModal,
+    GenericDropdown,
     GenericModal,
+    GenericPopover,
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
@@ -217,7 +230,7 @@ export class CohortParticipantsPageComponent {
   /** Participant group filter ('', 'UNASSIGNED', or specific group identifier/name). */
   readonly groupFilter = signal<string>('');
 
-  /** Participant status filter ('', 'ACTIVE', 'INACTIVE'). */
+  /** Participant status filter ('' for active and pending, 'ACTIVE', 'PENDING', 'INACTIVE'). */
   readonly statusFilter = signal<string>('');
 
   /** Active sort criterion (Default, Newest connection, Oldest connection). */
@@ -260,12 +273,13 @@ export class CohortParticipantsPageComponent {
     ];
   });
 
-  /** Options of the status filter; `''` lists every status. */
+  /** Options of the status filter; `''` lists the active and pending participants. */
   readonly statusFilterOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: '', label: this.i18n.t('courses.participants.allStatuses') },
+      { value: '', label: this.i18n.t('courses.participants.activeAndPendingFilter') },
       { value: 'ACTIVE', label: this.i18n.t('courses.participants.activeFilter') },
+      { value: 'PENDING', label: this.i18n.t('courses.participants.pendingFilter') },
       { value: 'INACTIVE', label: this.i18n.t('courses.participants.inactiveFilter') },
     ];
   });
@@ -551,15 +565,9 @@ export class CohortParticipantsPageComponent {
         }
       }
 
-      // 4. Status filter
-      if (status) {
-        const inactive = isParticipantInactive(participant.status);
-        if (status === 'ACTIVE' && inactive) {
-          return false;
-        }
-        if (status === 'INACTIVE' && !inactive) {
-          return false;
-        }
+      // 4. Status filter: without one, the inactive participants stay out of the list
+      if (!matchesParticipantStatusFilter(participant.status, status)) {
+        return false;
       }
 
       return true;
@@ -1085,6 +1093,66 @@ export class CohortParticipantsPageComponent {
 
   selectViewTab(tab: ParticipantsViewTab): void {
     this.activeViewTab.set(tab);
+  }
+
+  /** The two views of the tab, switched by the tabs under the header. */
+  readonly viewTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'participants',
+        label: this.i18n.t('courses.participants.participantsTab'),
+        count: this.totalElements(),
+      },
+      { id: 'invitations', label: this.i18n.t('courses.participants.invitationsTab') },
+    ];
+  });
+
+  onViewTabChange(id: string): void {
+    if (id === 'participants' || id === 'invitations') this.selectViewTab(id);
+  }
+
+  /** Whether the confirmation to regenerate the invitation code is open. */
+  readonly regenerateConfirmOpen = signal(false);
+  /** Whether the filters panel is open. */
+  readonly filtersOpen = signal(false);
+
+  /** "Administrar" menu of the invitation code: rare actions, regenerating marked as risky. */
+  readonly codeMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const busy = this.isRegeneratingCode() || this.isSavingCode();
+    return [
+      { id: 'customize', label: this.i18n.t('courses.participants.customizeCode'), disabled: busy },
+      {
+        id: 'regenerate',
+        label: this.i18n.t(
+          this.isRegeneratingCode()
+            ? 'courses.header.regenerating'
+            : 'courses.participants.regenerateCode',
+        ),
+        disabled: busy,
+        danger: true,
+      },
+    ];
+  });
+
+  /** Accessible name of the filters button, with how many filters are on. */
+  readonly filtersButtonLabel = computed(() => {
+    this.i18n.lang();
+    const count = this.activeFiltersCount();
+    return count > 0
+      ? this.i18n.t('courses.participants.filtersButtonActive', { count })
+      : this.i18n.t('courses.participants.filtersButton');
+  });
+
+  onCodeAction(item: GenericMenuItem): void {
+    if (item.id === 'customize') this.openCodeModal();
+    if (item.id === 'regenerate') this.regenerateConfirmOpen.set(true);
+  }
+
+  confirmRegenerateCode(): void {
+    this.regenerateConfirmOpen.set(false);
+    this.regenerateInvitationCode();
   }
 
   regenerateInvitationCode(): void {

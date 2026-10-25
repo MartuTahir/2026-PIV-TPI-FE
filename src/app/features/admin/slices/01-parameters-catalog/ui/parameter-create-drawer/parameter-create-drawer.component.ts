@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  model,
   output,
   signal,
   untracked,
@@ -15,10 +16,12 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericDrawer,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
+  GenericSpinner,
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -30,14 +33,42 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import {
   OWNER_MICROSERVICE_KEYS,
   PARAMETER_TYPE_KEYS,
-  ParameterClassification,
-  ParameterDefinitionRequest,
-  ParameterValueType,
   VALUE_TYPE_KEYS,
+  type ParameterCapability,
+  type ParameterClassification,
+  type ParameterDefinitionRequest,
+  type ParameterRejection,
+  type ParameterValueType,
 } from '../../data-access/parameter-definition-creation.models';
+import {
+  isNonNegativeInteger,
+  isValidRegex,
+  jsonListLength,
+  matchesWholePattern,
+} from '../../data-access/parameter-rules';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
 
 const KEY_REGEX = /^[a-zA-Z0-9_.-]+$/;
+const MANUAL_CAPABILITY = '__manual__';
+
+function stringifyRuleValue(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+    ? String(value)
+    : '';
+}
+
+function stringifyDefaultValue(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  if (typeof value === 'object' && value !== null) {
+    return JSON.stringify(value, null, 2);
+  }
+  return '';
+}
 
 /**
  * Drawer form for creating a new dynamic parameter definition (HU18, S3-07).
@@ -51,9 +82,11 @@ const KEY_REGEX = /^[a-zA-Z0-9_.-]+$/;
   imports: [
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericDrawer,
     GenericInput,
     GenericSelect,
+    GenericSpinner,
     GenericTextarea,
     GenericTitle,
     HelpHintComponent,
@@ -75,9 +108,104 @@ export class ParameterCreateDrawerComponent {
   readonly defaultClassification = input<ParameterClassification>('COURSE');
   readonly submitting = input<boolean>(false);
   readonly requestError = input<string | null>(null);
+  readonly ownerMicroservice = model('T12_BACKOFFICE');
+  readonly capabilities = input<readonly ParameterCapability[]>([]);
+  readonly rejectedCapabilities = input<readonly ParameterRejection[]>([]);
+  readonly capabilitiesLoading = input(false);
+  readonly capabilitiesFailed = input(false);
 
   readonly created = output<ParameterDefinitionRequest>();
   readonly cancelled = output<void>();
+  readonly retryCapabilities = output<void>();
+
+  readonly selectedCapabilityKey = signal<string>(MANUAL_CAPABILITY);
+
+  readonly selectedCapability = computed<ParameterCapability | undefined>(() => {
+    const key = this.selectedCapabilityKey();
+    if (key === MANUAL_CAPABILITY) {
+      return undefined;
+    }
+    return this.capabilities().find(c => c.param_key === key);
+  });
+
+  readonly isCapabilityLocked = computed(() => this.selectedCapability() !== undefined);
+
+  readonly capabilityOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const caps = this.capabilities();
+    const options: GenericSelectOption[] = [
+      {
+        value: MANUAL_CAPABILITY,
+        label: this.i18n.t('admin.backoffice.parameters.create.freeEntryOption'),
+      },
+    ];
+    for (const cap of caps) {
+      const plannedSuffix =
+        cap.readiness === 'PLANNED'
+          ? ` (${this.i18n.t('admin.backoffice.parameters.create.plannedSuffix')})`
+          : '';
+      options.push({
+        value: cap.param_key,
+        label: `${cap.name} (${cap.param_key})${plannedSuffix}`,
+      });
+    }
+    return options;
+  });
+
+  onOwnerMicroserviceChange(owner: string): void {
+    this.ownerMicroservice.set(owner);
+    this.selectedCapabilityKey.set(MANUAL_CAPABILITY);
+  }
+
+  onCapabilityChange(key: string): void {
+    this.selectedCapabilityKey.set(key);
+    const capability = this.capabilities().find(candidate => candidate.param_key === key);
+    if (capability) {
+      this.applyCapability(capability);
+    }
+  }
+
+  private applyCapability(capability: ParameterCapability): void {
+    this.paramKey.set(capability.param_key);
+    this.name.set(capability.name);
+    this.description.set(capability.description ?? '');
+    this.parameterType.set(capability.parameter_type);
+    this.valueType.set(capability.value_type);
+
+    this.minVal.set('');
+    this.maxVal.set('');
+    this.minLength.set('');
+    this.maxLength.set('');
+    this.pattern.set('');
+    this.allowBlank.set(false);
+    this.minItems.set('');
+    this.maxItems.set('');
+    this.jsonRules.set('');
+
+    const rules = capability.validation_rules;
+    if (rules) {
+      if (capability.value_type === 'INTEGER' || capability.value_type === 'DECIMAL') {
+        if (rules['min'] !== undefined) this.minVal.set(stringifyRuleValue(rules['min']));
+        if (rules['max'] !== undefined) this.maxVal.set(stringifyRuleValue(rules['max']));
+      } else if (capability.value_type === 'STRING') {
+        if (rules['min_length'] !== undefined)
+          this.minLength.set(stringifyRuleValue(rules['min_length']));
+        if (rules['max_length'] !== undefined)
+          this.maxLength.set(stringifyRuleValue(rules['max_length']));
+        if (rules['pattern'] !== undefined) this.pattern.set(stringifyRuleValue(rules['pattern']));
+        if (rules['allow_blank'] !== undefined) this.allowBlank.set(Boolean(rules['allow_blank']));
+      } else if (capability.value_type === 'ARRAY') {
+        if (rules['min_items'] !== undefined)
+          this.minItems.set(stringifyRuleValue(rules['min_items']));
+        if (rules['max_items'] !== undefined)
+          this.maxItems.set(stringifyRuleValue(rules['max_items']));
+      } else if (capability.value_type === 'OBJECT') {
+        this.jsonRules.set(JSON.stringify(rules, null, 2));
+      }
+    }
+
+    this.defaultValue.set(stringifyDefaultValue(capability.default_value));
+  }
 
   // Options for selectors with dynamic reactive localization
   readonly ownerMicroserviceOptions = computed<GenericSelectOption[]>(() => {
@@ -108,7 +236,6 @@ export class ParameterCreateDrawerComponent {
   readonly paramKey = signal('');
   readonly name = signal('');
   readonly description = signal('');
-  readonly ownerMicroservice = signal('T12_BACKOFFICE');
   readonly parameterType = linkedSignal(() => this.defaultClassification());
   readonly valueType = signal<ParameterValueType>('INTEGER');
   readonly defaultValue = signal('');
@@ -117,6 +244,14 @@ export class ParameterCreateDrawerComponent {
   readonly minVal = signal('');
   readonly maxVal = signal('');
   readonly jsonRules = signal('');
+  readonly minLength = signal('');
+  readonly maxLength = signal('');
+  readonly pattern = signal('');
+  /** The pattern as it is validated and sent: the spaces around it are not part of it. */
+  readonly trimmedPattern = computed(() => this.pattern().trim());
+  readonly allowBlank = signal(false);
+  readonly minItems = signal('');
+  readonly maxItems = signal('');
 
   readonly touched = signal(false);
 
@@ -125,9 +260,14 @@ export class ParameterCreateDrawerComponent {
     () => this.valueType() === 'INTEGER' || this.valueType() === 'DECIMAL',
   );
 
-  readonly isJsonStructureType = computed(
-    () => this.valueType() === 'OBJECT' || this.valueType() === 'ARRAY',
-  );
+  readonly isStringType = computed(() => this.valueType() === 'STRING');
+
+  readonly isArrayType = computed(() => this.valueType() === 'ARRAY');
+
+  readonly isObjectType = computed(() => this.valueType() === 'OBJECT');
+
+  /** OBJECT and ARRAY take their default value as JSON text. */
+  readonly isJsonStructureType = computed(() => this.isObjectType() || this.isArrayType());
 
   readonly defaultValueInputType = computed(() =>
     this.valueType() === 'INTEGER' || this.valueType() === 'DECIMAL' ? 'number' : 'text',
@@ -234,8 +374,54 @@ export class ParameterCreateDrawerComponent {
     return '';
   });
 
+  readonly minLengthError = computed(() =>
+    this.isStringType() ? this.countError(this.minLength()) : '',
+  );
+
+  readonly maxLengthError = computed(() =>
+    this.isStringType() ? this.countError(this.maxLength()) : '',
+  );
+
+  readonly lengthRangeError = computed(() =>
+    this.isStringType()
+      ? this.rangeOrderError(
+          this.minLength(),
+          this.maxLength(),
+          this.minLengthError() || this.maxLengthError(),
+          'admin.backoffice.parameters.create.validation.lengthRangeOrder',
+        )
+      : '',
+  );
+
+  readonly patternError = computed(() => {
+    const raw = this.trimmedPattern();
+    if (!this.isStringType() || raw === '' || isValidRegex(raw)) {
+      return '';
+    }
+    return this.i18n.t('admin.backoffice.parameters.create.validation.patternInvalid');
+  });
+
+  readonly minItemsError = computed(() =>
+    this.isArrayType() ? this.countError(this.minItems()) : '',
+  );
+
+  readonly maxItemsError = computed(() =>
+    this.isArrayType() ? this.countError(this.maxItems()) : '',
+  );
+
+  readonly itemsRangeError = computed(() =>
+    this.isArrayType()
+      ? this.rangeOrderError(
+          this.minItems(),
+          this.maxItems(),
+          this.minItemsError() || this.maxItemsError(),
+          'admin.backoffice.parameters.create.validation.itemsRangeOrder',
+        )
+      : '',
+  );
+
   readonly jsonRulesError = computed(() => {
-    if (!this.isJsonStructureType()) {
+    if (!this.isObjectType()) {
       return '';
     }
     const val = this.jsonRules().trim();
@@ -311,7 +497,7 @@ export class ParameterCreateDrawerComponent {
         return '';
       }
       case 'STRING':
-        return '';
+        return this.stringDefaultError(raw);
       case 'OBJECT': {
         try {
           const parsed: unknown = JSON.parse(raw);
@@ -335,7 +521,7 @@ export class ParameterCreateDrawerComponent {
               'admin.backoffice.parameters.create.validation.defaultValueInvalidJson',
             );
           }
-          return '';
+          return this.arrayDefaultError(raw);
         } catch {
           return this.i18n.t(
             'admin.backoffice.parameters.create.validation.defaultValueInvalidJson',
@@ -355,7 +541,14 @@ export class ParameterCreateDrawerComponent {
       !this.minValError() &&
       !this.maxValError() &&
       !this.numericRangeError() &&
-      !this.jsonRulesError(),
+      !this.jsonRulesError() &&
+      !this.minLengthError() &&
+      !this.maxLengthError() &&
+      !this.lengthRangeError() &&
+      !this.patternError() &&
+      !this.minItemsError() &&
+      !this.maxItemsError() &&
+      !this.itemsRangeError(),
   );
 
   constructor() {
@@ -396,7 +589,11 @@ export class ParameterCreateDrawerComponent {
       if (Object.keys(rules).length > 0) {
         validationRules = rules;
       }
-    } else if (this.isJsonStructureType()) {
+    } else if (this.isStringType()) {
+      validationRules = this.stringRules();
+    } else if (this.isArrayType()) {
+      validationRules = this.arrayRules();
+    } else if (this.isObjectType()) {
       const json = this.jsonRules().trim();
       if (json) {
         try {
@@ -452,6 +649,7 @@ export class ParameterCreateDrawerComponent {
   }
 
   private resetForm(): void {
+    this.selectedCapabilityKey.set(MANUAL_CAPABILITY);
     this.paramKey.set('');
     this.name.set('');
     this.description.set('');
@@ -462,7 +660,103 @@ export class ParameterCreateDrawerComponent {
     this.minVal.set('');
     this.maxVal.set('');
     this.jsonRules.set('');
+    this.minLength.set('');
+    this.maxLength.set('');
+    this.pattern.set('');
+    this.allowBlank.set(false);
+    this.minItems.set('');
+    this.maxItems.set('');
     this.touched.set(false);
+  }
+
+  /** Rules of a STRING: only what the person filled in; blank text is refused by default. */
+  private stringRules(): Record<string, unknown> | null {
+    const rules: Record<string, unknown> = {};
+    const min = this.minLength().trim();
+    const max = this.maxLength().trim();
+    if (min !== '') {
+      rules['min_length'] = Number(min);
+    }
+    if (max !== '') {
+      rules['max_length'] = Number(max);
+    }
+    const pattern = this.trimmedPattern();
+    if (pattern !== '') {
+      rules['pattern'] = pattern;
+    }
+    if (this.allowBlank()) {
+      rules['allow_blank'] = true;
+    }
+    return Object.keys(rules).length > 0 ? rules : null;
+  }
+
+  /** Rules of an ARRAY: the minimum and maximum of elements. */
+  private arrayRules(): Record<string, unknown> | null {
+    const rules: Record<string, unknown> = {};
+    const min = this.minItems().trim();
+    const max = this.maxItems().trim();
+    if (min !== '') {
+      rules['min_items'] = Number(min);
+    }
+    if (max !== '') {
+      rules['max_items'] = Number(max);
+    }
+    return Object.keys(rules).length > 0 ? rules : null;
+  }
+
+  /** Error of an optional count (a length or a number of elements); empty when it is valid. */
+  private countError(raw: string): string {
+    const value = raw.trim();
+    if (value === '' || isNonNegativeInteger(value)) {
+      return '';
+    }
+    return this.i18n.t('admin.backoffice.parameters.create.validation.nonNegativeInteger');
+  }
+
+  /** Error when the minimum is greater than the maximum; skipped while either one is invalid. */
+  private rangeOrderError(minRaw: string, maxRaw: string, fieldError: string, key: string): string {
+    const min = minRaw.trim();
+    const max = maxRaw.trim();
+    if (fieldError || min === '' || max === '' || Number(min) <= Number(max)) {
+      return '';
+    }
+    return this.i18n.t(key);
+  }
+
+  /** Checks the default text of a STRING against the length and pattern rules above. */
+  private stringDefaultError(raw: string): string {
+    const min = this.minLength().trim();
+    const max = this.maxLength().trim();
+    if (isNonNegativeInteger(min) && raw.length < Number(min)) {
+      return this.i18n.t('admin.backoffice.parameters.create.validation.defaultValueTooShort');
+    }
+    if (isNonNegativeInteger(max) && raw.length > Number(max)) {
+      return this.i18n.t('admin.backoffice.parameters.create.validation.defaultValueTooLong');
+    }
+    const pattern = this.trimmedPattern();
+    if (pattern !== '' && isValidRegex(pattern) && !matchesWholePattern(raw, pattern)) {
+      return this.i18n.t(
+        'admin.backoffice.parameters.create.validation.defaultValuePatternMismatch',
+      );
+    }
+    return '';
+  }
+
+  /** Checks the number of elements of the default list of an ARRAY against the rules above. */
+  private arrayDefaultError(raw: string): string {
+    const size = jsonListLength(raw);
+    const min = this.minItems().trim();
+    const max = this.maxItems().trim();
+    if (size === null) {
+      return '';
+    }
+    if (isNonNegativeInteger(min) && size < Number(min)) {
+      return this.i18n.t('admin.backoffice.parameters.create.validation.defaultValueTooFewItems');
+    }
+    if (isNonNegativeInteger(max) && size > Number(max)) {
+      return this.i18n.t('admin.backoffice.parameters.create.validation.defaultValueTooManyItems');
+    }
+    return '';
   }
 
   protected focusFirstInvalid(): void {

@@ -36,6 +36,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
@@ -340,11 +341,8 @@ export class CalibrationRunsTabComponent {
         },
         error: (failure: unknown) => {
           this.starting.set(false);
-          const code = calibrationErrorCode(failure);
           this.startError.set(
-            this.i18n.t(
-              (code ? START_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
-            ),
+            this.rejectionText(failure, START_ERRORS, 'courses.calibration.errors.startFailed'),
           );
           // The group may exist even if the answer was lost: show it, and once it shows up the
           // retry key is done (see groupsBeforeFailedStart).
@@ -463,8 +461,19 @@ export class CalibrationRunsTabComponent {
 
   /** @param runId a run @returns the rows of its metrics table */
   metricRows(runId: string): GenericTableRow[] {
-    return (this.metricsByRun()[runId]?.value()?.metrics ?? []).map(metric => ({
-      case: shortId(metric.case_id),
+    const metrics = this.metricsByRun()[runId]?.value()?.metrics ?? [];
+    // A case has one row per dimension: it keeps the number of its first row, never a piece of its id.
+    const caseNumbers = new Map<string, number>();
+    const caseNumber = (caseId: string): number => {
+      let number = caseNumbers.get(caseId);
+      if (number === undefined) {
+        number = caseNumbers.size + 1;
+        caseNumbers.set(caseId, number);
+      }
+      return number;
+    };
+    return metrics.map(metric => ({
+      case: caseNumber(metric.case_id),
       dimension: this.dimensionLabel(metric.dimension ?? metric.subcriterion_id ?? null),
       human: metric.human_score,
       model: metric.model_score,
@@ -537,8 +546,10 @@ export class CalibrationRunsTabComponent {
         },
         error: (failure: unknown) => {
           const code = calibrationErrorCode(failure);
-          const message = this.i18n.t(
-            (code ? ACTIVATION_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
+          const message = this.rejectionText(
+            failure,
+            ACTIVATION_ERRORS,
+            'courses.calibration.errors.activationFailed',
           );
           if (code && RETRY_WITH_NEW_PREVIEW.includes(code)) {
             // The token is single use: the state changed, so ask for a new list.
@@ -588,7 +599,25 @@ export class CalibrationRunsTabComponent {
 
   /** @param iso instant @returns the date in the active language */
   date(iso: string): string {
-    return formatDate(iso, 'dd/MM/yyyy HH:mm', this.i18n.locale());
+    return formatDate(iso, 'short', this.i18n.locale());
+  }
+
+  /**
+   * The text of a rejected request: the calibration code this action explains, else the shared
+   * text of the backend code or agreed type, else what failed. Never the backend `detail`.
+   *
+   * @param failure the failed request
+   * @param codes the texts this action has per calibration code
+   * @param fallbackKey what failed, for any other failure
+   */
+  private rejectionText(
+    failure: unknown,
+    codes: Partial<Record<CalibrationErrorCode, string>>,
+    fallbackKey: string,
+  ): string {
+    const code = calibrationErrorCode(failure);
+    const key = code ? codes[code] : undefined;
+    return key ? this.i18n.t(key) : userErrorMessage(failure, this.i18n, this.i18n.t(fallbackKey));
   }
 
   /**
@@ -629,7 +658,6 @@ export class CalibrationRunsTabComponent {
             message,
           }),
         error: (failure: unknown) => {
-          const code = calibrationErrorCode(failure);
           this.activation.set({
             groupId,
             runId,
@@ -637,20 +665,13 @@ export class CalibrationRunsTabComponent {
             preview: null,
             selected: new Set(),
             kept,
-            message: this.i18n.t(
-              (code ? ACTIVATION_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
+            message: this.rejectionText(
+              failure,
+              ACTIVATION_ERRORS,
+              'courses.calibration.errors.previewFailed',
             ),
           });
         },
       });
   }
-}
-
-/**
- * @param id a UUID
- * @returns its last block, random in real ids and enough to tell rows apart on screen
- */
-function shortId(id: string): string {
-  const blocks = id.split('-');
-  return blocks[blocks.length - 1].slice(-8) || id;
 }

@@ -27,7 +27,7 @@ import { withTestCards } from './cards/cards.store-slice';
 import { readGradingSuites } from './cards/grading-yaml-to-cards';
 import { withDryRun } from './dry-run/dry-run.store-slice';
 import { compileGradingYaml } from './compile/compile-grading-yaml';
-import { readGradingExecution } from './grading-yaml.util';
+import { GradingYamlParseError, readGradingExecution } from './grading-yaml.util';
 import { computeTotals, totalsLimitErrors } from './totals/grading-totals';
 import { withGradingValidation } from './validation/grading-validation.store-slice';
 
@@ -57,6 +57,18 @@ export function validOptions(options: readonly number[], max: number): number[] 
 }
 
 /**
+ * Whether a custom limit is acceptable: a whole number from 1 up to the profile maximum.
+ * The Sandbox accepts any value in that range, not only the preset options.
+ *
+ * @param value candidate limit
+ * @param max maximum allowed by the selected profile
+ * @returns true when the value can be used as a limit
+ */
+export function isLimitWithinMax(value: number | null, max: number): value is number {
+  return value !== null && Number.isInteger(value) && value >= 1 && value <= max;
+}
+
+/**
  * Picks the default value when it is a valid option, otherwise the first valid option.
  *
  * @param options valid options of the selected profile
@@ -79,6 +91,8 @@ interface AutoGradingSelectionState {
   readonly timeoutSec: number | null;
   readonly memoryMb: number | null;
   readonly yamlInvalid: boolean;
+  /** Line of the first `grading.yml` syntax error, or `null` when it has no position. */
+  readonly yamlErrorLine: number | null;
 }
 
 const initialSelectionState: AutoGradingSelectionState = {
@@ -87,6 +101,7 @@ const initialSelectionState: AutoGradingSelectionState = {
   timeoutSec: null,
   memoryMb: null,
   yamlInvalid: false,
+  yamlErrorLine: null,
 };
 
 function parseProfiles(wire: GradingProfilesWire | undefined): GradingProfile[] {
@@ -96,15 +111,27 @@ function parseProfiles(wire: GradingProfilesWire | undefined): GradingProfile[] 
   return mapGradingProfiles(wire);
 }
 
-function checkYamlInvalid(gradingYaml?: string | null): boolean {
+type YamlValidity = Pick<AutoGradingSelectionState, 'yamlInvalid' | 'yamlErrorLine'>;
+
+const VALID_YAML: YamlValidity = { yamlInvalid: false, yamlErrorLine: null };
+
+/** Invalid state for a failed read, keeping the line of the first syntax error. */
+function invalidYaml(error: unknown): YamlValidity {
+  return {
+    yamlInvalid: true,
+    yamlErrorLine: error instanceof GradingYamlParseError ? error.line : null,
+  };
+}
+
+function checkYamlValidity(gradingYaml?: string | null): YamlValidity {
   if (gradingYaml === undefined || gradingYaml === null || gradingYaml.trim() === '') {
-    return false;
+    return VALID_YAML;
   }
   try {
     readGradingExecution(gradingYaml);
-    return false;
-  } catch {
-    return true;
+    return VALID_YAML;
+  } catch (error) {
+    return invalidYaml(error);
   }
 }
 
@@ -129,15 +156,13 @@ export function resolveProfileLimits(
   );
   const validMemories = validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
 
-  const timeoutSec =
-    currentTimeout !== null && validTimeouts.includes(currentTimeout)
-      ? currentTimeout
-      : defaultOrFirst(validTimeouts, profile.limits.defaultTimeoutSec);
+  const timeoutSec = isLimitWithinMax(currentTimeout, profile.limits.maxTimeoutSec)
+    ? currentTimeout
+    : defaultOrFirst(validTimeouts, profile.limits.defaultTimeoutSec);
 
-  const memoryMb =
-    currentMemory !== null && validMemories.includes(currentMemory)
-      ? currentMemory
-      : defaultOrFirst(validMemories, profile.limits.defaultMemoryMb);
+  const memoryMb = isLimitWithinMax(currentMemory, profile.limits.maxMemoryMb)
+    ? currentMemory
+    : defaultOrFirst(validMemories, profile.limits.defaultMemoryMb);
 
   return { timeoutSec, memoryMb };
 }
@@ -150,11 +175,11 @@ function resolveSelectionOnLoad(
   if (profiles.length === 0) {
     return {
       ...initialSelectionState,
-      yamlInvalid: checkYamlInvalid(gradingYaml),
+      ...checkYamlValidity(gradingYaml),
     };
   }
 
-  let yamlInvalid = false;
+  let yamlValidity = VALID_YAML;
 
   if (gradingYaml !== undefined && gradingYaml !== null && gradingYaml.trim() !== '') {
     try {
@@ -173,12 +198,12 @@ function resolveSelectionOnLoad(
             selectedProfileId: targetProfile.id,
             timeoutSec,
             memoryMb,
-            yamlInvalid: false,
+            ...VALID_YAML,
           };
         }
       }
-    } catch {
-      yamlInvalid = true;
+    } catch (error) {
+      yamlValidity = invalidYaml(error);
     }
   }
 
@@ -200,7 +225,7 @@ function resolveSelectionOnLoad(
         selectedProfileId: existingSelectedProfile.id,
         timeoutSec,
         memoryMb,
-        yamlInvalid: false,
+        ...VALID_YAML,
       };
     }
   }
@@ -213,7 +238,7 @@ function resolveSelectionOnLoad(
     selectedProfileId: firstProfile.id,
     timeoutSec,
     memoryMb,
-    yamlInvalid,
+    ...yamlValidity,
   };
 }
 
@@ -277,7 +302,7 @@ export const AutoGradingStore = signalStore(
           case 'idle':
             return {
               ...initialSelectionState,
-              yamlInvalid: checkYamlInvalid(_gradingYaml()),
+              ...checkYamlValidity(_gradingYaml()),
             };
           case 'loading':
           case 'error':
@@ -297,6 +322,7 @@ export const AutoGradingStore = signalStore(
     const timeoutSec = computed((): number | null => store._selection().timeoutSec);
     const memoryMb = computed((): number | null => store._selection().memoryMb);
     const yamlInvalid = computed((): boolean => store._selection().yamlInvalid);
+    const yamlErrorLine = computed((): number | null => store._selection().yamlErrorLine);
 
     const selectedProfile = computed(
       (): GradingProfile | null =>
@@ -326,6 +352,7 @@ export const AutoGradingStore = signalStore(
       timeoutSec,
       memoryMb,
       yamlInvalid,
+      yamlErrorLine,
       selectedProfile,
       timeoutOptions,
       memoryOptions,
@@ -450,6 +477,7 @@ export const AutoGradingStore = signalStore(
         timeoutSec: store.timeoutSec(),
         memoryMb: store.memoryMb(),
         cards: store.cards(),
+        retiredIds: store.retiredIds(),
       }),
     ),
   })),
@@ -479,7 +507,7 @@ export const AutoGradingStore = signalStore(
       const profiles = outcome.status === 'loaded' ? outcome.profiles : store._selection().profiles;
       const next = resolveSelectionOnLoad(profiles, store._selection(), yaml);
       const suites = readGradingSuites(yaml);
-      store.loadCards(suites.cards);
+      store.loadCards(suites.cards, suites.retiredIds ?? []);
       patchState(store, {
         _selection: next,
         suitesUnsupported: suites.unsupported,
@@ -513,7 +541,8 @@ export const AutoGradingStore = signalStore(
     },
 
     setTimeoutSec(n: number): void {
-      if (store.timeoutOptions().includes(n)) {
+      const profile = store.selectedProfile();
+      if (profile && isLimitWithinMax(n, profile.limits.maxTimeoutSec)) {
         const current = store._selection();
         patchState(store, {
           _selection: {
@@ -525,7 +554,8 @@ export const AutoGradingStore = signalStore(
     },
 
     setMemoryMb(n: number): void {
-      if (store.memoryOptions().includes(n)) {
+      const profile = store.selectedProfile();
+      if (profile && isLimitWithinMax(n, profile.limits.maxMemoryMb)) {
         const current = store._selection();
         patchState(store, {
           _selection: {
@@ -552,6 +582,9 @@ export const AutoGradingStore = signalStore(
       patchState(store, {
         _selection: initialSelectionState,
         cards: [],
+        retiredIds: [],
+        savedCardIds: [],
+        revision: store.revision() + 1,
         suitesUnsupported: false,
         allTouched: false,
       });

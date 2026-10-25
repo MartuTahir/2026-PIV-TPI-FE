@@ -1,6 +1,6 @@
 import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CanMatchFn, provideRouter, Route, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, CanMatchFn, provideRouter, Route, UrlTree } from '@angular/router';
 
 import { spanishI18n } from '../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../core/services/token-store.service';
@@ -9,6 +9,7 @@ import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
@@ -28,6 +29,7 @@ import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-gra
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
 import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
 import { ManualCorrectionPageComponent } from '../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component';
+import { WellbeingPageComponent } from '../notifications/wellbeing/pages/wellbeing-page/wellbeing-page.component';
 
 const es = spanishI18n();
 
@@ -77,6 +79,7 @@ describe('COURSES_ROUTES', () => {
       'settings',
       'ai-consumption',
       'parameters',
+      'wellbeing',
     ]) {
       expect(childPaths).toContain(section);
     }
@@ -93,6 +96,17 @@ describe('COURSES_ROUTES', () => {
     expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
   });
 
+  it('lazy loads the student wellbeing dashboard next to attendance', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const wellbeing = children.find(child => child.path === 'wellbeing');
+    if (!wellbeing?.loadComponent) {
+      throw new Error('wellbeing is not lazy loaded');
+    }
+
+    expect(wellbeing.canActivate).toEqual([cohortStudentGuard]);
+    expect((await wellbeing.loadComponent()) as Type<unknown>).toBe(WellbeingPageComponent);
+  });
+
   it('redirects the retired sections tab to the integrated general page', () => {
     const sections = (routeAt(':cohortId').children ?? []).find(child => child.path === 'sections');
 
@@ -107,6 +121,14 @@ describe('COURSES_ROUTES', () => {
     if (!settings?.loadComponent) throw new Error('section settings is not lazy loaded');
 
     expect((await settings.loadComponent()) as Type<unknown>).toBe(SectionSettingsPageComponent);
+  });
+
+  it('guards cohort-level material creation as a professor route', () => {
+    const route = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'general/resources/new',
+    );
+
+    expect(route?.canActivate).toEqual([cohortProfessorGuard]);
   });
 
   it('leaves the course list and the access denied page unguarded', () => {
@@ -305,6 +327,19 @@ describe('COURSES_ROUTES', () => {
     expect(editor('questions/:itemId/edit')?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(editor('questions/new')?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(editor('')?.canDeactivate).toBeUndefined();
+  });
+
+  it('embeds the course market under a professor guard, handing it the cohort id as courseId', () => {
+    const market = (routeAt(':cohortId').children ?? []).find(child => child.path === 'market');
+    const resolveCourseId = market?.resolve?.['courseId'] as (
+      route: ActivatedRouteSnapshot,
+    ) => string;
+    const route = {
+      pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-7' } }, { params: {} }],
+    } as unknown as ActivatedRouteSnapshot;
+
+    expect(market?.canActivate).toEqual([cohortProfessorGuard]);
+    expect(resolveCourseId(route)).toBe('c-7');
   });
 
   it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {

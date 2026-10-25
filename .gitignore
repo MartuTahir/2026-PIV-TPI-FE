@@ -33,6 +33,8 @@ graphify-out/
 .skill-hub/
 .harness/bypass.log
 .harness/status.log
+.claude/
+.atl/
 
 # Local dev proxy profiles
 proxy.conf.*-local.cjs

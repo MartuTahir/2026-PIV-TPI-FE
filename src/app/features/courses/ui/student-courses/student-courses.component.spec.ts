@@ -65,6 +65,9 @@ describe('StudentCoursesComponent', () => {
     expect(element().textContent).toContain('Mis Cursos');
     expect(element().textContent).toContain('activas en curso');
     expect(element().textContent).not.toContain('Ir a Desafíos');
+    const hintButton = element().querySelector('.title-row app-help-hint button');
+    expect(hintButton?.getAttribute('aria-label')).toBe('Ayuda: Tus cursos y modos de vista');
+    expect(element().querySelector('generic-title app-help-hint')).toBeNull();
   });
 
   it('shows only the active courses by default', () => {

@@ -1,5 +1,10 @@
+import { RelativeTimeUnit, relativeTimeParts } from '../../../../../core/format';
+import { I18nPort } from '../../../../../core/i18n';
+
 import { DataFreshness, SourceFreshness } from '../../../data-access/reports.models';
+import { translatedOr } from '../../../data-access/risk-labels';
 import { teamName } from '../../../data-access/team-names';
+import { reportSourceLabel } from './report-builder.models';
 
 /**
  * Human-friendly presentation of a report's data freshness (filas 31+34).
@@ -22,6 +27,13 @@ export interface ElapsedParts {
   value: number;
   unit: ElapsedUnit;
 }
+
+/** The unit of core each unit of this screen is written in. */
+const ELAPSED_UNITS: Readonly<Partial<Record<RelativeTimeUnit, ElapsedUnit>>> = {
+  minute: 'minutes',
+  hour: 'hours',
+  day: 'days',
+};
 
 /** Spanish sentence for a source that never published. */
 export const NEVER_PUBLISHED_TEXT = 'sin eventos';
@@ -62,34 +74,47 @@ export function elapsedParts(minutes: number | null): ElapsedParts | null {
   if (minutes === null || Number.isNaN(minutes)) {
     return null;
   }
-  const safe = Math.max(0, minutes);
-  if (safe < 60) {
-    return { value: Math.round(safe), unit: 'minutes' };
-  }
-  if (safe < 24 * 60) {
-    return { value: Math.max(1, Math.round(safe / 60)), unit: 'hours' };
-  }
-  return { value: Math.max(1, Math.round(safe / (24 * 60))), unit: 'days' };
+  // The unit and the count come from core; here only the bounds (minutes to days) and the shape
+  // this screen reads are decided.
+  const parts = relativeTimeParts(-Math.max(0, minutes) * 60, {
+    smallestUnit: 'minute',
+    largestUnit: 'day',
+  });
+  const unit = parts === null ? undefined : ELAPSED_UNITS[parts.unit];
+  return parts === null || unit === undefined ? null : { value: Math.abs(parts.value), unit };
 }
 
 /**
  * Words for how long ago the data stopped: "hace 5 min", "hace 2 h", "hace 3 días".
  *
  * @param minutes minutes elapsed, or null when no event ever arrived
- * @returns the Spanish sentence, or "sin eventos" when there is no last event
+ * @param i18n active language for the duration and the no-events label
+ * @returns the sentence, or "sin eventos" when there is no last event
  */
-export function humanDuration(minutes: number | null): string {
+export function humanDuration(minutes: number | null, i18n?: I18nPort): string {
   const parts = elapsedParts(minutes);
   if (parts === null) {
-    return NEVER_PUBLISHED_TEXT;
+    return translatedOr(i18n, 'admin.reportBuilder.freshness.never', NEVER_PUBLISHED_TEXT);
   }
   if (parts.unit === 'minutes') {
-    return `hace ${parts.value} min`;
+    return translatedOr(
+      i18n,
+      'admin.reportBuilder.freshness.minutesAgo',
+      `hace ${parts.value} min`,
+      { count: parts.value },
+    );
   }
   if (parts.unit === 'hours') {
-    return `hace ${parts.value} h`;
+    return translatedOr(i18n, 'admin.reportBuilder.freshness.hoursAgo', `hace ${parts.value} h`, {
+      count: parts.value,
+    });
   }
-  return parts.value === 1 ? 'hace 1 día' : `hace ${parts.value} días`;
+  return translatedOr(
+    i18n,
+    `admin.reportBuilder.freshness.${parts.value === 1 ? 'oneDayAgo' : 'daysAgo'}`,
+    parts.value === 1 ? 'hace 1 día' : `hace ${parts.value} días`,
+    { count: parts.value },
+  );
 }
 
 /**
@@ -134,14 +159,25 @@ export function sourcesNeedingAttention(sources: readonly SourceFreshness[]): So
  * @param sources stale or never-published sources
  * @returns the joined sentence, or an empty string when none were given
  */
-export function delayedSourcesSentence(sources: readonly SourceFreshness[]): string {
+export function delayedSourcesSentence(
+  sources: readonly SourceFreshness[],
+  i18n?: I18nPort,
+): string {
   if (sources.length === 0) {
     return '';
   }
-  const named = sources.map(
-    source => `${teamName(source.sourceTeam)} (${humanDuration(source.minutesSinceLastEvent)})`,
+  const named = sources.map(source => {
+    const name =
+      reportSourceLabel(source.sourceTeam, i18n) ??
+      (i18n ? i18n.t('admin.reportBuilder.freshness.unknownSource') : teamName(source.sourceTeam));
+    return `${name} (${humanDuration(source.minutesSinceLastEvent, i18n)})`;
+  });
+  return translatedOr(
+    i18n,
+    'admin.reportBuilder.freshness.delayedSources',
+    `Fuentes atrasadas: ${named.join(', ')}.`,
+    { sources: named.join(', ') },
   );
-  return `Fuentes atrasadas: ${named.join(', ')}.`;
 }
 
 /**
@@ -156,12 +192,23 @@ export function delayedSourcesSentence(sources: readonly SourceFreshness[]): str
 export function buildFreshnessNotice(
   freshness: DataFreshness | null,
   unavailableLabels: readonly string[],
+  i18n?: I18nPort,
 ): FreshnessNotice | null {
   if (freshness === null) {
     return {
       tone: 'info',
-      title: FRESHNESS_UNKNOWN_TITLE,
-      paragraphs: ['El backend no informó hasta cuándo llegan los datos de este reporte.'],
+      title: translatedOr(
+        i18n,
+        'admin.reportBuilder.freshness.unknownTitle',
+        FRESHNESS_UNKNOWN_TITLE,
+      ),
+      paragraphs: [
+        translatedOr(
+          i18n,
+          'admin.reportBuilder.freshness.unknownBody',
+          'El backend no informó hasta cuándo llegan los datos de este reporte.',
+        ),
+      ],
     };
   }
 
@@ -173,13 +220,27 @@ export function buildFreshnessNotice(
     const cutoff = formatCutoff(freshness.asOf);
     paragraphs.push(
       cutoff === null
-        ? 'Ninguna de las fuentes publicó eventos todavía.'
-        : `El reporte incluye los eventos recibidos hasta el ${cutoff}.`,
+        ? translatedOr(
+            i18n,
+            'admin.reportBuilder.freshness.noEvents',
+            'Ninguna de las fuentes publicó eventos todavía.',
+          )
+        : translatedOr(
+            i18n,
+            'admin.reportBuilder.freshness.cutoff',
+            `El reporte incluye los eventos recibidos hasta el ${cutoff}.`,
+            { cutoff },
+          ),
     );
     paragraphs.push(
-      `Alguna fuente superó los ${freshness.thresholdMinutes} minutos sin novedades.`,
+      translatedOr(
+        i18n,
+        'admin.reportBuilder.freshness.threshold',
+        `Alguna fuente superó los ${freshness.thresholdMinutes} minutos sin novedades.`,
+        { minutes: freshness.thresholdMinutes },
+      ),
     );
-    const named = delayedSourcesSentence(sourcesNeedingAttention(freshness.sources));
+    const named = delayedSourcesSentence(sourcesNeedingAttention(freshness.sources), i18n);
     if (named !== '') {
       paragraphs.push(named);
     }
@@ -188,9 +249,12 @@ export function buildFreshnessNotice(
   if (unavailableLabels.length > 0) {
     isWarning = true;
     paragraphs.push(
-      `Las siguientes métricas aún no se encuentran disponibles para este período o integración: ${unavailableLabels.join(
-        ', ',
-      )}.`,
+      translatedOr(
+        i18n,
+        'admin.reportBuilder.freshness.unavailable',
+        `Las siguientes métricas aún no se encuentran disponibles para este período o integración: ${unavailableLabels.join(', ')}.`,
+        { metrics: unavailableLabels.join(', ') },
+      ),
     );
   }
 
@@ -199,7 +263,9 @@ export function buildFreshnessNotice(
   }
 
   if (isWarning) {
-    const title = freshness.stale ? STALE_TITLE : METRICS_PENDING_TITLE;
+    const title = freshness.stale
+      ? translatedOr(i18n, 'admin.reportBuilder.freshness.staleTitle', STALE_TITLE)
+      : translatedOr(i18n, 'admin.reportBuilder.freshness.pendingTitle', METRICS_PENDING_TITLE);
     return { tone: 'warning', title, paragraphs };
   }
 

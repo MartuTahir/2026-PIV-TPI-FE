@@ -1,15 +1,25 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import * as THREE from 'three';
 import { AssetCacheService } from './asset-cache.service';
+import { WorldTextures } from './world-3d.textures';
+import {
+  applyVolcanoMaterial,
+  buildProcedural,
+  buildProceduralBird,
+  buildProceduralFish,
+  trailRoad,
+} from './world-3d.procedural';
 import { CameraController } from './camera-controller';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
+import { fitSpaceAnnex } from './space-annex-fit';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
 import {
   buildOcean,
   OCEAN_Y,
+  MEADOW_LAKE_PALETTE,
   pickWanderTarget,
   pickWanderTargetArc,
   stepShipToward,
@@ -19,11 +29,9 @@ import {
 import {
   buildDeadTree,
   buildFallenTrunk,
-  buildFire,
   buildWreckedCar,
   disposeSmokeTexture,
   seededRand,
-  type Rand,
 } from './zombie-props';
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { EnvironmentTheme } from '../data-access/theme/theme.service';
@@ -36,10 +44,12 @@ import {
   LIBRARY_ID,
   type ModulePlaced,
   type NpcSpot,
+  type PortalPlaced,
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
-import { fogAnchorsOf, fogNodeOf } from '../domain/world-gen/fog-spots';
+import { buildPortal, portalLabel, type PortalState } from './zone-portal';
+import { fogAnchorsOf, fogNodeOf, fogPuffsOf } from '../domain/world-gen/fog-spots';
 import { worldBackgroundAsset } from './world-background-assets';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
 import {
@@ -51,9 +61,6 @@ import {
 } from '../domain/npc/mentor-look';
 import {
   ZOMBIE_CAMPFIRE,
-  ZOMBIE_DEAD_TREE,
-  ZOMBIE_TRUNK,
-  ZOMBIE_WRECK,
   ZOMBIE_WRECK_FIRE,
   ZOMBIE_CITY_LOW,
   ZOMBIE_CITY_TALL,
@@ -74,6 +81,15 @@ import { CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
 import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
 import { colorizePanda } from './panda-color';
 import { buildIconObject, buildPlaceIconObject } from '../ui/icon-3d/icon-3d-geometries';
+import {
+  UNLOCK_PULSE_SECONDS,
+  UNLOCK_TRAVEL_SECONDS,
+  advanceUnlockRing,
+  createUnlockRing,
+  disposeUnlockRing,
+  projectToCanvas,
+  type UnlockRing,
+} from './unlock-ring';
 
 interface VolcanoState {
   x: number;
@@ -255,6 +271,9 @@ const SPACE_LIFT: Record<string, number> = {
   [`${SPACE}/pickup_crate_1.glb`]: 0.429,
 };
 const isSpaceProp = (m: string): boolean => m.startsWith(`${SPACE}/`);
+// SPACE_SCALE sizes the kit as scenery; the building of a node is what the student looks for, so it
+// draws larger (the round rover ~1.7u and the ground panel ~1.1u, inside a ~1.9u tile).
+const SPACE_ANNEX_BOOST = 1.6;
 // Graveyard kit (Kenney) is close to the hexagon pack's size: scales measured from each .glb's
 // bounding box so a gravestone reaches the student's waist (~0.7u), a pine ~1.8u and the crypt
 // fits a tile. A model without an entry takes CEMETERY_DEFAULT_SCALE.
@@ -407,6 +426,8 @@ const MOON_DUST_LIFE = 0.9;
 const NPC_HIGHLIGHT_SECONDS = 8;
 /** How far from a character the node list leaves the student (characters have no collider). */
 const NPC_STAND_RING = 1.3;
+/** Radius of the gold ring at the base of an unlocked node. */
+const UNLOCK_NODE_RING_RADIUS = 1.5;
 
 /**
  * What happened when the node list asked to go to a node: the character is walking there, the
@@ -504,11 +525,15 @@ const EMBER_HEIGHT = 12;
 /** Cherry-blossom petals drifting around the Japan plum trees. */
 const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
-/** Puffs drawn over each blocked node: dense over a tower, lighter over a chest. */
-const FOG_PUFFS_DENSE = 8;
-const FOG_PUFFS_LIGHT = 3;
-/** Hard cap of fog sprites alive at once (a world with every node still blocked). */
-const FOG_POOL_MAX = 200;
+const FOG_PUFFS_DENSE = 56;
+const FOG_PUFFS_LIGHT = 44;
+/**
+ * Safety cap of fog sprites alive at once. The pool grows with the blocked nodes, so a world with
+ * every node blocked still shows all of them (2000 / 56 puffs = 35 towers).
+ */
+const FOG_POOL_MAX = 2000;
+/** Grey of the fog over a blocked tower or chest, dark enough to read against any biome. */
+const FOG_NODE_TINT = 0x59616b;
 
 export interface WorldCallbacks {
   onProgress: (pct: number) => void;
@@ -516,6 +541,8 @@ export interface WorldCallbacks {
   onNearTower: (tower: ModulePlaced | null) => void;
   onNearMarket: (market: ModulePlaced | null) => void;
   onAtCastle: (atCastle: boolean) => void;
+  /** The student came close to, or left, the portal to a zone of the unit (HU-58); null = none. */
+  onNearPortal?: (portal: PortalPlaced | null) => void;
   /** The student entered/left the talking range of a character (space only); null = none. */
   onNearNpc?: (npc: NpcSpot | null) => void;
   /**
@@ -527,6 +554,7 @@ export interface WorldCallbacks {
 
 @Injectable()
 export class World3dService {
+  private readonly textures = new WorldTextures();
   private ngZone = inject(NgZone);
   private assets = inject(AssetCacheService);
   private avatarModular = inject(AvatarModularService);
@@ -566,6 +594,10 @@ export class World3dService {
   private castleXZ = { x: 0, z: 0 };
   private groups = new Map<string, THREE.Object3D[]>();
   private fogWall: THREE.Sprite[] = [];
+  private readonly attachmentFogBounds = new Map<
+    string,
+    { x: number; z: number; height: number; radius: number }
+  >();
   private floaters: { s: THREE.Sprite; y: number; p: number }[] = [];
   private spinners: THREE.Object3D[] = [];
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
@@ -583,7 +615,6 @@ export class World3dService {
   /** Space: moon dust puffs at the student's feet while walking (pooled sprites). */
   private dust: { s: THREE.Sprite; age: number; vx: number; vz: number }[] = [];
   private dustTimer = 0;
-  private dustTex: THREE.Texture | null = null;
   private lastCharXZ: { x: number; z: number } | null = null;
   private neonGlow: THREE.MeshBasicMaterial[] = [];
   private neonObjs: THREE.Object3D[] = [];
@@ -669,6 +700,9 @@ export class World3dService {
   private planets: { g: THREE.Group; baseY: number; spin: number; phase: number }[] = [];
   private effectsOn = true;
   private biome: Biome = 'meadow';
+  private meadowSceneryGroup: THREE.Group | null = null;
+  private meadowCloudsGroup: THREE.Group | null = null;
+  private meadowGeneration = 0;
   private japanCityGroup: THREE.Group | null = null;
   private japanApartmentGroup: THREE.Group | null = null;
   /** Japan sky clouds (soft sprites over the island) and their group, for teardown. */
@@ -694,6 +728,18 @@ export class World3dService {
   private partying = false;
   private partyT = 0;
 
+  /**
+   * Unlock animation playing now: camera trip to the node, gold ring at its base and the sign the
+   * page draws when the camera arrives. Null when nothing is celebrating.
+   */
+  private unlockCelebration: {
+    readonly point: THREE.Vector3;
+    ring: UnlockRing | null;
+    arrived: boolean;
+    onArrive: () => void;
+    onDone: () => void;
+  } | null = null;
+
   private layout: WorldLayout | null = null;
   private callbacks: WorldCallbacks | null = null;
 
@@ -701,6 +747,12 @@ export class World3dService {
   private lastNearAttachmentId: string | null = null;
   private lastNearTowerId: string | null = null;
   private lastNearMarketId: string | null = null;
+  /** Portals to the unit's zones on this island (HU-58), by zone id. */
+  private readonly portals = new Map<
+    string,
+    { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState }
+  >();
+  private lastNearPortalId: string | null = null;
   private lastAtCastle = false;
 
   // Navigation ring around character's legs/feet pointing to the next section/tower/annex
@@ -742,53 +794,6 @@ export class World3dService {
       } else {
         mat.color.multiply(tint);
       }
-      mat.needsUpdate = true;
-      mesh.material = mat;
-    });
-  }
-
-  /** Narrow path over a flat base: remaps by luminance (dark→path, light→base). */
-  private trailRoad(
-    g: THREE.Group,
-    baseHex: number,
-    darkHex: number,
-    linear = false,
-    byHue = false,
-  ): void {
-    // The shader writes linear values: `linear` converts the sRGB hexes so a dark biome stays dark.
-    // `byHue` tells the trail (tan: red above green) from the hex body (green) instead of by
-    // luminance, which does not separate them once the colors are remapped to a dark palette.
-    const kExpr = byHue
-      ? 'float k = 1.0 - smoothstep(0.0, 0.08, diffuseColor.r - diffuseColor.g);'
-      : 'float k = smoothstep(0.32, 0.42, lum);';
-    const toVec = (h: number): string => {
-      if (linear) {
-        const c = new THREE.Color(h);
-        return `vec3(${c.r}, ${c.g}, ${c.b})`;
-      }
-      return `vec3(${((h >> 16) & 255) / 255}, ${((h >> 8) & 255) / 255}, ${(h & 255) / 255})`;
-    };
-    g.traverse(o => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const mat = (
-        mesh.material as THREE.MeshStandardMaterial
-      ).clone() as THREE.MeshStandardMaterial & {
-        onBeforeCompile: (s: { fragmentShader: string }) => void;
-      };
-      mat.onBeforeCompile = (s): void => {
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <map_fragment>',
-          `#include <map_fragment>
-          {
-            vec3 baseC = ${toVec(baseHex)};
-            vec3 darkC = ${toVec(darkHex)};
-            float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-            ${kExpr}
-            diffuseColor.rgb = mix(darkC, baseC, k);
-          }`,
-        );
-      };
       mat.needsUpdate = true;
       mesh.material = mat;
     });
@@ -969,91 +974,6 @@ export class World3dService {
     });
   }
 
-  /** Dynamic material for volcanoes: animated lava flow in the cracks + ash on rock. */
-  private applyVolcanoMaterial(
-    g: THREE.Group,
-    uniforms: { uTime: { value: number }; uEruptionIntensity: { value: number } },
-  ): void {
-    g.traverse(o => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const mat = (
-        mesh.material as THREE.MeshStandardMaterial
-      ).clone() as THREE.MeshStandardMaterial & {
-        onBeforeCompile: (s: {
-          fragmentShader: string;
-          vertexShader: string;
-          uniforms: Record<string, { value: unknown }>;
-        }) => void;
-      };
-      mat.onBeforeCompile = (s): void => {
-        s.uniforms['uTime'] = uniforms.uTime;
-        s.uniforms['uEruptionIntensity'] = uniforms.uEruptionIntensity;
-
-        s.vertexShader = s.vertexShader.replace(
-          '#include <common>',
-          `#include <common>
-          varying vec3 vVolcanoNormal;
-          varying vec3 vVolcanoLocalPos;`,
-        );
-        s.vertexShader = s.vertexShader.replace(
-          '#include <defaultnormal_vertex>',
-          `#include <defaultnormal_vertex>
-          vVolcanoNormal = normalize(transformedNormal);
-          vVolcanoLocalPos = position;`,
-        );
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <common>',
-          `#include <common>
-          uniform float uTime;
-          uniform float uEruptionIntensity;
-          varying vec3 vVolcanoNormal;
-          varying vec3 vVolcanoLocalPos;`,
-        );
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-          {
-            // Detection of the lava stream by warm saturation against the rock's gray
-            bool isLava = (diffuseColor.r - diffuseColor.b > 0.28) && (diffuseColor.r > 0.42);
-            if (isLava) {
-              // Continuous downward stream toward the base
-              float flowPhase = vVolcanoLocalPos.y * 6.2 + uTime * 3.4 + sin(vVolcanoLocalPos.x * 8.0) * 1.2;
-              float wave = sin(flowPhase) * 0.5 + 0.5;
-              float waveSharp = pow(wave, 2.5);
-
-              vec3 deepMagma = vec3(0.75, 0.10, 0.02);
-              vec3 brightOrange = vec3(1.0, 0.42, 0.04);
-              vec3 hotYellow = vec3(1.0, 0.92, 0.35);
-
-              vec3 lavaC = mix(deepMagma, brightOrange, wave);
-              lavaC = mix(lavaC, hotYellow, waveSharp * 0.9);
-
-              float intensity = uEruptionIntensity;
-              diffuseColor.rgb = lavaC * (1.1 + wave * 0.5) * intensity;
-            } else {
-              // Dark ash on the upper rock faces
-              float ash = smoothstep(0.45, 0.70, normalize(vVolcanoNormal).y);
-              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.26, 0.24, 0.23), ash * 0.75);
-            }
-          }`,
-        );
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <emissivemap_fragment>',
-          `#include <emissivemap_fragment>
-          {
-            bool isLava = (diffuseColor.r - diffuseColor.b > 0.28) && (diffuseColor.r > 0.42);
-            if (isLava) {
-              totalEmissiveRadiance += diffuseColor.rgb * (0.8 + 0.5 * uEruptionIntensity);
-            }
-          }`,
-        );
-      };
-      mat.needsUpdate = true;
-      mesh.material = mat;
-    });
-  }
-
   /**
    * Loads a model for the world. Models of the zombie pack come from another kit, so they are
    * normalized to the hex scale (wrapped in a group: callers set position/rotation/scale on it).
@@ -1107,125 +1027,6 @@ export class World3dService {
   }
 
   /** Procedural vegetation (`proc:` models — no assets). */
-  private buildProcedural(model: string, rand: Rand = Math.random): THREE.Group {
-    const g = new THREE.Group();
-    if (model === 'proc:palmera') {
-      // palm: segmented trunk with a curve + crown of flat leaves
-      const trunkMat = new THREE.MeshStandardMaterial({
-        color: 0x7a5a34,
-        flatShading: true,
-        roughness: 1,
-      });
-      const leafMat = new THREE.MeshStandardMaterial({
-        color: 0x3e7d3a,
-        roughness: 0.9,
-        side: THREE.DoubleSide,
-      });
-      let px = 0;
-      let py = 0;
-      for (let i = 0; i < 3; i++) {
-        const seg = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.07 - i * 0.012, 0.09 - i * 0.012, 0.4, 6),
-          trunkMat,
-        );
-        px += 0.05;
-        py += 0.36;
-        seg.position.set(px, py, 0);
-        seg.rotation.z = -0.14;
-        g.add(seg);
-      }
-      const topY = py + 0.2;
-      for (let i = 0; i < 7; i++) {
-        const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.24), leafMat);
-        const a = (i / 7) * Math.PI * 2;
-        leaf.position.set(px + Math.cos(a) * 0.36, topY - 0.08, Math.sin(a) * 0.36);
-        leaf.rotation.order = 'YXZ';
-        leaf.rotation.y = -a + Math.PI / 2;
-        leaf.rotation.x = -0.45;
-        g.add(leaf);
-      }
-    } else if (model === ZOMBIE_WRECK || model === ZOMBIE_WRECK_FIRE) {
-      const car = buildWreckedCar(rand, model === ZOMBIE_WRECK_FIRE);
-      car.scale.setScalar(1.5);
-      g.add(car);
-    } else if (model === ZOMBIE_DEAD_TREE) {
-      const tree = buildDeadTree(rand);
-      tree.scale.setScalar(1.3 + rand() * 0.6);
-      g.add(tree);
-    } else if (model === ZOMBIE_TRUNK) {
-      g.add(buildFallenTrunk(rand));
-    } else if (model === ZOMBIE_CAMPFIRE) {
-      const stoneMat = new THREE.MeshStandardMaterial({
-        color: 0x55595a,
-        flatShading: true,
-        roughness: 1,
-      });
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), stoneMat);
-        stone.position.set(Math.cos(a) * 0.42, 0.07, Math.sin(a) * 0.42);
-        stone.scale.set(1, 0.7, 1);
-        g.add(stone);
-      }
-      const logMat = new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 1 });
-      for (let i = 0; i < 3; i++) {
-        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.7, 6), logMat);
-        log.rotation.z = Math.PI / 2;
-        log.rotation.y = (i / 3) * Math.PI;
-        log.position.y = 0.1;
-        g.add(log);
-      }
-      // The fire itself is the shared one (flames, warm light and sparks) set on the logs
-      const fire = buildFire(1, true, false);
-      fire.position.y = 0.12;
-      g.add(fire);
-    } else if (model === 'proc:huesos') {
-      // skeleton: ivory skull + ribs, low profile over the sand
-      const boneMat = new THREE.MeshStandardMaterial({
-        color: 0xe8e0cc,
-        flatShading: true,
-        roughness: 0.95,
-      });
-      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 7), boneMat);
-      skull.scale.set(1, 0.85, 1.15);
-      skull.position.y = 0.14;
-      g.add(skull);
-      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.14), boneMat);
-      jaw.position.set(0, 0.045, 0.14);
-      g.add(jaw);
-      for (let i = 0; i < 3; i++) {
-        const rib = new THREE.Mesh(
-          new THREE.TorusGeometry(0.16 + i * 0.05, 0.028, 6, 12, Math.PI),
-          boneMat,
-        );
-        rib.position.set(-0.3 - i * 0.14, 0.03, 0);
-        rib.rotation.y = Math.PI / 2;
-        g.add(rib);
-      }
-    } else if (model === 'proc:crater') {
-      // moon crater: darker sunken floor, lighter raised rim; flat enough to walk over
-      const flat = (r: number, color: number, y: number): THREE.Mesh => {
-        const disc = new THREE.Mesh(
-          new THREE.CircleGeometry(r, 20),
-          new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }),
-        );
-        disc.rotation.x = -Math.PI / 2;
-        disc.position.y = y;
-        disc.receiveShadow = true;
-        return disc;
-      };
-      g.add(flat(0.5, 0x8d8f99, 0.012), flat(0.34, 0x6c6e79, 0.016));
-      const rim = new THREE.Mesh(
-        new THREE.TorusGeometry(0.5, 0.07, 6, 24),
-        new THREE.MeshStandardMaterial({ color: 0xc4c5cd, roughness: 1, flatShading: true }),
-      );
-      rim.rotation.x = -Math.PI / 2;
-      rim.scale.z = 0.55; // low, wide lip
-      rim.position.y = 0.02;
-      g.add(rim);
-    }
-    return g;
-  }
 
   /**
    * Gives a zombie its idle loop and the arms-out reach used when the player is near. With a
@@ -1480,6 +1281,7 @@ export class World3dService {
     if (this.ocean) this.ocean.mesh.visible = on;
     for (const c of this.campfires) this.applyCampfireFx(c);
     for (const z of this.zombieActors) this.applyZombieFx(z);
+    this.applyMeadowEffectsState(on);
   }
 
   /** Fires, their sparks, smoke and glow only exist with the effects on (logs and stones stay). */
@@ -1516,7 +1318,11 @@ export class World3dService {
    */
   private applyBiome(): void {
     const style = BIOME_STYLE[this.biome];
-    if (!style || this.biome === 'meadow') return;
+    if (!style) return;
+    if (this.biome === 'meadow') {
+      this.applyMeadowEffectsState(this.effectsOn);
+      return;
+    }
     if (this.biome === 'space') {
       if (this.environmentGroup) this.environmentGroup.visible = false;
       this.scene.background = new THREE.Color(SPACE_SKY_COLOR);
@@ -1718,27 +1524,6 @@ export class World3dService {
     return sky;
   }
 
-  /** Small canvas-drawn texture (the zombie backdrop is procedural: no extra image assets). */
-  private canvasTexture(
-    w: number,
-    h: number,
-    draw: (ctx: CanvasRenderingContext2D) => void,
-    repeat?: [number, number],
-  ): THREE.CanvasTexture {
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    if (ctx) draw(ctx);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    if (repeat) {
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(repeat[0], repeat[1]);
-    }
-    return tex;
-  }
-
   private async buildZombieSkyline(
     root: THREE.Group,
     radius: number,
@@ -1762,7 +1547,7 @@ export class World3dService {
       h: number,
       draw: (ctx: CanvasRenderingContext2D) => void,
       repeat?: [number, number],
-    ): THREE.CanvasTexture => own(this.canvasTexture(w, h, draw, repeat));
+    ): THREE.CanvasTexture => own(this.textures.canvasTexture(w, h, draw, repeat));
 
     // Cracked asphalt instead of a flat plane
     const asphalt = canvasTex(
@@ -2174,9 +1959,11 @@ export class World3dService {
     initialTheme: EnvironmentTheme = 'tabletop',
   ): Promise<void> {
     this.layout = layout;
+    this.attachmentFogBounds.clear();
     this.callbacks = callbacks;
     this.isDestroyed = false;
     this.resetJapanState();
+    this.stopMeadowClouds();
     this.currentTheme = initialTheme;
     this.biome = layout.biome ?? 'meadow';
     this.reducedMotion = prefersReducedMotion();
@@ -2378,7 +2165,7 @@ export class World3dService {
             uTime: { value: Math.random() * 10 },
             uEruptionIntensity: { value: 1.0 },
           };
-          this.applyVolcanoMaterial(m, uniforms);
+          applyVolcanoMaterial(m, uniforms);
           const topY = new THREE.Box3().setFromObject(m).max.y;
           volcanoTops.push({
             x,
@@ -2401,8 +2188,8 @@ export class World3dService {
       m.position.set(x, tinted ? 0.02 : 0, z);
       m.rotation.y = t.rotY;
       // Zombie: light trail over the dark ground (the trail is the darker part of the road tile).
-      if (zombie) this.trailRoad(m, style.sand, style.road, true, true);
-      else if (tinted) this.trailRoad(m, style.sand, style.road);
+      if (zombie) trailRoad(m, style.sand, style.road, true, true);
+      else if (tinted) trailRoad(m, style.sand, style.road);
       shadowed(m);
       this.scene.add(m);
       this.groupAdd(this.groupKey(t.group ?? '__start'), m);
@@ -2422,7 +2209,7 @@ export class World3dService {
         scene: this.scene,
         layout,
         ax: (q, r) => this.ax(q, r),
-        cloudTexture: this.fogTexture(),
+        cloudTexture: this.textures.fogTexture(),
       });
       this.skylineClouds = sky.clouds;
       this.neonObjs.push(...sky.objs);
@@ -2540,6 +2327,7 @@ export class World3dService {
         prop.position.x += px;
         prop.position.z += pz;
         prop.rotation.y = x.rotY;
+        this.recordAttachmentFogBounds(x.attachmentId, prop);
         shadowed(prop);
         this.scene.add(prop);
         this.groupAdd(x.moduleId, prop);
@@ -2551,6 +2339,11 @@ export class World3dService {
       g.rotation.y = x.rotY;
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
+      // Space kit: its models are not the hexagon pack's size and may be off-centre
+      if (isSpaceProp(x.model)) {
+        fitSpaceAnnex(g, (SPACE_SCALE[x.model] ?? 0.2) * SPACE_ANNEX_BOOST);
+      }
+      this.recordAttachmentFogBounds(x.attachmentId, g);
       shadowed(g);
       this.scene.add(g);
       g.traverse(o => {
@@ -2561,7 +2354,7 @@ export class World3dService {
 
       const spr = new THREE.Sprite(
         new THREE.SpriteMaterial({
-          map: this.emojiTexture(ATTACHMENT_EMOJI[x.type]),
+          map: this.textures.emojiTexture(ATTACHMENT_EMOJI[x.type]),
           depthTest: false,
         }),
       );
@@ -2579,7 +2372,7 @@ export class World3dService {
     for (const d of layout.decor) {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
       const g = d.model.startsWith('proc:')
-        ? this.buildProcedural(d.model, seededRand(this.decorSeed(d)))
+        ? buildProcedural(d.model, seededRand(this.decorSeed(d)))
         : await this.loadModel(d.model);
       g.position.set(x, 0, z);
       g.rotation.y = d.rotY;
@@ -2618,9 +2411,36 @@ export class World3dService {
         this.registerCampfire(g);
     }
 
-    // In the tabletop role-playing board aesthetic over a store table, exterior sky clouds are omitted
-    for (const _c of layout.clouds) {
-      // noop to keep the view of the table and the store clear
+    // Portals to the unit's zones (HU-58), open until the page passes the student's progress
+    this.placePortals(layout);
+
+    if (this.biome === 'meadow') {
+      this.stopMeadowClouds();
+      const cloudGroup = new THREE.Group();
+      for (const c of layout.clouds) {
+        const m = await this.assets.load(c.model);
+        m.position.set(c.x, c.y + 5.5, c.z);
+        m.scale.setScalar(1.35);
+        m.traverse(node => {
+          if ((node as THREE.Mesh).isMesh) {
+            const mesh = node as THREE.Mesh;
+            const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+            mat.color.setHex(0xffffff);
+            mat.emissive.setHex(0xdbeafe);
+            mat.emissiveIntensity = 0.35;
+            mat.roughness = 0.9;
+            mat.userData['ownedByWorld'] = true;
+            mesh.material = mat;
+            mesh.castShadow = true;
+            mesh.receiveShadow = false;
+          }
+        });
+        cloudGroup.add(m);
+        this.clouds.push(m);
+      }
+      cloudGroup.visible = this.effectsOn && this.currentTheme === 'tabletop';
+      this.meadowCloudsGroup = cloudGroup;
+      this.scene.add(cloudGroup);
     }
 
     // Talking characters: the librarian (every biome) and, on the moon, a keeper per challenge,
@@ -2696,7 +2516,7 @@ export class World3dService {
 
     // Volcanoes (lava only): glowing crater + smoke column + embers + eruptions
     if (lava) {
-      const smokeTex = this.fogTexture();
+      const smokeTex = this.textures.fogTexture();
       this.initVolcanoSystem(volcanoTops, smokeTex);
       this.startEmbers((layout.boundR ?? 14) * this.sx);
     }
@@ -2788,10 +2608,15 @@ export class World3dService {
       this.environmentGroup = null;
     }
     this.stopOcean();
+    this.resetMeadowScenery();
+    if (this.biome !== 'meadow') {
+      this.stopMeadowClouds();
+    }
     this.stopJapanClouds();
 
     // 2. Instantiate a new environment according to the theme
     if (theme === 'arcade') {
+      if (this.meadowCloudsGroup) this.meadowCloudsGroup.visible = false;
       this.environmentGroup = ArcadeBuilder.buildArcadeEnvironment(islandRadius);
       this.scene.add(this.environmentGroup);
 
@@ -2829,6 +2654,38 @@ export class World3dService {
       const ocean = buildOcean();
       this.ocean = ocean;
       this.scene.add(ocean.mesh);
+    } else if (this.biome === 'meadow') {
+      this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
+      this.scene.add(this.environmentGroup);
+
+      const { cx, cz, radius: islandR } = this.islandBounds();
+      const span = Math.max(380, islandR * 5);
+      const ocean = buildOcean(span, MEADOW_LAKE_PALETTE);
+      this.ocean = ocean;
+      ocean.mesh.position.set(cx, OCEAN_Y, cz);
+      this.scene.add(ocean.mesh);
+
+      const generation = ++this.meadowGeneration;
+      this.buildMeadowSurroundings(cx, cz, islandRadius)
+        .then(g => {
+          if (
+            this.isDestroyed ||
+            this.meadowGeneration !== generation ||
+            this.biome !== 'meadow' ||
+            this.currentTheme !== 'tabletop'
+          ) {
+            this.disposeGroup(g);
+            return;
+          }
+          this.meadowSceneryGroup = g;
+          this.scene.add(g);
+          g.visible = this.effectsOn;
+        })
+        .catch((err: unknown) => {
+          this.logger.error('Failed to build meadow surroundings', err);
+        });
+
+      this.applyMeadowEffectsState(this.effectsOn);
     } else {
       if (this.biome === 'japan') {
         // Open water instead of the store table, under the light-blue sky with clouds
@@ -2841,27 +2698,7 @@ export class World3dService {
       } else {
         this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
         this.scene.add(this.environmentGroup);
-        this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
-        this.scene.fog = new THREE.Fog(0x231610, 50, 130);
-      }
-
-      if (this.hemiLight) {
-        this.hemiLight.color.setHex(0xfff1e0);
-        this.hemiLight.groundColor.setHex(0x3d271d);
-        this.hemiLight.intensity = 1.1;
-      }
-      if (this.dirLight) {
-        this.dirLight.color.setHex(0xffedd5);
-        this.dirLight.intensity = 1.8;
-      }
-      if (this.accentLight1) {
-        this.accentLight1.position.set(0, 15, 0);
-        this.accentLight1.color.setHex(0xf59e0b); // Warm amber
-        this.accentLight1.intensity = 0.6;
-        this.accentLight1.visible = true;
-      }
-      if (this.accentLight2) {
-        this.accentLight2.visible = false;
+        this.applyTabletopLighting();
       }
     }
     this.applyBiome();
@@ -2881,6 +2718,9 @@ export class World3dService {
         if (theme === 'arcade') this.arcadeBg = texture;
         else this.tabletopBg = texture;
         if (worldBackgroundAsset(this.biome, this.currentTheme) === url) {
+          if (this.biome === 'meadow' && this.currentTheme === 'tabletop' && this.effectsOn) {
+            return;
+          }
           this.scene.background = texture;
         }
       },
@@ -2957,6 +2797,116 @@ export class World3dService {
     this.walkTo(spot.x, spot.z);
     if (spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
     return 'walking';
+  }
+
+  /**
+   * Unlock animation of a node of the open unit (HU-14 / the node list): a camera trip to its
+   * chest or tower, then a gold ring pulsing for a couple of seconds while the page shows the
+   * sign. It only plays for a node that has a place in this world; the page decides when, from the
+   * progress diff and the screen context.
+   *
+   * `prefers-reduced-motion` keeps the ring and the sign and skips the camera trip, and a camera
+   * already framing something else (a reading, a dialogue) is never stolen: the node still lights
+   * up where it is. The caller is told when to show the sign (`onArrive`) and when to take it down
+   * (`onDone`), and `cancelUnlockCelebration` stops both halves.
+   */
+  celebrateUnlockNode(
+    nodeId: string,
+    callbacks: { onArrive: () => void; onDone: () => void },
+  ): boolean {
+    const point = this.nodeRingPoint(nodeId);
+    if (!point) return false;
+    this.cancelUnlockCelebration();
+    this.unlockCelebration = {
+      point,
+      ring: null,
+      arrived: false,
+      onArrive: callbacks.onArrive,
+      onDone: callbacks.onDone,
+    };
+    const cam = this.camController;
+    if (this.reducedMotion || cam?.mode !== 'follow') {
+      this.arriveUnlockCelebration();
+      return true;
+    }
+    cam.focusOn(point, {
+      duration: UNLOCK_TRAVEL_SECONDS,
+      hold: UNLOCK_PULSE_SECONDS,
+      onArrive: () => this.arriveUnlockCelebration(),
+      onDone: () => this.finishUnlockCelebration(),
+    });
+    return true;
+  }
+
+  /**
+   * Screen point (canvas pixels) to anchor the unlock sign over its node; null when no celebration
+   * is on screen or the node is outside the camera.
+   */
+  unlockBannerAnchor(): { x: number; y: number } | null {
+    const state = this.unlockCelebration;
+    const camera = this.camController?.camera;
+    const canvas = this.renderer?.domElement;
+    if (!state || !camera || !canvas) return null;
+    const above = state.point.clone();
+    above.y += 2.2;
+    return projectToCanvas(camera, above, canvas.clientWidth, canvas.clientHeight);
+  }
+
+  /** Stops the unlock animation (Escape, another unit, another screen) and takes the sign down. */
+  cancelUnlockCelebration(): void {
+    this.finishUnlockCelebration();
+  }
+
+  /** Where the gold ring sits: the chest, the tower or the character that holds the node. */
+  private nodeRingPoint(nodeId: string): THREE.Vector3 | null {
+    const layout = this.layout;
+    if (!layout) return null;
+    const chest = layout.attachments.find(x => x.attachmentId === nodeId);
+    if (chest) {
+      const [x, z] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
+      return new THREE.Vector3(x, 0, z);
+    }
+    const module = layout.modules.find(x => x.moduleId === nodeId);
+    if (!module || nodeId.startsWith('__')) return null;
+    if (this.isNpcChallenge(module)) {
+      const keeper = this.npcs.find(n => n.spot.role === 'keeper' && n.spot.moduleId === nodeId);
+      if (!keeper) return null;
+      return new THREE.Vector3(keeper.ctl.root.position.x, 0, keeper.ctl.root.position.z);
+    }
+    const [x, z] = this.ax(module.q, module.r, module.ox, module.oz);
+    return new THREE.Vector3(x, 0, z);
+  }
+
+  /** The camera got there (or there was no trip): the ring starts and the page shows the sign. */
+  private arriveUnlockCelebration(): void {
+    const state = this.unlockCelebration;
+    if (!state || state.arrived) return;
+    state.arrived = true;
+    state.ring = createUnlockRing(state.point, UNLOCK_NODE_RING_RADIUS);
+    this.scene.add(state.ring.mesh);
+    const arrive = state.onArrive;
+    state.onArrive = (): void => undefined;
+    arrive();
+  }
+
+  /** Ends the celebration once: ring out, camera back and the page told to take the sign down. */
+  private finishUnlockCelebration(): void {
+    const state = this.unlockCelebration;
+    if (!state) return;
+    this.unlockCelebration = null;
+    if (state.ring) disposeUnlockRing(state.ring);
+    this.camController?.cancelFocus();
+    const done = state.onDone;
+    state.onArrive = (): void => undefined;
+    state.onDone = (): void => undefined;
+    done();
+  }
+
+  /** Pulse of the ring; when its time is over, the celebration ends. */
+  private updateUnlockCelebration(dt: number): void {
+    const state = this.unlockCelebration;
+    if (!state?.ring) return;
+    if (advanceUnlockRing(state.ring, dt)) this.finishUnlockCelebration();
   }
 
   /** Where the character stands to reach a node, the node whose fog gates it and who to wave. */
@@ -3442,52 +3392,70 @@ export class World3dService {
   }
 
   /**
-   * Draws the fog over each blocked node: dense over a tower whose prerequisites are still pending,
-   * lighter over the chests that travel with it. A chest with its own rule is evaluated by its own
-   * node id (`fogNodeOf`), so its fog follows the node it waits for, not its tower.
+   * Draws the grey fog over each blocked challenge and content attachment, following each node's
+   * own prerequisite rule so an attachment can clear independently. A content attachment centers
+   * its fog on the rendered model and reaches its roof; the archipelago shares the puff recipe.
    */
   private layoutFog(): void {
     if (!this.layout || !this.callbacks) return;
     const anchors = fogAnchorsOf(this.layout, id => this.callbacks!.isOpenNode(id));
-    const puffs = anchors.flatMap(anchor =>
-      Array.from({ length: anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT }, (_, puff) => ({
-        anchor,
-        puff,
-      })),
-    );
-    this.ensureFogPool(Math.min(puffs.length, FOG_POOL_MAX));
+    // One puff per anchor, placed by the recipe the archipelago shares (fog-spots.fogPuffsOf).
+    const clouds = anchors.flatMap(anchor => {
+      const [anchorX, anchorZ] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
+      const bounds = anchor.dense ? undefined : this.attachmentFogBounds.get(anchor.placementId);
+      const spread = anchor.dense ? 2 : Math.max(0.9, bounds?.radius ?? 0);
+      const roof = bounds?.height ?? 0;
+      return fogPuffsOf({
+        x: bounds?.x ?? anchorX,
+        z: bounds?.z ?? anchorZ,
+        dense: anchor.dense,
+        count: anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT,
+        seed: anchor.q + anchor.r,
+        phaseSeed: anchor.q,
+        spread,
+        baseY: anchor.dense ? 0.6 : 0.45,
+        heightStep: anchor.dense ? 0.9 : Math.max(0.25, Math.min(1.6, (roof - 0.45) / 2)),
+        scale: anchor.dense ? 2.6 : Math.max(1.7, spread * 2),
+        scaleStep: anchor.dense ? 0.3 : 0.2,
+      });
+    });
+    this.ensureFogPool(Math.min(clouds.length, FOG_POOL_MAX));
     this.fogWall.forEach((sprite, index) => {
-      const item = puffs[index];
-      if (!item) {
+      const cloud = clouds[index];
+      if (!cloud) {
         sprite.visible = false;
         return;
       }
-      const { anchor, puff } = item;
-      const [x, z] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
-      const count = anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT;
-      const angle = (puff / count) * Math.PI * 2 + anchor.q + anchor.r;
-      const spread = anchor.dense ? 1.5 : 0.7;
-      const radius = spread * (0.3 + ((puff * 7) % 5) / 8);
-      const bx = x + Math.cos(angle) * radius;
-      const bz = z + Math.sin(angle) * radius;
-      const by = anchor.dense ? 0.75 + (puff % 3) * 0.35 : 0.45 + (puff % 2) * 0.25;
-      const scale = anchor.dense ? 2.3 + (puff % 3) * 0.3 : 1.3 + (puff % 2) * 0.2;
-      sprite.userData['bx'] = bx;
-      sprite.userData['by'] = by;
-      sprite.userData['bz'] = bz;
-      sprite.userData['ph'] = puff * 0.85 + anchor.q;
-      sprite.userData['rotSpeed'] = (0.015 + (puff % 4) * 0.01) * (puff % 2 === 0 ? 1 : -1);
-      sprite.scale.set(scale, scale * 0.7, 1);
-      sprite.material.opacity = anchor.dense ? 0.62 : 0.32;
-      sprite.position.set(bx, by, bz);
+      sprite.userData['bx'] = cloud.bx;
+      sprite.userData['by'] = cloud.by;
+      sprite.userData['bz'] = cloud.bz;
+      sprite.userData['ph'] = cloud.phase;
+      sprite.userData['rotSpeed'] = cloud.rotSpeed;
+      sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
+      // The recipe keeps a dense fog for towers and a lighter one for attachments.
+      sprite.material.opacity = cloud.opacity;
+      sprite.material.color.setHex(FOG_NODE_TINT);
+      sprite.position.set(cloud.bx, cloud.by, cloud.bz);
       sprite.visible = true;
+    });
+  }
+
+  /** Centers a content node's fog on its rendered model and reaches its roof. */
+  private recordAttachmentFogBounds(nodeId: string, model: THREE.Object3D): void {
+    const box = new THREE.Box3().setFromObject(model);
+    if (box.isEmpty()) return;
+    this.attachmentFogBounds.set(nodeId, {
+      x: (box.min.x + box.max.x) / 2,
+      z: (box.min.z + box.max.z) / 2,
+      height: box.max.y - box.min.y,
+      radius: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.6,
     });
   }
 
   /** Grows the reusable fog pool up to `size` sprites (all sharing one puff texture). */
   private ensureFogPool(size: number): void {
     if (this.fogWall.length >= size) return;
-    const tex = this.fogTexture();
+    const tex = this.textures.fogTexture();
     while (this.fogWall.length < size) {
       const sprite = new THREE.Sprite(
         new THREE.SpriteMaterial({
@@ -3508,7 +3476,7 @@ export class World3dService {
     this.partying = true;
     this.partyT = 0;
     const texs = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#ec4899'].map(c =>
-      this.confettiTexture(c),
+      this.textures.confettiTexture(c),
     );
     for (let i = 0; i < 80; i++) {
       const s = new THREE.Sprite(
@@ -3824,6 +3792,25 @@ export class World3dService {
         this.ngZone.run(() => this.callbacks?.onNearMarket(bestMarket));
       }
 
+      // Proximity to a zone's portal (HU-58); its core swirls meanwhile, unless the student asked
+      // for reduced motion
+      let bestPortal: PortalPlaced | null = null;
+      let pd = 2.6;
+      for (const portal of this.portals.values()) {
+        if (!this.reducedMotion) portal.core.rotation.z += 0.03;
+        const [px, pz] = this.ax(portal.spot.q, portal.spot.r);
+        const d = Math.hypot(char.position.x - px, char.position.z - pz);
+        if (d < pd) {
+          pd = d;
+          bestPortal = portal.spot;
+        }
+      }
+      const portalId = bestPortal?.zoneId ?? null;
+      if (portalId !== this.lastNearPortalId) {
+        this.lastNearPortalId = portalId;
+        this.ngZone.run(() => this.callbacks?.onNearPortal?.(bestPortal));
+      }
+
       // Talking characters: walk/greet on their own; "near" is the closest visible one in range,
       // and only counts outside a conversation (fogged ones are hidden and cannot be talked to)
       if (this.npcs.length) {
@@ -3909,81 +3896,13 @@ export class World3dService {
         this.ngZone.run(() => this.callbacks?.onAtCastle(isAtCastle));
       }
 
+      // Unlock celebration ring (gold pulse over a just-unlocked node)
+      this.updateUnlockCelebration(dt);
+
       this.renderer?.render(this.scene, cam);
     };
 
     loop();
-  }
-
-  private confettiTexture(color: string): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 32;
-    c.height = 32;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = color;
-    ctx.fillRect(9, 3, 14, 26);
-    return new THREE.CanvasTexture(c);
-  }
-
-  private fogTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const ctx = c.getContext('2d')!;
-
-    // Multiple lobes that create a fluffy, organic shape (real mist/cloud look)
-    const lobes = [
-      { x: 128, y: 128, r: 85, a: 0.45 },
-      { x: 95, y: 110, r: 65, a: 0.35 },
-      { x: 160, y: 115, r: 68, a: 0.38 },
-      { x: 115, y: 150, r: 64, a: 0.34 },
-      { x: 148, y: 144, r: 62, a: 0.32 },
-      { x: 88, y: 140, r: 52, a: 0.28 },
-      { x: 168, y: 135, r: 54, a: 0.28 },
-      { x: 130, y: 92, r: 58, a: 0.3 },
-    ];
-
-    for (const l of lobes) {
-      const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
-      g.addColorStop(0, `rgba(240, 244, 250, ${l.a})`);
-      g.addColorStop(0.4, `rgba(230, 238, 246, ${l.a * 0.7})`);
-      g.addColorStop(0.75, `rgba(215, 226, 238, ${l.a * 0.22})`);
-      g.addColorStop(1, 'rgba(215, 226, 238, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    return new THREE.CanvasTexture(c);
-  }
-
-  private emojiTexture(e: string): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
-    const ctx = c.getContext('2d')!;
-    ctx.font = '96px serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(e, 64, 70);
-    return new THREE.CanvasTexture(c);
-  }
-
-  private snowTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const ctx = c.getContext('2d')!;
-    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
-    g.addColorStop(0, 'rgba(255, 255, 255, 1)');
-    g.addColorStop(0.5, 'rgba(255, 255, 255, 0.85)');
-    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(32, 32, 30, 0, Math.PI * 2);
-    ctx.fill();
-    return new THREE.CanvasTexture(c);
   }
 
   /** Snowfall: cloud of flakes in a box centered at the origin (the loop follows the character with it). */
@@ -4000,7 +3919,7 @@ export class World3dService {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      map: this.snowTexture(),
+      map: this.textures.snowTexture(),
       size: 0.28,
       transparent: true,
       opacity: 0.9,
@@ -4027,7 +3946,7 @@ export class World3dService {
   private buildJapanClouds(islandRadius: number): void {
     this.stopJapanClouds();
     const group = new THREE.Group();
-    const texture = this.fogTexture();
+    const texture = this.textures.fogTexture();
     for (let i = 0; i < 9; i++) {
       const sprite = new THREE.Sprite(
         new THREE.SpriteMaterial({
@@ -4051,7 +3970,6 @@ export class World3dService {
   }
 
   private stopJapanClouds(): void {
-    this.clouds = [];
     if (!this.japanCloudGroup) return;
     this.scene.remove(this.japanCloudGroup);
     this.japanCloudGroup.traverse(o => {
@@ -4059,27 +3977,13 @@ export class World3dService {
       if (!sprite.isSprite) return;
       sprite.material.map?.dispose();
       sprite.material.dispose();
+      const idx = this.clouds.indexOf(sprite);
+      if (idx !== -1) this.clouds.splice(idx, 1);
     });
     this.japanCloudGroup = null;
   }
 
   /** Pink cherry-blossom petal sprite (a soft teardrop). */
-  private petalTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const ctx = c.getContext('2d')!;
-    ctx.translate(32, 32);
-    ctx.rotate(-0.5);
-    const g = ctx.createLinearGradient(0, -26, 0, 26);
-    g.addColorStop(0, 'rgba(255, 226, 238, 1)');
-    g.addColorStop(1, 'rgba(244, 143, 177, 1)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 12, 22, 0, 0, Math.PI * 2);
-    ctx.fill();
-    return new THREE.CanvasTexture(c);
-  }
 
   /** Japan: pink petals fluttering down around each plum tree (one draw call). */
   private startPetals(trees: { x: number; z: number }[]): void {
@@ -4099,7 +4003,7 @@ export class World3dService {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      map: this.petalTexture(),
+      map: this.textures.petalTexture(),
       size: 0.26,
       transparent: true,
       opacity: 0.95,
@@ -4137,7 +4041,7 @@ export class World3dService {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      map: this.snowTexture(),
+      map: this.textures.snowTexture(),
       color: 0xffa040,
       size: 0.22,
       transparent: true,
@@ -4176,7 +4080,7 @@ export class World3dService {
       if (!puff && this.dust.length < MOON_DUST_MAX) {
         const s = new THREE.Sprite(
           new THREE.SpriteMaterial({
-            map: this.dustTexture(),
+            map: this.textures.dustTexture(),
             color: 0xf4f4f8,
             transparent: true,
             depthWrite: false,
@@ -4212,27 +4116,12 @@ export class World3dService {
   }
 
   /** Soft round puff for the moon dust (canvas radial gradient, made once). */
-  private dustTexture(): THREE.Texture {
-    if (this.dustTex) return this.dustTex;
-    const c = document.createElement('canvas');
-    c.width = c.height = 32;
-    const ctx = c.getContext('2d');
-    if (ctx) {
-      const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-      grad.addColorStop(0, 'rgba(255,255,255,1)');
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 32, 32);
-    }
-    this.dustTex = new THREE.CanvasTexture(c);
-    return this.dustTex;
-  }
 
   /** Mist (cemetery only): soft banks low over random tiles; the loop drifts them around. */
   private startMist(spots: [number, number][]): void {
     this.stopMist();
     if (!spots.length) return;
-    const map = this.fogTexture();
+    const map = this.textures.fogTexture();
     for (let i = 0; i < MIST_COUNT; i++) {
       const [bx, bz] = spots[Math.floor(Math.random() * spots.length)];
       const s = new THREE.Sprite(
@@ -4277,7 +4166,7 @@ export class World3dService {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.wispBase.slice(), 3));
     const mat = new THREE.PointsMaterial({
-      map: this.snowTexture(),
+      map: this.textures.snowTexture(),
       color: 0x8dffc0,
       size: 0.26,
       transparent: true,
@@ -4315,7 +4204,7 @@ export class World3dService {
       light.position.copy(at);
       const glow = new THREE.Sprite(
         new THREE.SpriteMaterial({
-          map: this.dustTexture(),
+          map: this.textures.dustTexture(),
           color: 0xffc070,
           transparent: true,
           opacity: 0.8,
@@ -4406,10 +4295,358 @@ export class World3dService {
     if (this.japanApartmentGroup) this.japanApartmentGroup.visible = this.effectsOn && this.inStore;
   }
 
+  /**
+   * Opens, locks or marks complete the portals of the island's zones (HU-58) with the student's
+   * progress. A portal whose state changes is rebuilt in place; a zone missing stays as it is.
+   * @param states state of each zone's portal, by zone id
+   */
+  setPortalStates(states: ReadonlyMap<string, PortalState>): void {
+    for (const [zoneId, portal] of this.portals) {
+      const state = states.get(zoneId);
+      if (!state || state === portal.state) continue;
+      this.scene.remove(portal.group);
+      this.disposeGroup(portal.group);
+      this.portals.set(zoneId, this.buildPortalAt(portal.spot, state));
+    }
+  }
+
+  /** The portals of the layout, after dropping the ones of a previous island. */
+  private placePortals(layout: WorldLayout): void {
+    for (const portal of this.portals.values()) {
+      this.scene.remove(portal.group);
+      this.disposeGroup(portal.group);
+    }
+    this.portals.clear();
+    this.lastNearPortalId = null;
+    for (const spot of layout.portals ?? []) {
+      this.portals.set(spot.zoneId, this.buildPortalAt(spot, 'open'));
+    }
+  }
+
+  private buildPortalAt(
+    spot: PortalPlaced,
+    state: PortalState,
+  ): { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState } {
+    const { group, core } = buildPortal(state);
+    group.name = `zone-portal:${spot.zoneId}`;
+    const [x, z] = this.ax(spot.q, spot.r);
+    group.position.set(x, 0, z);
+    group.rotation.y = spot.rotY;
+    // The portal's size is made for the archipelago; on the island it stands about a tile tall
+    group.scale.setScalar(this.sx * 0.6);
+    // The way back to the unit reads as a return, not as one more zone
+    const label = portalLabel(spot.back ? `↩ ${spot.title}` : spot.title);
+    label.position.set(0, 2.25, 0);
+    group.add(label);
+    this.scene.add(group);
+    return { spot, group, core, state };
+  }
+
   /** Scale a character's model is fitted to (`undefined`: the rig is already at its own size). */
   private npcBaseScale(kind: NpcKind, model: string): number | undefined {
     if (isJapanProp(model)) return japanFitOf(model).s;
     return kind === 'adventurer' ? undefined : NPC_SCALE[kind];
+  }
+
+  /**
+   * Toggles the immersive meadow surroundings (distant hexagonal archipelago,
+   * open lake, atmospheric fog, and sky lighting) on when effects are enabled,
+   * or reverts to the tabletop role-playing board aesthetic when effects are off.
+   */
+  private applyMeadowEffectsState(on: boolean): void {
+    if (this.biome !== 'meadow' || this.currentTheme !== 'tabletop') return;
+    if (this.environmentGroup) this.environmentGroup.visible = !on;
+    if (this.meadowSceneryGroup) this.meadowSceneryGroup.visible = on;
+    if (this.meadowCloudsGroup) this.meadowCloudsGroup.visible = on;
+    if (this.ocean) this.ocean.mesh.visible = on;
+    for (const c of this.clouds) c.visible = on;
+
+    if (on) {
+      const { radius: islandR } = this.islandBounds();
+      this.scene.background = new THREE.Color(BIOME_STYLE.meadow.sky);
+      this.scene.fog = new THREE.Fog(
+        BIOME_STYLE.meadow.sky,
+        Math.max(60, islandR * 1.5),
+        Math.max(160, islandR * 4),
+      );
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(0xbfe6ff);
+        this.hemiLight.groundColor.setHex(BIOME_STYLE.meadow.hemiGround);
+        this.hemiLight.intensity = 1.15;
+      }
+      if (this.dirLight) {
+        this.dirLight.color.setHex(0xfffaed);
+        this.dirLight.intensity = 1.7;
+      }
+      if (this.accentLight1) this.accentLight1.visible = false;
+      if (this.accentLight2) this.accentLight2.visible = false;
+    } else {
+      this.applyTabletopLighting();
+    }
+  }
+
+  /** Reverts the scene background, fog, and lighting to the warm tabletop store aesthetic. */
+  private applyTabletopLighting(): void {
+    this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
+    this.scene.fog = new THREE.Fog(0x231610, 50, 130);
+    if (this.hemiLight) {
+      this.hemiLight.color.setHex(0xfff1e0);
+      this.hemiLight.groundColor.setHex(0x3d271d);
+      this.hemiLight.intensity = 1.1;
+    }
+    if (this.dirLight) {
+      this.dirLight.color.setHex(0xffedd5);
+      this.dirLight.intensity = 1.8;
+    }
+    if (this.accentLight1) {
+      this.accentLight1.position.set(0, 15, 0);
+      this.accentLight1.color.setHex(0xf59e0b); // Warm amber
+      this.accentLight1.intensity = 0.6;
+      this.accentLight1.visible = true;
+    }
+    if (this.accentLight2) {
+      this.accentLight2.visible = false;
+    }
+  }
+
+  /**
+   * Tears down the meadow peripheral satellite islands, disposing groups and meshes,
+   * and increments the generation counter to invalidate any pending asynchronous builds.
+   */
+  private resetMeadowScenery(): void {
+    this.meadowGeneration++;
+    if (this.meadowSceneryGroup) {
+      this.scene.remove(this.meadowSceneryGroup);
+      this.disposeGroup(this.meadowSceneryGroup);
+      this.meadowSceneryGroup = null;
+    }
+  }
+
+  /** Tears down meadow sky clouds and frees their group and mesh resources. */
+  private stopMeadowClouds(): void {
+    if (this.meadowCloudsGroup) {
+      for (const child of this.meadowCloudsGroup.children) {
+        const idx = this.clouds.indexOf(child);
+        if (idx !== -1) {
+          this.clouds.splice(idx, 1);
+        }
+      }
+      this.disposeGroup(this.meadowCloudsGroup);
+      this.meadowCloudsGroup = null;
+    }
+  }
+
+  /**
+   * Asynchronously constructs the peripheral hexagonal satellite islands surrounding the main meadow board.
+   */
+  private async buildMeadowSurroundings(
+    cx: number,
+    cz: number,
+    islandRadius: number,
+  ): Promise<THREE.Group> {
+    const group = new THREE.Group();
+    group.position.set(cx, 0, cz);
+
+    const sx = this.sx || 1.732;
+    const sz = this.sz || 1.5;
+
+    const enableShadows = (obj: THREE.Object3D): void => {
+      obj.traverse(c => {
+        if ((c as THREE.Mesh).isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+        }
+      });
+    };
+
+    const localCoord = (dq: number, dr: number): [number, number] => [sx * (dq + dr / 2), sz * dr];
+
+    interface IslandTileDef {
+      dq: number;
+      dr: number;
+      decor?: {
+        model: string;
+        scale?: number;
+        rotY?: number;
+      };
+    }
+
+    interface SatelliteIslandDef {
+      name: string;
+      angle: number;
+      dist: number;
+      tiles: IslandTileDef[];
+    }
+
+    const P = `${G}/decoration/nature`;
+    const B = `${G}/buildings/blue`;
+
+    const SATELLITE_ISLANDS: SatelliteIslandDef[] = [
+      // 1. Watchtower and Forest Island (East / Southeast - 14 contiguous hexagons)
+      {
+        name: 'TowerIsland',
+        angle: 0.45,
+        dist: Math.max(26, islandRadius + 18),
+        tiles: [
+          // Central core and ring 1 (7)
+          {
+            dq: 0,
+            dr: 0,
+            decor: { model: `${B}/building_tower_A_blue.gltf`, scale: 0.85, rotY: 0.2 },
+          },
+          { dq: 1, dr: 0 },
+          { dq: 1, dr: -1, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.1, rotY: 1.4 } },
+          { dq: 0, dr: -1 },
+          { dq: -1, dr: 0, decor: { model: `${P}/tree_single_B.gltf`, scale: 1.15, rotY: 0.9 } },
+          { dq: -1, dr: 1 },
+          { dq: 0, dr: 1, decor: { model: `${P}/rock_single_B.gltf`, scale: 1.2, rotY: 2.5 } },
+          // Eastern lobe (7)
+          { dq: 2, dr: 0 },
+          { dq: 2, dr: -1, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.05, rotY: 0.7 } },
+          { dq: 2, dr: -2, decor: { model: `${P}/tree_single_A.gltf`, scale: 1.2, rotY: 2.1 } },
+          { dq: 1, dr: -2 },
+          { dq: 0, dr: -2, decor: { model: `${P}/rock_single_A.gltf`, scale: 1.1, rotY: 1.6 } },
+          { dq: 2, dr: 1, decor: { model: `${P}/rock_single_B.gltf`, scale: 1.15, rotY: 0.4 } },
+          { dq: 1, dr: 1 },
+        ],
+      },
+      // 2. Medieval Windmill and Meadow Island (Northwest - 12 contiguous hexagons)
+      {
+        name: 'WindmillIsland',
+        angle: -2.35,
+        dist: Math.max(28, islandRadius + 20),
+        tiles: [
+          // Central core (7)
+          {
+            dq: 0,
+            dr: 0,
+            decor: { model: `${B}/building_windmill_blue.gltf`, scale: 0.85, rotY: 1.2 },
+          },
+          { dq: 1, dr: 0, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.1, rotY: 0.5 } },
+          { dq: 1, dr: -1 },
+          { dq: 0, dr: -1, decor: { model: `${P}/tree_single_A.gltf`, scale: 1.2, rotY: 2.1 } },
+          { dq: -1, dr: 0 },
+          { dq: -1, dr: 1 },
+          { dq: 0, dr: 1 },
+          // Western lobe (5)
+          { dq: -2, dr: 0 },
+          { dq: -2, dr: 1, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.05, rotY: 2.8 } },
+          { dq: -1, dr: 2 },
+          { dq: 0, dr: 2, decor: { model: `${P}/rock_single_B.gltf`, scale: 1.15, rotY: 1.9 } },
+          { dq: -2, dr: 2, decor: { model: `${P}/rock_single_A.gltf`, scale: 1.1, rotY: 0.8 } },
+        ],
+      },
+      // 3. Northern Mountain Range Island (Distant north - 19 contiguous hexagons)
+      {
+        name: 'DistantMountainIsland',
+        angle: -1.55,
+        dist: Math.max(38, islandRadius + 28),
+        tiles: [
+          // Center (1)
+          {
+            dq: 0,
+            dr: 0,
+            decor: { model: `${P}/mountain_B_grass_trees.gltf`, scale: 1.45, rotY: 0.3 },
+          },
+          // Ring 1 (6)
+          { dq: 1, dr: 0 },
+          { dq: 1, dr: -1, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.15, rotY: 1.1 } },
+          { dq: 0, dr: -1 },
+          { dq: -1, dr: 0 },
+          { dq: -1, dr: 1 },
+          { dq: 0, dr: 1 },
+          // Ring 2 (12)
+          { dq: 2, dr: 0 },
+          { dq: 2, dr: -1, decor: { model: `${P}/rock_single_A.gltf`, scale: 1.2, rotY: 1.3 } },
+          { dq: 2, dr: -2 },
+          { dq: 1, dr: -2 },
+          { dq: 0, dr: -2 },
+          {
+            dq: -1,
+            dr: -1,
+            decor: { model: `${P}/mountain_A_grass.gltf`, scale: 1.25, rotY: 1.7 },
+          },
+          { dq: -2, dr: 0 },
+          { dq: -2, dr: 1, decor: { model: `${P}/tree_single_A.gltf`, scale: 1.2, rotY: 2.7 } },
+          { dq: -2, dr: 2, decor: { model: `${P}/rock_single_B.gltf`, scale: 1.2, rotY: 0.5 } },
+          { dq: -1, dr: 2 },
+          { dq: 0, dr: 2, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.1, rotY: 2.4 } },
+          { dq: 1, dr: 1, decor: { model: `${P}/tree_single_B.gltf`, scale: 1.2, rotY: 1.8 } },
+        ],
+      },
+      // 4. Forest and Coastal Sanctuary Island (West - 10 contiguous hexagons)
+      {
+        name: 'SanctuaryIsland',
+        angle: 2.85,
+        dist: Math.max(25, islandRadius + 17),
+        tiles: [
+          {
+            dq: 0,
+            dr: 0,
+            decor: { model: `${P}/mountain_C_grass_trees.gltf`, scale: 1.25, rotY: 1.0 },
+          },
+          { dq: 1, dr: 0, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.15, rotY: 0.8 } },
+          { dq: 0, dr: 1, decor: { model: `${P}/tree_single_B.gltf`, scale: 1.15, rotY: 2.2 } },
+          { dq: -1, dr: 0 },
+          { dq: -1, dr: 1 },
+          { dq: 0, dr: -1, decor: { model: `${P}/rock_single_A.gltf`, scale: 1.2, rotY: 1.5 } },
+          { dq: 1, dr: -1 },
+          { dq: -2, dr: 1 },
+          { dq: -2, dr: 2, decor: { model: `${P}/tree_single_A.gltf`, scale: 1.2, rotY: 1.9 } },
+          { dq: -1, dr: 2, decor: { model: `${P}/rock_single_B.gltf`, scale: 1.1, rotY: 0.4 } },
+        ],
+      },
+      // 5. Meadow Bay Lake Island (Southwest - 8 contiguous hexagons)
+      {
+        name: 'MeadowBayIsland',
+        angle: 1.75,
+        dist: Math.max(27, islandRadius + 19),
+        tiles: [
+          { dq: 0, dr: 0, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.25, rotY: 0.8 } },
+          { dq: 1, dr: 0, decor: { model: `${P}/tree_single_A.gltf`, scale: 1.2, rotY: 2.4 } },
+          { dq: 0, dr: 1, decor: { model: `${P}/rock_single_A.gltf`, scale: 1.2, rotY: 1.1 } },
+          { dq: -1, dr: 0, decor: { model: `${P}/tree_single_B.gltf`, scale: 1.2, rotY: 1.5 } },
+          { dq: -1, dr: 1 },
+          { dq: 0, dr: -1 },
+          { dq: 1, dr: -1 },
+          { dq: 0, dr: 2, decor: { model: `${P}/rock_single_B.gltf`, scale: 1.1, rotY: 2.9 } },
+        ],
+      },
+    ];
+
+    await Promise.all(
+      SATELLITE_ISLANDS.map(async isl => {
+        const islandGroup = new THREE.Group();
+        islandGroup.name = isl.name;
+        islandGroup.position.set(Math.cos(isl.angle) * isl.dist, 0, Math.sin(isl.angle) * isl.dist);
+
+        await Promise.all(
+          isl.tiles.map(async t => {
+            const [lx, lz] = localCoord(t.dq, t.dr);
+
+            // 1. Base hex grass tile naturally sitting in water at y = 0
+            const hex = await this.assets.load(TILE_GRASS);
+            hex.position.set(lx, 0, lz);
+            enableShadows(hex);
+            islandGroup.add(hex);
+
+            // 2. Prop / structure securely mounted on top of the hex at y = 0
+            if (t.decor) {
+              const prop = await this.assets.load(t.decor.model);
+              prop.position.set(lx, 0, lz);
+              if (t.decor.rotY) prop.rotation.y = t.decor.rotY;
+              if (t.decor.scale) prop.scale.setScalar(t.decor.scale);
+              enableShadows(prop);
+              islandGroup.add(prop);
+            }
+          }),
+        );
+
+        group.add(islandGroup);
+      }),
+    );
+
+    return group;
   }
 
   /**
@@ -4587,7 +4824,7 @@ export class World3dService {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const mat = new THREE.PointsMaterial({
-      map: this.snowTexture(),
+      map: this.textures.snowTexture(),
       size: 0.22,
       vertexColors: true,
       transparent: true,
@@ -4754,23 +4991,6 @@ export class World3dService {
     }
   }
 
-  private sparkTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const ctx = c.getContext('2d')!;
-    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
-    g.addColorStop(0, 'rgba(255, 255, 220, 1)');
-    g.addColorStop(0.35, 'rgba(255, 170, 30, 0.9)');
-    g.addColorStop(0.7, 'rgba(255, 60, 10, 0.4)');
-    g.addColorStop(1, 'rgba(255, 40, 0, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(32, 32, 30, 0, Math.PI * 2);
-    ctx.fill();
-    return new THREE.CanvasTexture(c);
-  }
-
   /** Initializes the volcano system: lights, smoke, pyroclastic projectiles and sparks. */
   private initVolcanoSystem(
     volcanoTops: {
@@ -4865,7 +5085,7 @@ export class World3dService {
     const sparkGeo = new THREE.BufferGeometry();
     sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
     const sparkMat = new THREE.PointsMaterial({
-      map: this.sparkTexture(),
+      map: this.textures.sparkTexture(),
       size: 0.42,
       transparent: true,
       opacity: 0.95,
@@ -5073,193 +5293,10 @@ export class World3dService {
   }
 
   /** Builds a stylized little fish with a tapered body, side eyes, light belly and a V-forked tail. */
-  private buildProceduralFish(bodyHex: number, accentHex: number): THREE.Group {
-    const g = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: bodyHex,
-      roughness: 0.2,
-      metalness: 0.22,
-      flatShading: true,
-    });
-    const bellyMat = new THREE.MeshStandardMaterial({
-      color: 0xfffbeb,
-      roughness: 0.35,
-      metalness: 0.05,
-      flatShading: true,
-    });
-    const endMat = new THREE.MeshStandardMaterial({
-      color: accentHex,
-      roughness: 0.35,
-      transparent: true,
-      opacity: 0.9,
-      side: THREE.DoubleSide,
-      flatShading: true,
-    });
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
-
-    // 1. Elongated and aerodynamic main body
-    const bodyGeo = new THREE.SphereGeometry(0.12, 10, 8);
-    const body = new THREE.Mesh(bodyGeo, bodyMat);
-    body.scale.set(0.42, 0.72, 1.45);
-    g.add(body);
-
-    // 2. Light lower belly (two classic fish color tones)
-    const bellyGeo = new THREE.SphereGeometry(0.1, 8, 6);
-    const belly = new THREE.Mesh(bellyGeo, bellyMat);
-    belly.position.set(0, -0.025, 0.02);
-    belly.scale.set(0.38, 0.45, 1.25);
-    g.add(belly);
-
-    // 3. Expressive side eyes (white sclera + black pupil)
-    const eyeGeo = new THREE.SphereGeometry(0.022, 6, 5);
-    const pupilGeo = new THREE.SphereGeometry(0.012, 5, 4);
-
-    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeL.position.set(-0.046, 0.025, 0.1);
-    g.add(eyeL);
-    const pupilL = new THREE.Mesh(pupilGeo, pupilMat);
-    pupilL.position.set(-0.052, 0.025, 0.108);
-    g.add(pupilL);
-
-    const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeR.position.set(0.046, 0.025, 0.1);
-    g.add(eyeR);
-    const pupilR = new THREE.Mesh(pupilGeo, pupilMat);
-    pupilR.position.set(0.052, 0.025, 0.108);
-    g.add(pupilR);
-
-    // 4. V-forked tail (classic bipartite caudal fin)
-    const tailUpper = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.14, 4), endMat);
-    tailUpper.position.set(0, 0.045, -0.22);
-    tailUpper.rotation.x = -Math.PI / 4;
-    tailUpper.scale.set(0.25, 1.0, 1.0);
-    g.add(tailUpper);
-
-    const tailLower = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.14, 4), endMat);
-    tailLower.position.set(0, -0.045, -0.22);
-    tailLower.rotation.x = Math.PI / 4 + Math.PI;
-    tailLower.scale.set(0.25, 1.0, 1.0);
-    g.add(tailLower);
-
-    // 5. Arched dorsal fin
-    const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.11, 4), endMat);
-    dorsal.position.set(0, 0.085, -0.02);
-    dorsal.rotation.x = -0.4;
-    dorsal.scale.set(0.2, 1.0, 1.0);
-    g.add(dorsal);
-
-    // 6. Lateral pectoral fins
-    const pecGeo = new THREE.PlaneGeometry(0.05, 0.08);
-    const pecL = new THREE.Mesh(pecGeo, endMat);
-    pecL.position.set(-0.055, -0.02, 0.03);
-    pecL.rotation.y = -0.5;
-    pecL.rotation.z = 0.4;
-    g.add(pecL);
-
-    const pecR = new THREE.Mesh(pecGeo, endMat);
-    pecR.position.set(0.055, -0.02, 0.03);
-    pecR.rotation.y = 0.5;
-    pecR.rotation.z = -0.4;
-    g.add(pecR);
-
-    // Balanced and stylized scale: visible and proportioned
-    g.scale.setScalar(0.72);
-    return g;
-  }
 
   /** Builds a compact low-poly wild bird with articulated wings for flapping and gliding. */
-  private buildProceduralBird(
-    bodyHex: number,
-    wingHex: number,
-  ): {
-    group: THREE.Group;
-    wingL: THREE.Object3D;
-    wingR: THREE.Object3D;
-  } {
-    const g = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: bodyHex,
-      roughness: 0.5,
-      flatShading: true,
-    });
-    const wingMat = new THREE.MeshStandardMaterial({
-      color: wingHex,
-      roughness: 0.5,
-      side: THREE.DoubleSide,
-      flatShading: true,
-    });
-    const beakMat = new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      roughness: 0.4,
-      flatShading: true,
-    });
-
-    // Body
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.28, 5), bodyMat);
-    body.rotation.x = Math.PI / 2;
-    body.scale.set(0.8, 1.0, 0.75);
-    g.add(body);
-
-    // Head
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), bodyMat);
-    head.position.set(0, 0.035, 0.16);
-    g.add(head);
-
-    // Beak
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.065, 4), beakMat);
-    beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, 0.025, 0.235);
-    g.add(beak);
-
-    // Articulated left wing
-    const wingL = new THREE.Group();
-    wingL.position.set(-0.05, 0.02, 0.03);
-    const wingLMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.13), wingMat);
-    wingLMesh.position.set(-0.16, 0, 0);
-    wingLMesh.rotation.x = Math.PI / 2;
-    wingL.add(wingLMesh);
-    g.add(wingL);
-
-    // Articulated right wing
-    const wingR = new THREE.Group();
-    wingR.position.set(0.05, 0.02, 0.03);
-    const wingRMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.13), wingMat);
-    wingRMesh.position.set(0.16, 0, 0);
-    wingRMesh.rotation.x = Math.PI / 2;
-    wingR.add(wingRMesh);
-    g.add(wingR);
-
-    // Stylized tail
-    const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.15), wingMat);
-    tail.position.set(0, 0.02, -0.2);
-    tail.rotation.x = Math.PI / 2;
-    g.add(tail);
-
-    // Small scale (~33% of the previous size)
-    g.scale.setScalar(0.45);
-    return { group: g, wingL, wingR };
-  }
 
   /** Translucent circular texture for the concentric splash rings on the water. */
-  private rippleTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
-    const ctx = c.getContext('2d')!;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(64, 64, 48, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(200, 235, 255, 0.5)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(64, 64, 28, 0, Math.PI * 2);
-    ctx.stroke();
-    return new THREE.CanvasTexture(c);
-  }
 
   /**
    * Open-water spots with room around them, from the layout's own water tiles
@@ -5416,7 +5453,7 @@ export class World3dService {
     // Foam rings pool (expanding, fading white rings on the water).
     const geo = new THREE.PlaneGeometry(1, 1);
     const mat = new THREE.MeshBasicMaterial({
-      map: this.pirateFoamTexture(),
+      map: this.textures.pirateFoamTexture(),
       transparent: true,
       opacity: 0.8,
       depthWrite: false,
@@ -5436,7 +5473,7 @@ export class World3dService {
     // decals win the depth test against the sand at any camera distance).
     const pgeo = new THREE.PlaneGeometry(0.4, 0.28);
     const pmat = new THREE.MeshBasicMaterial({
-      map: this.pirateFootprintTexture(),
+      map: this.textures.pirateFootprintTexture(),
       transparent: true,
       opacity: 0.55,
       depthWrite: false,
@@ -5605,23 +5642,6 @@ export class World3dService {
   }
 
   /** Translucent white texture for the foam rings on the pirate water. */
-  private pirateFoamTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
-    const ctx = c.getContext('2d')!;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.arc(64, 64, 50, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(64, 64, 32, 0, Math.PI * 2);
-    ctx.stroke();
-    return new THREE.CanvasTexture(c);
-  }
 
   /** Foam ring on the pirate water (pool of 8, expanding and fading). */
   private spawnPirateFoam(x: number, z: number): void {
@@ -5634,21 +5654,6 @@ export class World3dService {
   }
 
   /** Dark soft ellipse for footprints on the pirate sand. */
-  private pirateFootprintTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const ctx = c.getContext('2d')!;
-    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-    g.addColorStop(0, 'rgba(101, 67, 33, 0.9)');
-    g.addColorStop(0.7, 'rgba(101, 67, 33, 0.55)');
-    g.addColorStop(1, 'rgba(101, 67, 33, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(32, 32, 28, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
-    return new THREE.CanvasTexture(c);
-  }
 
   /** Footprint decal on the pirate sand (pool of 24, fading). */
   private spawnPiratePrint(x: number, z: number, heading: number): void {
@@ -5678,7 +5683,7 @@ export class World3dService {
     ];
 
     for (const col of FISH_COLORS) {
-      const mesh = this.buildProceduralFish(col.body, col.fin);
+      const mesh = buildProceduralFish(col.body, col.fin);
       mesh.visible = false;
       this.scene.add(mesh);
       this.meadowFish.push({
@@ -5698,7 +5703,7 @@ export class World3dService {
     // 2. Enlarged pool of concentric wave rings on the water
     this.rippleGeo = new THREE.PlaneGeometry(1, 1);
     this.rippleMat = new THREE.MeshBasicMaterial({
-      map: this.rippleTexture(),
+      map: this.textures.rippleTexture(),
       transparent: true,
       opacity: 0.8,
       depthWrite: false,
@@ -5759,7 +5764,7 @@ export class World3dService {
     for (let i = 0; i < BIRD_PALETTES.length; i++) {
       const pal = BIRD_PALETTES[i];
       const slot = FLOCK_SLOTS[i];
-      const bird = this.buildProceduralBird(pal.body, pal.wing);
+      const bird = buildProceduralBird(pal.body, pal.wing);
       bird.group.position.set(slot.x, slot.y, slot.z);
       this.birdFlockRoot.add(bird.group);
 
@@ -5925,6 +5930,9 @@ export class World3dService {
     this.isDestroyed = true;
     cancelAnimationFrame(this.raf);
 
+    // The ring is released with the rest of the scene; its callbacks never run after a teardown.
+    this.unlockCelebration = null;
+
     this.charController?.dispose();
     this.charController = null;
 
@@ -6019,6 +6027,8 @@ export class World3dService {
     this.arcadeBg = null;
     this.requestedBackgrounds?.clear();
     this.environmentGroup = null;
+    this.resetMeadowScenery();
+    this.stopMeadowClouds();
     this.resetJapanState();
     this.stopOcean();
     this.assets.dispose();
@@ -6042,8 +6052,7 @@ export class World3dService {
     this.magmaMats = [];
     for (const d of this.dust) d.s.material.dispose();
     this.dust = [];
-    this.dustTex?.dispose();
-    this.dustTex = null;
+    this.textures?.dispose();
     this.lastCharXZ = null;
     for (const o of this.neonObjs) {
       o.traverse(n => {
@@ -6064,6 +6073,7 @@ export class World3dService {
     this.floaters = [];
     this.iconFloaters = [];
     this.fogWall = [];
+    this.attachmentFogBounds.clear();
     this.groups.clear();
     this.colliders = [];
     this.walk.clear();

@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { routes } from './app.routes';
+import { provideSpanishI18n } from './core/i18n/i18n-testing';
 import { TokenStoreService } from './core/services/token-store.service';
 
 /**
@@ -22,6 +24,8 @@ async function navigateAs(
       provideRouter(routes),
       provideHttpClient(),
       provideHttpClientTesting(),
+      // The section routes title the tab from the sidebar names, read through I18nPort.
+      provideSpanishI18n(),
       {
         provide: TokenStoreService,
         useValue: {
@@ -75,31 +79,44 @@ describe('app routes', () => {
 
     for (const url of [...GATE_SCREENS, '/dashboard', '/attempts']) {
       it(`is sent to login from ${url}`, async () => {
-        expect(await navigateAs(false, url)).toBe(`/login?returnUrl=${encodeURIComponent(url)}`);
+        expect(await navigateAs(false, url)).toBe(
+          `/login?returnUrl=${encodeURIComponent(url)}&reason=not-authenticated`,
+        );
       });
     }
 
     it('sends the old attempt history path to its own screen', async () => {
       expect(await navigateAs(false, '/challenges/attempts')).toBe(
-        `/login?returnUrl=${encodeURIComponent('/attempts')}`,
+        `/login?returnUrl=${encodeURIComponent('/attempts')}&reason=not-authenticated`,
       );
     });
 
     for (const url of ['/register', '/register/confirmation']) {
       it(`has no self-registration: ${url} is an unknown path`, async () => {
-        expect(await navigateAs(false, url)).toBe('/login');
+        expect(await navigateAs(false, url)).toBe(url);
       });
     }
 
-    it('lands on login for an unknown path', async () => {
-      expect(await navigateAs(false, '/does-not-exist')).toBe('/login');
+    it('stays on the not-found page for an unknown path', async () => {
+      expect(await navigateAs(false, '/does-not-exist')).toBe('/does-not-exist');
     });
   });
 
   describe('authenticated visitor', () => {
-    for (const url of ['/', '/does-not-exist', ...AUTH_SCREENS]) {
+    for (const url of ['/', ...AUTH_SCREENS]) {
       it(`is sent to the dashboard from ${url}`, async () => {
         expect(await navigateAs(true, url)).toBe('/dashboard');
+      });
+    }
+
+    it('stays on the not-found page for an unknown path', async () => {
+      expect(await navigateAs(true, '/does-not-exist')).toBe('/does-not-exist');
+    });
+
+    for (const url of ['/accounting', '/accounting/movements', '/accounting/inventory']) {
+      it(`titles the tab of ${url} after its sidebar entry, as the other sections do`, async () => {
+        expect(await navigateAs(true, url)).toBe(url);
+        expect(TestBed.inject(Title).getTitle()).toBe('Inventario');
       });
     }
 

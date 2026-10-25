@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AdminRoutePlaceholderComponent } from './admin-route-placeholder.component';
 
 describe('AdminRoutePlaceholderComponent', () => {
@@ -8,6 +9,7 @@ describe('AdminRoutePlaceholderComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminRoutePlaceholderComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AdminRoutePlaceholderComponent);

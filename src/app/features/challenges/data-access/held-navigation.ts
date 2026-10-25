@@ -1,4 +1,6 @@
 import { Signal, inject, signal } from '@angular/core';
+import { I18nPort } from '../../../core/i18n';
+import { ToastService } from '../../../core/services/toast.service';
 import { NavigationBehaviorOptions, Router } from '@angular/router';
 
 /** A navigation the leave guard held back, kept with what it needs to run again as it was. */
@@ -45,6 +47,8 @@ export interface HeldNavigationRef {
  */
 export function injectHeldNavigation(): HeldNavigationRef {
   const router = inject(Router);
+  const toast = inject(ToastService, { optional: true });
+  const i18n = inject(I18nPort, { optional: true });
   const pending = signal<HeldNavigation | null>(null);
   // Set while a navigation the page already allowed is running, so the guard lets it through.
   let bypass = false;
@@ -52,7 +56,13 @@ export function injectHeldNavigation(): HeldNavigationRef {
   const runUnguarded = (navigate: () => Promise<boolean>): Promise<boolean> => {
     bypass = true;
     return navigate()
-      .catch(() => false)
+      .catch(() => {
+        const message =
+          i18n?.t('errors.navigationFailed') ??
+          'No pudimos redirigirte a la página solicitada. Probá de nuevo.';
+        toast?.error(message);
+        return false;
+      })
       .finally(() => {
         bypass = false;
       });

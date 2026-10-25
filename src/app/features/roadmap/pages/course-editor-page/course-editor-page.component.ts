@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -6,6 +5,7 @@ import { filter, map } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericSpinner,
@@ -16,6 +16,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { injectCourseName } from '../../data-access/course-name';
+import { roadmapFailureStatus } from '../../data-access/load-failure';
 import {
   type CourseMentor,
   CourseMentorService,
@@ -55,6 +56,7 @@ const GUIDE_TAB_PARAM = 'guia';
     RoadmapCourseStatusComponent,
     MentorEditorComponent,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericSpinner,
@@ -165,9 +167,12 @@ export class CourseEditorPageComponent {
     stream: ({ params }) => this.mentors.fetch(params),
   });
 
-  /** What the course has saved; Hernán's defaults if it cannot be read. */
+  /**
+   * What the course has saved. Null while it loads and when it cannot be read: showing Hernán's
+   * defaults then would let the teacher save over a customised guide they never saw.
+   */
   readonly mentor = computed<CourseMentor | null>(() => {
-    if (this.mentorResource.isLoading()) return null;
+    if (this.mentorResource.isLoading() || this.mentorResource.error()) return null;
     return this.mentorResource.hasValue() ? this.mentorResource.value() : DEFAULT_COURSE_MENTOR;
   });
 
@@ -192,10 +197,22 @@ export class CourseEditorPageComponent {
       },
       error: (error: unknown) => {
         this.mentorSaving.set(false);
-        const forbidden = error instanceof HttpErrorResponse && error.status === 403;
-        this.mentorError.set(
-          this.i18n.t(forbidden ? 'mentorEditor.errorForbidden' : 'mentorEditor.errorSave'),
-        );
+        const status = roadmapFailureStatus(error);
+        const key =
+          status === 403
+            ? 'errorForbidden'
+            : status === 401
+              ? 'errorSession'
+              : status === 400 || status === 422
+                ? 'errorValidation'
+                : status === 429
+                  ? 'errorLimited'
+                  : status === 0
+                    ? 'errorNetwork'
+                    : status !== undefined && status >= 500
+                      ? 'errorUnavailable'
+                      : 'errorSave';
+        this.mentorError.set(this.i18n.t('mentorEditor.' + key));
       },
     });
   }

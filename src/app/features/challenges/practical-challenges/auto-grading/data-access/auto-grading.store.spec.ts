@@ -318,17 +318,53 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.memoryMb()).toBe(512); // kept!
   });
 
-  it('6. setTimeoutSec and setMemoryMb ignore values that are not options', () => {
+  it('6. setTimeoutSec and setMemoryMb ignore values that are not integers inside 1..max', () => {
     fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
     store.loadProfiles();
 
-    // Current timeout is 120
-    store.setTimeoutSec(45);
-    expect(store.timeoutSec()).toBe(120);
+    // Current timeout is 120 (max), current memory is 1024 (max)
+    for (const bad of [0, -5, 121, 45.5, Number.NaN]) {
+      store.setTimeoutSec(bad);
+      expect(store.timeoutSec()).toBe(120);
+    }
+    for (const bad of [0, -1, 1025, 999.9, Number.NaN]) {
+      store.setMemoryMb(bad);
+      expect(store.memoryMb()).toBe(1024);
+    }
+  });
 
-    // Current memory is 1024
+  it('6b. setTimeoutSec and setMemoryMb accept a custom integer up to the profile maximum', () => {
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    store.loadProfiles();
+
+    store.setTimeoutSec(45);
     store.setMemoryMb(999);
-    expect(store.memoryMb()).toBe(1024);
+    expect(store.timeoutSec()).toBe(45);
+    expect(store.memoryMb()).toBe(999);
+
+    store.setTimeoutSec(1);
+    store.setMemoryMb(1);
+    expect(store.timeoutSec()).toBe(1);
+    expect(store.memoryMb()).toBe(1);
+  });
+
+  it('6c. a custom value is kept when the new profile still allows it and reset when it does not', () => {
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    store.loadProfiles();
+
+    // python3-pytest: max timeout 60 s, max memory 512 MB
+    store.setTimeoutSec(45);
+    store.setMemoryMb(300);
+    store.selectProfile('python3-pytest');
+    expect(store.timeoutSec()).toBe(45);
+    expect(store.memoryMb()).toBe(300);
+
+    store.selectProfile('java21-junit');
+    store.setTimeoutSec(100);
+    store.setMemoryMb(900);
+    store.selectProfile('python3-pytest');
+    expect(store.timeoutSec()).toBe(30); // profile default
+    expect(store.memoryMb()).toBe(256); // profile default
   });
 
   it('7. timeoutOptions and memoryOptions never exceed maximum limits', () => {
@@ -769,6 +805,22 @@ limits:
       expect(store.yamlInvalid()).toBe(false);
     });
 
+    it('keeps the line of the first YAML error, and clears it once the file is valid', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      expect(store.yamlErrorLine()).toBeNull();
+
+      store.applyGradingYaml('schemaVersion: 1\nlimits:\n  timeoutSec: 60\n memoryMb: 512\n');
+      expect(store.yamlErrorLine()).toBe(4);
+
+      store.applyGradingYaml('- list item 1\n- list item 2\n');
+      expect(store.yamlInvalid()).toBe(true);
+      expect(store.yamlErrorLine()).toBeNull();
+
+      store.applyGradingYaml('schemaVersion: 1\nprofile: java21-junit\n');
+      expect(store.yamlErrorLine()).toBeNull();
+    });
+
     it('sets yamlInvalid to true when gradingYaml root is not a mapping', () => {
       fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
       store.loadProfiles();
@@ -1134,6 +1186,32 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       expect(store.allTouched()).toBe(true);
       store.reset();
       expect(store.allTouched()).toBe(false);
+    });
+
+    it('integrates retiredIds in applyGradingYaml and compiledYaml', () => {
+      const yamlWithRetired = `schemaVersion: 1
+profile: java21-junit
+suites:
+  - id: base
+    name: Base
+    points: 100
+    scoring: proportional
+    select:
+      classes:
+        - a.BTest
+      methods:
+        - testOne
+retiredIds:
+  - old-suite
+`;
+      store.applyGradingYaml(yamlWithRetired);
+      expect(store.retiredIds()).toEqual(['old-suite']);
+      expect(store.compiledYaml()).toContain('retiredIds:\n  - old-suite\n');
+
+      const uid = store.cards()[0].uid;
+      store.removeCard(uid);
+      expect(store.retiredIds()).toEqual(['old-suite', 'base']);
+      expect(store.compiledYaml()).toContain('retiredIds:\n  - old-suite\n  - base\n');
     });
   });
 });

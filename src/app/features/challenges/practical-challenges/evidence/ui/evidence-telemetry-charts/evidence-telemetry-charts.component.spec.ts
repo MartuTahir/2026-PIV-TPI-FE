@@ -118,7 +118,7 @@ describe('EvidenceTelemetryChartsComponent', () => {
     expect(component.recordAction(datum)).not.toContain('evidencePanel.');
   });
 
-  it('emits the exact selection from points, accessible controls and the timeline action', () => {
+  it('emits the exact selection from points and accessible controls', () => {
     const component = fixture.componentInstance;
     const selected: EvidenceDrilldown[] = [];
     component.recordsSelected.subscribe(selection => selected.push(selection));
@@ -127,12 +127,10 @@ describe('EvidenceTelemetryChartsComponent', () => {
     component.select(selection);
     component.selectPoint({ seriesId: 'composition', dataIndex: 0, data: { selection } });
     component.selectPoint({ seriesId: 'composition', dataIndex: 0, data: null });
-    component.viewTimeline();
 
     expect(selected[0]).toEqual(selection);
     expect(selected[1]).toEqual(selection);
-    expect(selected[2]).toEqual({ type: null, ...telemetryFixture().appliedRange });
-    expect(selected.length).toBe(3);
+    expect(selected.length).toBe(2);
   });
 
   it('renders an empty distribution without inventing categories', () => {

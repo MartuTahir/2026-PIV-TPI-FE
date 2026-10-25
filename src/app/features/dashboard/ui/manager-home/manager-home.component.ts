@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericCard,
   GenericDashboard,
@@ -20,6 +21,9 @@ import { AdminUsersService } from '../../../admin/data-access/admin-users.servic
 import { CohortCardComponent } from '../../../courses/ui/cohort-card/cohort-card.component';
 import { DashboardService } from '../../data-access/dashboard.service';
 
+/** Pending access requests listed on the home; the rest live in /admin/whitelist. */
+const PENDING_REQUESTS_PREVIEW = 3;
+
 /** GESTOR's existing Backoffice home, now with the operational reads that role may access. */
 @Component({
   selector: 'app-manager-home',
@@ -27,6 +31,7 @@ import { DashboardService } from '../../data-access/dashboard.service';
   imports: [
     RouterLink,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
     GenericCard,
     GenericDashboard,
@@ -43,7 +48,7 @@ import { DashboardService } from '../../data-access/dashboard.service';
       <generic-stat
         icon="users"
         [label]="'homeSummary.manager.pendingAccess' | t"
-        [value]="requests.isLoading() || requests.error() ? '—' : pendingRequests().length"
+        [value]="requests.isLoading() || requests.error() ? '—' : pendingRequestsTotal()"
       />
       <generic-stat
         icon="clock"
@@ -76,12 +81,15 @@ import { DashboardService } from '../../data-access/dashboard.service';
           @if (requests.isLoading()) {
             <generic-skeleton variant="text" [lines]="3" />
           } @else if (requests.error()) {
-            <generic-empty-state role="status" [description]="'homeSummary.unavailable' | t" />
+            <generic-empty-state [description]="'homeSummary.loadError' | t" />
+            <generic-button variant="ghost" size="sm" (click)="requests.reload()">
+              {{ 'homeSummary.retry' | t }}
+            </generic-button>
           } @else if (pendingRequests().length === 0) {
             <generic-empty-state [description]="'homeSummary.manager.noRequests' | t" />
           } @else {
             <ul class="rows">
-              @for (request of pendingRequests().slice(0, 3); track request.id) {
+              @for (request of pendingRequests(); track request.id) {
                 <li>
                   <generic-list-item
                     [title]="request.email"
@@ -112,7 +120,10 @@ import { DashboardService } from '../../data-access/dashboard.service';
             @if (users.isLoading()) {
               <generic-skeleton variant="text" [lines]="2" />
             } @else if (users.error()) {
-              <generic-empty-state role="status" [description]="'homeSummary.unavailable' | t" />
+              <generic-empty-state [description]="'homeSummary.loadError' | t" />
+              <generic-button variant="ghost" size="sm" (click)="users.reload()">
+                {{ 'homeSummary.retry' | t }}
+              </generic-button>
             } @else {
               <ul class="rows">
                 <li>
@@ -152,7 +163,10 @@ import { DashboardService } from '../../data-access/dashboard.service';
             @if (cohorts.isLoading()) {
               <generic-skeleton variant="text" [lines]="2" />
             } @else if (cohorts.error()) {
-              <generic-empty-state role="status" [description]="'homeSummary.unavailable' | t" />
+              <generic-empty-state [description]="'homeSummary.loadError' | t" />
+              <generic-button variant="ghost" size="sm" (click)="cohorts.reload()">
+                {{ 'homeSummary.retry' | t }}
+              </generic-button>
             } @else if (activeCourses().length === 0) {
               <generic-empty-state [description]="'homeSummary.manager.noCourses' | t" />
             } @else {
@@ -191,12 +205,23 @@ export class ManagerHomeComponent {
   private readonly router = inject(Router);
   protected readonly currentUser = inject(AuthService).currentUser;
   protected readonly users = rxResource({ stream: () => this.admin.listUsers() });
-  protected readonly requests = rxResource({ stream: () => this.admin.listWhitelistRequests() });
+  /**
+   * The newest pending requests, enough for the preview; the page total counts the whole pending
+   * queue, so the home never downloads every request just to count them.
+   */
+  protected readonly requests = rxResource({
+    stream: () =>
+      this.admin.listWhitelistRequestsPage({
+        status: 'PENDING',
+        size: PENDING_REQUESTS_PREVIEW,
+      }),
+  });
   protected readonly cohorts = inject(DashboardService).activeCohorts(() => true);
   protected readonly pendingRequests = computed(() =>
-    (this.requests.hasValue() ? this.requests.value() : []).filter(
-      request => request.status === 'PENDING',
-    ),
+    this.requests.hasValue() ? this.requests.value().content : [],
+  );
+  protected readonly pendingRequestsTotal = computed(() =>
+    this.requests.hasValue() ? this.requests.value().totalElements : 0,
   );
   protected readonly pendingAccounts = computed(() =>
     (this.users.hasValue() ? this.users.value() : []).filter(user =>

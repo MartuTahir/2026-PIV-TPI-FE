@@ -3,11 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { API } from '../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   AdminUser,
   WhitelistEntry,
   WhitelistPageResponse,
+  WhitelistRequestPageResponse,
   WhitelistRequest,
 } from './admin-users.model';
 import { AdminUsersService } from './admin-users.service';
@@ -126,6 +128,40 @@ describe('AdminUsersService (wire contract)', () => {
     expect(page?.content[0].createdAt).toBe('2026-09-30T12:00:00Z');
   });
 
+  it('pages the review queue by status and reads its snake_case total', () => {
+    let page: WhitelistRequestPageResponse | undefined;
+    service
+      .listWhitelistRequestsPage({ status: 'PENDING', size: 3 })
+      .subscribe(value => (page = value));
+
+    const req = controller.expectOne(
+      r => r.method === 'GET' && r.url === API.whitelistRequestsPaged,
+    );
+    expect(req.request.params.get('status')).toBe('PENDING');
+    expect(req.request.params.get('page')).toBe('0');
+    expect(req.request.params.get('size')).toBe('3');
+    req.flush({
+      content: [{ id: 'r-1', email: 'p@utn.edu.ar', status: 'PENDING' }],
+      page: 0,
+      size: 3,
+      total_elements: 12,
+      total_pages: 4,
+    });
+
+    expect(page?.totalElements).toBe(12);
+    expect(page?.content[0].email).toBe('p@utn.edu.ar');
+  });
+
+  it('leaves the status out of the review page when none is asked', () => {
+    service.listWhitelistRequestsPage().subscribe();
+
+    const req = controller.expectOne(
+      r => r.method === 'GET' && r.url === API.whitelistRequestsPaged,
+    );
+    expect(req.request.params.keys().sort()).toEqual(['page', 'size']);
+    req.flush({ content: [], page: 0, size: 10, total_elements: 0, total_pages: 0 });
+  });
+
   it('sends the whitelist review in snake_case', () => {
     service
       .reviewWhitelistRequest('w-1', { approve: false, rejectionReason: 'duplicate' })
@@ -171,6 +207,29 @@ describe('AdminUsersService whitelist pagination', () => {
     expect(request.request.method).toBe('GET');
     request.flush(response);
     expect(result).toEqual(response);
+  });
+
+  it('sends a trimmed email search so the backend filters the whole whitelist', () => {
+    service.listWhitelist(1, 10, '  prof@utn.edu.ar ').subscribe();
+    const request = http.expectOne(item => item.url === API.whitelist);
+    expect(request.request.params.get('email')).toBe('prof@utn.edu.ar');
+    expect(request.request.params.get('page')).toBe('1');
+    expect(request.request.params.get('size')).toBe('10');
+    request.flush({ content: [], page: 1, size: 10, totalElements: 11, totalPages: 2 });
+  });
+
+  it('leaves a blank email search out of the request', () => {
+    service.listWhitelist(0, 10, '   ').subscribe();
+    const request = http.expectOne(`${API.whitelist}?page=0&size=10`);
+    expect(request.request.params.has('email')).toBe(false);
+    request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+  });
+
+  it('lists the whitelist without the global error toast, because the page explains the failure', () => {
+    service.listWhitelist().subscribe();
+    const request = http.expectOne(`${API.whitelist}?page=0&size=10`);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
   });
 
   it('sends the requested page and size as query parameters', () => {

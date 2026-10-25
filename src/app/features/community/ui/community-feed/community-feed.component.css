@@ -1,51 +1,31 @@
+/*
+ * One column that can shrink: a bare `display: grid` makes an `auto` column, which grows to the
+ * min-content of its widest child, and on a phone a wide toolbar stretched the panel, the results
+ * and every card past the screen.
+ */
 :host {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   min-width: 0;
-  width: 100%;
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 .toolbar {
   display: flex;
-  gap: var(--space-3);
-  align-items: flex-end;
   flex-wrap: wrap;
-  width: 100%;
-}
-
-.toolbar .grow {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
-.toolbar .forum {
-  flex: 0 1 16rem;
-  min-width: 12rem;
-}
-
-.cm-forum-actions {
-  display: flex;
-  gap: var(--space-2);
   align-items: center;
-  padding-bottom: 2px;
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-  width: 100%;
-}
-
-.tabs {
-  min-width: 0;
-  width: 100%;
+  gap: var(--space-3);
 }
 
 .active-tag-name {
-  color: var(--tpi-text, inherit);
+  color: var(--text-primary);
 }
 
 .active-tag {
@@ -54,12 +34,8 @@
   align-items: center;
   gap: var(--space-2);
   margin: 0;
-  color: var(--tpi-text-secondary, inherit);
+  color: var(--text-secondary);
   font-size: var(--fs-small);
-}
-
-.results {
-  width: 100%;
 }
 
 .results:focus-visible {
@@ -67,55 +43,33 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-.cards,
+/* One list: rows share a single bordered surface and are told apart by a subtle border. */
 .list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
+  overflow: hidden;
   list-style: none;
-  width: 100%;
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
 }
 
-.cards > li,
 .list > li {
-  display: block;
-  width: 100%;
+  min-width: 0;
 }
 
-.skeleton-grid {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  width: 100%;
-}
-
-.skeleton-grid > li {
-  width: 100%;
-}
-
-.locked-banner {
-  margin-bottom: var(--space-2);
-  width: 100%;
-}
-
-.locked-title {
-  margin: 0 0 var(--space-1);
-}
-
-.locked-description,
-.locked-date {
-  margin: 0;
+.list > li + li {
+  border-block-start: var(--border-width) solid var(--border-subtle);
 }
 
 .state-action {
   margin-top: var(--space-3);
 }
 
+/* Full width, like Ranking and Desafíos: the kit host uses container queries, and a centering
+   flex wrapper would leave it with zero width (FRONTEND.md §6.1). */
 .pagination {
   display: block;
   width: 100%;
@@ -128,4 +82,18 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.locked-banner {
+  min-width: 0;
+}
+
+.locked-message,
+.locked-date {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.locked-date {
+  margin-top: var(--space-1);
 }

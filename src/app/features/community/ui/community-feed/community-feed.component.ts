@@ -3,13 +3,12 @@ import {
   Component,
   ElementRef,
   computed,
-  inject,
   effect,
   input,
-  model,
   output,
   signal,
   viewChild,
+  inject,
 } from '@angular/core';
 
 import {
@@ -17,34 +16,31 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericPagination,
-  GenericSearchField,
-  GenericSelect,
-  GenericSelectOption,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSkeleton,
-  GenericTabs,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { Forum } from '../../data-access/community.models';
+import { VoteValue } from '../../data-access/community.models';
 import { FEED_PAGE_SIZES, FeedTab } from '../../data-access/feed.models';
-import { FeedCard, FeedQuery } from '../../data-access/feed-view';
+import { FeedCard, FeedQuery, viewOfTab } from '../../data-access/feed-view';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
-
-/** Shared by the tabs and the panel this component renders, so `aria-controls` points at it. */
-const TABS_ID_PREFIX = 'community-feed';
 
 /** Cards shown while the first page loads. */
 const SKELETON_CARDS = [0, 1, 2];
 
 /**
- * The feed of a forum: toolbar (forum selector, management actions, search, cards/list toggle),
- * tabs (Populares, Recientes, Sin respuesta, Destacadas, Resoluciones),
- * post list and pagination matching the institutional design.
+ * The feed of a forum: the Recientes/Populares sort (only in the «Todas» view; the views live in
+ * the left column), the active tag, the cards/list toggle, the posts and the pagination. The page
+ * projects its search above them (`feedSearch`). Presentational: the
+ * filters arrive as a {@link FeedQuery} and every other change goes out as an output, so the URL
+ * stays the only state.
+ * Cards is the default view (list-views skill: content to browse).
  */
 @Component({
   selector: 'app-community-feed',
-  standalone: true,
   imports: [
     CommunityPostCardComponent,
     ErrorStateComponent,
@@ -52,10 +48,8 @@ const SKELETON_CARDS = [0, 1, 2];
     GenericCallout,
     GenericEmptyState,
     GenericPagination,
-    GenericSearchField,
-    GenericSelect,
+    GenericSegmented,
     GenericSkeleton,
-    GenericTabs,
     TPipe,
   ],
   templateUrl: './community-feed.component.html',
@@ -63,7 +57,6 @@ const SKELETON_CARDS = [0, 1, 2];
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CommunityFeedComponent {
-  private readonly i18n = inject(I18nPort);
   readonly cohortId = input.required<string>();
   readonly query = input.required<FeedQuery>();
   readonly cards = input.required<FeedCard[]>();
@@ -75,22 +68,21 @@ export class CommunityFeedComponent {
   readonly canAskQuestion = input(false);
   /** Color of the cohort for the card outlines, or null for the neutral border. */
   readonly accentColor = input<string | null>(null);
+  /** Whether to show the forum name on cards (e.g. in "All Forums" view). */
+  readonly showForumName = input(false);
   /** Number of resolutions for this challenge/filter that are locked for this viewer (D18). */
   readonly lockedCount = input(0);
   /** Estimated release ISO timestamp for locked resolutions of a single challenge. */
   readonly unlocksAt = input<string | null>(null);
+  /** Whether the person may vote (permission and not read only). */
+  readonly canVote = input(false);
+  /** The signed-in person, so their own posts take no votes. */
+  readonly currentUserId = input('');
+  /** Posts with a vote on its way. */
+  readonly votingIds = input<ReadonlySet<string>>(new Set());
+  /** Whether the person may feature questions (permission and not read only). */
+  readonly canFeature = input(false);
 
-  /** Forums available for selection. */
-  readonly forums = input<Forum[]>([]);
-  readonly selectedForumId = input<string | null>(null);
-  readonly selectedForum = input<Forum | null>(null);
-  readonly canManageForums = input(false);
-  readonly isReadOnly = input(false);
-
-  /** What the search field shows; the container searches after a pause. */
-  readonly searchText = model('');
-
-  readonly tabChange = output<FeedTab>();
   readonly tagSelected = output<string>();
   readonly tagCleared = output<void>();
   readonly clearFilters = output<void>();
@@ -99,45 +91,54 @@ export class CommunityFeedComponent {
   readonly retry = output<void>();
   readonly askQuestion = output<void>();
   readonly publishResolution = output<void>();
-  readonly forumSelected = output<string>();
-  readonly createForumRequested = output<void>();
-  readonly editForumRequested = output<void>();
-  readonly archiveForumRequested = output<void>();
-  readonly restoreForumRequested = output<void>();
+  /** The sort of «Todas» the person picked (`recent` or `popular`). */
+  readonly sortChange = output<FeedTab>();
+  readonly vote = output<{ postId: string; value: VoteValue }>();
+  /** The card whose «Destacar» or «Quitar destacado» was clicked. */
+  readonly featureRequested = output<FeedCard>();
 
-  protected readonly tabsIdPrefix = TABS_ID_PREFIX;
   protected readonly pageSizes = [...FEED_PAGE_SIZES];
   protected readonly skeletons = SKELETON_CARDS;
 
-  protected readonly forumOptions = computed<GenericSelectOption[]>(() => {
+  private readonly i18n = inject(I18nPort);
+
+  /** Sorts of «Todas». */
+  private static readonly SORTS: readonly FeedTab[] = ['recent', 'popular'];
+
+  protected readonly sortOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    return [
-      { value: '', label: this.i18n.t('community.forums.allForums') },
-      ...this.forums().map(f => ({ value: f.id, label: f.title })),
-    ];
+    return CommunityFeedComponent.SORTS.map(value => ({
+      value,
+      label: this.i18n.t(`community.feed.tabs.${value}`),
+    }));
+  });
+
+  protected readonly isAllView = computed(() => viewOfTab(this.query().tab) === 'all');
+
+  protected readonly isResolutionsTab = computed(() => this.query().tab === 'resolutions');
+
+  protected readonly hasLockedResolutions = computed(
+    () => this.isResolutionsTab() && this.lockedCount() > 0,
+  );
+
+  protected readonly formattedUnlocksAt = computed(() => {
+    const raw = this.unlocksAt();
+    if (!raw) return null;
+    try {
+      const date = new Date(raw);
+      if (isNaN(date.getTime())) return null;
+      return new Intl.DateTimeFormat(this.i18n.locale(), {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(date);
+    } catch {
+      return null;
+    }
   });
 
   protected readonly isFiltered = computed(() => !!this.query().q || !!this.query().tag);
 
   protected readonly hasPosts = computed(() => this.cards().length > 0);
-
-  /** Whether the locked resolutions notice must be presented (resolutions tab only, lockedCount > 0). */
-  protected readonly showLockedNotice = computed(
-    () => this.query().tab === 'resolutions' && this.lockedCount() > 0,
-  );
-
-  /** Formatted release date (or null if absent or malformed). */
-  protected readonly formattedUnlockDate = computed(() => {
-    const raw = this.unlocksAt();
-    if (!raw) return null;
-    const parsed = new Date(raw);
-    if (isNaN(parsed.getTime())) return null;
-    return parsed.toLocaleDateString(undefined, {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-  });
 
   /** Range shown, for the live summary ("Mostrando 13–24 de 57 preguntas"). */
   protected readonly range = computed(() => {
@@ -156,7 +157,9 @@ export class CommunityFeedComponent {
 
   /**
    * Set by a page change to the posts that are on screen at that moment. Once a different set is in
-   * and nothing is loading, focus moves to the top of the results.
+   * and nothing is loading, focus moves to the top of the results. Waiting only for "not loading"
+   * is not enough: right after the click the container has not yet started the request, so that
+   * would focus with the old page still there.
    */
   private readonly postsBeforePageChange = signal<readonly FeedCard[] | null>(null);
 
@@ -169,8 +172,9 @@ export class CommunityFeedComponent {
     });
   }
 
-  protected onTabChange(id: string): void {
-    this.tabChange.emit(id as FeedTab);
+  protected onSort(value: string): void {
+    const sort = CommunityFeedComponent.SORTS.find(tab => tab === value);
+    if (sort) this.sortChange.emit(sort);
   }
 
   protected onPageChange(page: number): void {

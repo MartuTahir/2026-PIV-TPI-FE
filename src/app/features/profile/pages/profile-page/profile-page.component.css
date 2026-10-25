@@ -3,6 +3,9 @@
 
   /* Width every card action shares: the widest label of the profile cards fits in it. */
   --profile-action-width: 16rem;
+
+  /* Height of the body of the security cards: the tallest step fits, so no card changes size. */
+  --profile-security-body-height: 11rem;
 }
 
 .profile {
@@ -120,6 +123,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: center;
   gap: var(--space-1);
 }
 

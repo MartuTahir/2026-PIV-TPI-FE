@@ -1,3 +1,4 @@
+import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { TestBed } from '@angular/core/testing';
 
 import { describe, expect, it } from 'vitest';
@@ -22,7 +23,10 @@ describe('AiEvaluationComponent', () => {
 
   const render = (patch: Partial<AiEvaluation> = {}): HTMLElement => {
     TestBed.configureTestingModule({
-      providers: [provideFakeI18n(spanishSubset('practicalReview.aiEvaluation'))],
+      providers: [
+        provideSystemSettingsTesting(),
+        provideFakeI18n(spanishSubset('practicalReview.aiEvaluation')),
+      ],
     });
     const fixture = TestBed.createComponent(AiEvaluationComponent);
     fixture.componentRef.setInput('evaluation', { ...evaluation, ...patch });

@@ -1,7 +1,17 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  concatMap,
+  from,
+  map,
+  of,
+  switchMap,
+  throwError,
+  toArray,
+} from 'rxjs';
 
 import {
   HttpGenericService,
@@ -32,9 +42,11 @@ import {
   SectionReadingProgress,
   Student,
   StudentLevel,
+  activitiesOf,
   sortOrderOf,
   withSubsections,
 } from '../roadmap/roadmap.models';
+import type { Biome } from '../roadmap/biomes';
 import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
   RoadmapDataPort,
@@ -59,15 +71,10 @@ import {
   BackendStudentLevel,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
-import {
-  COURSES_SECTIONS_PAGE_SIZE,
-  CoursesContent,
-  CoursesSectionPage,
-  matchCourseSection,
-  toLinkableMaterials,
-} from './courses-material';
+import { CoursesContent, toLinkableMaterials } from './courses-material';
 import {
   availabilityOf,
+  backendSectionToSection,
   backendCourseMaterialsToCourseMaterials,
   backendNodeDetailToNodeDetail,
   backendLevelToStudentLevel,
@@ -390,7 +397,13 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       switchMap(roadmap =>
         this.http.post<ApiResponse<BackendSectionResponse>>(
           `${this.roadmapPath(courseCohortId)}/sections`,
-          toBackendSectionBody(dto.name, sortOrder ?? roadmap.sections.length + 1, dto.biome),
+          toBackendSectionBody(
+            dto.name,
+            sortOrder ?? roadmap.sections.length + 1,
+            dto.biome,
+            {},
+            dto.parentSectionId,
+          ),
         ),
       ),
       // POST /sections returns the created section itself, not the whole roadmap.
@@ -405,6 +418,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           // What the backend stored, not what was asked: it is what every student will see
           biome: fromBackendBiome(created.biome),
           ...availabilityOf(created),
+          ...(created.parentSectionId ? { parentSectionId: created.parentSectionId } : {}),
         };
       }),
       this.fail('addSection'),
@@ -418,7 +432,10 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Section> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const current = roadmap.sections.find((section: Section) => section.id === sectionId);
+        // A zone at any depth is edited the same way as a unit (HU-58)
+        const current = withSubsections(roadmap.sections).find(
+          (section: Section) => section.id === sectionId,
+        );
         if (!current) {
           return throwError(
             () => new RoadmapApiError('updateSection', 404, 'section.not-found', sectionId),
@@ -441,10 +458,28 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           activities: saved.nodes.map(backendNodeToActivity),
           biome: fromBackendBiome(saved.biome),
           ...availabilityOf(saved),
+          ...(saved.parentSectionId ? { parentSectionId: saved.parentSectionId } : {}),
         };
       }),
       this.fail('updateSection'),
     );
+  }
+
+  override updateSectionVisibility(
+    _courseCohortId: string,
+    sectionId: string,
+    isVisible: boolean,
+  ): Observable<Section> {
+    return this.http
+      .patch<ApiResponse<BackendSectionResponse>>(`${ROADMAP_API_PREFIX}/sections/${sectionId}`, {
+        isVisible,
+      })
+      .pipe(
+        map((response: ApiResponse<BackendSectionResponse>) =>
+          backendSectionToSection(response.data),
+        ),
+        this.fail('updateSectionVisibility'),
+      );
   }
 
   override removeSection(courseCohortId: string, sectionId: string): Observable<void> {
@@ -479,6 +514,39 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           .pipe(map((): void => undefined));
       }),
       this.fail('moveSection'),
+    );
+  }
+
+  override reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void> {
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const sectionsById = new Map(roadmap.sections.map(s => [s.id, s]));
+        const updates: { id: string; name: string; newOrder: number; biome?: Biome }[] = [];
+        orderedIds.forEach((id, index) => {
+          const section = sectionsById.get(id);
+          const newOrder = index + 1;
+          if (section && section.order !== newOrder) {
+            updates.push({
+              id: section.id,
+              name: section.name,
+              newOrder,
+              biome: section.biome,
+            });
+          }
+        });
+        if (updates.length === 0) return of(void 0);
+        return from(updates).pipe(
+          concatMap(update =>
+            this.http.put<ApiResponse<BackendSectionResponse>>(
+              `${ROADMAP_API_PREFIX}/sections/${update.id}`,
+              toBackendSectionBody(update.name, update.newOrder, update.biome),
+            ),
+          ),
+          toArray(),
+          map((): void => undefined),
+        );
+      }),
+      this.fail('reorderSections'),
     );
   }
 
@@ -527,7 +595,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     let previousContentId: string | undefined;
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = withSubsections(roadmap.sections).flatMap(section => section.activities);
+        const activities = activitiesOf(roadmap.sections);
         const index = activities.findIndex((activity: Activity) => activity.id === activityId);
         const current = activities[index];
         if (index < 0 || !current) {
@@ -551,6 +619,18 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
               positionX: dto.positionX ?? current.positionX,
               positionY: dto.positionY ?? current.positionY,
               biome: dto.biome ?? current.biome,
+              availableFrom: Object.hasOwn(dto, 'availableFrom')
+                ? dto.availableFrom
+                : current.availableFrom,
+              availableUntil: Object.hasOwn(dto, 'availableUntil')
+                ? dto.availableUntil
+                : current.availableUntil,
+              allowedRetries:
+                dto.allowedRetries !== undefined ? dto.allowedRetries : current.allowedRetries,
+              timeLimitMinutes:
+                dto.timeLimitMinutes !== undefined
+                  ? dto.timeLimitMinutes
+                  : current.timeLimitMinutes,
             },
             sortOrderOf(current, index),
           ),
@@ -662,9 +742,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
         const section = withSubsections(roadmap.sections).find((s: Section) => s.id === sectionId);
-        const activities = section
-          ? section.activities
-          : withSubsections(roadmap.sections).flatMap((s: Section) => s.activities);
+        const activities = section ? section.activities : activitiesOf(roadmap.sections);
         const draggedIndex = activities.findIndex((a: Activity) => a.id === activityId);
         const targetIndex = activities.findIndex((a: Activity) => a.id === targetActivityId);
         const dragged = activities[draggedIndex];
@@ -829,31 +907,17 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     sections: Pick<Section, 'id' | 'name'>[],
   ): Observable<Record<string, SectionMaterials>> {
     const cohortUrl = `${COURSES_API_PREFIX}/course-cohorts/${courseCohortId}`;
-    return this.http
-      .get<CoursesSectionPage>(`${cohortUrl}/sections?page=0&size=${COURSES_SECTIONS_PAGE_SIZE}`)
-      .pipe(
-        switchMap((page: CoursesSectionPage) => {
-          const reads = sections.map(
-            (section: Pick<Section, 'id' | 'name'>): Observable<[string, SectionMaterials]> => {
-              const courseSectionId = matchCourseSection(section.name, page.content ?? []);
-              if (!courseSectionId) {
-                return of([section.id, { matched: false, materials: [] }]);
-              }
-              return this.http
-                .get<CoursesContent[]>(`${cohortUrl}/contents?course_section_id=${courseSectionId}`)
-                .pipe(
-                  map((contents: CoursesContent[]): [string, SectionMaterials] => [
-                    section.id,
-                    { matched: true, materials: toLinkableMaterials(contents ?? []) },
-                  ]),
-                );
-            },
-          );
-          return reads.length > 0 ? forkJoin(reads) : of([]);
-        }),
-        map((entries: [string, SectionMaterials][]) => Object.fromEntries(entries)),
-        this.fail('listSectionMaterials'),
-      );
+    return this.http.get<CoursesContent[]>(`${cohortUrl}/contents?include_sections=true`).pipe(
+      map((contents: CoursesContent[]) =>
+        Object.fromEntries(
+          sections.map(section => [
+            section.id,
+            { matched: true, materials: toLinkableMaterials(contents ?? []) },
+          ]),
+        ),
+      ),
+      this.fail('listSectionMaterials'),
+    );
   }
 
   override moveNode(
@@ -885,9 +949,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Connection> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = withSubsections(roadmap.sections).flatMap(
-          (section: Section) => section.activities,
-        );
+        const activities = activitiesOf(roadmap.sections);
         const destination = activities.find(
           (activity: Activity) => activity.id === nodeDestinationId,
         );
@@ -941,9 +1003,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     const nodeDestinationId = connectionId.slice(separator + 2);
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = withSubsections(roadmap.sections).flatMap(
-          (section: Section) => section.activities,
-        );
+        const activities = activitiesOf(roadmap.sections);
         const destination = activities.find(
           (activity: Activity) => activity.id === nodeDestinationId,
         );
@@ -1220,7 +1280,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Progress> {
     return this.http
       .get<ApiResponse<BackendStudentProgress>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/${studentId}/progress`,
+        `${this.roadmapPath(courseCohortId)}/students/${studentId}/progress`,
         // Only students read it, and their screens absorb a failure (the store keeps `undefined`):
         // a 400 asking to pick a group must not also raise the global error toast (T-33.1).
         groupRequestOptions(groupId, true),
@@ -1240,7 +1300,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   override getMyLevel(courseCohortId: string): Observable<StudentLevel> {
     return this.http
       .get<ApiResponse<BackendStudentLevel>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/me/level`,
+        `${this.roadmapPath(courseCohortId)}/students/me/level`,
         groupRequestOptions(undefined, true),
       )
       .pipe(
@@ -1259,7 +1319,10 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     void studentId;
     return this.http
       .get<ApiResponse<SectionReadingProgress>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/${sectionId}/reading-progress`,
+        `${this.roadmapPath(courseCohortId)}/sections/${sectionId}/reading-progress`,
+        // The page absorbs 403/404 (not enrolled, section not theirs) as «no reading data» and
+        // shows its own retry for the rest, so the interceptor must not add a global toast.
+        groupRequestOptions(undefined, true),
       )
       .pipe(
         map((response: ApiResponse<SectionReadingProgress>) => response.data),
@@ -1296,9 +1359,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    */
   override getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail> {
     return this.http
-      .get<ApiResponse<BackendNodeDetail>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/nodes/${nodeId}`,
-      )
+      .get<ApiResponse<BackendNodeDetail>>(`${this.roadmapPath(courseCohortId)}/nodes/${nodeId}`)
       .pipe(
         map((response: ApiResponse<BackendNodeDetail>) =>
           backendNodeDetailToNodeDetail(response.data),
@@ -1314,9 +1375,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    */
   override getUnitMaterials(courseCohortId: string): Observable<CourseMaterials> {
     return this.http
-      .get<ApiResponse<BackendCourseMaterials>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/materials`,
-      )
+      .get<ApiResponse<BackendCourseMaterials>>(`${this.roadmapPath(courseCohortId)}/materials`)
       .pipe(
         map((response: ApiResponse<BackendCourseMaterials>) =>
           backendCourseMaterialsToCourseMaterials(courseCohortId, response.data),

@@ -8,10 +8,12 @@ import { Observable, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse, TermsOfServiceDocument } from '../../../../core/models/auth.model';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
+import { AccountLinksState } from '../../data-access/account-links.state';
 import { ProfileService } from '../../data-access/profile.service';
 import { NotificationPreferenceKey } from '../../data-access/notification-preferences.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
@@ -83,7 +85,7 @@ describe('ProfilePageComponent logout confirmation', () => {
   let host: HTMLElement;
   let logoutCalls: number;
   let shellAvatars: (string | null)[];
-  let profileMe: Mock<() => Observable<MeResponse>>;
+  let profileMe: Mock<(options?: { quiet?: boolean }) => Observable<MeResponse>>;
   let uploadBanner: Mock<(file: File) => Observable<MeResponse>>;
   let deleteBanner: Mock<() => Observable<void>>;
   let notificationPreferences: {
@@ -112,7 +114,7 @@ describe('ProfilePageComponent logout confirmation', () => {
         {
           provide: ProfileService,
           useValue: {
-            me: (): Observable<MeResponse> => profileMe(),
+            me: (options?: { quiet?: boolean }): Observable<MeResponse> => profileMe(options),
             uploadAvatar: (): Observable<MeResponse> =>
               of({ ...me, avatarUrl: 'https://files.example/ana.png' }),
             deleteAvatar: (): Observable<void> => of(undefined),
@@ -174,6 +176,29 @@ describe('ProfilePageComponent logout confirmation', () => {
     );
   }
 
+  it('reads the profile without the global toast, since the page explains a failure itself', () => {
+    expect(profileMe).toHaveBeenCalledWith({ quiet: true });
+  });
+
+  it('says the profile could not be loaded and reads it again from the retry button', () => {
+    const page = fixture.componentInstance as unknown as { retryMe(): void };
+    profileMe.mockReturnValueOnce(throwError(() => new Error('server error')));
+    page.retryMe();
+    fixture.detectChanges();
+
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty?.textContent).toContain('No pudimos cargar tu información de perfil');
+    // Any failure of /me lands here (500, 403, offline), so the text does not blame the connection.
+    expect(empty?.textContent).not.toContain('conexión');
+
+    profileMe.mockClear();
+    findButton('Reintentar', empty ?? host)?.click();
+    fixture.detectChanges();
+
+    expect(profileMe).toHaveBeenCalledExactlyOnceWith({ quiet: true });
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+  });
+
   /** The logout lives in the security tab, so the tests open it first. */
   function openSecurityTab(): void {
     const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(item =>
@@ -182,6 +207,29 @@ describe('ProfilePageComponent logout confirmation', () => {
     tab?.click();
     fixture.detectChanges();
   }
+
+  it('hands the /me it read to the Google and backup-email panels instead of letting them read it again', () => {
+    const page = fixture.componentInstance as unknown as { retryMe(): void };
+    profileMe.mockReturnValueOnce(
+      of({
+        ...me,
+        secondaryEmail: 'ana@gmail.com',
+        googleLinked: true,
+        googleEmail: 'ana@gmail.com',
+      }),
+    );
+    page.retryMe();
+    fixture.detectChanges();
+    profileMe.mockClear();
+
+    openSecurityTab();
+
+    const links = TestBed.inject(AccountLinksState);
+    expect(links.secondaryEmail()).toBe('ana@gmail.com');
+    expect(links.googleLinked()).toBe(true);
+    expect(links.googleEmail()).toBe('ana@gmail.com');
+    expect(profileMe).not.toHaveBeenCalled();
+  });
 
   function clickButton(text: string): void {
     findButton(text)?.click();
@@ -548,6 +596,21 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       button => button.textContent?.trim() === text,
     );
   }
+
+  it('does not claim the acceptance is still in effect when the withdrawal request fails', () => {
+    createFixture(me);
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+    vi.spyOn(TestBed.inject(TermsService), 'revokeTerms').mockReturnValue(
+      throwError(() => new Error('timeout')),
+    );
+
+    (fixture.componentInstance as unknown as { confirmRevoke(): void }).confirmRevoke();
+
+    expect(toastError).toHaveBeenCalledTimes(1);
+    const text = String(toastError.mock.calls[0][0]);
+    expect(text).toContain('No pudimos confirmar si se registró el retiro');
+    expect(text).not.toContain('sigue vigente');
+  });
 
   it('reads the terms and the caller again when the shell sees the server changed, no reload needed', () => {
     createFixture(me);

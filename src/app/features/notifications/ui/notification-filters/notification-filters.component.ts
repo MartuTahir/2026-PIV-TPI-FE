@@ -11,44 +11,52 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCheckbox,
   GenericInput,
   GenericSearchField,
-  GenericSelect,
-  type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { NotificationCategorySummary } from '../../data-access/models/notification.model';
-import { categoryLabel } from '../../data-access/notification-category-label';
+import {
+  activeFilterTab,
+  NOTIFICATION_FILTER_TABS,
+  tabAccent as filterTabAccent,
+  type NotificationFilterTabId,
+} from '../../data-access/notification-filter-tabs';
 import {
   EMPTY_NOTIFICATION_FILTERS,
-  hasActiveFilters,
   type NotificationFilters,
 } from '../../data-access/notification-filters';
 
 /** Wait after the last keystroke before searching, so each letter is not a request. */
 export const SEARCH_DEBOUNCE_MS = 300;
 
-/** Value of the "all categories" option of the compact selector. */
+/** Value of the "all categories" chip. Kept for links that still say every category. */
 export const ALL_CATEGORIES = 'ALL';
 
-/** One category as the filters show it. */
-interface CategoryChoice {
-  readonly code: string;
-  readonly label: string;
-}
+/** The six category tabs, shared by the bell and the history page. */
+export const FILTER_TABS = NOTIFICATION_FILTER_TABS;
 
 /**
  * Filters of the notification history.
  *
- * `compact` is the bell's version: one category at a time, unread-only and search.
- * `full` is the history page's version: several categories, dates and a clear button.
+ * `compact` is the bell: the six category tabs, full width.
+ * `full` is the history page: a short search, the tabs and "No leídas" on one line, then the
+ * date range on the next line, as wide as the tabs.
  * It only emits the new filters; the owner decides what to load.
  */
 @Component({
   selector: 'app-notification-filters',
-  imports: [GenericButton, GenericCheckbox, GenericInput, GenericSearchField, GenericSelect, TPipe],
+  imports: [
+    GenericButton,
+    GenericButtonStyle,
+    GenericCheckbox,
+    GenericInput,
+    GenericSearchField,
+    TPipe,
+  ],
   templateUrl: './notification-filters.component.html',
   styleUrl: './notification-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,25 +79,19 @@ export class NotificationFiltersComponent {
   /** Search box text, ahead of the debounced filter it turns into. */
   protected readonly query = linkedSignal(() => this.filters().q);
 
-  protected readonly choices = computed<CategoryChoice[]>(() =>
-    this.categories().map(category => ({
-      code: category.code,
-      label: this.choiceLabel(category),
-    })),
-  );
+  protected readonly tabs = FILTER_TABS;
 
-  protected readonly categoryOptions = computed<GenericSelectOption[]>(() => [
-    { value: ALL_CATEGORIES, label: this.i18n.t('notifications.filters.allCategories') },
-    ...this.choices().map(choice => ({ value: choice.code, label: choice.label })),
-  ]);
+  /** The tab whose codes are exactly the ones applied. A second press clears it at once. */
+  protected readonly activeTab = linkedSignal(() => activeFilterTab(this.filters().categories));
 
-  /** The compact selector shows one category; several picked on the page read as "all". */
-  protected readonly selectedCategory = computed(() => {
-    const selected = this.filters().categories;
-    return selected.length === 1 ? selected[0] : ALL_CATEGORIES;
-  });
+  protected tabAccent(id: NotificationFilterTabId): string {
+    return filterTabAccent(id);
+  }
 
-  protected readonly hasFilters = computed(() => hasActiveFilters(this.filters()));
+  protected tabLabel(id: NotificationFilterTabId): string {
+    this.i18n.lang();
+    return this.i18n.t(`notifications.filters.tabs.${id}`);
+  }
 
   protected readonly invalidRange = computed(() => {
     const { from, to } = this.filters();
@@ -98,19 +100,20 @@ export class NotificationFiltersComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancelSearch());
+    // The catalog is still passed in; the six tabs no longer follow it.
+    void this.categories;
+    void this.showClear;
   }
 
-  protected isSelected(code: string): boolean {
-    return this.filters().categories.includes(code);
-  }
-
-  protected selectCategory(value: string): void {
-    this.emit({ categories: value === ALL_CATEGORIES ? [] : [value] });
-  }
-
-  protected toggleCategory(code: string, checked: boolean): void {
-    const current = this.filters().categories.filter(selected => selected !== code);
-    this.emit({ categories: checked ? [...current, code] : current });
+  protected selectTab(id: NotificationFilterTabId): void {
+    if (this.activeTab() === id) {
+      this.activeTab.set(null);
+      this.emit({ categories: [] });
+      return;
+    }
+    this.activeTab.set(id);
+    const tab = FILTER_TABS.find(entry => entry.id === id);
+    this.emit({ categories: tab ? [...tab.codes] : [] });
   }
 
   protected setUnreadOnly(unreadOnly: boolean): void {
@@ -143,17 +146,6 @@ export class NotificationFiltersComponent {
     this.cancelSearch();
     this.query.set('');
     this.filtersChange.emit(EMPTY_NOTIFICATION_FILTERS);
-  }
-
-  private choiceLabel(category: NotificationCategorySummary): string {
-    const name = categoryLabel(this.i18n, category.code, category.defaultLabel);
-    if (category.unread === 0) {
-      return name;
-    }
-    return this.i18n.t('notifications.filters.categoryWithUnread', {
-      name,
-      count: category.unread,
-    });
   }
 
   private emit(change: Partial<NotificationFilters>): void {

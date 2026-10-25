@@ -1,3 +1,5 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
+
 import {
   provideEnglishI18n,
   provideSpanishI18n,
@@ -209,7 +211,7 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(opened).toEqual(['T02']);
   });
 
-  it('render_cardOpenHint_namesTheStateWithTheWordsOfTheLight', () => {
+  it('render_card_hasNoRedundantViewEventsHint', () => {
     // GIVEN
     fixture.componentRef.setInput('stats', [
       buildStats({ sourceTeam: 'T01', healthStatus: 'HEALTHY' }),
@@ -221,12 +223,7 @@ describe('IngestionSummaryPanelComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    const hints = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('.open-hint'),
-    ).map(el => el.textContent?.trim());
-    expect(hints).toContain('Ver eventos (Al día) →');
-    expect(hints).toContain('Ver eventos (Con errores) →');
-    expect(hints).toContain('Ver eventos (Atrasado) →');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.open-hint')).toBeNull();
   });
 
   it('cards_degradedSource_goesAfterTheLateOnesAndBeforeTheHealthyOnes', () => {
@@ -343,6 +340,21 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(element.querySelector('generic-view-toggle')).not.toBeNull();
   });
 
+  it('viewMode_initiallyCards_usesSpanishVisibleLabelsForToggle', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [buildStats()]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    const labels = Array.from(element.querySelectorAll('generic-view-toggle button')).map(button =>
+      button.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Tarjetas', 'Tabla']);
+  });
+
   it('viewMode_switchedToList_rendersGenericTableWithColumns', () => {
     // GIVEN
     fixture.componentRef.setInput('stats', [
@@ -402,7 +414,7 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(opened).toEqual(['T03']);
   });
 
-  it('table_actionButtonClick_emitsSourceTeamWithStatus', () => {
+  it('table_actionMenu_emitsSourceTeamWithStatus', () => {
     // GIVEN
     const opened: string[] = [];
     fixture.componentInstance.sourceSelect.subscribe(team => opened.push(team));
@@ -414,10 +426,19 @@ describe('IngestionSummaryPanelComponent', () => {
 
     // WHEN
     const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'generic-table button.action',
+      'generic-table generic-dropdown button[aria-haspopup="menu"]',
     );
-    expect(button?.textContent?.trim()).toBe('Ver eventos');
+    expect(button?.getAttribute('aria-label')).toBe('Acciones: Desafíos');
     button?.click();
+    fixture.detectChanges();
+
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const action = Array.from(overlay.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      item => item.textContent?.trim() === 'Ver eventos',
+    );
+    expect(action).toBeDefined();
+    action?.click();
+    fixture.detectChanges();
 
     // THEN
     expect(opened).toEqual(['T03']);

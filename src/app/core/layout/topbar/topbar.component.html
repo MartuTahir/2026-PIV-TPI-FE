@@ -1,7 +1,4 @@
 <generic-topbar class="topbar">
-  @if (logoEnabled) {
-    <app-organization-brand class="tpi-brand brand" [homePath]="homePath()" />
-  }
   <!-- On the role's home the trail is empty: the bar shows only the home shortcut. -->
   <generic-breadcrumb
     [items]="breadcrumb.items()"
@@ -24,8 +21,10 @@
         placement="bottom"
         alignment="end"
         [width]="384"
+        [closeOnOutsideClick]="!chatExpanded()"
+        [closeOnFocusOut]="!chatExpanded()"
         [open]="chatPanel.isOpen()"
-        (openChange)="$event ? chatPanel.open() : chatPanel.close()"
+        (openChange)="onChatOpenChange($event)"
       >
         <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
           <generic-icon name="chat" [size]="18" />
@@ -36,7 +35,7 @@
           }
         </span>
         <div class="chat-panel-host">
-          <app-chat-panel-page />
+          <app-chat-panel-page (expandedChange)="chatExpanded.set($event)" />
         </div>
       </generic-popover>
     }
@@ -120,7 +119,12 @@
             }
             @if (isStudent()) {
               <li>
-                <a class="menu-item" routerLink="/roadmap/student/avatar" (click)="closeMenu()">
+                <a
+                  class="menu-item"
+                  [routerLink]="['/harbor']"
+                  [queryParams]="{ editor: true }"
+                  (click)="closeMenu()"
+                >
                   <svg class="tpi-icon" aria-hidden="true" focusable="false">
                     <use href="#nav-shirt" />
                   </svg>

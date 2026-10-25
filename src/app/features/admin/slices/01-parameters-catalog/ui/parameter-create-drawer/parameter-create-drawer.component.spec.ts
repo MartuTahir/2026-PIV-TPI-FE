@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ParameterCreateDrawerComponent } from './parameter-create-drawer.component';
+import type { ParameterCapability } from '../../data-access/parameter-definition-creation.models';
 
 describe('ParameterCreateDrawerComponent', () => {
   let fixture: ComponentFixture<ParameterCreateDrawerComponent>;
@@ -187,6 +188,322 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(component.jsonRulesError()).toBe('');
   });
 
+  it('ownerMicroserviceOptions_availableServices_matchesBackendSeeds', () => {
+    // GIVEN
+    const expectedServices = [
+      'T01_USERS',
+      'T02_COURSES',
+      'T03_CHALLENGES',
+      'T05_PRACTICES',
+      'T07_LLM',
+      'T08_BANK',
+      'T09_MARKET',
+      'T10_ROADMAP',
+      'T12_BACKOFFICE',
+    ];
+
+    // WHEN
+    const values = component.ownerMicroserviceOptions().map(option => option.value);
+
+    // THEN
+    expect(values).toContain('T05_PRACTICES');
+    expect(values).toContain('T09_MARKET');
+    expect(values).not.toContain('T05_PRACTICALS');
+    expect(values).not.toContain('T09_MARKETPLACE');
+    expect(values).toEqual(expectedServices);
+  });
+
+  describe('STRING rules', () => {
+    beforeEach(() => {
+      // GIVEN
+      component.valueType.set('STRING');
+      fixture.detectChanges();
+    });
+
+    it('render_stringTypeSelected_displaysStringRulesInputs', () => {
+      // GIVEN / WHEN
+      const group = element.querySelector('fieldset.rules-fieldset');
+
+      // THEN
+      expect(group?.querySelectorAll('generic-input').length).toBe(3);
+      expect(group?.querySelector('generic-checkbox')).toBeTruthy();
+      expect(group?.querySelector('.rules-hint')).toBeNull();
+    });
+
+    it('minLengthAndMaxLength_negativeOrDecimalValues_displaysErrorAndRefusesSubmission', () => {
+      // GIVEN / WHEN
+      component.minLength.set('-1');
+      component.maxLength.set('2.5');
+
+      // THEN
+      expect(component.minLengthError()).toContain('entero');
+      expect(component.maxLengthError()).toContain('entero');
+      expect(component.isValid()).toBe(false);
+    });
+
+    it('lengthRangeError_minimumGreaterThanMaximum_displaysRangeError', () => {
+      // GIVEN / WHEN
+      component.minLength.set('10');
+      component.maxLength.set('5');
+
+      // THEN
+      expect(component.lengthRangeError()).toContain('largo mínimo');
+
+      // WHEN
+      component.maxLength.set('10');
+
+      // THEN
+      expect(component.lengthRangeError()).toBe('');
+    });
+
+    it('patternError_malformedRegularExpression_displaysPatternError', () => {
+      // GIVEN / WHEN
+      component.pattern.set('[A-Z');
+
+      // THEN
+      expect(component.patternError()).toContain('expresión regular');
+
+      // WHEN
+      component.pattern.set('[A-Z]{3}');
+
+      // THEN
+      expect(component.patternError()).toBe('');
+    });
+
+    it('defaultValueError_defaultValueViolatesStringConstraints_displaysSpecificErrors', () => {
+      // GIVEN
+      component.minLength.set('3');
+      component.maxLength.set('5');
+      component.pattern.set('[A-Z]+');
+
+      // WHEN / THEN
+      component.defaultValue.set('AB');
+      expect(component.defaultValueError()).toContain('más corto');
+      component.defaultValue.set('ABCDEF');
+      expect(component.defaultValueError()).toContain('supera');
+      component.defaultValue.set('abcd');
+      expect(component.defaultValueError()).toContain('patrón');
+      component.defaultValue.set('ABCD');
+      expect(component.defaultValueError()).toBe('');
+    });
+
+    it('onSubmit_validStringRules_emitsSnakeCaseRulesPayload', () => {
+      // GIVEN
+      const createdSpy = vi.fn();
+      component.created.subscribe(createdSpy);
+      component.paramKey.set('t09.market.code');
+      component.name.set('Código');
+      component.ownerMicroservice.set('T09_MARKET');
+      component.defaultValue.set('ABC-12');
+      component.minLength.set('3');
+      component.maxLength.set('20');
+      component.pattern.set('[A-Z]{3}-[0-9]+');
+      component.allowBlank.set(true);
+
+      // WHEN
+      component.onSubmit();
+
+      // THEN
+      expect(createdSpy).toHaveBeenCalledTimes(1);
+      expect(createdSpy.mock.calls[0][0]).toMatchObject({
+        owner_microservice: 'T09_MARKET',
+        value_type: 'STRING',
+        default_value: 'ABC-12',
+        validation_rules: {
+          min_length: 3,
+          max_length: 20,
+          pattern: '[A-Z]{3}-[0-9]+',
+          allow_blank: true,
+        },
+      });
+    });
+
+    it('onSubmit_patternWithSurroundingSpaces_validatesAndSendsTheTrimmedPattern', () => {
+      // GIVEN
+      const createdSpy = vi.fn();
+      component.created.subscribe(createdSpy);
+      component.paramKey.set('t09.market.code');
+      component.name.set('Código');
+      component.defaultValue.set('ABC');
+      component.pattern.set('  [A-Z]+  ');
+
+      // WHEN
+      const defaultError = component.defaultValueError();
+      component.onSubmit();
+
+      // THEN: the default is checked against the same pattern the backend receives
+      expect(component.patternError()).toBe('');
+      expect(defaultError).toBe('');
+      expect(createdSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ validation_rules: { pattern: '[A-Z]+' } }),
+      );
+    });
+
+    it('defaultValueError_patternAndDefaultWithSpaces_comparesTheTrimmedValues', () => {
+      // GIVEN
+      component.pattern.set(' [A-Z]+ ');
+      component.defaultValue.set(' ABC ');
+
+      // WHEN
+      const error = component.defaultValueError();
+
+      // THEN: the spaces around the pattern are not part of it, and the default is trimmed too
+      expect(error).toBe('');
+      component.defaultValue.set('abc');
+      expect(component.defaultValueError()).toContain('patrón');
+    });
+
+    it('onSubmit_emptyStringRules_omitsBlankValidationRules', () => {
+      // GIVEN
+      const createdSpy = vi.fn();
+      component.created.subscribe(createdSpy);
+      component.paramKey.set('t09.market.label');
+      component.name.set('Etiqueta');
+      component.defaultValue.set('hola');
+
+      // WHEN
+      component.onSubmit();
+
+      // THEN
+      expect(createdSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ validation_rules: null }),
+      );
+
+      // WHEN: only the minimum length
+      createdSpy.mockClear();
+      component.minLength.set('2');
+      component.onSubmit();
+
+      // THEN
+      expect(createdSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ validation_rules: { min_length: 2 } }),
+      );
+    });
+
+    it('onSubmit_invalidStringRule_doesNotEmitAndMarksTouched', () => {
+      // GIVEN
+      const createdSpy = vi.fn();
+      component.created.subscribe(createdSpy);
+      component.paramKey.set('t09.market.label');
+      component.name.set('Etiqueta');
+      component.defaultValue.set('hola');
+      component.minLength.set('10');
+      component.maxLength.set('5');
+
+      // WHEN
+      component.onSubmit();
+
+      // THEN
+      expect(createdSpy).not.toHaveBeenCalled();
+      expect(component.touched()).toBe(true);
+    });
+  });
+
+  describe('ARRAY rules', () => {
+    beforeEach(() => {
+      // GIVEN
+      component.valueType.set('ARRAY');
+      fixture.detectChanges();
+    });
+
+    it('render_arrayTypeSelected_displaysMinAndMaxItemsInputs', () => {
+      // GIVEN / WHEN
+      const group = element.querySelector('fieldset.rules-fieldset');
+
+      // THEN
+      expect(group?.querySelectorAll('generic-input').length).toBe(2);
+      expect(group?.querySelector('generic-textarea')).toBeNull();
+    });
+
+    it('minItemsAndMaxItems_negativeOrNonIntegerValues_displaysError', () => {
+      // GIVEN / WHEN
+      component.minItems.set('-2');
+      component.maxItems.set('x');
+
+      // THEN
+      expect(component.minItemsError()).toContain('entero');
+      expect(component.maxItemsError()).toContain('entero');
+    });
+
+    it('itemsRangeError_minItemsGreaterThanMaxItems_displaysRangeError', () => {
+      // GIVEN / WHEN
+      component.minItems.set('4');
+      component.maxItems.set('2');
+
+      // THEN
+      expect(component.itemsRangeError()).toContain('mínimo de elementos');
+      expect(component.isValid()).toBe(false);
+    });
+
+    it('defaultValueError_defaultValueViolatesArrayBounds_displaysError', () => {
+      // GIVEN
+      component.minItems.set('2');
+      component.maxItems.set('3');
+
+      // WHEN / THEN
+      component.defaultValue.set('["a"]');
+      expect(component.defaultValueError()).toContain('menos elementos');
+      component.defaultValue.set('["a","b","c","d"]');
+      expect(component.defaultValueError()).toContain('máximo');
+      component.defaultValue.set('["a","b"]');
+      expect(component.defaultValueError()).toBe('');
+    });
+
+    it('onSubmit_validArrayRules_emitsSnakeCaseRulesPayload', () => {
+      // GIVEN
+      const createdSpy = vi.fn();
+      component.created.subscribe(createdSpy);
+      component.paramKey.set('t10.unit.allowed_tags');
+      component.name.set('Etiquetas permitidas');
+      component.defaultValue.set('["a","b"]');
+      component.minItems.set('1');
+      component.maxItems.set('5');
+
+      // WHEN
+      component.onSubmit();
+
+      // THEN
+      expect(createdSpy.mock.calls[0][0]).toMatchObject({
+        value_type: 'ARRAY',
+        default_value: ['a', 'b'],
+        validation_rules: { min_items: 1, max_items: 5 },
+      });
+    });
+  });
+
+  it('render_objectTypeSelected_preservesFreeJsonRules', () => {
+    // GIVEN
+    component.valueType.set('OBJECT');
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const group = element.querySelector('fieldset.rules-fieldset');
+    expect(group?.querySelector('generic-textarea')).toBeTruthy();
+  });
+
+  it('onCancel_activeRuleFields_clearsAllRuleSignals', () => {
+    // GIVEN
+    component.minLength.set('1');
+    component.maxLength.set('9');
+    component.pattern.set('a+');
+    component.allowBlank.set(true);
+    component.minItems.set('1');
+    component.maxItems.set('2');
+
+    // WHEN
+    component.onCancel();
+
+    // THEN
+    expect(component.minLength()).toBe('');
+    expect(component.maxLength()).toBe('');
+    expect(component.pattern()).toBe('');
+    expect(component.allowBlank()).toBe(false);
+    expect(component.minItems()).toBe('');
+    expect(component.maxItems()).toBe('');
+  });
+
   it('emits created payload with parsed default value on valid submit', () => {
     // GIVEN
     const createdSpy = vi.fn();
@@ -308,9 +625,11 @@ describe('ParameterCreateDrawerComponent', () => {
 
   it('resets form fields and touched state when reopened', () => {
     // GIVEN
+    const manualCapabilityKey = component.capabilityOptions()[0].value;
     component.paramKey.set('PAR-99');
     component.name.set('Nuevo');
     component.defaultValue.set('5');
+    component.selectedCapabilityKey.set('custom.key');
     component.touched.set(true);
     fixture.detectChanges();
 
@@ -324,6 +643,103 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(component.paramKey()).toBe('');
     expect(component.name()).toBe('');
     expect(component.defaultValue()).toBe('');
+    expect(component.selectedCapabilityKey()).toBe(manualCapabilityKey);
     expect(component.touched()).toBe(false);
+  });
+
+  it('shows empty capabilities hint when microservice has no capabilities', () => {
+    fixture.componentRef.setInput('capabilities', []);
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('no tiene capacidades declaradas');
+  });
+
+  it('shows a recoverable error instead of the empty state when capabilities fail to load', () => {
+    fixture.componentRef.setInput('capabilities', []);
+    fixture.componentRef.setInput('capabilitiesFailed', true);
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('No se pudieron cargar las capacidades');
+    expect(element.textContent).not.toContain('no tiene capacidades declaradas');
+  });
+
+  it('retries a failed capabilities lookup when requested', () => {
+    fixture.componentRef.setInput('capabilitiesFailed', true);
+    fixture.detectChanges();
+    const retry = vi.fn();
+    component.retryCapabilities.subscribe(retry);
+
+    element.querySelector<HTMLButtonElement>('generic-button button')?.click();
+
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('renders rejected callout when microservice has rejected capabilities', () => {
+    fixture.componentRef.setInput('rejectedCapabilities', [
+      { param_key: 't10.bad_key', code: 'INVALID_KEY' },
+    ]);
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('t10.bad_key');
+    expect(element.textContent).not.toContain('INVALID_KEY');
+    expect(element.textContent).toContain('No se pudo cargar esta definición');
+  });
+
+  it('locks fields and pre-fills values when a READY capability is selected', () => {
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't10.unit.characters_limit',
+        name: 'Límite de personajes',
+        description: 'Cantidad máxima de personajes',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 6,
+        validation_rules: { min: 1, max: 12 },
+        readiness: 'READY',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+    ]);
+    fixture.detectChanges();
+
+    component.onCapabilityChange('t10.unit.characters_limit');
+    fixture.detectChanges();
+
+    expect(component.paramKey()).toBe('t10.unit.characters_limit');
+    expect(component.name()).toBe('Límite de personajes');
+    expect(component.defaultValue()).toBe('6');
+    expect(component.minVal()).toBe('1');
+    expect(component.maxVal()).toBe('12');
+    expect(component.isCapabilityLocked()).toBe(true);
+  });
+
+  it('shows planned callout when a PLANNED capability is selected', () => {
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't10.unit.characters_limit',
+        name: 'Límite de personajes',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 6,
+        readiness: 'PLANNED',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+    ]);
+    fixture.detectChanges();
+
+    component.onCapabilityChange('t10.unit.characters_limit');
+    fixture.detectChanges();
+
+    expect(component.isCapabilityLocked()).toBe(true);
+    expect(element.textContent).toContain('Capacidad planificada');
+  });
+
+  it('does not describe a missing microservice as a successful empty catalog', () => {
+    component.ownerMicroservice.set('');
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Seleccioná un microservicio');
+    expect(element.textContent).not.toContain('no tiene capacidades declaradas');
   });
 });

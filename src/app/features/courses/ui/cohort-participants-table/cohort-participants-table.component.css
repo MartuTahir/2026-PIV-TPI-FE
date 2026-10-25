@@ -13,23 +13,73 @@
   border: 1px solid var(--tpi-border);
   border-radius: 6px;
   background: var(--tpi-surface);
+  min-height: 25rem;
 }
 
 .participants-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: var(--fs-small);
   color: var(--tpi-text);
   text-align: left;
 }
 
+col.name-col,
+th.name-col,
+td.name-cell {
+  width: 32%;
+  max-width: 32%;
+}
+
+col.role-col,
+th.role-col,
+td.role-cell {
+  width: 15%;
+  max-width: 15%;
+}
+
+col.group-col,
+th.group-col,
+td.group-cell {
+  width: 18%;
+  max-width: 18%;
+}
+
+col.status-col,
+th.status-col,
+td.status-cell {
+  width: 15%;
+  max-width: 15%;
+}
+
+col.connection-col,
+th.connection-col,
+td.connection-cell {
+  width: 20%;
+  max-width: 20%;
+}
+
+col.actions-col,
+th.actions-col,
+td.actions-cell {
+  width: 64px;
+  min-width: 64px;
+  max-width: 64px;
+  text-align: center;
+}
+
 .participants-table th {
+  box-sizing: border-box;
   background: var(--tpi-bg);
   color: var(--tpi-text-secondary);
   font-weight: 600;
   padding: 0.75rem 1rem;
   border-bottom: 2px solid var(--tpi-border);
   white-space: nowrap;
+  height: 3rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tpi-sortable-th {
@@ -82,9 +132,21 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 }
 
 .participants-table td {
-  padding: 0.85rem 1rem;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--tpi-border);
   vertical-align: middle;
+  height: 4.25rem;
+  max-height: 4.25rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.participant-row {
+  height: 4.25rem;
+  max-height: 4.25rem;
+  box-sizing: border-box;
 }
 
 .participant-row:last-child td {
@@ -95,29 +157,83 @@ th[aria-sort='ascending'] .tpi-sort-icon {
   background-color: rgb(255 255 255 / 3%);
 }
 
-.user-fullname {
-  font-weight: 600;
-  color: var(--tpi-text);
+.name-cell {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.email-cell {
+.name-cell generic-tooltip {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.user-fullname {
+  display: block;
+  font-weight: 600;
+  color: var(--tpi-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The email sits under the name, in the same "Participante" cell. */
+.email-text {
+  display: block;
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-fullname:focus-visible,
+.email-text:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 1px;
+}
+
+.connection-cell {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .connection-time {
+  display: block;
   color: var(--tpi-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-cell {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .group-tag {
   display: inline-block;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0.2rem 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-small);
   font-weight: 500;
   border-radius: 4px;
   background: rgb(255 255 255 / 6%);
   border: 1px solid var(--tpi-border);
   color: var(--tpi-text);
+  flex-shrink: 0;
+}
+
+.group-tag:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 1px;
 }
 
 .no-group {
@@ -126,8 +242,10 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 
 .actions-col,
 .actions-cell {
+  width: 64px;
+  min-width: 64px;
+  max-width: 64px;
   text-align: center;
-  width: 90px;
   white-space: nowrap;
 }
 
@@ -228,7 +346,7 @@ th[aria-sort='ascending'] .tpi-sort-icon {
   background: transparent;
   border: none;
   color: var(--tpi-text);
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   text-align: left;
   cursor: pointer;
   transition: background 0.15s ease;
@@ -251,15 +369,24 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 
 .groups-tag-list {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.25rem;
   align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.groups-tag-list generic-tooltip {
+  display: inline-flex;
+  max-width: 120px;
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 .group-summary {
   display: inline-block;
   padding: 0.2rem 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-small);
   font-weight: 500;
   border-radius: 4px;
   background: rgb(0 229 255 / 10%);

@@ -252,8 +252,6 @@ describe('MARKETPLACE_ROUTES · course market sections', () => {
     expect(router.url).toBe('/marketplace/course/c-1/auctions');
     const matched = router.routerState.snapshot.root.firstChild?.firstChild;
     expect(matched?.routeConfig?.path).toBe('course/:courseId/auctions');
-    expect(matched?.data['title']).toBe('marketplace.misc.comingSoon.auctionsTitle');
-    expect(matched?.data['icon']).toBe('clock');
   });
 
   it.each([
@@ -341,7 +339,7 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
 
   it.each([
     ['/marketplace/manage/c-1', ['Mercado', 'Gestión', 'Catálogo']],
-    ['/marketplace/manage/c-1/publish', ['Mercado', 'Gestión', 'Catálogo', 'Publicar oferta']],
+    ['/marketplace/manage/c-1/publish', ['Mercado', 'Gestión', 'Catálogo', 'Publicar ítem']],
     ['/marketplace/manage/c-1/goals', ['Mercado', 'Gestión', 'Catálogo', 'Metas colectivas']],
     [
       '/marketplace/manage/c-1/goals/g-1',
@@ -357,6 +355,16 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
         'Detalle de la meta',
         'Editar meta colectiva',
       ],
+    ],
+    ['/marketplace/manage/c-1/sales', ['Mercado', 'Gestión', 'Catálogo', 'Análisis']],
+    ['/marketplace/manage/c-1/auctions', ['Mercado', 'Gestión', 'Catálogo', 'Subastas']],
+    [
+      '/marketplace/manage/c-1/auctions/new',
+      ['Mercado', 'Gestión', 'Catálogo', 'Subastas', 'Nueva subasta'],
+    ],
+    [
+      '/marketplace/manage/c-1/auctions/a-1/edit',
+      ['Mercado', 'Gestión', 'Catálogo', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
     ],
   ])('shows every level it hangs from at %s', async (url, expected) => {
     expect(await trailAt(url)).toEqual(expected);

@@ -139,14 +139,16 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
         <generic-view-toggle
           [mode]="viewMode()"
           (modeChange)="viewMode.set($event)"
+          [groupLabel]="'admin.backoffice.ingestion.viewMode' | t"
+          [cardsLabel]="'admin.backoffice.ingestion.viewCardsLabel' | t"
           [cardsTitle]="'admin.backoffice.ingestion.viewCards' | t"
+          [listLabel]="'admin.backoffice.ingestion.viewListLabel' | t"
           [listTitle]="'admin.backoffice.ingestion.viewList' | t"
         />
       </div>
 
       @if (viewMode() === 'cards') {
-        <!-- The card opens through its button, stretched over the whole card; the health light
-             stays above it as its own control, since a tooltip trigger cannot sit inside a button. -->
+        <!-- The source button is stretched over each card; the health light remains its own control. -->
         <ul class="source-grid">
           @for (card of cards(); track card.stats.sourceTeam) {
             <li
@@ -217,9 +219,6 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
                   {{ 'admin.backoffice.ingestion.withError' | t }}
                 </span>
               </span>
-              <span class="open-hint" aria-hidden="true">
-                {{ 'admin.backoffice.ingestion.viewEvents' | t }} ({{ card.statusLabel }}) →
-              </span>
             </li>
           }
         </ul>
@@ -228,6 +227,9 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
           [columns]="tableColumns"
           [rows]="tableRows()"
           [actions]="tableActions"
+          [actionsMode]="'menu'"
+          [actionsHeader]="'admin.backoffice.ingestion.actionsHeader' | t"
+          [actionsLabelKey]="'name'"
           [pageSize]="10"
           [searchable]="false"
           [caption]="'admin.backoffice.ingestion.summaryCaption' | t"

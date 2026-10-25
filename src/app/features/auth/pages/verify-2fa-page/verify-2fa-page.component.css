@@ -21,7 +21,18 @@
   }
 }
 
+/* The kit's boxes keep their size: sit them in the middle of the card. The boxes paint
+   --bg-surface, the same as the card, so they vanish: use the field background of
+   GenericInput (--bg-app) instead. Kit gap, drop this override once the kit fixes it. */
+generic-otp-input {
+  --bg-surface: var(--bg-app);
+
+  display: flex;
+  justify-content: center;
+}
+
 .countdown {
+  text-align: center;
   font-size: var(--fs-small);
   color: var(--text-muted);
 }
@@ -127,6 +138,16 @@
     animation: none;
     transform: scaleX(1);
   }
+}
+
+/* Back on the left, the primary action takes the rest of the row. */
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.actions > generic-button:last-child {
+  flex: 1;
 }
 
 .link {

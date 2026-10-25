@@ -18,11 +18,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
   imports: [GenericButton, GenericCallout, TPipe],
   template: `
     @let sync = store.sectionSync();
-    @if (sync.status === 'syncing') {
-      <p class="sync-status" aria-live="polite">
-        {{ 'courseEditor.syncing' | t }}
-      </p>
-    }
+    <!-- The sync runs quietly in the background: only an error is shown. -->
     @if (sync.status === 'error') {
       <generic-callout class="sync-error" tone="danger" [title]="'courseEditor.syncErrorTitle' | t">
         <p>{{ sync.message }}</p>

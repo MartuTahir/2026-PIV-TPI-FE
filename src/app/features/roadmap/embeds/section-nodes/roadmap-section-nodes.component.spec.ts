@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
-import { Observable, Subject, map, of, throwError } from 'rxjs';
+import { Observable, Subject, map, of, switchMap, throwError } from 'rxjs';
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -27,6 +27,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { EntityEditorDialogComponent } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { NODE_TYPE_LABEL } from '../../ui/labels';
 import { provideRoadmapEditorTesting } from '../roadmap-editor.testing';
+import { RoadmapUnitSettingsComponent } from '../unit-settings/roadmap-unit-settings.component';
 import { RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
 import type { SectionResource } from './section-resource';
 
@@ -111,6 +112,19 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
   function text(fixture: Fixture): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  /**
+   * What the section header says about the same unit: its biome slot (with the hidden badge) and
+   * its unit rule, which the header shows as text when locked and as a tooltip when open.
+   */
+  function headerText(fixture: Fixture): string {
+    const header = TestBed.createComponent(RoadmapUnitSettingsComponent);
+    header.componentRef.setInput('sectionTitle', fixture.componentInstance.sectionTitle());
+    header.componentRef.setInput('canWrite', true);
+    header.detectChanges();
+    const shown = (header.nativeElement as HTMLElement).textContent ?? '';
+    return `${shown} ${header.componentInstance.unitRuleText()}`;
   }
 
   function nodeIds(sectionId: string): string[] {
@@ -340,34 +354,27 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     });
   });
 
-  it('leaves «Actividad o recurso» to the page while the section is not a unit, creating none', () => {
+  it('synchronizes a missing section before opening its reading side sheet', () => {
     const fixture = mount('Otra sección no sincronizada');
-    const addSection = vi.spyOn(store(), 'addSection');
+    const { settle } = holdSync();
 
-    expect(fixture.componentInstance.addContent()).toBe(false);
+    expect(fixture.componentInstance.addContent()).toBe(true);
     expect(fixture.componentInstance.editing()).toBeNull();
-    expect(addSection).not.toHaveBeenCalled();
+
+    settle('Otra sección no sincronizada');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.editing()).toMatchObject({
+      isNew: true,
+      heading: 'roadmapNodes.newContentHeading',
+      nodeType: 'theory',
+    });
   });
 
-  it('changes only the biome of the unit, keeping the name and XP threshold of Courses', () => {
-    const { fixture, section } = unitWhere(() => true);
-    const component = fixture.componentInstance;
-    const save = vi.spyOn(store(), 'editSection');
-    const other = section.biome === 'Snow' ? 'Desert' : 'Snow';
+  it('leaves the biome to the section header (app-roadmap-unit-settings)', () => {
+    const { fixture } = unitWhere(() => true);
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Bioma de la unidad');
-    expect(component.biomeOptions().map(o => o.value)).toContain('pirate');
-
-    component.changeBiome(section.biome ?? 'Forest');
-    expect(save).not.toHaveBeenCalled();
-
-    component.changeBiome(other);
-    expect(save).toHaveBeenCalledWith(section.id, {
-      name: section.name,
-      xpThreshold: section.xpThreshold,
-      biome: other,
-    });
-    expect(store().sectionById(section.id)?.biome).toBe(other);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Bioma de la unidad');
   });
 
   it('keeps the dialog open when a new node has no name', () => {
@@ -383,11 +390,17 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
   });
 
   it('edits a node keeping what the dialog does not show', () => {
-    const { fixture, section, node } = firstNodeWhere(() => true);
+    const { fixture, section, node } = firstNodeWhere(a => a.type === 'practical-challenge');
     const component = fixture.componentInstance;
 
     component.editNode(section.id, node);
-    component.onSave({ title: 'Nuevo nombre', description: 'Otra', nodeType: node.type });
+    component.onSave({
+      title: 'Nuevo nombre',
+      description: 'Otra',
+      nodeType: node.type,
+      allowedRetries: node.allowedRetries ?? null,
+      timeLimitMinutes: node.timeLimitMinutes ?? null,
+    });
 
     const saved = store()
       .sectionById(section.id)
@@ -395,8 +408,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.name).toBe('Nuevo nombre');
     expect(saved?.description).toBe('Otra');
     expect(saved?.isMandatory).toBe(node.isMandatory);
-    // Reading nodes have no challenge attempts override.
-    expect(saved?.allowedRetries).toBeUndefined();
+    // The dialog keeps the challenge's attempts override when it is not changed.
+    expect(saved?.allowedRetries).toBe(node.allowedRetries);
   });
 
   it('changes mandatory reading of a content node from the dialog (HU-11, T-11.4)', () => {
@@ -512,6 +525,277 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(document.activeElement).toBe(control);
   });
 
+  it('lets the node row receive focus and move with its advertised shortcut', async () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 2);
+    const root = fixture.nativeElement as HTMLElement;
+    const [first, second] = section.activities;
+    const firstRow = root.querySelectorAll<HTMLElement>('li')[0];
+
+    expect(firstRow.tabIndex).toBe(0);
+    expect(firstRow.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowUp Alt+ArrowDown');
+    firstRow.focus();
+    firstRow.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(nodeIds(section.id).slice(0, 2)).toEqual([second.id, first.id]);
+    expect(document.activeElement).toBe(firstRow);
+  });
+
+  it('restores focus immediately when moving a node up, before the save responds', async () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 3);
+    const root = fixture.nativeElement as HTMLElement;
+    const [first, second] = section.activities;
+    const secondRow = root.querySelectorAll<HTMLElement>('li')[1];
+    const request = new Subject<void>();
+    vi.spyOn(TestBed.inject(RoadmapDataPort), 'reorderActivity').mockReturnValue(request);
+
+    secondRow.focus();
+    secondRow.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(nodeIds(section.id).slice(0, 2)).toEqual([second.id, first.id]);
+    expect(document.activeElement).toBe(secondRow);
+
+    request.next();
+    request.complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(secondRow);
+  });
+
+  it('queues three consecutive shortcuts and keeps focus through each saved move', async () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 4);
+    const root = fixture.nativeElement as HTMLElement;
+    const movedNode = section.activities[3];
+    const movedRow = root.querySelectorAll<HTMLElement>('li')[3];
+    const requests = [
+      new Subject<void>(),
+      new Subject<void>(),
+      new Subject<void>(),
+      new Subject<void>(),
+    ];
+    let requestIndex = 0;
+    const port = TestBed.inject(RoadmapDataPort);
+    vi.spyOn(port, 'reorderActivity').mockImplementation(() => requests[requestIndex++]);
+
+    movedRow.focus();
+    movedRow.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
+    movedRow.blur();
+    for (let index = 0; index < 2; index++) {
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+      );
+    }
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(requestIndex).toBe(1);
+    expect(document.activeElement).toBe(movedRow);
+    expect(nodeIds(section.id)).toEqual([
+      movedNode.id,
+      section.activities[0].id,
+      section.activities[1].id,
+      section.activities[2].id,
+      ...section.activities.slice(4).map(node => node.id),
+    ]);
+
+    requests[0].next();
+    requests[0].complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(requestIndex).toBe(2);
+    expect(document.activeElement).toBe(movedRow);
+    expect(nodeIds(section.id)).toEqual([
+      movedNode.id,
+      section.activities[0].id,
+      section.activities[1].id,
+      section.activities[2].id,
+      ...section.activities.slice(4).map(node => node.id),
+    ]);
+
+    // The moved node is already at the top, so another up shortcut is ignored.
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
+    expect(requestIndex).toBe(2);
+
+    requests[1].next();
+    requests[1].complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(requestIndex).toBe(3);
+    expect(document.activeElement).toBe(movedRow);
+    expect(nodeIds(section.id)).toEqual([
+      movedNode.id,
+      section.activities[0].id,
+      section.activities[1].id,
+      section.activities[2].id,
+      ...section.activities.slice(4).map(node => node.id),
+    ]);
+
+    requests[2].next();
+    requests[2].complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // The network is idle now. If focus briefly fell to body after the second render, the next
+    // shortcut still belongs to the same node and must not need a click or page reload.
+    movedRow.blur();
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    expect(requestIndex).toBe(4);
+    expect(nodeIds(section.id).slice(0, 2)).toEqual([section.activities[0].id, movedNode.id]);
+    requests[3].next();
+    requests[3].complete();
+  });
+
+  it('keeps all DOM rows and the chosen neighbor across five shortcuts and stale refreshes', async () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 4);
+    const root = fixture.nativeElement as HTMLElement;
+    const staleRoadmap = structuredClone(store().roadmap()!);
+    const expectedOrder = section.activities.map(node => node.id);
+    const movedId = expectedOrder[3];
+    const rowsById = new Map(
+      Array.from(root.querySelectorAll<HTMLElement>('li[data-row-key]')).map(element => [
+        element.dataset['rowKey'],
+        element,
+      ]),
+    );
+    const movedRow = rowsById.get(movedId)!;
+    const requests = Array.from({ length: 5 }, () => new Subject<void>());
+    const port = TestBed.inject(RoadmapDataPort);
+    let requestIndex = 0;
+    const reorder = vi
+      .spyOn(port, 'reorderActivity')
+      .mockImplementation(() => requests[requestIndex++]);
+    const read = vi.spyOn(port, 'getRoadmap');
+    const expectRenderedOrder = (): void => {
+      const elements = Array.from(root.querySelectorAll<HTMLElement>('li[data-row-key]'));
+      expect(elements.map(element => element.dataset['rowKey'])).toEqual(expectedOrder);
+      for (const element of elements) {
+        expect(element).toBe(rowsById.get(element.dataset['rowKey']));
+      }
+      expect(document.activeElement).toBe(movedRow);
+    };
+
+    movedRow.focus();
+    for (const [index, direction] of ['up', 'up', 'up', 'down', 'down'].entries()) {
+      const oldRead = new Subject<typeof staleRoadmap>();
+      read.mockReturnValueOnce(oldRead);
+      store().reload();
+      const from = expectedOrder.indexOf(movedId);
+      const to = from + (direction === 'up' ? -1 : 1);
+      const neighborId = expectedOrder[to];
+      expectedOrder.splice(from, 1);
+      expectedOrder.splice(to, 0, movedId);
+      movedRow.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: direction === 'up' ? 'ArrowUp' : 'ArrowDown',
+          altKey: true,
+          bubbles: true,
+        }),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectRenderedOrder();
+      expect(reorder).toHaveBeenLastCalledWith(
+        COURSE_SEED_ID,
+        section.id,
+        movedId,
+        neighborId,
+        direction === 'up',
+      );
+
+      requests[index].next();
+      requests[index].complete();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectRenderedOrder();
+
+      // A read started before the movement is canceled, so its late response cannot undo
+      // the visible order or change which neighbor the next shortcut will use.
+      oldRead.next(staleRoadmap);
+      oldRead.complete();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectRenderedOrder();
+    }
+  });
+
+  it('honors a fresh server insertion and external order after a completed move', () => {
+    const { fixture, section } = unitWhere(unit => unit.activities.length >= 2);
+    const component = fixture.componentInstance;
+    const [first, second] = component.rows().filter(row => row.kind === 'node');
+    component.onRowDragStart({ preventDefault: () => undefined } as unknown as DragEvent, second);
+    component.onRowDrop(section.id, first);
+    fixture.detectChanges();
+
+    const fresh = structuredClone(store().roadmap()!);
+    const unit = fresh.sections.find(candidate => candidate.id === section.id)!;
+    const inserted = { ...unit.activities[0], id: 'inserted-in-middle', sortOrder: 2 };
+    unit.activities.splice(1, 0, inserted);
+    const read = vi.spyOn(TestBed.inject(RoadmapDataPort), 'getRoadmap').mockReturnValue(of(fresh));
+    store().reload();
+    fixture.detectChanges();
+    expect(
+      component
+        .rows()
+        .slice(0, 3)
+        .map(row => component.rowKey(row)),
+    ).toEqual([second.node.id, inserted.id, first.node.id]);
+
+    const external = structuredClone(fresh);
+    const externalUnit = external.sections.find(candidate => candidate.id === section.id)!;
+    externalUnit.activities.reverse();
+    read.mockReturnValue(of(external));
+    store().reload();
+    fixture.detectChanges();
+    expect(component.rows().map(row => component.rowKey(row))).toEqual(
+      externalUnit.activities.map(node => node.id),
+    );
+  });
+
+  it('recovers lost focus only for the last focused list when several sections are expanded', async () => {
+    const sections = store()
+      .sections()
+      .filter(section => section.activities.length >= 2);
+    const firstFixture = mount(sections[0].name);
+    const secondFixture = mount(sections[1].name);
+    const firstRow = (firstFixture.nativeElement as HTMLElement).querySelector<HTMLElement>('li')!;
+    const secondRow = (secondFixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'li',
+    )!;
+    firstRow.focus();
+    secondRow.focus();
+    secondRow.blur();
+    const reorder = vi.spyOn(TestBed.inject(RoadmapDataPort), 'reorderActivity');
+
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    firstFixture.detectChanges();
+    secondFixture.detectChanges();
+    await secondFixture.whenStable();
+
+    expect(reorder).toHaveBeenCalledExactlyOnceWith(
+      COURSE_SEED_ID,
+      sections[1].id,
+      sections[1].activities[0].id,
+      sections[1].activities[1].id,
+      false,
+    );
+    expect(document.activeElement).toBe(secondRow);
+  });
+
   it('ignores arrows without Alt, and never moves past the ends of the unit', () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
     const root = fixture.nativeElement as HTMLElement;
@@ -545,14 +829,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.detectChanges();
 
     expect(nodeIds(section.id)).not.toContain(node.id);
-  });
-
-  it('marks a unit hidden in Courses, which keeps its nodes, and leaves a visible one unmarked', () => {
-    const [hidden, shown] = store().sections();
-    hidden.visible = false;
-
-    expect(text(mount(hidden.name))).toContain('Oculta para estudiantes');
-    expect(text(mount(shown.name))).not.toContain('Oculta para estudiantes');
   });
 
   it('keeps the node when the removal is cancelled', () => {
@@ -626,6 +902,107 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     const after = store().sectionById(section.id)?.activities ?? [];
     expect(after[0].id).toBe(dragging.node.id);
+  });
+
+  it('moves a node onto the next row even when the pointer is in its upper half', () => {
+    const { fixture, section } = unitWhere(unit => unit.activities.length >= 2);
+    const component = fixture.componentInstance;
+    const nodes = component.rows().filter(row => row.kind === 'node');
+    const [dragging, target] = nodes;
+    const targetElement = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+      'li[data-row-key]',
+    )[1];
+    vi.spyOn(targetElement, 'getBoundingClientRect').mockReturnValue({
+      top: 100,
+      height: 40,
+    } as DOMRect);
+
+    component.onRowDragStart({ preventDefault: () => undefined } as unknown as DragEvent, dragging);
+    component.onRowDragOver(
+      {
+        preventDefault: () => undefined,
+        currentTarget: targetElement,
+        clientY: 105,
+      } as unknown as DragEvent,
+      target,
+    );
+    component.onRowDrop(section.id, target);
+    fixture.detectChanges();
+
+    expect(
+      component
+        .rows()
+        .slice(0, 2)
+        .map(row => component.rowKey(row)),
+    ).toEqual([component.rowKey(target), component.rowKey(dragging)]);
+    store().reload();
+    expect(
+      store()
+        .sectionById(section.id)
+        ?.activities.slice(0, 2)
+        .map(node => node.id),
+    ).toEqual([target.node.id, dragging.node.id]);
+  });
+
+  it('renders five consecutive native drops immediately and persists their final order', async () => {
+    const { fixture, section } = unitWhere(unit => unit.activities.length >= 4);
+    const component = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+    const expected = section.activities.map(node => node.id);
+    const movedId = expected[3];
+    const rowElements = new Map(
+      Array.from(root.querySelectorAll<HTMLElement>('li[data-row-key]')).map(element => [
+        element.dataset['rowKey'],
+        element,
+      ]),
+    );
+    const movedRow = rowElements.get(movedId)!;
+    const port = TestBed.inject(RoadmapDataPort);
+    const persist = port.reorderActivity.bind(port);
+    const responses = Array.from({ length: 5 }, () => new Subject<void>());
+    let requestIndex = 0;
+    vi.spyOn(port, 'reorderActivity').mockImplementation((...args) =>
+      responses[requestIndex++].pipe(switchMap(() => persist(...args))),
+    );
+    const expectOrder = (): void => {
+      const elements = Array.from(root.querySelectorAll<HTMLElement>('li[data-row-key]'));
+      expect(elements.map(element => element.dataset['rowKey'])).toEqual(expected);
+      for (const element of elements) {
+        expect(element).toBe(rowElements.get(element.dataset['rowKey']));
+      }
+    };
+
+    for (const direction of ['up', 'up', 'up', 'down', 'down']) {
+      expect(movedRow.draggable).toBe(true);
+      const from = expected.indexOf(movedId);
+      const to = from + (direction === 'up' ? -1 : 1);
+      const target = rowElements.get(expected[to])!;
+      movedRow.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+      component.dropBefore.set(direction === 'up');
+      const drop = new Event('drop', { bubbles: true, cancelable: true });
+      target.dispatchEvent(drop);
+      expect(drop.defaultPrevented).toBe(true);
+      expected.splice(from, 1);
+      expected.splice(to, 0, movedId);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectOrder();
+      expect(requestIndex).toBe(1);
+    }
+
+    for (const response of responses) {
+      response.next();
+      response.complete();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectOrder();
+    }
+    expect(requestIndex).toBe(5);
+    store().reload();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(nodeIds(section.id)).toEqual(expected);
+    expectOrder();
   });
 
   it('drops a material between two challenges, creating its reading node there', () => {
@@ -703,7 +1080,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const fixture = mount(second.name);
     const component = fixture.componentInstance;
 
-    expect(text(fixture)).toContain('Unidad abierta desde el inicio');
+    expect(headerText(fixture)).toContain('Unidad abierta desde el inicio');
     expect(component.unitCandidates(second.id).map(c => c.id)).toEqual([first.id]);
 
     component.openUnitRules();
@@ -715,7 +1092,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     expect(store().sectionById(second.id)?.prerequisiteSectionIds).toEqual([first.id]);
     expect(component.unitRulesOpen()).toBe(false);
-    expect(text(fixture)).toContain(`Se abre al completar: ${first.name}`);
+    expect(headerText(fixture)).toContain(`Se abre al completar: ${first.name}`);
   });
 
   it('saves a unit rule with a minimum XP, shows it and opens the editor with it', () => {
@@ -728,7 +1105,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.detectChanges();
 
     expect(store().sectionById(second.id)?.rule).toEqual(rule);
-    expect(text(fixture)).toContain(`Se abre al completar: ${first.name} · XP mínimo: 500`);
+    expect(headerText(fixture)).toContain(`Se abre al completar: ${first.name} · XP mínimo: 500`);
 
     component.openUnitRules();
     fixture.detectChanges();
@@ -753,7 +1130,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     });
     fixture.detectChanges();
 
-    expect(text(fixture)).toContain(
+    expect(headerText(fixture)).toContain(
       `Se abre al completar: ${first.name} y (${second.name}, al menos 100 XP), al menos 500 XP`,
     );
     expect(text(fixture)).not.toContain('(todas)');
@@ -948,6 +1325,38 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.retriesFromMotor()).toBe(4);
   });
 
+  it('keeps the retries of the node selected last when an earlier read answers late', () => {
+    const nodes = store()
+      .sections()
+      .flatMap(section =>
+        section.activities
+          .filter(isEditableActivity)
+          .filter(node => !!node.challengeId)
+          .map(node => ({ section, node })),
+      );
+    const [first, second] = nodes;
+    if (!first || !second) throw new Error('the seed needs two nodes with a challenge');
+
+    const firstRead = new Subject<{ retries: number }[]>();
+    const secondRead = new Subject<{ retries: number }[]>();
+    const challenges = TestBed.inject(ChallengesService);
+    vi.spyOn(challenges, 'getChallengeVersions').mockImplementation(
+      challengeId =>
+        (challengeId === first.node.challengeId ? firstRead : secondRead) as unknown as ReturnType<
+          ChallengesService['getChallengeVersions']
+        >,
+    );
+
+    const component = firstNodeWhere(a => a.id === first.node.id).fixture.componentInstance;
+    component.editNode(first.section.id, first.node);
+    component.editNode(second.section.id, second.node);
+
+    secondRead.next([{ retries: 5 }]);
+    firstRead.next([{ retries: 9 }]);
+
+    expect(component.retriesFromMotor()).toBe(5);
+  });
+
   describe('dependency focus (what a node needs, shown on hover or focus)', () => {
     /** A unit with three nodes or more, where the third one requires only the first one. */
     function unitWithRule(): { fixture: Fixture; section: Section; rows: HTMLElement[] } {
@@ -991,19 +1400,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.focusedNodeId()).toBe(first.id);
     });
 
-    it('shows nothing extra at rest: no links, no panel, no highlight or fading', () => {
+    it('shows prerequisite chips at rest without arrows or fading', () => {
       const { fixture } = unitWithRule();
       const root = fixture.nativeElement as HTMLElement;
 
       expect(fixture.componentInstance.focusedNodeId()).toBeNull();
-      expect(root.querySelector('app-node-dependency-links')).toBeNull();
-      expect(root.querySelector('.dep-panel')).toBeNull();
+      expect(root.querySelector('.dependency-chip')).not.toBeNull();
       expect(
         root.querySelector('.dep-focus, .dep-prerequisite, .dep-dimmed, .dep-badge'),
       ).toBeNull();
     });
 
-    it('on hover, marks the node, the rows it needs and fades the rest, with links to it', async () => {
+    it('on hover, marks the node and its prerequisites while keeping the chips visible', async () => {
       const { fixture, section, rows } = unitWithRule();
       const [first, second, third] = section.activities;
 
@@ -1014,17 +1422,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(fixture.componentInstance.focusedNodeId()).toBe(third.id);
       expect(rows[2].classList).toContain('dep-focus');
       expect(rows[0].classList).toContain('dep-prerequisite');
-      expect(rows[0].querySelector('.dep-badge')?.textContent).toContain('Requisito');
+      expect(rows[0].querySelector('.dep-badge')).toBeNull();
+      expect(rows[2].querySelector('.dependency-list')?.textContent).toContain(first.name);
       expect(rows[1].classList).toContain('dep-dimmed');
-      expect(rows[2].querySelector('.dep-panel')?.textContent).toContain(first.name);
-      expect(rows[2].querySelector('.dep-panel')?.textContent).not.toContain(second.name);
-      expect(rows[2].querySelector('.dep-panel')?.getAttribute('aria-hidden')).toBe('true');
+      expect(rows[2].querySelector('.dep-panel')).toBeNull();
+      expect(rows[2].querySelector('.dependency-list')?.textContent).not.toContain(second.name);
+      expect(rows[2].querySelectorAll('.dependency-chip')).toHaveLength(1);
+    });
 
-      const links = (fixture.nativeElement as HTMLElement).querySelectorAll(
-        'app-node-dependency-links path.link',
-      );
-      expect(links).toHaveLength(1);
-      expect(links[0].classList).not.toContain('any');
+    it('takes a prerequisite chip to its node and focuses its action', () => {
+      const { fixture, rows } = unitWithRule();
+      const destination = rows[0];
+      destination.scrollIntoView = vi.fn();
+      rows[2].querySelector<HTMLElement>('.dependency-chip')?.click();
+
+      expect(destination.scrollIntoView).toHaveBeenCalled();
+      fixture.destroy();
     });
 
     it('also follows the keyboard focus, closes with Escape and clears when it leaves', async () => {
@@ -1039,7 +1452,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
       expect(fixture.componentInstance.focusedNodeId()).toBeNull();
-      expect(rows[2].querySelector('.dep-panel')).toBeNull();
+      expect(rows[2].querySelector('.dependency-list')).not.toBeNull();
 
       hover(fixture, rows[1]);
       expect(fixture.componentInstance.focusedNodeId()).toBe(section.activities[1].id);
@@ -1052,7 +1465,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect((fixture.nativeElement as HTMLElement).querySelector('.dep-dimmed')).toBeNull();
     });
 
-    it('lists prerequisites of other units with their unit, and draws OR links dashed', async () => {
+    it('names prerequisites and their units on the chips and for screen readers', async () => {
       const sections = store().sections();
       const index = sections.findIndex((s, i) => i > 0 && s.activities.length >= 2);
       if (index < 1) throw new Error('the seed has no second unit with two nodes');
@@ -1068,19 +1481,16 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       await fixture.whenStable();
       fixture.detectChanges();
 
-      const panel = rows[1].querySelector('.dep-panel')?.textContent ?? '';
-      expect(panel).toContain('Depende de');
-      expect(panel).toContain('(alguno)');
-      expect(panel).toContain(outside.name);
-      expect(panel).toContain(other.name);
-      const links = (fixture.nativeElement as HTMLElement).querySelectorAll(
-        'app-node-dependency-links path.link',
-      );
-      expect(links).toHaveLength(1);
-      expect(links[0].classList).toContain('any');
+      expect(rows[1].querySelector('.dependency-details')).toBeNull();
+      const dependencyText = rows[1].querySelector('.dep-sr')?.textContent ?? '';
+      expect(dependencyText).toContain(outside.name);
+      expect(dependencyText).toContain(other.name);
+      const chips = rows[1].querySelectorAll('.dependency-chip');
+      expect(chips).toHaveLength(2);
+      expect(chips[1].textContent).toContain(outside.name);
     });
 
-    it('says a node without prerequisites is open, and keeps the rule in words for screen readers', () => {
+    it('shows no hover message for nodes without prerequisites and keeps the rule for screen readers', () => {
       const { fixture, section, rows } = unitWithRule();
       const [first] = section.activities;
 
@@ -1091,9 +1501,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.detectChanges();
       hover(fixture, rows[0]);
 
-      expect(rows[0].querySelector('.dep-panel')?.textContent).toContain(
-        'Abierto al entrar a la unidad',
-      );
+      expect(rows[0].querySelector('.dependency-list')).toBeNull();
     });
 
     it('drops the focus as soon as a drag starts', () => {
@@ -1265,6 +1673,23 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.rows().some(r => r.kind === 'resource')).toBe(false);
     });
 
+    it('opens an HTML or Markdown resource directly in the rich-content side sheet', () => {
+      const richResource = { ...FILE, richContentFormat: 'markdown' as const };
+      const { fixture, section } = mountWith([richResource]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(entry => entry.kind === 'resource');
+      if (!row) throw new Error('no resource row');
+
+      component.editRichContent(row, 'markdown');
+
+      expect(component.editing()).toMatchObject({
+        isNew: true,
+        sectionId: section.id,
+        contentId: richResource.id,
+        richContentFormat: 'markdown',
+      });
+    });
+
     it('turns a link into its reading node before opening its rules', () => {
       const { fixture, section } = mountWith([LINK]);
       const component = fixture.componentInstance;
@@ -1327,16 +1752,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       row.querySelector<HTMLElement>('button.node-title-link')?.click();
 
       expect(clickedNode).toEqual(challengeNode);
-    });
-
-    it('presents biomeOptions without emojis', () => {
-      const { fixture } = unitWhere(() => true);
-      const options = fixture.componentInstance.biomeOptions();
-
-      expect(options.length).toBeGreaterThan(0);
-      for (const opt of options) {
-        expect(opt.label).not.toMatch(/[\uD800-\uDBFF][\uDC00-\uDFFF]/);
-      }
     });
   });
 
@@ -1520,12 +1935,15 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.componentInstance.addChallenge();
     (store() as unknown as { _sectionSync: { set: (s: unknown) => void } })._sectionSync.set({
       status: 'error',
-      message: 'Courses no responde',
+      message: spanishI18n().t('roadmapStore.syncDown'),
       retryable: true,
     });
     fixture.detectChanges();
 
-    expect(errorToast).toHaveBeenCalledWith('Courses no responde');
+    const shown = errorToast.mock.calls[0][0];
+    expect(shown).toBe(spanishI18n().t('roadmapStore.syncDown'));
+    expect(shown).not.toMatch(/Materias|Motor|backend/i);
+    expect(shown).toContain('Intentá de nuevo más tarde');
     expect(fixture.componentInstance.editing()).toBeNull();
   });
 
@@ -1617,6 +2035,40 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       available: true,
     });
     expect(location.getState()).not.toHaveProperty('createdChallengeForNode');
+  });
+
+  describe('the authored challenge cannot be found (audit ERR-281)', () => {
+    const CREATED_MISSING = (): string => spanishI18n().t('roadmapNodes.createdChallengeMissing');
+
+    function expectMissingToast(errorToast: { mock: { calls: unknown[][] } }): void {
+      expect(errorToast.mock.calls[0][0]).toBe(CREATED_MISSING());
+      expect(CREATED_MISSING()).not.toMatch(/Motor|backend/i);
+      expect(CREATED_MISSING()).toContain('Asignalo desde la lista');
+    }
+
+    it('tells so when the catalogue does not list it', () => {
+      const section = handBack('PUBLISHED');
+      vi.spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges').mockReturnValue(
+        of({ content: [] }) as unknown as ReturnType<ChallengesService['getOwnChallenges']>,
+      );
+      const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+
+      mount(section.name);
+
+      expectMissingToast(errorToast);
+    });
+
+    it('tells so when the catalogue read fails', () => {
+      const section = handBack('PUBLISHED');
+      vi.spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges').mockReturnValue(
+        throwError(() => ({ status: 503 })),
+      );
+      const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+
+      mount(section.name);
+
+      expectMissingToast(errorToast);
+    });
   });
 
   it('turns a new node into a practical challenge node when a practical challenge was authored', async () => {

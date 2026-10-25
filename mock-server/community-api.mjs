@@ -1065,4 +1065,44 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       },
     ]);
   });
+
+  // Teacher validate main post (HU-C4.3-T2)
+  app.post('/api/community/posts/:postId/validation', (req, res) => {
+    const post = posts.find(p => p.id === req.params.postId);
+    if (post) post.is_teacher_validated = true;
+    res.status(200).json({ ok: true });
+  });
+
+  // Teacher invalidate main post (HU-C4.3-T2)
+  app.delete('/api/community/posts/:postId/validation', (req, res) => {
+    const post = posts.find(p => p.id === req.params.postId);
+    if (post) post.is_teacher_validated = false;
+    res.status(200).json({ ok: true });
+  });
+
+  // Teacher validate answer (HU-C4.3-T2)
+  app.post('/api/community/answers/:answerId/validation', (req, res) => {
+    const answerId = req.params.answerId;
+    for (const p of posts) {
+      const ans = p.answers?.find(a => a.id === answerId);
+      if (ans) {
+        ans.is_teacher_validated = true;
+        break;
+      }
+    }
+    res.status(200).json({ ok: true });
+  });
+
+  // Teacher invalidate answer (HU-C4.3-T2)
+  app.delete('/api/community/answers/:answerId/validation', (req, res) => {
+    const answerId = req.params.answerId;
+    for (const p of posts) {
+      const ans = p.answers?.find(a => a.id === answerId);
+      if (ans) {
+        ans.is_teacher_validated = false;
+        break;
+      }
+    }
+    res.status(200).json({ ok: true });
+  });
 }

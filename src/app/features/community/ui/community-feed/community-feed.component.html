@@ -1,124 +1,47 @@
-<div class="toolbar">
-  @if (forums().length > 0) {
-    <div class="forum">
-      <generic-select
-        [label]="'community.forums.selectLabel' | t"
-        [options]="forumOptions()"
-        [value]="selectedForumId() ?? ''"
-        (valueChange)="forumSelected.emit($event)"
-      />
-    </div>
+<!-- The page projects its search here, above the sort and the posts. -->
+<ng-content select="[feedSearch]" />
 
-    @if (canManageForums() && !isReadOnly()) {
-      <div class="cm-forum-actions">
+<div class="panel">
+  <div class="toolbar">
+    @if (query().tag; as tag) {
+      <p class="active-tag">
+        <span>{{ 'community.feed.activeTag' | t }}</span>
+        <strong class="active-tag-name">{{ tag }}</strong>
         <button
           genericButton
           variant="ghost"
           size="sm"
           type="button"
-          (click)="createForumRequested.emit()"
+          [attr.aria-label]="'community.feed.clearTagLabel' | t: { tag }"
+          (click)="tagCleared.emit()"
         >
-          {{ 'community.forums.actions.createShort' | t }}
+          {{ 'community.feed.clearTag' | t }}
         </button>
-        @if (selectedForum()) {
-          <button
-            genericButton
-            variant="ghost"
-            size="sm"
-            type="button"
-            (click)="editForumRequested.emit()"
-          >
-            {{ 'community.forums.actions.editShort' | t }}
-          </button>
-          @if (!selectedForum()?.isArchived) {
-            <button
-              genericButton
-              variant="ghost"
-              size="sm"
-              type="button"
-              (click)="archiveForumRequested.emit()"
-            >
-              {{ 'community.forums.actions.archiveShort' | t }}
-            </button>
-          } @else {
-            <button
-              genericButton
-              variant="ghost"
-              size="sm"
-              type="button"
-              (click)="restoreForumRequested.emit()"
-            >
-              {{ 'community.forums.actions.restore' | t }}
-            </button>
-          }
-        }
-      </div>
+      </p>
     }
-  }
 
-  <div class="grow">
-    <generic-search-field
-      class="search"
-      [(value)]="searchText"
-      [label]="'community.feed.search.label' | t"
-      [placeholder]="'community.feed.search.placeholder' | t"
-      [clearLabel]="'community.feed.search.clear' | t"
-    />
+    <!-- Only «Todas» has a sort: the other views keep the order of the backend. -->
+    @if (isAllView()) {
+      <generic-segmented
+        size="sm"
+        [options]="sortOptions()"
+        [value]="query().tab"
+        (valueChange)="onSort($event)"
+        [label]="'community.feed.tabs.sort' | t"
+      />
+    }
   </div>
-</div>
-
-@if (query().tag; as tag) {
-  <p class="active-tag">
-    <span>{{ 'community.feed.activeTag' | t }}</span>
-    <strong class="active-tag-name">{{ tag }}</strong>
-    <button
-      genericButton
-      variant="ghost"
-      size="sm"
-      type="button"
-      [attr.aria-label]="'community.feed.clearTagLabel' | t: { tag }"
-      (click)="tagCleared.emit()"
-    >
-      {{ 'community.feed.clearTag' | t }}
-    </button>
-  </p>
-}
-
-<generic-tabs
-  #tabs
-  class="tabs"
-  [idPrefix]="tabsIdPrefix"
-  [tabs]="[
-    { id: 'popular', label: 'community.feed.tabs.popular' | t },
-    { id: 'recent', label: 'community.feed.tabs.recent' | t },
-    { id: 'unanswered', label: 'community.feed.tabs.unanswered' | t },
-    { id: 'featured', label: 'community.feed.tabs.featured' | t },
-    { id: 'resolutions', label: 'community.feed.tabs.resolutions' | t },
-  ]"
-  [activeId]="query().tab"
-  (tabChange)="onTabChange($event.id)"
-/>
-
-<div
-  class="panel"
-  role="tabpanel"
-  [id]="tabs.panelId(query().tab)"
-  [attr.aria-labelledby]="tabs.tabId(query().tab)"
->
-  @if (showLockedNotice()) {
+  @if (hasLockedResolutions()) {
     <div class="locked-banner" role="status">
-      <generic-callout tone="neutral">
-        <p class="locked-title">
-          <strong>{{ 'community.feed.lockedResolutions.title' | t }}</strong>
-        </p>
-        <p class="locked-description">
+      <generic-callout tone="info" [title]="'community.feed.lockedResolutions.title' | t">
+        <p class="locked-message">
           @if (lockedCount() === 1) {
             {{ 'community.feed.lockedResolutions.single' | t }}
           } @else {
             {{ 'community.feed.lockedResolutions.multiple' | t: { count: lockedCount() } }}
           }
         </p>
-        @if (formattedUnlockDate(); as unlockDate) {
+        @if (formattedUnlocksAt(); as unlockDate) {
           <p class="locked-date">
             {{ 'community.feed.lockedResolutions.unlocksAt' | t: { date: unlockDate } }}
           </p>
@@ -136,7 +59,7 @@
   <div class="results" #results tabindex="-1" [attr.aria-busy]="isLoading()">
     @if (isLoading() && !hasPosts()) {
       <p class="visually-hidden" role="status">{{ 'community.feed.loading' | t }}</p>
-      <ul class="skeleton-grid" aria-hidden="true">
+      <ul class="list" aria-hidden="true">
         @for (skeleton of skeletons; track skeleton) {
           <li><generic-skeleton variant="card" /></li>
         }
@@ -165,39 +88,55 @@
         [description]="'community.feed.filteredOut.description' | t"
       >
         <div class="state-action" action>
-          <button genericButton variant="secondary" type="button" (click)="clearFilters.emit()">
+          <button
+            genericButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="clearFilters.emit()"
+          >
             {{ 'community.feed.filteredOut.clear' | t }}
           </button>
         </div>
       </generic-empty-state>
-    } @else if (!hasPosts() && query().tab === 'resolutions') {
-      <generic-empty-state
-        [title]="'community.feed.emptyResolutions.title' | t"
-        [description]="'community.feed.emptyResolutions.description' | t"
-      >
-        @if (canAskQuestion()) {
-          <div class="state-action" action>
-            <button
-              genericButton
-              variant="primary"
-              type="button"
-              (click)="publishResolution.emit()"
-            >
-              {{ 'community.feed.publishResolution' | t }}
-            </button>
-          </div>
-        }
-      </generic-empty-state>
     } @else if (!hasPosts()) {
       <generic-empty-state
-        [title]="'community.feed.empty.title' | t"
-        [description]="'community.feed.empty.description' | t"
+        [title]="
+          (isResolutionsTab()
+            ? 'community.feed.emptyResolutions.title'
+            : 'community.feed.empty.title'
+          ) | t
+        "
+        [description]="
+          (isResolutionsTab()
+            ? 'community.feed.emptyResolutions.description'
+            : 'community.feed.empty.description'
+          ) | t
+        "
       >
         @if (canAskQuestion()) {
           <div class="state-action" action>
-            <button genericButton variant="primary" type="button" (click)="askQuestion.emit()">
-              {{ 'community.askQuestion' | t }}
-            </button>
+            @if (isResolutionsTab()) {
+              <button
+                genericButton
+                variant="primary"
+                size="sm"
+                type="button"
+                (click)="publishResolution.emit()"
+              >
+                {{ 'community.feed.publishResolution' | t }}
+              </button>
+            } @else {
+              <button
+                genericButton
+                variant="primary"
+                size="sm"
+                type="button"
+                (click)="askQuestion.emit()"
+              >
+                {{ 'community.askQuestion' | t }}
+              </button>
+            }
           </div>
         }
       </generic-empty-state>
@@ -209,8 +148,14 @@
               [card]="card"
               [cohortId]="cohortId()"
               [accentColor]="accentColor()"
-              [showForumName]="!selectedForumId()"
+              [showForumName]="showForumName()"
+              [canVote]="canVote()"
+              [currentUserId]="currentUserId()"
+              [voting]="votingIds().has(card.id)"
+              [canFeature]="canFeature()"
               (tagSelected)="tagSelected.emit($event)"
+              (vote)="vote.emit({ postId: card.id, value: $event })"
+              (featureRequested)="featureRequested.emit(card)"
             />
           </li>
         }

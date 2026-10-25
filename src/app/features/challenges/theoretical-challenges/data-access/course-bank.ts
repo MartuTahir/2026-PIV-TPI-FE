@@ -42,6 +42,20 @@ export const routeCohortId = (): Signal<string | undefined> => {
 export const bankUrl = (cohortId: string | undefined): string[] =>
   cohortId ? ['/courses', cohortId, COURSE_BANK_PATH] : NO_COURSE;
 
+/** The query param that carries the course of the generator (HU111). */
+export const GENERATOR_COURSE_PARAM = 'course';
+
+/**
+ * Where the AI generator of a course is (HU120): it has no course picker, so the course always
+ * travels in the URL.
+ * @param cohortId the course; without it, the generator says to open it from a course
+ * @returns the URL of the generator
+ */
+export const generatorUrl = (cohortId: string | null | undefined): string =>
+  cohortId
+    ? `/challenges/theoretical/generator?${GENERATOR_COURSE_PARAM}=${encodeURIComponent(cohortId)}`
+    : '/challenges/theoretical/generator';
+
 /**
  * Where a new question is created. Only inside a course: the backend creates no
  * question of the bank without one.
@@ -52,6 +66,20 @@ export const newQuestionUrl = (cohortId: string): string[] => [
   ...bankUrl(cohortId),
   'questions',
   'new',
+];
+
+/** Path of the import page inside the bank of a course (HU108). */
+export const IMPORT_QUESTIONS_PATH = 'import';
+
+/**
+ * HU108: where questions are imported from a file. Only inside a course: since HU111 the
+ * backend imports into the bank of one course (`POST /items/imports?cohortId=`).
+ * @param cohortId the course
+ * @returns the router commands of the import page
+ */
+export const importQuestionsUrl = (cohortId: string): string[] => [
+  ...bankUrl(cohortId),
+  IMPORT_QUESTIONS_PATH,
 ];
 
 /**

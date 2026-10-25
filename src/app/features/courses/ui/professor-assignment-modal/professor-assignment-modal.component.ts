@@ -59,6 +59,7 @@ const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="'courses.professorAssignment.title' | t"
       [subtitle]="'courses.professorAssignment.subtitle' | t"

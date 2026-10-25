@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Routes } from '@angular/router';
+import { ActivatedRouteSnapshot, Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
@@ -17,6 +17,8 @@ import { CourseListPageComponent } from './pages/course-list-page/course-list-pa
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
+import { MANAGE_MARKET_BASE } from '../marketplace/data-access/manage-market-link';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
@@ -82,6 +84,15 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'community',
         loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+      },
+      {
+        path: 'general/resources/new',
+        title: titleOf('courses.resourcesEditor.addTitle'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-material-create-page/cohort-material-create-page.component').then(
+            m => m.CohortMaterialCreatePageComponent,
+          ),
       },
       {
         path: 'general/sections/:sectionId/settings',
@@ -293,6 +304,15 @@ export const COURSES_ROUTES: Routes = [
         ],
       },
       {
+        path: 'wellbeing',
+        title: () => inject(I18nPort).t('wellbeing.title'),
+        canActivate: [cohortStudentGuard],
+        loadComponent: () =>
+          import('../notifications/wellbeing/pages/wellbeing-page/wellbeing-page.component').then(
+            m => m.WellbeingPageComponent,
+          ),
+      },
+      {
         path: 'grades',
         title: titleOf('courses.routes.grades.title'),
         canActivate: [cohortProfessorGuard],
@@ -356,7 +376,36 @@ export const COURSES_ROUTES: Routes = [
                 m => m.QuestionEditorPageComponent,
               ),
           },
+          {
+            // HU108: import questions into this course's bank from a file. Same constant as the bank button.
+            path: IMPORT_QUESTIONS_PATH,
+            title: () => inject(I18nPort).t('theoryBankUi.import.title'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/question-import-page/question-import-page.component').then(
+                m => m.QuestionImportPageComponent,
+              ),
+          },
         ],
+      },
+      {
+        // The professor's course market (catalog, auctions, goals, sales), inside the course shell.
+        // The market pages read `courseId`, so it is handed over from this route's `:cohortId`.
+        path: 'market',
+        title: titleOf('courses.nav.market'),
+        canActivate: [cohortProfessorGuard],
+        // Every link of the market pages stays under this route instead of /marketplace/manage.
+        providers: [
+          {
+            provide: MANAGE_MARKET_BASE,
+            useValue: (courseId: string) => ['/courses', courseId, 'market'],
+          },
+        ],
+        resolve: {
+          courseId: (route: ActivatedRouteSnapshot) =>
+            route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
+        },
+        loadChildren: () =>
+          import('../marketplace/marketplace.routes').then(m => m.MANAGE_COURSE_ROUTES),
       },
       {
         path: 'groups',
@@ -384,7 +433,7 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.aiConsumption.description',
         },
       },
-      // Course parameters, a nav tab next to Configuración; each parameter saves on its own.
+      // Course parameters remain a dedicated screen; each parameter saves on its own.
       {
         path: 'parameters',
         title: () => inject(I18nPort).t('courses.nav.parameters'),

@@ -250,6 +250,7 @@ describe('CommunityStore', () => {
 
     const withCreateForums = (isReadOnly: boolean): CohortMe => ({
       ...mockMe,
+      cohortRole: 'PROFESSOR',
       isReadOnly,
       permissions: { ...mockMe.permissions, canCreateForums: true },
     });
@@ -280,6 +281,19 @@ describe('CommunityStore', () => {
 
       store.setMe(mockMe);
       expect(store.canManageForums()).toBe(false);
+    });
+
+    it('never lets a student manage forums, even if the permission arrives as true', () => {
+      store.setMe({
+        ...mockMe,
+        cohortRole: 'STUDENT',
+        permissions: { ...mockMe.permissions, canCreateForums: true },
+      });
+      store.setCommunity(mockCommunity);
+
+      expect(store.isStaff()).toBe(false);
+      expect(store.canManageForums()).toBe(false);
+      expect(store.canCreateForums()).toBe(false);
     });
 
     it('selectedForum is null when no forum is selected even if forums are archived', () => {
