@@ -10,7 +10,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 
@@ -30,7 +29,7 @@ import {
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
-import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
@@ -117,13 +116,16 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
 /** Locale of the date previews: month and am/pm names follow the drafted language. */
 const previewLocale = (language: string): string => (language === 'en' ? 'en-US' : 'es-AR');
 
-/** Translation key of the message shown next to a setting the backend did not save. */
+/**
+ * Translation key of the message shown next to a setting the backend did not save. The error
+ * reaches the page as an `ApiError` (the auth interceptor wraps every failed request) or, in
+ * isolation, as an `HttpErrorResponse`; `httpStatusOf` reads the status of both.
+ */
 export function saveErrorKey(error: unknown): string {
-  if (error instanceof HttpErrorResponse) {
-    if (error.status === 400) return 'admin.settings.errors.rejected';
-    if (error.status === 403) return 'admin.settings.errors.forbidden';
-    if (error.status === 0) return 'admin.settings.errors.network';
-  }
+  const status = httpStatusOf(error);
+  if (status === 400) return 'admin.settings.errors.rejected';
+  if (status === 403) return 'admin.settings.errors.forbidden';
+  if (status === 0) return 'admin.settings.errors.network';
   return 'admin.settings.errors.unexpected';
 }
 

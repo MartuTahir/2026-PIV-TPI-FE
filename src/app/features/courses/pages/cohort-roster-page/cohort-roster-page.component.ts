@@ -167,6 +167,13 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
               [pageSizeOptions]="[]"
               [total]="totalElements()"
               [noun]="'courses.roster.paginationNoun' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
             />
           }
         }

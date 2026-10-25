@@ -34,9 +34,9 @@ const progress: Progress = {
 
 const level: StudentLevel = {
   level: 2,
-  totalXp: 120,
-  currentLevelXp: 50,
-  nextLevelXp: 100,
+  totalXp: 150,
+  currentLevelXp: 100,
+  nextLevelXp: 200,
   xpToNextLevel: 50,
   maxLevel: false,
 };
@@ -227,7 +227,7 @@ describe('levelProgress', () => {
   it('levelProgress_whenNextLevelExists_mapsTheBar', () => {
     expect(levelProgress(level)).toEqual({
       level: 2,
-      totalXp: 120,
+      totalXp: 150,
       currentXp: 50,
       levelXp: 100,
       xpToNextLevel: 50,
@@ -252,12 +252,26 @@ describe('levelProgress', () => {
     expect(levelProgress({ ...level, nextLevelXp: 0 })?.percent).toBeNull();
   });
 
-  it('levelProgress_whenCurrentXpExceedsNextLevel_clampsToFullBar', () => {
-    expect(levelProgress({ ...level, currentLevelXp: 250 })?.percent).toBe(100);
+  it('levelProgress_whenNextLevelStartsBeforeTheCurrentOne_hidesTheBar', () => {
+    const mapped = levelProgress({ ...level, nextLevelXp: 80 });
+    expect(mapped?.levelXp).toBe(0);
+    expect(mapped?.percent).toBeNull();
   });
 
-  it('levelProgress_whenCurrentXpIsNegative_clampsToZero', () => {
-    expect(levelProgress({ ...level, currentLevelXp: -10 })?.percent).toBe(0);
+  it('levelProgress_whenTotalXpExceedsNextLevel_clampsToFullBar', () => {
+    for (const totalXp of [200, 250, 350]) {
+      const mapped = levelProgress({ ...level, totalXp });
+      expect(mapped?.percent).toBe(100);
+      expect(mapped?.currentXp).toBe(100);
+      expect(mapped?.levelXp).toBe(100);
+      expect(mapped?.totalXp).toBe(totalXp);
+    }
+  });
+
+  it('levelProgress_whenTotalXpIsBelowTheLevelStart_clampsToZero', () => {
+    const mapped = levelProgress({ ...level, totalXp: 90 });
+    expect(mapped?.percent).toBe(0);
+    expect(mapped?.currentXp).toBe(0);
   });
 });
 

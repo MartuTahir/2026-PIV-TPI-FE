@@ -1,6 +1,40 @@
 <footer class="page-footer">
-  <div class="score-bar">
-    <!-- The sum sits on the line of the bar's label, right over the end of the bar. -->
+  <!-- One reserved line for the messages: the footer never changes height when one shows up. -->
+  <div class="footer-message">
+    @if (submitError(); as message) {
+      <p class="submit-error" role="alert">{{ message }}</p>
+    } @else if (blockedReason(); as reason) {
+      <p class="blocked-reason" aria-live="polite">
+        @if (blockedPosition(); as position) {
+          <generic-button variant="quiet" size="sm" (click)="jump.emit(position)">
+            {{ reason }}
+          </generic-button>
+        } @else {
+          {{ reason }}
+        }
+      </p>
+    }
+  </div>
+  <div class="footer-row">
+    <generic-segmented
+      class="navigation-field"
+      size="sm"
+      [label]="'myQuiz.mode.navigation' | t"
+      [options]="navigationOptions()"
+      [value]="navigation()"
+      [title]="navigationHint()"
+      (valueChange)="navigationChange.emit($event)"
+    />
+    <!-- HU100: the switch announces its own state; its hint is its description, read by screen readers. -->
+    <div class="random-order-field" [title]="randomOrderHint()">
+      <generic-switch
+        #randomOrderSwitch
+        [label]="'myQuiz.mode.randomOrder' | t"
+        [checked]="randomOrder()"
+        (checkedChange)="randomOrderChange.emit($event)"
+      />
+      <span id="random-order-hint" class="tpi-sr-only">{{ randomOrderHint() }}</span>
+    </div>
     <div class="score-meter">
       <generic-progress
         class="score-progress"
@@ -31,52 +65,12 @@
         </button>
       </generic-tooltip>
     </span>
-  </div>
-  <generic-select
-    class="navigation-field"
-    [label]="'myQuiz.mode.navigation' | t"
-    [options]="navigationOptions()"
-    [value]="navigation()"
-    [title]="navigationHint()"
-    (valueChange)="navigationChange.emit($event)"
-  />
-  <!-- HU100: the switch announces its own state, so the ON/OFF badge is only for the eye. -->
-  <div class="random-order-field">
-    <div class="random-order-head">
-      <generic-switch
-        [label]="'myQuiz.mode.randomOrder' | t"
-        [checked]="randomOrder()"
-        (checkedChange)="randomOrderChange.emit($event)"
-      />
-      <generic-badge
-        class="random-order-state"
-        size="sm"
-        aria-hidden="true"
-        [tone]="randomOrder() ? 'success' : 'danger'"
-      >
-        {{
-          (randomOrder() ? 'myQuiz.mode.randomOrderStateOn' : 'myQuiz.mode.randomOrderStateOff') | t
-        }}
-      </generic-badge>
-    </div>
-    <p class="random-order-hint">{{ randomOrderHint() }}</p>
-  </div>
-  @if (submitError(); as message) {
-    <p class="submit-error" role="alert">{{ message }}</p>
-  }
-  @if (blockedReason(); as reason) {
-    <p class="blocked-reason" aria-live="polite">
-      @if (blockedPosition(); as position) {
-        <generic-button variant="quiet" size="sm" (click)="jump.emit(position)">
-          {{ reason }}
-        </generic-button>
-      } @else {
-        {{ reason }}
-      }
-    </p>
-  }
-  <div class="footer-actions">
-    <generic-button variant="primary" [disabled]="!canSave()" (click)="review.emit()">
+    <generic-button
+      class="save-button"
+      variant="primary"
+      [disabled]="!canSave()"
+      (click)="review.emit()"
+    >
       {{ 'myQuiz.composer.review.go' | t }}
     </generic-button>
   </div>

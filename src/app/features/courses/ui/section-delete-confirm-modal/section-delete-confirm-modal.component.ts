@@ -19,6 +19,7 @@ import { TPipe } from '../../../../core/i18n';
   imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal, TPipe],
   template: `
     <generic-modal
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="'courses.sectionDelete.title' | t"
       [subtitle]="section().title"

@@ -54,6 +54,7 @@ import {
 import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
 import { CommunityTagInputComponent } from '../community-tag-input/community-tag-input.component';
 import { PostAttachmentUploadComponent } from '../post-attachment-upload/post-attachment-upload.component';
+import { tagTone } from '../community-post-card/community-post-card.component';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -96,6 +97,9 @@ export interface SubmitPostEvent extends CreatePostRequest {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PostEditorComponent {
+  /** Kit tone of a tag, the same one the feed cards give it. */
+  readonly tagTone = tagTone;
+
   readonly titleMaxLength = QUESTION_TITLE_MAX_LENGTH;
   readonly contentMaxLength = QUESTION_CONTENT_MAX_LENGTH;
 
@@ -110,6 +114,9 @@ export class PostEditorComponent {
 
   /** Active forums available for post submission in this cohort. */
   readonly forums = input.required<Forum[]>();
+
+  /** Off when the host already shows the heading, as the feed drawer does. */
+  readonly showHeader = input(true);
 
   /** Preferred forum preselected on entry, if any. */
   readonly selectedForumId = input<string>('');
@@ -193,7 +200,10 @@ export class PostEditorComponent {
   });
 
   readonly forumOptions = computed<GenericSelectOption[]>(() =>
-    this.forums().map(f => ({ value: f.id, label: f.title })),
+    // An archived forum is read only (the backend answers 409), so it is never offered.
+    this.forums()
+      .filter(f => !f.isArchived)
+      .map(f => ({ value: f.id, label: f.title })),
   );
 
   readonly challengeOptions = computed<GenericSelectOption[]>(() =>

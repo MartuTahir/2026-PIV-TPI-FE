@@ -21,6 +21,7 @@
 </div>
 
 <div
+  #results
   class="bank-results"
   aria-labelledby="quiz-bank-title"
   [attr.aria-busy]="loading() || refreshing()"
@@ -60,7 +61,7 @@
   } @else {
     <ul class="bank-list">
       @for (row of rows(); track row.summary.itemVersionId) {
-        <li class="bank-row" [class.is-added]="row.added">
+        <li class="bank-row" [class.is-added]="row.added" [class.has-preview]="row.previewOpen">
           <!-- The statement on top; a line apart, what the question is and how to look at it. -->
           <div class="row-head">
             <generic-checkbox
@@ -85,8 +86,10 @@
             </generic-button>
           </div>
           <div class="row-meta">
-            <span class="row-type">{{ row.typeLabel }}</span>
-            <span class="row-categories">{{ row.categoriesLabel }}</span>
+            <span class="row-type">
+              <app-question-type-icon [type]="row.summary.type" [size]="16" aria-hidden="true" />
+              {{ row.typeLabel }}
+            </span>
             <generic-button
               class="preview-toggle"
               variant="link"

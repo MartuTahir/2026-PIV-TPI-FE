@@ -154,7 +154,7 @@ describe('SalesSummaryPageComponent', () => {
   }
 
   function dateInput(label: string): HTMLInputElement {
-    if (!elementOf(fixture).querySelector('.period generic-input')) {
+    if (!elementOf(fixture).querySelector('.period generic-date-field')) {
       pickPeriod('custom');
     }
     const labelElement = Array.from(elementOf(fixture).querySelectorAll('label')).find(
@@ -169,8 +169,10 @@ describe('SalesSummaryPageComponent', () => {
     return input;
   }
 
+  /** Types an ISO day the way a person does in the date field: dd/mm/yyyy. */
   function type(input: HTMLInputElement, value: string): void {
-    input.value = value;
+    const [year, month, day] = value.split('-');
+    input.value = `${day}/${month}/${year}`;
     input.dispatchEvent(new Event('input'));
   }
 
@@ -307,7 +309,7 @@ describe('SalesSummaryPageComponent', () => {
     await settle();
 
     // Clearing goes back to the whole course.
-    expect(elementOf(fixture).querySelector('.period generic-input')).toBeNull();
+    expect(elementOf(fixture).querySelector('.period generic-date-field')).toBeNull();
     expect(elementOf(fixture).querySelector<HTMLSelectElement>('.period select')?.value).toBe(
       'course',
     );

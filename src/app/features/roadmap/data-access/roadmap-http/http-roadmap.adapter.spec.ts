@@ -1,11 +1,17 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, authInterceptor } from '../../../../core/interceptors/auth.interceptor';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import { ApiError, type ProblemDetails } from '../../../../core/models/problem-details.model';
 import {
@@ -1226,6 +1232,15 @@ describe('HttpRoadmapAdapter', () => {
     });
   });
 
+  it('silences the global toast of the reading-progress lookup the page absorbs', () => {
+    httpService.getHandler = (): Observable<unknown> =>
+      of(wrap({ sectionId: 's-1', mandatoryTotal: 0, readCount: 0, complete: true }));
+    adapter.getSectionReadingProgress('stu-1', 'c-1', 's-1').subscribe();
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/sections/s-1/reading-progress');
+    expect(httpService.getOptions.at(-1)?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('reads an unlocked node detail from courses/{id}/nodes/{id} with front names', () => {
     let detail: NodeDetail | undefined;
     adapter.getNodeDetail('c-1', 'n-1').subscribe(d => (detail = d));
@@ -1533,5 +1548,59 @@ describe('HttpRoadmapAdapter', () => {
 
       expect(error).toMatchObject({ status: 409, code: 'relation.duplicate' });
     });
+  });
+});
+
+describe('HttpRoadmapAdapter reading progress through the HTTP interceptor', () => {
+  let adapter: HttpRoadmapAdapter;
+  let http: HttpTestingController;
+  let toast: { error: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    toast = { error: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        HttpGenericService,
+        HttpRoadmapAdapter,
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        {
+          provide: Router,
+          useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/roadmap' },
+        },
+        { provide: ToastService, useValue: toast },
+        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        provideFakeI18n(),
+      ],
+    });
+    adapter = TestBed.inject(HttpRoadmapAdapter);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    TestBed.resetTestingModule();
+  });
+
+  it('does not toast the expected 403 student.not-enrolled, but still fails the caller', () => {
+    let failure: RoadmapApiError | undefined;
+    adapter
+      .getSectionReadingProgress('stu-1', 'c-1', 's-1')
+      .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+    http.expectOne('/api/roadmap/courses/c-1/sections/s-1/reading-progress').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/student.not-enrolled',
+        title: 'Not enrolled',
+        status: 403,
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    expect(failure?.status).toBe(403);
+    expect(failure?.code).toBe('student.not-enrolled');
   });
 });

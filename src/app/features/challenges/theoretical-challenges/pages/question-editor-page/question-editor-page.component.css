@@ -10,14 +10,24 @@
   gap: var(--space-3);
 }
 
-/* The forms of the types the professor left keep what was written, out of sight (HU122). */
+/*
+ * The forms of the types the professor left keep what was written, out of sight (HU122). The
+ * wrapper carries the hidden state: the form has its own display rules, which would win over it.
+ */
+.editor-slot {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-slot[hidden] {
+  display: none;
+}
+
 .editor-form {
   flex: 1;
   min-height: 0;
-}
-
-.editor-form[hidden] {
-  display: none;
 }
 
 /* Cancel and the deletion on the left of the footer, the save on the right. */

@@ -39,7 +39,10 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CONTENT_TITLE_MAX_LENGTH } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
-import { CourseHtmlPageService } from '../../data-access/course-html-page.service';
+import {
+  CourseHtmlPageService,
+  HtmlPageReplaceError,
+} from '../../data-access/course-html-page.service';
 import {
   HTML_PAGE_MAX_BYTES,
   HtmlPageRemovals,
@@ -362,8 +365,18 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
       .subscribe({ next: () => done(true), error: fail });
   }
 
-  /** Why the page was not saved, in the professor's words. */
+  /** Why the page was not saved, in the professor's words, and what a failed undo left behind. */
   private saveErrorMessage(error: unknown): string {
+    if (error instanceof HtmlPageReplaceError) {
+      const reason = this.saveErrorMessage(error.failure);
+      if (!error.nodesRestored) {
+        return `${reason} ${this.i18n.t('courses.htmlPage.errors.nodesNotRestored')}`;
+      }
+      if (!error.newVersionRemoved) {
+        return `${reason} ${this.i18n.t('courses.htmlPage.errors.newVersionNotRemoved')}`;
+      }
+      return reason;
+    }
     const status = errorStatus(error);
     if (status === 403) return this.i18n.t('courses.htmlPage.errors.forbidden');
     if (status === 400 || status === 415) {

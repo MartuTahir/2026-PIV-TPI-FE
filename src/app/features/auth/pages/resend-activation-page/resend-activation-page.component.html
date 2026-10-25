@@ -26,8 +26,8 @@
         "
       />
 
-      @if (errorMessage()) {
-        <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
+      @if (errorMessage(); as message) {
+        <generic-callout tone="danger">{{ message | t }}</generic-callout>
       }
 
       <generic-button

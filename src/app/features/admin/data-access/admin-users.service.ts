@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API } from '../../../core/config/api.config';
+import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   AddEmailRequest,
@@ -16,7 +17,7 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class AdminUsersService {
-  private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpGenericService);
 
   /**
    * ADMIN directory — GET /api/users (active accounts, newest first).
@@ -29,20 +30,20 @@ export class AdminUsersService {
   }
 
   deleteUser(id: string, body: DeleteUserRequest): Observable<void> {
-    return this.http.request<void>('delete', API.userById(id), { body });
+    return this.http.deleteWithBody<void, DeleteUserRequest>(API.userById(id), body);
   }
 
   changeRole(id: string, body: ChangeRoleRequest): Observable<AdminUser> {
-    return this.http.patch<AdminUser>(API.userRole(id), body);
+    return this.http.patch<AdminUser, ChangeRoleRequest>(API.userRole(id), body);
   }
 
   createWhitelistRequest(body: CreateWhitelistRequest): Observable<WhitelistRequest> {
-    return this.http.post<WhitelistRequest>(API.whitelistRequests, body);
+    return this.http.post<WhitelistRequest, CreateWhitelistRequest>(API.whitelistRequests, body);
   }
 
   /** ADMIN/GESTOR direct add — POST /api/users/whitelist (DEC-29). */
   addEmailToWhitelist(body: AddEmailRequest): Observable<{ id: string }> {
-    return this.http.post<{ id: string }>(API.whitelist, body);
+    return this.http.post<{ id: string }, AddEmailRequest>(API.whitelist, body);
   }
 
   /** ADMIN/GESTOR whitelist page — GET /api/users/whitelist. */
@@ -57,7 +58,7 @@ export class AdminUsersService {
 
   /** Reissues an expired invitation for an existing whitelist entry. */
   resendStaffInvitation(id: string): Observable<unknown> {
-    return this.http.post<unknown>(API.staffInvitationResend(id), {});
+    return this.http.post<unknown, Record<string, never>>(API.staffInvitationResend(id), {});
   }
 
   /** ADMIN/GESTOR review queue — GET /api/users/whitelist/requests (DEC-29). */
@@ -66,6 +67,6 @@ export class AdminUsersService {
   }
 
   reviewWhitelistRequest(id: string, body: ReviewWhitelistRequest): Observable<void> {
-    return this.http.patch<void>(API.whitelistRequestById(id), body);
+    return this.http.patch<void, ReviewWhitelistRequest>(API.whitelistRequestById(id), body);
   }
 }

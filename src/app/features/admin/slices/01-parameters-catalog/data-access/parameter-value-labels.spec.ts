@@ -1,4 +1,11 @@
-import { humanizeEntryKey, ownValue, PARAMETER_VALUE_DISPLAY } from './parameter-value-labels';
+import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  entryLabelOf,
+  humanizeEntryKey,
+  ownValue,
+  PARAMETER_VALUE_DISPLAY,
+  unitOf,
+} from './parameter-value-labels';
 
 describe('humanizeEntryKey', () => {
   it('should split a camelCase name into words', () => {
@@ -10,8 +17,8 @@ describe('humanizeEntryKey', () => {
     expect(humanizeEntryKey('max-lives')).toBe('Max lives');
   });
 
-  it('should read level_N as a Spanish level label', () => {
-    expect(humanizeEntryKey('level_6')).toBe('Nivel 6');
+  it('should read level_N as plain words: naming the levels is up to entryLabelOf', () => {
+    expect(humanizeEntryKey('level_6')).toBe('Level 6');
   });
 
   it('should capitalize a single lowercase word', () => {
@@ -57,9 +64,43 @@ describe('PARAMETER_VALUE_DISPLAY', () => {
 
   it('should give every object parameter at least one entry label', () => {
     const withoutLabels = Object.entries(PARAMETER_VALUE_DISPLAY)
-      .filter(([, display]) => display.entryLabels && Object.keys(display.entryLabels).length === 0)
+      .filter(
+        ([, display]) => display.entryLabelKeys && Object.keys(display.entryLabelKeys).length === 0,
+      )
       .map(([key]) => key);
 
     expect(withoutLabels).toEqual([]);
+  });
+});
+
+describe('entryLabelOf', () => {
+  const difficulties = PARAMETER_VALUE_DISPLAY['PAR-01'];
+
+  it('translates the labels the platform ships, by their exact key', () => {
+    expect(entryLabelOf(spanishI18n(), difficulties, 'easy')).toBe('Fácil');
+    expect(entryLabelOf(englishI18n(), difficulties, 'easy')).toBe('Easy');
+  });
+
+  it('keeps an option a user added as its author wrote it, in any language', () => {
+    expect(entryLabelOf(englishI18n(), difficulties, 'muy_fácil')).toBe('Muy fácil');
+    expect(entryLabelOf(spanishI18n(), difficulties, 'very_easy')).toBe('Very easy');
+  });
+
+  it('names the levels the curve adds after the fifth', () => {
+    const curve = PARAMETER_VALUE_DISPLAY['PAR-09'];
+    expect(entryLabelOf(spanishI18n(), curve, 'level_6')).toBe('Nivel 6');
+    expect(entryLabelOf(englishI18n(), curve, 'level_6')).toBe('Level 6');
+  });
+
+  it('keeps a user option named like a level outside the level curve', () => {
+    expect(entryLabelOf(spanishI18n(), difficulties, 'level_7')).toBe('Level 7');
+  });
+});
+
+describe('unitOf', () => {
+  it('translates a unit that has a word and keeps one that reads the same everywhere', () => {
+    expect(unitOf(spanishI18n(), PARAMETER_VALUE_DISPLAY['PAR-03'])).toBe('monedas');
+    expect(unitOf(englishI18n(), PARAMETER_VALUE_DISPLAY['PAR-03'])).toBe('coins');
+    expect(unitOf(englishI18n(), PARAMETER_VALUE_DISPLAY['PAR-08'])).toBe('XP');
   });
 });

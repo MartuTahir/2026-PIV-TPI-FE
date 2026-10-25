@@ -216,7 +216,7 @@ export function isImageAttachment(attachment: PostAttachment): boolean {
     return true;
   }
   const name = getAttachmentDisplayName(attachment).toLowerCase();
-  return /\.(png|jpe?g|webp|gif)$/i.test(name);
+  return /\.(png|jpe?g|webp|gif|svg)$/i.test(name);
 }
 
 /**
@@ -536,6 +536,8 @@ export interface UpdateForumRequest {
 export interface CohortModerator {
   readonly id: string;
   readonly studentUserId: string;
+  /** Display name of the student; absent until the backend sends it. */
+  readonly studentName?: string | null;
   readonly assignedByUserId: string;
   readonly assignedAt: string;
   /** End of the assignment, or `null` when it does not expire. */
@@ -557,4 +559,17 @@ export interface AssignModeratorRequest {
 /** Body of `DELETE /cohorts/{cohortId}/moderators/{studentUserId}`. */
 export interface RevokeModeratorRequest {
   readonly revocationReason: string;
+}
+
+/**
+ * Activity numbers of a community (`GET /community/cohorts/{id}/stats`). The case converter leaves
+ * `_7d` as it is, so the active participants arrive as `activeParticipants_7d`.
+ */
+export interface CohortStats {
+  posts: number;
+  questionsUnanswered: number;
+  activeParticipants_7d?: number;
+  activeParticipants7d?: number;
+  /** Median seconds to the first answer, or null while there is no answer yet. */
+  medianFirstResponseSeconds: number | null;
 }

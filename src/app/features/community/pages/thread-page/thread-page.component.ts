@@ -1,4 +1,4 @@
-import { DOCUMENT, DatePipe } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -18,7 +18,7 @@ import {
   GenericBadge,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
+  GenericEmptyState,
   GenericConfirmModal,
   GenericDropdown,
   GenericIcon,
@@ -30,24 +30,22 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { appendAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import {
   classifyAttachmentUploadError,
   communityAttachmentContentType,
   createAttachmentUploadItem,
   revalidateAttachmentQueue,
 } from '../../data-access/community-attachments';
-import {
-  communityFailureCause,
-  handleCommunityMutationError,
-} from '../../data-access/community.errors';
+import { communityFailureCause } from '../../data-access/community.errors';
 import {
   AttachmentUploadItem,
   AGENT_NOTE_STATUSES,
@@ -56,18 +54,29 @@ import {
   FeedItem,
   PostComment,
   PostDetail,
-  PostModerationAction,
   PostStatus,
   ThreadAnswer,
   UpdateAnswerRequest,
   UpdatePostRequest,
-  UserVote,
   VoteValue,
   getAttachmentDisplayName,
   isImageAttachment,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
-import { acceptsAnswers, availableStatusActions } from '../../data-access/post-moderation';
+import {
+  DUPLICATE_ITEM_ID,
+  MODERATION_ITEM_PREFIX,
+  ThreadViewerContext,
+  buildAnswerMenuItems,
+  buildPostMenuItems,
+  canDeleteAnswer,
+  canDeletePost,
+  canEditAnswer,
+  canEditPost,
+  canReport,
+} from '../../data-access/thread-permissions';
+import { acceptsAnswers, moderationErrorKey } from '../../data-access/post-moderation';
+import { VoteState, applyVote, voteErrorKey } from '../../data-access/post-votes';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
@@ -83,6 +92,7 @@ import {
 import { PostAttachmentUploadComponent } from '../../ui/post-attachment-upload/post-attachment-upload.component';
 import { RelativeTimePipe } from '../../ui/relative-time.pipe';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
+import { tagTone } from '../../ui/community-post-card/community-post-card.component';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
 
@@ -93,24 +103,17 @@ export const AGENT_MAX_CHECKS = 24;
  * Container page displaying a complete community question thread,
  * its answers with accepted solution marking, and an answer submission form.
  */
-/** Prefix of the menu item ids that run a status action on the post. */
-const MODERATION_ITEM_PREFIX = 'moderate:';
-
-/** Menu item id that opens the mark-as-duplicate panel. */
-const DUPLICATE_ITEM_ID = 'duplicate';
-
 @Component({
   selector: 'app-thread-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    BackLinkComponent,
-    DatePipe,
+    AppDateTimePipe,
     RouterLink,
     TPipe,
     GenericBadge,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
+    GenericEmptyState,
     GenericConfirmModal,
     GenericDropdown,
     GenericIcon,
@@ -155,7 +158,13 @@ export class ThreadPageComponent implements OnInit {
   readonly answers = signal<ThreadAnswer[]>([]);
 
   /** Map of preview URLs for attachments, keeping view-state out of the domain model. */
+  /** Kit tone of a tag, the same one the feed cards give it. */
+  readonly tagTone = tagTone;
+
   readonly attachmentUrls = signal<Map<string, string>>(new Map());
+
+  /** Image attachments whose signed URL could not be obtained, so their thumbnail shows an error. */
+  readonly attachmentUrlFailures = signal<ReadonlySet<string>>(new Set());
 
   /** Per-file upload state for the post author, kept separate from persisted attachments. */
   readonly attachmentUploads = signal<AttachmentUploadItem[]>([]);
@@ -245,6 +254,16 @@ export class ThreadPageComponent implements OnInit {
   /** Authenticated user ID. */
   readonly currentUserId = computed(() => this.store.me()?.userId ?? '');
 
+  /** The forum of the post is archived: the backend allows answering there, the UI does not. */
+  readonly forumArchived = computed(() => {
+    const post = this.post();
+    if (!post) return false;
+    return this.store.forums().find(forum => forum.id === post.forumId)?.isArchived ?? false;
+  });
+
+  /** Read only: the whole community, or the archived forum of this post (staff moderation stays). */
+  readonly isReadOnly = computed(() => this.store.isReadOnly() || this.forumArchived());
+
   /** Current viewer's effective cohort role. */
   readonly cohortRole = computed(() => this.store.me()?.cohortRole ?? 'STUDENT');
 
@@ -254,47 +273,33 @@ export class ThreadPageComponent implements OnInit {
     return role === 'PROFESSOR' || role === 'ADMIN' || role === 'GESTOR';
   });
 
+  /** Context snapshot for thread action and permission evaluation. */
+  readonly viewerContext = computed<ThreadViewerContext>(() => ({
+    userId: this.currentUserId(),
+    cohortRole: this.cohortRole(),
+    isStaff: this.isStaff(),
+    isReadOnly: this.isReadOnly(),
+    permissions: this.store.me()?.permissions,
+  }));
+
   /** Whether user can edit the post. */
   canEditPost(post: PostDetail): boolean {
-    if (post.isDeleted || this.store.isReadOnly()) return false;
-    const isPostAuthor = post.authorUserId === this.currentUserId();
-    if (isPostAuthor) {
-      return post.status !== 'LOCKED';
-    }
-    if (this.isStaff()) {
-      return true;
-    }
-    if (this.store.me()?.permissions.canEditTagsAndTitles) {
-      return true;
-    }
-    return false;
+    return canEditPost(post, this.viewerContext());
   }
 
   /** Whether user can delete the post. */
   canDeletePost(post: PostDetail): boolean {
-    if (post.isDeleted || this.store.isReadOnly()) return false;
-    const isPostAuthor = post.authorUserId === this.currentUserId();
-    return isPostAuthor || this.isStaff();
+    return canDeletePost(post, this.viewerContext());
   }
 
   /** Whether user can edit an answer. */
   canEditAnswer(answer: ThreadAnswer): boolean {
-    if (answer.isDeleted || this.store.isReadOnly()) return false;
-    const isAnswerAuthor = answer.authorUserId === this.currentUserId();
-    if (isAnswerAuthor) {
-      return this.post()?.status !== 'LOCKED';
-    }
-    if (this.isStaff()) {
-      return true;
-    }
-    return false;
+    return canEditAnswer(answer, this.post(), this.viewerContext());
   }
 
   /** Whether user can delete an answer. */
   canDeleteAnswer(answer: ThreadAnswer): boolean {
-    if (answer.isDeleted || this.store.isReadOnly()) return false;
-    const isAnswerAuthor = answer.authorUserId === this.currentUserId();
-    return isAnswerAuthor || this.isStaff();
+    return canDeleteAnswer(answer, this.viewerContext());
   }
 
   /**
@@ -302,92 +307,17 @@ export class ThreadPageComponent implements OnInit {
    * reports in a read-only community, and reporting your own content makes no sense.
    */
   canReport(authorUserId: string): boolean {
-    if (this.store.isReadOnly() || !this.store.me()) return false;
-    return authorUserId !== this.currentUserId();
+    return canReport(authorUserId, this.viewerContext());
   }
 
   /** Gets menu items for post ⋮ dropdown. */
   getPostMenuItems(post: PostDetail): GenericMenuItem[] {
-    const items: GenericMenuItem[] = [];
-    if (this.canEditPost(post)) {
-      items.push({
-        id: 'edit',
-        label: this.i18n.t('community.thread.actions.edit'),
-      });
-    }
-    if (this.canDeletePost(post)) {
-      items.push({
-        id: 'delete',
-        label: this.i18n.t('community.thread.actions.delete'),
-        danger: true,
-      });
-    }
-    for (const action of this.getStatusActions(post)) {
-      items.push({
-        id: `${MODERATION_ITEM_PREFIX}${action}`,
-        label: this.i18n.t(`community.thread.actions.${action.toLowerCase()}`),
-      });
-    }
-    if (this.canFeature(post)) {
-      items.push({
-        id: `${MODERATION_ITEM_PREFIX}${post.isFeatured ? 'UNFEATURE' : 'FEATURE'}`,
-        label: this.i18n.t(`community.thread.actions.${post.isFeatured ? 'unfeature' : 'feature'}`),
-      });
-    }
-    if (this.canMarkDuplicate(post)) {
-      items.push({
-        id: DUPLICATE_ITEM_ID,
-        label: this.i18n.t('community.thread.actions.duplicate'),
-      });
-    }
-    return items;
-  }
-
-  /** Whether the viewer can feature the question, or take the feature off. */
-  private canFeature(post: PostDetail): boolean {
-    return (
-      (this.store.me()?.permissions.canFeaturePosts ?? false) &&
-      post.postType === 'QUESTION' &&
-      !post.isDeleted &&
-      !this.store.isReadOnly()
-    );
-  }
-
-  /** Whether the viewer can mark the post as a duplicate of another question. */
-  private canMarkDuplicate(post: PostDetail): boolean {
-    return (
-      (this.store.me()?.permissions.canMarkDuplicates ?? false) &&
-      post.postType === 'QUESTION' &&
-      post.status !== 'DUPLICATE' &&
-      !post.isDeleted &&
-      !this.store.isReadOnly()
-    );
-  }
-
-  /** State changes the viewer can apply to the post, by permission and current status. */
-  private getStatusActions(post: PostDetail): PostModerationAction[] {
-    const permissions = this.store.me()?.permissions;
-    if (!permissions || post.isDeleted || this.store.isReadOnly()) return [];
-    return availableStatusActions(post.status, permissions);
+    return buildPostMenuItems(post, this.viewerContext(), key => this.i18n.t(key));
   }
 
   /** Gets menu items for answer ⋮ dropdown. */
   getAnswerMenuItems(answer: ThreadAnswer): GenericMenuItem[] {
-    const items: GenericMenuItem[] = [];
-    if (this.canEditAnswer(answer)) {
-      items.push({
-        id: 'edit',
-        label: this.i18n.t('community.thread.actions.edit'),
-      });
-    }
-    if (this.canDeleteAnswer(answer)) {
-      items.push({
-        id: 'delete',
-        label: this.i18n.t('community.thread.actions.delete'),
-        danger: true,
-      });
-    }
-    return items;
+    return buildAnswerMenuItems(answer, this.post(), this.viewerContext(), key => this.i18n.t(key));
   }
 
   /** Whether the main post is currently being edited inline. */
@@ -579,7 +509,7 @@ export class ThreadPageComponent implements OnInit {
    */
   readonly canCommentPost = computed(() => {
     const p = this.post();
-    if (!p || p.isDeleted || p.status === 'LOCKED' || this.store.isReadOnly()) return false;
+    if (!p || p.isDeleted || p.status === 'LOCKED' || this.isReadOnly()) return false;
     return this.store.me()?.permissions.canReply ?? false;
   });
 
@@ -596,9 +526,7 @@ export class ThreadPageComponent implements OnInit {
   /** Only the author deletes a comment, and never in a read-only community. */
   canDeleteComment(comment: PostComment): boolean {
     return (
-      !comment.isDeleted &&
-      !this.store.isReadOnly() &&
-      comment.authorUserId === this.currentUserId()
+      !comment.isDeleted && !this.isReadOnly() && comment.authorUserId === this.currentUserId()
     );
   }
 
@@ -724,7 +652,6 @@ export class ThreadPageComponent implements OnInit {
           this.restorePostFocus();
         },
         error: err => {
-          handleCommunityMutationError(err, this.store);
           this.isUpdatingPost.set(false);
           this.showPageToast('error', this.resolveEditError(err));
         },
@@ -818,7 +745,6 @@ export class ThreadPageComponent implements OnInit {
           this.restoreAnswerFocus(answerId);
         },
         error: err => {
-          handleCommunityMutationError(err, this.store);
           this.isUpdatingAnswer.set(false);
           this.showPageToast('error', this.resolveEditError(err));
         },
@@ -869,7 +795,6 @@ export class ThreadPageComponent implements OnInit {
           this.focusAfterCommentDeleted(comment.id, target, next);
         },
         error: err => {
-          handleCommunityMutationError(err, this.store);
           this.isDeleting.set(false);
           this.commentDeleteFailure.set({
             commentId: comment.id,
@@ -906,7 +831,6 @@ export class ThreadPageComponent implements OnInit {
             );
           },
           error: err => {
-            handleCommunityMutationError(err, this.store);
             this.isDeleting.set(false);
             this.showPageToast('error', this.resolveDeleteError(err));
           },
@@ -931,7 +855,6 @@ export class ThreadPageComponent implements OnInit {
             );
           },
           error: err => {
-            handleCommunityMutationError(err, this.store);
             this.isDeleting.set(false);
             this.showPageToast('error', this.resolveDeleteError(err));
           },
@@ -1048,12 +971,11 @@ export class ThreadPageComponent implements OnInit {
           this.focusPostHeading();
         },
         error: err => {
-          handleCommunityMutationError(err, this.store);
           this.isModerating.set(false);
           const base = isDuplicate
             ? 'community.duplicate.errors.'
             : 'community.postModeration.errors.';
-          this.moderationErrorKey.set(this.resolveModerationErrorKey(err, base));
+          this.moderationErrorKey.set(moderationErrorKey(err, base));
           if (err instanceof ApiError && err.problem.status === 409) {
             this.refreshPostState(post.id);
           }
@@ -1089,21 +1011,6 @@ export class ThreadPageComponent implements OnInit {
           ),
         error: () => this.toastService.error(this.i18n.t('community.errorState.description')),
       });
-  }
-
-  /** Maps a failed moderation call to an i18n key under the `base` of the action. */
-  private resolveModerationErrorKey(error: unknown, base: string): string {
-    if (!(error instanceof ApiError)) return `${base}generic`;
-    const slug = (error.problem.type ?? '').split('/').pop() ?? '';
-    const status = error.problem.status;
-    if (slug === 'community-read-only') return `${base}readOnly`;
-    if (slug === 'conflict' || status === 409) return `${base}conflict`;
-    if (slug === 'access-denied' || status === 403) return `${base}forbidden`;
-    if (status === 404) return `${base}notFound`;
-    if (slug === 'validation' || slug === 'validation-failed' || status === 422 || status === 400) {
-      return `${base}invalid`;
-    }
-    return `${base}generic`;
   }
 
   /** Opens the comment composer of a target, or closes it when it is already open. */
@@ -1145,7 +1052,6 @@ export class ThreadPageComponent implements OnInit {
         this.focusComment(created.id);
       },
       error: err => {
-        handleCommunityMutationError(err, this.store);
         this.isCommenting.set(false);
         this.commentSubmitError.set(this.resolveCommentError(err));
       },
@@ -1300,11 +1206,20 @@ export class ThreadPageComponent implements OnInit {
       !post.isDeleted &&
       post.status !== 'LOCKED' &&
       post.status !== 'HIDDEN' &&
-      !this.store.isReadOnly()
+      !this.isReadOnly()
     );
   });
 
   constructor() {
+    // The breadcrumb is the way back (no back link): Comunidad, then the post once it loads.
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const community = {
+        label: this.i18n.t('community.title'),
+        path: `/courses/${this.cohortId()}/community`,
+      };
+      const title = this.post()?.title;
+      return title ? [community, { label: title }] : [community];
+    });
     this.destroyRef.onDestroy(() => {
       for (const id of this.pageToastIds) this.toastService.dismiss(id);
       this.pageToastIds.clear();
@@ -1323,14 +1238,14 @@ export class ThreadPageComponent implements OnInit {
   /** Whether the user can post answers to this thread. */
   readonly canReply = computed(() => {
     const p = this.post();
-    if (!p || !acceptsAnswers(p.status) || this.store.isReadOnly()) return false;
+    if (!p || !acceptsAnswers(p.status) || this.isReadOnly()) return false;
     return this.store.me()?.permissions.canReply ?? false;
   });
 
   /** Whether the user can vote on posts and answers in this thread. */
   readonly canVote = computed(() => {
     const p = this.post();
-    if (!p || p.status === 'LOCKED' || this.store.isReadOnly()) return false;
+    if (!p || p.status === 'LOCKED' || this.isReadOnly()) return false;
     return this.store.me()?.permissions.canVote ?? false;
   });
 
@@ -1432,8 +1347,11 @@ export class ThreadPageComponent implements OnInit {
     });
   }
 
+  private threadLoadSub?: Subscription;
+
   /**
-   * Loads the thread data and its answers from the backend.
+   * Loads the thread data and its answers from the backend, cancelling any in-flight request
+   * to eliminate response races.
    */
   loadThread(id = this.postId()): void {
     if (!id) {
@@ -1442,11 +1360,14 @@ export class ThreadPageComponent implements OnInit {
       return;
     }
 
+    // Cancel in-flight thread loading request
+    this.threadLoadSub?.unsubscribe();
+
     this.isLoading.set(true);
     this.hasError.set(false);
     this.loadFailureCause.set(null);
 
-    this.communityService
+    this.threadLoadSub = this.communityService
       .getPostThread(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -1538,7 +1459,6 @@ export class ThreadPageComponent implements OnInit {
           );
         },
         error: err => {
-          handleCommunityMutationError(err, this.store);
           this.isSubmitting.set(false);
           this.showPageToast('error', this.resolveAnswerError(err));
         },
@@ -1564,7 +1484,6 @@ export class ThreadPageComponent implements OnInit {
           this.answers.set(updatedThread.answers ?? []);
         },
         error: err => {
-          handleCommunityMutationError(err, this.store);
           this.isAcceptingAnswer.set(false);
           this.showPageToast('error', this.resolveAcceptError(err));
         },
@@ -1587,13 +1506,10 @@ export class ThreadPageComponent implements OnInit {
       return;
     }
 
-    const previousScore = post.score;
-    const previousVote = post.myVote;
+    const previous: VoteState = { score: post.score, myVote: post.myVote };
+    const next = applyVote(previous, value);
 
-    const newVote: UserVote = previousVote === value ? 0 : value;
-    const delta = previousVote === value ? -value : previousVote === -value ? 2 * value : value;
-
-    this.post.update(p => (p ? { ...p, score: previousScore + delta, myVote: newVote } : null));
+    this.post.update(p => (p ? { ...p, ...next } : null));
     this.isVotingPost.set(true);
 
     this.communityService
@@ -1605,10 +1521,9 @@ export class ThreadPageComponent implements OnInit {
           this.isVotingPost.set(false);
         },
         error: err => {
-          handleCommunityMutationError(err, this.store);
-          this.post.update(p => (p ? { ...p, score: previousScore, myVote: previousVote } : null));
+          this.post.update(p => (p ? { ...p, ...previous } : null));
           this.isVotingPost.set(false);
-          this.showPageToast('error', this.resolveVoteError(err));
+          this.showPageToast('error', this.i18n.t(voteErrorKey(err)));
         },
       });
   }
@@ -1622,17 +1537,10 @@ export class ThreadPageComponent implements OnInit {
       return;
     }
 
-    const previousScore = answer.score;
-    const previousVote = answer.myVote;
+    const previous: VoteState = { score: answer.score, myVote: answer.myVote };
+    const next = applyVote(previous, value);
 
-    const newVote: UserVote = previousVote === value ? 0 : value;
-    const delta = previousVote === value ? -value : previousVote === -value ? 2 * value : value;
-
-    this.answers.update(list =>
-      list.map(a =>
-        a.id === answerId ? { ...a, score: previousScore + delta, myVote: newVote } : a,
-      ),
-    );
+    this.answers.update(list => list.map(a => (a.id === answerId ? { ...a, ...next } : a)));
     this.votingAnswerIds.update(ids => new Set(ids).add(answerId));
 
     this.communityService
@@ -1650,43 +1558,17 @@ export class ThreadPageComponent implements OnInit {
           });
         },
         error: err => {
-          handleCommunityMutationError(err, this.store);
           this.answers.update(list =>
-            list.map(a =>
-              a.id === answerId ? { ...a, score: previousScore, myVote: previousVote } : a,
-            ),
+            list.map(a => (a.id === answerId ? { ...a, ...previous } : a)),
           );
           this.votingAnswerIds.update(ids => {
             const next = new Set(ids);
             next.delete(answerId);
             return next;
           });
-          this.showPageToast('error', this.resolveVoteError(err));
+          this.showPageToast('error', this.i18n.t(voteErrorKey(err)));
         },
       });
-  }
-
-  /**
-   * Resolves a user-facing error message for failed vote operations.
-   */
-  private resolveVoteError(error: unknown): string {
-    if (error instanceof ApiError) {
-      const type = error.problem.type ?? '';
-      const slug = type.split('/').pop() ?? '';
-      if (slug === 'self-vote') {
-        return this.i18n.t('community.votes.errors.selfVote');
-      }
-      if (slug === 'conflict' || error.problem.status === 409) {
-        return this.i18n.t('community.votes.errors.conflict');
-      }
-      if (slug === 'access-denied' || error.problem.status === 403) {
-        return this.i18n.t('community.votes.errors.forbidden');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.votes.errors.readOnly');
-      }
-    }
-    return this.i18n.t('community.votes.errors.generic');
   }
 
   /**
@@ -1793,6 +1675,11 @@ export class ThreadPageComponent implements OnInit {
     }
   }
 
+  /** Query params that open the community feed filtered by a tag of this post, in its forum. */
+  tagQueryParams(post: PostDetail, tag: string): Record<string, string> {
+    return { foro: post.forumId, tag };
+  }
+
   /**
    * Pre-fetches download URLs for image attachments to render inline thumbnails.
    */
@@ -1807,7 +1694,7 @@ export class ThreadPageComponent implements OnInit {
               this.attachmentUrls.update(map => new Map(map).set(att.id, res.url));
             },
             error: () => {
-              // Silently ignore; PostAttachmentsComponent displays fallback icon
+              this.attachmentUrlFailures.update(ids => new Set(ids).add(att.id));
             },
           });
       }
@@ -1876,8 +1763,7 @@ export class ThreadPageComponent implements OnInit {
           });
           this.showPageToast('success', this.i18n.t('community.thread.attachments.deleteSuccess'));
         },
-        error: (err: unknown) => {
-          handleCommunityMutationError(err, this.store);
+        error: () => {
           this.showPageToast('error', this.i18n.t('community.thread.attachments.deleteError'));
         },
       });
@@ -1971,7 +1857,6 @@ export class ThreadPageComponent implements OnInit {
           this.uploadNextAttachment(pending, index + 1, completedCount + 1);
         },
         error: (err: unknown) => {
-          handleCommunityMutationError(err, this.store);
           const failure = classifyAttachmentUploadError(err);
           this.updateAttachmentUpload(item.id, {
             status: 'failed',

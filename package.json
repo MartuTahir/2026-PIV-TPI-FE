@@ -15,6 +15,7 @@
     "mock:auth": "node mock-server/server.mjs",
     "mock:ai-snapshot": "node mock-server/ai-consumption-snapshot.mjs",
     "dev:ai-mock": "ng serve --port 4200 --proxy-config proxy.conf.ai-mock.cjs",
+    "dev:market": "ng serve --port 4200 --proxy-config proxy.conf.market-mock.cjs",
     "mock:sql": "node --watch-path=mock-server mock-server/server.mjs --sql-attempts",
     "dev:sql": "ng serve --port 4200 --proxy-config proxy.conf.practical-mock.cjs",
     "format": "prettier --write .",
@@ -39,7 +40,7 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@2026-p4-fe/ui": "^0.11.1",
+    "@2026-p4-fe/ui": "^0.12.0",
     "@angular/animations": "^22.0.0",
     "@angular/cdk": "^22.0.0",
     "@angular/common": "^22.0.0",
@@ -53,7 +54,10 @@
     "@ngrx/signals": "^22.0.0",
     "@tinymce/tinymce-angular": "^9.1.1",
     "@vscode/codicons": "0.0.36",
+    "dompurify": "3.4.8",
     "echarts": "^6.1.0",
+    "marked": "14.0.0",
+    "mermaid": "12.1.0",
     "monaco-editor": "^0.56.0",
     "ngx-monaco-tree": "20.1.0",
     "rxjs": "~7.8.0",
