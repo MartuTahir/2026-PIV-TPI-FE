@@ -10403,6 +10403,7 @@
           "tokens": "Tokens: {{ input }} de entrada, {{ output }} de salida",
           "errorTitle": "No se pudo completar la prueba",
           "error": "No se pudo completar la respuesta del modelo. Reintentá la operación.",
+          "emptyMessage": "Escribí un mensaje antes de enviarlo.",
           "empty": "El modelo no devolvió texto."
         },
         "notOffered": "El proveedor ya no ofrece este modelo",

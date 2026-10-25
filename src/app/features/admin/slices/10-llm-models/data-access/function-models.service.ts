@@ -289,7 +289,9 @@ export class FunctionModelsService {
           next: event => {
             if (event.type === HttpEventType.DownloadProgress) {
               // The progress carries the whole text decoded so far: only the new tail is parsed.
-              if (event.partialText !== undefined) {
+              // A shorter report (a redirection, a re-decode) must not move the offset backwards,
+              // or the bytes in between would be read twice.
+              if (event.partialText !== undefined && event.partialText.length > consumed) {
                 pending += event.partialText.slice(consumed);
                 consumed = event.partialText.length;
                 emit();

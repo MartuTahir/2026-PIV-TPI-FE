@@ -53,6 +53,18 @@ describe('parseSse', () => {
     expect(parsed.events).toEqual([{ type: 'done' }]);
   });
 
+  it('dropsTheCommentsMixedWithTheTextOfAContinuation', () => {
+    const parsed = parseSse(
+      'event:delta\ndata:Hola\n\nmundo\n: keep-alive\n\nevent:done\ndata:\n\n',
+    );
+
+    expect(parsed.events).toEqual([
+      { type: 'delta', text: 'Hola' },
+      { type: 'delta', text: '\n\nmundo' },
+      { type: 'done' },
+    ]);
+  });
+
   it('readsTheTokenUsageOnlyWhenTheDoneEventCarriesIt', () => {
     expect(parseSse('event:done\ndata:\n\n').events).toEqual([{ type: 'done' }]);
     expect(parseSse('event:done\ndata:{"input_tokens":3,"output_tokens":2}\n\n').events).toEqual([

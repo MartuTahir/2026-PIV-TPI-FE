@@ -27,6 +27,23 @@ export interface RequestOptions {
 }
 
 /**
+ * The request that streams a `text` response: what the fetch backend needs, which `HttpClient`
+ * does not type today (it only allows `observe: 'events'` with JSON).
+ */
+interface TextStreamRequest extends RequestOptions {
+  body: unknown;
+  responseType: 'text';
+  observe: 'events';
+  reportProgress: true;
+}
+
+/** The JSON shape `HttpClient` asks for when `observe: 'events'` is used; only a cast target. */
+interface JsonEventsRequest extends RequestOptions {
+  body: unknown;
+  observe: 'events';
+}
+
+/**
  * Generic centralized HTTP service.
  * Standardizes backend API communication, providing:
  * 1. Declarative Signal-based `httpResource` wrappers for read/query operations.
@@ -133,17 +150,21 @@ export class HttpGenericService {
     body: B,
     options?: RequestOptions,
   ): Observable<HttpEvent<string>> {
-    // `HttpClient` types only allow `observe: 'events'` with JSON, but its fetch backend also
-    // delivers `DownloadProgress` with the partial text of a `text` response. The cast keeps that
-    // documented capability without widening the public types of the service.
-    const request = {
+    // `HttpClient` only types `observe: 'events'` for JSON, but its fetch backend also delivers a
+    // `text` response as `DownloadProgress`. `TextStreamRequest` names the object the backend
+    // needs; the single cast at the call keeps that capability out of the public types.
+    const request: TextStreamRequest = {
       ...(options ?? {}),
       body,
       responseType: 'text',
       observe: 'events',
       reportProgress: true,
-    } as unknown as { body: unknown; observe: 'events'; responseType?: 'json' };
-    return this.http.request<string>('POST', this.resolveUrl(endpoint), request);
+    };
+    return this.http.request<string>(
+      'POST',
+      this.resolveUrl(endpoint),
+      request as JsonEventsRequest,
+    );
   }
 
   /**

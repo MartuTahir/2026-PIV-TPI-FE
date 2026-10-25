@@ -24,6 +24,7 @@ import {
 } from '../../../09-llm-providers/data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { CourseAssignment, CourseDeployment } from '../../data-access/function-models.models';
+import { EmptyChatMessageError } from '../../data-access/chat-stream';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 
@@ -505,7 +506,6 @@ describe('LlmFunctionsPanelComponent', () => {
       render();
 
       panel.openChat('GENERATOR', 'p1|llama-3.1-8b-instant');
-      expect(panel.chatStates().GENERATOR?.blocked).toBe(false);
       expect(panel.chatStates().GENERATOR?.modelLabel).toBe('Groq · llama-3.1-8b-instant');
 
       panel.sendChat('Hola');
@@ -518,13 +518,13 @@ describe('LlmFunctionsPanelComponent', () => {
       );
       expect(models['chatStream']).toHaveBeenCalledWith('d9', 'Hola');
       const state = panel.chatStates().GENERATOR;
-      expect(state?.messages.map(message => [message.from, message.text])).toEqual([
+      expect(state?.messages().map(message => [message.from, message.text])).toEqual([
         ['me', 'Hola'],
         ['them', 'Hola mundo'],
       ]);
-      expect(state?.sending).toBe(false);
-      expect(state?.tokens).toEqual({ inputTokens: 3, outputTokens: 2 });
-      expect(state?.error).toBeNull();
+      expect(state?.sending()).toBe(false);
+      expect(state?.tokens()).toEqual({ inputTokens: 3, outputTokens: 2 });
+      expect(state?.error()).toBeNull();
     });
 
     it('usesARegisteredModelWithoutRegisteringItAgain', () => {
@@ -547,7 +547,11 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(providers['registerModel']).toHaveBeenCalledTimes(1);
       expect(models['chatStream']).toHaveBeenNthCalledWith(1, 'd9', 'Hola');
       expect(models['chatStream']).toHaveBeenNthCalledWith(2, 'd9', 'Otra pregunta');
-      const ids = panel.chatStates().GENERATOR?.messages.map(message => message.id) ?? [];
+      const ids =
+        panel
+          .chatStates()
+          .GENERATOR?.messages()
+          .map(message => message.id) ?? [];
       expect(new Set(ids).size).toBe(ids.length);
     });
 
@@ -558,7 +562,7 @@ describe('LlmFunctionsPanelComponent', () => {
       panel.sendChat('   ');
 
       expect(models['chatStream']).not.toHaveBeenCalled();
-      expect(panel.chatStates().GENERATOR?.messages).toEqual([]);
+      expect(panel.chatStates().GENERATOR?.messages()).toEqual([]);
     });
 
     it('showsAProviderErrorEventAsABanner_withoutFreezingTheChat', () => {
@@ -571,12 +575,12 @@ describe('LlmFunctionsPanelComponent', () => {
       panel.sendChat('Hola');
 
       const state = panel.chatStates().GENERATOR;
-      expect(state?.error).toBe(
+      expect(state?.error()).toBe(
         'No se pudo completar la respuesta del modelo. Reintentá la operación.',
       );
-      expect(state?.sending).toBe(false);
+      expect(state?.sending()).toBe(false);
       // The empty reply bubble is removed; the question stays.
-      expect(state?.messages.map(message => message.text)).toEqual(['Hola']);
+      expect(state?.messages().map(message => message.text)).toEqual(['Hola']);
     });
 
     it('showsAnHttpFailureAsABanner_andLetsTheAdminTryAgain', () => {
@@ -589,10 +593,10 @@ describe('LlmFunctionsPanelComponent', () => {
       panel.sendChat('Hola');
 
       const state = panel.chatStates().GENERATOR;
-      expect(state?.error).toBe(
+      expect(state?.error()).toBe(
         'El servicio de IA no está disponible en este momento. Probá de nuevo en unos minutos.',
       );
-      expect(state?.sending).toBe(false);
+      expect(state?.sending()).toBe(false);
     });
 
     it('explainsTheProviderLimitLikeSavingDoes', () => {
@@ -604,7 +608,7 @@ describe('LlmFunctionsPanelComponent', () => {
       panel.openChat('GENERATOR', 'p1|llama-3.1-8b-instant');
       panel.sendChat('Hola');
 
-      expect(panel.chatStates().GENERATOR?.error).toBe(
+      expect(panel.chatStates().GENERATOR?.error()).toBe(
         'Ese proveedor ya tiene 3 modelos registrados. Quitá uno que no se use o elegí otro proveedor.',
       );
     });
@@ -618,7 +622,7 @@ describe('LlmFunctionsPanelComponent', () => {
       panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
       panel.sendChat('Hola');
 
-      expect(panel.chatStates().GENERATOR?.error).toBe(
+      expect(panel.chatStates().GENERATOR?.error()).toBe(
         'Hiciste muchas solicitudes seguidas. Esperá un momento y probá de nuevo.',
       );
     });
@@ -630,7 +634,10 @@ describe('LlmFunctionsPanelComponent', () => {
       panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
       panel.sendChat('Hola');
 
-      const texts = panel.chatStates().GENERATOR?.messages.map(message => message.text);
+      const texts = panel
+        .chatStates()
+        .GENERATOR?.messages()
+        .map(message => message.text);
       expect(texts).toEqual(['Hola', 'El modelo no devolvió texto.']);
     });
 
@@ -642,8 +649,8 @@ describe('LlmFunctionsPanelComponent', () => {
       panel.sendChat('Hola');
 
       const state = panel.chatStates().GENERATOR;
-      expect(state?.sending).toBe(false);
-      expect(state?.messages.map(message => message.text)).toEqual([
+      expect(state?.sending()).toBe(false);
+      expect(state?.messages().map(message => message.text)).toEqual([
         'Hola',
         'El modelo no devolvió texto.',
       ]);
@@ -663,21 +670,29 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(panel.chatStates()).toEqual({});
     });
 
-    it('keepsThePlatformModelRuleAndItsMessage', () => {
+    it('doesNotBlameTheProviderForAnEmptyMessage', () => {
+      render();
+      models['chatStream'].mockReturnValue(throwError(() => new EmptyChatMessageError()));
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      expect(panel.chatStates().GENERATOR?.error()).toBe('Escribí un mensaje antes de enviarlo.');
+    });
+
+    it('neverOpensTheChatInACourse', () => {
       render(COURSE, [GROQ_CARD], {
         deployments: [
           { id: 'pd1', provider: 'groq', modelId: 'llama-3.3-70b-versatile', state: 'ENABLED' },
         ],
       });
 
+      // The test chat talks to the platform administration route: a course deployment has no
+      // place there, so the button is hidden and a stray request opens nothing.
       panel.openChat('TUTOR', 'platform|pd1');
-
-      const state = panel.chatStates().TUTOR;
-      expect(state?.blocked).toBe(true);
-      expect(state?.error).toBeNull();
+      expect(panel.chatStates()).toEqual({});
 
       panel.sendChat('Hola');
-
       expect(models['chatStream']).not.toHaveBeenCalled();
     });
 

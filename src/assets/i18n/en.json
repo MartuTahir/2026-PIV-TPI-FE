@@ -10403,6 +10403,7 @@
           "tokens": "Tokens: {{ input }} input, {{ output }} output",
           "errorTitle": "The test could not finish",
           "error": "The model could not finish its answer. Try again.",
+          "emptyMessage": "Write a message before sending it.",
           "empty": "The model returned no text."
         },
         "notOffered": "The provider no longer offers this model",

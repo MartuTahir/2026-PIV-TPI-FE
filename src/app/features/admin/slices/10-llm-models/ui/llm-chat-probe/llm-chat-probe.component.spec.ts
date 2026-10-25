@@ -1,31 +1,58 @@
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { GenericChatMessage } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ChatTokens } from '../../data-access/chat-stream';
 import { FunctionChatState, LlmChatProbeComponent } from './llm-chat-probe.component';
 
-const state = (overrides: Partial<FunctionChatState> = {}): FunctionChatState => ({
-  ref: 'p1|llama-3.3-70b-versatile',
-  modelLabel: 'Groq · llama-3.3-70b-versatile',
-  messages: [],
-  sending: false,
-  error: null,
-  tokens: null,
-  blocked: false,
-  ...overrides,
+/** The live part of the chat, so a test can move it like the container does. */
+interface ChatSignals {
+  readonly messages: WritableSignal<GenericChatMessage[]>;
+  readonly sending: WritableSignal<boolean>;
+  readonly error: WritableSignal<string | null>;
+  readonly tokens: WritableSignal<ChatTokens | null>;
+}
+
+const signals = (overrides: Partial<ChatSignals> = {}): ChatSignals => ({
+  messages: overrides.messages ?? signal([]),
+  sending: overrides.sending ?? signal(false),
+  error: overrides.error ?? signal(null),
+  tokens: overrides.tokens ?? signal(null),
 });
+
+const state = (
+  overrides: Partial<FunctionChatState> & { chat?: ChatSignals } = {},
+): FunctionChatState => {
+  const live = overrides.chat ?? signals();
+  return {
+    ref: 'p1|llama-3.3-70b-versatile',
+    modelLabel: 'Groq · llama-3.3-70b-versatile',
+    messages: live.messages,
+    sending: live.sending,
+    error: live.error,
+    tokens: live.tokens,
+    ...overrides,
+  };
+};
 
 describe('LlmChatProbeComponent', () => {
   let fixture: ComponentFixture<LlmChatProbeComponent>;
   let probe: LlmChatProbeComponent;
+  let live: ChatSignals;
 
-  function render(overrides: Partial<FunctionChatState> = {}): HTMLElement {
+  function render(
+    overrides: Partial<FunctionChatState> & { chat?: ChatSignals } = {},
+  ): HTMLElement {
     TestBed.configureTestingModule({
       imports: [LlmChatProbeComponent],
       providers: [provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(LlmChatProbeComponent);
     probe = fixture.componentInstance;
-    fixture.componentRef.setInput('chat', state(overrides));
+    live = overrides.chat ?? signals();
+    fixture.componentRef.setInput('chat', state({ ...overrides, chat: live }));
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -59,14 +86,28 @@ describe('LlmChatProbeComponent', () => {
     expect(sent).toEqual(['Hola']);
     expect(probe.draft()).toBe('Hola');
 
-    fixture.componentRef.setInput(
-      'chat',
-      state({ messages: [{ id: 'q1', text: 'Hola', from: 'me' }], sending: true }),
-    );
+    live.messages.set([{ id: 'q1', text: 'Hola', from: 'me' }]);
     fixture.detectChanges();
 
     expect(probe.draft()).toBe('');
     expect(host.textContent).toContain('Hola');
+  });
+
+  it('keepsTheTextTypedAgainWithTheQuestionWhileTheAnswerArrives', () => {
+    render();
+    live.messages.set([{ id: 'q1', text: 'Hola', from: 'me' }]);
+    fixture.detectChanges();
+    expect(probe.draft()).toBe('');
+
+    // The same words, written again while the reply streams in.
+    probe.draft.set('Hola');
+    live.messages.set([
+      { id: 'q1', text: 'Hola', from: 'me' },
+      { id: 'r1', text: 'Hola, ¿en qué te ayudo?', from: 'them' },
+    ]);
+    fixture.detectChanges();
+
+    expect(probe.draft()).toBe('Hola');
   });
 
   it('sendsWithEnterAndKeepsTheCaretInTheComposer', () => {
@@ -87,12 +128,40 @@ describe('LlmChatProbeComponent', () => {
     expect(document.activeElement).toBe(textarea);
   });
 
+  it('doesNotSendTheHalfWordAnInputMethodIsComposing', () => {
+    const host = render();
+    const sent: string[] = [];
+    probe.send.subscribe(message => sent.push(message));
+    probe.draft.set('こんにち');
+    fixture.detectChanges();
+
+    host.querySelector('textarea')?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+        isComposing: true,
+      }),
+    );
+
+    expect(sent).toEqual([]);
+    expect(probe.draft()).toBe('こんにち');
+  });
+
   it('keepsWritingWhileTheAnswerArrives', () => {
-    const host = render({ sending: true });
+    const host = render({ chat: signals({ sending: signal(true) }) });
     fixture.detectChanges();
 
     // Disabling the field while the reply streams would drop the focus and the caret.
     expect(host.querySelector('textarea')?.disabled).toBe(false);
+  });
+
+  it('marksTheLogAsBusyWhileTheAnswerArrives', () => {
+    const host = render({ chat: signals({ sending: signal(true) }) });
+    fixture.detectChanges();
+    const history = host.querySelector('.chat-history');
+
+    expect(history?.getAttribute('aria-busy')).toBe('true');
   });
 
   it('handlesTheFormSubmitInsteadOfLettingTheBrowserReloadThePage', () => {
@@ -111,18 +180,12 @@ describe('LlmChatProbeComponent', () => {
     expect(sent).toEqual(['Hola']);
   });
 
-  it('disablesTheComposerForAPlatformModel', () => {
-    const host = render({ blocked: true, error: null });
-
-    expect(probe.canSend()).toBe(false);
-    expect(host.textContent).toContain('Lo prueba la administración');
-    expect(host.textContent).toContain('Enviar');
-  });
-
   it('showsTheAnswerAndTheTokensWhenTheyArrive', () => {
     const host = render({
-      messages: [{ id: 'reply', text: 'Hola mundo', from: 'them' }],
-      tokens: { inputTokens: 3, outputTokens: 2 },
+      chat: signals({
+        messages: signal([{ id: 'reply', text: 'Hola mundo', from: 'them' }]),
+        tokens: signal({ inputTokens: 3, outputTokens: 2 }),
+      }),
     });
 
     expect(host.textContent).toContain('Hola mundo');

@@ -135,10 +135,13 @@ function toEvent(block: SseBlock): ChatStreamEvent | null {
 
 /**
  * @param block a block with no fields
- * @returns whether it carries text worth keeping (not just a comment or blank lines)
+ * @returns its text, without the comment lines that the stream may interleave
  */
-function isTextOnly(block: SseBlock): boolean {
-  return block.raw.split(/\r?\n/).some(line => !!line.trim() && !line.startsWith(':'));
+function textOnly(block: SseBlock): string {
+  return block.raw
+    .split(/\r?\n/)
+    .filter(line => !line.startsWith(':'))
+    .join('\n');
 }
 
 /**
@@ -165,8 +168,9 @@ export function parseSse(
   for (const block of blocks) {
     const read = readBlock(block);
     if (read.name === null && read.data.length === 0) {
-      if (lastType === 'delta' && isTextOnly(read)) {
-        events.push({ type: 'delta', text: `\n\n${read.raw}` });
+      const continuation = textOnly(read);
+      if (lastType === 'delta' && continuation.trim()) {
+        events.push({ type: 'delta', text: `\n\n${continuation}` });
       }
       continue;
     }

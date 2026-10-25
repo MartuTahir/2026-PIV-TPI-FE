@@ -10,6 +10,7 @@ import {
   input,
   linkedSignal,
   output,
+  Signal,
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -32,13 +33,21 @@ export interface FunctionChatState {
   readonly ref: string;
   /** Readable model ("Groq · llama-3.3-70b-versatile"). */
   readonly modelLabel: string;
-  readonly messages: GenericChatMessage[];
-  readonly sending: boolean;
+  /**
+   * The conversation and its state are signals: an answer streamed in many deltas only marks this
+   * component, not the whole card (and drawer) that holds it.
+   */
+  readonly messages: Signal<GenericChatMessage[]>;
+  readonly sending: Signal<boolean>;
   /** Already translated: the failure is shown as a banner without blocking the panel. */
-  readonly error: string | null;
-  readonly tokens: ChatTokens | null;
-  /** Platform models cannot be probed by an ADMIN: the composer stays disabled. */
-  readonly blocked: boolean;
+  readonly error: Signal<string | null>;
+  readonly tokens: Signal<ChatTokens | null>;
+}
+
+/** One message the administrator sent, with the identity that tells two equal texts apart. */
+interface ChatQuestion {
+  readonly key: string;
+  readonly text: string;
 }
 
 /** One test message is short on purpose: it is a connection check, not a conversation. */
@@ -46,13 +55,13 @@ const MAX_CHAT_MESSAGE_LENGTH = 2000;
 
 /**
  * @param messages the conversation so far
- * @returns the text of the last message the administrator sent, or null when there is none
+ * @returns the last message the administrator sent, or null when there is none
  */
-function lastQuestion(messages: readonly GenericChatMessage[]): string | null {
+function lastQuestion(messages: readonly GenericChatMessage[]): ChatQuestion | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (message.from === 'me') {
-      return message.text;
+      return { key: message.id ?? `index-${index}`, text: message.text };
     }
   }
   return null;
@@ -101,18 +110,28 @@ export class LlmChatProbeComponent {
 
   readonly canSend = computed(
     () =>
-      !this.chat().blocked &&
-      !this.chat().sending &&
+      !this.chat().sending() &&
       this.draft().trim().length > 0 &&
       this.draft().trim().length <= MAX_CHAT_MESSAGE_LENGTH,
   );
 
+  /** The question already processed, so a stream of deltas does not process it again. */
+  private handledQuestion: string | null = null;
+
   constructor() {
     // The message appears as a question once the container took it: only then the composer is
-    // emptied, so a submit that never reached the stream leaves the text where it was.
+    // emptied, so a submit that never reached the stream leaves the text where it was. Every
+    // delta changes `messages`, so the question is identified by id: writing the same text again
+    // while the answer arrives must not make it disappear.
     effect(() => {
-      const asked = lastQuestion(this.chat().messages);
-      if (asked !== null && asked === untracked(() => this.draft()).trim()) {
+      const question = lastQuestion(this.chat().messages());
+      if (!question || question.key === this.handledQuestion) {
+        return;
+      }
+      // The question is handled once, whether or not it matched the draft: a later delta must not
+      // clear text the administrator wrote again while the answer was arriving.
+      this.handledQuestion = question.key;
+      if (question.text === untracked(() => this.draft()).trim()) {
         this.draft.set('');
       }
     });
@@ -123,8 +142,8 @@ export class LlmChatProbeComponent {
 
     // The answer grows below the fold: keep the newest text in view while it streams.
     afterRenderEffect(() => {
-      const messages = this.chat().messages;
-      const sending = this.chat().sending;
+      const messages = this.chat().messages();
+      const sending = this.chat().sending();
       if (messages.length > 0 || sending) {
         this.scrollToLatest();
       }
@@ -165,10 +184,26 @@ export class LlmChatProbeComponent {
     this.focusComposer();
   }
 
+  /**
+   * Enter sends the message, except while an input method is composing it: there Enter confirms
+   * the composition and must not send half a word.
+   *
+   * @param event the keydown that asked to send
+   */
+  sendOnEnter(event: Event): void {
+    const keyboard = event as KeyboardEvent;
+    if (keyboard.isComposing) {
+      return;
+    }
+    event.preventDefault();
+    this.submit();
+  }
+
   /** @returns the translated label of the send action while a reply is in flight */
-  readonly sendLabel = computed(() =>
-    this.i18n.t(
-      this.chat().sending ? 'admin.llm.functions.chat.sending' : 'admin.llm.functions.chat.send',
-    ),
-  );
+  readonly sendLabel = computed(() => {
+    const sending = this.chat().sending();
+    return this.i18n.t(
+      sending ? 'admin.llm.functions.chat.sending' : 'admin.llm.functions.chat.send',
+    );
+  });
 }

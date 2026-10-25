@@ -504,6 +504,9 @@ export class LlmFunctionCardComponent {
   /** Closes the inline chat and returns the focus to its trigger, without closing the drawer. */
   closeChat(): void {
     this.endChat();
+    // Only here: with the drawer closing, the focus belongs to the overlay that is going away.
+    this.chatTrigger?.focus();
+    this.chatTrigger = null;
   }
 
   closeDrawer(): void {
@@ -518,18 +521,17 @@ export class LlmFunctionCardComponent {
       return;
     }
     this.endChat();
+    // The drawer is going away: the trigger cannot take the focus back.
+    this.chatTrigger = null;
     this.discard();
     this.drawerOpen.set(false);
   }
 
-  /** Ends the inline chat and gives the keyboard back to the button that opened it, if any. */
+  /** Ends the inline chat: the container drops the conversation and its stream. */
   private endChat(): void {
-    if (!this.chat()) {
-      return;
+    if (this.chat()) {
+      this.chatClosed.emit(this.key());
     }
-    this.chatClosed.emit(this.key());
-    this.chatTrigger?.focus();
-    this.chatTrigger = null;
   }
 
   discard(): void {

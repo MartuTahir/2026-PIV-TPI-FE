@@ -542,9 +542,10 @@
 </generic-drawer>
 
 <!-- "Probar en chat" over the model shown in the card, in a backup slot or in the picker: the same
-     button everywhere, with the model it probes as its context. -->
+     button everywhere, with the model it probes as its context. A course never offers it: the test
+     chat talks to the platform administration route. -->
 <ng-template #chatButton let-ref="ref" let-label="label">
-  @if (!isEmbedding()) {
+  @if (!isEmbedding() && !isCourse()) {
     <generic-button
       variant="secondary"
       size="sm"

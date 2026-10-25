@@ -221,6 +221,36 @@ describe('FunctionModelsService', () => {
     ]);
   });
 
+  it('chatStream_ignoresAProgressReportThatShrinks', () => {
+    const events: ChatStreamEvent[] = [];
+    service.chatStream('d1', 'Hola').subscribe(event => events.push(event));
+    const request = http.expectOne('/api/llm/admin/evaluator-models/d1/chat/stream');
+    const first = 'event:delta\ndata:Hola\n\n';
+
+    request.event({
+      type: HttpEventType.DownloadProgress,
+      loaded: first.length,
+      partialText: first,
+    });
+    // A shorter report must not move the offset backwards: the tail would be read twice.
+    request.event({
+      type: HttpEventType.DownloadProgress,
+      loaded: 9,
+      partialText: 'event:del',
+    });
+    const grown = `${first}event:delta\ndata: mundo\n\n`;
+    request.event({
+      type: HttpEventType.DownloadProgress,
+      loaded: grown.length,
+      partialText: grown,
+    });
+
+    expect(events).toEqual([
+      { type: 'delta', text: 'Hola' },
+      { type: 'delta', text: ' mundo' },
+    ]);
+  });
+
   it('chatStream_readsTheTokenUsageWhenTheDoneEventCarriesIt', () => {
     const events: ChatStreamEvent[] = [];
     service.chatStream('d1', 'Hola').subscribe(event => events.push(event));

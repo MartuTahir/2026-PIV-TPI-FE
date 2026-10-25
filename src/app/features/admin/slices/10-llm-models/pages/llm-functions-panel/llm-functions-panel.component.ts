@@ -37,7 +37,7 @@ import {
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { ProviderModelDiscoveryService } from '../../../09-llm-providers/data-access/provider-model-discovery.service';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
-import { ChatStreamEvent, ChatTokens } from '../../data-access/chat-stream';
+import { ChatStreamEvent, ChatTokens, EmptyChatMessageError } from '../../data-access/chat-stream';
 import {
   choicesOf,
   courseChoicesOf,
@@ -219,8 +219,6 @@ export class LlmFunctionsPanelComponent {
   private readonly chatSending = signal(false);
   private readonly chatError = signal<string | null>(null);
   private readonly chatTokens = signal<ChatTokens | null>(null);
-  /** Platform models are probed by the administration: the same rule as "Probar". */
-  private readonly chatBlocked = signal(false);
   private chatSubscription: Subscription | null = null;
   /** Turn counter: every question and reply gets its own id. */
   private chatTurn = 0;
@@ -233,11 +231,12 @@ export class LlmFunctionsPanelComponent {
       [target.fn]: {
         ref: target.ref,
         modelLabel: target.modelLabel,
-        messages: this.chatMessages(),
-        sending: this.chatSending(),
-        error: this.chatError(),
-        tokens: this.chatTokens(),
-        blocked: this.chatBlocked(),
+        // The state travels as signals: streaming an answer changes them without changing this
+        // object, so the card that holds the chat is not re-rendered on every delta.
+        messages: this.chatMessages.asReadonly(),
+        sending: this.chatSending.asReadonly(),
+        error: this.chatError.asReadonly(),
+        tokens: this.chatTokens.asReadonly(),
       },
     };
   });
@@ -508,6 +507,11 @@ export class LlmFunctionsPanelComponent {
    * @param ref selector value
    */
   openChat(fn: LlmFunction, ref: string): void {
+    // The test chat talks to the administration route with a model registered on the platform.
+    // A course deployment is not documented there, so a course never offers it.
+    if (this.isCourse()) {
+      return;
+    }
     const choice = this.choices().find(item => item.ref === ref);
     if (!choice) {
       return;
@@ -519,8 +523,6 @@ export class LlmFunctionsPanelComponent {
       modelLabel: `${choice.providerName} · ${choice.modelId}`,
       deploymentId: choice.deploymentId ?? null,
     });
-    const platform = choice.credentialId.startsWith('platform:');
-    this.chatBlocked.set(platform);
     this.chatError.set(null);
   }
 
@@ -542,7 +544,7 @@ export class LlmFunctionsPanelComponent {
   sendChat(message: string): void {
     const target = this.chatTarget();
     const text = message.trim();
-    if (!target || !text || this.chatSending() || this.chatBlocked()) {
+    if (!target || !text || this.chatSending()) {
       return;
     }
     this.chatSending.set(true);
@@ -648,6 +650,11 @@ export class LlmFunctionsPanelComponent {
   }
 
   private chatErrorMessage(failure: unknown): string {
+    // The empty message never reaches the network (the composer checks it), but if another caller
+    // sends one the banner must not blame the provider for it.
+    if (failure instanceof EmptyChatMessageError) {
+      return this.i18n.t('admin.llm.functions.chat.emptyMessage');
+    }
     return this.problemText(toProviderProblem(failure));
   }
 
@@ -659,7 +666,6 @@ export class LlmFunctionsPanelComponent {
     this.chatMessages.set([]);
     this.chatError.set(null);
     this.chatTokens.set(null);
-    this.chatBlocked.set(false);
   }
 
   /**
