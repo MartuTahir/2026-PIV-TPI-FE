@@ -70,7 +70,7 @@
 
                   <span class="meta-dot" aria-hidden="true">·</span>
 
-                  <generic-tooltip [text]="(p.createdAt | date: 'medium') ?? ''">
+                  <generic-tooltip [text]="p.createdAt | appDateTime">
                     <time [attr.datetime]="p.createdAt" class="post-time">
                       {{ p.createdAt | relativeTime }}
                     </time>
@@ -492,7 +492,7 @@
 
                       <span class="meta-dot" aria-hidden="true">·</span>
 
-                      <generic-tooltip [text]="(answer.createdAt | date: 'medium') ?? ''">
+                      <generic-tooltip [text]="answer.createdAt | appDateTime">
                         <time [attr.datetime]="answer.createdAt" class="post-time">
                           {{ answer.createdAt | relativeTime }}
                         </time>

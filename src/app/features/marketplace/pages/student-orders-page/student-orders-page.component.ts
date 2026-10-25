@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 import type { ItemKind } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -96,7 +97,7 @@ interface OrderRow {
   imports: [
     AnnouncePaginationDirective,
     TPipe,
-    DatePipe,
+    AppDateTimePipe,
     DecimalPipe,
     RouterLink,
     GenericButton,
@@ -220,7 +221,7 @@ interface OrderRow {
                               {{ row.order.customName || ('marketplace.purchases.reward' | t) }}
                             </span>
                             <span class="muted">
-                              {{ row.order.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                              {{ row.order.createdAt | appDateTime }}
                             </span>
                           </div>
                         </div>

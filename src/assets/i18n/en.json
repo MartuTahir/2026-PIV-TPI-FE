@@ -19480,7 +19480,10 @@
     "hintTyping": "Just type · Enter submits · Escape goes back",
     "hintParchment": "Ctrl + Enter seals the answer · Escape goes back",
     "sealBlank": "Write something before sealing",
-    "sealed": "Answer sealed"
+    "sealed": "Answer sealed",
+    "back": "Back",
+    "yourAnswer": "Your answer",
+    "saved": "Answer saved: {{ text }}"
   },
   "rubricAuthoring": {
     "notApplicable": "This language does not evaluate this dimension. It contributes no weight to the grade.",
@@ -22954,7 +22957,8 @@
       "retry": "Retry",
       "emptyTitle": "You're all caught up!",
       "emptyDescription": "You have no pending surveys to complete right now.",
-      "startSurvey": "Complete evaluation"
+      "startSurvey": "Complete evaluation",
+      "loadError": "The pending surveys could not be loaded."
     },
     "respond": {
       "sectionLabel": "Section {{ n }}",
@@ -22976,7 +22980,9 @@
       "successToastTitle": "Survey submitted successfully!",
       "successToastBody": "Thank you for your evaluation. You have completed the mandatory survey.",
       "errorToastTitle": "We couldn't send your evaluation",
-      "errorToastBody": "Your answers are still here. Check your connection and try again."
+      "errorToastBody": "Your answers are still here. Check your connection and try again.",
+      "noCohort": "No cohort identifier was given.",
+      "successAllToastBody": "Thank you for your evaluation. You have completed all the mandatory surveys."
     },
     "matrix": {
       "label": "Evaluation matrix",
@@ -23679,5 +23685,10 @@
       "sourcePlaceholder": "Description (optional). Write or paste HTML: <p>, <ul>, <strong>, inline styles…"
     },
     "title": "Import or export"
+  },
+  "monaco": {
+    "unavailableTitle": "The editor could not be loaded",
+    "unavailableBody": "Reload the page and try again. Solving is only available in the embedded IDE.",
+    "diffUnavailable": "The diff viewer could not be loaded."
   }
 }

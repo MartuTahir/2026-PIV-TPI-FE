@@ -19480,7 +19480,10 @@
     "hintTyping": "Escribí directo · Enter entrega · Escape vuelve",
     "hintParchment": "Ctrl + Enter sella la respuesta · Escape vuelve",
     "sealBlank": "Escribí algo antes de sellar",
-    "sealed": "Respuesta sellada"
+    "sealed": "Respuesta sellada",
+    "back": "Volver",
+    "yourAnswer": "Tu respuesta",
+    "saved": "Respuesta guardada: {{ text }}"
   },
   "rubricAuthoring": {
     "notApplicable": "Este lenguaje no evalúa esta dimensión. No aporta peso a la nota.",
@@ -22954,7 +22957,8 @@
       "retry": "Reintentar",
       "emptyTitle": "¡Estás al día!",
       "emptyDescription": "No tienes encuestas pendientes de completar en este momento.",
-      "startSurvey": "Completar evaluación"
+      "startSurvey": "Completar evaluación",
+      "loadError": "No se pudieron cargar las encuestas pendientes."
     },
     "respond": {
       "sectionLabel": "Sección {{ n }}",
@@ -22976,7 +22980,9 @@
       "successToastTitle": "¡Encuesta enviada con éxito!",
       "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
       "errorToastTitle": "No pudimos enviar tu evaluación",
-      "errorToastBody": "Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar."
+      "errorToastBody": "Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar.",
+      "noCohort": "Identificador de cohorte no especificado.",
+      "successAllToastBody": "Muchas gracias por tu evaluación. Has completado todas las encuestas obligatorias."
     },
     "matrix": {
       "label": "Matriz de evaluación",
@@ -23679,5 +23685,10 @@
       "sourcePlaceholder": "Descripción (opcional). Escribí o pegá HTML: <p>, <ul>, <strong>, estilos en línea…"
     },
     "title": "Importar o exportar"
+  },
+  "monaco": {
+    "unavailableTitle": "No se pudo cargar el editor",
+    "unavailableBody": "Refrescá la página y volvé a intentar. La resolución se habilita únicamente en el IDE embebido.",
+    "diffUnavailable": "No se pudo cargar el comparador de cambios."
   }
 }
