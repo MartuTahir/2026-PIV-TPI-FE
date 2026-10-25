@@ -104,6 +104,10 @@ const SCOPE_VALUES = ['active', 'all'] as const;
                 : 'marketplace.misc.list.viewCourses'
               ) | t
             "
+            [cardsLabel]="'marketplace.catalog.store.viewCards' | t"
+            [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
+            [listLabel]="'marketplace.catalog.store.viewList' | t"
+            [listTitle]="'marketplace.catalog.store.viewListTitle' | t"
             [(mode)]="view"
           />
         </div>
@@ -221,6 +225,9 @@ const SCOPE_VALUES = ['active', 'all'] as const;
                 [previousLabel]="'marketplace.misc.list.previousAria' | t"
                 [nextLabel]="'marketplace.misc.list.nextAria' | t"
                 (pageChange)="page.set($event)"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
               />
             }
           }

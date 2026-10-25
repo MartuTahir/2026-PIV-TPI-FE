@@ -45,6 +45,7 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { ChallengeDescriptionComponent } from '../../ui/challenge-description/challenge-description.component';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
@@ -57,6 +58,7 @@ export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
 @Component({
   selector: 'app-challenge-library-page',
   imports: [
+    ChallengeDescriptionComponent,
     AnnouncePaginationDirective,
     OverlayFocusDirective,
     TPipe,

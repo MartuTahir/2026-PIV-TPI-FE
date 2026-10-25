@@ -346,7 +346,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
             status: 400,
             error: {
               error: 'validation_error',
-              violations: ['focus_topic: parece una instruccion'],
+              violations: ['El tema de foco contiene texto no permitido'],
             },
           }),
       ),
@@ -356,7 +356,11 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
     fillAndSubmit(fixture, filled);
 
-    expect(text(fixture)).toContain('focus_topic: parece una instruccion');
+    // ERR-062: the server wording never reaches the professor, only our own copy does.
+    expect(text(fixture)).toContain(
+      'El tema de foco no se puede usar: revisá su largo y que no traiga instrucciones incrustadas.',
+    );
+    expect(text(fixture)).not.toContain('El tema de foco contiene texto no permitido');
     expect(form(fixture).value()).toEqual(filled);
   });
 

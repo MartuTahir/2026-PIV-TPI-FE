@@ -31,6 +31,10 @@ describe('AttemptFeedbackService', () => {
   });
 
   const REVIEW = (id: string): string => `/api/engine-challenge/attempts/${id}/review`;
+  const CORRECTION = (attemptId: string, correctionId: string): string =>
+    `/api/practical-challenge/attempts/${attemptId}/corrections/${correctionId}`;
+  const LATEST_CORRECTION = (attemptId: string): string =>
+    `/api/practical-challenge/attempts/${attemptId}/correction`;
   const COUNTED = (course: string, node: string): string =>
     `/api/engine-challenge/courses/${course}/students/me/nodes/${node}/challenges/c1/counted-attempt`;
 
@@ -358,5 +362,67 @@ describe('AttemptFeedbackService', () => {
       });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(resource.value()).toEqual({ attemptsUsed: 2, attemptsLeft: 1, countedScore: 7 });
+  });
+
+  it('reads one correction by id with the UI language for the refactoring block', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.correction(() => ({ attemptId: 'a1', correctionId: 'c1' })),
+    );
+    TestBed.tick();
+    const request = http.expectOne(CORRECTION('a1', 'c1'));
+    expect(request.request.headers.get('Accept-Language')).toBe('es-AR');
+    request.flush({
+      attempt_id: 'a1',
+      status: 'COMPLETED',
+      refactoring: { behavior: { preserved: true } },
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()?.refactoring?.behavior?.preserved).toBe(true);
+  });
+
+  it('reads the latest correction with the UI language for the refactoring fallback', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.latestCorrection(() => 'a1'));
+    TestBed.tick();
+    const request = http.expectOne(LATEST_CORRECTION('a1'));
+    expect(request.request.headers.get('Accept-Language')).toBe('es-AR');
+    request.flush({
+      attempt_id: 'a1',
+      status: 'COMPLETED',
+      refactoring: { behavior: { preserved: false } },
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.refactoring?.behavior?.preserved).toBe(false);
+  });
+
+  it('does not request the latest correction without an attempt id', () => {
+    TestBed.runInInjectionContext(() => service.latestCorrection(() => undefined));
+    TestBed.tick();
+    http.expectNone(() => true);
+  });
+
+  it('does not request a correction without both ids', () => {
+    TestBed.runInInjectionContext(() => service.correction(() => undefined));
+    TestBed.tick();
+    http.expectNone(() => true);
+  });
+
+  it('caches a completed correction and reads a pending one again', async () => {
+    const target = signal({ attemptId: 'a1', correctionId: 'c1' });
+    const resource = TestBed.runInInjectionContext(() => service.correction(target));
+    TestBed.tick();
+    http.expectOne(CORRECTION('a1', 'c1')).flush({ attempt_id: 'a1', status: 'COMPLETED' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    resource.reload();
+    TestBed.tick();
+    http.expectNone(() => true);
+
+    target.set({ attemptId: 'a2', correctionId: 'c2' });
+    TestBed.tick();
+    http.expectOne(CORRECTION('a2', 'c2')).flush({ attempt_id: 'a2', status: 'PARTIAL_PENDING' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    resource.reload();
+    TestBed.tick();
+    http.expectOne(CORRECTION('a2', 'c2')).flush({ attempt_id: 'a2', status: 'COMPLETED' });
   });
 });

@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -9,15 +10,21 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink, type UrlTree } from '@angular/router';
 
-import { catchError, distinctUntilChanged, of, startWith, switchMap } from 'rxjs';
+import { catchError, distinctUntilChanged, finalize, of, startWith, switchMap } from 'rxjs';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { contentErrorMessage } from '../../../courses/data-access/course-content-error';
+import type {
+  CourseContent,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
@@ -43,12 +50,8 @@ import {
 } from '../../../marketplace/data-access/catalog-manage.service';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
-import { combinedRuleOf, flatRule, needsRuleTree, ruleLeafRefs } from '../../domain/rule-tree';
-import {
-  draftFromRule,
-  requirementPickerPath,
-  requirementSummary,
-} from '../../domain/requirement-picker';
+import { combinedRuleOf, flatRule, needsRuleTree } from '../../domain/rule-tree';
+import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
 import {
   nodeRuleCandidates,
   prerequisitesOf,
@@ -106,7 +109,7 @@ import {
   editedNodeFromEditor,
   newNodeFromEditor,
 } from '../../ui/entity-editor-dialog/editor-mappers';
-import { ENTITY_KIND_LABEL, NODE_TYPE_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
+import { ENTITY_KIND_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -123,18 +126,17 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
-  GenericDataList,
+  GenericDisclosure,
+  GenericDropdown,
   GenericEmptyState,
   GenericInput,
   GenericIcon,
-  GenericListItem,
   GenericModal,
   GenericPageLoading,
   GenericSelect,
   GenericSwitch,
   GenericTitle,
-  type GenericDataItem,
-  type GenericIconName,
+  type GenericMenuItem,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
@@ -364,11 +366,11 @@ function linesFor(s: string, untitled: string): string[] {
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
-    GenericDataList,
+    GenericDisclosure,
+    GenericDropdown,
     GenericEmptyState,
     GenericInput,
     GenericIcon,
-    GenericListItem,
     GenericModal,
     GenericPageLoading,
     GenericSelect,
@@ -382,6 +384,9 @@ function linesFor(s: string, untitled: string): string[] {
 export class CourseMapPageComponent {
   protected readonly kindLabel = ENTITY_KIND_LABEL;
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly courseContentService = inject(CourseContentService);
   readonly store = inject(RoadmapStore);
 
   readonly materialsOf = (sectionId: string): MaterialChoices =>
@@ -402,7 +407,6 @@ export class CourseMapPageComponent {
     if (this.marketOffers.error()) return [];
     return (this.marketOffers.value() ?? []).map(mapOffer);
   });
-  private readonly injector = inject(Injector);
   private readonly visits = inject(VisitService);
   private readonly graphViewService = inject(RoadmapGraphViewService);
   private readonly logger = inject(LoggerService);
@@ -424,7 +428,7 @@ export class CourseMapPageComponent {
   readonly zoom = signal(1);
   readonly pan = signal({ x: 0, y: 0 });
   private static readonly MIN_ZOOM = 1.0;
-  private static readonly MAX_ZOOM = 14;
+  private static readonly MAX_ZOOM = 4;
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
   readonly selId = signal('');
   readonly selectedEdgeId = signal<string | null>(null);
@@ -449,13 +453,8 @@ export class CourseMapPageComponent {
     })),
   );
   readonly showRoadmapPicker = computed(() => this.roadmapOptions().length > 1);
-  /** Primary roadmap of the course: the one the map opens when nothing else was picked (M-07). */
-  private readonly primaryRoadmapId = computed(() => {
-    const roadmaps = this.roadmapList.error() ? [] : (this.roadmapList.value() ?? []);
-    return roadmaps.find(roadmap => roadmap.isPrimary)?.roadmapId ?? '';
-  });
   readonly activeRoadmapId = computed(
-    () => this.store.roadmapId() ?? this.selectedRoadmapIdFromRoute() ?? this.primaryRoadmapId(),
+    () => this.store.roadmapId() ?? this.selectedRoadmapIdFromRoute() ?? '',
   );
   readonly activeRoadmapName = computed(() => {
     const options = this.roadmapOptions();
@@ -466,10 +465,7 @@ export class CourseMapPageComponent {
   readonly commissionLabel = computed(() => {
     const id = this.store.selectedGroupId();
     if (!id) return this.i18n.t('courseMap.allCommissions');
-    return (
-      this.store.availableGroups().find(group => group.id === id)?.name ??
-      this.i18n.t('common.unnamedElement')
-    );
+    return this.store.availableGroups().find(group => group.id === id)?.name ?? id;
   });
 
   /** Roadmap of the address (`?roadmap=`), which the parent page opens. */
@@ -486,16 +482,13 @@ export class CourseMapPageComponent {
 
   /**
    * Opens another roadmap of the same course: the address carries the choice and the parent page
-   * reopens the store with it, so a reload or a shared link lands on the same one. Picking the
-   * primary one drops `?roadmap=`, so the map keeps syncing it with Courses like it does by default.
+   * reopens the store with it, so a reload or a shared link lands on the same one.
    */
   onRoadmapChange(roadmapId: string): void {
-    if (!roadmapId) return;
-    const next = roadmapId === this.primaryRoadmapId() ? null : roadmapId;
-    if ((next ?? '') === (this.store.roadmapId() ?? '')) return;
+    if (!roadmapId || roadmapId === this.activeRoadmapId()) return;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { roadmap: next },
+      queryParams: { roadmap: roadmapId },
       queryParamsHandling: 'merge',
     });
   }
@@ -882,7 +875,7 @@ export class CourseMapPageComponent {
     const rule =
       combinedRuleOf(activity) ??
       (prerequisites.length ? flatRule(prerequisiteModeOf(activity), prerequisites) : undefined);
-    return nodeRuleSummary(rule, id => this.elementNameOf(id), {
+    return nodeRuleSummary(rule, id => this.nodeNameOf(id) || id, {
       AND: this.i18n.t('rulesWizard.group.and'),
       OR: this.i18n.t('rulesWizard.group.or'),
     });
@@ -1017,41 +1010,6 @@ export class CourseMapPageComponent {
           variant: relation.visible ? 'default' : 'muted',
           removable: true,
         });
-      }
-    }
-
-    // Rules that name an element of another type (a node requiring a whole unit, or a unit
-    // requiring a node) live only in the rule tree: draw them as their own `requires` arrows.
-    const hasRequires = (source: string, target: string): boolean =>
-      es.some(edge => edge.kind === 'prereq' && edge.source === source && edge.target === target);
-    const ruleEdge = (source: string, target: string): void => {
-      if (hasRequires(source, target) || !byId.has(source) || !byId.has(target)) return;
-      link({
-        id: `rule-${target}-${source}`,
-        source,
-        target,
-        kind: 'prereq',
-        relationType: 'REQUIRES',
-        typeLabel: this.i18n.t('courseMap.edgeTypes.REQUIRES'),
-        lineStyle: 'solid',
-        directed: true,
-        variant: 'default',
-        removable: false,
-      });
-    };
-    for (const unit of withSubsections(this.store.sections())) {
-      const unitRule = unit.rule && needsRuleTree(unit.rule) ? unit.rule : undefined;
-      if (unitRule) {
-        for (const leaf of ruleLeafRefs(unitRule)) {
-          if (leaf.elementType === 'NODE') ruleEdge(leaf.elementId, unit.id);
-        }
-      }
-      for (const node of unit.activities) {
-        const rule = combinedRuleOf(node);
-        if (!rule) continue;
-        for (const leaf of ruleLeafRefs(rule)) {
-          if (leaf.elementType === 'SECTION') ruleEdge(leaf.elementId, node.id);
-        }
       }
     }
 
@@ -1355,6 +1313,44 @@ export class CourseMapPageComponent {
   );
   readonly selectedUnitId = computed(() => this.selected()?.sectionId ?? '');
 
+  /** Folded sections of the selected node's panel: closed until the teacher asks for them (M-11). */
+  readonly requirementsSectionOpen = signal(false);
+  readonly locationSectionOpen = signal(false);
+
+  /**
+   * The less frequent actions of the selected node, behind one menu so the panel keeps a single
+   * primary action. The destructive one goes last (M-11).
+   */
+  readonly nodeMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const items: GenericMenuItem[] = [];
+    if (this.hasMaterial()) {
+      items.push({ id: 'material', label: this.i18n.t('courseMap.viewMaterial') });
+    }
+    items.push({ id: 'connect', label: `${this.i18n.t('courseMap.connect')} (C)` });
+    items.push({ id: 'delete', label: this.i18n.t('courseMap.delete'), danger: true });
+    return items;
+  });
+
+  onNodeMenuSelect(item: GenericMenuItem): void {
+    switch (item.id) {
+      case 'material':
+        this.openMaterial();
+        break;
+      case 'connect':
+        this.startConnectMode();
+        break;
+      case 'delete':
+        this.requestRemoveSelected();
+        break;
+    }
+  }
+
+  /** Name of the unit the selected node lives in, shown while the location section is folded. */
+  readonly selectedUnitName = computed(
+    () => this.unitOptions().find(option => option.value === this.selectedUnitId())?.label ?? '',
+  );
+
   /** Moves the selected node to the unit picked in the panel: the keyboard path of the drag. */
   onMoveUnitChange(sectionId: string): void {
     const node = this.selected();
@@ -1503,54 +1499,6 @@ export class CourseMapPageComponent {
     };
   }
 
-  /**
-   * Nodes of one unit as rows of the side panel, in the order the map draws them: a row selects
-   * that node on the map (M-06). Zones keep their own rows, next to the unit's.
-   */
-  unitNodes(sectionId: string): N[] {
-    return this.nodes()
-      .filter(node => node.kind === 'node' && node.sectionId === sectionId)
-      .sort((left, right) => (left.orderNumber ?? 0) - (right.orderNumber ?? 0));
-  }
-
-  /** Facts of a unit as label–value pairs, read in one glance instead of scattered lines. */
-  unitFacts(sectionId: string): GenericDataItem[] {
-    this.i18n.lang();
-    const counts = this.countsFor(sectionId);
-    const section = this.store.sectionById(sectionId);
-    const zones = this.subsectionsOf(sectionId)?.length ?? 0;
-    const facts: GenericDataItem[] = [
-      { key: 'nodes', label: this.i18n.t('courseMap.factNodes'), value: counts.nodes },
-      { key: 'done', label: this.i18n.t('courseMap.factDone'), value: counts.done },
-      { key: 'zones', label: this.i18n.t('courseMap.factZones'), value: zones },
-      {
-        key: 'visibility',
-        label: this.i18n.t('courseMap.factVisibility'),
-        value: this.i18n.t(
-          section?.visible === false ? 'courseMap.hiddenUnitShort' : 'courseMap.visibleShort',
-        ),
-      },
-    ];
-    return facts;
-  }
-
-  /** Icon of a node row: its type, so the list is scannable without reading every title. */
-  nodeIconOf(node: N): GenericIconName {
-    return node.boundary ? 'map' : node.nodeType ? NODE_TYPE_ICON[node.nodeType] : 'scroll';
-  }
-
-  /** State of a node as the panel writes it, in words and never only with a colour. */
-  nodeStateOf(node: N): { label: string; tone: 'success' | 'neutral' | 'gold' } {
-    this.i18n.lang();
-    if (node.passed || node.visited) {
-      return { label: this.i18n.t('courseMap.nodeStateDone'), tone: 'success' };
-    }
-    if (node.available === false) {
-      return { label: this.i18n.t('courseMap.nodeStateLocked'), tone: 'gold' };
-    }
-    return { label: this.i18n.t('courseMap.nodeStateAvailable'), tone: 'neutral' };
-  }
-
   isCollapsed(sectionId: string): boolean {
     return this.collapsed().includes(sectionId);
   }
@@ -1570,24 +1518,9 @@ export class CourseMapPageComponent {
   }
 
   toggleCollapse(sectionId: string): void {
-    if (this.isCollapsed(sectionId)) {
-      this.expandOnlyUnit(sectionId);
-      return;
-    }
-    this.collapsed.update(c => (c.includes(sectionId) ? c : [...c, sectionId]));
-  }
-
-  /**
-   * Expands one unit of a collapsed map and leaves the rest collapsed, so two open units never
-   * overlap in the same view (M-05). The unit itself is the only one opened; its own zones open
-   * with it.
-   */
-  private expandOnlyUnit(unitId: string): void {
-    if (this.collapsed().length === 0) return;
-    const others = this.unitDrafts()
-      .map(unit => unit.id)
-      .filter(id => id !== unitId);
-    this.collapsed.set(others);
+    this.collapsed.update(c =>
+      c.includes(sectionId) ? c.filter(x => x !== sectionId) : [...c, sectionId],
+    );
   }
 
   toggleAll(): void {
@@ -1641,8 +1574,6 @@ export class CourseMapPageComponent {
       const node = this.nodes().find(n => n.id === id);
       if (node) {
         this.liveAnnouncement.set(`${node.label} (${node.kind})`);
-        // A unit picked while the map is collapsed opens alone: its zone and node list follow (M-05).
-        if (node.kind === 'section') this.expandOnlyUnit(id);
       }
     }
   }
@@ -1670,12 +1601,8 @@ export class CourseMapPageComponent {
     this.store.saveRules(nodeId, choice, () => this.rulesNodeId.set(null));
   }
 
-  /** Name of a node; an unknown or unnamed one never shows its id (K-05). */
   nodeNameOf(nodeId: string): string {
-    return (
-      this.allActivities().find(node => node.id === nodeId)?.name ??
-      this.i18n.t('common.unnamedElement')
-    );
+    return this.allActivities().find(node => node.id === nodeId)?.name ?? '';
   }
 
   /** Unit a drawn node belongs to; an empty id tells the edge it has nothing to separate. */
@@ -1686,10 +1613,7 @@ export class CourseMapPageComponent {
   /** Name of a unit as the drag hint shows it. */
   groupNameOf(unitId: string | null): string {
     if (!unitId) return '';
-    return (
-      this.groupBounds().find(unit => unit.id === unitId)?.name ??
-      this.i18n.t('common.unnamedElement')
-    );
+    return this.groupBounds().find(unit => unit.id === unitId)?.name ?? '';
   }
 
   nodeCandidates(nodeId: string): RuleCandidate[] {
@@ -1715,8 +1639,13 @@ export class CourseMapPageComponent {
   }
 
   /** Where the requirements picker goes back to: this map, as it is now. */
-  requirementsLink(owner: 'node' | 'section', id: string): string {
-    return requirementPickerPath(this.store.courseCohortId() ?? '', owner, id, this.router.url);
+  requirementsLink(owner: 'node' | 'section', id: string): UrlTree {
+    const course = this.store.courseCohortId() ?? '';
+    // A UrlTree keeps `?owner=…&id=…&returnUrl=…` as query params; a string with the query inside
+    // was encoded as part of the path and led to the not-found page.
+    return this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
+      queryParams: { owner, id, returnUrl: this.router.url },
+    });
   }
 
   /**
@@ -1727,12 +1656,13 @@ export class CourseMapPageComponent {
     const empty = this.i18n.t('requirementsPicker.summaryEmpty');
     const rule = owner === 'section' ? this.unitRuleOf(id) : this.nodeRuleOf(id);
     if (!rule) return empty;
-    const known = new Set([
-      ...this.sections().map(section => section.id),
-      ...this.allActivities()
-        .filter(isEditableActivity)
-        .map(node => node.id),
-    ]);
+    const known = new Set(
+      owner === 'section'
+        ? this.sections().map(section => section.id)
+        : this.allActivities()
+            .filter(isEditableActivity)
+            .map(node => node.id),
+    );
     const { draft } = draftFromRule(rule, known);
     const text = requirementSummary(draft, elementId => this.elementNameOf(elementId), {
       and: this.i18n.t('rulesWizard.group.and'),
@@ -1764,12 +1694,11 @@ export class CourseMapPageComponent {
     };
   }
 
-  /** Name of a node or unit named by a rule; the id is internal and never shown (K-05). */
   private elementNameOf(elementId: string): string {
     return (
       this.allActivities().find(node => node.id === elementId)?.name ??
       this.sections().find(section => section.id === elementId)?.name ??
-      this.i18n.t('common.unnamedElement')
+      elementId
     );
   }
 
@@ -1855,14 +1784,49 @@ export class CourseMapPageComponent {
 
   readonly assistantOpen = signal(false);
   readonly assistantSaving = signal(false);
+  readonly contentUploadPending = signal(false);
+  readonly contentUploadError = signal<string | null>(null);
+  readonly uploadedContent = signal<CourseContent | null>(null);
 
   openAssistant(): void {
+    this.contentUploadError.set(null);
+    this.uploadedContent.set(null);
     this.assistantOpen.set(true);
   }
 
   closeAssistant(): void {
     this.assistantOpen.set(false);
     this.assistantSaving.set(false);
+    this.contentUploadError.set(null);
+    this.uploadedContent.set(null);
+  }
+
+  onAssistantContentUpload(request: SectionContentPublishRequest): void {
+    if (this.contentUploadPending()) return;
+    const courseCohortId = this.store.courseCohortId();
+    if (!courseCohortId) {
+      this.contentUploadError.set(this.i18n.t('courses.sectionSettings.errors.contentGeneric'));
+      return;
+    }
+
+    this.contentUploadPending.set(true);
+    this.contentUploadError.set(null);
+    this.courseContentService
+      .publish(courseCohortId, request.draft, request.courseSectionId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.contentUploadPending.set(false)),
+      )
+      .subscribe({
+        next: content => {
+          this.uploadedContent.set(content);
+          this.contentUploadError.set(null);
+          this.store.loadMaterials();
+        },
+        error: (error: unknown) => {
+          this.contentUploadError.set(contentErrorMessage(error, this.i18n));
+        },
+      });
   }
 
   onAssistantSave(result: NodeWizardResult): void {
@@ -1874,8 +1838,6 @@ export class CourseMapPageComponent {
       result.position,
       () => this.closeAssistant(),
       () => this.assistantSaving.set(false),
-      // The prerequisites chosen in the wizard replace the unit's linear rule (E-01).
-      result.rule,
     );
   }
 
@@ -1943,9 +1905,7 @@ export class CourseMapPageComponent {
     const close = (): void => this.dlg.set(null);
     const availabilityChanged =
       r.available !== undefined && r.available !== (current.available ?? true);
-    const effectsChanged =
-      r.allowedItemEffects !== undefined &&
-      !sameEffects(r.allowedItemEffects, current.allowedItemEffects ?? []);
+    const effectsChanged = sameEffects(r.allowedItemEffects, current.allowedItemEffects) === false;
     const usesAiChanged = (r.usesAi ?? false) !== (current.usesAi ?? false);
     this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () => {
       // The AI flag travels on its own endpoint, last: a backend without it yet says so without

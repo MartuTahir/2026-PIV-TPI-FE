@@ -9,10 +9,9 @@
   <!-- Whoever edits the course sees the resources as the reading nodes of the roadmap. -->
   <app-roadmap-section-nodes
     [sectionTitle]="sectionTitle()"
-    [courseSectionId]="courseSectionId()"
-    [ancestors]="ancestors()"
     [resources]="resources()"
     [canLeaveToCreate]="true"
+    [courseSectionId]="courseSectionId()"
     [aiEnabled]="aiEnabled()"
     (addResource)="openSectionResources($event)"
     (openResource)="openFileById($event)"
@@ -22,15 +21,34 @@
   />
 } @else {
   @if (challengeNodes().length) {
-    <ul class="challenge-list" [attr.aria-busy]="opening()">
+    <ul class="challenge-list" [attr.aria-busy]="opening()" (mouseleave)="clearFocus()">
       @for (node of challengeNodes(); track node.id) {
-        <li>
+        @let role = dependencyRoleOf(node.id);
+        <li
+          [id]="'student-roadmap-node-' + node.id"
+          tabindex="-1"
+          [class.dep-focus]="role === 'focus'"
+          [class.dep-prerequisite]="role === 'prerequisite'"
+          [class.dep-dimmed]="role === 'dimmed'"
+          (mouseenter)="focusNode(node.id)"
+          (focusin)="focusNode(node.id)"
+          (focusout)="onRowFocusOut($event)"
+          [class.node-resolved]="studentNodeState(node) === 'resolved'"
+          [class.node-available]="studentNodeState(node) === 'available'"
+          [class.node-blocked]="studentNodeState(node) === 'blocked'"
+        >
           <span class="node-icon" aria-hidden="true">
             <generic-icon [name]="challengeIconName(node)" [size]="20" />
           </span>
           <span class="node-copy">
-            @if (isCompleted(node)) {
-              <span class="node-title">{{ node.name }}</span>
+            @if (studentNodeState(node) === 'resolved') {
+              <span class="node-state-heading">
+                <generic-icon class="node-state-icon" name="check" [size]="16" aria-hidden="true" />
+                <span class="node-title">{{ node.name }}</span>
+                <span class="node-state-label">
+                  {{ 'roadmapNodes.studentStatus.resolved' | t }}
+                </span>
+              </span>
               <span class="node-passed">{{ 'hexWorld.towerPassed' | t }}</span>
               <span class="node-actions">
                 <generic-button variant="link" size="sm" (click)="viewAttempts()">
@@ -45,7 +63,7 @@
                   {{ 'hexWorld.repeat' | t }}
                 </generic-button>
               </span>
-            } @else {
+            } @else if (studentNodeState(node) === 'available') {
               <generic-button
                 class="node-title-link"
                 variant="link"
@@ -53,11 +71,24 @@
                 [disabled]="isChallengeLocked(node.id)"
                 (click)="openChallenge(node)"
               >
-                {{ node.name }}
+                <span class="node-name">{{ node.name }}</span>
               </generic-button>
+            } @else {
+              <span class="node-state-heading node-state-heading-blocked">
+                <generic-icon class="node-state-icon" name="lock" [size]="16" aria-hidden="true" />
+                <span class="node-name">{{ node.name }}</span>
+                <span class="node-state-label">{{ 'roadmapNodes.studentStatus.blocked' | t }}</span>
+              </span>
             }
             @if (challengeDetails(node); as details) {
               <span class="node-details">{{ details }}</span>
+            }
+            @if (prerequisiteChips().get(node.id); as dependencies) {
+              <app-prerequisite-chips
+                [prerequisites]="dependencies.chips"
+                [modeKey]="dependencies.modeKey"
+                (chosen)="goToPrerequisite($event)"
+              />
             }
           </span>
         </li>
@@ -73,12 +104,17 @@
   <app-section-resource-list
     [contents]="contents()"
     [isLoading]="contentsResource.isLoading()"
+    [entries]="resourceEntries()"
+    [resourceRoles]="resourceRoles()"
+    (rowFocused)="onResourceFocus($event)"
     [showCompletion]="showCompletion()"
     [completionLabel]="completionLabel()"
     [completionDescription]="completionDescription()"
     [completionChecked]="completionChecked()"
     [completionDisabled]="completionDisabled()"
+    [extraDetails]="resourceRequirements()"
     (openFileRequested)="openFile($event)"
+    (prerequisiteChosen)="goToPrerequisite($event)"
     (completionRequested)="completionRequested.emit()"
   />
 }

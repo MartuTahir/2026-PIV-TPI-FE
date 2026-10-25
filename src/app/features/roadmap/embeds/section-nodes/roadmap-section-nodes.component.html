@@ -14,9 +14,7 @@
     <p class="nodes-hint">{{ 'roadmapNodes.notInRoadmap' | t }}</p>
   }
 
-  @let focus = dependencyFocus();
-  <!-- Positioning box of the dependency links drawn while a node is hovered or focused. -->
-  <div class="node-list" #nodeList>
+  <div class="node-list">
     <ul>
       @for (row of rows(); track rowKey(row)) {
         @let node = row.kind === 'node' ? row.node : null;
@@ -31,13 +29,17 @@
           [class.dragging]="canWrite() && !!dragRow() && rowKey(dragRow()!) === rowKey(row)"
           [class.drop-before]="canWrite() && dropKey() === rowKey(row) && dropBefore()"
           [class.drop-after]="canWrite() && dropKey() === rowKey(row) && !dropBefore()"
-          [draggable]="canWrite() && !isDropping()"
+          [draggable]="canWrite() && !isCreatingNode()"
+          [attr.tabindex]="canWrite() && node ? 0 : null"
+          [attr.aria-keyshortcuts]="canWrite() && node ? 'Alt+ArrowUp Alt+ArrowDown' : null"
           (mousedown)="canWrite() && onRowMouseDown($event)"
           (dragstart)="canWrite() && onRowDragStart($event, row)"
           (dragover)="canWrite() && onRowDragOver($event, row)"
-          (drop)="canWrite() && un && onRowDrop(un.id, row)"
+          (drop)="canWrite() && un && onRowDrop(un.id, row, $event)"
           (dragend)="canWrite() && onRowDragEnd()"
           [attr.data-row-key]="rowKey(row)"
+          [attr.id]="node ? 'roadmap-node-' + node.id : null"
+          tabindex="-1"
         >
           <span class="node-icon" aria-hidden="true">
             <generic-icon [name]="iconOf(row)" [size]="20" />
@@ -77,10 +79,12 @@
             @if (node) {
               <span class="node-type">{{ nodeTypeLabel[node.type] | t }}</span>
             }
-            @if (role === 'focus' && focus && focus.prerequisites.length > 0) {
-              <span class="dependency-summary" aria-hidden="true">
-                {{ dependencySummary() }}
-              </span>
+            @if (node && prerequisiteChips().get(node.id); as dependencies) {
+              <app-prerequisite-chips
+                [prerequisites]="dependencies.chips"
+                [modeKey]="dependencies.modeKey"
+                (chosen)="goToPrerequisite($event)"
+              />
             }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
@@ -143,9 +147,6 @@
         <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
       }
     </ul>
-    @if (focus) {
-      <app-node-dependency-links [layout]="dependencyLayout()" />
-    }
   </div>
 </section>
 
@@ -184,7 +185,6 @@
       [courseCohortId]="store.courseCohortId()"
       [courseSectionId]="courseSectionId()"
       [challengePool]="challengePoolStore.catalog()"
-      [challengeDefaults]="challengeDefaults()"
       [isNew]="e.isNew"
       [canCreateChallenge]="canAuthorChallenges()"
       [hideNodeType]="
@@ -194,8 +194,7 @@
       [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
       [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
-      [ruleLink]="e.nodeId ? requirementLink(e.nodeId) : undefined"
-      [challengeDefaults]="challengeDefaults()"
+      [retriesFromMotor]="retriesFromMotor()"
       [canAddResource]="canLeaveToCreate()"
       [pendingLink]="e.pendingLink ?? null"
       (cancelled)="cancelEditing()"
@@ -214,11 +213,12 @@
   @if (wizardSectionId(); as sectionId) {
     <app-node-creation-wizard
       [sections]="store.sections()"
-      [connections]="store.connections()"
       [initialSectionId]="sectionId"
       [challengePool]="challengePoolStore.catalog()"
       [materialsOf]="materialsOf"
       [aiEnabled]="aiEnabled()"
+      [courseCohortId]="store.courseCohortId() ?? ''"
+      [courseSectionId]="courseSectionId()"
       [saving]="wizardSaving()"
       (cancelled)="closeWizard()"
       (retryChallengePool)="challengePoolStore.reload()"

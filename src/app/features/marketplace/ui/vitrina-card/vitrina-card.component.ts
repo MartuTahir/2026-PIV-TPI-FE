@@ -16,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import { GenericBadge, GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   cohortDisplayName,
@@ -297,7 +298,10 @@ export class VitrinaCardComponent {
     return this.i18n.has(key) ? this.i18n.t(key) : '';
   });
   readonly period = computed(() =>
-    formatCohortPeriod(this.cohort().startDate, this.cohort().endDate).replace(' — ', ' – '),
+    formatCohortPeriod(this.cohort().startDate, this.cohort().endDate, this.i18n.locale()).replace(
+      ' — ',
+      ' – ',
+    ),
   );
 
   readonly hasOffers = computed(() => {
@@ -340,8 +344,9 @@ export class VitrinaCardComponent {
     }
     if (status === 'DRAFT' || timeline.phase === 'upcoming') {
       // cohortTimeline already validated the yyyy-mm-dd prefix; a datetime may follow it.
-      const [year, month, day] = startDate.slice(0, 10).split('-');
-      return this.i18n.t('marketplace.misc.vitrina.startsOn', { date: `${day}/${month}/${year}` });
+      return this.i18n.t('marketplace.misc.vitrina.startsOn', {
+        date: formatIsoDay(startDate, this.i18n.locale()) ?? '',
+      });
     }
     return timeline.phase === 'finished' ? finished : timeline.label;
   });

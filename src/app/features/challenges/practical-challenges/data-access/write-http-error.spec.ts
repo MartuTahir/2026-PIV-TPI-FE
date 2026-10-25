@@ -181,6 +181,42 @@ describe('toWriteHttpError', () => {
 describe('describeWriteHttpError', () => {
   const i18n = spanishI18n();
 
+  it.each([
+    [
+      'FRONTEND_KIND_UNKNOWN',
+      'El frontend elegido no está disponible. Recargá la página y elegí una opción del listado.',
+    ],
+    [
+      'FRONTEND_KIND_REQUIRES_JAVA',
+      'El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».',
+    ],
+  ])('uses the central dictionary for %s without exposing backend text', (code, expected) => {
+    const error = new WriteHttpError(
+      400,
+      'raw frontend message',
+      details({
+        code,
+        title: 'raw title',
+        detail: 'private backend details',
+      }),
+    );
+    expect(describeWriteHttpError(i18n, error, 'Crear')).toBe(expected);
+  });
+
+  it('does not infer a frontend rejection from raw backend text', () => {
+    const error = new WriteHttpError(
+      400,
+      'frontend failure',
+      details({
+        code: 'UNRECOGNIZED_CODE',
+        detail: 'frontend configuration failed',
+      }),
+    );
+    const message = describeWriteHttpError(i18n, error, 'Crear');
+    expect(message).not.toContain('solo se puede usar');
+    expect(message).not.toContain('frontend configuration failed');
+  });
+
   it('returns undefined for a non WriteHttpError', () => {
     expect(describeWriteHttpError(i18n, new Error('boom'), 'Guardar')).toBeUndefined();
   });

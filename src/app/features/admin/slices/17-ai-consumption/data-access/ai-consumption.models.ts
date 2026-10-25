@@ -383,3 +383,18 @@ export interface CourseBudget {
   consumedUsd: DecimalUsd;
   version: number;
 }
+
+/**
+ * Body of `PUT /api/llm/admin/consumption/ceiling`: the monthly ceiling, in force from the current
+ * month. Not in the llm-service contract yet: the screen runs against the mock until it is.
+ */
+export interface CeilingRequest {
+  ceilingUsd: DecimalUsd;
+  /** Mandatory. */
+  reason: string;
+}
+
+/** The ceiling in force after the admin sets it. */
+export interface CeilingResponse {
+  ceilingUsd: DecimalUsd;
+}

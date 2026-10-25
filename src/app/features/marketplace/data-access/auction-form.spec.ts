@@ -9,6 +9,7 @@ import {
   toAuctionPatch,
   toLaunchRequest,
 } from './auction-form';
+import { toLocalDateTimeInput, toMarketDateTime } from './goal-closes-at';
 
 const shield: AuctionFormValue = {
   ...emptyAuctionForm(),
@@ -135,9 +136,11 @@ describe('auction-form', () => {
         base: '',
         finalPhase: '30',
         launch: 'SCHEDULED',
-        start: '2026-10-28T09:00',
+        // tpi-market sends UTC: the form shows that instant in the browser's local time.
+        start: toLocalDateTimeInput('2026-10-28T09:00:00'),
       }),
     );
+    expect(toMarketDateTime(form.start)).toBe('2026-10-28T09:00:00');
   });
 
   it('patches a draft with the version and clears the emptied optional fields', () => {
@@ -158,7 +161,7 @@ describe('auction-form', () => {
     expect(
       toAuctionPatch({ ...shield, launch: 'SCHEDULED', start: '2026-10-28T09:00' }, 7, true)
         .scheduledStartAt,
-    ).toBe('2026-10-28T09:00:00');
+    ).toBe(toMarketDateTime('2026-10-28T09:00'));
   });
 
   it('sends null for a cleared lot name and description, and keeps the typed ones', () => {

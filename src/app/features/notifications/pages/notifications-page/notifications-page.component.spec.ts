@@ -128,7 +128,7 @@ describe('NotificationsPageComponent', () => {
             snapshot: { queryParamMap: queryParams.value },
           },
         },
-        { provide: ToastService, useValue: { info: (): string => '' } },
+        { provide: ToastService, useValue: { info: (): string => '', warning: (): string => '' } },
         {
           provide: PersonalPreferencesService,
           useValue: {

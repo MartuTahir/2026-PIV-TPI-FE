@@ -15,7 +15,6 @@ import {
   type ModeratorRow,
 } from '../../data-access/cohort-moderators.store';
 import type { CohortMe, CohortPermissions } from '../../data-access/community.models';
-import { CommunityContextLoader } from '../../data-access/community-context.loader';
 import { CommunityStore } from '../../data-access/community.store';
 import { ModeratorAssignDrawerComponent } from '../../ui/moderator-assign-drawer/moderator-assign-drawer.component';
 import { ModeratorRevokeConfirmComponent } from '../../ui/moderator-revoke-confirm/moderator-revoke-confirm.component';
@@ -42,6 +41,7 @@ describe('ModeratorsPageComponent', () => {
   let loadError: ReturnType<typeof signal<string | null>>;
   let fieldErrors: ReturnType<typeof signal<ModeratorFieldErrors>>;
   let actionError: ReturnType<typeof signal<string | null>>;
+  let studentsError: ReturnType<typeof signal<string | null>>;
   let store: {
     canAssign: typeof canAssign;
     loading: typeof loading;
@@ -51,22 +51,22 @@ describe('ModeratorsPageComponent', () => {
     studentOptions: ReturnType<typeof signal<{ value: string; label: string }[]>>;
     fieldErrors: typeof fieldErrors;
     actionError: typeof actionError;
+    studentsError: typeof studentsError;
     load: ReturnType<typeof vi.fn>;
+    searchStudents: ReturnType<typeof vi.fn>;
     assign: ReturnType<typeof vi.fn>;
     revoke: ReturnType<typeof vi.fn>;
     clearFieldErrors: ReturnType<typeof vi.fn>;
   };
   let toast: { success: ReturnType<typeof vi.fn>; dismiss: ReturnType<typeof vi.fn> };
 
-  let retryContext: ReturnType<typeof vi.fn>;
-
   beforeEach(async () => {
-    retryContext = vi.fn();
     canAssign = signal(true);
     loading = signal(false);
     loadError = signal<string | null>(null);
     fieldErrors = signal<ModeratorFieldErrors>({});
     actionError = signal<string | null>(null);
+    studentsError = signal<string | null>(null);
     store = {
       canAssign,
       loading,
@@ -76,7 +76,9 @@ describe('ModeratorsPageComponent', () => {
       studentOptions: signal([{ value: 's-1', label: 'Ana Perez' }]),
       fieldErrors,
       actionError,
+      studentsError,
       load: vi.fn(),
+      searchStudents: vi.fn(),
       assign: vi.fn(() => Promise.resolve(true)),
       revoke: vi.fn(() => Promise.resolve(true)),
       clearFieldErrors: vi.fn(),
@@ -90,9 +92,9 @@ describe('ModeratorsPageComponent', () => {
         provideFakeI18n({
           'core.helpHint.trigger': 'Ayuda: {{ topic }}',
           'community.help.moderators.title': 'Moderadores',
+          'community.moderators.page.back': 'Volver a moderación',
         }),
         provideRouter([]),
-        { provide: CommunityContextLoader, useValue: { retry: retryContext } },
         { provide: ToastService, useValue: toast },
         { provide: MiniProfileService, useValue: { get: (): typeof NEVER => NEVER } },
         { provide: RegionalFormatService, useValue: { dateTime: (v: string): string => v } },
@@ -136,6 +138,28 @@ describe('ModeratorsPageComponent', () => {
     if (!button) throw new Error('Assign button not rendered');
     return button;
   }
+
+  it('goes back to the moderation tray from above the heading', () => {
+    render();
+
+    const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/moderation');
+    expect(link?.textContent?.trim()).toBe('Volver a moderación');
+    expect(
+      link!.compareDocumentPosition(host.querySelector('.moderators-head')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('keeps the way back when the caller may not assign moderators', () => {
+    communityStore.setMe(me(false));
+    canAssign.set(false);
+    render();
+
+    expect(host.querySelector('app-back-link a')?.getAttribute('href')).toBe(
+      '/courses/cohort-1/community/moderation',
+    );
+  });
 
   it('explains moderators from a help button beside the title, not inside the heading', () => {
     render();
@@ -188,17 +212,6 @@ describe('ModeratorsPageComponent', () => {
     expect(text).toContain('community.moderators.page.permissionsError.title');
     expect(text).not.toContain('community.moderators.page.denied.title');
     expect(store.load).not.toHaveBeenCalled();
-  });
-
-  it('retries the permissions in place instead of reloading the document', () => {
-    canAssign.set(false);
-    communityStore.setMe(null as unknown as CohortMe);
-    communityStore.setError('community.errorState');
-    render();
-
-    host.querySelector<HTMLButtonElement>('generic-callout button')?.click();
-
-    expect(retryContext).toHaveBeenCalledTimes(1);
   });
 
   it('loads once on init with the permission and renders one h1 with its subtitle', () => {
@@ -270,6 +283,29 @@ describe('ModeratorsPageComponent', () => {
       expect(drawer().studentOptions()).toEqual([{ value: 's-1', label: 'Ana Perez' }]);
       expect(drawer().serverErrors()).toEqual({ student: 'community.errors.field.student' });
       expect(drawer().actionError()).toBe('community.errors.assign.server');
+    });
+
+    it('shows a failed student search in the drawer when there is no other error', () => {
+      studentsError.set('community.errors.load.unavailable');
+      render();
+
+      expect(drawer().actionError()).toBe('community.errors.load.unavailable');
+    });
+
+    it('keeps the action error over the student search error', () => {
+      actionError.set('community.errors.assign.server');
+      studentsError.set('community.errors.load.unavailable');
+      render();
+
+      expect(drawer().actionError()).toBe('community.errors.assign.server');
+    });
+
+    it('forwards what the drawer searches to the store', () => {
+      render();
+
+      drawer().studentSearch.emit('ana');
+
+      expect(store.searchStudents).toHaveBeenCalledWith('ana');
     });
 
     it('closes the drawer and toasts when the assignment succeeds', async () => {

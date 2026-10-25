@@ -2,73 +2,39 @@
   display: block;
 }
 
-/* The editor fills what the window leaves below the course header: the page never scrolls. */
-.question-editor-container {
+/* What the page shows behind the panel: the loading, or the reason there is nothing to write. */
+.page-state {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  min-height: 20rem;
-  box-sizing: border-box;
-
-  /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
-  overflow-y: auto;
+  align-items: flex-start;
+  gap: var(--space-3);
 }
 
-/* Header: a single line */
-.editor-header {
-  flex: none;
+/*
+ * The forms of the types the professor left keep what was written, out of sight (HU122). The
+ * wrapper carries the hidden state: the form has its own display rules, which would win over it.
+ */
+.editor-slot {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 2px solid var(--tpi-border);
+  flex-direction: column;
 }
 
-.page-title {
-  margin: 0;
-  font-size: 1.375rem;
-  font-weight: 700;
-  color: var(--text-primary);
+.editor-slot[hidden] {
+  display: none;
 }
 
-.delete-action {
-  margin-left: auto;
-}
-
-/* Form: the two columns fill the space between the header and the actions */
 .editor-form {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-height: 0;
-}
-
-/* Only the form scrolls, so the actions below are always in sight. */
-.editor-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
 }
 
-.editor-body > app-theory-item-form {
-  height: 100%;
-}
-
-/* Footer Actions */
-.form-actions-footer {
-  flex: none;
+/* Cancel and the deletion on the left of the footer, the save on the right. */
+.foot-start {
   display: flex;
-  justify-content: flex-end;
   align-items: center;
-  gap: 1rem;
-  border-top: 2px solid var(--tpi-border);
-  padding-top: 0.75rem;
-}
-
-/* Cancel on the left, the saving actions on the right. */
-.cancel-action {
-  margin-right: auto;
+  gap: var(--space-3);
 }
 
 /* The error takes the focus programmatically; the callout itself shows where it is. */
@@ -79,20 +45,6 @@
 .alert-container:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
-}
-
-.created-note {
-  margin: 0;
-  color: var(--tpi-success);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
-.copy-note {
-  flex: none;
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
 }
 
 /* Statement of the question being retired, inside the confirmation. */
@@ -109,22 +61,4 @@
 
 .editor-categories {
   min-width: 0;
-}
-
-/* The type select and the help of the chosen type, side by side. */
-.type-row {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.type-row > generic-select {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Centered on the select box (38 px tall), not on its label above. */
-.type-row > app-help-hint {
-  margin-bottom: var(--space-2);
 }

@@ -23,8 +23,10 @@ describe('function models', () => {
   it('theGeneratorIsAChatFunctionOnlyThePlatformAssigns', () => {
     expect(FUNCTIONS.map(fn => fn.key)).toEqual([
       'TUTOR',
+      'AGENT',
       'MODERATOR',
       'EVALUATOR',
+      'OPEN_ANSWER_GRADER',
       'GENERATOR',
       'AUTHORING',
       'PRACTICAL_GRADER',
@@ -34,8 +36,10 @@ describe('function models', () => {
     expect(FUNCTIONS.find(fn => fn.key === 'PRACTICAL_GRADER')?.kind).toBe('chat');
     expect(COURSE_FUNCTIONS.map(fn => fn.key)).toEqual([
       'TUTOR',
+      'AGENT',
       'MODERATOR',
       'EVALUATOR',
+      'OPEN_ANSWER_GRADER',
       'AUTHORING',
       'PRACTICAL_GRADER',
       'EMBEDDING',

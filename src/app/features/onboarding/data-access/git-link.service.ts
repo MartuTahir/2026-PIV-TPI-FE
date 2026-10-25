@@ -1,7 +1,10 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+
 import { Observable } from 'rxjs';
+
 import { API } from '../../../core/config/api.config';
+import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 /** Where the callback returns after a successful link (§9.4). One-shot flag. */
@@ -42,14 +45,20 @@ export interface GitProviderLinkView {
 /** Git hosting provider linking (SPEC-git-provider-linking §9). */
 @Injectable({ providedIn: 'root' })
 export class GitLinkService {
-  private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpGenericService);
 
   start(provider: string): Observable<GitLinkStartResponse> {
-    return this.http.post<GitLinkStartResponse>(API.gitLinkStart(provider), {});
+    return this.http.post<GitLinkStartResponse, Record<string, never>>(
+      API.gitLinkStart(provider),
+      {},
+    );
   }
 
   callback(provider: string, body: GitLinkCallbackRequest): Observable<GitLinkResponse> {
-    return this.http.post<GitLinkResponse>(API.gitLinkCallback(provider), body);
+    return this.http.post<GitLinkResponse, GitLinkCallbackRequest>(
+      API.gitLinkCallback(provider),
+      body,
+    );
   }
 
   unlink(provider: string): Observable<void> {

@@ -1,3 +1,4 @@
+import { I18nPort } from '../../../../../core/i18n';
 import {
   ownValue,
   PARAMETER_VALUE_DISPLAY,
@@ -41,15 +42,17 @@ interface DiffEntry {
  * @param parameterKey key of the parameter, e.g. "PAR-01"; `null` when unknown
  * @param previous value of the earlier version, `undefined` for the first one
  * @param current value of this version
+ * @param i18n translation port: labels and units follow the active language
  * @returns the diff, or `null` when a value is not a flat object nor a single value
  */
 export function buildValueDiff(
   parameterKey: string | null,
   previous: unknown,
   current: unknown,
+  i18n: I18nPort,
 ): ValueDiff | null {
-  const before = toEntries(buildParameterValueView(parameterKey, previous));
-  const after = toEntries(buildParameterValueView(parameterKey, current));
+  const before = toEntries(buildParameterValueView(parameterKey, previous, i18n), i18n);
+  const after = toEntries(buildParameterValueView(parameterKey, current, i18n), i18n);
   if (before === null || after === null) {
     return null;
   }
@@ -76,13 +79,16 @@ export function buildValueDiff(
 }
 
 /** Entries of a view by property key; `null` for a shape that cannot be compared. */
-function toEntries(view: ParameterValueView): Map<string, DiffEntry> | null {
+function toEntries(view: ParameterValueView, i18n: I18nPort): Map<string, DiffEntry> | null {
   switch (view.kind) {
     case 'empty':
       return new Map();
     case 'scalar':
       return new Map([
-        [SINGLE_VALUE_KEY, { label: 'Valor', text: withUnit(view.text, view.unit) }],
+        [
+          SINGLE_VALUE_KEY,
+          { label: i18n.t('admin.parameterValues.single'), text: withUnit(view.text, view.unit) },
+        ],
       ]);
     case 'entries':
       return new Map(
