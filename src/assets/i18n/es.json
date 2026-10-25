@@ -8740,9 +8740,8 @@
       "domainDetail": {
         "title": "Detalle de la funcionalidad",
         "subtitle": "Métricas de uso y desglose de modelos consumidos.",
-        "close": "Cerrar",
         "backToRanking": "Volver a funcionalidades",
-        "backNavAria": "Navegación de retorno",
+        "rankingName": "Funcionalidades",
         "notFoundTitle": "Funcionalidad no encontrada",
         "notFoundDescription": "La funcionalidad solicitada no existe en el catálogo institucional.",
         "periodEmptyTitle": "Sin consumo en este período",
@@ -20648,6 +20647,7 @@
       "clearFilters": "Limpiar filtros",
       "clearFiltersCount": "Limpiar filtros ({{ count }})",
       "back": "Volver",
+      "backTo": "Volver a {{ name }}",
       "close": "Cerrar",
       "confirm": "Confirmar",
       "delete": "Eliminar",
