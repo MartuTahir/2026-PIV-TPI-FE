@@ -1,0 +1,303 @@
+<section class="page">
+  <generic-back-link
+    [link]="['/courses', context.cohortId(), 'ai-consumption']"
+    [label]="'courseAiCredits.backToConsumption' | t"
+  />
+  <app-course-tab-header
+    headingId="credits-title"
+    [heading]="'courseAiCredits.title' | t"
+    [description]="'courseAiCredits.description' | t"
+  />
+  @if (!context.aiEnabled()) {
+    <generic-empty-state
+      [title]="'aiCredits.disabled.title' | t"
+      [description]="'aiCredits.disabled.description' | t"
+    />
+  } @else if (!context.query()) {
+    <app-error-state
+      [title]="'aiCredits.errors.title' | t"
+      [description]="'aiCredits.errors.authentication' | t"
+    />
+  } @else {
+    @if (!context.canWrite()) {
+      <generic-callout tone="info">{{ 'courseAiCredits.readOnly' | t }}</generic-callout>
+    }
+    <generic-tabs
+      #sections
+      align="start"
+      idPrefix="course-credit-sections"
+      [tabs]="sectionTabs()"
+      [(activeId)]="section"
+    />
+    <div
+      class="credit-panel"
+      role="tabpanel"
+      tabindex="0"
+      [id]="sections.panelId(section())"
+      [attr.aria-labelledby]="sections.tabId(section())"
+    >
+      @if (section() === 'activity') {
+        <div class="activity-controls">
+          <generic-select
+            [label]="'courseAiCredits.activity.show' | t"
+            [options]="activityOptions()"
+            [value]="activityType()"
+            (valueChange)="setActivityType($event)"
+          />
+        </div>
+      }
+      @if (section() !== 'summary') {
+        <generic-disclosure
+          [flush]="true"
+          [title]="'courseAiCredits.period.title' | t"
+          [summary]="
+            context.range().from
+              ? context.range().from + ' / ' + context.range().to
+              : ('courseAiCredits.layout.filterHint' | t)
+          "
+        >
+          <div class="filter-content">
+            <p>{{ 'courseAiCredits.period.description' | t }}</p>
+            <form class="filters" (submit)="$event.preventDefault(); applyRange()">
+              <generic-input
+                #fromControl
+                type="date"
+                name="from"
+                [label]="'aiCredits.period.from' | t"
+                [(value)]="context.from"
+                [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
+              />
+              <generic-input
+                #toControl
+                type="date"
+                name="to"
+                [label]="'aiCredits.period.to' | t"
+                [(value)]="context.to"
+                [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
+              />
+              @if (section() === 'activity' && activityType() === 'periods') {
+                <generic-select
+                  [label]="'courseAiCredits.period.granularity' | t"
+                  [options]="granularityOptions()"
+                  [value]="context.granularity()"
+                  (valueChange)="context.setGranularity($event)"
+                />
+              }
+              <generic-button type="submit" variant="primary">
+                {{ 'aiCredits.period.apply' | t }}
+              </generic-button>
+              <generic-button variant="ghost" (click)="context.clearRange()">
+                {{ 'aiCredits.period.clear' | t }}
+              </generic-button>
+            </form>
+          </div>
+        </generic-disclosure>
+      }
+      @if (summary.error(); as error) {
+        <app-error-state
+          [title]="'aiCredits.errors.title' | t"
+          [description]="errorKey(error) | t"
+          [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+          (retry)="summary.reload()"
+        />
+      }
+      @if (displayed(); as data) {
+        @if (
+          section() === 'activity' && (activityType() === 'usage' || activityType() === 'periods')
+        ) {
+          <app-course-credit-physical
+            [report]="data.physical"
+            [breakdown]="activityType() === 'periods' ? 'periods' : 'domains'"
+          />
+        }
+      } @else if (summary.isLoading() && section() === 'activity') {
+        <generic-skeleton variant="card" aria-hidden="true" />
+      }
+      @if (section() === 'students') {
+        <section
+          aria-labelledby="credit-students-title"
+          [attr.aria-busy]="!studentsCurrent() || cursor.studentsPage.isLoading()"
+        >
+          <div class="section-head">
+            <h3 id="credit-students-title">{{ 'courseAiCredits.students.title' | t }}</h3>
+            <generic-view-toggle
+              [mode]="studentViewMode()"
+              (modeChange)="studentViewMode.set($event)"
+              [groupLabel]="'courseAiCredits.students.view' | t"
+              [cardsLabel]="'aiCredits.history.cards' | t"
+              [cardsTitle]="'aiCredits.history.cards' | t"
+              [listLabel]="'aiCredits.history.list' | t"
+              [listTitle]="'aiCredits.history.list' | t"
+            />
+          </div>
+          <p>{{ 'courseAiCredits.students.coverage' | t }}</p>
+          @if (roster.error()) {
+            <generic-callout tone="info">
+              {{ 'courseAiCredits.students.namesUnavailable' | t }}
+            </generic-callout>
+          }
+          @if (
+            !studentsCurrent() ||
+            (cursor.studentsPage.isLoading() && cursor.studentsAsOf() === null)
+          ) {
+            <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
+            <generic-skeleton variant="card" aria-hidden="true" />
+          } @else {
+            @if (cursor.studentsPage.error() || cursor.studentsRefresh.error(); as error) {
+              @if (studentRows().length) {
+                <generic-callout tone="danger" [title]="'aiCredits.errors.title' | t">
+                  <p>{{ errorKey(error) | t }}</p>
+                  @if (canRetry(error)) {
+                    <generic-button action variant="ghost" (click)="cursor.retryStudents()">
+                      {{ 'aiCredits.retry' | t }}
+                    </generic-button>
+                  }
+                </generic-callout>
+              } @else {
+                <app-error-state
+                  [title]="'aiCredits.errors.title' | t"
+                  [description]="errorKey(error) | t"
+                  [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+                  (retry)="cursor.retryStudents()"
+                />
+              }
+            } @else if (!studentRows().length) {
+              <generic-empty-state
+                [title]="'courseAiCredits.students.empty' | t"
+                [description]="
+                  (cursor.studentsNextCursor() !== null
+                    ? 'aiCredits.history.emptyPage'
+                    : 'courseAiCredits.students.emptyHint'
+                  ) | t
+                "
+              />
+            }
+            @if (cursor.unconfirmedCandidates()) {
+              <generic-callout tone="info">
+                {{
+                  'courseAiCredits.students.unconfirmed'
+                    | t: { count: cursor.unconfirmedCandidates() }
+                }}
+              </generic-callout>
+            }
+            @if (studentRows().length) {
+              @if (studentViewMode() === 'cards') {
+                <ul class="student-cards">
+                  @for (row of studentRows(); track row['id']) {
+                    <li>
+                      <generic-card>
+                        <h4>{{ row['name'] }}</h4>
+                        @for (key of ['cost', 'consumed', 'available', 'status']; track key) {
+                          <p>{{ 'courseAiCredits.students.' + key | t }}: {{ row[key] }}</p>
+                        }
+                        <a
+                          genericButton
+                          variant="link"
+                          [routerLink]="[
+                            '/courses',
+                            context.cohortId(),
+                            'ai-consumption',
+                            'credits',
+                            'students',
+                            row['id'],
+                          ]"
+                        >
+                          {{ 'courseAiCredits.students.detail' | t }}
+                        </a>
+                      </generic-card>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <generic-table
+                  [columns]="studentColumns()"
+                  [rows]="studentRows()"
+                  rowKey="id"
+                  [searchable]="false"
+                  [pageSize]="studentRows().length || 20"
+                  [caption]="'courseAiCredits.students.title' | t"
+                >
+                  <ng-template genericTableCell="detail" let-row>
+                    <a
+                      genericButton
+                      variant="link"
+                      [routerLink]="[
+                        '/courses',
+                        context.cohortId(),
+                        'ai-consumption',
+                        'credits',
+                        'students',
+                        row.id,
+                      ]"
+                    >
+                      {{ 'courseAiCredits.students.detail' | t }}
+                    </a>
+                  </ng-template>
+                </generic-table>
+              }
+            }
+            @if (cursor.studentsAsOf(); as observed) {
+              <p role="status">
+                {{ 'courseAiCredits.students.loaded' | t: { count: studentRows().length } }}
+              </p>
+              <p>
+                {{
+                  'aiCredits.asOf'
+                    | t: { date: (observed | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
+                }}
+              </p>
+            }
+            @if (
+              cursor.studentsNextCursor() !== null &&
+              !(cursor.studentsPage.error() || cursor.studentsRefresh.error())
+            ) {
+              <div class="more">
+                <generic-button
+                  variant="secondary"
+                  [disabled]="cursor.studentsPage.isLoading() || cursor.studentsRefresh.isLoading()"
+                  (click)="cursor.moreStudents()"
+                >
+                  {{
+                    (cursor.studentsPage.isLoading()
+                      ? 'aiCredits.loading'
+                      : 'aiCredits.history.more'
+                    ) | t
+                  }}
+                </generic-button>
+              </div>
+            }
+          }
+        </section>
+      }
+      @if (
+        section() === 'activity' &&
+        (activityType() === 'MOVEMENTS' || activityType() === 'RESERVATIONS')
+      ) {
+        <app-course-credit-history
+          [items]="historyCurrent() ? cursor.historyItems() : []"
+          [loading]="!historyCurrent() || cursor.historyPage.isLoading()"
+          [error]="historyCurrent() ? cursor.historyPage.error() : undefined"
+          [asOf]="historyCurrent() ? cursor.historyAsOf() : null"
+          [nextCursor]="historyCurrent() ? cursor.historyNextCursor() : null"
+          [view]="view()"
+          [names]="names()"
+          [showStudent]="true"
+          (more)="cursor.moreHistory()"
+          (retry)="cursor.retryHistory()"
+        />
+      }
+      @if (section() === 'students' && displayed(); as data) {
+        <generic-disclosure [flush]="true" [title]="'courseAiCredits.layout.courseSummary' | t">
+          <div class="filter-content">
+            <app-course-credit-financial
+              [balance]="data.financial.balance"
+              [totals]="data.financial.recordedTotals"
+              [quality]="data.financial.financialQuality"
+              [aggregate]="true"
+            />
+          </div>
+        </generic-disclosure>
+      }
+    </div>
+  }
+</section>

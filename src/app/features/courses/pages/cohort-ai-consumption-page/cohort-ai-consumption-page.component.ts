@@ -13,10 +13,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
@@ -79,6 +81,8 @@ const RANK_TO_AMOUNT = {
   standalone: true,
   imports: [
     CourseTabHeaderComponent,
+    RouterLink,
+    GenericButtonStyle,
     GenericButton,
     GenericCallout,
     GenericCard,

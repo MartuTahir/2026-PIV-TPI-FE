@@ -393,6 +393,29 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'ai-consumption/credits/students/:studentId',
+        title: titleOf('courseAiCredits.studentTitle'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/course-student-ai-credits-page/course-student-ai-credits-page.component').then(
+            m => m.CourseStudentAiCreditsPageComponent,
+          ),
+        data: {
+          title: 'courseAiCredits.studentTitle',
+          description: 'courseAiCredits.studentDescription',
+        },
+      },
+      {
+        path: 'ai-consumption/credits',
+        title: titleOf('courseAiCredits.title'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-credits-page/cohort-ai-credits-page.component').then(
+            m => m.CohortAiCreditsPageComponent,
+          ),
+        data: { title: 'courseAiCredits.title', description: 'courseAiCredits.description' },
+      },
+      {
         path: 'ai-consumption',
         title: titleOf('courses.routes.aiConsumption.title'),
         canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],

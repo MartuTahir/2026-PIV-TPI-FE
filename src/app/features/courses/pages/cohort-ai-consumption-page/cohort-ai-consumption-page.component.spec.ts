@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -129,6 +130,7 @@ describe('CohortAiConsumptionPageComponent', () => {
       imports: [CohortAiConsumptionPageComponent],
       providers: [
         provideSpanishI18n(),
+        provideRouter([]),
         { provide: CohortContextFacade, useValue: { cohort, canWrite, isStudent } },
         { provide: CourseAiConsumptionService, useValue: service },
       ],
@@ -771,4 +773,13 @@ describe('CohortAiConsumptionPageComponent', () => {
       expect(service.assignBulk).not.toHaveBeenCalled();
     },
   );
+  it('links to course credits without replacing budget management', () => {
+    fixture.detectChanges();
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a[href="/courses/c1/ai-consumption/credits"]',
+    );
+    expect(link?.textContent).toContain('Créditos');
+    expect(service.assign).not.toHaveBeenCalled();
+    expect(service.assignBulk).not.toHaveBeenCalled();
+  });
 });

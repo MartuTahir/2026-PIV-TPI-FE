@@ -1,0 +1,238 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, type ParamMap } from '@angular/router';
+
+import { Subject } from 'rxjs';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
+import type { CohortParticipantPageResponse } from '../../data-access/cohort-participant.models';
+import student from '../../testing/credits/professor-student.json';
+import history from '../../testing/credits/professor-history.json';
+import reservations from '../../testing/credits/professor-reservations.json';
+import { CourseStudentAiCreditsPageComponent } from './course-student-ai-credits-page.component';
+
+const BASE = '/api/llm/courses/' + student.course_cohort_id + '/ai-consumption/credits';
+const DETAIL = BASE + '/students/' + student.student_id;
+describe('CourseStudentAiCreditsPageComponent', () => {
+  let fixture: ReturnType<typeof TestBed.createComponent<CourseStudentAiCreditsPageComponent>>;
+  let http: HttpTestingController;
+  let params: Subject<ParamMap>;
+  beforeEach(async () => {
+    params = new Subject<ParamMap>();
+    const part = {
+      paramMap: params.asObservable(),
+      snapshot: {
+        paramMap: convertToParamMap({
+          cohortId: student.course_cohort_id,
+          studentId: student.student_id,
+        }),
+      },
+    };
+    const roster = fakeResource<CohortParticipantPageResponse | undefined>({
+      content: [
+        {
+          id: 'membership',
+          userId: student.student_id,
+          fullName: 'Ana Pérez',
+          email: '',
+          role: 'STUDENT',
+          status: 'VALIDATED',
+        },
+      ],
+      page: 0,
+      size: 1,
+      totalElements: 1,
+      totalPages: 1,
+    });
+    const rosterResource = { ...roster, set: roster.value.set };
+    await TestBed.configureTestingModule({
+      imports: [CourseStudentAiCreditsPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { ...part, pathFromRoot: [part] } },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: signal({ id: student.course_cohort_id, aiEnabled: true }),
+            isStudent: signal(false),
+            canWrite: signal(false),
+          },
+        },
+        { provide: TokenStoreService, useValue: { userId: signal('teacher') } },
+        {
+          provide: CourseAiConsumptionService,
+          useValue: { studentsRosterResource: (): typeof rosterResource => rosterResource },
+        },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(CourseStudentAiCreditsPageComponent);
+  });
+  afterEach(() => {
+    http.verify({ ignoreCancelled: true });
+    params.complete();
+  });
+  function tick(): void {
+    fixture.detectChanges();
+    TestBed.inject(ApplicationRef).tick();
+  }
+  async function settle(): Promise<void> {
+    await fixture.whenStable();
+    tick();
+  }
+  function request(url: string): ReturnType<HttpTestingController['expectOne']> {
+    return http.expectOne(req => req.url === url);
+  }
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+  it('loads only the selected student and its history, with Courses names and full physical scope', async () => {
+    tick();
+    request(DETAIL).flush(student);
+    const historyRequest = request(BASE + '/history');
+    expect(historyRequest.request.params.get('student_id')).toBe(student.student_id);
+    historyRequest.flush({ ...history, student_id: student.student_id });
+    await settle();
+    expect(text()).toContain('Ana Pérez');
+    expect(text()).toContain('0,42000000 USD');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-physical'),
+    ).not.toBeNull();
+    fixture.componentInstance.section.set('activity');
+    tick();
+    expect(text()).toContain('toda su actividad atribuida');
+    expect(text()).not.toContain('courseAiCredits.');
+    fixture.componentInstance.setActivityType('RESERVATIONS');
+    tick();
+    request(BASE + '/history').flush(reservations);
+    await settle();
+    expect(text()).toContain('Reserva sin cargo contabilizado');
+    http.expectNone(req => req.url === DETAIL);
+  });
+  it('uses one date range for tokens, movements and reservations and keeps the current balance independent', async () => {
+    tick();
+    request(DETAIL).flush(student);
+    request(BASE + '/history').flush({ ...history, student_id: student.student_id });
+    await settle();
+    const page = fixture.componentInstance;
+    page.section.set('activity');
+    page.context.from.set('2026-10-01');
+    page.context.to.set('2026-10-23');
+    page.applyRange();
+    tick();
+    const usage = request(DETAIL);
+    expect(usage.request.params.get('from')).toBe('2026-10-01');
+    usage.flush(student);
+    const movements = request(BASE + '/history');
+    expect(movements.request.params.get('to')).toBe('2026-10-23');
+    movements.flush({ ...history, student_id: student.student_id });
+    await settle();
+    page.setActivityType('RESERVATIONS');
+    tick();
+    const held = request(BASE + '/history');
+    expect(held.request.params.get('view')).toBe('RESERVATIONS');
+    expect(held.request.params.get('from')).toBe('2026-10-01');
+    expect(held.request.params.get('student_id')).toBe(student.student_id);
+    expect(held.request.params.has('cursor')).toBe(false);
+    held.flush(reservations);
+    await settle();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-tabs')).toHaveLength(0);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('form')).toHaveLength(1);
+    expect(text()).toContain('Reservas de cr\u00e9ditos');
+    page.setActivityType('usage');
+    tick();
+    http.expectNone(() => true);
+    expect(page.context.range().from).toBe('2026-10-01');
+    tick();
+    expect(text()).toContain('0,42000000 USD');
+  });
+  it('cancels late data from the previous student and resets history before querying the next', async () => {
+    tick();
+    const old = request(DETAIL);
+    const oldHistory = request(BASE + '/history');
+    params.next(convertToParamMap({ cohortId: student.course_cohort_id, studentId: 'student-2' }));
+    tick();
+    expect(old.cancelled).toBe(true);
+    expect(oldHistory.cancelled).toBe(true);
+    request(BASE + '/students/student-2').flush({ ...student, student_id: 'student-2' });
+    request(BASE + '/history').flush({ ...history, student_id: 'student-2', items: [] });
+    await settle();
+    expect(fixture.componentInstance.cursor.historyItems()).toEqual([]);
+  });
+  it('cancels detail and history when the student parameter disappears', async () => {
+    tick();
+    const detailRequest = request(DETAIL);
+    const historyRequest = request(BASE + '/history');
+    params.next(convertToParamMap({ cohortId: student.course_cohort_id }));
+    tick();
+    await settle();
+    expect(detailRequest.cancelled).toBe(true);
+    expect(historyRequest.cancelled).toBe(true);
+    expect(fixture.componentInstance.cursor.historyItems()).toEqual([]);
+    http.expectNone(() => true);
+  });
+  it('treats an uninitialized account as valid and does not manufacture USD or credit totals', async () => {
+    tick();
+    request(DETAIL).flush({
+      ...student,
+      availability: {
+        ...student.availability,
+        initialization_status: 'UNINITIALIZED',
+        status: 'INITIALIZATION_REQUIRED',
+      },
+    });
+    request(BASE + '/history').flush({ ...history, student_id: student.student_id, items: [] });
+    await settle();
+    expect(text()).toContain('Cuenta sin inicializar');
+    expect(text()).not.toContain('No se pudieron cargar');
+  });
+  it('shows denied access without a retry and never exposes server detail', async () => {
+    tick();
+    request(DETAIL).flush({ detail: 'PRIVATE' }, { status: 403, statusText: 'Denied' });
+    request(BASE + '/history').flush({}, { status: 403, statusText: 'Denied' });
+    await settle();
+    expect(text()).toContain('No tenés acceso');
+    expect(text()).not.toContain('PRIVATE');
+    expect(text()).not.toContain('Reintentar');
+  });
+  it('refreshes on tab return without clearing the selected view, dates or displayed data', async () => {
+    tick();
+    request(DETAIL).flush(student);
+    request(BASE + '/history').flush({ ...history, student_id: student.student_id });
+    await settle();
+    const page = fixture.componentInstance;
+    page.setActivityType('periods');
+    tick();
+    const original = page.displayed();
+    const refresh = vi.spyOn(page, 'refresh');
+    document.dispatchEvent(new Event('visibilitychange'));
+    tick();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(page.displayed()).toEqual(original);
+    expect(page.activityType()).toBe('periods');
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).toBeNull();
+    request(DETAIL).flush({}, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(page.displayed()).toEqual(original);
+    expect(text()).toContain('Reintent');
+    page.refresh();
+    tick();
+    request(DETAIL).flush({}, { status: 403, statusText: 'Denied' });
+    await settle();
+    expect(page.displayed()).toBeUndefined();
+    page.refresh();
+    http.expectNone(() => true);
+    refresh.mockRestore();
+  });
+});

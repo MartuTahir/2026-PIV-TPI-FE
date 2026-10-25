@@ -4,7 +4,16 @@
       headingId="title"
       [heading]="t('title')"
       [description]="t('description')"
-    />
+    >
+      <a
+        actions
+        genericButton
+        variant="secondary"
+        [routerLink]="['/courses', cohortId(), 'ai-consumption', 'credits']"
+      >
+        {{ i18n.t('courseAiCredits.title') }}
+      </a>
+    </app-course-tab-header>
     <section aria-labelledby="overview" [attr.aria-busy]="budget.isLoading()">
       <h2 id="overview">{{ t('overview') }}</h2>
       @if (budget.error(); as error) {
