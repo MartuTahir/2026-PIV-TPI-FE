@@ -2528,13 +2528,13 @@
     "noDueDate": "Sin vencimiento",
     "unavailableDate": "Fecha no disponible",
     "coins": "Monedas",
-    "xpMultiplier": "Multiplicador de XP",
     "multiplier": "{{ value }}×",
     "engineDefault": "Predeterminado",
     "defaultRewards": "Recompensas predeterminadas",
     "retriesValue": "{{ count }} reintentos",
     "coinsValue": "{{ count }} monedas",
-    "xpValue": "{{ value }}× XP",
+    "xpValue": "hasta {{ value }} XP",
+    "xpFlatValue": "{{ value }} XP",
     "createdAt": "Creado",
     "closeDetails": "Cerrar detalles",
     "details": "Más información",
@@ -2949,7 +2949,7 @@
     "countedAttempt": "Qué hace: qué intento define el resultado cuando hay varios: Mejor (el de mayor puntaje), Último (el más reciente) o Primer aprobado. Cuándo: Último para evaluar el estado final. Ojo: con Último, un intento peor baja la nota. No aplica con un solo intento.",
     "retryPenaltyPercent": "Qué hace: descuento (0 a 100 %) que se aplica al puntaje por cada reintento. Cuándo: para desalentar el ensayo y error. Ojo: no tiene efecto con un solo intento.",
     "coins": "Cantidad de monedas que recibirá el estudiante como recompensa al aprobar el desafío. Si ingresás 0, no otorgará ninguna moneda.\nSi lo dejás vacío, otorgará el monto estándar por defecto, que es mayor si el desafío se define como obligatorio.",
-    "xpMultiplier": "Puntos de experiencia que recibirá el estudiante como recompensa al aprobar el desafío. Si ingresás 0, no otorgará experiencia.\nSi lo dejás vacío, el desafío otorgará automáticamente la cantidad estándar de experiencia correspondiente a la dificultad elegida.",
+    "xp": "Regla de recompensa: Fija entrega esta cantidad al aprobar, independientemente del puntaje. Máxima proporcional entrega hasta esta cantidad con puntaje completo y la parte proporcional con un puntaje de aprobación menor.\nSi lo dejás vacío, el desafío otorga la experiencia estándar de la dificultad elegida. El rango permitido depende de la dificultad.",
     "qualityVariationEnabled": "Qué hace: aplica la variación por calidad y tiempo de resolución sobre la recompensa. Cuándo: activo para premiar el trabajo bueno y rápido. Ojo: desactivarlo da a todos la recompensa base, sin diferenciar calidad ni tiempo.",
     "aiAdjustmentEnabled": "Qué hace: aplica el bono o la penalización por el uso de IA sobre la recompensa. Cuándo: activalo si querés que el uso de IA tenga consecuencias. Ojo: desactivarlo ignora cómo se usó la IA en la resolución.",
     "itemsAllowed": "Permite que los estudiantes utilicen ítems de su inventario (como escudos ante fallos o potenciadores de puntos) durante la resolución del desafío.\nSi lo desactivás, los estudiantes no podrán reservar ningún ítem de ayuda para este desafío.",
@@ -2978,7 +2978,7 @@
       "retryPenaltyPercent": "0 (sin penalización)",
       "coinsMandatory": "Estándar de desafío obligatorio",
       "coinsOptional": "Estándar de desafío opcional",
-      "xpMultiplier": "Elegí la dificultad",
+      "xp": "Elegí la dificultad",
       "maxItemsPerAttempt": "Sin límite",
       "coinsStandard": "Estándar del motor"
     },
@@ -3008,8 +3008,7 @@
     },
     "validation": {
       "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
-      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
-      "xpPoints": "Ingresá entre 0 y {{ maximum }} puntos.",
+      "xpPoints": "Ingresá un número entero entre {{ min }} y {{ maximum }}.",
       "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
       "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
     },
@@ -3026,9 +3025,11 @@
     "rewards": {
       "title": "Premios",
       "coins": "Monedas al aprobar",
-      "xpMultiplier": "Experiencia",
+      "xp": "XP máxima a otorgar",
       "qualityVariationEnabled": "Aplicar variación por calidad (PAR-04)",
-      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)"
+      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)",
+      "xpFlat": "XP a otorgar",
+      "xpHelpName": "Regla de recompensa de XP"
     },
     "items": {
       "title": "Items",
@@ -3253,7 +3254,8 @@
     },
     "languages": {
       "es": "Español",
-      "en": "Inglés"
+      "en": "Inglés",
+      "pt": "Portugués"
     }
   },
   "auth": {
@@ -4490,10 +4492,10 @@
     },
     "preview": {
       "title": "Vista previa",
-      "summary": "Cómo verá esta pregunta el estudiante",
-      "loading": "Cargando vista previa…",
-      "error": "No pudimos cargar la vista previa.",
-      "retry": "Reintentar"
+      "subtitle": "Así lo va a ver el alumno: sin ninguna respuesta marcada.",
+      "loading": "Buscando el cuestionario...",
+      "errorTitle": "No pudimos traer el cuestionario",
+      "errorDescription": "El cuestionario no existe o no es tuyo."
     },
     "score": {
       "title": "Puntaje total",
@@ -4973,32 +4975,19 @@
       },
       "icon": {
         "label": "Ícono",
-        "changeAria": "Cambiar ícono (actual: {{ name }})",
+        "changeAria": "Cambiar ícono (actual: forma {{ shape }}, {{ color }})",
         "panelTitle": "Elegí el ícono",
-        "panelNote": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
+        "panelNote": "Se guarda con la oferta y se ve igual en todo el Mercado.",
+        "shapeTitle": "Forma",
+        "colorTitle": "Color",
+        "shapeOption": "Forma {{ n }}",
         "variants": {
-          "classic": "Clásico",
-          "ruby": "Rubí",
-          "rose": "Rosa",
-          "amber": "Ámbar",
-          "gold": "Oro",
-          "emerald": "Esmeralda",
-          "turquoise": "Turquesa",
-          "sapphire": "Zafiro",
+          "default": "Clásico",
+          "azure": "Azul",
           "amethyst": "Amatista",
-          "frost": "Escarcha",
-          "obsidian": "Obsidiana",
-          "neon": "Neón",
-          "silver": "Plata",
-          "oak": "Roble",
-          "iron": "Hierro",
-          "pirate": "Pirata",
-          "ebony": "Ébano y plata",
-          "crystal": "Cristal",
-          "arcane": "Arcano",
-          "dragon": "Dragón",
-          "lava": "Lava",
-          "royal": "Real"
+          "amber": "Ámbar",
+          "emerald": "Esmeralda",
+          "crimson": "Carmesí"
         }
       }
     },
@@ -6629,7 +6618,10 @@
       "difusion": "Difusión",
       "activeContacts": "Contactos activos",
       "online": "{{ count }} online",
-      "unreadConversations": "{{ count }} conversaciones sin leer"
+      "unreadConversations": "{{ count }} conversaciones sin leer",
+      "expand": "Expandir chat",
+      "collapse": "Contraer chat",
+      "expandedOverlay": "Chat expandido"
     },
     "expanded": {
       "empty": {
@@ -6740,7 +6732,14 @@
       "send": "Enviar individualmente",
       "page": "{{ page }}/{{ total }}",
       "previousPage": "Mensajes anteriores",
-      "nextPage": "Mensajes siguientes"
+      "nextPage": "Mensajes siguientes",
+      "coursesLabel": "Cursos",
+      "allCourses": "Todos los cursos",
+      "selectPeople": "Seleccionar personas",
+      "selectAll": "Seleccionar todos",
+      "emptyPeople": "No hay personas en este curso.",
+      "selectedSingular": "{{ count }} seleccionada",
+      "selectedPlural": "{{ count }} seleccionadas"
     },
     "newGroup": {
       "action": "Nuevo grupo",
@@ -8629,7 +8628,8 @@
         "userNotFound": "Ese usuario ya no existe. Actualizá la lista.",
         "generic": "No pudimos cambiar el rol. Probá de nuevo."
       },
-      "closeLabel": "Cerrar panel de rol"
+      "closeLabel": "Cerrar panel de rol",
+      "title": "Cambiar rol"
     },
     "usersList": {
       "title": "Usuarios",
@@ -9613,12 +9613,12 @@
             "system": "Sistema"
           },
           "valueTypes": {
-            "integer": "Entero",
-            "decimal": "Decimal",
-            "boolean": "Booleano",
-            "string": "Texto",
-            "object": "Estructura JSON",
-            "array": "Lista / Array"
+            "integer": "Número entero (sin decimales)",
+            "decimal": "Número con decimales",
+            "boolean": "Activado / Desactivado (Sí / No)",
+            "string": "Texto libre",
+            "object": "Configuración avanzada (JSON)",
+            "array": "Lista de elementos"
           },
           "validation": {
             "keyRequired": "La clave es obligatoria.",
@@ -9660,10 +9660,30 @@
           "maxItemsLabel": "Máximo de elementos",
           "maxItemsPlaceholder": "Ej.: 10",
           "capabilitySelectLabel": "Capacidad del microservicio",
+          "sourceStepTitle": "Origen y microservicio",
+          "manualDetailsTitle": "Definición del parámetro",
+          "catalogDetailsTitle": "Especificación declarada por el microservicio",
+          "catalogDetailsHint": "Los atributos y reglas de validación fueron informados por el microservicio.",
+          "initialValueTitle": "Valor inicial",
           "capabilitySelectHint": "Elegí una capacidad declarada o cargá una definición libre",
+          "capabilitySearchPlaceholder": "Buscar por nombre, clave o descripción",
+          "capabilitySearchEmpty": "No hay capacidades que coincidan con la búsqueda",
           "freeEntryOption": "Entrada manual libre",
           "plannedSuffix": "Pendiente en microservicio",
-          "emptyCapabilitiesHint": "Este microservicio no tiene capacidades declaradas en el catálogo. Podés crear un parámetro libre.",
+          "catalogNotReceived": "Todavía no se recibió un catálogo de este microservicio. Podés crear un parámetro libre mientras tanto.",
+          "catalogNoDescription": "Sin descripción declarada",
+          "catalogNoRules": "Sin restricciones declaradas",
+          "catalogRequiredKeys": "Claves obligatorias",
+          "catalogMinProperties": "Mínimo de propiedades",
+          "catalogMaxProperties": "Máximo de propiedades",
+          "catalogValueMin": "Valor mínimo por propiedad",
+          "catalogValueMax": "Valor máximo por propiedad",
+          "catalogYes": "Sí",
+          "catalogNo": "No",
+          "catalogAdditionalRules": "{{ count }} restricciones adicionales del microservicio",
+          "capabilityUnavailableTitle": "La capacidad ya no está disponible",
+          "capabilityUnavailableBody": "Elegí otra capacidad o volvé a la entrada manual antes de crear el parámetro.",
+          "emptyCapabilitiesHint": "El catálogo se recibió, pero no ofrece capacidades disponibles para crear. Podés crear un parámetro libre.",
           "capabilitiesOwnerRequired": "Seleccioná un microservicio para consultar sus capacidades.",
           "capabilitiesLoading": "Consultando las capacidades del microservicio…",
           "capabilitiesLoadErrorTitle": "No se pudieron cargar las capacidades",
@@ -9672,7 +9692,22 @@
           "rejectedCalloutTitle": "Parámetros rechazados por el microservicio",
           "rejectedReason": "No se pudo cargar esta definición. Podés registrarla manualmente.",
           "plannedCalloutTitle": "Capacidad planificada",
-          "plannedCalloutMessage": "Esta capacidad está declarada como PLANNED en {{ micro }}. Podés registrar el parámetro, pero el microservicio aún no lo tiene listo."
+          "plannedCalloutMessage": "Esta capacidad está declarada como PLANNED en {{ micro }}. Podés registrar el parámetro, pero el microservicio aún no lo tiene listo.",
+          "detailsStepTitle": "Definición del parámetro",
+          "initialValueStepTitle": "Valor inicial",
+          "catalogInitialValueHint": "Revisá o ajustá el valor inicial sugerido por el microservicio antes de confirmar la creación.",
+          "manualInitialValueHint": "Ingresá el valor inicial con el que comenzará a operar este parámetro.",
+          "defaultValueBooleanLabel": "Habilitar por defecto (marcar para activado)",
+          "defaultValueBooleanHint": "Define si el parámetro iniciará encendido o apagado en el sistema.",
+          "defaultValueIntegerHint": "Ingresá un número entero sin coma ni decimales.",
+          "defaultValueDecimalHint": "Ingresá un número con coma o punto decimal (ej: 10.5).",
+          "defaultValueStringHint": "Texto con el que se inicializa el parámetro.",
+          "defaultValueArrayHint": "Lista de valores entre corchetes (ej: [\"opcion1\", \"opcion2\"]).",
+          "defaultValueObjectHint": "Estructura de configuración en formato clave-valor (JSON).",
+          "next": "Siguiente",
+          "previous": "Anterior",
+          "lockedCourseHint": "Fijada como Curso para este módulo (configurable por cohorte).",
+          "lockedSystemHint": "Fijada como Sistema para esta pantalla (configuración global de la plataforma)."
         },
         "help": {
           "catalog": {
@@ -10780,6 +10815,12 @@
         "sending": "Enviando..."
       },
       "page": {
+        "loadingNames": "Cargando los nombres de los alumnos.",
+        "searchMissingOne": "La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.",
+        "searchMissingMany": "La búsqueda no incluye a {{ count }} alumnos cuyos nombres no se pudieron leer.",
+        "loadingPanel": "Cargando el panel del curso.",
+        "statusRefreshFailed": "No se pudo actualizar el panel. Se muestran los últimos datos.",
+        "statusLoaded": "Panel cargado. Mostrando {{ shown }} de {{ total }} alumnos.",
         "title": "Panel docente",
         "context": "Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero.",
         "freshnessUnknown": "Frescura no informada",
@@ -12133,11 +12174,10 @@
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
-      "slotsUsed": "{{ count }} de {{ total }} ranuras ocupadas · {{ perRow }} por fila",
+      "slotsUsed": "{{ count }} ranuras ocupadas",
+      "slotsUsedOne": "1 ranura ocupada",
       "rowHint": "Ítems de {{ scope }} o generales",
       "slotWith": "{{ item }} en {{ scope }}",
-      "spareSlot": "{{ slot }}, de repuesto",
-      "spareNote": "De repuesto: en los desafíos se usa antes otro ítem con el mismo efecto, el que compraste antes.",
       "remove": "Quitar",
       "equip": "Equipar",
       "freeUnits": "{{ count }} libres",
@@ -12348,7 +12388,7 @@
       "itemUse": {
         "title": "Cuáles se usan en un desafío",
         "step1": "Cada desafío define cuántos de tus ítems equipados puede usar: el profesor permite hasta {{ max }}, o ninguno.",
-        "step2": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo. Los que quedan en gris son de repuesto."
+        "step2": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
       }
     },
     "carousel": {}
@@ -12524,6 +12564,25 @@
       "restore": "Restaurar default",
       "invalidTitle": "Revisá el valor",
       "invalidJson": "El valor debe ser un JSON válido.",
+      "dynamicValue": {
+        "errors": {
+          "required": "El valor es obligatorio.",
+          "numberType": "El valor debe ser numérico.",
+          "integerType": "El valor debe ser un número entero.",
+          "numberRange": "El valor debe respetar los límites declarados.",
+          "booleanType": "El valor debe ser verdadero o falso.",
+          "stringType": "El valor debe ser texto.",
+          "stringBlank": "El texto no puede quedar vacío.",
+          "stringLength": "La cantidad de caracteres no respeta los límites declarados.",
+          "stringPattern": "El texto no cumple el patrón declarado.",
+          "arrayType": "El valor debe ser una lista JSON.",
+          "arrayRange": "La cantidad de elementos no respeta los límites declarados.",
+          "objectType": "El valor debe ser un objeto JSON.",
+          "objectRequiredKeys": "Completá las propiedades obligatorias declaradas.",
+          "objectProperties": "La cantidad de propiedades no respeta los límites declarados.",
+          "objectValueRange": "Los valores numéricos deben respetar los límites declarados."
+        }
+      },
       "errors": {
         "generic": "No pudimos guardar los parámetros. Probá de nuevo.",
         "invalid": "El backend rechazó uno de los valores.",
@@ -18648,7 +18707,18 @@
     "shortcutsButton": "Atajos de teclado",
     "mentorAdvice": "Completá las actividades en orden para consolidar tus conocimientos antes del próximo desafío.",
     "nodesBadgeLabel": "{{ n }} nodos",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}",
+    "subsections": "Subsecciones de la unidad",
+    "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
+    "newNodeInSubsection": "+ Desafío",
+    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}",
+    "shortcutTraverse": "Recorrer nodos y controles",
+    "shortcutNeighbor": "Navegar al nodo vecino",
+    "shortcutSelect": "Seleccionar nodo",
+    "shortcutConnect": "Unir con otro nodo",
+    "shortcutEdges": "Recorrer aristas conectadas",
+    "shortcutDelete": "Eliminar elemento",
+    "shortcutZoom": "Zoom y restablecer"
   },
   "entityEditor": {
     "challengeList": {
@@ -19467,12 +19537,6 @@
     }
   },
   "inventoryRm": {
-    "status": {
-      "AVAILABLE": "disponible",
-      "EQUIPPED": "equipado",
-      "RESERVED": "reservado",
-      "CONSUMED": "consumido"
-    },
     "error": {
       "notEnrolledTitle": "No estás inscripto en este curso",
       "notEnrolledBody": "Por eso no hay inventario para mostrar. Si creés que es un error, avisale al profesor del curso.",
@@ -19483,17 +19547,46 @@
     },
     "title": "MI INVENTARIO",
     "lives": "{{ current }} de {{ max }} vidas",
-    "tally": "{{ free }} libres · {{ reserved }} reservadas · {{ coins }} monedas",
+    "livesCurrent": "{{ current }} vidas",
+    "livesOver": "{{ current }} vidas (el máximo del curso ahora es {{ max }})",
+    "tally": "{{ free }} disponibles · {{ reserved }} reservadas · {{ coins }} monedas",
+    "board": {
+      "title": "Mi mochila",
+      "hint": "Tocá un ítem para sumarlo a tu equipo. Pasá el mouse o enfocalo para ver qué hace.",
+      "appliesTo": "Sirve en: {{ scope }}",
+      "owned": "Tenés {{ count }}",
+      "inTeam": "En tu equipo: {{ count }}",
+      "total": "{{ items }} ítems distintos · {{ units }} unidades",
+      "tipPress": "Tocá para sumarlo a tu equipo o sacarlo.",
+      "tipMore": "Tocá para sumar otra unidad.",
+      "tipFull": "Tu equipo está lleno. Sacá un ítem para sumar este.",
+      "tipRemove": "Tocá para sacarlo de tu equipo.",
+      "tipLocked": "Tus datos están desactualizados. Tocá «volver a intentar» arriba para actualizarlos.",
+      "type": "Tipo de desafío",
+      "typeAny": "Todos"
+    },
+    "dock": {
+      "lives": "Vidas",
+      "team": "Tu equipo · {{ count }}",
+      "teamHint": "Tocá un ítem del equipo para sacar una unidad.",
+      "teamEmpty": "Todavía no elegiste ítems.",
+      "full": "Tu equipo está lleno. Sacá un ítem para sumar otro.",
+      "stale": "Tus datos están desactualizados. Tocá «volver a intentar» para actualizarlos y poder equipar.",
+      "equip": "Equipar ({{ count }})",
+      "saveTeam": "Guardar equipo",
+      "saving": "Guardando..."
+    },
+    "equipErrorTitle": "No se pudo equipar",
+    "equipSomeGone": "Alguna unidad ya no estaba disponible (por ejemplo, está en uso en un desafío) y no se equipó. El resto se guardó.",
+    "equipTooMany": "Mientras tanto se equipó algo desde otro lado y tu equipo ya no entra en la mochila. No se cambió nada: sacá un ítem y probá de nuevo.",
+    "noneToEquipTitle": "No tenés ítems para equipar ahora",
+    "noneToEquipBody": "Los ítems que están en uso o que ya se gastaron no aparecen acá.",
     "staleTitle": "Datos desactualizados",
     "staleDefault": "Accounting no respondió; se muestra la última información conocida.",
     "lastRead": "Última lectura: {{ at }}",
     "retry": "volver a intentar",
     "emptyTitle": "Todavía no tenés ítems",
     "emptyBody": "Los ítems se consiguen completando desafíos.",
-    "state": "Estado",
-    "type": "Tipo",
-    "appliesTo": "Aplica a",
-    "uses": "Usos",
     "page": "INVENTARIO",
     "back": "◀ Volver",
     "loading": "Cargando inventario...",
@@ -22477,7 +22570,8 @@
       "pointsSum": "Los puntos suman {{ total }}: tienen que sumar exactamente 100 para poder guardar.",
       "review": "Revisar",
       "moreErrors": "…y {{ count }} más",
-      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar)."
+      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar).",
+      "stateBannerAria": "Estado del YAML"
     },
     "limitsEdit": {
       "title": "Perfil y límites",
@@ -24255,6 +24349,8 @@
     },
     "respond": {
       "sectionLabel": "Sección {{ n }}",
+      "subtitle": "{{ subject }} • UTN FRC",
+      "subtitleFallback": "Universidad Tecnológica Nacional",
       "successAllToastBody": "Muchas gracias por tu evaluación. Has completado todas las encuestas obligatorias.",
       "title": "Encuesta de Satisfacción",
       "loading": "Cargando formulario de evaluación...",
@@ -24274,7 +24370,8 @@
       "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
       "errorToastTitle": "No pudimos enviar tu evaluación",
       "errorToastBody": "Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar.",
-      "noCohort": "Identificador de cohorte no especificado."
+      "noCohort": "Identificador de cohorte no especificado.",
+      "scaleHint": "Calificá de 1 a 5 estrellas"
     },
     "matrix": {
       "label": "Matriz de evaluación",
@@ -24922,7 +25019,7 @@
         "itemsAllowed": "Ítems de la tienda",
         "scoreRounding": "Redondeo de la nota",
         "coins": "Monedas",
-        "xpMultiplier": "Multiplicador de XP",
+        "xp": "XP máxima a otorgar",
         "tutorEnabled": "Tutor",
         "evaluatorEnabled": "Evaluador"
       },
@@ -24953,13 +25050,15 @@
         "rounding": "El redondeo de la nota no es válido.",
         "items": "La opción de ítems de la tienda no es válida.",
         "xpConversion": "No se pueden convertir los puntos de XP para esta dificultad.",
-        "xpMultiplier": "El multiplicador de XP debe estar entre 0 y 10, con hasta 2 decimales."
+        "xpPoints": "La XP tiene que ser un número entero dentro del rango de la dificultad."
       },
       "warnings": {
         "retiredLanguage": "El lenguaje importado está retirado; elegí uno vigente antes de guardar.",
         "retiredModality": "La modalidad importada está retirada; elegí una vigente antes de guardar.",
         "unknownLanguage": "El lenguaje importado no está en el catálogo; elegí uno vigente antes de guardar.",
         "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar.",
+        "xpAdjusted": "La XP del archivo quedaba fuera del rango de la dificultad y se ajustó al límite más cercano.",
+        "xpZeroAdjusted": "El archivo no otorgaba XP, pero esta dificultad exige un mínimo: se puso el mínimo de la dificultad. Revisalo antes de guardar.",
         "unknownFrontend": "El frontend importado no está disponible para este lenguaje; se seleccionó «Ninguno»."
       },
       "dropTitle": "Arrastrá el .json acá",
@@ -25016,7 +25115,9 @@
       "scoreOutOf": "de {{max}}",
       "coinsLabel": "Monedas al aprobar",
       "coinsSuffix": "monedas",
-      "xpLabel": "XP al aprobar",
+      "xpLabel": "XP máxima a otorgar",
+      "xpFlatLabel": "XP a otorgar",
+      "xpHelpName": "Regla de recompensa de XP",
       "xpSuffix": "XP",
       "attemptsLabel": "Intentos",
       "attemptsSuffix": "intentos",
@@ -25063,8 +25164,9 @@
       "thresholdHint": "Puntaje mínimo.",
       "coinsHint": "Para la tienda del estudiante.",
       "timeLimitPlaceholder": "Sin límite",
-      "xpStandardHint": "Es la XP estándar para esta dificultad: {{baseXp}}.",
-      "xpChangedHint": "La XP estándar para esta dificultad es {{baseXp}}.",
+      "xpStandardHint": "Vacío usa la XP estándar de esta dificultad: {{baseXp}}. Podés poner entre {{min}} y {{max}}.",
+      "xpChangedHint": "Con puntaje completo entrega hasta la XP indicada; con un puntaje de aprobación menor, entrega la parte proporcional. El estándar es {{baseXp}}. Ingresá entre {{min}} y {{max}}.",
+      "xpFlatHint": "Entrega {{ value }} XP fijas al aprobar, independientemente del puntaje. Ingresá entre {{ min }} y {{ max }}.",
       "itemsAllowed": "Permitidos",
       "itemsNotAllowed": "No permitidos",
       "timeLimitActionDisabledHint": "Solo aplica con tiempo por intento.",
@@ -25162,7 +25264,8 @@
       },
       "validation": {
         "titleRequired": "Escribí un título.",
-        "reviewTitle": "Revisá: título",
+        "reviewTitle": "Falta el título del desafío",
+        "reviewTitleDetail": "Escribí un título en «El desafío» para continuar.",
         "descriptionHtmlTooLong": "La descripción HTML no puede superar los 20.000 caracteres."
       }
     },

@@ -45,7 +45,12 @@ export type AuctionCardAction = 'openNow' | 'schedule' | 'edit' | 'discard' | 'c
       <article class="auction-card">
         <div class="lot">
           <span class="lot-art" aria-hidden="true">
-            <generic-item-icon [kind]="auction().itemKind" [tier]="2" [size]="40" />
+            <generic-item-icon
+              [kind]="auction().itemKind"
+              [tier]="auction().itemIcon.shape"
+              [variant]="auction().itemIcon.variant"
+              [size]="40"
+            />
           </span>
           <div class="lot-text">
             @if (preview()) {
