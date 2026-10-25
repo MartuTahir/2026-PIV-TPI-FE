@@ -67,7 +67,8 @@ import type { WellbeingFeedbackView } from '../../data-access/wellbeing.view';
     }
 
     .feedback[data-tone='improve'] {
-      background: color-mix(in srgb, var(--tpi-primary) 9%, var(--tpi-surface));
+      background: color-mix(in srgb, #e0b15a 18%, var(--tpi-surface));
+      border: 1px solid color-mix(in srgb, #e0b15a 55%, transparent);
     }
 
     .feedback__head {
@@ -87,8 +88,8 @@ import type { WellbeingFeedbackView } from '../../data-access/wellbeing.view';
     }
 
     .feedback[data-tone='improve'] .feedback__icon {
-      color: var(--tpi-primary);
-      background: color-mix(in srgb, var(--tpi-primary) 16%, transparent);
+      color: #c4922a;
+      background: color-mix(in srgb, #e0b15a 28%, transparent);
     }
 
     .eyebrow {
@@ -137,7 +138,7 @@ import type { WellbeingFeedbackView } from '../../data-access/wellbeing.view';
     }
 
     .feedback[data-tone='improve'] .feedback__comparison {
-      color: var(--tpi-primary);
+      color: #c4922a;
     }
 
     .feedback__empty {

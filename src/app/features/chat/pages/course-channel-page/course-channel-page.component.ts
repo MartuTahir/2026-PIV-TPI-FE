@@ -84,6 +84,9 @@ const PRESENCE_OWNER = 'course-channel';
     } @else {
       <app-course-channel-view
         [channelName]="channelName()"
+        [channelId]="channelId() ?? null"
+        [selfId]="authorId()"
+        [memberIds]="receiptMembers()"
         [status]="status()"
         [onlineCount]="onlineCount()"
         [messages]="messages()"
@@ -216,8 +219,18 @@ export class CourseChannelPageComponent {
     return null;
   });
 
-  /** The course name is not part of the channel contract yet, so it stays generic. */
-  readonly channelName = computed(() => this.i18n.t('chat.courseChannel.title'));
+  /** The sala takes the course name. A friend-style title stays on the direct room. */
+  readonly channelName = computed(() => {
+    const courseId = this.courseId();
+    const course = courseId
+      ? this.panelData.courses().find(item => item.id === courseId)
+      : undefined;
+    return course?.name ?? this.i18n.t('chat.courseChannel.title');
+  });
+
+  readonly receiptMembers = computed(() =>
+    (this.channel()?.members ?? []).map(member => member.userId),
+  );
 
   /**
    * Channel whose online count is read. Null while the channel resource is in
@@ -274,6 +287,7 @@ export class CourseChannelPageComponent {
 
   readonly messages = computed<CourseChannelMessage[]>(() => {
     const reportedIds = this.channelState.reportedMessageIds();
+    const clearedIds = this.channelState.clearedReportIds();
     return this.channelState.messages().map(message => ({
       id: message.id || message.clientMessageId,
       text: message.text,
@@ -286,11 +300,17 @@ export class CourseChannelPageComponent {
       courseAccent:
         this.roleFor(message.authorId) === 'PROFESSOR' ? courseAccent(this.courseId() ?? '') : null,
       status: message.status,
+      createdAt: message.createdAt,
       displayMessage: message.displayMessage,
       mentions: (message.mentions ?? []).flatMap(userId => this.people.nameOf(userId) ?? []),
       highlighted: message.id === this.aroundMessageId(),
       replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
-      reported: reportedIds.has(message.id),
+      reported: reportedIds.has(message.id || message.clientMessageId),
+      review: reportedIds.has(message.id || message.clientMessageId)
+        ? clearedIds.has(message.id || message.clientMessageId)
+          ? 'cleared'
+          : 'pending'
+        : undefined,
     }));
   });
 

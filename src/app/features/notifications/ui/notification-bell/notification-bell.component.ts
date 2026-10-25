@@ -43,6 +43,7 @@ import {
   type UserNotification,
 } from '../../data-access/models/notification.model';
 import { filterTabLabel } from '../../data-access/notification-category-label';
+import { categoryAccent } from '../../data-access/notification-filter-tabs';
 import {
   EMPTY_NOTIFICATION_FILTERS,
   hasActiveFilters,
@@ -256,6 +257,11 @@ export class NotificationBellComponent {
     const title = chatNotificationTitle(item.title, name, item.notificationType);
     if (name && isPlaceholderPersonName(title)) return name;
     return isPlaceholderPersonName(title) ? this.i18n.t('notifications.untitled') : title;
+  }
+
+  /** Colour of the category, the same one as its filter and the preference dot. */
+  itemAccent(item: UserNotification): string {
+    return categoryAccent(item.category);
   }
 
   /** Category name of an item, one of the six short labels. */

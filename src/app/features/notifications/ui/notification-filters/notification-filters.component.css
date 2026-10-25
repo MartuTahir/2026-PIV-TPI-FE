@@ -5,10 +5,9 @@
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(11rem, 16rem) minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: var(--space-3);
-  row-gap: var(--space-3);
+  gap: var(--space-3);
 }
 
 .filters-compact {
@@ -17,17 +16,25 @@
 }
 
 .filters-search {
-  grid-column: 1 / -1;
+  grid-column: 1;
+  grid-row: 1;
   min-width: 0;
 }
 
 /* Six equal tabs. The panel padding is the same space on both sides. */
 .filters-tabs {
   display: grid;
+  grid-column: 2;
+  grid-row: 1;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.25rem;
   min-width: 0;
   width: 100%;
+}
+
+.filters-compact .filters-tabs {
+  grid-column: 1;
+  grid-row: auto;
 }
 
 .filters-tab {
@@ -36,12 +43,12 @@
   min-width: 0;
   margin: 0;
   padding: 0.4rem 0.15rem;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--notice-accent, var(--border-subtle));
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--tpi-text-secondary);
+  color: var(--notice-accent, var(--tpi-text-secondary));
   font: inherit;
-  font-size: 0.68rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
   line-height: 1.15;
   text-align: center;
@@ -61,20 +68,34 @@
 }
 
 .filters-tab.is-on {
-  border-color: var(--tpi-primary);
-  background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
+  border-color: var(--notice-accent, var(--tpi-primary));
+  background: color-mix(in srgb, var(--notice-accent, var(--tpi-primary)) 16%, transparent);
   color: var(--tpi-text);
 }
 
 .filters-unread {
+  grid-column: 3;
+  grid-row: 1;
   justify-self: end;
 }
 
-/* The two dates share one row and the same width as the tabs above them. */
+/* The square sits to the right of "No leídas". */
+.check-end ::ng-deep .tpi-check {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+
+.check-end ::ng-deep .tpi-check input {
+  inset-inline: auto 0;
+}
+
+/* Desde and Hasta share one row under the search. */
 .filters-dates {
   display: grid;
-  grid-column: 1;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-column: 1 / 3;
+  grid-row: 2;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 14rem);
+  justify-content: start;
   gap: var(--space-3);
   min-width: 0;
 }
@@ -87,9 +108,4 @@
   grid-column: 1 / -1;
   margin: 0;
   color: var(--tpi-danger);
-}
-
-.filters-clear {
-  grid-column: 2;
-  justify-self: end;
 }

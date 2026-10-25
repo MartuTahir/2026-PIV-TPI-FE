@@ -136,6 +136,21 @@ export function componentIsWeak(component: WellbeingComponent, weakest: string |
   return weakestComponentKey(weakest) === normalizedKey(component.key);
 }
 
+export function componentHelpKey(key: string): string | null {
+  switch (normalizedKey(key)) {
+    case 'AVANCE':
+      return 'wellbeing.info.pillars.avance';
+    case 'XP':
+      return 'wellbeing.info.pillars.xp';
+    case 'VIDAS_CONSTANCIA':
+      return 'wellbeing.info.pillars.vidas';
+    case 'IA':
+      return 'wellbeing.info.pillars.ia';
+    default:
+      return null;
+  }
+}
+
 export function componentNameKey(key: string): string | null {
   switch (normalizedKey(key)) {
     case 'AVANCE':

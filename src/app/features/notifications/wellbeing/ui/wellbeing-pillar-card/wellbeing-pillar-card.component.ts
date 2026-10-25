@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import {
   AppearanceService,
   GenericBadge,
+  GenericButton,
   GenericCard,
   GenericIcon,
   GenericProgress,
@@ -13,6 +14,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import type { WellbeingComponent } from '../../data-access/wellbeing.models';
 import {
   componentDetailLines,
+  componentHelpKey,
   componentIcon,
   componentNameKey,
   componentTone,
@@ -27,7 +29,7 @@ import {
 @Component({
   selector: 'app-wellbeing-pillar-card',
   standalone: true,
-  imports: [GenericBadge, GenericCard, GenericIcon, GenericProgress, TPipe],
+  imports: [GenericBadge, GenericButton, GenericCard, GenericIcon, GenericProgress, TPipe],
   template: `
     <generic-card padding="md" class="pillar-card" [class.pillar-card--weak]="weak()">
       <article class="pillar" [class.pillar--xp]="component().key === 'XP'">
@@ -55,6 +57,20 @@ import {
 
           <div class="pillar__title">
             <h3 class="pillar__name">{{ nameLabel() }}</h3>
+            @if (helpText(); as help) {
+              <button
+                genericButton
+                type="button"
+                variant="quiet"
+                size="sm"
+                class="pillar__help"
+                [attr.aria-label]="help"
+                [attr.title]="help"
+              >
+                ?
+                <span class="pillar__help-bubble" role="tooltip">{{ help }}</span>
+              </button>
+            }
           </div>
 
           <div class="pillar__meta">
@@ -179,7 +195,47 @@ import {
     }
 
     .pillar__title {
+      display: flex;
+      align-items: center;
       min-width: 0;
+      gap: 0.15rem;
+    }
+
+    .pillar__help {
+      position: relative;
+      margin-inline-start: 0.35rem;
+      padding: 0 0.35rem;
+      border: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      color: var(--tpi-text-secondary);
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .pillar__help-bubble {
+      display: none;
+      position: absolute;
+      z-index: 3;
+      top: calc(100% + 0.35rem);
+      left: 0;
+      width: max-content;
+      max-width: 16rem;
+      padding: 0.45rem 0.6rem;
+      border-radius: 0.5rem;
+      background: var(--tpi-surface, var(--bg-surface));
+      color: var(--tpi-text);
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.35;
+      text-align: start;
+      white-space: normal;
+      box-shadow: 0 8px 24px color-mix(in srgb, black 28%, transparent);
+    }
+
+    .pillar__help:hover .pillar__help-bubble,
+    .pillar__help:focus-visible .pillar__help-bubble {
+      display: block;
     }
 
     .pillar__name {
@@ -263,6 +319,11 @@ export class WellbeingPillarCardComponent {
 
   readonly locale = computed(() => localeOf(this.i18n.lang()));
   readonly nameKey = computed(() => componentNameKey(this.component().key));
+  readonly helpText = computed(() => {
+    this.i18n.lang();
+    const key = componentHelpKey(this.component().key);
+    return key ? this.i18n.t(key) : null;
+  });
   readonly nameLabel = computed(() => {
     this.i18n.lang();
     const key = this.nameKey();

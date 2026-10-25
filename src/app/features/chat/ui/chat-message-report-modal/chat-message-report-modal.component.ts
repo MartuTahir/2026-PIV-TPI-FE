@@ -59,9 +59,7 @@ export interface ChatMessageReportSubmitPayload {
       (closed)="cancelled.emit()"
     >
       <form class="report-form" (submit)="submit($event)" novalidate>
-        <generic-callout tone="gold" [title]="'chat.report.noticeTitle' | t">
-          <p>{{ 'chat.report.notice' | t }}</p>
-        </generic-callout>
+        <generic-callout tone="gold" [title]="'chat.report.notice' | t" />
 
         @if (requestError()) {
           <generic-callout tone="red" [title]="'chat.report.errorTitle' | t">

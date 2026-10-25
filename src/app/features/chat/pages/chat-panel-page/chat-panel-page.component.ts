@@ -28,15 +28,15 @@ import {
   GenericIconButton,
   GenericInput,
   GenericSearchField,
-  GenericSelect,
   GenericSegmentedOption,
-  GenericSelectOption,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
+import { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { resolvePendingTarget } from '../../data-access/chat-notification-target';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
@@ -64,7 +64,7 @@ import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-resu
 import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
 import { ChatPanelRequestsComponent } from '../../ui/chat-panel-requests/chat-panel-requests.component';
 import { ChatBroadcastIconComponent } from '../../ui/chat-broadcast-icon/chat-broadcast-icon.component';
-import { ChatNewGroupComponent } from '../../ui/chat-new-group/chat-new-group.component';
+import { ChatComposeListComponent } from '../../ui/chat-compose-list/chat-compose-list.component';
 import { PickablePerson } from '../../ui/chat-people-picker/chat-people-picker.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
@@ -75,8 +75,10 @@ const PRESENCE_OWNER = 'chat-panel';
 export interface DifusionRecipient {
   readonly userId: string;
   readonly name: string;
+  readonly role: string;
   readonly courseId: string;
   readonly courseName: string;
+  readonly courseTag: string;
 }
 
 export interface DifusionHistoryItem {
@@ -106,7 +108,7 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     DatePipe,
     ChatPanelComponent,
     ChatPanelRequestsComponent,
-    ChatNewGroupComponent,
+    ChatComposeListComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
     CourseChannelPageComponent,
@@ -120,7 +122,7 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     GenericInput,
     GenericSearchField,
     ChatBroadcastIconComponent,
-    GenericSelect,
+    MultiSelectDropdownComponent,
     GenericTextarea,
     TPipe,
   ],
@@ -164,6 +166,19 @@ export class ChatPanelPageComponent {
   /** Why the last attempt to create a group failed; null when nothing failed. */
   readonly newGroupError = signal<string | null>(null);
 
+  /** Everyone the caller can reach, once each, for the "+" directory. */
+  readonly composePeople = computed<readonly PanelDirectoryPerson[]>(() => {
+    const self = this.auth.currentUser()?.id ?? null;
+    const seen = new Set<string>();
+    const people: PanelDirectoryPerson[] = [];
+    for (const person of this.directoryPeople()) {
+      if (!person.userId || person.userId === self || seen.has(person.userId)) continue;
+      seen.add(person.userId);
+      people.push(person);
+    }
+    return people;
+  });
+
   /**
    * People the caller may invite to a friend group: students and professors of their courses, never
    * themselves. Admins belong to no course, so they are not offered.
@@ -185,6 +200,20 @@ export class ChatPanelPageComponent {
 
   /** Group rooms of every course, followed by the friend groups. */
   readonly groupRows = computed<readonly PanelRow[]>(() => this.data.allGroupRows());
+
+  /** Person or room open on the right. The full-screen header uses it instead of "Mensajes". */
+  readonly openRoomTitle = computed(() => {
+    const target = this.state.target();
+    if (target === null) return null;
+    if (target.kind === 'friend') return target.title;
+    if (target.kind === 'course') {
+      return this.data.courses().find(course => course.id === target.courseId)?.name ?? null;
+    }
+    return (
+      this.directoryPeople().find(person => person.existingConversationId === target.conversationId)
+        ?.name ?? null
+    );
+  });
 
   /**
    * Counterparts of the listed rows, whose presence the panel shows. Read as one
@@ -506,12 +535,35 @@ export class ChatPanelPageComponent {
     this.expanded.set(true);
   }
 
-  /** Opens the "Nuevo grupo" form, on the group tab of whichever view is showing. */
+  /** Opens the people directory. The search at the top filters it. */
   openNewGroup(): void {
     this.newGroupError.set(null);
-    this.state.selectTab('group');
-    this.expandedTab.set('group');
     this.newGroupOpen.set(true);
+  }
+
+  /**
+   * Starts a 1:1 with one person. An existing room opens; a new one sends the request
+   * and stays on the directory.
+   */
+  writeTo(person: PanelDirectoryPerson): void {
+    if (this.opening()) return;
+    const existing = (person as PanelPersonRow).existingConversationId;
+    if (existing) {
+      this.newGroupOpen.set(false);
+      this.state.openTarget({ kind: 'direct', conversationId: existing });
+      return;
+    }
+    this.opening.set(true);
+    this.data
+      .openWith(person, person.courseId ?? null)
+      .pipe(
+        finalize(() => this.opening.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => this.toast.success(this.i18n.t('chat.compose.sent', { name: person.name })),
+        error: (error: unknown) => this.toast.error(this.openErrorText(error)),
+      });
   }
 
   /** Leaves the form without creating anything. */
@@ -587,28 +639,45 @@ export class ChatPanelPageComponent {
   /** Signals for the Difusión compose flow. */
   readonly difusionName = signal('');
   readonly difusionDraft = signal('');
-  readonly difusionCourseFilter = signal<string>('ALL');
-  /** Options of the course filter: every course, or all of them at once. */
-  readonly difusionCourseOptions = computed<GenericSelectOption[]>(() => [
-    { value: 'ALL', label: 'Todos los cursos' },
-    ...this.data.courses().map(course => ({ value: course.id, label: course.name })),
-  ]);
+  readonly difusionQuery = signal('');
+  /** Course ids included in the broadcast. Empty means every course. */
+  readonly difusionCourseIds = signal<string[]>([]);
+  readonly difusionCourseOptions = computed<MultiSelectOption[]>(() =>
+    this.data.courses().map(course => ({ value: course.id, label: course.name })),
+  );
   readonly difusionSelectedRecipients = signal<ReadonlySet<string>>(new Set());
   readonly difusionHistory = signal<readonly DifusionHistoryItem[]>([]);
   readonly difusionSelectedHistory = signal<DifusionHistoryItem | null>(null);
 
-  /** People of the selected course filter (or all courses when ALL). */
+  /** People of the selected courses. An empty selection keeps every course. */
   readonly difusionFilteredPeople = computed<readonly DifusionRecipient[]>(() => {
-    const filter = this.difusionCourseFilter();
+    const selected = new Set(this.difusionCourseIds());
     const all = this.directoryPeople();
-    const people = filter === 'ALL' ? all : all.filter(p => p.courseId === filter);
-    return people.map(p => ({
-      userId: p.userId,
-      name: p.name,
-      courseId: p.courseId ?? '',
-      courseName: this.data.courses().find(c => c.id === p.courseId)?.name ?? p.courseId ?? '',
-    }));
+    const people = selected.size === 0 ? all : all.filter(p => selected.has(p.courseId ?? ''));
+    const query = this.difusionQuery().trim().toLocaleLowerCase();
+    return people
+      .filter(p => !query || p.name.toLocaleLowerCase().includes(query))
+      .map(p => ({
+        userId: p.userId,
+        name: p.name,
+        role: p.role,
+        courseId: p.courseId ?? '',
+        courseName: this.data.courses().find(c => c.id === p.courseId)?.name ?? p.courseId ?? '',
+        courseTag: p.courseTag ?? '',
+      }));
   });
+
+  initials(name: string): string {
+    const parts = name
+      .trim()
+      .split(/\s+/)
+      .filter(part => part.length > 0);
+    return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase();
+  }
+
+  setDifusionCourses(ids: readonly string[]): void {
+    this.difusionCourseIds.set([...ids]);
+  }
 
   toggleDifusionRecipient(userId: string): void {
     this.difusionSelectedRecipients.update(set => {

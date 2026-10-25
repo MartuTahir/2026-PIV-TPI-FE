@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -103,7 +104,9 @@ export class NotificationChannelsComponent {
   readonly isDiscordLinked = computed(() => this.preferences()?.discord_linked ?? false);
 
   /** The six personal categories, always in the same order. */
-  readonly categories = computed<readonly NotificationCategory[]>(() => ALL_NOTIFICATION_CATEGORIES);
+  readonly categories = computed<readonly NotificationCategory[]>(
+    () => ALL_NOTIFICATION_CATEGORIES,
+  );
 
   readonly telegramOpenHref = computed(() => telegramAppHref(this.telegramDeepLink()));
 
@@ -282,18 +285,34 @@ export class NotificationChannelsComponent {
     if (this.isGeneratingDiscordOAuth()) {
       return;
     }
+    // Open during the click, before the request returns, so the browser does not block it.
+    const popup = window.open('', '_blank');
     this.isGeneratingDiscordOAuth.set(true);
     this.discordReturnError.set(null);
     this.preferencesService.issueDiscordOAuth().subscribe({
       next: response => {
         this.isGeneratingDiscordOAuth.set(false);
-        this.discordOAuth.set(response);
+        const url = discordAuthorizeUrl(response);
+        if (!url) {
+          popup?.close();
+          this.toast.error(this.i18n.t('notifications.personalPreferences.errorGeneratingDiscord'));
+          return;
+        }
+        this.discordOAuth.set({ ...response, authorize_url: url });
         this.discordReturnOpen.set(true);
-        window.open(response.authorize_url, '_blank', 'noopener,noreferrer');
+        if (popup) {
+          popup.location.href = url;
+        } else {
+          window.open(url, '_blank', 'noopener,noreferrer');
+        }
       },
-      error: () => {
+      error: (error: unknown) => {
         this.isGeneratingDiscordOAuth.set(false);
-        this.toast.error(this.i18n.t('notifications.personalPreferences.errorGeneratingDiscord'));
+        popup?.close();
+        const detail = discordErrorDetail(error);
+        this.toast.error(
+          detail ?? this.i18n.t('notifications.personalPreferences.errorGeneratingDiscord'),
+        );
       },
     });
   }
@@ -376,4 +395,21 @@ export class NotificationChannelsComponent {
     this.telegramCategories.set(new Set(telegram));
     this.discordCategories.set(new Set(discord));
   }
+}
+
+/** Authorize URL, whether the wire kept snake_case or the client folded it. */
+function discordAuthorizeUrl(response: DiscordUserOAuthResponse | null | undefined): string | null {
+  if (!response) return null;
+  const raw = response as DiscordUserOAuthResponse & { authorizeUrl?: string };
+  const url = raw.authorize_url ?? raw.authorizeUrl ?? '';
+  return url.startsWith('https://') ? url : null;
+}
+
+/** Sentence the server sent with the failure, when it has one. */
+function discordErrorDetail(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse)) return null;
+  const body: unknown = error.error;
+  if (!body || typeof body !== 'object') return null;
+  const detail = (body as { detail?: unknown }).detail;
+  return typeof detail === 'string' && detail.trim() ? detail.trim() : null;
 }

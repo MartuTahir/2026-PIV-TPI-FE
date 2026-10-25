@@ -6190,6 +6190,10 @@
     }
   },
   "chat": {
+    "receipt": {
+      "typing": "escribiendo…",
+      "seen": "visto"
+    },
     "notes": {
       "title": "Notas",
       "people": "Notas de personas",
@@ -6245,14 +6249,16 @@
       "copied": "Mensaje copiado",
       "copyFailed": "No se pudo copiar el mensaje",
       "statusPendingReview": "En revisión de moderación",
-      "statusReportedReview": "En revisión por reporte"
+      "statusReportedReview": "Mensaje en revisión",
+      "statusReviewed": "Mensaje revisado",
+      "blockedByNorms": "Mensaje bloqueado por incumplir las normas de convivencia"
     },
     "report": {
       "title": "Reportar mensaje",
       "subtitle": "El mensaje será analizado por moderación automática y puesto a disposición del equipo docente.",
-      "noticeTitle": "Antes de enviar",
-      "notice": "Reportá únicamente si el mensaje vulnera las normas de convivencia del curso. Los reportes maliciosos o reiterados pueden ser sancionados.",
-      "reasonLabel": "Motivo del reporte",
+      "noticeTitle": "Reportá únicamente si el mensaje incumple las normas de convivencia",
+      "notice": "Reportá únicamente si el mensaje incumple las normas de convivencia",
+      "reasonLabel": "Motivo",
       "reasonPlaceholder": "Seleccioná un motivo",
       "reasons": {
         "harassment": "Acoso o intimidación",
@@ -6497,6 +6503,12 @@
         "inbox": "Cuando alguien quiera escribirte o sumarte a un grupo, lo vas a ver acá.",
         "spam": "Acá llegan las solicitudes de personas con las que no compartís un curso."
       }
+    },
+    "compose": {
+      "write": "Escribir",
+      "createGroup": "Crear grupo",
+      "sent": "Le enviaste una solicitud a {{ name }}",
+      "empty": "No hay participantes con ese nombre."
     },
     "newGroup": {
       "action": "Nuevo grupo",
@@ -20394,7 +20406,8 @@
       "title": "Sin notificaciones",
       "description": "Cuando haya avisos nuevos, van a aparecer acá.",
       "filteredTitle": "Ninguna notificación coincide",
-      "filteredDescription": "Probá con otros filtros o borralos para ver todo."
+      "filteredDescription": "Probá con otros filtros o borralos para ver todo.",
+      "unreadOnly": "No tienen notificaciones sin leer"
     },
     "errors": {
       "load": "No se pudieron cargar las notificaciones."
@@ -20414,6 +20427,7 @@
       "invitations": "{{ count }} invitaciones a grupos"
     },
     "page": {
+      "back": "Volver",
       "lead": "Mantenete al día con todo lo que pasa en tu aprendizaje.",
       "results": "{{ count }} notificaciones",
       "listHeading": "Lista de notificaciones",

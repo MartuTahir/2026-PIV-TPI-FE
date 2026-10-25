@@ -1,5 +1,15 @@
 <section class="history">
   <header class="history-header">
+    <button
+      genericIconButton
+      type="button"
+      size="sm"
+      class="history-back"
+      [attr.aria-label]="'notifications.page.back' | t"
+      (click)="back()"
+    >
+      <generic-icon class="history-back-icon" name="chevron" [size]="16" />
+    </button>
     <div class="history-heading">
       <p class="history-eyebrow">{{ 'notifications.eyebrow' | t }}</p>
       <generic-title [level]="1">{{ 'notifications.title' | t }}</generic-title>
@@ -56,15 +66,15 @@
           }
         </div>
       } @else if (visibleItems().length === 0) {
-        @if (isFiltered()) {
+        @if (filters().unreadOnly) {
+          <p class="history-unread-empty" role="status">
+            {{ 'notifications.empty.unreadOnly' | t }}
+          </p>
+        } @else if (isFiltered()) {
           <generic-empty-state
             [title]="'notifications.empty.filteredTitle' | t"
             [description]="'notifications.empty.filteredDescription' | t"
-          >
-            <generic-button action variant="ghost" size="sm" type="button" (click)="clearFilters()">
-              {{ 'notifications.filters.clear' | t }}
-            </generic-button>
-          </generic-empty-state>
+          />
         } @else {
           <generic-empty-state
             [title]="'notifications.empty.title' | t"

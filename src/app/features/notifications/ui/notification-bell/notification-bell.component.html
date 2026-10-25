@@ -4,7 +4,7 @@
   [panelLabel]="'notifications.bell.panelLabel' | t"
   placement="bottom"
   alignment="end"
-  [width]="416"
+  [width]="560"
   [open]="service.isPanelOpen()"
   (openChange)="onOpenChange($event)"
 >
@@ -68,6 +68,7 @@
         {{ 'notifications.markAllRead' | t }}
       </generic-button>
       <generic-checkbox
+        class="check-end"
         [label]="'notifications.filters.unreadShort' | t"
         [checked]="service.filters().unreadOnly"
         (checkedChange)="setUnreadOnly($event)"
@@ -94,15 +95,13 @@
     @if (service.isLoading() && service.notifications().length === 0) {
       <generic-spinner [label]="'notifications.loading' | t" />
     } @else if (visibleNotifications().length === 0) {
-      @if (isFiltered()) {
+      @if (service.filters().unreadOnly) {
+        <p class="bell-unread-empty" role="status">{{ 'notifications.empty.unreadOnly' | t }}</p>
+      } @else if (isFiltered()) {
         <generic-empty-state
           [title]="'notifications.empty.filteredTitle' | t"
           [description]="'notifications.empty.filteredDescription' | t"
-        >
-          <generic-button action variant="ghost" size="sm" type="button" (click)="clearFilters()">
-            {{ 'notifications.filters.clear' | t }}
-          </generic-button>
-        </generic-empty-state>
+        />
       } @else {
         <generic-empty-state
           [title]="'notifications.empty.title' | t"
@@ -119,6 +118,7 @@
               type="button"
               class="bell-item"
               [class.bell-item-unread]="!item.isRead"
+              [style.--notice-accent]="itemAccent(item)"
               (click)="openItem(item)"
               (mouseenter)="showPeek(item, $event)"
               (mouseleave)="hidePeek(item)"
@@ -147,7 +147,12 @@
             }
             @if (peek()?.id === item.id) {
               <!-- Visual only: the button above already carries the full text for screen readers. -->
-              <div class="bell-peek" [class.bell-peek-above]="peek()?.above" aria-hidden="true">
+              <div
+                class="bell-peek"
+                [class.bell-peek-above]="peek()?.above"
+                [style.--notice-accent]="itemAccent(item)"
+                aria-hidden="true"
+              >
                 <ng-container *ngTemplateOutlet="itemContent; context: { $implicit: item }" />
               </div>
             }
@@ -162,7 +167,13 @@
           {{ 'notifications.bell.invitations' | t: { count: invitationCount() } }}
         </generic-button>
       }
-      <generic-button variant="ghost" size="sm" type="button" (click)="openHistory()">
+      <generic-button
+        class="bell-see-all"
+        variant="quiet"
+        size="sm"
+        type="button"
+        (click)="openHistory()"
+      >
         {{ 'notifications.bell.seeAll' | t }}
         <generic-icon name="arrow-right" [size]="16" />
       </generic-button>

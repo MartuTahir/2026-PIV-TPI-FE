@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 
 import { vi } from 'vitest';
 
-import { GenericButton, GenericCheckbox, GenericInput, GenericSearchField } from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericInput, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import type { NotificationCategorySummary } from '../../data-access/models/notification.model';
@@ -12,10 +12,7 @@ import {
   EMPTY_NOTIFICATION_FILTERS,
   type NotificationFilters,
 } from '../../data-access/notification-filters';
-import {
-  NotificationFiltersComponent,
-  SEARCH_DEBOUNCE_MS,
-} from './notification-filters.component';
+import { NotificationFiltersComponent, SEARCH_DEBOUNCE_MS } from './notification-filters.component';
 
 const DICTIONARY = {
   'notifications.filters.tabs.GRADES': 'Calificaciones',
@@ -70,7 +67,8 @@ describe('NotificationFiltersComponent', () => {
   }
 
   function tabs(): HTMLButtonElement[] {
-    return [...fixture.nativeElement.querySelectorAll<HTMLButtonElement>('.filters-tab')];
+    const root = fixture.nativeElement as ParentNode;
+    return [...root.querySelectorAll<HTMLButtonElement>('.filters-tab')];
   }
 
   afterEach(() => {
@@ -108,7 +106,7 @@ describe('NotificationFiltersComponent', () => {
       'Mercado',
       'Sistema',
     ]);
-    expect(fixture.nativeElement.querySelector('generic-checkbox')).toBeNull();
+    expect((fixture.nativeElement as ParentNode).querySelector('generic-checkbox')).toBeNull();
   });
 
   it('has no search box or dates in the compact version', () => {
@@ -171,15 +169,9 @@ describe('NotificationFiltersComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rango inválido');
   });
 
-  it('clears every filter, and offers it only while one is in use', () => {
-    create('full');
-    expect(fixture.debugElement.queryAll(By.directive(GenericButton)).length).toBe(0);
+  it('does not offer a clear button', () => {
+    create('full', { ...EMPTY_NOTIFICATION_FILTERS, unreadOnly: true });
 
-    fixture.componentRef.setInput('filters', { ...EMPTY_NOTIFICATION_FILTERS, unreadOnly: true });
-    fixture.detectChanges();
-    const clear = fixture.debugElement.query(By.directive(GenericButton));
-    (clear.nativeElement as HTMLElement).dispatchEvent(new Event('click'));
-
-    expect(emitted).toEqual([EMPTY_NOTIFICATION_FILTERS]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.filters-clear')).toBeNull();
   });
 });

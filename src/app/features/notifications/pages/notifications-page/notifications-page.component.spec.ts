@@ -306,20 +306,18 @@ describe('NotificationsPageComponent', () => {
     expect(extras['queryParamsHandling']).toBe('merge');
   });
 
-  it('says nothing matches the filters and offers to clear them', () => {
+  it('says there are no unread notifications and nothing else', () => {
     create({ unread: '1' });
 
-    expect(host().textContent).toContain('Ninguna notificación coincide');
-    fixture.componentInstance.clearFilters();
-    const [, extras] = router.navigate.mock.calls.at(-1) as [unknown[], Record<string, unknown>];
-    expect((extras['queryParams'] as Record<string, unknown>)['unread']).toBeNull();
+    expect(host().textContent).toContain('No tienen notificaciones sin leer');
+    expect(host().textContent).not.toContain('Limpiar filtros');
   });
 
-  it('offers a clear button next to the filters while one is in use', () => {
+  it('does not offer a clear button next to the filters', () => {
     http.items = [notification('a')];
     create({ unread: '1' });
 
-    expect(host().querySelector('app-notification-filters .filters-clear')).not.toBeNull();
+    expect(host().querySelector('app-notification-filters .filters-clear')).toBeNull();
   });
 
   it('shows the plain empty state when there are no filters', () => {

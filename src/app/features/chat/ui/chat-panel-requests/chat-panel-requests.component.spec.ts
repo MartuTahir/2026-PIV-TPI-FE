@@ -78,9 +78,7 @@ describe('ChatPanelRequestsComponent', () => {
   it('offers Recibidas and SPAM, with how many wait in SPAM, and emits the folder picked', () => {
     const picked = vi.fn();
     fixture.componentInstance.folderChange.subscribe(picked);
-    const folders = Array.from(
-      element().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
-    );
+    const folders = Array.from(element().querySelectorAll<HTMLButtonElement>('.folder-chip'));
 
     expect(folders.map(folder => folder.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Recibidas',

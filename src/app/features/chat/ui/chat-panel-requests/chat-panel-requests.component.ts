@@ -1,11 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import {
-  GenericAvatar,
-  GenericButton,
-  GenericEmptyState,
-  GenericSegmented,
-  GenericSegmentedOption,
-} from '@2026-p4-fe/ui';
+import { GenericAvatar, GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -22,17 +16,38 @@ import {
 @Component({
   selector: 'app-chat-panel-requests',
   standalone: true,
-  imports: [GenericAvatar, GenericButton, GenericEmptyState, GenericSegmented, TPipe],
+  imports: [GenericAvatar, GenericButton, GenericEmptyState, TPipe],
   template: `
     <div class="requests">
-      <generic-segmented
-        class="requests-folders"
-        size="sm"
-        [label]="'chat.requests.folders' | t"
-        [options]="folderOptions()"
-        [value]="folder()"
-        (valueChange)="pickFolder($event)"
-      />
+      <div class="requests-folders" role="group" [attr.aria-label]="'chat.requests.folders' | t">
+        <div class="requests-folder-track">
+          <generic-button
+            class="folder-chip folder-inbox"
+            variant="ghost"
+            size="sm"
+            type="button"
+            [attr.aria-pressed]="folder() === 'INBOX'"
+            (click)="pickFolder('INBOX')"
+          >
+            {{ 'chat.requests.inbox' | t }}
+          </generic-button>
+          <generic-button
+            class="folder-chip folder-spam"
+            variant="ghost"
+            size="sm"
+            type="button"
+            [attr.aria-pressed]="folder() === 'SPAM'"
+            (click)="pickFolder('SPAM')"
+          >
+            {{ 'chat.requests.spam' | t }}
+            @if (spamCount() > 0) {
+              <span class="folder-count">{{ spamCount() }}</span>
+            }
+          </generic-button>
+          <span class="requests-folder-slot" aria-hidden="true"></span>
+        </div>
+        <span class="requests-folder-plus" aria-hidden="true"></span>
+      </div>
 
       <div class="requests-heading">
         <span class="requests-heading-label">{{ 'chat.requests.pending' | t }}</span>
@@ -139,8 +154,73 @@ import {
       padding: var(--space-2);
     }
 
+    /* Recibidas lines up with Individuales and SPAM with Grupales. The spacer matches the +. */
     .requests-folders {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      border: 0;
+      background: transparent;
+    }
+
+    .requests-folder-track {
+      display: flex;
+      flex: 1 1 auto;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
+    .folder-chip,
+    .requests-folder-slot {
       display: block;
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    .requests-folder-plus {
+      flex: 0 0 2rem;
+      width: 2rem;
+    }
+
+    .folder-chip {
+      border: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      padding: 0;
+    }
+
+    .folder-chip ::ng-deep .tpi-btn {
+      width: 100%;
+      height: 2rem;
+      min-height: 2rem;
+      justify-content: center;
+      border: 1px solid transparent !important;
+      box-shadow: none !important;
+      background: transparent !important;
+    }
+
+    .folder-inbox ::ng-deep .tpi-btn {
+      border-color: var(--tpi-success) !important;
+      color: var(--tpi-success) !important;
+    }
+
+    .folder-spam ::ng-deep .tpi-btn {
+      border-color: var(--tpi-danger) !important;
+      color: var(--tpi-danger) !important;
+    }
+
+    .folder-inbox[aria-pressed='true'] ::ng-deep .tpi-btn,
+    .folder-inbox ::ng-deep .tpi-btn[aria-pressed='true'] {
+      background: color-mix(in srgb, var(--tpi-success) 14%, transparent) !important;
+    }
+
+    .folder-spam[aria-pressed='true'] ::ng-deep .tpi-btn,
+    .folder-spam ::ng-deep .tpi-btn[aria-pressed='true'] {
+      background: color-mix(in srgb, var(--tpi-danger) 14%, transparent) !important;
+    }
+
+    .folder-count {
+      margin-inline-start: var(--space-1);
     }
 
     /* "Solicitudes pendientes" on the left, how many are new on the right. */
@@ -244,19 +324,6 @@ export class ChatPanelRequestsComponent {
   readonly count = computed(
     () => this.requests().length + (this.folder() === 'INBOX' ? this.invitations().length : 0),
   );
-
-  readonly folderOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    const spam = this.spamCount();
-    return [
-      { value: 'INBOX', label: this.i18n.t('chat.requests.inbox') },
-      {
-        value: 'SPAM',
-        label: this.i18n.t('chat.requests.spam'),
-        count: spam > 0 ? spam : undefined,
-      },
-    ];
-  });
 
   pickFolder(value: string): void {
     if (value === 'INBOX' || value === 'SPAM') {

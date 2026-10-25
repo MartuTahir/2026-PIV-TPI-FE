@@ -455,11 +455,9 @@ describe('NotificationBellComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(panel().textContent).toContain('Ninguna notificación coincide');
-    const clear = [...panel().querySelectorAll('generic-empty-state generic-button[action]')].find(
-      element => element.textContent?.includes('Limpiar filtros'),
-    );
-    (clear as HTMLElement).click();
+    expect(panel().textContent).toContain('No tienen notificaciones sin leer');
+    expect(panel().textContent).not.toContain('Limpiar filtros');
+    fixture.componentInstance.clearFilters();
     fixture.detectChanges();
 
     expect(http.params.at(-1)).toEqual({ page: 0, size: 10 });

@@ -6190,6 +6190,10 @@
     }
   },
   "chat": {
+    "receipt": {
+      "typing": "typing…",
+      "seen": "seen"
+    },
     "notes": {
       "title": "Notes",
       "people": "People's notes",
@@ -6245,14 +6249,16 @@
       "copied": "Message copied",
       "copyFailed": "The message could not be copied",
       "statusPendingReview": "Under moderation review",
-      "statusReportedReview": "Under report review"
+      "statusReportedReview": "Message under review",
+      "statusReviewed": "Message reviewed",
+      "blockedByNorms": "Message blocked for breaking the conduct guidelines"
     },
     "report": {
       "title": "Report message",
       "subtitle": "The message will be analyzed by automated moderation and made available to the teaching staff.",
-      "noticeTitle": "Before sending",
-      "notice": "Only report if the message violates the course conduct guidelines. Malicious or repetitive reports may be penalized.",
-      "reasonLabel": "Report reason",
+      "noticeTitle": "Only report if the message breaks the conduct guidelines",
+      "notice": "Only report if the message breaks the conduct guidelines",
+      "reasonLabel": "Reason",
       "reasonPlaceholder": "Select a reason",
       "reasons": {
         "harassment": "Harassment or bullying",
@@ -6497,6 +6503,12 @@
         "inbox": "When someone wants to write to you or add you to a group, you will see it here.",
         "spam": "Requests from people who share no course with you land here."
       }
+    },
+    "compose": {
+      "write": "Write",
+      "createGroup": "Create group",
+      "sent": "You sent a request to {{ name }}",
+      "empty": "No participants match that name."
     },
     "newGroup": {
       "action": "New group",
@@ -20394,7 +20406,8 @@
       "title": "No notifications",
       "description": "New notices will show up here.",
       "filteredTitle": "No notifications match",
-      "filteredDescription": "Try other filters or clear them to see everything."
+      "filteredDescription": "Try other filters or clear them to see everything.",
+      "unreadOnly": "You have no unread notifications"
     },
     "errors": {
       "load": "Notifications could not be loaded."
@@ -20414,6 +20427,7 @@
       "invitations": "{{ count }} group invitations"
     },
     "page": {
+      "back": "Back",
       "lead": "Stay on top of everything happening in your learning.",
       "results": "{{ count }} notifications",
       "listHeading": "Notification list",

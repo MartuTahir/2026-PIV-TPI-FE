@@ -77,6 +77,8 @@ export class ChatChannelStateService {
 
   /** Set of message ids the viewer reported in the current channel session. */
   readonly reportedMessageIds = signal<ReadonlySet<string>>(new Set());
+  /** Reports the moderation let stand. The message keeps a reviewed mark and cannot be reported again. */
+  readonly clearedReportIds = signal<ReadonlySet<string>>(new Set());
 
   /** Computed flag indicating whether any messages in this channel are currently blocked. */
   readonly hasBlockedMessages = computed(() =>
@@ -129,6 +131,7 @@ export class ChatChannelStateService {
     this.latestBlockedFeedback.set(null);
     this.replyToId.set(null);
     this.reportedMessageIds.set(new Set());
+    this.clearedReportIds.set(new Set());
     this.clearWaiting();
     this.agentNotice.set(null);
 
@@ -177,6 +180,7 @@ export class ChatChannelStateService {
     this.latestBlockedFeedback.set(null);
     this.replyToId.set(null);
     this.reportedMessageIds.set(new Set());
+    this.clearedReportIds.set(new Set());
     this.clearWaiting();
     this.agentNotice.set(null);
   }
@@ -519,6 +523,26 @@ export class ChatChannelStateService {
     this.reportedMessageIds.update(set => new Set([...set, messageId]));
   }
 
+  /** The report was turned down: the message stands, with a reviewed mark, and cannot be reported again. */
+  markReportCleared(messageId: string): void {
+    this.markReported(messageId);
+    this.clearedReportIds.update(set => new Set([...set, messageId]));
+  }
+
+  /** The report was accepted: the message is blocked for breaking the conduct rules. */
+  markReportDenied(messageId: string): void {
+    this.markReported(messageId);
+    this.messages.update(list =>
+      list.map(message => {
+        const id = message.id || message.clientMessageId;
+        if (id !== messageId) {
+          return message;
+        }
+        return { ...message, status: 'BLOCKED', moderationStatus: 'BLOCKED' };
+      }),
+    );
+  }
+
   /**
    * Marks a pending message as successfully delivered.
    * Typically called when public broadcast or confirmation receipt arrives.
@@ -641,6 +665,9 @@ export class ChatChannelStateService {
             : message,
         ),
       );
+      if (this.reportedMessageIds().has(broadcast.messageId)) {
+        this.markReportCleared(broadcast.messageId);
+      }
       return;
     }
 

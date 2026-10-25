@@ -76,6 +76,9 @@ const PRESENCE_OWNER = 'direct-conversation';
   template: `
     <app-direct-conversation-view
       [title]="peerTitle()"
+      [channelId]="roomId() ?? null"
+      [selfId]="actorId()"
+      [memberIds]="receiptMembers()"
       [peerPresence]="peerPresence()"
       [messages]="messages()"
       [institutional]="institutional()"
@@ -304,8 +307,17 @@ export class DirectConversationPageComponent {
     }
     const peerId = this.peerId();
     const peerName = peerId ? this.people.nameOf(peerId) : undefined;
-    return peerName ?? 'Chat';
+    if (peerName) return peerName;
+    const roomId = this.roomId();
+    const fromPanel = this.panelData
+      .allPeople()
+      .find(person => person.userId === peerId || person.existingConversationId === roomId);
+    return fromPanel?.name ?? this.i18n.t('chat.panel.unknownPerson');
   });
+
+  readonly receiptMembers = computed(() =>
+    this.accessResource.error() ? [] : [...(this.accessResource.value()?.memberIds ?? [])],
+  );
 
   /** Presence of the counterpart; `UNKNOWN` renders no indicator. */
   readonly peerPresence = computed(() => this.presence.statusOf(this.peerId()));
@@ -377,6 +389,7 @@ export class DirectConversationPageComponent {
 
   readonly messages = computed<CourseChannelMessage[]>(() => {
     const reportedIds = this.channelState.reportedMessageIds();
+    const clearedIds = this.channelState.clearedReportIds();
     return this.channelState.messages().map(message => ({
       id: message.id || message.clientMessageId,
       text: message.text,
@@ -389,9 +402,15 @@ export class DirectConversationPageComponent {
           ? courseAccent(this.accessResource.value()?.courseId ?? this.roomId() ?? '')
           : null,
       status: message.status,
+      createdAt: message.createdAt,
       displayMessage: message.displayMessage,
       replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
       reported: reportedIds.has(message.id || message.clientMessageId),
+      review: reportedIds.has(message.id || message.clientMessageId)
+        ? clearedIds.has(message.id || message.clientMessageId)
+          ? 'cleared'
+          : 'pending'
+        : undefined,
     }));
   });
 

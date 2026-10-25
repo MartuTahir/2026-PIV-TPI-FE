@@ -65,6 +65,10 @@ export interface CourseChannelMessage {
   readonly citations?: readonly AgentCitation[];
   /** True when the viewer has reported this message; shows the "En revisión" indicator. */
   readonly reported?: boolean;
+  /** pending while moderation decides; cleared once the message is allowed to stand. */
+  readonly review?: 'pending' | 'cleared';
+  /** When the message was sent, so a later read can mark it visto. */
+  readonly createdAt?: string;
 }
 
 /**
@@ -99,6 +103,7 @@ export interface CourseChannelMessage {
       [class.message--role-admin]="message().authorRole === 'ADMIN'"
       [class.message--role-student]="message().authorRole === 'STUDENT'"
       [class.message--blocked]="isBlocked()"
+      [class.message--review]="isUnderReview()"
       [class.message--highlighted]="message().highlighted"
       [class.message--pending]="isPending()"
       [class.message--with-menu]="hasMenu()"
@@ -132,15 +137,27 @@ export interface CourseChannelMessage {
             {{ 'chat.mentions.highlighted' | t }}
           </generic-badge>
         }
+        @if (isReviewed()) {
+          <span
+            class="message__reviewed"
+            role="img"
+            [attr.title]="'chat.channel.statusReviewed' | t"
+            [attr.aria-label]="'chat.channel.statusReviewed' | t"
+          >
+            ✓
+          </span>
+        }
       </div>
       @if (isBlocked()) {
         <p class="message__text">
           {{
-            message().displayMessage ||
-              ((message().from === 'me'
-                ? 'chat.channel.blockedNotice'
-                : 'chat.channel.blockedNoticeThem'
-              ) | t)
+            message().reported
+              ? ('chat.channel.blockedByNorms' | t)
+              : message().displayMessage ||
+                ((message().from === 'me'
+                  ? 'chat.channel.blockedNotice'
+                  : 'chat.channel.blockedNoticeThem'
+                ) | t)
           }}
         </p>
       } @else {
@@ -191,6 +208,8 @@ export interface CourseChannelMessage {
             <span aria-hidden="true">🕒</span>
             {{ 'chat.channel.statusReportedReview' | t }}
           </span>
+        } @else if (seen() && message().from === 'me') {
+          <span class="message__seen" role="status">{{ 'chat.receipt.seen' | t }}</span>
         }
       }
       @if (hasMenu()) {
@@ -259,26 +278,49 @@ export interface CourseChannelMessage {
     .message--me {
       border: 0;
       border-radius: 1.15rem 1.15rem 0.35rem 1.15rem;
-      background: var(--accent-primary);
-      box-shadow: 0 8px 18px color-mix(in srgb, var(--accent-primary) 35%, transparent);
-      color: var(--bg-app, #fff);
+      background: #b9e4f7;
+      box-shadow: 0 8px 18px rgb(90 170 210 / 28%);
+      color: #111;
     }
 
-    .message--professor {
-      border-color: var(--course-accent);
-      box-shadow:
-        0 0 0 1px var(--course-accent),
-        0 14px 30px color-mix(in srgb, var(--course-accent) 35%, transparent);
+    .message:not(.message--me) {
+      background: #e6e8ec;
+      color: #111;
+      border: 1px solid #d5d8de;
     }
 
-    .message--blocked {
-      background: color-mix(in srgb, #ef4444 16%, var(--bg-surface, #fff));
-      box-shadow: 0 8px 18px rgb(239 68 68 / 20%);
-      color: #fecaca;
+    .message--professor:not(.message--me) {
+      border: 2px solid #e0b15a;
+      box-shadow: none;
     }
 
-    :host-context([data-theme='light']) .message--blocked {
-      color: #991b1b;
+    .message--blocked,
+    .message--me.message--blocked,
+    .message--professor.message--blocked {
+      background: #ef4444;
+      border: 2px solid #b91c1c;
+      box-shadow: none;
+      color: #fff;
+    }
+
+    .message--blocked .message__name,
+    .message--blocked ::ng-deep .trigger {
+      color: #fff !important;
+    }
+
+    .message--review:not(.message--blocked),
+    .message--me.message--review:not(.message--blocked),
+    .message--professor.message--review:not(.message--blocked) {
+      background: #facc15;
+      border: 2px solid #ca8a04;
+      box-shadow: none;
+      color: #111;
+    }
+
+    .message--review:not(.message--blocked) .message__name,
+    .message--review:not(.message--blocked) ::ng-deep .trigger,
+    .message--review .message__status--reported {
+      color: #111 !important;
     }
 
     .message__meta {
@@ -359,23 +401,40 @@ export interface CourseChannelMessage {
       }
     }
 
-    .message__name {
-      font-size: 0.75rem;
+    .message__name,
+    .message__meta .trigger {
+      color: #111 !important;
+      font-size: 0.9rem;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+    }
+
+    .message--me .message__name,
+    .message--me .trigger {
+      color: #111 !important;
       font-weight: 700;
-      letter-spacing: 0.02em;
     }
 
-    .message--professor .message__name,
-    .message--role-admin .message__name {
-      color: var(--course-accent);
+    .message ::ng-deep .trigger {
+      color: #111 !important;
+      font-weight: 800;
     }
 
-    .message--role-admin {
-      --course-accent: var(--tpi-secondary);
+    .message--me ::ng-deep .trigger {
+      color: #111 !important;
+      font-weight: 700;
     }
 
-    .message--role-student .message__name {
-      box-shadow: inset 0 -2px 0 color-mix(in srgb, currentColor 35%, transparent);
+    .message--professor:not(.message--me) .message__name,
+    .message--professor:not(.message--me) ::ng-deep .trigger {
+      color: #c4922a !important;
+      font-weight: 800;
+    }
+
+    .message__reviewed {
+      color: var(--tpi-success);
+      font-weight: 800;
+      line-height: 1;
     }
 
     /* The answered message above the text, as in a messaging app: a bar, its author and two lines. */
@@ -428,6 +487,14 @@ export interface CourseChannelMessage {
     .message__status {
       font-size: 0.75rem;
       opacity: 0.8;
+    }
+
+    .message__seen {
+      align-self: flex-end;
+      color: #53bdeb;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
     }
 
     .message__status--reported {
@@ -486,6 +553,8 @@ export class ChannelMessageItemComponent {
   /** True when the message is shown inside the chat panel (see `CHAT_COMPACT_LAYOUT`). */
   protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
   readonly message = input.required<CourseChannelMessage>();
+  /** The last message I sent, once the other members have it open. */
+  readonly seen = input(false);
   /** When true, teacher messages also carry the institutional badge (HU3/4). */
   readonly institutional = input(false);
   /** Report of someone else's message to LLM moderation and teaching staff (HU 5/3). */
@@ -530,10 +599,13 @@ export class ChannelMessageItemComponent {
 
   readonly isPending = computed(() => this.message().status === 'PENDING_REVIEW');
 
-  /** True when the viewer reported this message and it is still under review. */
+  /** True when the viewer reported this message and moderation has not decided yet. */
   readonly isUnderReview = computed(
-    () => this.message().reported === true && this.message().status === 'DELIVERED',
+    () => this.message().review === 'pending' && this.message().status === 'DELIVERED',
   );
+
+  /** The report was dismissed: the message stands and cannot be reported again. */
+  readonly isReviewed = computed(() => this.message().review === 'cleared');
 
   /** Only a message the server has stored can be answered: the backend refuses a parent it does not know. */
   private readonly canReply = computed(() => SERVER_MESSAGE_ID.test(this.message().id));
@@ -543,6 +615,7 @@ export class ChannelMessageItemComponent {
     () =>
       !this.message().agent &&
       !this.message().reported &&
+      this.message().review !== 'cleared' &&
       this.message().from === 'them' &&
       this.message().status === 'DELIVERED' &&
       SERVER_MESSAGE_ID.test(this.message().id),

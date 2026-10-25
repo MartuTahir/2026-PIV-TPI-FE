@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -26,6 +27,7 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import { noteRead, noteTyping, othersTyping, seenByEveryone } from '../../data-access/chat-receipt';
 import { CHAT_MESSAGE_MAX_LENGTH, ChatBlockState } from '../../data-access/chat.models';
 import type { PresenceStatus } from '../../data-access/presence.models';
 import {
@@ -70,7 +72,12 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
   template: `
     <section class="conversation">
       <header class="conversation__header">
-        <h2 class="conversation__title">{{ title() }}</h2>
+        <div class="conversation__identity">
+          <h2 class="conversation__title" [class.tpi-sr-only]="compact">{{ title() }}</h2>
+          @if (peerTyping()) {
+            <span class="conversation__typing" role="status">{{ 'chat.receipt.typing' | t }}</span>
+          }
+        </div>
         <app-presence-dot [status]="peerPresence()" [showLabel]="true" />
         <div class="conversation__controls">
           @if (!readOnly()) {
@@ -160,6 +167,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               <app-channel-message-item
                 [message]="message"
                 [institutional]="institutional()"
+                [seen]="message.id === seenId()"
                 (reply)="reply.emit(message)"
                 (report)="report.emit(message)"
               />
@@ -218,6 +226,8 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
         >
           <generic-input
             [label]="'chat.teacherDirect.inputLabel' | t"
+            [labelHidden]="true"
+            [ariaLabel]="'chat.teacherDirect.inputLabel' | t"
             [placeholder]="'chat.teacherDirect.placeholder' | t"
             [disabled]="composerLocked() || sending()"
             [maxlength]="messageMaxLength"
@@ -284,6 +294,19 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     /* The presence state sits next to the title, and inside the chat panel this
        header is narrow: let the name wrap (even an unbroken one) instead of
        pushing the state out of the row. */
+    .conversation__identity {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      min-width: 0;
+    }
+
+    .conversation__typing {
+      color: var(--tpi-success);
+      font-size: var(--fs-small);
+      font-style: italic;
+    }
+
     .conversation__title {
       margin: 0;
       min-width: 0;
@@ -350,8 +373,15 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     }
 
     :host(.conversation-compact) .conversation__title {
-      font-family: var(--font-ui);
-      font-size: var(--fs-title-3);
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     :host(.conversation-compact) .conversation__feed {
@@ -371,7 +401,11 @@ export class DirectConversationViewComponent {
   /** True when the full-page views are hosted in the chat panel (see `CHAT_COMPACT_LAYOUT`). */
   protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
 
-  readonly title = input('Chat');
+  readonly title = input('');
+  /** Room these receipts belong to. Empty turns typing and "visto" off. */
+  readonly channelId = input<string | null>(null);
+  readonly selfId = input<string | null>(null);
+  readonly memberIds = input<readonly string[]>([]);
   /**
    * Presence of the person on the other side (HU3/18 T07). `UNKNOWN` — the
    * default — renders no indicator, because it means the presence could not be
@@ -423,6 +457,29 @@ export class DirectConversationViewComponent {
   readonly leaveRequested = output<void>();
 
   readonly draft = signal('');
+  private readonly receiptTick = signal(0);
+
+  readonly peerTyping = computed(() => {
+    this.receiptTick();
+    const channelId = this.channelId();
+    return channelId ? othersTyping(channelId, this.selfId()) : false;
+  });
+
+  /** Last message of mine, once every other member has the room open after it. */
+  readonly seenId = computed(() => {
+    this.receiptTick();
+    const channelId = this.channelId();
+    if (!channelId) return null;
+    const lastOwn = [...this.messages()]
+      .reverse()
+      .find(
+        message => message.from === 'me' && message.status === 'DELIVERED' && message.createdAt,
+      );
+    if (!lastOwn?.createdAt) return null;
+    return seenByEveryone(channelId, this.selfId(), this.memberIds(), Date.parse(lastOwn.createdAt))
+      ? lastOwn.id
+      : null;
+  });
 
   /** The text field is closed in a read-only room and while a block stands, in either way. */
   readonly composerLocked = computed(() => this.readOnly() || this.blockState() !== 'NONE');
@@ -433,6 +490,25 @@ export class DirectConversationViewComponent {
   private hasAutoFocused = false;
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
+    const onStorage = (): void => this.receiptTick.update(tick => tick + 1);
+    window.addEventListener('storage', onStorage);
+    const timer = window.setInterval(onStorage, 1000);
+    destroyRef.onDestroy(() => {
+      window.removeEventListener('storage', onStorage);
+      window.clearInterval(timer);
+    });
+    effect(() => {
+      this.receiptTick();
+      const channelId = this.channelId();
+      const selfId = this.selfId();
+      if (channelId && selfId) noteRead(channelId, selfId);
+    });
+    effect(() => {
+      const channelId = this.channelId();
+      const selfId = this.selfId();
+      if (channelId && selfId && this.draft().trim()) noteTyping(channelId, selfId);
+    });
     // A reply starts from the menu of a message: the text field takes the focus, so it can be written.
     effect(() => {
       if (this.replyingTo() !== null) {

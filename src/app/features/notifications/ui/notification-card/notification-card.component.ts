@@ -29,6 +29,7 @@ import {
   isRetentionAlert,
   UserNotificationItem,
 } from '../../data-access/notifications.models';
+import { categoryAccent } from '../../data-access/notification-filter-tabs';
 import { absoluteTime, relativeTime } from '../../data-access/notification-time';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
@@ -63,6 +64,7 @@ const MENU_OPEN = 'open';
       class="notification-card"
       [class.urgent]="isUrgent()"
       [class.unread]="!item().isRead"
+      [style.--notice-accent]="accent()"
       tabindex="0"
       role="article"
       [attr.aria-label]="ariaLabel()"
@@ -171,8 +173,8 @@ const MENU_OPEN = 'open';
         column-gap: var(--space-4);
         box-sizing: border-box;
         padding: var(--space-4) var(--space-5);
-        border: 1px solid var(--border-subtle);
-        border-inline-start-width: 3px;
+        border: 2px solid var(--notice-accent, var(--border-subtle));
+        padding-inline-start: calc(var(--space-5) + 4px);
         border-radius: var(--radius-card);
         background: var(--bg-surface);
         color: var(--tpi-text);
@@ -183,8 +185,20 @@ const MENU_OPEN = 'open';
         outline: none;
       }
 
+      .notification-card::before {
+        content: '';
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block: 0;
+        width: 4px;
+        background: var(--notice-accent, var(--tpi-primary));
+        border-start-start-radius: inherit;
+        border-end-start-radius: inherit;
+        pointer-events: none;
+      }
+
       .notification-card:hover {
-        border-color: var(--tpi-border);
+        border-color: var(--notice-accent, var(--tpi-border));
       }
 
       .notification-card:focus-visible {
@@ -192,10 +206,14 @@ const MENU_OPEN = 'open';
         outline-offset: 2px;
       }
 
-      /* Unread notices carry the primary edge on the left, as in the design. */
+      /* Unread notices keep the category colour on the left edge. */
       .notification-card.unread {
-        border-inline-start-color: var(--accent-primary);
-        background: color-mix(in srgb, var(--accent-primary) 5%, var(--bg-surface));
+        border-inline-start-color: var(--notice-accent, var(--accent-primary));
+        background: color-mix(
+          in srgb,
+          var(--notice-accent, var(--accent-primary)) 8%,
+          var(--bg-surface)
+        );
       }
 
       .notification-card.urgent {
@@ -307,6 +325,8 @@ export class NotificationCardComponent {
 
   /** Notification data item to render. */
   readonly item = input.required<UserNotificationItem>();
+  /** Left edge colour, the same one as the category filter and the preference dot. */
+  protected readonly accent = computed(() => categoryAccent(this.item().category));
   /** Category name in the active language, shown as a tag when known. */
   readonly category = input<string | null>(null);
 

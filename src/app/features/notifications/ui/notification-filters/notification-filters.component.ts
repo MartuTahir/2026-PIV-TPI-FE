@@ -22,11 +22,11 @@ import type { NotificationCategorySummary } from '../../data-access/models/notif
 import {
   activeFilterTab,
   NOTIFICATION_FILTER_TABS,
+  tabAccent as filterTabAccent,
   type NotificationFilterTabId,
 } from '../../data-access/notification-filter-tabs';
 import {
   EMPTY_NOTIFICATION_FILTERS,
-  hasActiveFilters,
   type NotificationFilters,
 } from '../../data-access/notification-filters';
 
@@ -43,8 +43,8 @@ export const FILTER_TABS = NOTIFICATION_FILTER_TABS;
  * Filters of the notification history.
  *
  * `compact` is the bell: the six category tabs, full width.
- * `full` is the history page: search, the same tabs with "No leídas" beside them, then the
- * date range on one line as wide as the tabs.
+ * `full` is the history page: a short search, the tabs and "No leídas" on one line, then the
+ * date range on the next line, as wide as the tabs.
  * It only emits the new filters; the owner decides what to load.
  */
 @Component({
@@ -81,15 +81,17 @@ export class NotificationFiltersComponent {
 
   protected readonly tabs = FILTER_TABS;
 
-  /** The tab whose codes are exactly the ones applied. Several loose codes read as none. */
-  protected readonly activeTab = computed(() => activeFilterTab(this.filters().categories));
+  /** The tab whose codes are exactly the ones applied. A second press clears it at once. */
+  protected readonly activeTab = linkedSignal(() => activeFilterTab(this.filters().categories));
+
+  protected tabAccent(id: NotificationFilterTabId): string {
+    return filterTabAccent(id);
+  }
 
   protected tabLabel(id: NotificationFilterTabId): string {
     this.i18n.lang();
     return this.i18n.t(`notifications.filters.tabs.${id}`);
   }
-
-  protected readonly hasFilters = computed(() => hasActiveFilters(this.filters()));
 
   protected readonly invalidRange = computed(() => {
     const { from, to } = this.filters();
@@ -100,13 +102,16 @@ export class NotificationFiltersComponent {
     inject(DestroyRef).onDestroy(() => this.cancelSearch());
     // The catalog is still passed in; the six tabs no longer follow it.
     void this.categories;
+    void this.showClear;
   }
 
   protected selectTab(id: NotificationFilterTabId): void {
     if (this.activeTab() === id) {
+      this.activeTab.set(null);
       this.emit({ categories: [] });
       return;
     }
+    this.activeTab.set(id);
     const tab = FILTER_TABS.find(entry => entry.id === id);
     this.emit({ categories: tab ? [...tab.codes] : [] });
   }

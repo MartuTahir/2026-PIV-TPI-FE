@@ -1,5 +1,6 @@
 <app-chat-panel
   [view]="state.view()"
+  [heading]="openRoomTitle()"
   (back)="goBack()"
   (closed)="state.close()"
   (expand)="expanded.set(true)"
@@ -18,8 +19,9 @@
         <button
           genericButton
           variant="ghost"
+          size="sm"
           type="button"
-          class="panel-difusion panel-outlined"
+          class="panel-difusion panel-tool panel-outlined"
           [iconOnly]="true"
           [attr.aria-label]="'chat.panel.difusion' | t"
           (click)="openDifusion()"
@@ -49,8 +51,9 @@
         <button
           genericButton
           variant="ghost"
+          size="sm"
           type="button"
-          class="panel-new-group-button panel-outlined"
+          class="panel-new-group-button panel-tool panel-outlined"
           [iconOnly]="true"
           [attr.aria-label]="'chat.newGroup.action' | t"
           (click)="openNewGroup()"
@@ -68,12 +71,13 @@
         [description]="'chat.panel.empty.noCourses.description' | t"
       />
     } @else if (newGroupOpen()) {
-      <app-chat-new-group
-        [people]="groupCandidates()"
-        [busy]="creatingGroup()"
+      <app-chat-compose-list
+        [people]="composePeople()"
+        [query]="trimmedQuery()"
+        [busy]="creatingGroup() || opening()"
         [error]="newGroupError()"
+        (write)="writeTo($event)"
         (create)="createGroup($event)"
-        (cancelled)="closeNewGroup()"
       />
     } @else if (isSearching()) {
       <app-chat-panel-search-results
@@ -135,9 +139,19 @@
     <!-- Sidebar -->
     <aside class="chat-expanded-sidebar">
       <header class="expanded-header">
+        <button
+          genericIconButton
+          type="button"
+          size="sm"
+          class="expanded-back"
+          [attr.aria-label]="'chat.panel.back' | t"
+          (click)="expanded.set(false)"
+        >
+          <generic-icon class="expanded-back-icon" name="chevron" [size]="16" />
+        </button>
         <div class="expanded-heading">
           <p class="expanded-eyebrow">{{ 'chat.panel.eyebrow' | t }}</p>
-          <h2 class="expanded-title">{{ 'chat.panel.title' | t }}</h2>
+          <h2 class="expanded-title">{{ openRoomTitle() || ('chat.panel.title' | t) }}</h2>
         </div>
         <button
           genericIconButton
@@ -166,18 +180,24 @@
         <div class="panel-search-row">
           <generic-search-field
             class="panel-search"
-            [value]="state.query()"
+            [value]="expandedTab() === 'difusion' ? difusionQuery() : state.query()"
             [label]="'chat.panel.search.label' | t"
-            [placeholder]="'chat.panel.search.placeholder' | t"
+            [placeholder]="
+              expandedTab() === 'difusion'
+                ? 'Buscar por nombre, apellido o inicial'
+                : ('chat.panel.search.placeholder' | t)
+            "
             [clearLabel]="'chat.panel.search.clear' | t"
-            (valueChange)="state.setQuery($event)"
+            (valueChange)="
+              expandedTab() === 'difusion' ? difusionQuery.set($event) : state.setQuery($event)
+            "
           />
           @if (canSendDifusion()) {
             <button
               genericButton
               [variant]="expandedTab() === 'difusion' ? 'primary' : 'ghost'"
               type="button"
-              class="panel-difusion panel-outlined"
+              class="panel-difusion panel-tool panel-outlined"
               [iconOnly]="true"
               [attr.aria-label]="'chat.panel.difusion' | t"
               [attr.aria-pressed]="expandedTab() === 'difusion'"
@@ -187,7 +207,7 @@
             </button>
           }
         </div>
-        @if (expandedTab() !== 'difusion' && expandedTabOptions().length > 1) {
+        @if (expandedTabOptions().length > 1) {
           <div class="panel-tabs-row">
             <div class="panel-tabs" role="group" [attr.aria-label]="'chat.panel.tabs.aria' | t">
               @for (option of expandedTabOptions(); track option.value) {
@@ -207,8 +227,9 @@
             <button
               genericButton
               variant="ghost"
+              size="sm"
               type="button"
-              class="panel-new-group-button panel-outlined"
+              class="panel-new-group-button panel-tool panel-outlined"
               [iconOnly]="true"
               [attr.aria-label]="'chat.newGroup.action' | t"
               (click)="openNewGroup()"
@@ -221,41 +242,77 @@
 
       <div class="expanded-list">
         @if (newGroupOpen()) {
-          <app-chat-new-group
-            [people]="groupCandidates()"
-            [busy]="creatingGroup()"
+          <app-chat-compose-list
+            [people]="composePeople()"
+            [query]="trimmedQuery()"
+            [busy]="creatingGroup() || opening()"
             [error]="newGroupError()"
+            (write)="writeTo($event)"
             (create)="createGroup($event)"
-            (cancelled)="closeNewGroup()"
           />
         } @else if (expandedTab() === 'difusion') {
-          <!-- Difusión history sidebar: past broadcasts for quick reuse -->
-          <div class="expanded-difusion-list">
-            <div class="expanded-difusion-history-header">
-              <span>Historial</span>
-            </div>
-            @if (difusionHistory().length === 0) {
-              <p class="expanded-difusion-history-empty-sidebar">Sin difusiones previas.</p>
-            } @else {
-              @for (item of difusionHistory(); track item.id) {
-                <button
-                  genericButton
-                  variant="quiet"
-                  type="button"
-                  class="expanded-difusion-history-item"
-                  [class.expanded-difusion-history-item-active]="
-                    difusionSelectedHistory()?.id === item.id
-                  "
-                  (click)="reuseHistoryItem(item)"
-                >
-                  <span class="expanded-difusion-history-item-name">{{ item.name }}</span>
-                  <span class="expanded-difusion-history-item-text">{{ item.message }}</span>
-                  <span class="expanded-difusion-history-item-meta">
-                    {{ item.sentAt | date: 'dd/MM/yy' }} · {{ item.recipientCount }} dest.
-                  </span>
-                </button>
+          <div class="difusion-side">
+            <app-multi-select-dropdown
+              label="Cursos"
+              emptyLabel="Todos los cursos"
+              [options]="difusionCourseOptions()"
+              [selected]="difusionCourseIds()"
+              (selectionChange)="setDifusionCourses($event)"
+            />
+            <header class="difusion-card-head">
+              <div>
+                <h3 class="difusion-card-title">Seleccionar personas</h3>
+                <p class="difusion-card-meta">
+                  {{ difusionSelectedRecipients().size }}
+                  seleccionada{{ difusionSelectedRecipients().size === 1 ? '' : 's' }}
+                </p>
+              </div>
+              <button
+                genericButton
+                variant="quiet"
+                size="sm"
+                type="button"
+                (click)="selectAllFromCourse()"
+              >
+                Seleccionar todos
+              </button>
+            </header>
+            <ul class="difusion-people" role="list">
+              @if (difusionFilteredPeople().length === 0) {
+                <li class="difusion-empty">No hay personas en este curso.</li>
               }
-            }
+              @for (person of difusionFilteredPeople(); track person.userId + person.courseId) {
+                <li>
+                  <div class="difusion-person">
+                    <generic-checkbox
+                      class="difusion-check"
+                      [label]="person.name"
+                      [checked]="difusionSelectedRecipients().has(person.userId)"
+                      (checkedChange)="toggleDifusionRecipient(person.userId)"
+                    />
+                    <span class="difusion-avatar" aria-hidden="true">
+                      {{ initials(person.name) }}
+                    </span>
+                    <span class="difusion-person-text">
+                      <span class="difusion-person-name">{{ person.name }}</span>
+                      <span class="difusion-person-role">
+                        {{
+                          person.role === 'PROFESSOR'
+                            ? ('chat.panel.role.professor' | t)
+                            : ('chat.panel.role.student' | t)
+                        }}
+                        @if (person.courseName) {
+                          · {{ person.courseName }}
+                        }
+                      </span>
+                    </span>
+                    @if (person.courseTag) {
+                      <span class="difusion-tag">{{ person.courseTag }}</span>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
           </div>
         } @else if (expandedTab() === 'requests') {
           <app-chat-panel-requests
@@ -298,125 +355,50 @@
     <!-- Right panel: conversation or difusion compose or empty state -->
     <main class="chat-expanded-main">
       @if (expandedTab() === 'difusion') {
-        <div class="expanded-difusion-compose">
-          <!-- Header -->
-          <header class="expanded-difusion-compose-header">
-            <div class="expanded-difusion-broadcast-icon" aria-hidden="true">
-              <app-chat-broadcast-icon [size]="24" />
-            </div>
-            <div>
-              <h3 class="expanded-difusion-compose-title">Nueva difusión</h3>
-              <p class="expanded-difusion-compose-subtitle">
-                {{ difusionSelectedRecipients().size }} destinatario{{
-                  difusionSelectedRecipients().size === 1 ? '' : 's'
-                }}
-                seleccionado{{ difusionSelectedRecipients().size === 1 ? '' : 's' }}
-              </p>
-            </div>
-          </header>
-
-          <!-- Course filter + recipient list -->
-          <div class="expanded-difusion-recipients-panel">
-            <div class="expanded-difusion-filter-row">
-              <generic-select
-                class="expanded-difusion-filter-select"
-                label="Filtrar por curso"
-                [options]="difusionCourseOptions()"
-                [value]="difusionCourseFilter()"
-                (valueChange)="difusionCourseFilter.set($event)"
+        <div class="difusion-board">
+          <section class="difusion-card" aria-label="Redactar mensaje">
+            <header class="difusion-card-head">
+              <div>
+                <p class="difusion-private">
+                  <app-chat-broadcast-icon [size]="16" />
+                  Mensajes privados
+                </p>
+                <h3 class="difusion-card-title">Redactar mensaje</h3>
+              </div>
+            </header>
+            <div class="difusion-compose">
+              <generic-input
+                class="expanded-difusion-plain"
+                placeholder="Nombre"
+                ariaLabel="Nombre"
+                [value]="difusionName()"
+                (valueChange)="difusionName.set($event)"
               />
-              <button
-                genericButton
-                variant="quiet"
-                size="sm"
-                type="button"
-                class="expanded-difusion-select-all"
-                (click)="selectAllFromCourse()"
-              >
-                Seleccionar todos
-              </button>
-              @if (difusionSelectedRecipients().size > 0) {
-                <button
-                  genericButton
-                  variant="quiet"
-                  size="sm"
-                  type="button"
-                  class="expanded-difusion-clear-all"
-                  (click)="clearDifusionRecipients()"
-                >
-                  Limpiar
-                </button>
-              }
-            </div>
-
-            <ul class="expanded-difusion-recipient-list" role="list">
-              @if (difusionFilteredPeople().length === 0) {
-                <li class="expanded-difusion-recipient-empty">No hay personas en este curso.</li>
-              }
-              @for (person of difusionFilteredPeople(); track person.userId) {
-                <li class="expanded-difusion-recipient-item">
-                  <div class="expanded-difusion-recipient-label">
-                    <generic-checkbox
-                      class="expanded-difusion-recipient-checkbox"
-                      [label]="person.name"
-                      [checked]="difusionSelectedRecipients().has(person.userId)"
-                      (checkedChange)="toggleDifusionRecipient(person.userId)"
-                    />
-                    @if (difusionCourseFilter() === 'ALL') {
-                      <span class="expanded-difusion-recipient-course">
-                        {{ person.courseName }}
-                      </span>
-                    }
-                  </div>
-                </li>
-              }
-            </ul>
-          </div>
-
-          <!-- Message compose -->
-          <div class="expanded-difusion-compose-area">
-            <generic-input
-              class="expanded-difusion-name-input"
-              placeholder="Nombre de la difusión (para el historial)..."
-              ariaLabel="Nombre de la difusión"
-              [value]="difusionName()"
-              (valueChange)="difusionName.set($event)"
-            />
-            <div class="expanded-difusion-input-row">
               <generic-textarea
-                class="expanded-difusion-textarea"
-                label="Mensaje de difusión"
-                placeholder="Escribí un mensaje de difusión..."
-                [rows]="3"
+                label="Mensaje"
+                placeholder="Escribí el mensaje"
+                [rows]="8"
                 [value]="difusionDraft()"
                 (valueChange)="difusionDraft.set($event)"
               />
+              <p class="difusion-hint">Solo texto · Podés usar &#64;nombre para mencionar</p>
+            </div>
+            <footer class="difusion-sendbar">
+              <p class="difusion-count">
+                <strong>{{ difusionSelectedRecipients().size }}</strong>
+                destinatario{{ difusionSelectedRecipients().size === 1 ? '' : 's' }}
+              </p>
               <button
-                genericIconButton
+                genericButton
                 type="button"
-                size="sm"
-                class="expanded-difusion-send"
-                aria-label="Enviar difusión"
+                variant="primary"
                 [disabled]="!difusionDraft().trim() || difusionSelectedRecipients().size === 0"
                 (click)="sendDifusion()"
               >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="22" y1="2" x2="11" y2="13" />
-                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
-                </svg>
+                Enviar individualmente
               </button>
-            </div>
-          </div>
+            </footer>
+          </section>
         </div>
       } @else if (state.target()) {
         <div class="expanded-conversation">

@@ -910,7 +910,7 @@ describe('ChatPanelPageComponent', () => {
       element.querySelector<HTMLButtonElement>('button.panel-new-group-button')?.click();
       fixture.detectChanges();
 
-      expect(element.querySelector('app-chat-new-group')).not.toBeNull();
+      expect(element.querySelector('app-chat-compose-list')).not.toBeNull();
       expect(element.querySelector('app-chat-panel-list')).toBeNull();
     });
 

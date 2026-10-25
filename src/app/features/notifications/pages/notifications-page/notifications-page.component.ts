@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import type { Observable } from 'rxjs';
@@ -18,6 +19,8 @@ import type { Observable } from 'rxjs';
 import {
   GenericButton,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
   GenericPagination,
   GenericSkeleton,
   GenericTabs,
@@ -85,6 +88,8 @@ const TABS_ID_PREFIX = 'notifications';
     AnnouncePaginationDirective,
     GenericButton,
     GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
     GenericPagination,
     GenericSkeleton,
     GenericTabs,
@@ -106,6 +111,7 @@ export class NotificationsPageComponent {
   private readonly names = inject(UserLookupService);
   private readonly chatPanel = inject(ChatPanelStateService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
@@ -219,6 +225,10 @@ export class NotificationsPageComponent {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  back(): void {
+    this.location.back();
   }
 
   clearFilters(): void {

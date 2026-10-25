@@ -137,6 +137,7 @@ class MockToastService {
 
 class MockChatPanelDataService {
   readonly refreshUnread = vi.fn();
+  readonly courses = vi.fn(() => []);
 }
 
 class MockChatStompService {

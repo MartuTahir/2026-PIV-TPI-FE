@@ -60,7 +60,7 @@ import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component'
           <app-wellbeing-pet [pet]="pet()" />
           @if (stateBadge(); as state) {
             <generic-badge [tone]="state.tone" appearance="soft" size="md">
-              {{ state.descriptorKey | t }} · {{ state.labelKey | t }}
+              {{ state.descriptorKey | t }}
             </generic-badge>
           }
         </div>

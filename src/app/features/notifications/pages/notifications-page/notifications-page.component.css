@@ -13,8 +13,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: var(--space-4);
+}
+
+.history-back-icon {
+  transform: rotate(180deg);
+}
+
+.history-unread-empty {
+  margin: 0;
+  color: var(--tpi-text-secondary);
 }
 
 .history-heading {

@@ -4,6 +4,7 @@ import { I18nPort } from '../../../../core/i18n';
 import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
+import { ChatReportCreatedResponse } from '../../data-access/chat-reports.models';
 import { ChatReportsService } from '../../data-access/chat-reports.service';
 import {
   ChatMessageReportModalComponent,
@@ -77,11 +78,17 @@ export class ChatReportDockComponent {
     this.error.set('');
 
     this.reportsService.createReport(submitPayload.messageId, submitPayload.payload).subscribe({
-      next: () => {
+      next: (response: ChatReportCreatedResponse) => {
         this.reportedIds.update(ids =>
           ids.includes(submitPayload.messageId) ? ids : [...ids, submitPayload.messageId],
         );
-        this.channelState.markReported(submitPayload.messageId);
+        if (response.status === 'REJECTED' || response.status === 'RESUELTO') {
+          this.channelState.markReportCleared(submitPayload.messageId);
+        } else if (response.status === 'ACCEPTED') {
+          this.channelState.markReportDenied(submitPayload.messageId);
+        } else {
+          this.channelState.markReported(submitPayload.messageId);
+        }
         this.toast.success(this.i18n.t('chat.report.successToast'));
         this.targetMessageId.set(null);
         this.submitting.set(false);

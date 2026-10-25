@@ -20,6 +20,8 @@ import { ChatPanelView } from '../../data-access/chat-panel.models';
 })
 export class ChatPanelComponent {
   readonly view = input.required<ChatPanelView>();
+  /** Name of the open room. The list keeps the panel title. */
+  readonly heading = input<string | null>(null);
   readonly back = output<void>();
   /** The person asked to expand the panel to a full-screen overlay. */
   readonly expand = output<void>();
