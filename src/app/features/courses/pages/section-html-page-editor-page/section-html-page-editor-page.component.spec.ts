@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 
 import { GenericFileModal, ToastService } from '@2026-p4-fe/ui';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { englishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -189,6 +189,80 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       expect(message).toContain('1 MB');
       expect(message).toContain('Seleccioná un archivo más liviano o comprimilo');
       expect(message).not.toBe('gran-pagina.html supera 1 MB');
+    });
+
+    it('enforces file modal configuration, single file selection and 1 MB limit consistency', () => {
+      const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+        .componentInstance as GenericFileModal;
+      expect(modal.accept()).toBe('.html,.htm,text/html');
+      expect(modal.multiple()).toBe(false);
+      expect(modal.maxSizeMb()).toBe(1);
+      expect(modal.maxSizeHint()(1)).toBe('Hasta 1 MB');
+    });
+
+    it('renders visible rejection message and emits rejected output when an HTML file exceeds 1 MB', () => {
+      page.filePickerOpen.set(true);
+      fixture.detectChanges();
+
+      const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+        .componentInstance as GenericFileModal;
+      const rejectedSpy = vi.fn();
+      modal.rejected.subscribe(rejectedSpy);
+
+      const oversized = new File(['<html>...large...</html>'], 'gran-pagina.html', {
+        type: 'text/html',
+      });
+      Object.defineProperty(oversized, 'size', { value: 1024 * 1024 + 1 });
+
+      modal.onDrop({
+        preventDefault: vi.fn(),
+        dataTransfer: { files: [oversized] },
+      } as unknown as DragEvent);
+      fixture.detectChanges();
+
+      expect(rejectedSpy).toHaveBeenCalledWith([{ file: oversized, reason: 'size' }]);
+      expect(modal.error()).toBe(
+        'El archivo gran-pagina.html supera el límite de 1 MB. Seleccioná un archivo más liviano o comprimilo antes de continuar.',
+      );
+      expect(text()).toContain(
+        'El archivo gran-pagina.html supera el límite de 1 MB. Seleccioná un archivo más liviano o comprimilo antes de continuar.',
+      );
+    });
+
+    it('accepts an HTML file within the exact 1 MB limit', () => {
+      page.filePickerOpen.set(true);
+      fixture.detectChanges();
+
+      const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+        .componentInstance as GenericFileModal;
+      const rejectedSpy = vi.fn();
+      modal.rejected.subscribe(rejectedSpy);
+
+      const boundary = new File(['<html>...exact...</html>'], 'pagina.html', {
+        type: 'text/html',
+      });
+      Object.defineProperty(boundary, 'size', { value: 1024 * 1024 });
+
+      modal.onDrop({
+        preventDefault: vi.fn(),
+        dataTransfer: { files: [boundary] },
+      } as unknown as DragEvent);
+      fixture.detectChanges();
+
+      expect(rejectedSpy).not.toHaveBeenCalled();
+      expect(modal.error()).toBe('');
+      expect(modal.files()).toEqual([boundary]);
+    });
+
+    it('translates HTML page file rejection message into English when English dictionary is active', () => {
+      const en = englishI18n();
+      const enMessage = en.t('courses.htmlPage.picker.rejectionMessage', {
+        name: 'document.html',
+        mb: 1,
+      });
+      expect(enMessage).toBe(
+        'File document.html exceeds the 1 MB limit. Select a smaller file or compress it before continuing.',
+      );
     });
 
     it('takes pasted code as HTML', async () => {
