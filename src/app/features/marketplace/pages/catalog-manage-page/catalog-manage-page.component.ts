@@ -468,7 +468,7 @@ export class CatalogManagePageComponent {
   /** Page the user asked for; the first one again whenever a filter, the search or the order changes. */
   readonly requestedPage = linkedSignal({
     source: () =>
-      `${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}`,
+      `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}`,
     computation: () => 0,
   });
 

@@ -701,6 +701,20 @@ describe('CatalogManagePageComponent', () => {
       expect(offerCards().length).toBe(4);
     });
 
+    it('returns to the first page when the view changes', async () => {
+      await renderOffers([...managementOffers, ...extraShields(11)]);
+      const page = fixture.componentInstance;
+      page.requestedPage.set(1);
+      await settle();
+
+      page.view.set('list');
+      await settle();
+
+      expect(page.page()).toBe(0);
+      expect(lastListQuery().get('page')).toBe('0');
+      expect(offerCards().length).toBe(10);
+    });
+
     it('returns to the first page when a filter changes', async () => {
       await renderOffers([...managementOffers, ...extraShields(11)]);
       const page = fixture.componentInstance;
