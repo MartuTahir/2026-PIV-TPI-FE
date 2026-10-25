@@ -12,5 +12,7 @@ export {
 export type { DateInput, NumberInput } from './regional-format';
 export { LocalDateTimePipe, LocalDayPipe } from './local-date.pipes';
 export { formatInstantDay, formatIsoDay } from './day-format';
+export { formatRelativeTime } from './relative-time';
+export type { RelativeTimeOptions } from './relative-time';
 export { RegionalFormatService } from './regional-format.service';
 export { AppDatePipe, AppDateTimePipe, AppNumberPipe, AppTimePipe } from './regional-format.pipes';
