@@ -191,7 +191,10 @@ export class AttendanceService {
     return this.http.get<AttendanceQrToken>(`${this.classUrl(classId)}/qr`);
   }
 
-  /** Live state of a QR class; the front polls it while the class is open. */
+  /**
+   * Live state of a QR class; the front polls it while the class is open. Quiet: the panel counts
+   * the failed reads and shows its own warning, so a dropped connection is not also a toast.
+   */
   live(
     classId: string,
     level?: AttendanceAlertLevel,
@@ -203,6 +206,7 @@ export class AttendanceService {
     const query = params.toString();
     return this.http.get<AttendanceLive>(
       `${this.classUrl(classId)}/live${query ? `?${query}` : ''}`,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 

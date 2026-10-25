@@ -13,7 +13,7 @@
     [status]="suitcaseStatus()"
     [canEnter]="canEnterSlot"
     (dropped)="dropOnSlot($event)"
-    (picked)="pickFromSlot($event.instanceId, $event.tile)"
+    (picked)="pickFromSlot($event)"
     (removed)="quickRemove($event)"
     (placed)="placePicked($event.row, $event.index)"
     (chosen)="chooseSlot($event.row, $event.index)"
@@ -55,8 +55,9 @@
     >
       @for (entry of pageEntries(); track entry.item.id) {
         <div
-          #poolTile
+          #pickTile
           class="drag"
+          [attr.data-pick]="'pool:' + entry.item.id"
           [class.off-target]="isOffTarget(entry.item.scope)"
           [class.glow]="glows(entry.item.scope)"
           [attr.data-glow]="glowScope(entry.item.scope)"
@@ -71,7 +72,7 @@
             [item]="entry.item"
             [quantity]="entry.free.length"
             [selected]="isPicked({ from: 'pool', itemId: entry.item.id })"
-            (picked)="pickFromPool(entry.item, poolTile)"
+            (picked)="pickFromPool(entry.item)"
             (dblclick)="quickEquip(entry.item)"
           />
         </div>
@@ -132,7 +133,7 @@
     (positionChange)="onPopupPosition($event)"
     (overlayOutsideClick)="closePopupOutside($event)"
     (overlayKeydown)="onPopupKeydown($event)"
-    (detach)="closePopup()"
+    (attach)="focusPopup()"
   >
     @if (selected(); as current) {
       <app-inventory-item-popup
@@ -152,7 +153,7 @@
         [align]="popupPlacement().align"
         (equip)="equipPicked()"
         (remove)="removePicked()"
-        (closed)="closePopup()"
+        (closed)="closePopupToTile()"
       />
     }
   </ng-template>

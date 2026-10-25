@@ -9,11 +9,6 @@
   gap: var(--page-gap);
 }
 
-.search {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
 .count {
   margin: 0;
   color: var(--tpi-text-secondary);
@@ -42,13 +37,26 @@
   outline-offset: 3px;
 }
 
+/* Three columns on a wide desktop (a page of 6 cards fits in two rows), two on a laptop, one on a phone. */
 .goals-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+@media (width <= 80rem) {
+  .goals-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 48rem) {
+  .goals-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .goal-item {
@@ -71,7 +79,12 @@
 }
 
 .pager {
-  display: flex;
-  justify-content: center;
   padding-block: var(--space-2);
+}
+
+/* The kit pager is an inline-size container with no intrinsic width: it needs the full row, or it
+   collapses into its narrow layout and stacks the page buttons. */
+.pager generic-pagination {
+  display: block;
+  width: 100%;
 }

@@ -13,6 +13,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -49,11 +50,12 @@ import {
 } from '../../data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../practical-challenges/data-access/challenge-authoring.service';
 import {
-  creatableTypesFor,
   ChallengeType as PracticalChallengeType,
   ProgrammingLanguage,
-  isCreatableWorkspaceType,
+  creatablePracticalTypes,
+  isCreatablePracticalType,
 } from '../../practical-challenges/data-access/practical-challenges.models';
+import { isInlineType } from '../../practical-challenges/data-access/inline-attempt.models';
 import { TeachingDestinationPickerComponent } from '../../practical-challenges/ui/teaching-destination-picker/teaching-destination-picker.component';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
@@ -75,7 +77,7 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
-import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import { challengeMutationErrorKey } from '../../data-access/challenge-page-errors';
 import {
   ChallengeFormField,
   RefusedValues,
@@ -150,10 +152,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       .languages()
       .map(language => ({ value: language.code, label: language.name })),
   );
-  /** Bug fixing is only offered for Java: its baseline run is validated for Java tests only. */
+  /**
+   * Types offered for the chosen language: bug fixing, refactoring and the inline ones (bug
+   * hunting, code completion) need Java.
+   */
   readonly practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return creatableTypesFor(this.programmingLanguage()).map(type => ({
+    return creatablePracticalTypes(this.programmingLanguage()).map(type => ({
       value: type,
       label: this.i18n.t('contentPage.type.' + type),
     }));
@@ -164,6 +169,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const type = this.practicalType();
     if (type === String(PracticalChallengeType.BugFixing)) {
       return this.i18n.t('challengeForm.practical.bugFixingHint');
+    }
+    if (type === String(PracticalChallengeType.Refactoring)) {
+      return this.i18n.t('challengeForm.practical.refactoringHint');
     }
     return type === String(PracticalChallengeType.SqlQuery)
       ? this.i18n.t('challengeForm.practical.sqlHint')
@@ -202,8 +210,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.languageCatalog
         .languages()
         .some(language => language.code === this.programmingLanguage()) &&
-      isCreatableWorkspaceType(this.practicalType()) &&
-      this.practicalTypeOptions().some(option => option.value === this.practicalType()),
+      isCreatablePracticalType(this.practicalType(), this.programmingLanguage()),
   );
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
@@ -704,13 +711,19 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   constructor() {
     this.prefillFromEntryUrl();
     effect(() => {
-      const offered = creatableTypesFor(this.programmingLanguage());
-      if (!offered.some(type => String(type) === this.practicalType())) {
-        this.practicalType.set(offered[0] ?? PracticalChallengeType.AlgorithmsWithAutomaticTests);
-      }
-    });
-    effect(() => {
       if (this.needsPracticalPreparation()) this.teaching.load();
+    });
+    // A language that does not offer the chosen type (an inline one outside Java, anything but a
+    // query for SQL) falls back to the first type it offers, so the form never prepares a pair its
+    // selector does not show.
+    effect(() => {
+      const language = this.programmingLanguage();
+      untracked(() => {
+        if (!isCreatablePracticalType(this.practicalType(), language)) {
+          const offered = creatablePracticalTypes(language);
+          this.practicalType.set(offered[0] ?? PracticalChallengeType.AlgorithmsWithAutomaticTests);
+        }
+      });
     });
 
     // The entry URL fixes the modality; a reused page follows it and restores the
@@ -864,7 +877,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           this.errorMessage.set(
             keys.length
               ? keys.map(key => this.i18n.t(key)).join(' ')
-              : challengeErrorMessage(err, this.i18n.t('challengeForm.errors.create')),
+              : this.i18n.t(challengeMutationErrorKey(err, 'challengeForm.errors.create')),
           );
           if (refusal?.fields.length) {
             this.focusFirstInvalidField();
@@ -899,9 +912,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * context in the query string so it can offer the way back.
    */
   private openAuthoring(createdChallenge: Challenge): Promise<boolean> {
+    // An inline challenge (bug hunting, code completion) is authored with its answer key editor,
+    // which lives on the setup page; the template editor would only redirect it there.
+    const practicalScreen = isInlineType(this.practicalType()) ? 'setup' : 'edit';
     const path =
       createdChallenge.type === 'PRACTICAL'
-        ? ['/challenges', 'practical', 'edit', createdChallenge.id]
+        ? ['/challenges', 'practical', practicalScreen, createdChallenge.id]
         : ['/challenges', 'theoretical', 'authoring', createdChallenge.id];
     const destination = this.practicalDestination();
     const queryParams = {
@@ -933,7 +949,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (
       !destination ||
       !this.practicalConfigurationValid() ||
-      !isCreatableWorkspaceType(practicalType)
+      !isCreatablePracticalType(practicalType, this.programmingLanguage())
     ) {
       this.submitting.set(false);
       this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
@@ -980,10 +996,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.leaveConfirmed = true;
     try {
       if (!(await this.openAuthoring(created))) {
-        this.errorMessage.set(this.i18n.t('challengeForm.practical.openFailed'));
+        this.errorMessage.set(this.i18n.t('challengeForm.openFailed'));
       }
     } catch {
-      this.errorMessage.set(this.i18n.t('challengeForm.practical.openFailed'));
+      this.errorMessage.set(this.i18n.t('challengeForm.openFailed'));
     } finally {
       this.leaveConfirmed = false;
       this.submitting.set(false);
@@ -1020,7 +1036,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         this.errorMessage.set(
           keys.length
             ? keys.map(key => this.i18n.t(key)).join(' ')
-            : challengeErrorMessage(err, this.i18n.t('challengeForm.errors.update')),
+            : this.i18n.t(challengeMutationErrorKey(err, 'challengeForm.errors.update')),
         );
         if (refusal?.fields.length) this.focusFirstInvalidField();
       },

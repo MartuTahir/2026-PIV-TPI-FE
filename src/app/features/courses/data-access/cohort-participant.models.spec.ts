@@ -85,6 +85,12 @@ describe('Cohort Participant Models & Helpers', () => {
       const formatted = formatRelativeTime(olderDate, t, fixedNow);
       expect(formatted).toMatch(/\d{2}\/\d{2}\/\d{4}/);
     });
+
+    it('writes the date of an older value in the order of the locale it is given', () => {
+      const olderDate = new Date(2026, 7, 1, 12, 0).toISOString();
+      expect(formatRelativeTime(olderDate, t, fixedNow, 'es-AR')).toBe('01/08/2026');
+      expect(formatRelativeTime(olderDate, t, fixedNow, 'en')).toBe('08/01/2026');
+    });
   });
 
   describe('getParticipantStatusBadge', () => {

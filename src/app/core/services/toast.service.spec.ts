@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericToastData, ToastService as UiToastService } from '@2026-p4-fe/ui';
 
+import { provideSpanishI18n } from '../i18n/i18n-testing';
 import { ToastService } from './toast.service';
 
 describe('ToastService', () => {
@@ -27,7 +28,11 @@ describe('ToastService', () => {
     };
 
     TestBed.configureTestingModule({
-      providers: [ToastService, { provide: UiToastService, useValue: uiToastSpy }],
+      providers: [
+        ToastService,
+        { provide: UiToastService, useValue: uiToastSpy },
+        provideSpanishI18n(),
+      ],
     });
 
     service = TestBed.inject(ToastService);
@@ -86,6 +91,18 @@ describe('ToastService', () => {
       tone: 'danger',
       duration: 8000,
     });
+  });
+
+  it('uses a localized fallback when both title and detail are blank', () => {
+    service.error('  ', ' \n ');
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith(
+      'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
+      {
+        tone: 'danger',
+        duration: 8000,
+      },
+    );
   });
 
   it('delegates dismiss converting numeric id to string', () => {

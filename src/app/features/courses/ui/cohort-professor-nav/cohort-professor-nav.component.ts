@@ -190,6 +190,7 @@ export class CohortProfessorNavComponent {
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
   readonly aiEnabled = input<boolean>(false);
+  readonly isArchived = input<boolean>(false);
 
   private readonly allNavTabs: NavTab[] = [
     { id: 'general', label: 'courses.nav.general', path: 'general', icon: 'folder', exact: true },
@@ -201,8 +202,7 @@ export class CohortProfessorNavComponent {
     },
     { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
     { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
-    // HU111: the professor's question bank of this course.
-    { id: 'question-bank', label: 'courses.nav.questionBank', path: 'question-bank', icon: 'quiz' },
+    { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
     {
       id: 'ai-consumption',
       label: 'courses.nav.aiConsumption',
@@ -238,6 +238,10 @@ export class CohortProfessorNavComponent {
     if (this.isStudent()) {
       return this.studentNavTabs;
     }
-    return this.allNavTabs.filter(tab => tab.id !== 'ai-consumption' || this.aiEnabled());
+    return this.allNavTabs.filter(
+      tab =>
+        (tab.id !== 'ai-consumption' || this.aiEnabled()) &&
+        (tab.id !== 'market' || (this.canWrite() && !this.isArchived())),
+    );
   });
 }

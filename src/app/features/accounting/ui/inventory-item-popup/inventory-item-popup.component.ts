@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import type { HorizontalConnectionPos } from '@angular/cdk/overlay';
 
 import { GenericButton, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
@@ -17,11 +25,11 @@ export interface ItemUses {
 /**
  * Popup of the item picked in the inventory: what it is and does, and its "Equipar" (for a unit
  * of the list) or "Quitar" (for a unit in a slot). The inventory opens it beside the tile and
- * places it; this one only draws it, with its arrow pointing at the tile.
+ * places it; this one only draws it, with its arrow pointing at the tile, and keeps Tab inside it.
  */
 @Component({
   selector: 'app-inventory-item-popup',
-  imports: [TPipe, GenericButton, GenericIcon, GenericItemIcon, MascotComponent],
+  imports: [CdkTrapFocus, TPipe, GenericButton, GenericIcon, GenericItemIcon, MascotComponent],
   templateUrl: './inventory-item-popup.component.html',
   styleUrl: './inventory-item-popup.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,4 +58,11 @@ export class InventoryItemPopupComponent {
   readonly equip = output<void>();
   readonly remove = output<void>();
   readonly closed = output<void>();
+
+  private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
+
+  /** Moves the focus into the popup, so its title is read. */
+  focus(): void {
+    this.panel().nativeElement.focus();
+  }
 }

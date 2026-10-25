@@ -45,14 +45,33 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).not.toContain('/courses/test-cohort-123/settings');
     expect(hrefs).not.toContain('/courses/test-cohort-123/groups');
     expect(hrefs).not.toContain('/courses/test-cohort-123/parameters');
+    // The bank moved to the "Administrar curso" menu of the header.
+    expect(hrefs).not.toContain('/courses/test-cohort-123/question-bank');
 
     expect(compiled.textContent).toContain('Asistencias');
     expect(compiled.textContent).toContain('Calificaciones');
-    expect(compiled.textContent).toContain('Banco de preguntas');
+    expect(compiled.textContent).not.toContain('Banco de preguntas');
     expect(compiled.textContent).toContain('IA');
     expect(compiled.textContent).not.toContain('Chat');
     expect(compiled.textContent).not.toContain('Invitaciones');
     expect(compiled.textContent).not.toContain('Padrón de Alumnos');
+  });
+
+  it('links the Market tab to the course market and hides it when read-only or archived', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const hrefs = (): (string | null)[] =>
+      Array.from(el.querySelectorAll('a.nav-link')).map(link => link.getAttribute('href'));
+
+    expect(hrefs()).toContain('/courses/test-cohort-123/market');
+
+    fixture.componentRef.setInput('canWrite', false);
+    fixture.detectChanges();
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/market');
+
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.componentRef.setInput('isArchived', true);
+    fixture.detectChanges();
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/market');
   });
 
   it('shows the course name and separator only in sticky mode', () => {

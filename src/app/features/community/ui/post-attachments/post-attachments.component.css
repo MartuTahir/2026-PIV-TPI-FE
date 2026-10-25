@@ -64,14 +64,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.item-thumbnail {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: inherit;
-  display: block;
-}
-
 .item-info {
   display: flex;
   flex-direction: column;
@@ -104,4 +96,76 @@
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
+}
+
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.image-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background-color: var(--tpi-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.image-tile .thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  min-height: 2.75rem;
+  padding: 0;
+  border-radius: 0;
+  background-color: var(--tpi-surface-alt);
+}
+
+.thumb-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.thumb-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  font-size: var(--fs-micro);
+  text-align: center;
+  color: var(--tpi-text-secondary);
+}
+
+.tile-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+}
+
+.tile-footer .name-tip {
+  grid-column: 1;
+}
+
+.tile-footer .item-meta {
+  grid-column: 1;
+}
+
+.tile-actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
 }

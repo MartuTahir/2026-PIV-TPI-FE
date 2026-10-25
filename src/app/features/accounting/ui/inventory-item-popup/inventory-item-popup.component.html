@@ -1,9 +1,13 @@
+<!-- Focus enters the popup when it opens, so its title is read, and Tab stays inside it. -->
 <section
+  #panel
+  tabindex="-1"
   class="popup"
   [class.above]="above()"
   [attr.data-align]="align()"
   role="dialog"
   aria-labelledby="inventory-popup-title"
+  cdkTrapFocus
 >
   <generic-button
     class="popup-close"

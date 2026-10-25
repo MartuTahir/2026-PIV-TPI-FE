@@ -8,7 +8,7 @@ import { CourseContent, extensionOf } from './course-content.models';
  * and `none` when the browser cannot render it (Word, Excel and PowerPoint, or a video from any
  * other site), so the page offers the download or the link instead.
  */
-export type ContentPreviewKind = 'pdf' | 'image' | 'text' | 'table' | 'video' | 'none';
+export type ContentPreviewKind = 'pdf' | 'image' | 'text' | 'markdown' | 'table' | 'video' | 'none';
 
 /** Largest text shown in the viewer; the rest is left to the download. */
 export const PREVIEW_TEXT_MAX_CHARS = 200_000;
@@ -21,6 +21,7 @@ export type ContentPreview =
   | { kind: 'pdf'; objectUrl: string }
   | { kind: 'image'; url: string }
   | { kind: 'text'; text: string; truncated: boolean }
+  | { kind: 'markdown'; text: string; truncated: boolean }
   | { kind: 'table'; header: string[]; rows: string[][]; truncated: boolean }
   | { kind: 'video'; embedUrl: string }
   | { kind: 'none' };
@@ -31,6 +32,8 @@ const KIND_BY_MIME: Readonly<Record<string, ContentPreviewKind>> = {
   'image/jpeg': 'image',
   'image/webp': 'image',
   'text/plain': 'text',
+  'text/markdown': 'markdown',
+  'text/x-markdown': 'markdown',
   'text/csv': 'table',
 };
 
@@ -41,6 +44,8 @@ const KIND_BY_EXTENSION: Readonly<Record<string, ContentPreviewKind>> = {
   jpeg: 'image',
   webp: 'image',
   txt: 'text',
+  md: 'markdown',
+  markdown: 'markdown',
   csv: 'table',
 };
 
@@ -144,7 +149,7 @@ export async function loadContentPreview(
     };
   }
   const text = await response.text();
-  if (kind === 'text') {
+  if (kind === 'text' || kind === 'markdown') {
     return {
       kind,
       text: text.slice(0, PREVIEW_TEXT_MAX_CHARS),

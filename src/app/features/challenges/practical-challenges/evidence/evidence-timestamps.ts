@@ -25,6 +25,17 @@ export function formatEvidenceTimestamp(value: string | null | undefined, locale
 }
 
 /**
+ * Formats one backend instant as its time with seconds, for the rows of the trail,
+ * where the date is already given by the attempt.
+ * @param value ISO-8601 instant, or null/blank when the wire carried none
+ * @param locale locale of the active language (`I18nPort.locale`)
+ * @returns the formatted time, or `?` when there is nothing to format
+ */
+export function formatEvidenceTime(value: string | null | undefined, locale: string): string {
+  return value ? formatDate(value, 'mediumTime', locale) : '?';
+}
+
+/**
  * Formats one backend instant as a short time, for the chart ticks.
  * @param value ISO-8601 instant
  * @param locale locale of the active language (`I18nPort.locale`)

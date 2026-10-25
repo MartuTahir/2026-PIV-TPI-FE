@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  input,
+  output,
+  viewChildren,
+} from '@angular/core';
 import { CdkDrag, CdkDropList } from '@angular/cdk/drag-drop';
 import type { CdkDragDrop } from '@angular/cdk/drag-drop';
 
@@ -51,12 +58,6 @@ export type SuitcaseDragData =
   | { from: 'pool'; itemId: string; scope: ItemScope }
   | { from: 'slot'; instanceId: string; scope: ItemScope };
 
-/** A unit of a slot tapped, with the tile the popup opens under. */
-export interface SuitcasePick {
-  instanceId: string;
-  tile: HTMLElement;
-}
-
 /**
  * The suitcase of the inventory: the backpack in 3D with the slots in use, and a compartment per
  * kind of challenge with its slots. Its slots are drop lists of the inventory's drag group; it
@@ -100,7 +101,8 @@ export class InventorySuitcaseComponent {
     input.required<(drag: CdkDrag<SuitcaseDragData>, drop: CdkDropList<BagSlot>) => boolean>();
 
   readonly dropped = output<CdkDragDrop<BagSlot, unknown, SuitcaseDragData>>();
-  readonly picked = output<SuitcasePick>();
+  /** A unit of a slot tapped, by its instance id. */
+  readonly picked = output<string>();
   /** Double click on an equipped unit. */
   readonly removed = output<string>();
   /** A free slot pressed while an item of the list is picked. */
@@ -109,6 +111,9 @@ export class InventorySuitcaseComponent {
   readonly chosen = output<BagSlot>();
   readonly dragStarted = output<ItemScope>();
   readonly dragEnded = output<void>();
+
+  /** Tiles of the units in the slots, each marked `slot:<instance id>`, for the popup to hang from. */
+  readonly tiles = viewChildren('pickTile', { read: ElementRef<HTMLElement> });
 
   protected readonly help = ACCOUNTING_HELP_TOPICS;
 

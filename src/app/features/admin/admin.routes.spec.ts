@@ -62,6 +62,9 @@ const REAL_ROUTE_PATHS = [
   'llm/models',
   'llm/golden-set/profile',
   'llm/golden-set/runs',
+  'llm/golden-set/cases',
+  'llm/golden-set/cases/:versionId',
+  'llm/golden-set/cases/:versionId/cases/:caseId',
   'llm/golden-set/governance',
   'llm/golden-set/rubric-templates',
   'llm/golden-set/rubric-templates/:id',
@@ -81,9 +84,7 @@ const REAL_ROUTE_PATHS = [
   'ai-consumption/systems',
 ];
 
-const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
-  ['llm/golden-set/cases', 'Casos del golden set'],
-];
+const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
   ['llm-providers', 'llm/providers'],
@@ -256,6 +257,8 @@ describe('ADMIN_ROUTES', () => {
       'llm/providers',
       'llm/models',
       'llm/golden-set/cases',
+      'llm/golden-set/cases/:versionId',
+      'llm/golden-set/cases/:versionId/cases/:caseId',
       'llm/golden-set/profile',
       'llm/golden-set/runs',
       'llm/golden-set/governance',

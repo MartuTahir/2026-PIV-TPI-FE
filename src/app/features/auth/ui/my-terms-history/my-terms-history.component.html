@@ -18,7 +18,7 @@
                 {{ 'myTermsHistory.entryVersion' | t: { version: event.versionCode } }}
               </span>
               <time class="when" [attr.datetime]="event.occurredAt">
-                {{ event.occurredAt | date: 'dd/MM/yyyy HH:mm' }}
+                {{ event.occurredAt | localDateTime }}
               </time>
             </li>
           }

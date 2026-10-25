@@ -12,6 +12,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 
 import {
   GenericButtonStyle,
@@ -26,7 +27,6 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortModeratorsStore } from '../../data-access/cohort-moderators.store';
 import type { AssignModeratorRequest } from '../../data-access/community.models';
-import { CommunityContextLoader } from '../../data-access/community-context.loader';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { ModeratorAssignDrawerComponent } from '../../ui/moderator-assign-drawer/moderator-assign-drawer.component';
@@ -166,7 +166,7 @@ interface RevokeTarget {
 export class ModeratorsPageComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
-  private readonly contextLoader = inject(CommunityContextLoader);
+  private readonly document = inject(DOCUMENT);
   private readonly community = inject(CommunityStore);
   private readonly injector = inject(Injector);
   private readonly assignTrigger = viewChild<ElementRef<HTMLElement>>('assignTrigger');
@@ -207,9 +207,8 @@ export class ModeratorsPageComponent {
     inject(DestroyRef).onDestroy(() => this.toastIds.forEach(id => this.toast.dismiss(id)));
   }
 
-  /** Asks for the caller's permissions again, with the same call the access guard makes. */
   protected retryPermissions(): void {
-    this.contextLoader.retry();
+    this.document.location.reload();
   }
 
   protected async assign(request: AssignModeratorRequest): Promise<void> {
