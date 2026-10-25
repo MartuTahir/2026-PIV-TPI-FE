@@ -1,10 +1,12 @@
-<generic-modal
+<!-- TODO(ui-kit#256): the design shows this panel without a backdrop so the form stays visible. -->
+<generic-drawer
+  side="right"
+  size="md"
   [open]="open()"
   (openChange)="openChange.emit($event)"
   (closed)="close()"
   [title]="'challengeCreate.io.title' | t"
   [closeLabel]="'common.actions.close' | t"
-  size="md"
 >
   <generic-tabs
     #ioTabs
@@ -225,4 +227,4 @@
       </generic-button>
     }
   </div>
-</generic-modal>
+</generic-drawer>

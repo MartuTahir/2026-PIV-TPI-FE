@@ -5,7 +5,7 @@ import {
   GenericIcon,
   GenericIconName,
   GenericImportButton,
-  GenericModal,
+  GenericDrawer,
   GenericTabItem,
   GenericTabs,
   GenericTextarea,
@@ -64,12 +64,12 @@ const SAMPLE = {
   },
 } as const;
 
-/** Client side import/export modal for portable challenge definitions. */
+/** Client side import/export drawer for portable challenge definitions. */
 @Component({
   selector: 'app-challenge-import-export-drawer',
   standalone: true,
   imports: [
-    GenericModal,
+    GenericDrawer,
     GenericTabs,
     GenericButton,
     GenericImportButton,
