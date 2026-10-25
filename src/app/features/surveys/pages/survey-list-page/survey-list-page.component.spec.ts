@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyListPageComponent } from './survey-list-page.component';
 
@@ -16,7 +17,7 @@ describe('SurveyListPageComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [SurveyListPageComponent],
-      providers: [{ provide: SurveysService, useValue: { items } }],
+      providers: [provideSpanishI18n(), { provide: SurveysService, useValue: { items } }],
     });
     const fixture = TestBed.createComponent(SurveyListPageComponent);
     fixture.detectChanges();
@@ -45,7 +46,7 @@ describe('SurveyListPageComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [SurveyListPageComponent],
-      providers: [{ provide: SurveysService, useValue: { items } }],
+      providers: [provideSpanishI18n(), { provide: SurveysService, useValue: { items } }],
     });
     const fixture = TestBed.createComponent(SurveyListPageComponent);
     fixture.detectChanges();

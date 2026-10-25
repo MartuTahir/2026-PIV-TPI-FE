@@ -44,6 +44,7 @@ import {
 } from '../../domain/world-gen/unit-route';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
+import { InventoryLinkComponent } from '../../ui/inventory-link/inventory-link.component';
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { StreakComponent } from '../../ui/streak/streak.component';
 import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
@@ -92,6 +93,7 @@ function supportsWebgl(): boolean {
     RouterLink,
     IslandHoverCardComponent,
     IslandDockCardComponent,
+    InventoryLinkComponent,
     LevelHudComponent,
     StreakComponent,
     UnlockBannerComponent,
@@ -162,6 +164,9 @@ function supportsWebgl(): boolean {
                 <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
               }
             </div>
+            @if (studentSession()) {
+              <app-inventory-link [courseId]="courseId" />
+            }
           </div>
         </header>
 
@@ -255,7 +260,7 @@ function supportsWebgl(): boolean {
           </div>
         }
 
-        <!-- Unlock celebration: the readable sign of the camera trip and the gold ring. -->
+        <!-- Unlock celebration: the readable sign of the camera trip and the green ring. -->
         @if (celebrationBanner(); as banner) {
           <app-unlock-banner
             [kind]="banner.kind"
@@ -319,6 +324,8 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   readonly store = inject(RoadmapStore);
   protected readonly student = computed(() => this.auth.currentUser()?.role === 'STUDENT');
+  /** Same check as the inventory page, so the link shows only where that page has an inventory. */
+  protected readonly studentSession = computed(() => this.auth.roles() === 'student');
   protected readonly activeRoadmapId = signal('');
   protected readonly roadmapChoicesResource = this.courseRoadmaps.listResource(() =>
     this.student() ? this.courseId : '',
@@ -505,6 +512,7 @@ export class WorldsPageComponent implements OnDestroy {
       if (!this.course() || !this.cv3d()) return;
       this.engineStarted = true;
       this.startEngine3d();
+      this.archipelago3d.setSelectedSection(this.chosenId());
     });
 
     // The student's real progress (RoadmapStore.completedNodeIds) arrives after the islands are
@@ -591,7 +599,7 @@ export class WorldsPageComponent implements OnDestroy {
 
   /**
    * Plays one unlock of the archipelago: the engine takes the camera to the island and pulses the
-   * gold ring, and the sign shows when the camera arrives. Without WebGL there is no ring or trip,
+   * green ring, and the sign shows when the camera arrives. Without WebGL there is no ring or trip,
    * but the sign still says what opened and closes on its own.
    */
   private playCelebration(target: UnlockTarget, done: () => void): boolean {
@@ -670,6 +678,7 @@ export class WorldsPageComponent implements OnDestroy {
 
     if (!currentSections.some(u => u.id === this.chosenId())) {
       this.chosenId.set(currentSections[0]?.id ?? null);
+      this.archipelago3d.setSelectedSection(this.chosenId());
     }
 
     this.showToast(this.i18n.t('worldsPage.updated'));
@@ -767,11 +776,13 @@ export class WorldsPageComponent implements OnDestroy {
   protected closeCard(): void {
     if (this.docking()) return;
     this.chosenId.set(null);
+    if (this.engineStarted) this.archipelago3d.setSelectedSection(null);
   }
 
   protected choose(id: string, navigate = true): void {
     const prev = this.chosenId();
     this.chosenId.set(id);
+    if (this.engineStarted) this.archipelago3d.setSelectedSection(id);
     if (this.engineStarted && navigate && prev !== id && !this.docking()) {
       this.archipelago3d.sailToward(id);
     }
