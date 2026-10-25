@@ -93,6 +93,20 @@
           </p>
         </header>
 
+        @if (conflictNotice()) {
+          <generic-callout tone="warning" [title]="'rubricAuthoring.gradingPlan.conflictTitle' | t">
+            <p>{{ 'rubricAuthoring.gradingPlan.conflictBody' | t }}</p>
+            <div action class="conflict-actions">
+              <generic-button variant="secondary" size="sm" (click)="loadCurrent()">
+                {{ 'rubricAuthoring.gradingPlan.conflictLoad' | t }}
+              </generic-button>
+              <generic-button variant="quiet" size="sm" (click)="keepEditing()">
+                {{ 'rubricAuthoring.gradingPlan.conflictKeep' | t }}
+              </generic-button>
+            </div>
+          </generic-callout>
+        }
+
         @if (waiting()) {
           <generic-callout
             tone="warning"

@@ -19391,7 +19391,7 @@
     "gradingPlan": {
       "title": "Plan de evaluación",
       "intro": "Un solo plan con lo que corrige el sistema y lo que corrige la IA. Los pesos son porcentajes de la nota final y tienen que sumar exactamente 100 %. Al guardar se crea una versión candidata: se activa sola si ninguna evaluación de IA espera que apruebes su prompt.",
-      "conflict": "El plan cambió mientras lo editabas. Cargamos la versión actual: revisala y volvé a guardar.",
+      "conflict": "El plan cambió mientras lo editabas. Tus cambios siguen acá: podés cargar la versión actual o seguir editando.",
       "invalidDetail": "Los pesos, las referencias, los parámetros o el lenguaje del plan no son válidos. Revisá que los pesos sumen 100 % y que cada evaluación aplique al lenguaje del desafío.",
       "threshold": {
         "label": "Nota para aprobar",
@@ -19486,7 +19486,13 @@
         "paramInvalid": "El valor no es válido para este parámetro.",
         "criterionNotApplicable": "Este lenguaje no evalúa este criterio: sacalo del plan.",
         "dimensionNotApplicable": "Este lenguaje no evalúa esta dimensión: sacala del plan.",
-        "duplicateRef": "Esta evaluación ya está en el plan. No se puede repetir."
+        "duplicateRef": "Esta evaluación ya está en el plan. No se puede repetir.",
+        "thresholdDecimals": "La nota para aprobar admite hasta dos decimales.",
+        "minimumDecimals": "El mínimo admite hasta dos decimales.",
+        "labelTooLong": "El nombre puede tener hasta 160 caracteres.",
+        "descriptionTooLong": "La descripción puede tener hasta 8000 caracteres.",
+        "tooManyParams": "Una evaluación admite hasta 32 parámetros.",
+        "styleChecksEmpty": "Elegí al menos un criterio de estilo."
       },
       "look": {
         "system": "La corrige el sistema con reglas fijas.",
@@ -19499,7 +19505,11 @@
         "partial": "Aplica en parte",
         "order": "Se evalúa en el orden {{ order }}: las de mayor prioridad corren primero.",
         "minimum": "Si no llega al {{ value }} %, el intento no aprueba aunque la nota final sume lo necesario."
-      }
+      },
+      "conflictTitle": "El plan cambió mientras lo editabas",
+      "conflictBody": "Alguien guardó otra versión. Si cargás la versión actual, perdés los cambios que hiciste. Si seguís editando, el próximo guardado se hace sobre la versión actual.",
+      "conflictLoad": "Cargar la versión actual",
+      "conflictKeep": "Seguir editando"
     }
   },
   "challengeProvisioning": {

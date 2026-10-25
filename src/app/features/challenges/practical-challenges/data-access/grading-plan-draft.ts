@@ -28,6 +28,11 @@ export interface PlanIssue {
 
 const inRange = (value: number): boolean => Number.isFinite(value) && value >= 0 && value <= 100;
 
+/** Limits of the backend document (`GradingPlanLimits`). */
+const MAX_LABEL_LENGTH = 160;
+const MAX_DESCRIPTION_LENGTH = 8000;
+const MAX_PARAMS = 32;
+
 /** What the checks know about the challenge: its language and the catalog of criteria. */
 export interface PlanContext {
   readonly language?: string;
@@ -123,6 +128,9 @@ export function validatePlan(
 
   if (document.items.length === 0) add('plan', null, null, 'noItems');
   if (!inRange(document.passingThreshold)) add('threshold', null, null, 'thresholdRange');
+  else if (roundWeight(document.passingThreshold) !== document.passingThreshold) {
+    add('threshold', null, null, 'thresholdDecimals');
+  }
 
   const ids = new Set<string>();
   const refs = new Set<string>();
@@ -141,6 +149,10 @@ export function validatePlan(
     }
     if (entry.minimum !== null && !inRange(entry.minimum))
       add('item', index, 'minimum', 'minimumRange');
+    else if (entry.minimum !== null && roundWeight(entry.minimum) !== entry.minimum) {
+      add('item', index, 'minimum', 'minimumDecimals');
+    }
+    checkLimits(entry, index, add);
     if (entry.source === 'NON_DETERMINISTIC') {
       if (!entry.configuration.label.trim()) add('item', index, 'label', 'labelRequired');
       if (!entry.configuration.description.trim()) {
@@ -159,15 +171,31 @@ export function validatePlan(
   return issues;
 }
 
+/** The size limits of the backend: label, description and parameters; a style list is never empty. */
+function checkLimits(entry: GradingPlanItem, index: number, add: AddIssue): void {
+  const { label, description, params } = entry.configuration;
+  if (label.length > MAX_LABEL_LENGTH) add('item', index, 'label', 'labelTooLong');
+  if (description.length > MAX_DESCRIPTION_LENGTH) {
+    add('item', index, 'description', 'descriptionTooLong');
+  }
+  if (Object.keys(params).length > MAX_PARAMS) add('item', index, 'params', 'tooManyParams');
+  const checks = params['styleChecks'];
+  if (entry.refType === 'DIMENSION' && entry.refId === 'STYLE' && Array.isArray(checks)) {
+    if (checks.length === 0) add('item', index, 'styleChecks', 'styleChecksEmpty');
+  }
+}
+
 const ITEM_PATH = /^document\.items\[(\d+)\](?:\.(.+))?$/;
-const SECTION_PATH = /^document\.instruction_sections\[(\d+)\](?:\.(.+))?$/;
+// The backend sends the Java property path (camelCase); snake_case is accepted too.
+const SECTION_PATH = /^document\.(?:instructionSections|instruction_sections)\[(\d+)\](?:\.(.+))?$/;
+const PARAM_PATH = /^configuration\.params(?:\.|\[)([^\].[]+)\]?/;
 
 /** The field a path remainder names: `configuration.label` is the `label` field. */
 function fieldOf(rest: string | undefined): string | null {
   if (!rest) return null;
-  const raw = rest.split('.').map(part => part.replace(/\[\d+\]/g, ''));
-  if (raw[0] === 'configuration' && raw[1] === 'params' && raw[2]) return `param:${raw[2]}`;
-  const parts = raw.map(part => snakeToCamel(part));
+  const param = PARAM_PATH.exec(rest);
+  if (param) return `param:${param[1]}`;
+  const parts = rest.split('.').map(part => snakeToCamel(part.replace(/\[[^\]]*\]/g, '')));
   return parts[0] === 'configuration' ? (parts[1] ?? null) : parts[0];
 }
 
@@ -186,7 +214,10 @@ export function locateServerIssues(errors: readonly RubricIssue[]): readonly Pla
     if (section) {
       return { ...base, target: 'section', index: Number(section[1]), field: fieldOf(section[2]) };
     }
-    if (error.field === 'document.passing_threshold') {
+    if (
+      error.field === 'document.passingThreshold' ||
+      error.field === 'document.passing_threshold'
+    ) {
       return { ...base, target: 'threshold', index: null, field: null };
     }
     return { ...base, target: 'plan', index: null, field: null };
@@ -195,19 +226,6 @@ export function locateServerIssues(errors: readonly RubricIssue[]): readonly Pla
 
 const sameParams = (a: GradingPlanItem, b: GradingPlanItem): boolean =>
   JSON.stringify(a.configuration.params) === JSON.stringify(b.configuration.params);
-
-/**
- * How many things differ from the base document. A challenge with no saved plan counts its starting
- * plan as one change, so the page can save it as it comes.
- */
-export function pendingPlanChanges(
-  base: GradingPlanDocument,
-  draft: GradingPlanDocument,
-  hasStored: boolean,
-): number {
-  const changes = countPlanChanges(base, draft);
-  return hasStored ? changes : Math.max(changes, 1);
-}
 
 /** Place of each item when the plan is graded: the higher the priority, the earlier; ties share it. */
 export function evaluationOrder(items: readonly GradingPlanItem[]): ReadonlyMap<string, number> {

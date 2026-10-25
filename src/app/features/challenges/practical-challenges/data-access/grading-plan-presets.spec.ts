@@ -70,6 +70,19 @@ describe('planFromPreset', () => {
     expect(plan.items.map(entry => [entry.itemId, entry.weight])).toEqual([['correctness', 100]]);
   });
 
+  it('omits the style checks when the preset has none, so the server applies its defaults', () => {
+    const full = preset();
+    const bare: CriteriaPreset = {
+      ...full,
+      rubric: {
+        ...full.rubric,
+        rubric: { ...full.rubric.rubric, base: { ...full.rubric.rubric.base, styleChecks: [] } },
+      },
+    };
+    const plan = planFromPreset(bare, 'JAVA', ['correctness', 'style'], catalog, []);
+    expect(plan.items.find(entry => entry.refId === 'STYLE')?.configuration.params).toEqual({});
+  });
+
   it('keeps the instruction sections it is given', () => {
     const sections = [{ sectionId: 's', title: 'T', content: 'C' }];
     expect(

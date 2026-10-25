@@ -35,7 +35,7 @@ import {
   PlanContext,
   evaluationOrder,
   locateServerIssues,
-  pendingPlanChanges,
+  countPlanChanges,
   planItemKey,
   planNavItems,
   publishPreview,
@@ -172,6 +172,13 @@ export class GradingPlanTabComponent {
   private readonly serverIssues = signal<readonly PlanIssue[]>([]);
   /** The backend rejected the plan as a whole, without saying which field. */
   readonly rejectedAsWhole = signal(false);
+  /**
+   * The plan the backend holds now, after a save answered 409. The teacher's draft is kept: the next
+   * save starts from this candidate, unless they choose to load it instead of their edits.
+   */
+  private readonly conflict = signal<GradingPlanState | null>(null);
+  /** Whether the conflict notice is on screen. */
+  readonly conflictNotice = signal(false);
 
   // Language: what it weighs and which style checks it offers.
   private readonly descriptor = computed(() => this.languageCatalog.descriptor(this.language()));
@@ -227,7 +234,7 @@ export class GradingPlanTabComponent {
   readonly pendingChanges = computed(() => {
     const base = this.base();
     const draft = this.draft();
-    return base && draft ? pendingPlanChanges(base, draft, this.hasStored()) : 0;
+    return base && draft ? countPlanChanges(base, draft) : 0;
   });
   readonly isDirty = computed(() => this.pendingChanges() > 0);
   readonly isSaving = computed(() => this.saving());
@@ -378,38 +385,41 @@ export class GradingPlanTabComponent {
       return;
     }
     this.saving.set(true);
-    this.service
-      .save(this.challengeId(), this.stored()?.candidate?.planVersionId ?? null, draft)
-      .subscribe({
-        next: saved => {
-          this.state.set(saved);
-          this.saving.set(false);
-          this.serverIssues.set([]);
-          this.rejectedAsWhole.set(false);
-          if (!options?.quietSuccess) {
-            const active =
-              !!saved.active && saved.active.planVersionId === saved.candidate?.planVersionId;
-            this.toast.success(
-              this.i18n.t(
-                active
-                  ? 'rubricAuthoring.gradingPlan.saved.active'
-                  : 'rubricAuthoring.gradingPlan.saved.waiting',
-              ),
-            );
-          }
-          options?.onSettled?.(true);
-        },
-        error: (error: unknown) => {
-          this.saving.set(false);
-          this.handleSaveError(error);
-          options?.onSettled?.(false);
-        },
-      });
+    this.service.save(this.challengeId(), this.expectedCandidateId(), draft).subscribe({
+      next: saved => {
+        this.state.set(saved);
+        this.clearConflict();
+        this.saving.set(false);
+        this.serverIssues.set([]);
+        this.rejectedAsWhole.set(false);
+        if (!options?.quietSuccess) {
+          const active =
+            !!saved.active && saved.active.planVersionId === saved.candidate?.planVersionId;
+          this.toast.success(
+            this.i18n.t(
+              active
+                ? 'rubricAuthoring.gradingPlan.saved.active'
+                : 'rubricAuthoring.gradingPlan.saved.waiting',
+            ),
+          );
+        }
+        options?.onSettled?.(true);
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.handleSaveError(error);
+        options?.onSettled?.(false);
+      },
+    });
   }
 
   /** Goes back to the last saved plan. */
   discardChanges(): void {
     if (this.saving()) return;
+    if (this.conflict()) {
+      this.loadCurrent();
+      return;
+    }
     this.draft.set(this.base());
     this.serverIssues.set([]);
     this.rejectedAsWhole.set(false);
@@ -418,6 +428,22 @@ export class GradingPlanTabComponent {
 
   reload(): void {
     this.state.reload();
+  }
+
+  /** After a conflict: drops the teacher's edits and shows the plan the backend holds. */
+  loadCurrent(): void {
+    const latest = this.conflict();
+    if (!latest) return;
+    this.state.set(latest);
+    this.clearConflict();
+    this.serverIssues.set([]);
+    this.rejectedAsWhole.set(false);
+    this.presetKey.set(CUSTOM_PRESET_KEY);
+  }
+
+  /** After a conflict: keeps editing; the next save is made on top of the current candidate. */
+  keepEditing(): void {
+    this.conflictNotice.set(false);
   }
 
   // Editing.
@@ -583,6 +609,8 @@ export class GradingPlanTabComponent {
         error: () => {
           this.approving.set(null);
           this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approveError'));
+          // The prompt may have changed under the hash that was sent: read it again, never retry it.
+          this.loadPrompts(challengeId, this.stored());
         },
       });
   }
@@ -609,6 +637,17 @@ export class GradingPlanTabComponent {
   thresholdText(): string {
     const value = this.draft()?.passingThreshold;
     return value === undefined || Number.isNaN(value) ? '' : String(value);
+  }
+
+  /** The candidate the next save starts from: the one the backend holds after a conflict. */
+  private expectedCandidateId(): string | null {
+    const latest = this.conflict();
+    return (latest ? latest.candidate : this.stored()?.candidate)?.planVersionId ?? null;
+  }
+
+  private clearConflict(): void {
+    this.conflict.set(null);
+    this.conflictNotice.set(false);
   }
 
   private usedIds(): readonly string[] {
@@ -677,9 +716,15 @@ export class GradingPlanTabComponent {
 
   private handleSaveError(error: unknown): void {
     if (error instanceof GradingPlanWriteError && error.isConflict) {
-      // The candidate changed meanwhile: read it again and show the stored plan.
-      this.state.reload();
-      this.toast.warning(this.i18n.t('rubricAuthoring.gradingPlan.conflict'));
+      // The candidate changed meanwhile: the edits stay and the teacher chooses what to do.
+      this.service.read(this.challengeId()).subscribe({
+        next: latest => {
+          this.conflict.set(latest);
+          this.conflictNotice.set(true);
+          this.toast.warning(this.i18n.t('rubricAuthoring.gradingPlan.conflict'));
+        },
+        error: () => this.toast.error(this.i18n.t('rubricAuthoring.saveError')),
+      });
       return;
     }
     if (error instanceof GradingPlanWriteError && error.issues.length > 0) {

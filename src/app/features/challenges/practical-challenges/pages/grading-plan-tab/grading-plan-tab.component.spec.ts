@@ -148,11 +148,15 @@ describe('GradingPlanTabComponent', () => {
     });
   });
 
-  it('starts an empty challenge from a valid plan that counts as a pending change', () => {
+  it('starts an empty challenge from a valid plan that is not a change until it is edited', () => {
     render();
     expect(tab().draft()?.items.length).toBe(1);
     expect(tab().total()).toBe(100);
-    expect(tab().pendingChanges()).toBe(1);
+    expect(tab().pendingChanges()).toBe(0);
+    expect(tab().isDirty()).toBe(false);
+    expect(tab().canSaveChanges()).toBe(false);
+
+    tab().changeItem(0, { minimum: 50 });
     expect(tab().isDirty()).toBe(true);
     expect(tab().canSaveChanges()).toBe(true);
   });
@@ -200,21 +204,52 @@ describe('GradingPlanTabComponent', () => {
 
   it('sends a null candidate for a challenge that has none yet', () => {
     render();
+    tab().changeItem(0, { minimum: 50 });
     tab().saveChanges();
     expect(service['save'].mock.calls[0][1]).toBeNull();
   });
 
-  it('reads the plan again and warns on a 409', () => {
+  it('keeps the edits on a 409 and saves on top of the current candidate if the teacher goes on', () => {
     const settled = vi.fn();
     render(stateOf(documentOf([item('correctness', 100)])));
     tab().changeItem(0, { minimum: 50 });
-    service['save'].mockReturnValue(failing(new GradingPlanWriteError(409, 'conflict')));
+    service['save'].mockReturnValueOnce(failing(new GradingPlanWriteError(409, 'conflict')));
+    const latest = stateOf(documentOf([item('correctness', 100)]));
+    service['read'].mockReturnValue(
+      of({
+        ...latest,
+        candidate: { ...latest.candidate!, planVersionId: 'v-2', version: 2 },
+      }),
+    );
 
     tab().saveChanges({ onSettled: settled });
 
-    expect(stateResource.reload).toHaveBeenCalled();
+    expect(service['read']).toHaveBeenCalledWith('challenge-1');
+    expect(tab().conflictNotice()).toBe(true);
+    expect(tab().pendingChanges()).toBe(1);
     expect(toast.warning).toHaveBeenCalled();
     expect(settled).toHaveBeenCalledWith(false);
+
+    tab().keepEditing();
+    expect(tab().conflictNotice()).toBe(false);
+    service['save'].mockReturnValueOnce(of(latest));
+    tab().saveChanges();
+    expect(service['save'].mock.calls[1][1]).toBe('v-2');
+  });
+
+  it('drops the edits and shows the plan the backend holds when the teacher loads it', () => {
+    render(stateOf(documentOf([item('correctness', 100)])));
+    tab().changeItem(0, { minimum: 50 });
+    service['save'].mockReturnValueOnce(failing(new GradingPlanWriteError(409, 'conflict')));
+    service['read'].mockReturnValue(
+      of(stateOf(documentOf([item('correctness', 90), ai('names', 10)]))),
+    );
+    tab().saveChanges();
+
+    tab().loadCurrent();
+
+    expect(stateResource.set).toHaveBeenCalledTimes(1);
+    expect(tab().conflictNotice()).toBe(false);
   });
 
   it('places a VALIDATION_ERROR on the item and field of its path', () => {
@@ -289,6 +324,22 @@ describe('GradingPlanTabComponent', () => {
     expect(service['read']).toHaveBeenCalledWith('challenge-1');
     expect(stateResource.set).toHaveBeenCalled();
     expect(tab().approving()).toBeNull();
+  });
+
+  it('reads the prompts again when an approval fails, so a stale hash is not retried', () => {
+    render(
+      stateOf(documentOf([item('correctness', 60), ai('names', 40)]), {
+        active: null,
+        pendingPromptItemIds: ['names'],
+      }),
+    );
+    service['prompts'].mockClear();
+    service['approvePrompt'].mockReturnValue(failing(new GradingPlanWriteError(400, 'stale')));
+
+    tab().approvePrompt(entry);
+
+    expect(toast.error).toHaveBeenCalled();
+    expect(service['prompts']).toHaveBeenCalledWith('challenge-1', 'v-1');
   });
 
   it('adds a catalog criterion with its default parameters and edits them', () => {

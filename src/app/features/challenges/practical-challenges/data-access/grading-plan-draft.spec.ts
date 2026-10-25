@@ -2,7 +2,6 @@ import {
   countPlanChanges,
   evaluationOrder,
   locateServerIssues,
-  pendingPlanChanges,
   planNavItems,
   publishPreview,
   validatePlan,
@@ -291,9 +290,66 @@ describe('server issues on parameters and evaluation order', () => {
   });
 });
 
-describe('new plans', () => {
-  it('counts the starting plan of a challenge with no saved plan as a pending change', () => {
-    expect(pendingPlanChanges(documentOf([]), documentOf([]), false)).toBe(1);
-    expect(pendingPlanChanges(documentOf([]), documentOf([]), true)).toBe(0);
+describe('backend field paths', () => {
+  it('reads the camelCase Java property paths the backend sends', () => {
+    const located = locateServerIssues([
+      { field: 'document.passingThreshold', code: 'A' },
+      { field: 'document.instructionSections[2].content', code: 'B' },
+      { field: 'document.items[1].configuration.label', code: 'C' },
+      { field: 'document.items[0].configuration.params[max_statements]', code: 'D' },
+    ]);
+    expect(located.map(issue => `${issue.target}:${issue.index}:${issue.field}`)).toEqual([
+      'threshold:null:null',
+      'section:2:content',
+      'item:1:label',
+      'item:0:param:max_statements',
+    ]);
+  });
+});
+
+describe('limits of the backend', () => {
+  const keys = (document: GradingPlanDocument): string[] =>
+    validatePlan(document).map(
+      issue => `${issue.target}:${issue.index}:${issue.field}:${issue.key}`,
+    );
+
+  it('allows two decimals at most in the minimum and the passing threshold', () => {
+    expect(
+      keys(documentOf([system('a', 100, { minimum: 50.123 })], { passingThreshold: 60.555 })),
+    ).toEqual(['threshold:null:null:thresholdDecimals', 'item:0:minimum:minimumDecimals']);
+  });
+
+  it('limits the label to 160 characters, the description to 8000 and the params to 32', () => {
+    const long = ai('names', 100, {
+      configuration: { label: 'x'.repeat(161), description: 'y'.repeat(8001), params: {} },
+    });
+    expect(keys(documentOf([long]))).toEqual([
+      'item:0:label:labelTooLong',
+      'item:0:description:descriptionTooLong',
+    ]);
+    const params = Object.fromEntries(Array.from({ length: 33 }, (_, index) => [`p${index}`, 1]));
+    expect(
+      keys(
+        documentOf([system('a', 100, { configuration: { label: '', description: '', params } })]),
+      ),
+    ).toEqual(['item:0:params:tooManyParams']);
+  });
+
+  it('never accepts a present but empty list of style checks', () => {
+    const style = (styleChecks: string[]): GradingPlanItem =>
+      system('style', 100, {
+        configuration: { label: '', description: '', params: { styleChecks } },
+      });
+    expect(keys(documentOf([style([])]))).toEqual(['item:0:styleChecks:styleChecksEmpty']);
+    expect(keys(documentOf([style(['NAMING'])]))).toEqual([]);
+  });
+});
+
+describe('a new plan', () => {
+  it('counts nothing until the teacher changes something', () => {
+    expect(countPlanChanges(documentOf([system('a', 100)]), documentOf([system('a', 100)]))).toBe(
+      0,
+    );
+    expect(countPlanChanges(documentOf([system('a', 100)]), documentOf([system('a', 90)]))).toBe(1);
   });
 });

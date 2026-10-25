@@ -183,7 +183,9 @@ export function newDimensionItem(
     configuration: {
       label: '',
       description: '',
-      params: dimension === 'STYLE' ? { styleChecks: [...styleChecks] } : {},
+      // An empty list is never sent: without the key the server applies the language defaults.
+      params:
+        dimension === 'STYLE' && styleChecks.length > 0 ? { styleChecks: [...styleChecks] } : {},
     },
   };
 }

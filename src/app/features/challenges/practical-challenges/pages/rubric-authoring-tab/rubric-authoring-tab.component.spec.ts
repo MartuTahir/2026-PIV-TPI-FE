@@ -897,12 +897,14 @@ describe('RubricAuthoringTabComponent with the grading plan flag on', () => {
 
   it('keeps the public API the page header uses, answered by the plan', () => {
     const tab = fixture.componentInstance;
-    // An empty challenge counts its starting plan as a change, so the header can save it.
-    expect(tab.pendingChanges()).toBe(1);
-    expect(tab.isDirty()).toBe(true);
+    // An untouched starting plan is not a change: nothing to save and no exit guard.
+    expect(tab.pendingChanges()).toBe(0);
+    expect(tab.isDirty()).toBe(false);
     expect(tab.isSaving()).toBe(false);
-    expect(tab.canSaveChanges()).toBe(true);
+    expect(tab.canSaveChanges()).toBe(false);
+    // The header save of another tab's edits must not write the untouched starting plan.
+    planApi.save.mockClear();
     tab.saveChanges();
-    expect(planApi.save).toHaveBeenCalled();
+    expect(planApi.save).not.toHaveBeenCalled();
   });
 });

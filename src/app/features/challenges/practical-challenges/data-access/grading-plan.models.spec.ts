@@ -93,6 +93,8 @@ describe('grading plan models', () => {
     expect(pick(dimension)).toEqual(['DIMENSION', 'STYLE', 'DETERMINISTIC']);
     expect(dimension.configuration.params).toEqual({ styleChecks: ['NAMING', 'LONG_METHOD'] });
     expect(newDimensionItem('CORRECTNESS', [], []).configuration.params).toEqual({});
+    // Never an empty list: the server then applies the defaults of the language.
+    expect(newDimensionItem('STYLE', [], []).configuration.params).toEqual({});
 
     const catalog = newCatalogItem({ id: 'short_functions', name: 'Short', description: 'd' }, []);
     expect(catalog.itemId).toBe('short_functions');
