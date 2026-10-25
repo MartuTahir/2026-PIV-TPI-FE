@@ -179,15 +179,17 @@ without it. The mascot belongs to the arcade appearance: in sober there is none.
   pet is ready when the help opens. Until Roadmap answers there is no mascot. Opening a help only looks
   again at what the dock saved, it never asks again. Professors and admins never ask and never get
   a mascot, whatever a student left saved in the same browser.
-- Roadmap's answer is the pet, also when it says "none". The pet saved by the Harbor dock only counts
-  when it changes after that answer (the student picked another one) or when Roadmap cannot be
-  reached.
+- Roadmap's answer is the pet, also when it says "none". If Roadmap cannot be reached there is no
+  mascot: what the browser keeps may belong to another student. The pet saved by the Harbor dock only
+  counts when it changes after that answer (the student picked another one in this session).
 - The pop keeps the room for the mascot only when it opens beside the button and there is room on
   at least one side; opening above or below it, it sits next to the button as usual.
 - The 3D canvas only covers the mascot's spot and the way to the "i", not the whole window, and it
   is released when the app goes away. If the browser takes the WebGL context away, the mascot goes
   and the help keeps working; the next help starts again with a new canvas.
-- A click on the mascot makes it jump and stops there: what is under it is not activated.
+- A click on the mascot makes it jump and stops there: what is under it is not activated. When no
+  mascot could be drawn (no WebGL, a model that did not load, a lost context), that column is page:
+  a click there closes the help and reaches what is under it.
 - Specs of screens with a help need nothing extra: the source tolerates the partial doubles of the
   session and HTTP services that many specs use. A spec that signs in a student and uses
   `provideHttpClientTesting()` will see that request: provide a fake `HELP_MASCOT_SOURCE`
