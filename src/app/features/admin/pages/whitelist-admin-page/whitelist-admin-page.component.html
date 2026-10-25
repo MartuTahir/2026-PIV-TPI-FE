@@ -340,7 +340,7 @@
                       "
                       [appearance]="request.status === 'EXPIRED' ? 'outline' : 'soft'"
                     >
-                      {{ 'admin.whitelist.status.' + request.status | t }}
+                      {{ statusLabel(request.status) }}
                     </generic-badge>
                   </td>
                   <td class="wrap muted">

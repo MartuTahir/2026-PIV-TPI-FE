@@ -95,4 +95,14 @@ describe('userFacingErrorMessage', () => {
       'That user no longer exists.',
     );
   });
+
+  it('shows the agreed message in English for a direct HttpClient problem', () => {
+    const english = englishI18n({});
+    const error = new HttpErrorResponse({ status: 429, error: problem('too-many-attempts') });
+
+    const message = userFacingMessage(error, COPY, english);
+
+    expect(message).not.toBe(ERROR_MESSAGES['too-many-attempts']);
+    expect(message).toBe(english.t('errors.byType.too-many-attempts'));
+  });
 });
