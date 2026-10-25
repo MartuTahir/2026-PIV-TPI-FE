@@ -114,7 +114,7 @@
       "NOTIFICATIONS_CHAT_COURSE_INACTIVE": "O curso desta conversa não está ativo, portanto novos chats não podem ser criados. Por favor, tente novamente quando o curso estiver ativo.",
       "NOTIFICATIONS_CHAT_COURSE_ARCHIVED": "O curso desta conversa é arquivado, portanto novos chats não podem ser criados. Você pode consultar os existentes em modo de leitura.",
       "NOTIFICATIONS_CHAT_CONVERSATION_NOT_ALLOWED": "As regras do curso não permitem esta conversa. Se precisar conversar com essa pessoa, consulte um professor.",
-      "NOTIFICATIONS_CHAT_NOT_ELIGIBLE": "Você só pode conversar com colegas que compartilham uma comissão ativa com você. Escolha alguém do seu comitê.",
+      "NOTIFICATIONS_CHAT_NOT_ELIGIBLE": "Você só pode conversar com colegas que compartilham uma comissão ativa com você. Escolha alguém da sua comissão.",
       "NOTIFICATIONS_CHAT_ACTOR_MISMATCH": "Você não pode agir em nome de outra pessoa. Faça login novamente e tente novamente.",
       "NOTIFICATIONS_CHAT_CONVERSATION_NOT_FOUND": "Não encontramos essa conversa. Pode ter sido removido; Volte para a lista de bate-papo.",
       "NOTIFICATIONS_CHAT_CHANNEL_ACCESS_DENIED": "Você não faz parte deste canal do curso, portanto não pode ver suas mensagens. Se você acha que é um erro, peça a um professor para adicioná-lo ao curso.",
@@ -191,13 +191,13 @@
       "USERS_TERMS_VERSION_NOT_DELETABLE": "Somente rascunhos podem ser excluídos. Versões programadas, atuais ou anteriores são mantidas como registro.",
       "USERS_TERMS_VERSION_ALREADY_SCHEDULED": "Já existe outra versão agendada. Cancele esse agendamento antes de agendar este.",
       "USERS_TERMS_COOLDOWN_NOT_ELAPSED": "O tempo mínimo ainda não passou desde a última publicação. Escolha uma data de início posterior ou aguarde antes de reagendar.",
-      "USERS_TERMS_VERSION_CODE_REGRESSIVE": "O código neste rascunho não é superior ao da versão atual. Corrija o código e programei novamente.",
+      "USERS_TERMS_VERSION_CODE_REGRESSIVE": "O código neste rascunho não é superior ao da versão atual. Corrija o código e agende novamente.",
       "USERS_WHITELIST_REQUEST_EXPIRED": "Esta solicitação expirou antes de ser resolvida, por isso não pode mais ser processada. Se ainda for necessário, um novo deverá ser criado.",
       "USERS_INVALID_CREDENTIALS": "O e-mail ou senha não está correto. Verifique-os e tente novamente.",
       "USERS_SESSION_CLOSED": "Sua sessão foi encerrada. Faça login novamente para continuar.",
       "USERS_SESSION_SUPERSEDED": "Você está conectado em outro dispositivo, então saímos desta sessão. Faça login novamente se quiser continuar aqui.",
       "USERS_PENDING_ACCOUNT": "Sua conta ainda não está ativa, então você não pode usar este recurso. Aguarde a aprovação ou consulte um administrador.",
-      "USERS_PASSWORD_CHANGE_REQUIRED": "Você deve alterar sua senha antes de continuar. Escolha um novo para continuar usando a plataforma.",
+      "USERS_PASSWORD_CHANGE_REQUIRED": "Você deve alterar sua senha antes de continuar. Escolha uma nova para continuar usando a plataforma.",
       "USERS_ONBOARDING_PENDING": "Você ainda precisa completar seu perfil inicial. Conclua essas etapas para continuar.",
       "USERS_EMAIL_NOT_WHITELISTED": "Esse e-mail não está habilitado para usar a plataforma. Utilize seu e-mail institucional ou peça a um administrador para habilitá-lo.",
       "USERS_ENDPOINT_REMOVED": "Esta forma de registro não está mais disponível. Peça um convite a um administrador.",
@@ -220,10 +220,10 @@
       "USERS_GITHUB_EMAIL_UNAVAILABLE": "O GitHub não nos forneceu um e-mail principal verificado. Verifique em sua conta GitHub e tente novamente.",
       "USERS_GITHUB_EMAIL_PERMISSION_REQUIRED": "Precisamos de permissão para ver seu email do GitHub. Aceite essa permissão ao vincular e tente novamente.",
       "USERS_GITHUB_EMAIL_MISMATCH": "Seu email do GitHub não corresponde ao email da sua conta. Altere-o no GitHub e tente novamente.",
-      "USERS_INVALID_AVATAR": "Não poderíamos usar essa foto. Escolha uma imagem em formato compatível e de tamanho menor.",
+      "USERS_INVALID_AVATAR": "Não conseguimos usar essa foto. Escolha uma imagem em formato compatível e de tamanho menor.",
       "USERS_AVATAR_NOT_UPLOADED": "A foto não foi carregada. Escolha novamente e tente novamente.",
       "USERS_AVATAR_CONFLICT": "Outra alteração de foto foi salva antes desta. Atualize a página e tente novamente.",
-      "USERS_INVALID_BANNER": "Não poderíamos usar esse banner. Escolha uma imagem em formato compatível e de tamanho menor.",
+      "USERS_INVALID_BANNER": "Não conseguimos usar esse banner. Escolha uma imagem em formato compatível e de tamanho menor.",
       "USERS_BANNER_NOT_UPLOADED": "A bandeira não subiu. Escolha novamente e tente novamente.",
       "USERS_BANNER_CONFLICT": "Outra alteração de banner foi salva antes desta. Atualize a página e tente novamente.",
       "USERS_INVALID_ASSET": "Não pudemos usar esse arquivo. Escolha um em formato compatível e de tamanho menor.",
@@ -242,7 +242,7 @@
       "USERS_SECONDARY_NOT_VERIFIED": "Seu e-mail de backup ainda não foi verificado. Verifique com o código que lhe enviamos.",
       "USERS_GOOGLE_ALREADY_LINKED": "Sua conta já está vinculada ao Google. Desvincule-o antes de vincular outra conta.",
       "USERS_GOOGLE_SUBJECT_TAKEN": "Essa conta do Google já está vinculada a outro usuário. Use outra conta do Google.",
-      "USERS_INVALID_GOOGLE_CREDENTIAL": "Não foi possível validar sua conta do Google. Tente novamente; Se repetir, recarregue a página.",
+      "USERS_INVALID_GOOGLE_CREDENTIAL": "Não foi possível validar sua conta do Google. Tente novamente; se repetir, recarregue a página.",
       "USERS_GOOGLE_NOT_LINKED": "Essa conta do Google não está vinculada a nenhuma conta. Faça login com seu e-mail e vincule-o ao seu perfil.",
       "USERS_GOOGLE_EMAIL_UNUSABLE": "O e-mail fornecido pelo Google não pode ser usado aqui. Use outra conta do Google ou faça login com seu e-mail.",
       "USERS_TOTP_ALREADY_ACTIVE": "O aplicativo autenticador agora está ativo em sua conta. Desative-o antes de configurar outro.",
@@ -254,36 +254,36 @@
       "USERS_TERMS_VERSION_OUTDATED": "Os termos mudaram conforme você os lê. Recarregue a página, leia a versão atual e aceite-a.",
       "USERS_CANNOT_DEACTIVATE_SELF": "Você não pode desativar sua própria conta. Peça a outra pessoa com permissão para fazer isso.",
       "USERS_CANNOT_CHANGE_OWN_ROLE": "Você não pode mudar seu próprio papel. Peça a um administrador para fazer isso.",
-      "USERS_CANNOT_CLOSE_CURRENT_SESSION": "Essa é a sessão que você está usando. Para sair, faça logout; para fechar outros, escolha um dos outros.",
+      "USERS_CANNOT_CLOSE_CURRENT_SESSION": "Essa é a sessão que você está usando. Para sair, faça logout; para fechar outras, escolha uma das demais.",
       "USERS_ONBOARDING_TOUR_INCOMPLETE": "A visita guiada ainda precisa ser concluída para completar as boas-vindas. Termine e tente novamente.",
       "USERS_EMAIL_ALREADY_WHITELISTED": "Esse e-mail já foi habilitado por outra aprovação ao mesmo tempo. Atualize a lista para ver o status atual.",
       "USERS_EMAIL_WHITELISTED_UNDER_OTHER_ROLE": "Esse e-mail já está habilitado com outra função. Revise a lista aprovada antes de aprovar.",
       "USERS_WHITELIST_REQUEST_ALREADY_RESOLVED": "Esta solicitação já foi aprovada ou rejeitada. Atualize a lista para ver seu status atual.",
       "USERS_TERMS_PENDING": "Você deve aceitar os termos e condições atuais antes de continuar.",
       "USERS_TERMS_VERSION_NOT_ACCEPTABLE": "Essa versão dos termos ainda não pode ser aceita ou não está mais disponível. Recarregue a página para ver a atual.",
-      "SANDBOX_UNSUPPORTED_LANGUAGE": "Essa linguagem não está disponível para executar código. Escolha um dos idiomas da lista.",
-      "SANDBOX_MISSING_IDEMPOTENCY_KEY": "Não foi possível enviar seu pedido com segurança. Tente novamente; Se repetir, recarregue a página.",
+      "SANDBOX_UNSUPPORTED_LANGUAGE": "Essa linguagem não está disponível para executar código. Escolha uma das linguagens da lista.",
+      "SANDBOX_MISSING_IDEMPOTENCY_KEY": "Não foi possível enviar seu pedido com segurança. Tente novamente; se repetir, recarregue a página.",
       "SANDBOX_IDEMPOTENCY_CONFLICT": "Você já enviou um pedido diferente com esta mesma tentativa. Recarregue a página e envie novamente.",
       "SANDBOX_QUEUE_FULL": "Há muitas execuções aguardando e não conseguimos receber a sua. Tente novamente em alguns minutos.",
       "SANDBOX_STUDENT_LIMIT_EXCEEDED": "Você já tem o número máximo de execuções em andamento. Espere um terminar e tente novamente.",
-      "SANDBOX_EXECUTION_NOT_FOUND": "Não encontramos essa execução. Pode ter sido removido; volte à lista e escolha outra.",
+      "SANDBOX_EXECUTION_NOT_FOUND": "Não encontramos essa execução. Pode ter sido removida; volte à lista e escolha outra.",
       "SANDBOX_DRY_RUN_NOT_FOUND": "Não encontramos essa prova de correção. Lance um novo para ver o resultado.",
       "SANDBOX_EXECUTION_NOT_REGRADABLE": "Esta execução não pode ser corrigida novamente porque não terminou com um erro interno. Verifique seu resultado atual.",
-      "SANDBOX_TOKEN_EXPIRED": "A correção automática perdeu a autorização e não pôde continuar. Eu joguei de novo.",
-      "SANDBOX_INVALID_TOKEN": "A correção automática não pôde validar sua autorização. Eu joguei de novo; Se isso se repetir, avise um professor.",
+      "SANDBOX_TOKEN_EXPIRED": "A correção automática perdeu a autorização e não pôde continuar. Inicie-a novamente.",
+      "SANDBOX_INVALID_TOKEN": "A correção automática não pôde validar sua autorização. Inicie-a novamente; se isso se repetir, avise um professor.",
       "SANDBOX_TOKEN_ALREADY_USED": "Esta correção automática já foi iniciada e não pode ser reiniciada desta forma. Lance um novo.",
-      "SANDBOX_UNKNOWN_KEY_ID": "A correção automática não conseguiu verificar sua autorização. Eu joguei de novo; Se isso se repetir, avise um professor.",
+      "SANDBOX_UNKNOWN_KEY_ID": "A correção automática não conseguiu verificar sua autorização. Inicie-a novamente; se isso se repetir, avise um professor.",
       "SANDBOX_GRADING_JOB_NOT_FOUND": "Não encontramos essa correção automática. Lance um novo para ver o resultado.",
       "SANDBOX_JOB_ALREADY_CLAIMED": "Essa correção já está sendo processada. Espere terminar para ver o resultado.",
       "SANDBOX_JOB_NOT_SERVABLE": "Esta correção não pode mais ser processada em seu estado atual. Lance um novo.",
       "SANDBOX_STALE_CLAIM": "Esta correção não está mais em andamento. Lance um novo para ver o resultado.",
       "SANDBOX_MANIFEST_UNAVAILABLE": "Não foi possível corrigir porque faltam as configurações do desafio. Peça a um professor para revisá-lo.",
       "SANDBOX_STORED_CONFIG_UNREADABLE": "Não foi possível ler as configurações de correção salvas. Notifique um professor para que ele possa revisá-lo e salvá-lo novamente.",
-      "SANDBOX_RESULT_LENGTH_REQUIRED": "Não foi possível receber o resultado da correção. Eu joguei de novo; Se isso se repetir, avise um professor.",
+      "SANDBOX_RESULT_LENGTH_REQUIRED": "Não foi possível receber o resultado da correção. Inicie-a novamente; se isso se repetir, avise um professor.",
       "SANDBOX_RESULT_TOO_LARGE": "O resultado da correção é muito grande e não foi possível salvá-lo. Notifique um professor para ajustar o desafio.",
-      "SANDBOX_RESULT_BODY_INCOMPLETE": "O resultado da correção chegou incompleto. Eu joguei de novo.",
-      "SANDBOX_RESULT_INVALID": "Não conseguimos interpretar o resultado da correção. Eu joguei de novo; Se isso se repetir, avise um professor.",
-      "SANDBOX_RESULT_JOB_MISMATCH": "O resultado recebido não corresponde a esta correção e não o salvamos. Eu joguei de novo.",
+      "SANDBOX_RESULT_BODY_INCOMPLETE": "O resultado da correção chegou incompleto. Inicie-a novamente.",
+      "SANDBOX_RESULT_INVALID": "Não conseguimos interpretar o resultado da correção. Inicie-a novamente; se isso se repetir, avise um professor.",
+      "SANDBOX_RESULT_JOB_MISMATCH": "O resultado recebido não corresponde a esta correção e não o salvamos. Inicie-a novamente.",
       "SANDBOX_PROFILE_NOT_FOUND": "Não encontramos esse perfil de execução. Pode ter sido removido; atualize a lista.",
       "SANDBOX_PROFILE_ALREADY_EXISTS": "Já existe um perfil de execução com esse identificador. Use outro.",
       "SANDBOX_PROFILE_INVALID": "O perfil de execução possui valores que não podem ser usados. Verifique os campos marcados e corrija-os.",
@@ -295,7 +295,7 @@
       "SANDBOX_PIPELINE_TARGET_IN_USE": "Você não pode modificar ou excluir este destino porque há desafios que o utilizam. Mude seu destino primeiro.",
       "SANDBOX_PIPELINE_TARGET_CONFLICT": "Outra pessoa modificou o destino padrão ao mesmo tempo. Atualize a página e tente novamente.",
       "SANDBOX_PIPELINE_TARGET_INVALID": "O destino de execução possui dados que não podem ser usados. Verifique os campos e corrija-os.",
-      "SANDBOX_PIPELINE_TARGET_KIND_UNSUPPORTED": "Esse tipo de alvo de execução ainda não está disponível. Escolha outro tipo.",
+      "SANDBOX_PIPELINE_TARGET_KIND_UNSUPPORTED": "Esse tipo de destino de execução ainda não está disponível. Escolha outro tipo.",
       "SANDBOX_TARGET_ASSIGNMENT_LOCKED": "Não é possível alterar o destino deste desafio porque ele já possui entregas. Para usar outro destino, crie um novo desafio.",
       "SANDBOX_TARGET_NOT_ASSIGNABLE": "Esse destino está inativo e não pode ser atribuído. Ative-o ou escolha outro.",
       "SANDBOX_PIPELINE_TARGET_UNAVAILABLE": "Não há meta de execução ativa para corrigir esse desafio. Notifique um administrador para ativar um.",
@@ -333,10 +333,10 @@
       "BACKOFFICE_REPORT_TEMPLATE_NOT_FOUND": "O modelo de relatório não existe mais. Recarregue a página.",
       "BACKOFFICE_REPORT_TEMPLATE_STALE": "O modelo salvo não é mais válido. Abra-o, verifique suas configurações e salve-o novamente.",
       "BACKOFFICE_REPORT_TEMPLATE_COURSE_MISMATCH": "O modelo é de outro curso. Escolha um modelo deste curso.",
-      "BACKOFFICE_EXPORT_NOT_FOUND": "A exportação não existe mais. Solicite um novo.",
+      "BACKOFFICE_EXPORT_NOT_FOUND": "A exportação não existe mais. Solicite uma nova.",
       "BACKOFFICE_EXPORT_EXPIRED": "O link de exportação expirou. Solicite um novo download.",
       "BACKOFFICE_EXPORT_NOT_READY": "A exportação ainda está sendo gerada. Aguarde alguns segundos e tente novamente.",
-      "BACKOFFICE_EXPORT_FAILED": "A exportação não pôde ser gerada. Solicite um novo.",
+      "BACKOFFICE_EXPORT_FAILED": "A exportação não pôde ser gerada. Solicite uma nova.",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "A avaliação de IA ainda não está configurada. Configure um provedor de IA e tente novamente.",
       "BACKOFFICE_LLM_REJECTED": "O serviço de IA rejeitou o pedido. Verifique os dados e tente novamente.",
       "BACKOFFICE_LLM_CREDENTIALS_REJECTED": "O provedor de IA rejeitou as credenciais. Verifique a senha configurada.",
@@ -356,12 +356,12 @@
       "COURSE_GROUP_NAME_TAKEN": "Já existe um grupo com esse nome neste curso. Escolha outro nome.",
       "COURSE_ENROLLMENT_PERIOD_INVALID": "Verifique o período de inscrição: ele deve encerrar após a abertura e antes do término do curso.",
       "COURSE_MAX_STUDENTS_BELOW_ENROLLED": "A cota não poderá ser inferior aos {{ enrolled }} alunos já matriculados ou aguardando aprovação.",
-      "COURSE_BASE_NAME_TAKEN": "Já existe um sujeito ativo com esse nome na instituição. Escolha outro nome.",
-      "COURSE_BASE_SHORT_NAME_TAKEN": "Já existe um sujeito ativo com essa sigla na instituição. Escolha outra sigla.",
+      "COURSE_BASE_NAME_TAKEN": "Já existe uma disciplina ativa com esse nome na instituição. Escolha outro nome.",
+      "COURSE_BASE_SHORT_NAME_TAKEN": "Já existe uma disciplina ativa com essa sigla na instituição. Escolha outra sigla.",
       "COURSE_COHORT_NAME_TAKEN": "Já existe um curso com esse nome. Escolha outro nome.",
-      "DUPLICATE_LETTER": "Essa carta já é usada por outro estado. Escolha outro.",
+      "DUPLICATE_LETTER": "Essa letra já é usada por outro estado. Escolha outra.",
       "INVALID_LETTER": "A letra deve ser uma única letra de A a Z.",
-      "LETTER_USED_AS_NEXT_KEY": "Essa carta é a chave para passar para o próximo aluno. Escolha outro.",
+      "LETTER_USED_AS_NEXT_KEY": "Essa letra é a tecla para passar ao próximo aluno. Escolha outra.",
       "EMPTY_NAME": "O nome não pode ficar vazio.",
       "NAME_TOO_LONG": "O nome é muito longo (máximo 24 caracteres).",
       "INVALID_VALUE": "O valor deve estar entre 0 e 1.",
@@ -372,15 +372,15 @@
       "STATUS_NOT_FOUND": "O estado não existe mais.",
       "STATUS_NOT_AVAILABLE": "O estado escolhido não existe ou está desabilitado.",
       "STUDENT_NOT_IN_ROSTER": "Alguns dos alunos não estão mais na lista de turmas.",
-      "RESERVED_NEXT_KEY": "Essa chave está reservada. Escolha outro.",
-      "NEXT_KEY_USED_BY_STATUS": "Essa chave já é usada por um estado. Escolha outro.",
+      "RESERVED_NEXT_KEY": "Essa tecla está reservada. Escolha outra.",
+      "NEXT_KEY_USED_BY_STATUS": "Essa tecla já é usada por um estado. Escolha outra.",
       "INVALID_NEXT_KEY": "Essa chave não pode ser usada.",
       "INVALID_THRESHOLD_COUNT": "O número de falhas deve ser 1 ou mais.",
       "INVALID_THRESHOLD_PERCENT": "A porcentagem de falhas deve estar entre 1 e 100.",
       "FUTURE_CLASS_DATE": "A data da aula não pode ser no futuro.",
       "LABEL_TOO_LONG": "O rótulo é muito longo (máximo de 20 caracteres).",
-      "TOKEN_EXPIRED": "O código expirou. Digitalizei o QR do projetor novamente.",
-      "TICKET_INVALID": "A verificação expirou. Digitalizei o QR do projetor novamente.",
+      "TOKEN_EXPIRED": "O código expirou. Escaneie novamente o QR do projetor.",
+      "TICKET_INVALID": "A verificação expirou. Escaneie novamente o QR do projetor.",
       "TICKET_ALREADY_USED": "Esta digitalização já foi usada por outro aluno. Digitalize o QR do projetor com seu próprio celular.",
       "ATTENDANCE_ALREADY_SET": "O professor já registrou sua presença. Peça a ele para alterá-lo se houver um erro.",
       "CLASS_CLOSED": "A aula está encerrada.",
@@ -482,12 +482,12 @@
       "google-unlink-required": "Salvar este e-mail desvincula sua conta do Google. Aceite o aviso e salve novamente para continuar.",
       "google-already-linked": "Sua conta já está vinculada ao Google. Desvincule-o antes de vincular outra conta.",
       "google-subject-taken": "Essa conta do Google já está vinculada a outro usuário. Use outra conta do Google.",
-      "invalid-google-credential": "Não foi possível validar sua conta do Google. Tente novamente; Se repetir, recarregue a página.",
+      "invalid-google-credential": "Não foi possível validar sua conta do Google. Tente novamente; se repetir, recarregue a página.",
       "google-not-linked": "Essa conta do Google não está vinculada a nenhuma conta. Faça login com seu e-mail e vincule-o ao seu perfil.",
       "google-email-unusable": "O e-mail fornecido pelo Google não pode ser usado aqui. Use outra conta do Google ou faça login com seu e-mail.",
       "google-unavailable": "O login do Google não está disponível no momento. Faça login com seu e-mail e senha.",
       "provider-invalid-identity": "O provedor retornou dados que não pudemos usar. Tente novamente em alguns minutos.",
-      "invalid-avatar": "Não poderíamos usar essa foto. Escolha uma imagem em formato compatível e de tamanho menor.",
+      "invalid-avatar": "Não conseguimos usar essa foto. Escolha uma imagem em formato compatível e de tamanho menor.",
       "avatar-not-uploaded": "A foto não foi carregada. Escolha novamente e tente novamente.",
       "storage-unavailable": "O armazenamento de arquivos não está disponível no momento. Tente novamente em alguns minutos.",
       "invalid-password": "A senha não está correta. Verifique e tente novamente.",
@@ -512,7 +512,7 @@
         "VALIDATION_INVALID_FORMAT": "Um dado não possui o formato esperado.",
         "VALIDATION_INVALID_VALUE": "Um dado tem um valor que não é aceito.",
         "VALIDATION_DUPLICATE": "Há dados repetidos.",
-        "USERS_PASSWORD_TOO_COMMON": "A senha é muito comum: Escolha uma que é mais difícil de adivinhar.",
+        "USERS_PASSWORD_TOO_COMMON": "A senha é muito comum: escolha uma mais difícil de adivinhar.",
         "USERS_PASSWORD_MISMATCH": "As senhas não coincidem.",
         "USERS_CONTAINS_HTML": "O texto não pode incluir código HTML."
       }
@@ -713,7 +713,7 @@
       },
       "hidden": {
         "title": "Disponível quando o desafio terminar",
-        "body": "Este desafio mostra as notas e detalhes de correção assim que é fechado. Olhei novamente depois de fechar."
+        "body": "Este desafio mostra as notas e detalhes de correção assim que é fechado. Volte a olhar depois do encerramento."
       }
     },
     "metrics": {
@@ -2383,7 +2383,7 @@
       },
       "inspector": {
         "label": "Evidência do evento selecionado",
-        "emptyTitle": "Escolha um momento do passeio",
+        "emptyTitle": "Escolha um momento do percurso",
         "emptyDescription": "Selecione um evento da lista ou um ponto na linha do tempo para ver suas evidências.",
         "position": "{{ position }} de {{ total }} na sequência",
         "previous": "Anterior",
@@ -2810,11 +2810,11 @@
     "navigation": "Migalhas de navegação",
     "cohort": "Curso",
     "missingContextTitle": "Falta o contexto do curso",
-    "missingContext": "Abra o acompanhamento a partir de um desafio indicando seu rumo. Um curso não será selecionado automaticamente.",
+    "missingContext": "Abra o acompanhamento a partir de um desafio indicando o curso. Um curso não será selecionado automaticamente.",
     "loading": "Carregando entregas e alunos…",
     "errorTitle": "A operação não pôde ser concluída",
     "loadErrorTitle": "Não foi possível carregar o rastreamento de entrega",
-    "loadError": "Não foi possível fazer upload dos dados de rastreamento. Tente novamente.",
+    "loadError": "Não foi possível carregar os dados do acompanhamento. Tente novamente.",
     "partialTitle": "Rastreamento incompleto",
     "partialRoster": "Não foi possível fazer upload da lista do curso: os nomes não estão disponíveis.",
     "forbidden": "Você não tem permissão para consultar nenhum dos dados deste rastreamento. Verifique a tarefa do seu curso.",
@@ -3050,7 +3050,7 @@
     "latePolicy": "O que faz: o que acontece com uma entrega fora do prazo: Aceitar (é marcado como atrasado), Aceitar com penalidade (é descontado um percentual) ou Rejeitar. Quando: Rejeite por prazos rígidos. Cuidado: A rejeição deixa o aluno sem possibilidade de envio fora do prazo.",
     "latePenaltyPercent": "O que faz: porcentagem deduzida de uma pontuação de entrega atrasada (1 a 100). Quando: somente com “Aceitar com penalidade”, e aí é obrigatório. Cuidado: um valor alto equivale, na prática, a rejeitar.",
     "gradingMode": "Determina se a correção é Automática (avaliada instantaneamente pelo sistema), Manual (revisada pelo professor) ou Mista (combina testes automáticos com revisão manual).\nNas modalidades Manual e Mista, o aluno não verá seu veredicto final até que o professor avalie a entrega.",
-    "maxScore": "O que faz: Pontuação máxima possível na escala (1 a 1000). Quando: Deixe 100, a menos que use outra escala. Cuidado: a pontuação para aprovação não pode ultrapassá-la; Se você reduzi-lo, verifique o limite.",
+    "maxScore": "O que faz: Pontuação máxima possível na escala (1 a 1000). Quando: Deixe 100, a menos que use outra escala. Cuidado: a pontuação para aprovação não pode ultrapassá-la; se você a reduzir, verifique o limite.",
     "thresholdInclusive": "O que faz: define se uma pontuação igual à pontuação de aprovação é aprovada. Quando: Verifique se conseguir apenas o mínimo deve passar. Tenha cuidado: por padrão você NÃO passa: com um limite de 70, 70 falha e você precisa de mais de 70.",
     "scoreRounding": "Define como a nota final é calculada: Arredondamento padrão (a partir de 0,5 vai para o próximo número inteiro), Para baixo (descarta decimais) ou Sem arredondamento (mantém decimais exatos).\nPor exemplo, se a nota mínima para aprovação for 70: para 70,5, o arredondamento padrão sobe para 71 e você passa quando ultrapassa o mínimo, enquanto 'Para baixo' deixa a nota em 70 e, com a regra padrão, não é suficiente para passar.",
     "countedAttempt": "O que faz: Qual tentativa define o resultado quando há várias: Melhor (aquela com maior pontuação), Última (a mais recente) ou Primeira aprovada. Quando: Último para avaliar o estado final. Cuidado: com o Último, uma tentativa pior diminui a nota. Não se aplica com uma única tentativa.",
@@ -3489,7 +3489,7 @@
       "sendSecondary": "Enviar para secundário",
       "sendInstitutional": "Enviar para institucional",
       "errors": {
-        "expired": "O código expirou. Volte para pedir um novo.",
+        "expired": "O código expirou. Entre novamente para pedir um novo.",
         "invalid": "Esse código não é o que lhe enviamos ou já expirou.",
         "tooManyAttempts": "Muitas tentativas. Aguarde {{ seconds }} segundos e faça login novamente.",
         "network": "Não foi possível verificar o código. Tente novamente.",
@@ -3521,7 +3521,7 @@
       "title": "Ative seu acesso",
       "subtitle": "Preencha seus dados para continuar.",
       "loading": "Validando convite…",
-      "confirm": "Pressione o botão para continuar. Por segurança, não validamos o link ao abra-lo.",
+      "confirm": "Pressione o botão para continuar. Por segurança, não validamos o link ao abri-lo.",
       "registerTitle": "Convite para {{ role }}",
       "expires": "O link expira em {{ date }}.",
       "email": "E-mail do convidado:",
@@ -3810,12 +3810,12 @@
     },
     "professor": {
       "title": "Acesso para sua equipe",
-      "lead": "Peça que habilitassem o email dos colegas ou auxiliares de ensino antes de se cadastrarem.",
+      "lead": "Peça que habilitem o e-mail de colegas ou auxiliares de cátedra antes que eles se cadastrem.",
       "action": "Solicitar autorização"
     },
     "whitelistRequest": {
       "title": "Solicitar lista de permissões",
-      "lead": "Peça que fosse habilitado um e-mail para que um professor pudesse se cadastrar.",
+      "lead": "Peça que seja habilitado um e-mail para que um professor possa se cadastrar.",
       "emailLabel": "E-mail para ativar",
       "reasonLabel": "Razão",
       "reasonPlaceholder": "por exemplo nomeação de presidente",
@@ -4055,7 +4055,7 @@
       "removed": "Removemos seu banner.",
       "errors": {
         "type": "Escolha uma imagem JPG, PNG ou WebP.",
-        "size": "A imagem tem mais de 5 MB. Escolha um mais leve.",
+        "size": "A imagem tem mais de 5 MB. Escolha uma mais leve.",
         "invalid": "Não poderíamos usar essa imagem. Experimente outro em formato JPG, PNG ou WebP.",
         "conflict": "Seu banner foi alterado em outra sessão. Recarregue o perfil e tente novamente.",
         "unavailable": "Não foi possível salvar o banner agora. Tente novamente daqui a pouco.",
@@ -4074,7 +4074,7 @@
       "removed": "Removemos sua foto.",
       "errors": {
         "type": "Escolha uma imagem JPG, PNG ou WebP.",
-        "size": "A imagem tem mais de 5 MB. Escolha um mais leve.",
+        "size": "A imagem tem mais de 5 MB. Escolha uma mais leve.",
         "invalid": "O arquivo não é uma imagem válida. Tente outro.",
         "unavailable": "Não foi possível salvar a foto agora. Tente novamente daqui a pouco.",
         "failed": "Não foi possível enviar a foto. Tente novamente; Se ainda falhar, verifique sua conexão.",
@@ -4287,9 +4287,9 @@
       "hide": "Ocultar senha",
       "passwordLead": "Para começar, confirme sua senha. Ao ativá-lo fecharemos suas outras sessões abertas.",
       "passwordLabel": "Senha",
-      "keyLead": "No seu aplicativo de autenticação optei por adicionar uma conta com uma chave e inserir isto:",
+      "keyLead": "No seu aplicativo de autenticação, escolha adicionar uma conta com uma chave e insira esta:",
       "keyLeadScan": "Digitalize este código com seu aplicativo de autenticação:",
-      "keyHelp": "Optei por torná-lo baseado no tempo (TOTP). Não compartilhe esta chave com ninguém.",
+      "keyHelp": "Escolha que seja baseada em tempo (TOTP). Não compartilhe esta chave com ninguém.",
       "keyManual": "Você não pode digitalizar? Adicione uma conta com uma senha e digite isto:",
       "qrLabel": "Adicione sua conta ao aplicativo de autenticação",
       "qrUnavailable": "Não conseguimos desenhar o código. Use a chave abaixo.",
@@ -4942,7 +4942,7 @@
         "pricing": "Preço e estoque",
         "mechanics": "Mecânica"
       },
-      "noType": "Escolha um tipo de item a seguir.",
+      "noType": "Escolha um tipo de item para continuar.",
       "pickTitle": "Escolha o que você vai vender",
       "pickSub": "Cada tipo tem sua própria mecânica. Depois você pode ajustar nome, preço e efeito.",
       "generalTitle": "Como seus alunos veem isso",
@@ -5036,7 +5036,7 @@
         "multiplierRequired": "O multiplicador é obrigatório.",
         "multiplierPositive": "O multiplicador deve ser maior que 0.",
         "multiplierMin": "O multiplicador deve ser pelo menos {{ min }}.",
-        "modeRequired": "Escolha o modo booster.",
+        "modeRequired": "Escolha o modo do potenciador.",
         "durationRequired": "A duração é obrigatória.",
         "durationInvalid": "A duração deve ser um número inteiro positivo.",
         "attemptsRequired": "As tentativas são obrigatórias.",
@@ -6943,13 +6943,13 @@
       "replaceTitle": "Substituir seus critérios?",
       "replaceMessage": "O que você escreveu foi substituído pelo título “{{ title }}”. Então você pode editá-lo.",
       "replaceConfirm": "Substituir",
-      "proposalTooLong": "A proposta ultrapassa os {{ max }} caracteres do campo, portanto não pode ser utilizada como está. Solicite outro ou descarte-o.",
-      "proposalStale": "A proposta foi solicitada com outra afirmação ou critério, por isso ficou obsoleta. Solicite outro ou descarte-o.",
+      "proposalTooLong": "A proposta ultrapassa os {{ max }} caracteres do campo, portanto não pode ser utilizada como está. Solicite outra ou descarte-a.",
+      "proposalStale": "A proposta foi solicitada com outra afirmação ou critério, por isso ficou obsoleta. Solicite outra ou descarte-a.",
       "catalogFailedTitle": "Não foi possível trazer as rubricas predefinidas",
       "catalogFailedBody": "Você pode escrever os critérios à mão e salvar a pergunta da mesma forma.",
       "hints": {
         "courseWithoutAi": "Este curso não utiliza IA, portanto o assistente não está disponível.",
-        "noCourse": "Abra a pergunta de um curso para usar o assistente.",
+        "noCourse": "Abra a pergunta a partir de um curso para usar o assistente.",
         "noStatement": "Escreva o enunciado para que o auxiliar proponha um critério."
       },
       "errors": {
@@ -6960,7 +6960,7 @@
         "forbidden": "Você não é professor deste curso, portanto não pode solicitar proposta ao assistente.",
         "notFound": "A solicitação não existe.",
         "reused": "Esta solicitação já foi usada com outros dados. Tente novamente.",
-        "aiDisabled": "O assistente não está disponível: o curso não usa IA ou a IA do verificador está desligada. Escreva os critérios ou escolha uma rubrica predefinida.",
+        "aiDisabled": "O assistente não está disponível: o curso não usa IA ou a IA do corretor está desligada. Escreva os critérios ou escolha uma rubrica predefinida.",
         "budget": "O assistente não tem orçamento disponível no momento. Tente mais tarde.",
         "limit": "Você atingiu o limite máximo de pedidos para hoje neste curso.",
         "limitWait": "Você atingiu o limite máximo de pedidos para hoje neste curso. Você pode solicitar novamente em {{ wait }}.",
@@ -7228,7 +7228,7 @@
         "versionInReviewExists": "Já existe uma versão em análise: essa está aberta."
       },
       "errors": {
-        "changed": "O rascunho mudou conforme você o revisou. Recarregue.",
+        "changed": "O rascunho mudou enquanto você o revisava. Recarregue-o.",
         "notFound": "O pedido ou rascunho não existe ou não pertence ao seu curso."
       },
       "importErrors": {
@@ -7295,7 +7295,7 @@
         },
         "approveSet": {
           "title": "Aprovar versão {{ version }}?",
-          "message": "{{ approved }} são aprovados e {{ discarded }} são descartados. A versão não pode ser alterada posteriormente: para corrigi-la será necessário abrir uma nova.",
+          "message": "Ficam {{ approved }} aprovadas e {{ discarded }} descartadas. A versão não pode ser alterada posteriormente: para corrigi-la será necessário abrir uma nova.",
           "confirm": "Aprovar versão"
         },
         "forceApprove": {
@@ -7342,7 +7342,7 @@
         "documentMissing": "Um dos documentos não está mais disponível. Escolha o material novamente.",
         "pages": "Em \"{{ name }}\", as páginas vão de 1 a {{ count }}.",
         "pageOrder": "Em \"{{ name }}\", a página inicial não pode ser maior que a página final.",
-        "questionCount": "Fiz entre {{ min }} e {{ max }} perguntas no total.",
+        "questionCount": "Peça entre {{ min }} e {{ max }} perguntas no total.",
         "focus": "O tema em foco suporta até {{ max }} caracteres.",
         "instructions": "As indicações aceitam até {{ max }} caracteres.",
         "typeCount": "A quantidade de cada tipo deve ser um número inteiro, 0 ou mais.",
@@ -7350,7 +7350,7 @@
         "difficultyCount": "Distribuí as questões {{ total }} entre as dificuldades: agora elas somam {{ assigned }}."
       },
       "failure": {
-        "adjust": "Use \"Ajustar ordem\" para corrija-lo.",
+        "adjust": "Use “Ajustar o pedido” para corrigi-lo.",
         "insufficient": "O material escolhido não foi suficiente para todas as questões, ou já foi utilizado nas questões aprovadas. Experimente mais documentos ou mais páginas.",
         "invalid": "O gerador não pôde usar esta solicitação. Revise o elenco e o material e monte um novo.",
         "exhausted": "O gerador tentou várias vezes e não conseguiu terminar. Tente novamente mais tarde.",
@@ -8232,7 +8232,7 @@
         "label": "Definição de relatório",
         "template": "Modelo salvo",
         "templatePromptNone": "Nenhum modelo salvo",
-        "templatePrompt": "Escolha um para enviar",
+        "templatePrompt": "Escolha uma para carregá-la",
         "templatesError": "Não foi possível carregar seus modelos.",
         "course": "Curso",
         "from": "Desde",
@@ -8398,7 +8398,7 @@
         "forbiddenReport": "Você não tem permissão para exportar este relatório.",
         "notFound": "Não conseguimos encontrar essa exportação. Gere novamente.",
         "generic": "Não foi possível concluir a solicitação. Tente novamente em alguns segundos.",
-        "stillRunning": "A exportação ainda está em andamento. Eu o regenere em poucos minutos.",
+        "stillRunning": "A exportação ainda está em andamento. Gere-a novamente em alguns minutos.",
         "expired": "O link para download expirou. Regenere o arquivo."
       },
       "failedDetail": "A exportação do relatório não pôde ser concluída. Solicite um novo download.",
@@ -8698,8 +8698,8 @@
         "effectiveFromOutOfRange": "A data de vigência deve ser entre amanhã e dentro de 30 dias (e respeitar o cooldown da última versão).",
         "versionCodeInvalidFormat": "O formato deve ser X.Y.Z (por exemplo 1.2.0), com X e Y de um dígito e Z de até dois.",
         "versionCodeInUse": "Esse código de versão já é usado por outra versão. Escolha outro.",
-        "versionCodeRegressive": "Essa versão não é mais antiga que a atual. Escolha um posterior.",
-        "versionCodeMajorSkip": "Você não pode pular diretamente um número de versão superior. O próximo major permitido é v {{ nextMajor }}.0.0 (ou carregue o minor/patch na versão atual).",
+        "versionCodeRegressive": "Essa versão não é maior que a atual. Escolha uma posterior.",
+        "versionCodeMajorSkip": "Você não pode pular diretamente um número de versão superior. O próximo major permitido é v{{ nextMajor }}.0.0 (ou aumente o minor/patch na versão atual).",
         "enforcementDateBeforeEffectiveFrom": "O prazo para aceitação não pode ser anterior à data de publicação.",
         "enforcementDateRequired": "Indique o prazo para aceitar.",
         "enforcementDateOutOfRange": "O prazo para aceitação é inválido ou muito distante da data de publicação."
@@ -8888,7 +8888,7 @@
         "validation": "Verifique o e-mail digitado.",
         "resend": "Não foi possível reenviar o convite.",
         "loadEntries": "Verifique sua conexão e tente novamente em alguns segundos.",
-        "listChanged": "A lista mudou conforme você a rolava. Carregue novamente."
+        "listChanged": "A lista mudou enquanto você a percorria. Carregue-a novamente."
       },
       "invitationStates": {
         "ISSUED": "Enviado",
@@ -9231,7 +9231,7 @@
         "disabledDescription": "O serviço mantém-no desligado até que seja aprovada a decisão de privacidade do consumo por utilizador. Enquanto isso, o consumo agregado está em Resumo, Funcionalidades e Evolução.",
         "coursesCaption": "Consumo de IA por curso",
         "title": "Consumo por curso",
-        "tabLabel": "Escolha qual papel assistir",
+        "tabLabel": "Escolha qual função ver",
         "coursesTab": "Cursos",
         "professorsTab": "Professores",
         "courseFilter": {
@@ -10194,7 +10194,7 @@
           "forbidden": "Seu usuário não tem permissões para realizar esta ação. Se você acha que é um erro, consulte um administrador.",
           "notFound": "O que você procurava não existe mais ou foi excluído. Recarregue a página para ver o status atual.",
           "conflict": "Algo parecido já existe ou alguém mudou ao mesmo tempo. Atualize a página, revise os dados e tente novamente.",
-          "gone": "Ele já venceu ou foi eliminado. Peça de novo.",
+          "gone": "Já expirou ou foi excluído. Solicite novamente.",
           "tooLarge": "O que você enviou excede o tamanho permitido. Reduza e tente novamente.",
           "tooMany": "Você fez muitas tentativas seguidas. Aguarde alguns segundos e tente novamente.",
           "unavailable": "O servidor não está respondendo neste momento. Tente novamente em alguns minutos.",
@@ -10385,7 +10385,7 @@
           "title": "Remover {{ name }}",
           "body": "Nenhuma função o utiliza. A chave é excluída do cofre e o fornecedor não aparece mais nas listas de modelos.",
           "inUseTitle": "Ainda usa: {{ usages }}",
-          "inUseBody": "Escolha outro modelo para essas funções em Modelos LLM e o removi novamente.",
+          "inUseBody": "Escolha outro modelo para essas funções em Modelos LLM e depois remova-o novamente.",
           "goToModels": "Vá para Modelos LLM",
           "removing": "Removendo…"
         },
@@ -10405,7 +10405,7 @@
           "vaultDownBody": "Nada foi salvo. Tente novamente em alguns minutos.",
           "vaultDownRotate": "A chave atual ainda está ativa. Tente novamente em alguns minutos.",
           "saveFailed": "Não conseguimos salvar o fornecedor. Revise os dados inseridos e tente novamente.",
-          "rotateFailed": "Não foi possível alterar a senha. A chave atual ainda está ativa; tente novamente em alguns minutos.",
+          "rotateFailed": "Não foi possível alterar a chave. A chave atual continua ativa; tente novamente em alguns minutos.",
           "removeFailed": "Não foi possível remover o provedor. Atualize a lista e tente novamente.",
           "testFailed": "Não foi possível testar a conexão com o provedor. Verifique o URL e a senha e tente novamente."
         },
@@ -11354,7 +11354,7 @@
         "intro": "Exemplos de conversas com a nota de cada dimensão institucional. A calibração institucional compara o modelo candidato com estas notas.",
         "loadError": "Não foi possível carregar esta versão",
         "notFound": "Esta versão não existe mais",
-        "notFoundBody": "Eles podem tê-lo excluído ou o link pode ser antigo. Volte à lista do conjunto dourado institucional.",
+        "notFoundBody": "Pode ser que tenha sido excluída ou que o link seja antigo. Volte à lista do golden set institucional.",
         "readOnlySuperseded": "Esta versão foi substituída por uma mais recente e serve apenas como referência.",
         "published": "Conjunto dourado publicado. As calibrações institucionais que o utilizavam expiraram: recalibrar."
       },
@@ -11512,8 +11512,8 @@
       "cancelled": "Você cancelou a autorização. Você pode tentar novamente.",
       "success": "Pronto, vinculamos sua conta {{ provider }}.",
       "errors": {
-        "invalidState": "O link expirou ou já foi usado. Tente novamente.",
-        "userMismatch": "Este link foi iniciado por outra sessão. Comece o processo novamente.",
+        "invalidState": "A vinculação expirou ou já foi usada. Tente novamente.",
+        "userMismatch": "Esta vinculação foi iniciada por outra sessão. Comece o processo novamente.",
         "alreadyLinked": "Você já tem uma conta {{ provider }} vinculada a esta conta.",
         "accountTaken": "Este {{ provider }} já está sendo usado por outra conta.",
         "notLinked": "Não há conta {{ provider }} para desvincular.",
@@ -12415,7 +12415,7 @@
       },
       "inPeriod": "Neste período:",
       "coinsUnit": "moedas",
-      "truncated": "Mostramos apenas os movimentos {{ count }} mais recentes de cada tipo, portanto os totais e a lista podem estar incompletos. Escolha um período mais curto para ver os detalhes.",
+      "truncated": "Mostramos apenas os {{ count }} movimentos mais recentes de cada tipo, portanto os totais e a lista podem estar incompletos. Escolha um período mais curto para ver os detalhes.",
       "loading": "Carregando movimentos...",
       "loadErrorTitle": "Não foi possível carregar seus movimentos",
       "loadErrorDescription": "Tente novamente em alguns segundos.",
@@ -12519,7 +12519,7 @@
     "currentArchived": "Desafio removido do catálogo",
     "untitled": "Desafio sem título",
     "required": "O desafio do motor é obrigatório.",
-    "blocked": "Escolha um desafio do Engine para continuar.",
+    "blocked": "Escolha um desafio do Motor para continuar.",
     "toggle": "Exibir lista de desafios",
     "emptyFilter": "Nenhum desafio encontrado que corresponda à sua pesquisa",
     "clear": "Limpar pesquisa"
@@ -13443,7 +13443,7 @@
       "codeTooLong": "Use no máximo {{ max }} caracteres.",
       "codeNoSpaces": "O código não pode conter espaços.",
       "codeInvalidChars": "Caractere ilegal: {{ char }}. Use apenas letras, números, - e _.",
-      "codeUnchanged": "É o código atual: Escreva um diferente para salvar.",
+      "codeUnchanged": "É o código atual: escreva um diferente para salvar.",
       "codeSaveErrorTitle": "Não foi possível salvar o código",
       "save": "Salvar"
     },
@@ -14312,7 +14312,7 @@
         "groupUuid": "Escolha um grupo para cada condição de grupo.",
         "groupInactive": "O grupo deve estar ativo e pertencer a este curso.",
         "sectionRequired": "Cada condição de pré-seção precisa de uma seção.",
-        "sectionUuid": "A seção anterior escolhida não é válida. Escolha outro da lista.",
+        "sectionUuid": "A seção anterior escolhida não é válida. Escolha outra da lista.",
         "sectionInactive": "A seção anterior deve estar ativa e pertencer a este curso."
       }
     },
@@ -14837,7 +14837,7 @@
       "loading": "Carregando assistência…",
       "nav": {
         "aria": "Seções de suporte",
-        "take": "Faça atendimento",
+        "take": "Registrar presença",
         "history": "Histórico e alertas",
         "ranking": "Classificação",
         "settings": "Configurações"
@@ -14941,8 +14941,8 @@
         "noName": "Aluno sem nome",
         "endOfList": "Você chegou ao fim da lista.",
         "noClassTitle": "Não há aula aberta",
-        "noClassBody": "Abra uma lista de “Aceitar Atendimento” para começar a marcar.",
-        "backToStart": "Vá para marcar presença",
+        "noClassBody": "Abra uma lista em «Registrar presença» para começar a marcar.",
+        "backToStart": "Ir para Registrar presença",
         "loadError": "Não foi possível carregar a turma.",
         "modeLabel": "Modo de carregamento",
         "modeKeys": "Teclado",
@@ -14966,8 +14966,8 @@
           "label": "Chave para passar para o próximo aluno",
           "change": "Próximo aluno: {{ key }} (alterar)",
           "waiting": "Pressione a tecla que deseja usar…",
-          "reserved": "Essa chave está reservada. Escolha outro.",
-          "usedByStatus": "Essa chave já é usada por um estado. Escolha outro."
+          "reserved": "Essa tecla está reservada. Escolha outra.",
+          "usedByStatus": "Essa tecla já é usada por um estado. Escolha outra."
         },
         "keys": {
           "ArrowDown": "Seta para baixo",
@@ -15003,7 +15003,7 @@
         "matrix": {
           "title": "Presença por aula",
           "emptyTitle": "Ainda não há aulas para mostrar.",
-          "emptyBody": "Abra uma lista de “Aceitar atendimento” para iniciar o histórico.",
+          "emptyBody": "Abra uma lista em «Registrar presença» para iniciar o histórico.",
           "saved": "Alteração salva.",
           "cellAria": "Status de {{ student }} na turma {{ date }}: {{ status }}",
           "hint": "Selecione uma célula para editar com as teclas (letras de estado, setas para mover) e clique no ícone de observação para visualizá-la.",
@@ -15085,7 +15085,7 @@
         "errors": {
           "emptyName": "O nome não pode ficar vazio.",
           "invalidLetter": "A letra deve ser uma única letra de A a Z.",
-          "duplicateLetter": "A letra {{ letter }} já é usada por « {{ name }} ». Escolha outro."
+          "duplicateLetter": "A letra {{ letter }} já é usada por «{{ name }}». Escolha outra."
         },
         "alerts": {
           "title": "Alertas de suspeita",
@@ -15139,7 +15139,7 @@
         "loadErrorTitle": "Não foi possível carregar a turma",
         "loadErrorBody": "Pode não existir mais ou você pode não ter acesso a ele.",
         "liveSyncErrorTitle": "Falha ao atualizar o suporte ao vivo.",
-        "liveSyncErrorBody": "A lista pode estar desatualizada. Tente atualizá-lo novamente.",
+        "liveSyncErrorBody": "A lista pode estar desatualizada. Tente atualizá-la novamente.",
         "close": "Fechar aula",
         "reopen": "Reabrir aula",
         "leave": {
@@ -15227,7 +15227,7 @@
         "logoutErrorBody": "Você pode tentar novamente ou continuar com esta conta.",
         "registered": "Presença registrada",
         "expired": "O código expirou",
-        "expiredBody": "Digitalizei o QR do projetor novamente.",
+        "expiredBody": "Escaneie novamente o QR do projetor.",
         "errorTitle": "Não foi possível registrar sua presença"
       },
       "description": "Cadastre-se e verifique a frequência do curso."
@@ -15892,7 +15892,7 @@
           "notMarkdown": "As habilidades devem ser arquivos .md.",
           "tooManySkills": "Você atingiu o máximo de habilidades {{ max }}.",
           "skillTooLarge": "Com este arquivo, as habilidades vão de {{ max }} KB juntas.",
-          "CALIBRATION_VERSIONS_NOT_PUBLISHED": "A rubrica ou o Conjunto Dourado não é mais publicado. Escolha outros.",
+          "CALIBRATION_VERSIONS_NOT_PUBLISHED": "A rubrica ou o Golden Set não estão mais publicados. Escolha outros.",
           "CALIBRATION_MODEL_NOT_SELECTED": "O modelo de Avaliador do curso ainda será escolhido.",
           "CALIBRATION_GOLDEN_SET_INCOMPLETE": "O Golden Set não possui pontuações para todas as dimensões da rubrica.",
           "stale": "O rascunho mudou em outro lugar. Volte para a calibração e comece novamente.",
@@ -16181,7 +16181,7 @@
         },
         "version": "Versão {{ version }}",
         "weight": "Peso (%)",
-        "weightHint": "Entre 1 e 100. Não se ajusta: você distribui o que falta."
+        "weightHint": "Entre 1 e 100. Não se ajusta sozinho: distribua você o que faltar."
       },
       "states": {
         "DRAFT": "Rascunho",
@@ -16300,7 +16300,7 @@
       "activation": {
         "activate": "Ative esta calibração",
         "title": "Ativar calibração",
-        "intro": "Escolha quais desafios aconteceriam para usar esta calibração. Quem já tem tentativas qualificadas continua com aquela com que começou.",
+        "intro": "Escolha quais desafios passam a usar esta calibração. Os que já têm tentativas avaliadas continuam com aquela com que começaram.",
         "migrable": "Desafios sendo atualizados: {{ selected }} de {{ total }}",
         "locked": "Desafios que não mudam",
         "lockedReason": "Você já possui tentativas qualificadas; ele não é migrado.",
@@ -16317,7 +16317,7 @@
         "generic": "A operação não pôde ser concluída. Tente novamente.",
         "startFailed": "Não foi possível iniciar a calibração. Revise a rubrica escolhida e o Conjunto Dourado e tente novamente.",
         "activationFailed": "Não foi possível ativar esta calibração. Verifique o status da execução e tente novamente.",
-        "versionsNotPublished": "A rubrica ou Golden Set escolhida não são versões publicadas do curso. Escolha outros.",
+        "versionsNotPublished": "A rubrica ou o Golden Set escolhidos não são versões publicadas do curso. Escolha outros.",
         "modelNotSelected": "Ainda não existe um modelo para o Avaliador. Escolha-o no Course AI ou pergunte a um administrador.",
         "goldenSetIncomplete": "O Golden Set exige pelo menos 3 casos com nota do professor em todas as dimensões da rubrica.",
         "previewInvalid": "O status de calibração mudou. Confira a nova lista e confirme novamente.",
@@ -16345,7 +16345,7 @@
         "template": "Modelo",
         "name": "Nome da rubrica",
         "create": "Criar rubrica",
-        "required": "Escolha um modelo e dei um nome a ele.",
+        "required": "Escolha um modelo e dê um nome a ele.",
         "noTemplates": "Não há modelos publicados. Pergunte a um administrador.",
         "preview": {
           "open": "Veja o modelo",
@@ -17150,7 +17150,7 @@
       },
       "invalidCode": {
         "symptom": "O aplicativo diz que o código é inválido",
-        "remedy": "O código expira em 5 minutos e é válido apenas uma vez. Peça outro código aqui e escrevo no campo app: não há necessidade de executar o comando novamente."
+        "remedy": "O código expira em 5 minutos e é válido apenas uma vez. Peça outro código aqui e digite-o no campo do aplicativo: não há necessidade de executar o comando novamente."
       }
     },
     "eyebrow": "Desafio prático · Coloque seus conhecimentos em prática",
@@ -17270,7 +17270,7 @@
   },
   "attemptWorkspace": {
     "invalidNoticeTitle": "Aviso de abertura inválido",
-    "invalidNoticeBody": "Não foi possível abrir a tentativa porque faltavam informações no aviso. Abra o desafio prático da plataforma para gerar um edital válido.",
+    "invalidNoticeBody": "Não foi possível abrir a tentativa porque faltavam informações no aviso. Abra o desafio prático da plataforma para gerar um aviso válido.",
     "loading": "Tentativa de carregamento...",
     "attemptNotFoundTitle": "Não foi possível recuperar a resolução",
     "attemptNotFoundDescription": "A tentativa não existe ou não está mais disponível.",
@@ -17643,7 +17643,7 @@
       "mwGapBlank": "No slot {{ n }}, as opções precisam ser preenchidas.",
       "openMissingPrompt": "A senha está faltando.",
       "clozeMissingText": "O texto está faltando com as lacunas.",
-      "clozeNoBlanks": "O texto não tem lacunas: Escreva _ para onde vai cada lacuna.",
+      "clozeNoBlanks": "O texto não tem lacunas: escreva _ onde fica cada lacuna.",
       "clozeCountMismatch": "Lacunas no texto: {{ count }}; slots configurados: {{ rows }}. Revise o texto.",
       "clozeSum": "As lacunas somam {{ sum }} pontos e devem somar {{ total }}.",
       "scoringCorrectRequired": "Marque pelo menos uma opção correta.",
@@ -17675,7 +17675,7 @@
     "statementPreviewEmpty": "Escreva a declaração para ver a prévia.",
     "back": "← Voltar ao catálogo",
     "courseQuestion": "Em qual curso esse desafio é ministrado?",
-    "courseHint": "Escolha o curso e, se você já sabe, a comissão em que será resolvido, foi assim que preparamos o modelo de trabalho para o desafio.",
+    "courseHint": "Escolha o curso e, se já souber, a comissão em que será resolvido, para que possamos preparar o modelo de trabalho do desafio.",
     "course": "Curso",
     "coursePlaceholder": "Código do curso",
     "cohortOptional": "Comissão (opcional)",
@@ -17693,7 +17693,7 @@
     "statement": "Instrução",
     "statementFailedTitle": "A senha não pôde ser salva",
     "statementSaved": "Senha salva.",
-    "statementPlaceholder": "Escreva o slogan que o aluno verá.",
+    "statementPlaceholder": "Escreva o enunciado que o aluno verá.",
     "saving": "Salvando...",
     "saveStatement": "Salvar senha",
     "codeAndTests": "Código base e testes",
@@ -17807,7 +17807,7 @@
     "repositoryCreatingBody": "O desafio já está preparado. Mostramos o editor assim que o repositório estiver pronto; Demora alguns segundos.",
     "repositoryFailedBody": "Tente novamente a criação para poder montar o conteúdo do desafio.",
     "repositoryFailedFinal": "Esta criação não pode ser tentada novamente aqui: consulte o suporte.",
-    "statementRequired": "Escreva o prompt antes de salvar: é a primeira coisa que o aluno lê.",
+    "statementRequired": "Escreva o enunciado antes de salvar: é a primeira coisa que o aluno lê.",
     "comingSoon": "(em breve)"
   },
   "arcadeWalkway": {
@@ -17857,7 +17857,7 @@
       "pedestalSwap": "Altere « {{ holder }} » para « {{ carried }} » em {{ letter }} (E)",
       "pedestalPut": "Coloque « {{ carried }} » em {{ letter }} (E)",
       "pedestalTake": "Remover « {{ holder }} » de {{ letter }} (E)",
-      "pedestalBring": "Eu trouxe um objeto",
+      "pedestalBring": "Traga um objeto",
       "scrollCollect": "Junte-se a « {{ item }} » como # {{ n }} (E)",
       "scrollDone": "Você já montou: # {{ n }}",
       "altarReturn": "Devolva os pergaminhos (E)",
@@ -17865,7 +17865,7 @@
       "plankOther": "Essa mesa vai para outro buraco",
       "plankPut": "Coloque « {{ carried }} » (E)",
       "plankTake": "Retire « {{ word }} » (E)",
-      "plankBring": "Eu trouxe uma prancha"
+      "plankBring": "Traga uma prancha"
     },
     "roleDescription": "passarela"
   },
@@ -18314,7 +18314,7 @@
       "missingOne": "{{ progress }} Para completá-lo você precisa de {{ left }}. 📊",
       "missingMany": "{{ progress }} Para completá-lo você precisa de {{ left }}. 📊",
       "oneAnnexFirst": "Antes do desafio você tem que ver este anexo. Toque nele e eu abrirei para você:",
-      "manyAnnexFirst": "Antes do desafio você deve ver estes anexos {{ n }}. Escolha um e vou abrir para vocês:",
+      "manyAnnexFirst": "Antes do desafio você precisa ver estes {{ n }} anexos. Escolha um e eu o abro para você:",
       "towerPassed": "Você já passou pela torre « {{ title }} ». Bom trabalho! 🏅",
       "towerOpen": "Você viu tudo que precisava. A torre « {{ title }} » está aberta: vá resolver! ⚔️",
       "towerPendingCorrection": "Seu envio de « {{ title }} » está aguardando a correção do professor.",
@@ -18335,7 +18335,7 @@
       "afterReading": "Preparar! Salvei “{{ annex }}” na Biblioteca: você pode vê-lo novamente quando quiser com {{ librarian }}, na Biblioteca, no início do caminho. 📚 {{ next }}",
       "departure": "É assim que eu gosto! Estou levando você para o desafio « {{ title }} »... 🚀",
       "libraryIntro": "{{ greeting }} Eu sou {{ name }} e esta é a Biblioteca 📚. Salvei todos os anexos de « {{ section }} » que você está lendo.",
-      "libraryEmptyChests": "Você ainda não leu nenhum anexo. Abra os baús no caminho: tudo o que você ler, vou guardar aqui para você.",
+      "libraryEmptyChests": "Você ainda não leu nenhum anexo. Abra os baús do caminho: o que você ler, eu guardo aqui para você.",
       "libraryEmptyGuards": "Você ainda não leu nenhum anexo. Fale com os guardiões de cada desafio: o que eles te derem, eu guardo aqui para você.",
       "libraryPending": "Eu tenho {{ count }} da unidade para você.",
       "libraryAgainOne": "Você salvou {{ count }}: qual você deseja ver novamente?",
@@ -19317,7 +19317,7 @@
   },
   "courseBuilder": {
     "unavailable": "Não disponível",
-    "challengeUnavailable": "Desafio cancelado: Escolha outro",
+    "challengeUnavailable": "Desafio desativado: escolha outro",
     "available": "Disponível",
     "mandatory": "Obrigatório",
     "optional": "Opcional",
@@ -19460,7 +19460,7 @@
         "nodeUnavailable": "Seu professor ainda não ativou os nós desta unidade.",
         "groupRestricted": "Peça ao seu professor para habilitar a unidade para sua comissão.",
         "notEnrolled": "Peça ao seu professor para matriculá-lo na disciplina.",
-        "generic": "Abra as unidades anteriores e complete os nós necessários; Então volte a este."
+        "generic": "Abra as unidades anteriores e complete os nós obrigatórios; depois volte a esta."
       }
     },
     "unitOrder": {
@@ -19541,7 +19541,7 @@
     "positionSaved": "Posição salva",
     "positionFailed": "Não foi possível salvar a posição. Atualize o roteiro para ver a posição salva e mova o nó novamente.",
     "connectionAdded": "Conexão criada",
-    "connectionAddFailed": "A conexão não pôde ser criada. Verifique se não forma um ciclo e se une nós de um mesmo roteiro; Então eu os reconecte.",
+    "connectionAddFailed": "A conexão não pôde ser criada. Verifique se não forma um ciclo e se une nós de um mesmo roteiro; depois conecte-os novamente.",
     "connectionRemoved": "Conexão excluída",
     "connectionRemoveFailed": "A conexão não pôde ser excluída. Atualize o roteiro e, se ainda estiver visível, tente removê-lo novamente.",
     "relationAdded": "Relacionamento criado",
@@ -19652,7 +19652,7 @@
   },
   "requirementsPicker": {
     "subtitleNode": "Escolha os nós que o aluno deve completar primeiro. Qualquer outro nó obrigatório do curso pode ser um pré-requisito.",
-    "subtitleUnit": "Escolha as unidades que o aluno deve concluir primeiro. Somente as unidades acima podem ser pré-requisitos.",
+    "subtitleUnit": "Escolha as unidades que o aluno deve concluir primeiro. Somente as unidades anteriores podem ser pré-requisitos.",
     "back": "Voltar",
     "open": "Escolha os pré-requisitos",
     "loading": "Carregando o mapa do curso…",
@@ -19704,7 +19704,7 @@
     "save": "Salvar e retornar",
     "cancel": "Voltar sem salvar",
     "saveErrorTitle": "Não foi possível salvar",
-    "saveError": "A regra não foi salva. Tente novamente; O que você escolheu ainda está aqui.",
+    "saveError": "A regra não foi salva. Tente novamente; o que você escolheu ainda está aqui.",
     "canvas": {
       "wholeUnit": "Toda a unidade",
       "nodesOf": "Nós {{ name }}",
@@ -19796,7 +19796,7 @@
   "teacherHome": {
     "bar": "VISÃO DO PROFESSOR",
     "heading": "Roteiro - construtor de curso",
-    "lead": "Escolha um assunto para editar seus nós e sua ordem.",
+    "lead": "Escolha uma disciplina para editar seus nós e sua ordem.",
     "loading": "Carregando assuntos...",
     "errorTitle": "Não foi possível carregar os assuntos",
     "errorBody": "Não foi possível enviar seus assuntos porque o serviço não está disponível no momento. Por favor, tente novamente mais tarde.",
@@ -19831,7 +19831,7 @@
       "session": "Não foi possível preparar a tentativa porque sua sessão expirou. Entre novamente.",
       "forbidden": "Você não tem permissão para abrir este desafio. Retorne ao curso e consulte o professor responsável.",
       "limited": "Muitos pedidos foram feitos. Aguarde alguns minutos antes de abrir o desafio novamente.",
-      "validation": "Não pudemos preparar a tentativa com esses dados. Volte para o nó do curso e tente abra-lo a partir daí.",
+      "validation": "Não pudemos preparar a tentativa com esses dados. Volte para o nó do curso e tente abri-lo a partir de lá.",
       "missing": "Este desafio não está mais disponível. Volte ao curso e atualize o roteiro.",
       "exhausted": "Você não tem mais tentativas para este desafio.",
       "contentPending": "O professor ainda não terminou de validar este desafio. Tente novamente mais tarde.",
@@ -20185,7 +20185,7 @@
     "help": {
       "types": {
         "MULTIPLE_CHOICE": {
-          "step1": "O aluno escolhe entre diversas opções; Você marca os corretos e escolhe como corrigi-los."
+          "step1": "O aluno escolhe entre diversas opções; você marca as corretas e escolhe como corrigi-las."
         },
         "TRUE_FALSE": {
           "step1": "O aluno decide se a afirmação é verdadeira ou falsa."
@@ -20221,14 +20221,14 @@
       "categories": {
         "title": "Categorias",
         "step1": "As categorias agrupam suas perguntas por tópico. Cada pergunta pode ter até 20.",
-        "step2": "Antes de escrever mostramos os 4 que você mais usa. Escreva para pesquisar entre todos eles, independente de acentos ou letras maiúsculas.",
+        "step2": "Antes de escrever, mostramos as 4 que você mais usa. Escreva para buscar entre todas, sem importar acentos nem maiúsculas.",
         "step3": "Se você alterar apenas as categorias, a questão não passa para uma nova versão."
       },
       "draftVersion": {
         "title": "Versão",
         "step1": "Uma versão é o conjunto de perguntas que a IA gerou para este pedido.",
         "step2": "Para aprová-lo não pode haver nenhuma pendência e deve haver pelo menos uma aprovada.",
-        "step3": "Uma versão aprovada não muda mais: para consertar, abra uma nova versão."
+        "step3": "Uma versão aprovada não muda mais: para corrigi-la, abra uma nova versão."
       },
       "draftImport": {
         "title": "Importar para banco",
@@ -20436,7 +20436,7 @@
         "moodle": "Suas perguntas estão no Moodle? Você não precisa do modelo: exporte-as do banco de questões do Moodle no formato «Moodle XML» ou «GIFT» e envie esse arquivo."
       },
       "file": {
-        "title": "Escolha o arquivo completo",
+        "title": "Escolha o arquivo preenchido",
         "choose": "Escolha o arquivo",
         "hint": "Uma planilha .xlsx ou .csv, ou uma exportação do Moodle .xml ou .gift (.txt), de até {{ maxSize }} e {{ maxQuestions }} perguntas.",
         "selected": "Arquivo escolhido:",
@@ -20602,9 +20602,9 @@
       "sessionExpired": "Sua sessão expirou. Faça login novamente para ver seus desafios teóricos.",
       "forbidden": "Você não tem permissão para ver esses desafios teóricos. Se você acha que é um erro, verifique com um administrador.",
       "invalidFilters": "Não foi possível processar a consulta da lista. Atualize a página e tente novamente.",
-      "unavailable": "A teoria desafia o serviço que não está respondendo. Tente novamente em alguns minutos.",
+      "unavailable": "O serviço de desafios teóricos não está respondendo. Tente novamente em alguns minutos.",
       "network": "Não conseguimos nos conectar para trazer seus desafios teóricos. Verifique sua conexão e tente novamente.",
-      "generic": "Não poderíamos trazer seus desafios teóricos. Tente novamente em alguns instantes."
+      "generic": "Não conseguimos carregar seus desafios teóricos. Tente novamente em alguns instantes."
     },
     "retry": "Tentar novamente",
     "emptyTitle": "Você ainda não tem desafios teóricos",
@@ -20677,7 +20677,7 @@
     "empty": "Adicione um arquivo para começar a editar."
   },
   "pads": {
-    "hintTyping": "Escreva diretamente · Insira a entrega · Escape das devoluções",
+    "hintTyping": "Escreva direto · Enter entrega · Esc volta",
     "hintParchment": "Ctrl + Enter sela a resposta que Escape retorna",
     "sealBlank": "Escreva algo antes de selar",
     "sealed": "Resposta selada",
@@ -20801,7 +20801,7 @@
       "calibration": "Calibração"
     },
     "title": "Rubrica de avaliação",
-    "intro": "Defina o que o sistema avalia e quanto vale cada coisa. Primeiro distribuí a nota entre as áreas; Aí, se quiser, escolha critérios de qualidade para o código. O peso é relativo: o sistema distribui proporcionalmente até somar 100%.",
+    "intro": "Defina o que o sistema avalia e quanto vale cada coisa. Primeiro distribua a nota entre as áreas; depois, se quiser, escolha critérios de qualidade para o código. O peso é relativo: o sistema distribui proporcionalmente até somar 100%.",
     "loading": "Carregando a rubrica…",
     "loadError": "Não foi possível carregar a rubrica",
     "loadErrorDescription": "Ocorreu um problema temporário. Verifique sua conexão e tente novamente.",
@@ -20837,7 +20837,7 @@
     },
     "split": {
       "title": "Distribuição aplicada pelo sistema (soma 100%)",
-      "allZero": "Ganhei pelo menos um peso acima de 0 para poder economizar."
+      "allZero": "Aumente pelo menos um peso acima de 0 para poder salvar."
     },
     "invalid": "A rubrica contém dados que o corretor não aceita.",
     "invalidDetail": "Verifique se os critérios de estilo escolhido existem para este idioma e se o Estilo conta na nota, ele possui pelo menos um critério ativo.",
@@ -21141,7 +21141,7 @@
       "previewHint": "Test Draft executa todos os rascunhos de testes do editor (código, testes visíveis, testes privados e configurações de avaliação) sem salvá-los. Não permite tentativas nem alteração da validação salva: apenas a validação salva a habilita.",
       "previewInvalidTitle": "Nenhum teste detecta o bug no rascunho",
       "previewInvalid": "Todos os testes passam com o código do editor: verifique se possui o bug ou adicione um teste que o detecte.",
-      "previewLoadFailed": "O resultado do teste preliminar não pôde ser lido. Tente de novo.",
+      "previewLoadFailed": "Não foi possível ler o resultado do teste do rascunho. Teste novamente.",
       "previewLimits": {
         "files": "O rascunho deve ter entre 1 e 100 arquivos para testá-lo.",
         "size": "O rascunho excede os 512 KB suportados pelo teste.",
@@ -21151,12 +21151,12 @@
       },
       "testsTitle": "Testes de validação salvos",
       "testsNone": "Nenhum.",
-      "previewRequestFailed": "Não foi possível solicitar o rascunho da prova. Tente novamente.",
+      "previewRequestFailed": "Não foi possível solicitar o teste do rascunho. Tente novamente.",
       "previewRejected": "O projeto foi rejeitado. Verifique se ele possui código, um teste privado e testes/grading.yml e os caminhos e limites dos arquivos. Nada foi salvo.",
       "previewResultsTitle": "Rascunho dos resultados do teste",
       "previewPrivateTitle": "Testes privados (mostre se o bug foi detectado)",
       "previewVisibleTitle": "Testes visíveis (o que os alunos veem)",
-      "previewOutdated": "O editor mudou após este teste: testei o rascunho novamente. Esses resultados não descrevem o código atual."
+      "previewOutdated": "O editor mudou após este teste: teste o rascunho novamente. Esses resultados não descrevem o código atual."
     },
     "refactoringBaseline": {
       "panelTitle": "Validação de código inicial",
@@ -21214,15 +21214,15 @@
       "previewFailed": "Não foi possível executar a visualização do rascunho.",
       "previewInvalidTitle": "O rascunho não passou na validação",
       "previewInvalid": "O rascunho não passa em todos os testes de regressão ou suas métricas não puderam ser calculadas. Revise os testes que falharam e tente novamente.",
-      "previewLoadFailed": "O resultado do teste preliminar não pôde ser lido. Tente de novo.",
-      "previewRequestFailed": "Não foi possível solicitar o rascunho da prova. Tente novamente.",
+      "previewLoadFailed": "Não foi possível ler o resultado do teste do rascunho. Teste novamente.",
+      "previewRequestFailed": "Não foi possível solicitar o teste do rascunho. Tente novamente.",
       "previewRejected": "O projeto foi rejeitado. Verifique caminhos e limites de arquivos; Este teste usa os testes salvos privados.",
       "previewUnsafePath": "O arquivo {{ path }} não possui um caminho seguro para teste de rascunho. Verifique seu nome e localização.",
       "previewTestPath": "O arquivo {{ path }} está dentro de uma pasta de testes, que o backend reserva para testes. Retire-o dos testes/antes de testar o rascunho.",
       "previewBaselineNotReady": "Primeiro salve o conteúdo do desafio, incluindo testes privados, para poder testar o rascunho.",
       "previewLanguageUnsupported": "O teste preliminar está disponível apenas para desafios Java.",
       "previewForbidden": "Somente o criador do desafio pode testar o rascunho.",
-      "previewNotFound": "O rascunho do comprovante expirou ou não existe. Tente de novo.",
+      "previewNotFound": "O teste do rascunho expirou ou não existe. Teste novamente.",
       "previewLimits": {
         "files": "O rascunho deve ter entre 1 e 100 arquivos (sem contar os testes) para testá-lo.",
         "size": "O rascunho do código excede os 512 KB suportados pelo teste.",
@@ -21378,7 +21378,7 @@
     "untitledChallenge": "Desafio sem título",
     "tabFocusHint": "Tab move o foco · Ctrl+M para recuar novamente",
     "statementPreviewTab": "Visualização",
-    "statementPreviewEmpty": "Escreva o slogan em Conteúdo para ver a prévia."
+    "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia."
   },
   "sokoban": {
     "routeTitle": "Repositório — Blocos de Código",
@@ -21445,7 +21445,7 @@
       "resumed": "Você retomou seu jogo: {{ resolved }} de {{ total }} blocos resolvidos.",
       "wall": "Há uma parede.",
       "boxStuck": "Você não pode empurrar a caixa para lá.",
-      "blocked": "Bloco {{ topic }}: elaborei o código a ser passado.",
+      "blocked": "Bloco de {{ topic }}: resolva o código para passar.",
       "gateOk": "Bloco {{ topic }} resolvido.",
       "gateFail": "O código do bloco {{ topic }} está incompleto: você continua onde estava.",
       "win": "Caixa na linha de chegada! Nível concluído.",
@@ -21665,7 +21665,7 @@
     "starter": "Texto inicial do editor (opcional)",
     "starterHint": "O que o aluno vê ao abrir o desafio, por exemplo um comentário e um SELECT.",
     "problems": {
-      "schema": "Escreva o esboço das tabelas.",
+      "schema": "Escreva o esquema das tabelas.",
       "reference": "Escreva a solução de referência.",
       "verifyQuery": "Este tipo de exercício necessita da consulta de verificação.",
       "datasetCount": "Deve haver entre 1 e 5 conjuntos de dados.",
@@ -22093,7 +22093,7 @@
       },
       "EMPTY_SCRIPT": {
         "title": "O script está vazio",
-        "body": "Não há instrução para executar: comentários não contam. Escreva seu roteiro no editor. Dica: comece com o SELECT."
+        "body": "Não há instrução para executar: comentários não contam. Escreva seu script no editor. Dica: comece com o SELECT."
       },
       "SCRIPT_TOO_LONG": {
         "title": "O roteiro é muito longo",
@@ -22401,7 +22401,7 @@
       "discordInvitePlaceholder": "https://discord.gg/...",
       "discordInviteHint": "Link do servidor para alunos. O bot é adicionado com o botão abaixo.",
       "inviteBot": "Convidar bot para Discord",
-      "inviteBotSuccess": "O bot permaneceu no servidor. Escolha o canal e salve.",
+      "inviteBotSuccess": "O bot ficou no servidor. Escolha o canal e salve.",
       "inviteBotError": "Falha ao convidar o bot do Discord.",
       "botReady": "Bot pronto",
       "botNeedsChannel": "Bot convidado · canal ausente",
@@ -22615,7 +22615,7 @@
     "missingFileDescription": "O arquivo testes/grading.yml não foi encontrado no rascunho. Adicione-o na guia Conteúdo para configurar a execução.",
     "invalidYamlTitle": "Arquivo YAML inválido",
     "invalidYamlDescription": "O arquivo testes/grading.yml contém erros de formatação. Corrija-o na aba Conteúdo e retorne para esta aba.",
-    "invalidYamlAtLine": "O arquivo testes/grading.yml possui um erro de formatação na linha {{ line }}. Corrija essa linha no editor YAML para configurar ainda mais a correção.",
+    "invalidYamlAtLine": "O arquivo tests/grading.yml possui um erro de formatação na linha {{ line }}. Corrija essa linha no editor YAML para continuar configurando a correção.",
     "loading": "Carregando perfis...",
     "errorTitle": "Não foi possível carregar os perfis de execução",
     "errorDescription": "Não foi possível conectar ao Sandbox. Verifique sua conexão e tente novamente.",
@@ -22689,14 +22689,14 @@
     "limitMaxHint": "máx. {{ n }} {{ unit }}",
     "limitWholeNumber": "Escreva um número inteiro de 1 ou mais.",
     "validation": {
-      "profileRequired": "Escolha um perfil de corrida.",
+      "profileRequired": "Escolha um perfil de execução.",
       "badRequest": "A sandbox não conseguiu ler a configuração. Verifique o arquivo testes/grading.yml.",
       "forbidden": "Você não tem permissão para validar esta configuração no Sandbox.",
       "unavailable": "Não foi possível verificar a configuração com o Sandbox. Tente novamente com a próxima alteração.",
       "generalTitle": "Erros gerais de configuração",
       "executionTitle": "Erros e limites de execução",
-      "moreErrors": "Existem {{ n }} mais bugs que o Sandbox não detalhou. Corrija isso e eles se verificam novamente.",
-      "moreErrorsOne": "Há mais 1 bug que o Sandbox não detalhou. Corrija isso e eles se verificam novamente."
+      "moreErrors": "Há {{ n }} erros a mais que o Sandbox não detalhou. Corrija estes e eles serão revisados novamente sozinhos.",
+      "moreErrorsOne": "Há 1 erro a mais que o Sandbox não detalhou. Corrija este e ele será revisado novamente sozinho."
     },
     "totals": {
       "complete": "{{ p }} / 100 pontos",
@@ -22726,7 +22726,7 @@
       "start": "Experimente a solução modelo",
       "starting": "Testando…",
       "disabled": {
-        "noProfile": "Escolha um perfil de corrida para testar.",
+        "noProfile": "Escolha um perfil de execução para testar.",
         "yamlInvalid": "Corrija o arquivo grading.yml para testar.",
         "noCards": "Adicione pelo menos um teste para testar.",
         "cardErrors": "Corrija os erros nos testes para testar.",
@@ -22799,7 +22799,7 @@
     },
     "testTree": {
       "classLabel": "Aula de teste (obrigatório)",
-      "classPlaceholder": "Escolha uma aula",
+      "classPlaceholder": "Escolha uma classe",
       "manualNotice": "O modelo não possui classes de teste privadas (tests/src/test/java); escreva os nomes à mão.",
       "classManualHint": "Nome binário, por exemplo ar.edu.utn.GrafoTest",
       "methodsLabel": "Métodos",
@@ -22809,7 +22809,7 @@
       "errors": {
         "classRequired": "Indique o tipo de teste.",
         "classInvalid": "Nome de classe inválido: use identificadores Java separados por pontos.",
-        "classNotInTree": "A turma não está mais nos testes de desafio. Escolha outro.",
+        "classNotInTree": "A classe não está mais nos testes do desafio. Escolha outra.",
         "methodsRequired": "Escolha pelo menos um método",
         "invalidName": "\"{{ name }}\" não é um nome de método válido.",
         "duplicate": "\"{{ name }}\" é repetido.",
@@ -22881,9 +22881,9 @@
       "groupScoring": "Quanto vale",
       "groupVisibility": "O que o aluno vê",
       "classLabel": "Aula de teste",
-      "classPlaceholder": "Escolha uma aula",
+      "classPlaceholder": "Escolha uma classe",
       "noClassesFound": "Nenhuma correspondência de classe",
-      "classRequired": "Escolha uma aula.",
+      "classRequired": "Escolha uma classe.",
       "methodsLegend": "Métodos",
       "methodsCount": "{{ chosen }} de {{ total }}",
       "selectAll": "Marcar tudo",
@@ -22902,7 +22902,7 @@
     },
     "saveDisabled": {
       "yamlInvalid": "O arquivo YAML é inválido.",
-      "needsProfile": "Escolha um perfil de corrida.",
+      "needsProfile": "Escolha um perfil de execução.",
       "cardErrors": "Corrija os erros marcados nos testes.",
       "sandboxInvalid": "O sandbox encontrou erros na configuração. Revise os testes marcados.",
       "sandboxValidating": "Validando a configuração no Sandbox…"
@@ -23212,9 +23212,9 @@
       "title": "Não foi possível carregar as tentativas",
       "forbidden": "Você não tem permissão para visualizar as tentativas deste curso. Solicite acesso ao proprietário do curso ou a um administrador.",
       "notFound": "Não encontramos o desafio nem o curso. Volte ao catálogo de desafios para continuar.",
-      "serviceUnavailable": "Não foi possível enviar as tentativas dos alunos neste momento. Tente novamente em alguns instantes.",
+      "serviceUnavailable": "Não foi possível carregar as tentativas dos alunos neste momento. Tente novamente em alguns instantes.",
       "network": "Não foi possível enviar as tentativas dos alunos. Verifique sua conexão com a Internet e tente novamente.",
-      "generic": "Não foi possível enviar as tentativas dos alunos. Tente novamente em alguns instantes.",
+      "generic": "Não foi possível carregar as tentativas dos alunos. Tente novamente em alguns instantes.",
       "sessionExpired": "Sua sessão expirou. Faça login novamente para ver as tentativas dos alunos."
     }
   },
@@ -23348,7 +23348,7 @@
         "closeLabel": "Fechar o painel de atribuição de moderador",
         "requiredText": "Preencha os campos marcados como obrigatórios.",
         "searchLabel": "Pesquisar aluno",
-        "searchHint": "Escreva um nome para restringir a lista. Apenas as primeiras 20 partidas são mostradas.",
+        "searchHint": "Escreva um nome para restringir a lista. Apenas as primeiras 20 correspondências são mostradas.",
         "searchPlaceholder": "Nome do aluno",
         "studentLabel": "Estudante (obrigatório)",
         "studentHint": "Somente alunos que ainda não são moderadores ativos aparecem.",
@@ -23790,7 +23790,7 @@
       "toast": "Pergunta marcada como duplicada.",
       "errors": {
         "conflict": "Essa pergunta já está oculta ou marcada como duplicada. Foi atualizado para vocês verem como ficou.",
-        "invalid": "A pergunta original não funciona: tem que ser outra pergunta do mesmo grupo, visível e não duplicada. Escolha outro.",
+        "invalid": "A pergunta original não funciona: tem que ser outra pergunta da mesma coorte, visível e não duplicada. Escolha outra.",
         "forbidden": "Você não tem permissão para marcar duplicatas neste coorte.",
         "readOnly": "A comunidade está arquivada: não pode ser moderada.",
         "notFound": "Essa questão ou seu original não existe mais.",
@@ -23951,9 +23951,9 @@
         "tags": "Insira entre 1 e 5 tags válidas separadas por vírgulas.",
         "postType": "O tipo de publicação escolhido não é válido.",
         "forumId": "Selecione um fórum de destino.",
-        "student": "Só pode ser atribuído a alunos deste grupo. Escolha outra pessoa da lista.",
+        "student": "Só pode ser atribuído a alunos desta coorte. Escolha outra pessoa da lista.",
         "expiresAt": "A expiração deve ser uma data futura. Escolha outra data ou hora.",
-        "revocationReason": "Anotei o motivo da revogação para poder continuar."
+        "revocationReason": "Escreva o motivo da revogação para poder continuar."
       },
       "publish": {
         "offline": "Não foi possível publicar: não há conexão com o servidor. Verifique sua internet e tente novamente.",
@@ -25465,7 +25465,7 @@
       "changesHeading": "Mudanças a serem aplicadas",
       "copyPrompt": "Copiar instruções",
       "promptCopied": "Copiamos as instruções para a área de transferência.",
-      "promptCopyError": "Não foi possível copiar as instruções. Baixe o arquivo para abra-los.",
+      "promptCopyError": "Não foi possível copiar as instruções. Baixe o arquivo para abri-las.",
       "fields": {
         "title": "Título",
         "description": "Descrição",
@@ -25515,10 +25515,10 @@
         "xpPoints": "O XP precisa ser um número inteiro dentro do intervalo da dificuldade."
       },
       "warnings": {
-        "retiredLanguage": "O idioma importado é retirado; escolha um atual antes de salvar.",
-        "retiredModality": "A modalidade importada é aposentada; escolha um atual antes de salvar.",
-        "unknownLanguage": "O idioma importado não está no catálogo; escolha um atual antes de salvar.",
-        "unknownModality": "A modalidade importada não consta no catálogo; escolha um atual antes de salvar.",
+        "retiredLanguage": "A linguagem importada foi descontinuada; escolha uma vigente antes de salvar.",
+        "retiredModality": "A modalidade importada foi descontinuada; escolha uma vigente antes de salvar.",
+        "unknownLanguage": "A linguagem importada não está no catálogo; escolha uma vigente antes de salvar.",
+        "unknownModality": "A modalidade importada não está no catálogo; escolha uma vigente antes de salvar.",
         "xpAdjusted": "O XP do arquivo ficava fora do intervalo da dificuldade e foi ajustado para o limite mais próximo.",
         "xpZeroAdjusted": "O arquivo não concedia XP, mas esta dificuldade exige um mínimo: foi definido o mínimo da dificuldade. Revise antes de salvar.",
         "unknownFrontend": "O frontend importado não está disponível para esta linguagem; foi selecionado «Nenhum»."
