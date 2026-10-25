@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -18,14 +19,14 @@ import { GradingPlanTabComponent } from './grading-plan-tab.component';
 
 describe('GradingPlanTabComponent', () => {
   const resource = (initial?: unknown) => {
-    let current = initial;
+    const current = signal(initial);
     return {
-      hasValue: vi.fn(() => current !== undefined),
-      value: vi.fn(() => current),
+      hasValue: vi.fn(() => current() !== undefined),
+      value: vi.fn(() => current()),
       error: vi.fn((): unknown => undefined),
       reload: vi.fn(),
       set: vi.fn((value: unknown) => {
-        current = value;
+        current.set(value);
       }),
     };
   };
@@ -340,6 +341,29 @@ describe('GradingPlanTabComponent', () => {
 
     expect(toast.error).toHaveBeenCalled();
     expect(service['prompts']).toHaveBeenCalledWith('challenge-1', 'v-1');
+  });
+
+  it('preserves edits made before and during prompt approval refresh', () => {
+    const waiting = stateOf(documentOf([item('correctness', 60), ai('names', 40)]), {
+      active: null,
+      pendingPromptItemIds: ['names'],
+    });
+    render(waiting);
+    tab().changeThreshold('75');
+    const refreshed = stateOf(documentOf([item('correctness', 60), ai('names', 40)]));
+    const readResponse = new Subject<GradingPlanState>();
+    service['read'].mockReturnValue(readResponse.asObservable());
+
+    tab().approvePrompt(entry);
+    tab().changeSections([{ sectionId: 's', title: 'Edited', content: 'Keep' }]);
+    readResponse.next(refreshed);
+    readResponse.complete();
+
+    expect(tab().draft()?.passingThreshold).toBe(75);
+    expect(tab().draft()?.instructionSections).toEqual([
+      { sectionId: 's', title: 'Edited', content: 'Keep' },
+    ]);
+    expect(tab().isDirty()).toBe(true);
   });
 
   it('adds a catalog criterion with its default parameters and edits them', () => {

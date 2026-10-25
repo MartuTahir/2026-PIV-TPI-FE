@@ -55,7 +55,12 @@ export function planFromPreset(
   }
   for (const criterion of effectiveWeights.items) {
     const known = catalog.find(candidate => candidate.id === criterion.criterionId);
-    if (known && criterion.enabled) push(newCatalogItem(known, used), criterion.weightOfTotal);
+    const documentItem = rubric.criteria?.items.find(
+      item => item.criterionId === criterion.criterionId,
+    );
+    if (known && criterion.enabled) {
+      push(newCatalogItem(known, used, documentItem?.params ?? {}), criterion.weightOfTotal);
+    }
   }
 
   return {

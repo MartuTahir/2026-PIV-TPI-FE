@@ -599,8 +599,13 @@ export class GradingPlanTabComponent {
       .pipe(switchMap(() => this.service.read(challengeId)))
       .subscribe({
         next: state => {
+          // Approval refreshes the saved plan resource with a new object identity. Keep any edits
+          // made before or during that request instead of letting linkedSignal reset the draft.
+          const currentDraft = this.draft();
+          const hasPendingEdits = this.isDirty();
           this.approving.set(null);
           this.state.set(state);
+          if (hasPendingEdits && currentDraft) this.draft.set(currentDraft);
           this.toast.success(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approvedToast'));
         },
         error: () => {

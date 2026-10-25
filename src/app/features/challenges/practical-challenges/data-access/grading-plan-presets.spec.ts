@@ -89,4 +89,28 @@ describe('planFromPreset', () => {
       planFromPreset(preset(), 'JAVA', ['correctness'], catalog, sections).instructionSections,
     ).toEqual(sections);
   });
+
+  it('preserves criterion parameter overrides from the preset document', () => {
+    const withOverride: CriteriaPreset = {
+      ...preset(),
+      rubric: {
+        ...preset().rubric,
+        rubric: {
+          ...preset().rubric.rubric,
+          criteria: {
+            blockWeight: 20,
+            items: [
+              { criterionId: 'short_functions', enabled: true, params: { maxStatements: 15 } },
+            ],
+          },
+        },
+      },
+    };
+    const plan = planFromPreset(withOverride, 'JAVA', ['correctness', 'style'], catalog, []);
+    expect(
+      plan.items.find(entry => entry.itemId === 'short_functions')?.configuration.params,
+    ).toEqual({
+      maxStatements: 15,
+    });
+  });
 });
