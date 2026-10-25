@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  model,
   signal,
   untracked,
   viewChild,
@@ -163,7 +164,8 @@ export class CohortGradesPageComponent {
 
   readonly search = signal('');
   readonly groupId = signal('');
-  readonly challengeId = signal('');
+  /** Challenge filter; the telemetry back link sets it through the `challengeId` query param. */
+  readonly challengeId = model('');
   readonly viewMode = signal<ViewMode>(readGradesView());
   /** Fixed by the screen: the kit's pager no longer offers a page size select. */
   readonly pageSize = PAGE_SIZE;

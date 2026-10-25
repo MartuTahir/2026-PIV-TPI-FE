@@ -480,13 +480,6 @@ export class CohortGeneralPageComponent {
     return contents ? countReadyResourcesBySection(contents) : null;
   });
 
-  /** State of expand/collapse all sections; null initially to respect individual defaults. */
-  readonly allExpanded = signal<boolean | null>(null);
-
-  toggleExpandAll(): void {
-    this.allExpanded.update(v => !v);
-  }
-
   /**
    * Compact "N units · M activities" summary shown under the content heading. The activities are
    * the published resources of the sections plus the other roadmap nodes of the units (challenges
