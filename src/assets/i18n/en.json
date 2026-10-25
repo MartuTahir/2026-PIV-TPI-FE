@@ -3717,7 +3717,9 @@
       "access": "Manage access",
       "pendingOne": "pending request",
       "pendingMany": "pending requests",
-      "noPending": "There are no pending requests."
+      "noPending": "There are no pending requests.",
+      "pendingError": "We could not count the pending requests. Try again or review them from Manage access.",
+      "pendingRetry": "Try again"
     },
     "github": {
       "title": "GitHub and submissions",

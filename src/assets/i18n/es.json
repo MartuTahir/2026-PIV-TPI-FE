@@ -3717,7 +3717,9 @@
       "access": "Gestionar accesos",
       "pendingOne": "solicitud pendiente",
       "pendingMany": "solicitudes pendientes",
-      "noPending": "No hay solicitudes pendientes."
+      "noPending": "No hay solicitudes pendientes.",
+      "pendingError": "No pudimos contar las solicitudes pendientes. Reintentá o revisalas desde Gestionar accesos.",
+      "pendingRetry": "Reintentar"
     },
     "github": {
       "title": "GitHub y entregas",

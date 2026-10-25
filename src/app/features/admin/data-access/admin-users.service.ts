@@ -13,6 +13,8 @@ import {
   ReviewWhitelistRequest,
   WhitelistPageResponse,
   WhitelistRequest,
+  WhitelistRequestPageResponse,
+  WhitelistRequestStatus,
 } from './admin-users.model';
 
 @Injectable({ providedIn: 'root' })
@@ -64,6 +66,22 @@ export class AdminUsersService {
   /** ADMIN/GESTOR review queue — GET /api/users/whitelist/requests (DEC-29). */
   listWhitelistRequests(): Observable<WhitelistRequest[]> {
     return this.http.get<WhitelistRequest[]>(API.whitelistRequests);
+  }
+
+  /**
+   * One page of the review queue, newest first, optionally narrowed to one status —
+   * GET /api/users/whitelist/requests/paged. Its `totalElements` counts the whole filtered
+   * queue, so a caller can show "N pending" without downloading every request.
+   */
+  listWhitelistRequestsPage(
+    options: { status?: WhitelistRequestStatus; page?: number; size?: number } = {},
+  ): Observable<WhitelistRequestPageResponse> {
+    const params: Record<string, string | number> = {
+      page: options.page ?? 0,
+      size: options.size ?? 10,
+    };
+    if (options.status) params['status'] = options.status;
+    return this.http.get<WhitelistRequestPageResponse>(API.whitelistRequestsPaged, { params });
   }
 
   reviewWhitelistRequest(id: string, body: ReviewWhitelistRequest): Observable<void> {
