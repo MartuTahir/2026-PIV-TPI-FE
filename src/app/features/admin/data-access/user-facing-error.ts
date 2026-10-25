@@ -6,6 +6,7 @@ import {
   ErrorTypeSlug,
   problemSlug,
   toProblemDetails,
+  translatedAgreedMessage,
 } from '../../../core/models/problem-details.model';
 
 /** i18n keys of the texts a screen picks for the failures of one action. */
@@ -38,10 +39,13 @@ export function userFacingErrorMessage(error: unknown, copy: ErrorCopy, i18n: I1
   if (copy.bySlug && Object.hasOwn(copy.bySlug, slug)) return i18n.t(copy.bySlug[slug]);
   // Own keys only: `hasAgreedMessage` uses `in`, which also matches prototype names like `toString`.
   if (Object.hasOwn(ERROR_MESSAGES, slug)) {
-    // An ApiError with an agreed type carries that message already translated.
-    return error instanceof ApiError
-      ? error.message
-      : (ERROR_MESSAGES[slug] ?? i18n.t(copy.fallback));
+    // Translated in the user's language first; `ApiError.message` and the Spanish constant
+    // only cover a dictionary that is not loaded yet.
+    return (
+      translatedAgreedMessage(i18n, slug) ??
+      (error instanceof ApiError ? error.message : ERROR_MESSAGES[slug]) ??
+      i18n.t(copy.fallback)
+    );
   }
   return i18n.t(copy.fallback);
 }

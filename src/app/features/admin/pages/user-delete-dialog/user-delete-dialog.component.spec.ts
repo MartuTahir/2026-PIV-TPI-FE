@@ -39,7 +39,7 @@ describe('UserDeleteDialogComponent', () => {
         provideSpanishI18n(),
         {
           provide: AuthService,
-          useValue: { me: () => of({ email: 'admin@utn.edu.ar' }), login },
+          useValue: { me: (): Observable<unknown> => of({ email: 'admin@utn.edu.ar' }), login },
         },
         { provide: AdminUsersService, useValue: { deleteUser } },
         { provide: ToastService, useValue: { success: vi.fn() } },
@@ -184,14 +184,14 @@ describe('UserDeleteDialogComponent in English', () => {
         {
           provide: AuthService,
           useValue: {
-            me: () => of({ email: 'admin@utn.edu.ar' }),
-            login: () => of({ challengeId: 'c-1' }),
+            me: (): Observable<unknown> => of({ email: 'admin@utn.edu.ar' }),
+            login: (): Observable<unknown> => of({ challengeId: 'c-1' }),
           },
         },
         {
           provide: AdminUsersService,
           useValue: {
-            deleteUser: () =>
+            deleteUser: (): Observable<unknown> =>
               throwError(
                 () =>
                   new ApiError(
@@ -203,7 +203,7 @@ describe('UserDeleteDialogComponent in English', () => {
                       instance: '/api/users/u-1',
                       requestId: 'test-request',
                     },
-                    'last-admin' as ErrorTypeSlug,
+                    'last-admin',
                   ),
               ),
           },

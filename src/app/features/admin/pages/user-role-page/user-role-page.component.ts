@@ -82,7 +82,9 @@ export class UserRolePageComponent {
     () => this.selectedRole() === null || this.selectedRole() === this.currentRole(),
   );
   protected readonly loading = signal(false);
-  protected readonly errorMessage = signal<string | null>(null);
+  /** Builds the banner text; read inside `errorMessage` so it follows the language. */
+  private readonly errorSource = signal<(() => string) | null>(null);
+  protected readonly errorMessage = computed(() => this.errorSource()?.() ?? null);
 
   selectRole(role: Role): void {
     this.selectedRole.set(role);
@@ -98,7 +100,7 @@ export class UserRolePageComponent {
     const role = this.selectedRole();
     if (role === null || this.loading()) return;
     this.loading.set(true);
-    this.errorMessage.set(null);
+    this.errorSource.set(null);
 
     this.adminService.changeRole(this.id(), { role }).subscribe({
       next: () => {
@@ -112,7 +114,7 @@ export class UserRolePageComponent {
       },
       error: (error: unknown) => {
         this.loading.set(false);
-        this.errorMessage.set(userFacingErrorMessage(error, ROLE_ERROR_COPY, this.i18n));
+        this.errorSource.set(() => userFacingErrorMessage(error, ROLE_ERROR_COPY, this.i18n));
       },
     });
   }

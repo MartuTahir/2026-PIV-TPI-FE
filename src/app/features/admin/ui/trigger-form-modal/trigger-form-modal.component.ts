@@ -281,7 +281,9 @@ export class TriggerFormModalComponent implements AfterViewInit {
   readonly isSubmitting = signal(false);
 
   /** Server error message banner */
-  readonly errorMessage = signal<string | null>(null);
+  /** Builds the banner text; read inside `errorMessage` so it follows the language. */
+  readonly errorSource = signal<(() => string) | null>(null);
+  readonly errorMessage = computed(() => this.errorSource()?.() ?? null);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -379,7 +381,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
    * Handles user submission of the form.
    */
   onSubmit(): void {
-    this.errorMessage.set(null);
+    this.errorSource.set(null);
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -405,7 +407,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
         },
         error: (err: unknown) => {
           this.isSubmitting.set(false);
-          this.errorMessage.set(
+          this.errorSource.set(() =>
             userErrorMessage(err, this.i18n, this.i18n.t('admin.triggers.form.createFailed')),
           );
         },
@@ -414,10 +416,8 @@ export class TriggerFormModalComponent implements AfterViewInit {
       const current = this.trigger();
       if (current?.systemRequired && this.form.controls.status.value === 'INACTIVO') {
         this.isSubmitting.set(false);
-        this.errorMessage.set(
-          // Same text as NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED, so both paths read alike.
-          this.i18n.t('admin.triggers.form.systemRequiredError'),
-        );
+        // Same text as NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED, so both paths read alike.
+        this.errorSource.set(() => this.i18n.t('admin.triggers.form.systemRequiredError'));
         return;
       }
 
@@ -443,7 +443,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
           ) {
             this.form.controls.status.setValue('ACTIVO');
           }
-          this.errorMessage.set(
+          this.errorSource.set(() =>
             userErrorMessage(err, this.i18n, this.i18n.t('admin.triggers.form.saveFailed')),
           );
         },

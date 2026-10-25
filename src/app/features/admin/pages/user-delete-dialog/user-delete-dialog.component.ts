@@ -90,7 +90,9 @@ export class UserDeleteDialogComponent {
   );
   protected readonly code = signal('');
   protected readonly loading = signal(false);
-  protected readonly errorMessage = signal<string | null>(null);
+  /** Builds the banner text; read inside `errorMessage` so it follows the language. */
+  private readonly errorSource = signal<(() => string) | null>(null);
+  protected readonly errorMessage = computed(() => this.errorSource()?.() ?? null);
 
   // Step 1 re-authenticates the admin and, as a side effect of the normal
   // login endpoint, emails a fresh 6-digit code — the same mechanism as a
@@ -103,11 +105,11 @@ export class UserDeleteDialogComponent {
     }
     const adminEmail = this.me()?.email;
     if (!adminEmail) {
-      this.errorMessage.set(this.i18n.t('admin.userDelete.errors.noAccount'));
+      this.errorSource.set(() => this.i18n.t('admin.userDelete.errors.noAccount'));
       return;
     }
     this.loading.set(true);
-    this.errorMessage.set(null);
+    this.errorSource.set(null);
     this.authService
       .login({
         email: adminEmail,
@@ -119,7 +121,7 @@ export class UserDeleteDialogComponent {
           this.loading.set(false);
           // A session instead of a challenge means no code was sent: never ask for one.
           if (!isLoginChallenge(response)) {
-            this.errorMessage.set(this.i18n.t('admin.userDelete.errors.codeNotSent'));
+            this.errorSource.set(() => this.i18n.t('admin.userDelete.errors.codeNotSent'));
             return;
           }
           this.step.set('code');
@@ -127,11 +129,11 @@ export class UserDeleteDialogComponent {
         error: (error: unknown) => {
           this.loading.set(false);
           if (error instanceof ApiError && error.slug === 'invalid-credentials') {
-            this.errorMessage.set(this.i18n.t('admin.userDelete.errors.wrongPassword'));
+            this.errorSource.set(() => this.i18n.t('admin.userDelete.errors.wrongPassword'));
           } else if (error instanceof ApiError && error.slug === 'too-many-attempts') {
-            this.errorMessage.set(this.i18n.t('admin.userDelete.errors.tooManyAttempts'));
+            this.errorSource.set(() => this.i18n.t('admin.userDelete.errors.tooManyAttempts'));
           } else {
-            this.errorMessage.set(this.i18n.t('admin.userDelete.errors.codeNotSent'));
+            this.errorSource.set(() => this.i18n.t('admin.userDelete.errors.codeNotSent'));
           }
         },
       });
@@ -140,7 +142,7 @@ export class UserDeleteDialogComponent {
   confirmDelete(): void {
     if (this.code().length !== 6 || this.loading()) return;
     this.loading.set(true);
-    this.errorMessage.set(null);
+    this.errorSource.set(null);
     this.adminService
       .deleteUser(this.user().id, {
         password: this.confirmForm.controls.password.value,
@@ -155,7 +157,7 @@ export class UserDeleteDialogComponent {
         },
         error: (error: unknown) => {
           this.loading.set(false);
-          this.errorMessage.set(userFacingErrorMessage(error, DELETE_ERROR_COPY, this.i18n));
+          this.errorSource.set(() => userFacingErrorMessage(error, DELETE_ERROR_COPY, this.i18n));
         },
       });
   }

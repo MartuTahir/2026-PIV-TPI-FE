@@ -103,7 +103,11 @@ export class WhitelistAdminPageComponent {
   protected readonly processingId = signal<string | null>(null);
   protected readonly rejectTarget = signal<WhitelistRequest | null>(null);
   protected readonly rejectReason = signal('');
-  protected readonly rejectError = signal('');
+  private readonly rejectReasonMissing = signal(false);
+  /** Reason error text; derived from the flag so it follows the language. */
+  protected readonly rejectError = computed(() =>
+    this.rejectReasonMissing() ? this.i18n.t('admin.whitelist.rejectModal.reasonRequired') : '',
+  );
 
   protected readonly entries = signal<WhitelistEntry[] | null | undefined>(undefined);
   protected readonly page = signal(0);
@@ -369,6 +373,12 @@ export class WhitelistAdminPageComponent {
     return of(null);
   }
 
+  /** Label of a request status; an unknown status shows as it came instead of a raw key. */
+  protected statusLabel(status: string): string {
+    const key = `admin.whitelist.status.${status}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : status;
+  }
+
   protected approve(request: WhitelistRequest): void {
     this.review(request, { approve: true });
   }
@@ -376,7 +386,7 @@ export class WhitelistAdminPageComponent {
   protected askReject(request: WhitelistRequest, event: Event): void {
     this.rememberTrigger(event);
     this.rejectReason.set('');
-    this.rejectError.set('');
+    this.rejectReasonMissing.set(false);
     this.rejectTarget.set(request);
   }
 
@@ -387,7 +397,7 @@ export class WhitelistAdminPageComponent {
 
   protected onRejectReason(value: string): void {
     this.rejectReason.set(value);
-    if (value.trim()) this.rejectError.set('');
+    if (value.trim()) this.rejectReasonMissing.set(false);
   }
 
   protected confirmReject(): void {
@@ -395,7 +405,7 @@ export class WhitelistAdminPageComponent {
     if (!request) return;
     const reason = this.rejectReason().trim();
     if (!reason) {
-      this.rejectError.set(this.i18n.t('admin.whitelist.rejectModal.reasonRequired'));
+      this.rejectReasonMissing.set(true);
       this.toast.error(this.i18n.t('admin.whitelist.toasts.reasonRequired'));
       return;
     }
