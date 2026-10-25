@@ -329,8 +329,8 @@ describe('ParameterCatalogPageComponent', () => {
     fixture.componentInstance.exportCatalog('json');
     fixture.componentInstance.exportCatalog('csv');
 
-    const jsonRows = exportService.exportToJson.mock.calls[0]?.[0] as Array<{ key: string }>;
-    const csvRows = exportService.exportToCsv.mock.calls[0]?.[0] as Array<{ key: string }>;
+    const jsonRows = exportService.exportToJson.mock.calls[0]?.[0] as { key: string }[];
+    const csvRows = exportService.exportToCsv.mock.calls[0]?.[0] as { key: string }[];
     expect(jsonRows.map(row => row.key)).not.toContain('PAR-26');
     expect(jsonRows.map(row => row.key)).toEqual(expect.arrayContaining(['PAR-01', 'PAR-19']));
     expect(csvRows.map(row => row.key)).not.toContain('PAR-26');
