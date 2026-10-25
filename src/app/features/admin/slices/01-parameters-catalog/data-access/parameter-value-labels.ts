@@ -22,6 +22,8 @@ export interface ParameterValueDisplay {
   readonly prefix?: string;
   /** List the entries from the lowest value to the highest (difficulties go by the XP they grant). */
   readonly sortByValue?: boolean;
+  /** The platform names every `level_N` property ("Level 6"): only the level curve does. */
+  readonly namedLevels?: boolean;
 }
 
 const ENTRY = 'admin.parameterValues.entries';
@@ -75,6 +77,7 @@ export const PARAMETER_VALUE_DISPLAY: Readonly<Record<string, ParameterValueDisp
       level_5: `${ENTRY}.PAR-09.level_5`,
     },
     unit: 'XP',
+    namedLevels: true,
   },
   'PAR-10': { unit: '%' },
   'PAR-11': { unit: '%' },
@@ -138,7 +141,7 @@ export function humanizeEntryKey(key: string): string {
 export function entryLabelOf(i18n: I18nPort, display: ParameterValueDisplay, key: string): string {
   const labelKey = display.entryLabelKeys && ownValue(display.entryLabelKeys, key);
   if (labelKey) return i18n.t(labelKey);
-  const level = /^level_(\d+)$/.exec(key);
+  const level = display.namedLevels ? /^level_(\d+)$/.exec(key) : null;
   if (level) return i18n.t('admin.parameterValues.level', { n: level[1] });
   return humanizeEntryKey(key);
 }

@@ -91,6 +91,10 @@ describe('entryLabelOf', () => {
     expect(entryLabelOf(spanishI18n(), curve, 'level_6')).toBe('Nivel 6');
     expect(entryLabelOf(englishI18n(), curve, 'level_6')).toBe('Level 6');
   });
+
+  it('keeps a user option named like a level outside the level curve', () => {
+    expect(entryLabelOf(spanishI18n(), difficulties, 'level_7')).toBe('Level 7');
+  });
 });
 
 describe('unitOf', () => {
