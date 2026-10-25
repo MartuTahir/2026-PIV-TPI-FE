@@ -43,6 +43,7 @@ import {
   getParticipantRoleBadge,
   getParticipantStatusBadge,
   isParticipantInactive,
+  matchesParticipantStatusFilter,
 } from '../../data-access/cohort-participant.models';
 import {
   PARTICIPANT_CSV_COLUMNS,
@@ -229,7 +230,7 @@ export class CohortParticipantsPageComponent {
   /** Participant group filter ('', 'UNASSIGNED', or specific group identifier/name). */
   readonly groupFilter = signal<string>('');
 
-  /** Participant status filter ('', 'ACTIVE', 'INACTIVE'). */
+  /** Participant status filter ('' for active and pending, 'ACTIVE', 'PENDING', 'INACTIVE'). */
   readonly statusFilter = signal<string>('');
 
   /** Active sort criterion (Default, Newest connection, Oldest connection). */
@@ -272,12 +273,13 @@ export class CohortParticipantsPageComponent {
     ];
   });
 
-  /** Options of the status filter; `''` lists every status. */
+  /** Options of the status filter; `''` lists the active and pending participants. */
   readonly statusFilterOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: '', label: this.i18n.t('courses.participants.allStatuses') },
+      { value: '', label: this.i18n.t('courses.participants.activeAndPendingFilter') },
       { value: 'ACTIVE', label: this.i18n.t('courses.participants.activeFilter') },
+      { value: 'PENDING', label: this.i18n.t('courses.participants.pendingFilter') },
       { value: 'INACTIVE', label: this.i18n.t('courses.participants.inactiveFilter') },
     ];
   });
@@ -563,15 +565,9 @@ export class CohortParticipantsPageComponent {
         }
       }
 
-      // 4. Status filter
-      if (status) {
-        const inactive = isParticipantInactive(participant.status);
-        if (status === 'ACTIVE' && inactive) {
-          return false;
-        }
-        if (status === 'INACTIVE' && !inactive) {
-          return false;
-        }
+      // 4. Status filter: without one, the inactive participants stay out of the list
+      if (!matchesParticipantStatusFilter(participant.status, status)) {
+        return false;
       }
 
       return true;

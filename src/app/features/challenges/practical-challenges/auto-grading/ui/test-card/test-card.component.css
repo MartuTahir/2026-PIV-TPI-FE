@@ -25,6 +25,19 @@
   overflow-wrap: anywhere;
 }
 
+.card-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.9rem;
+  margin-right: var(--space-3, 0.75rem);
+  padding: 0.15rem 0.45rem;
+  border: var(--border-width) solid var(--border-subtle);
+  background: var(--bg-surface-alt);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small, 0.8rem);
+}
+
 .test-card-meta {
   display: flex;
   flex-wrap: wrap;
@@ -33,6 +46,17 @@
   margin: 0;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+.test-card.is-collapsed .test-card-heading {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-1, 0.25rem) var(--space-4, 1rem);
+}
+
+.test-card.is-collapsed .test-card-meta {
+  margin: 0;
 }
 
 .test-card-actions {
@@ -48,10 +72,38 @@
   gap: var(--space-3, 0.75rem);
 }
 
-.test-card-fields {
+.test-card-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
   gap: var(--space-3, 0.75rem);
+}
+
+.test-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3, 0.75rem);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.test-group > legend {
+  padding: 0 var(--space-1, 0.25rem);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.methods-block {
+  margin-top: var(--space-3, 0.75rem);
+}
+
+.methods-block > generic-callout {
+  display: block;
+  margin-bottom: var(--space-2, 0.5rem);
 }
 
 .test-card-error {
