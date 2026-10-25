@@ -26,6 +26,7 @@
         [hidden]="activeTab() !== 'providers'"
       >
         <app-llm-providers-panel [scope]="mine" (changed)="refreshPersonalKeys()" />
+        <app-my-keys-consumption />
       </section>
 
       <section

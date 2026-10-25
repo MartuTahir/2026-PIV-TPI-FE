@@ -83,13 +83,20 @@ describe('renderMarkdown', () => {
     expect(doc.querySelectorAll('p br')).toHaveLength(1);
   });
 
-  it('shows a task list box as text, not as a native checkbox', () => {
+  it('uses soft line breaks when a Markdown document asks for them', () => {
+    const doc = renderHtml('primera línea\nsegunda línea', { hardLineBreaks: false });
+
+    expect(doc.querySelectorAll('p br')).toHaveLength(0);
+    expect(doc.querySelector('p')?.textContent).toBe('primera línea\nsegunda línea');
+  });
+
+  it('shows a task list as a read-only visual checkbox, not as a native control', () => {
     const doc = renderHtml('- [x] hecho\n- [ ] pendiente');
 
     expect(doc.querySelector('input')).toBeNull();
     expect(Array.from(doc.querySelectorAll('li')).map(li => li.textContent)).toEqual([
-      '[x] hecho',
-      '[ ] pendiente',
+      '☑ hecho',
+      '☐ pendiente',
     ]);
   });
 

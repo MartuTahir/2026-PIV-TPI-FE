@@ -24,9 +24,9 @@ export interface RequirementPick {
  * without any modifier key. It draws and reports changes only; the rule belongs to the page.
  *
  * The boxes are the kit's `GenericCheckbox`: keyboard, focus and the checked state come from it. An
- * element that cannot be picked (the owner itself, or one that comes after it) is a disabled box
- * with the reason as its description, so the reason is read with the name and the box can never be
- * ticked.
+ * element that cannot be picked (the owner itself, or one that comes after it) is shown as read-only
+ * text with the reason: a native disabled checkbox is skipped by Tab, while the text stays in the
+ * reading order for assistive tech and can never be ticked.
  */
 @Component({
   selector: 'app-requirements-canvas',
@@ -43,25 +43,34 @@ export interface RequirementPick {
             @if (unit.items.length > 0) {
               <div class="nodes" role="group" [attr.aria-label]="nodesLabel(unit)">
                 @for (item of unit.items; track item.id) {
-                  <generic-checkbox
-                    [label]="item.name"
-                    [description]="itemNote(item)"
-                    [disabled]="!item.eligible"
-                    [checked]="isSelected(item.id)"
-                    (checkedChange)="onChecked(item.id, item.name, item.eligible, $event)"
-                  />
+                  @if (item.eligible) {
+                    <generic-checkbox
+                      [label]="item.name"
+                      [checked]="isSelected(item.id)"
+                      (checkedChange)="onChecked(item.id, item.name, item.eligible, $event)"
+                    />
+                  } @else {
+                    <p class="unavailable">
+                      <span class="unavailable-name">{{ item.name }}</span>
+                      <span class="unavailable-reason">{{ itemNote(item) }}</span>
+                    </p>
+                  }
                 }
               </div>
             }
-          } @else {
+          } @else if (unit.eligible) {
             <!-- A unit rule names whole units: each unit is one box, its nodes as context. -->
             <generic-checkbox
               [label]="unit.name"
               [description]="unitDescription(unit)"
-              [disabled]="!unit.eligible"
               [checked]="isSelected(unit.id)"
               (checkedChange)="onChecked(unit.id, unit.name, unit.eligible, $event)"
             />
+          } @else {
+            <p class="unavailable">
+              <span class="unavailable-name">{{ unit.name }}</span>
+              <span class="unavailable-reason">{{ unitDescription(unit) }}</span>
+            </p>
           }
         </section>
       }
@@ -90,6 +99,21 @@ export interface RequirementPick {
       margin: 0;
       font-size: var(--fs-ui);
       overflow-wrap: anywhere;
+    }
+    /* A target that cannot be picked: read-only text, never a control that looks disabled. */
+    .unavailable {
+      display: grid;
+      gap: var(--space-1);
+      margin: 0;
+      padding: var(--space-2) 0;
+      color: var(--tpi-text-secondary);
+    }
+    .unavailable-name {
+      font-weight: 600;
+      color: var(--tpi-text);
+    }
+    .unavailable-reason {
+      font-size: var(--fs-small);
     }
     /* The nodes hang from the unit: indented, with a guide line. */
     .nodes {
