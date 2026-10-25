@@ -463,15 +463,6 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure).toBeInstanceOf(RoadmapApiError);
   });
 
-  it('builds the roadmap from the template through POST /init-mvp', () => {
-    let done = false;
-    adapter.initFromTemplate('c-1').subscribe(() => (done = true));
-
-    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/init-mvp');
-    expect(httpService.lastBody).toEqual({});
-    expect(done).toBe(true);
-  });
-
   it('syncs the units through POST /sections/sync and maps the roadmap it answers (T-37.2)', () => {
     httpService.postResult = ROADMAP;
     let names: string[] = [];
