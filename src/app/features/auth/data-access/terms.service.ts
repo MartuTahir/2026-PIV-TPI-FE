@@ -96,14 +96,14 @@ export class TermsService {
 
   /**
    * Optional account history used only to label a prior-version summary. A failed read must not
-   * block the terms gate, and changing the resolved version automatically refreshes the lookup.
+   * block the terms gate. The request only depends on whether the version has resolved, not its
+   * value, so an already-enabled resource does not refetch when a different version is emitted.
    */
   acceptedTermsHistoryResource(
-    versionCode: () => string | null,
+    enabled: () => boolean,
   ): HttpResourceRef<MyTermsHistoryPageResponse | undefined> {
     return this.http.resource<MyTermsHistoryPageResponse>(() => {
-      const code = versionCode();
-      return code
+      return enabled()
         ? {
             url: API.myTermsHistory,
             params: { page: 0, size: HISTORY_LOOKUP },

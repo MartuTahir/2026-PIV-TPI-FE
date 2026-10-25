@@ -68,17 +68,19 @@ export class AcceptTermsPageComponent {
   protected readonly busy = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   private readonly terms = viewChild(TermsAcceptanceComponent);
+  private readonly acceptedHistoryEnabled = computed(() => this.termsVersion() !== null);
   private readonly acceptedHistory = this.termsService.acceptedTermsHistoryResource(() =>
-    this.termsVersion(),
+    this.acceptedHistoryEnabled(),
   );
   /** A failed optional history read only hides the label and never blocks accepting current terms. */
   protected readonly acceptedBefore = computed(() => {
-    if (!this.termsVersion() || this.acceptedHistory.error()) return false;
+    const versionCode = this.termsVersion();
+    if (!versionCode || this.acceptedHistory.error()) return false;
     return (
       this.acceptedHistory
         .value()
         ?.content.some(
-          event => event.eventType === 'ACCEPTED' && event.versionCode !== this.termsVersion(),
+          event => event.eventType === 'ACCEPTED' && event.versionCode !== versionCode,
         ) ?? false
     );
   });

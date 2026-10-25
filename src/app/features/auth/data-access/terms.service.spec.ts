@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -26,7 +26,8 @@ const termsVersion = signal<string | null>(null);
 
 @Component({ selector: 'app-history-consumer', template: '' })
 class HistoryConsumer {
-  readonly history = inject(TermsService).acceptedTermsHistoryResource(() => termsVersion());
+  readonly enabled = computed(() => termsVersion() !== null);
+  readonly history = inject(TermsService).acceptedTermsHistoryResource(() => this.enabled());
 }
 
 describe('TermsService.currentTermsResource', () => {
@@ -103,6 +104,30 @@ describe('TermsService.acceptedTermsHistoryResource', () => {
     );
     expect(request.request.method).toBe('GET');
     request.flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 1 });
+    fixture.destroy();
+  });
+
+  it('does not reload history when the resolved version changes but remains enabled', () => {
+    const fixture = TestBed.createComponent(HistoryConsumer);
+    termsVersion.set('v1.0.0');
+    TestBed.tick();
+    http
+      .expectOne(req => req.url === '/api/users/me/terms/history')
+      .flush({
+        content: [],
+        page: 0,
+        size: 100,
+        totalElements: 0,
+        totalPages: 1,
+      });
+
+    termsVersion.set('v1.1.0');
+    TestBed.tick();
+    const subsequentRequests = http.match(req => req.url === '/api/users/me/terms/history');
+    subsequentRequests.forEach(request =>
+      request.flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 1 }),
+    );
+    expect(subsequentRequests).toHaveLength(0);
     fixture.destroy();
   });
 

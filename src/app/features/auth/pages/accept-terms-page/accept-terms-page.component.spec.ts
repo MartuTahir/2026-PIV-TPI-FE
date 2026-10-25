@@ -25,7 +25,18 @@ const CURRENT_TERMS: TermsOfServiceDocument = {
   upcoming: null,
 };
 
-function stubTermsService(acceptedAnother = true, historyError?: Error): TermsService {
+interface HistoryEvent {
+  eventType: 'ACCEPTED' | 'REVOKED';
+  versionCode: string;
+  occurredAt: string;
+}
+
+function stubTermsService(
+  history: HistoryEvent[] = [
+    { eventType: 'ACCEPTED', versionCode: 'v2', occurredAt: '2026-01-01T00:00:00Z' },
+  ],
+  historyError?: Error,
+): TermsService {
   const resource = {
     value: (): TermsOfServiceDocument | undefined => CURRENT_TERMS,
     isLoading: (): boolean => false,
@@ -33,14 +44,10 @@ function stubTermsService(acceptedAnother = true, historyError?: Error): TermsSe
   };
   const historyResource = {
     value: (): {
-      content: { eventType: 'ACCEPTED'; versionCode: string; occurredAt: string }[];
+      content: HistoryEvent[];
     } => {
       if (historyError) throw historyError;
-      return {
-        content: acceptedAnother
-          ? [{ eventType: 'ACCEPTED', versionCode: 'v2', occurredAt: '2026-01-01T00:00:00Z' }]
-          : [],
-      };
+      return { content: history };
     },
     isLoading: (): boolean => false,
     error: (): unknown => historyError,
@@ -60,9 +67,8 @@ describe('AcceptTermsPageComponent', () => {
   let authServiceSpy: { logout: ReturnType<typeof vi.fn> };
   let router: Router;
 
-  /** `acceptedAnother`: the account accepted some version other than the current one. */
-  function create(acceptedAnother = true, historyError?: Error): void {
-    terms = stubTermsService(acceptedAnother, historyError);
+  function create(history?: HistoryEvent[], historyError?: Error): void {
+    terms = stubTermsService(history, historyError);
     authServiceSpy = { logout: vi.fn(() => of(undefined)) };
     TestBed.configureTestingModule({
       imports: [AcceptTermsPageComponent],
@@ -128,26 +134,42 @@ describe('AcceptTermsPageComponent', () => {
   });
 
   it('labels the change summary when the account accepted another version before', () => {
-    create(true);
+    create([
+      { eventType: 'ACCEPTED', versionCode: 'v2', occurredAt: '2026-01-01T00:00:00Z' },
+      { eventType: 'REVOKED', versionCode: 'v2', occurredAt: '2026-01-02T00:00:00Z' },
+    ]);
     const summary = (fixture.nativeElement as HTMLElement).querySelector('.change-summary');
     expect(summary?.textContent).toContain('Resumen de cambios:');
     expect(summary?.textContent).toContain('Resumen de cambios.');
   });
 
   it('shows the summary with no label when there is no other version it accepted (first acceptance, or back to the same one)', () => {
-    create(false);
+    create([
+      { eventType: 'ACCEPTED', versionCode: 'v3', occurredAt: '2026-01-01T00:00:00Z' },
+      { eventType: 'REVOKED', versionCode: 'v3', occurredAt: '2026-01-02T00:00:00Z' },
+    ]);
     const summary = (fixture.nativeElement as HTMLElement).querySelector('.change-summary');
     expect(summary?.querySelector('.summary-label')).toBeNull();
     expect(summary?.textContent).toContain('Resumen de cambios.');
   });
 
   it('loads the optional account history through a resource for the resolved version', () => {
-    create(true);
+    create();
     expect(terms.acceptedTermsHistoryResource).toHaveBeenCalledWith(expect.any(Function));
   });
 
+  it('does not label an account with an empty acceptance history', () => {
+    create([]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.summary-label')).toBeNull();
+  });
+
+  it('does not count a revocation of another version without an acceptance', () => {
+    create([{ eventType: 'REVOKED', versionCode: 'v2', occurredAt: '2026-01-01T00:00:00Z' }]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.summary-label')).toBeNull();
+  });
+
   it('keeps the terms gate usable when the optional acceptance history fails', () => {
-    create(true, new Error('history unavailable'));
+    create(undefined, new Error('history unavailable'));
 
     expect((fixture.nativeElement as HTMLElement).querySelector('.summary-label')).toBeNull();
     findButton('Aceptar')?.click();

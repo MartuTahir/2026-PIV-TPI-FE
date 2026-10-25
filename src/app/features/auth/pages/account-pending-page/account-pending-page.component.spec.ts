@@ -110,8 +110,32 @@ describe('AccountPendingPageComponent logout confirmation', () => {
     fixture.detectChanges();
 
     expect(host.textContent).toContain('No pudimos consultar el estado');
+    expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
     clickButton('Reintentar');
     expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('starts the query on the first check and shows that the account is still pending', () => {
+    accountStatus.set({ accountStatus: 'PENDING_EMAIL' });
+    clickButton('Verificar estado');
+
+    expect(host.textContent).toContain('Tu email todavía no fue verificado.');
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('reloads the resource when the person checks again after the first request', () => {
+    clickButton('Verificar estado');
+    clickButton('Verificar estado');
+
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('shows the active state when the server reports that the account was activated', () => {
+    accountStatus.set({ accountStatus: 'ACTIVE' });
+    clickButton('Verificar estado');
+
+    expect(host.textContent).toContain('¡Tu cuenta ya está activa!');
+    expect(findButton('Iniciar sesión de nuevo')).toBeDefined();
   });
 
   it('shows the loading state while checking account status', () => {

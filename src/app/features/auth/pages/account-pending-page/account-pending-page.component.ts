@@ -42,6 +42,10 @@ export class AccountPendingPageComponent {
   protected readonly logoutConfirmOpen = signal(false);
 
   checkStatus(): void {
+    if (this.checkRequested()) {
+      this.statusResource.reload();
+      return;
+    }
     this.checkRequested.set(true);
   }
 
