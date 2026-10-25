@@ -98,7 +98,8 @@ function startMock(env) {
     const timer = setTimeout(() => reject(new Error('the mock did not start in 15 s')), 15_000);
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', chunk => {
-      const match = /running at http:\/\/localhost:(\d+)/.exec(chunk);
+      // The server starts a community sidecar on port 8102 before the users mock.
+      const match = /Dummy users mock server running at http:\/\/localhost:(\d+)/.exec(chunk);
       if (match) {
         clearTimeout(timer);
         resolve(Number(match[1]));
