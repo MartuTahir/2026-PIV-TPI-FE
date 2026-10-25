@@ -1,0 +1,49 @@
+# community-about-form-polish
+
+Branch: `fix/community-about-form-polish` (worktree `../2026-PIV-TPI-FE-community-polish`, base `origin/develop` faf45ee67). Not pushed. No PR yet.
+
+## Objective
+
+Fix three community front defects found while testing the deployed front. Back-end behavior is unchanged.
+
+## Scope (authorized)
+
+- T1 "Acerca de" card shows the literal text `null` for posts and unanswered questions when the community has no posts.
+- T2 Create/edit forum form shows the browser's native number spinners inside the "Orden" input. The two purple stepper buttons stay.
+- T3 Thread footer shows two identical chat icons (post comments and answers counters), which reads as duplicated comments. Give the answers counter its own icon.
+
+Out of scope: student access to `/stats` (403, decision pending), S3 credentials, agent availability, anything in the back repo.
+
+## Constraints
+
+- Backend contract: a value that cannot be computed is `null`, never `0` (docs-community/ARQUITECTURA.md in tpi-community). The front must coerce, not the back.
+- Follow the front `AGENTS.md`/`CLAUDE.md`, i18n dictionaries, accessibility rules, and the repo test runner. Strict TDD where a runnable test exists.
+- About 400 authored changed lines per task is a planning heuristic only.
+
+## Tasks
+
+- [x] T1 Coerce `posts` and `questionsUnanswered` to 0 in the about stats store and fix the `CohortStats` model type (`community-side.store.ts`, `community.models.ts`, `community-about.component.ts`). Test first.
+- [x] T2 Hide native number spinners on the forum order input via CSS, keep the purple buttons (`community-forum-form.component.*`). Test or structural check.
+- [x] T3 Distinct icon for the answers counter in the thread footer (`thread-page.component.html`). Test or structural check.
+
+## Route declaration
+
+Delegated direct: one writer for T1-T3 (3 non-trivial areas, reading prepares the write). Parent verifies with one spot check.
+
+## Acceptance
+
+- Empty community renders `0` and `0`, never `null`; median still renders its empty marker.
+- No native spinners in the order input; purple buttons still work.
+- Footer counters use two different icons.
+- Community test suite, lint and typecheck pass.
+
+## Progress / evidence
+
+- T1 398f3f63f: RED observed (posts null, questionsUnanswered undefined), GREEN after `?? 0`; store spec 5/5; eslint and tsc clean.
+- T2 f16601b66: CSS via `.order-row ::ng-deep input[type='number']` (input lives inside kit generic-input; ::ng-deep already used in repo). Stylelint and prettier clean. No unit test: jsdom/browser spinner pseudo-elements are not computable, exception to test-first.
+- T3 b1806cd57: RED observed, GREEN with icon `scroll` for the answers counter; thread-page spec added.
+- Full community suite (ng test --include community): 67 files, 1282 tests passed. tsc -p tsconfig.app.json --noEmit clean. eslint clean on changed files.
+
+## Next step
+
+Delegate the writer, then spot check.
