@@ -1,7 +1,12 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 
+import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { ApiError, httpStatusOf } from '../../../core/models/problem-details.model';
+import {
+  ApiError,
+  GENERIC_ERROR_MESSAGE,
+  httpStatusOf,
+} from '../../../core/models/problem-details.model';
 
 /** Fixed engine placeholders: they hide the real cause, so they never reach the user. */
 const GENERIC_DETAILS = new Set([
@@ -33,6 +38,29 @@ export function challengeErrorMessage(error: unknown, fallback: string): string 
     return error.message;
   }
   return fallback;
+}
+
+/**
+ * Message to show in place when a listing could not be loaded.
+ *
+ * Unlike {@link challengeErrorMessage}, the text of the dictionaries wins even when it stands in
+ * for a backend text that was left out: a refused request, a service that is down and a connection
+ * that dropped each say more than the one line a listing has for every failure. The page's own text
+ * is used only when the failure resolves to the generic fallback, which adds nothing to it.
+ * @param i18n the translation port, to recognize the generic fallback in the active language
+ * @param error the failure, as the caller received it
+ * @param fallback the text of the page itself
+ * @returns the text to render next to the retry action
+ */
+export function listingErrorMessage(i18n: I18nPort, error: unknown, fallback: string): string {
+  if (!(error instanceof ApiError) || !error.message) {
+    return fallback;
+  }
+  // GENERIC_ERROR_MESSAGE covers the window where the dictionary has not loaded yet.
+  const saysNothing = new Set([GENERIC_ERROR_MESSAGE, i18n.t('errors.unexpected')]);
+  return saysNothing.has(error.message) || isGenericProblemDetail(error.message)
+    ? fallback
+    : error.message;
 }
 
 /**

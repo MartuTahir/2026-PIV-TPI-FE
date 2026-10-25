@@ -16,6 +16,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { inlineErrors, listingErrorMessage } from '../../../data-access/challenge-error-message';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { Challenge } from '../../../types/challenge-response';
 import { formatChallengeDate } from '../../../utils/challenge-authoring.util';
@@ -65,7 +66,7 @@ const PAGE_SIZE = 20;
         </div>
       } @else if (resource.error()) {
         <generic-callout tone="danger" [title]="'myQuizzes.loadFailedTitle' | t">
-          <p>{{ 'myQuizzes.loadFailedBody' | t }}</p>
+          <p>{{ loadErrorBody() }}</p>
           <generic-button variant="ghost" size="sm" (click)="resource.reload()">
             {{ 'myQuizzes.retry' | t }}
           </generic-button>
@@ -191,11 +192,30 @@ export class MyQuizzesPageComponent {
   readonly page = signal(0);
 
   /** The professor's own theoretical challenges, one page at a time. */
-  readonly resource = this.service.getChallengesResource(() => ({
-    page: this.page(),
-    size: PAGE_SIZE,
-    type: 'THEORETICAL',
-  }));
+  readonly resource = this.service.getChallengesResource(
+    () => ({
+      page: this.page(),
+      size: PAGE_SIZE,
+      type: 'THEORETICAL',
+    }),
+    // The callout below reports the failure, so the interceptor does not toast it as well.
+    inlineErrors(),
+  );
+
+  /**
+   * What the callout says when the listing fails. The dictionaries already hold a text per error
+   * code and per HTTP status, so a refused request reads differently from a service that is down
+   * or a connection that dropped; the page's own text stands in when the failure carries nothing
+   * specific.
+   */
+  readonly loadErrorBody = computed(() => {
+    this.i18n.lang();
+    return listingErrorMessage(
+      this.i18n,
+      this.resource.error(),
+      this.i18n.t('myQuizzes.loadFailedBody'),
+    );
+  });
 
   /** Challenges currently listed. */
   readonly rows = computed<Challenge[]>(() =>
