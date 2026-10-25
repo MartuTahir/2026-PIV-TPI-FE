@@ -177,8 +177,8 @@ export function buildProcedural(model: string, rand: Rand = Math.random): THREE.
     for (const [lx, lz] of legPositions) {
       const leg = new THREE.Mesh(legGeo, woodMat);
       leg.position.set(lx * 0.7, 0.9, lz * 0.7);
-      leg.rotation.z = -lx * 0.15;
-      leg.rotation.x = lz * 0.15;
+      leg.rotation.z = lx * 0.15;
+      leg.rotation.x = -lz * 0.15;
       g.add(leg);
     }
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.28), metalMat);

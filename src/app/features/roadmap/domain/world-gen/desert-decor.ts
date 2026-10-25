@@ -24,12 +24,18 @@ export function desertExtraDecor(
   }
   const result: Placed[] = [];
   const pick = (distance?: number): TileRef | undefined => {
-    const candidates = free.filter(
+    const safe = free.filter(
       tile =>
         !used.has(key(tile.q, tile.r)) &&
-        (distance === undefined || nearRoad.get(key(tile.q, tile.r)) === distance) &&
+        (nearRoad.get(key(tile.q, tile.r)) ?? Infinity) >= 2 &&
+        occupied.every(previous => dist(tile.q - previous.q, tile.r - previous.r) >= 3) &&
         result.every(previous => dist(tile.q - previous.q, tile.r - previous.r) >= 3),
     );
+    const preferred =
+      distance === undefined
+        ? safe
+        : safe.filter(tile => nearRoad.get(key(tile.q, tile.r)) === distance);
+    const candidates = preferred.length ? preferred : safe;
     const chosen = candidates[Math.floor(random() * candidates.length)];
     if (chosen) used.add(key(chosen.q, chosen.r));
     return chosen;

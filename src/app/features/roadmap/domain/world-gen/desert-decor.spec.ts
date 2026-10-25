@@ -20,6 +20,24 @@ describe('extra desert decoration', () => {
     expect(result).not.toEqual(desertExtraDecor(free, roads, [], 'other-seed'));
   });
 
+  it('falls back to safe available tiles when preferred road distances do not exist', () => {
+    const result = desertExtraDecor(
+      [
+        { q: 0, r: 4 },
+        { q: 8, r: 4 },
+      ],
+      [{ q: 0, r: 0 }],
+      [],
+      'small',
+    );
+    expect(result.map(p => p.model)).toEqual([ZOMBIE_CAMPFIRE, 'proc:desert_windmill']);
+  });
+
+  it('keeps landmarks and fences clear of existing bones', () => {
+    const result = desertExtraDecor([{ q: 1, r: 2 }], roads, [{ q: 0, r: 2 }], 'bones');
+    expect(result).toEqual([]);
+  });
+
   it('never uses occupied tiles and handles a tiny map without available landmarks', () => {
     expect(desertExtraDecor([{ q: 0, r: 0 }], roads, [{ q: 0, r: 0 }], 'tiny')).toEqual([]);
   });

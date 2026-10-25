@@ -31,6 +31,9 @@ interface DesertInternals {
   destroy(): void;
   desertScenery: { setTimeCar(model: THREE.Group): void };
   loadBackground(theme: 'tabletop'): void;
+  applyRoomLighting(theme: 'tabletop' | 'arcade'): void;
+  initDesertAmbience(cx: number, cz: number, radius: number): void;
+  initDesertDuel(cx: number, cz: number, radius: number): Promise<void>;
 }
 
 /** Scene construction is synchronous; only the optional vehicle settles in a microtask. */
@@ -84,6 +87,67 @@ describe('desert immersive scenery', () => {
   afterEach(() => {
     state.disposeDesertScenery();
     vi.restoreAllMocks();
+  });
+
+  it('does not wait for a hung cosmetic duel during ambient startup', () => {
+    vi.spyOn(state, 'initDesertScenery').mockImplementation(() => undefined);
+    const duel = vi.spyOn(state, 'initDesertDuel').mockReturnValue(new Promise(() => undefined));
+    expect(state.initDesertAmbience(0, 0, 20)).toBeUndefined();
+    expect(duel).toHaveBeenCalledOnce();
+  });
+
+  it('preserves other biome light transforms and hidden accent properties in tabletop', () => {
+    state.biome = 'space';
+    state.dirLight = new THREE.DirectionalLight();
+    state.dirLight.position.set(30, 28, -10);
+    state.accentLight2 = new THREE.PointLight(0x123456, 3);
+    state.accentLight2.position.set(2, 3, 4);
+    state.applyRoomLighting('tabletop');
+    expect(state.dirLight.position.toArray()).toEqual([30, 28, -10]);
+    expect(state.accentLight2.position.toArray()).toEqual([2, 3, 4]);
+    expect(state.accentLight2.color.getHex()).toBe(0x123456);
+    expect(state.accentLight2.intensity).toBe(3);
+    expect(state.accentLight2.visible).toBe(false);
+  });
+
+  it('restores the room backdrop when disposing the active canyon sky', async () => {
+    await createScenery(state, 0, 0, 20);
+    state.disposeDesertScenery();
+    expect(state.scene.background).toBe(state.tabletopBg);
+  });
+
+  it('cleans a partially constructed canyon if sand creation fails after the sky', () => {
+    const sky = new THREE.Texture();
+    const disposed = vi.spyOn(sky, 'dispose');
+    vi.spyOn(WorldTextures.prototype, 'desertSky').mockReturnValue(sky);
+    vi.spyOn(WorldTextures.prototype, 'desertSand').mockImplementation(() => {
+      throw new Error('sand failed');
+    });
+    const geometry = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
+    expect(() => state.initDesertScenery(0, 0, 20)).toThrow('sand failed');
+    expect(disposed).toHaveBeenCalledOnce();
+    expect(geometry).toHaveBeenCalled();
+    expect(state.desertSceneryGroup).toBeNull();
+  });
+
+  it('rolls back fade clones when preparing a replacement fails', async () => {
+    await createScenery(state, 0, 0, 20);
+    const old = state.desertSceneryGroup!.getObjectByName('desert-delorean');
+    const first = new THREE.MeshStandardMaterial();
+    const owned = first.clone();
+    vi.spyOn(first, 'clone').mockReturnValue(owned);
+    const disposed = vi.spyOn(owned, 'dispose');
+    const broken = new THREE.MeshStandardMaterial();
+    vi.spyOn(broken, 'clone').mockImplementation(() => {
+      throw new Error('fade failed');
+    });
+    const replacement = new THREE.Group();
+    replacement.add(new THREE.Mesh(new THREE.BoxGeometry(), [first, broken]));
+    expect(() => state.desertScenery.setTimeCar(replacement)).toThrow('fade failed');
+    expect(disposed).toHaveBeenCalledOnce();
+    expect(state.desertSceneryGroup!.getObjectByName('desert-delorean')).toBe(old);
+    state.disposeDesertScenery();
+    expect(disposed).toHaveBeenCalledOnce();
   });
 
   it('accepts multi-material vehicle meshes and disposes each owned fade material', async () => {

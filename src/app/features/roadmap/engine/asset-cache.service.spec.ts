@@ -1,9 +1,41 @@
+import '@angular/compiler';
+import { Injector } from '@angular/core';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetCacheService } from './asset-cache.service';
 
 describe('AssetCacheService', () => {
+  it('requires an explicit world-scoped provider instead of a root cache', () => {
+    const definition = AssetCacheService as unknown as { ɵprov: { providedIn: unknown } };
+    expect(definition.ɵprov.providedIn).toBeNull();
+  });
+
+  it('keeps live clones in another world valid when the first page releases its cache', async () => {
+    const worlds = [0, 1].map(() => Injector.create({ providers: [AssetCacheService] }));
+    const scenes = [createGltf('first'), createGltf('second')];
+    scenes.forEach(gltf =>
+      gltf.scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial())),
+    );
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync')
+      .mockResolvedValueOnce(scenes[0])
+      .mockResolvedValueOnce(scenes[1]);
+    const caches = worlds.map(world => world.get(AssetCacheService));
+    expect(caches[0]).not.toBe(caches[1]);
+    const clones = await Promise.all(caches.map(cache => cache.load('/same-url.glb')));
+    const live = clones[1].children[0] as THREE.Mesh;
+    const geometry = vi.spyOn(live.geometry, 'dispose');
+    const material = vi.spyOn(live.material as THREE.Material, 'dispose');
+    clones[0].removeFromParent();
+    caches[0].dispose();
+    expect(geometry).not.toHaveBeenCalled();
+    expect(material).not.toHaveBeenCalled();
+    clones[1].removeFromParent();
+    caches[1].dispose();
+    expect(geometry).toHaveBeenCalledOnce();
+    expect(material).toHaveBeenCalledOnce();
+  });
+
   it('does not turn a late network failure from an obsolete clip request into empty clips', async () => {
     let fail!: (error: Error) => void;
     vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValueOnce(
@@ -13,9 +45,10 @@ describe('AssetCacheService', () => {
     );
     const assets = new AssetCacheService();
     const pending = assets.loadClips('/obsolete-clips.glb');
-    const cancelled = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    const failure = new Error('late network failure');
+    const cancelled = expect(pending).rejects.toBe(failure);
     assets.dispose();
-    fail(new Error('late network failure'));
+    fail(failure);
     await cancelled;
   });
   it('propagates lifecycle cancellation of clips instead of silently returning empty animation', async () => {

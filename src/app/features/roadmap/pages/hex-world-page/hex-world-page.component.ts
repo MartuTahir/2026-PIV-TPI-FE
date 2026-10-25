@@ -94,6 +94,7 @@ import {
 } from '../../domain/world-gen/world-gen';
 import { CourseMentorService } from '../../data-access/mentor/course-mentor.service';
 import { genQuestion, type Question } from '../../domain/quiz/math';
+import { AssetCacheService } from '../../engine/asset-cache.service';
 import { World3dService } from '../../engine/world-3d.service';
 import { completeWorldInitialization } from '../../engine/world-initialization';
 import { AudioService } from '../../engine/audio.service';
@@ -240,7 +241,7 @@ function isLookupFailure(err: unknown): boolean {
     Icon3dComponent,
     UnlockBannerComponent,
   ],
-  providers: [World3dService],
+  providers: [World3dService, AssetCacheService],
   templateUrl: './hex-world-page.component.html',
   styleUrl: './hex-world-page.component.css',
 })

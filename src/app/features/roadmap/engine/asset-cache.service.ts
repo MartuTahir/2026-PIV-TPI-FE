@@ -5,9 +5,8 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { batchDesertBuilding } from './desert-buildings';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
 
-@Injectable({
-  providedIn: 'root',
-})
+// A page provides one cache alongside its World3dService; never share GPU ownership across worlds.
+@Injectable()
 export class AssetCacheService {
   private generation = 0;
   private ownsThreeCache = false;
@@ -53,7 +52,7 @@ export class AssetCacheService {
         })
         .catch(error => {
           if (this.inFlightGltfs.get(url) === pending) this.inFlightGltfs.delete(url);
-          this.assertCurrent(generation);
+          // Preserve network/parse failures even when their requesting world has since closed.
           throw error;
         });
       this.inFlightGltfs.set(url, pending);
@@ -84,7 +83,7 @@ export class AssetCacheService {
       this.clipCache.set(normUrl, gltf.animations);
       return gltf.animations;
     } catch (error) {
-      if (isAssetLoadCancelled(error)) throw error;
+      if (isAssetLoadCancelled(error) || generation !== this.generation) throw error;
       return [];
     }
   }

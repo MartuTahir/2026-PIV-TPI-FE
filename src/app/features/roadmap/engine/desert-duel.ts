@@ -72,6 +72,7 @@ export function buildDesertDuel(
   cx: number,
   cz: number,
   radius: number,
+  site = { x: cx - radius * 0.55, z: cz - 7 },
 ): DesertDuel {
   const group = new THREE.Group();
   group.name = 'desert-duel';
@@ -99,8 +100,9 @@ export function buildDesertDuel(
     assertGunslingerRig(duelistA);
     assertGunslingerRig(duelistB);
     const groundY = -0.24;
-    const centerX = cx - radius * 0.55;
-    const centerZ = cz - 7;
+    // Sites are chosen within the canyon's flat sand apron, whose surface is y = -0.24.
+    const centerX = site.x;
+    const centerZ = site.z;
     const shadowTexture = own(
       textures.canvasTexture(64, 64, ctx => {
         const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
@@ -294,6 +296,10 @@ export function buildDesertDuel(
       if (shot.age >= 0.3) shot = null;
     };
     step(0, false);
+    // Every mesh, weapon and transient effect is cosmetic, including scene-wide picking.
+    group.traverse(object => {
+      object.raycast = (): void => undefined;
+    });
     let paused = true;
     return {
       group,

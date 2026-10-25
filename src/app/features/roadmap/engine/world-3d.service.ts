@@ -1,5 +1,6 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import * as THREE from 'three';
+import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
 import { disposeModelSkeletons } from './model-resources';
@@ -2596,8 +2597,7 @@ export class World3dService {
       const { cx, cz, radius } = this.islandBounds();
       this.islandCenterX = cx;
       this.islandCenterZ = cz;
-      this.initDesertScenery(cx, cz, radius);
-      await this.initDesertDuel(cx, cz, radius);
+      this.initDesertAmbience(cx, cz, radius);
     }
 
     this.refreshVisibility();
@@ -4440,7 +4440,6 @@ export class World3dService {
       this.hemiLight.intensity = arcade ? 0.9 : 1.1;
     }
     if (this.dirLight) {
-      this.dirLight.position.set(15, 35, 12);
       this.dirLight.color.setHex(arcade ? 0xf8fafc : 0xffedd5);
       this.dirLight.intensity = arcade ? 1.4 : 1.8;
     }
@@ -4451,9 +4450,11 @@ export class World3dService {
       this.accentLight1.visible = true;
     }
     if (this.accentLight2) {
-      this.accentLight2.position.set(15, 12, 10);
-      this.accentLight2.color.setHex(0xec4899);
-      this.accentLight2.intensity = arcade ? 2.2 : 0;
+      if (arcade) {
+        this.accentLight2.position.set(15, 12, 10);
+        this.accentLight2.color.setHex(0xec4899);
+        this.accentLight2.intensity = 2.2;
+      }
       this.accentLight2.visible = arcade;
     }
   }
@@ -6181,8 +6182,16 @@ export class World3dService {
       if (this.accentLight2) this.accentLight2.intensity = 0;
       this.updateDesertScenery(0);
     } else {
+      // Only the immersive desert moves the room sun; other biomes retain their own transforms.
+      this.dirLight?.position.set(15, 35, 12);
       this.applyRoomLighting(this.currentTheme);
     }
+  }
+
+  private initDesertAmbience(cx: number, cz: number, radius: number): void {
+    this.initDesertScenery(cx, cz, radius);
+    // initDesertDuel owns cancellation and reports real failures; never gate world readiness on it.
+    void this.initDesertDuel(cx, cz, radius);
   }
 
   /** Procedural resources are owned by the backdrop, independently of the shared asset cache. */
@@ -6257,6 +6266,29 @@ export class World3dService {
       return model;
     };
     try {
+      const layout = this.layout;
+      const occupied = layout
+        ? [
+            ...layout.tiles,
+            ...layout.roads,
+            ...layout.decor,
+            ...layout.hqs,
+            ...layout.modules,
+            ...layout.attachments,
+            ...layout.islets,
+            ...layout.ridge,
+            ...layout.waters,
+            ...layout.npcs,
+            ...(layout.portals ?? []),
+            layout.castle,
+          ].map(tile => {
+            const placed = tile as typeof tile & { ox?: number; oz?: number };
+            const [x, z] = this.ax(tile.q, tile.r, placed.ox, placed.oz);
+            return { x, z, r: this.sx * 1.2 };
+          })
+        : [];
+      const site = findDesertDuelSite([...occupied, ...this.colliders], cx, cz, islandR, this.sx);
+      if (!site) return;
       const classes = DESERT_DUEL_CLASSES;
       const first = Math.floor(Math.random() * classes.length);
       const second =
@@ -6288,6 +6320,7 @@ export class World3dService {
         cx,
         cz,
         islandR,
+        site,
       );
       this.desertDuelGroup = this.desertDuelState.group;
       this.scene.add(this.desertDuelGroup);
@@ -6310,7 +6343,9 @@ export class World3dService {
   private disposeDesertScenery(): void {
     this.desertSceneryGeneration++;
     if (this.scene.background === this.desertScenery?.sky) {
-      this.scene.background = null;
+      this.scene.background =
+        (this.currentTheme === 'arcade' ? this.arcadeBg : this.tabletopBg) ??
+        new THREE.Color(this.currentTheme === 'arcade' ? 0x0f0b1a : 0x231610);
     }
     this.desertScenery?.dispose();
     this.desertScenery = null;

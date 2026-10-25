@@ -1,17 +1,16 @@
-/// <reference types="node" />
 // @vitest-environment node
 import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
-import { poseNativeGunslinger } from './gunslinger-pose';
+import { poseNativeGunslinger } from '../../src/app/features/roadmap/engine/gunslinger-pose.ts';
 import {
   DESERT_DUEL_CLASSES,
   DESERT_DUEL_CLIPS,
   DESERT_DUEL_WEAPONS,
   RAIL_TIME_CAR_ASSET,
   desertCharacterAsset,
-} from './desert-assets';
+} from '../../src/app/features/roadmap/engine/desert-assets.ts';
 
 describe('shipped gunslinger rigs', () => {
   it('ships every catalogued weapon, animation and time car', () => {
@@ -31,8 +30,7 @@ describe('shipped gunslinger rigs', () => {
       // Only substitute image/material decoding; hierarchy, skinning and bone transforms are real.
       const loader = new GLTFLoader().register(() => ({
         name: 'rig-test-material',
-        loadMaterial: (): Promise<THREE.Material> =>
-          Promise.resolve(new THREE.MeshStandardMaterial()),
+        loadMaterial: () => Promise.resolve(new THREE.MeshStandardMaterial()),
       }));
       const gltf = await loader.parseAsync(data, '');
       const gun = new THREE.Group();
@@ -42,7 +40,7 @@ describe('shipped gunslinger rigs', () => {
       expect(gun.parent?.name).toBe('handslotr');
       const point = pose.tip.getWorldPosition(new THREE.Vector3());
       expect(point.toArray().every(Number.isFinite)).toBe(true);
-      const skeletons = new Set<THREE.Skeleton>();
+      const skeletons = new Set();
       gltf.scene.traverse(o => {
         if (o instanceof THREE.SkinnedMesh) skeletons.add(o.skeleton);
       });

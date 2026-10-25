@@ -6,6 +6,7 @@ import { LoggerService } from '../../../core/logger/logger.service';
 import { AssetCacheService } from './asset-cache.service';
 import { AvatarModularService } from './avatar-modular.service';
 import { World3dService } from './world-3d.service';
+import type { WorldLayout } from '../domain/world-gen/world-gen';
 import { WorldTextures } from './world-3d.textures';
 import { poseNativeGunslinger } from './gunslinger-pose';
 import { buildDesertDuel } from './desert-duel';
@@ -59,6 +60,9 @@ function character(): THREE.Group {
 }
 
 interface DuelInternals {
+  layout: WorldLayout | null;
+  sx: number;
+  sz: number;
   biome: string;
   effectsOn: boolean;
   reducedMotion: boolean;
@@ -125,6 +129,40 @@ describe('complete desert gunslingers', () => {
     state.disposeDesertDuel();
     vi.clearAllMocks();
     vi.restoreAllMocks();
+  });
+
+  it('does not intercept board clicks with decorative duel meshes or effects', async () => {
+    await state.initDesertDuel(0, 0, 20);
+    const hits: THREE.Intersection[] = [];
+    const ray = new THREE.Raycaster(new THREE.Vector3(0, 0, -100), new THREE.Vector3(0, 0, 1));
+    state.desertDuelGroup.traverse(object => object.raycast(ray, hits));
+    expect(hits).toHaveLength(0);
+    const body = state.desertDuelState.duelistA;
+    const bounds = new THREE.Box3().setFromObject(body);
+    ray.ray.origin.copy(bounds.getCenter(new THREE.Vector3())).add(new THREE.Vector3(0, 0, -100));
+    state.desertDuelGroup.traverse(object => object.raycast(ray, hits));
+    expect(hits).toHaveLength(0);
+  });
+
+  it('reserves offset decor positions in world units when finding a duel site', async () => {
+    state.layout = {
+      tiles: [],
+      roads: [],
+      decor: [{ q: 0, r: 0, ox: -11 / state.sx, oz: -7 / state.sz }],
+      hqs: [],
+      modules: [],
+      attachments: [],
+      islets: [],
+      ridge: [],
+      waters: [],
+      npcs: [],
+      castle: { q: 100, r: 100 },
+    } as unknown as WorldLayout;
+    await state.initDesertDuel(0, 0, 20);
+    const actor = state.desertDuelState.duelistA;
+    expect(Math.abs(actor.position.x + 11) > state.sx || Math.abs(actor.position.z + 9.4) > 3).toBe(
+      true,
+    );
   });
 
   it('bounds cosmetic catch-up after a long background-tab frame', async () => {
