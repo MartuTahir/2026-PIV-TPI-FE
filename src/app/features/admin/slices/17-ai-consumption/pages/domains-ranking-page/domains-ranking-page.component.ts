@@ -199,8 +199,10 @@ export class DomainsRankingPageComponent {
    */
   openDetail(domain: string): void {
     if (isAiDomain(domain)) {
+      // The search box does not write to the URL, so the current term is merged in here.
       void this.router.navigate(['/admin/ai-consumption/domains', domain], {
-        queryParamsHandling: 'preserve',
+        queryParams: { q: this.searchTerm().trim() || null },
+        queryParamsHandling: 'merge',
       });
     }
   }

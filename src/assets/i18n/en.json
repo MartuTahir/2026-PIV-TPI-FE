@@ -8259,7 +8259,6 @@
         "subtitle": "Usage metrics and breakdown of consumed models.",
         "close": "Close",
         "backToRanking": "Back to features",
-        "backNavAria": "Return navigation",
         "notFoundTitle": "Feature not found",
         "notFoundDescription": "The requested feature does not exist in the institutional catalog.",
         "periodEmptyTitle": "No usage in this period",

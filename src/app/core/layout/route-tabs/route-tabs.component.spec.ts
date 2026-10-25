@@ -33,6 +33,7 @@ describe('RouteTabsComponent', () => {
         provideRouter([
           { path: 'overview', component: DummyComponent },
           { path: 'users', component: DummyComponent },
+          { path: 'users/detail', component: DummyComponent },
           { path: 'settings', component: DummyComponent },
         ]),
       ],
@@ -96,6 +97,24 @@ describe('RouteTabsComponent', () => {
     expect(links[0].getAttribute('aria-current')).toBeNull();
     expect(links[1].getAttribute('aria-current')).toBe('page');
     expect(links[2].getAttribute('aria-current')).toBeNull();
+  });
+
+  it('marks the child tab, not its parent, on a nested route', async () => {
+    const { fixture, host } = await createComponent({
+      items: [
+        { id: 'tab-parent', label: 'Resumen', href: '/users' },
+        { id: 'tab-child', label: 'Detalle', href: '/users/detail' },
+      ],
+    });
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/users/detail');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const links = host.querySelectorAll<HTMLAnchorElement>('a.tpi-tab');
+    expect(links[0].getAttribute('aria-current')).toBeNull();
+    expect(links[1].getAttribute('aria-current')).toBe('page');
   });
 
   it('forwards navLabel and align to generic-nav-tabs', async () => {

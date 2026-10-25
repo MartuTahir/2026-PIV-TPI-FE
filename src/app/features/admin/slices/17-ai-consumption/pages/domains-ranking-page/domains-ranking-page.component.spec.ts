@@ -191,6 +191,21 @@ describe('DomainsRankingPageComponent', () => {
     );
   });
 
+  it('carries the typed search term to the detail page', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
+    const router = TestBed.inject(Router);
+
+    component.searchTerm.set(' tut ');
+    component.openDetail('tutor');
+    await harness.fixture.whenStable();
+
+    expect(router.url).toBe('/admin/ai-consumption/domains/tutor?q=tut');
+  });
+
   it('ignores a domain the service does not measure', async () => {
     harness = await RouterTestingHarness.create();
     const component = await harness.navigateByUrl(

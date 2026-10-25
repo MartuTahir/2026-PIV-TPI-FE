@@ -216,6 +216,19 @@ describe('DomainDetailPageComponent', () => {
     expect(href).toContain('view=cards');
   });
 
+  it('keeps the search term in the back link', async () => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(
+      '/admin/ai-consumption/domains/tutor?from=2026-10-01&to=2026-10-10&q=tut',
+      DomainDetailPageComponent,
+    );
+
+    const backLink =
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('app-back-link a');
+
+    expect(backLink?.getAttribute('href') ?? '').toContain('q=tut');
+  });
+
   it('renders error state with retry button when service fails and triggers reload on click', async () => {
     currentError = new HttpErrorResponse({
       status: 503,

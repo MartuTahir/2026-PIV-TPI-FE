@@ -179,9 +179,11 @@ export class DomainDetailPageComponent {
 
   readonly queryParams = computed(() => {
     const view = this.queryParamMap().get('view');
+    const search = this.queryParamMap().get('q');
     return {
       ...toFilterParams(this.filters()),
       ...(view ? { view } : {}),
+      ...(search ? { q: search } : {}),
     };
   });
 
