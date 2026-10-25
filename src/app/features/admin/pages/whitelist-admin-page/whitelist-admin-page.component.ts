@@ -13,13 +13,13 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { LocalDayPipe, LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
-import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { errorSlug } from '../../data-access/user-facing-error';
 import {
   ReviewWhitelistRequest,
   WhitelistableRole,
   WhitelistEntry,
+  WhitelistListQuery,
   WhitelistRequest,
 } from '../../data-access/admin-users.model';
 import {
@@ -34,6 +34,11 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
+  GenericTable,
+  GenericTableAction,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -50,7 +55,16 @@ type WhitelistView = 'enabled' | 'pending' | 'done';
 /** Quiet time after the last keystroke before the backend is asked for the matching emails. */
 export const SEARCH_DEBOUNCE_MS = 300;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
+const SKELETON_LINES = 5;
+/** Columns the backend can order the whitelist by. */
+type EntrySortKey = NonNullable<WhitelistListQuery['sort']>;
+const ENTRY_SORT_KEYS: readonly string[] = ['email', 'createdAt'] satisfies EntrySortKey[];
+
+/** Tone of the badge that tells how a finished request ended. */
+const STATUS_TONES: Record<string, 'success' | 'danger' | 'neutral'> = {
+  APPROVED: 'success',
+  REJECTED: 'danger',
+};
 
 @Component({
   selector: 'app-whitelist-admin-page',
@@ -59,7 +73,6 @@ const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
     AnnouncePaginationDirective,
     LocalDateTimePipe,
     LocalDayPipe,
-    RoleLabelPipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -70,6 +83,8 @@ const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
     GenericSearchField,
     GenericSegmented,
     GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
     GenericTextarea,
     GenericTitle,
     OverlayFocusDirective,
@@ -93,11 +108,13 @@ export class WhitelistAdminPageComponent {
   /** Where focus goes back to when a dialog closes. */
   private dialogTrigger: HTMLElement | null = null;
 
-  protected readonly skeletonRows = SKELETON_ROWS;
+  protected readonly skeletonLines = SKELETON_LINES;
   protected readonly pageSize = 10;
 
   protected readonly view = signal<WhitelistView>('enabled');
   protected readonly query = signal('');
+  /** Order the backend sorts the enabled list by; `null` keeps its default (newest first). */
+  private readonly entrySort = signal<Pick<WhitelistListQuery, 'sort' | 'direction'> | null>(null);
 
   protected readonly requests = signal<WhitelistRequest[] | null | undefined>(undefined);
   protected readonly processingId = signal<string | null>(null);
@@ -198,6 +215,86 @@ export class WhitelistAdminPageComponent {
     () => this.view() === 'enabled' && !!this.entries() && this.totalPages() > 1,
   );
 
+  protected readonly enabledColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'email', header: this.i18n.t('admin.whitelist.columns.email'), sortable: true },
+      { key: 'role', header: this.i18n.t('admin.whitelist.columns.role') },
+      { key: 'createdAt', header: this.i18n.t('admin.whitelist.columns.added'), sortable: true },
+    ];
+  });
+
+  protected readonly enabledRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return this.visibleEntries().map(entry => ({
+      id: entry.id,
+      email: entry.email,
+      role: this.i18n.t(`navbar.roles.${entry.role}`),
+      createdAt: entry.createdAt ?? null,
+    }));
+  });
+
+  protected readonly enabledActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'remove', label: this.i18n.t('admin.whitelist.remove'), danger: true }];
+  });
+
+  protected readonly pendingColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'email', header: this.i18n.t('admin.whitelist.columns.email'), sortable: true },
+      { key: 'reason', header: this.i18n.t('admin.whitelist.columns.reason') },
+      {
+        key: 'createdAt',
+        header: this.i18n.t('admin.whitelist.columns.requested'),
+        sortable: true,
+      },
+      { key: 'expiresAt', header: this.i18n.t('admin.whitelist.columns.expires'), sortable: true },
+    ];
+  });
+
+  protected readonly pendingRows = computed<GenericTableRow[]>(() =>
+    this.visiblePending().map(request => ({
+      id: request.id,
+      email: request.email,
+      reason: request.reason ?? null,
+      createdAt: request.createdAt ?? null,
+      expiresAt: request.expiresAt ?? null,
+    })),
+  );
+
+  protected readonly pendingActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'reject', label: this.i18n.t('admin.whitelist.reject') },
+      { id: 'approve', label: this.i18n.t('admin.whitelist.approve') },
+    ];
+  });
+
+  protected readonly doneColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'email', header: this.i18n.t('admin.whitelist.columns.email'), sortable: true },
+      { key: 'result', header: this.i18n.t('admin.whitelist.columns.result'), filterable: true },
+      { key: 'detail', header: this.i18n.t('admin.whitelist.columns.detail') },
+      { key: 'date', header: this.i18n.t('admin.whitelist.columns.date'), sortable: true },
+    ];
+  });
+
+  protected readonly doneRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return this.visibleResolved().map(request => ({
+      id: request.id,
+      email: request.email,
+      status: request.status,
+      result: this.statusLabel(request.status),
+      expiresAt: request.expiresAt ?? null,
+      rejectionReason: request.rejectionReason ?? null,
+      detail: request.rejectionReason ?? '',
+      date: request.reviewedAt ?? request.expiresAt ?? request.createdAt ?? null,
+    }));
+  });
+
   constructor() {
     this.load();
     this.loadEntries();
@@ -245,6 +342,38 @@ export class WhitelistAdminPageComponent {
     this.searchedEmail.set('');
   }
 
+  /** Orders the enabled list on the backend, so the order holds across every page. */
+  protected onSort(event: { key: string; direction: 'asc' | 'desc' }): void {
+    if (!ENTRY_SORT_KEYS.includes(event.key)) return;
+    this.entrySort.set({ sort: event.key as EntrySortKey, direction: event.direction });
+    this.page.set(0);
+    this.loadEntries(false, false, 0);
+  }
+
+  protected onEnabledAction(row: GenericTableRow): void {
+    const entry = this.entries()?.find(item => item.id === row['id']);
+    if (!entry) return;
+    this.rememberActiveElement();
+    this.removeTarget.set(entry);
+  }
+
+  protected onPendingAction(row: GenericTableRow, action: string): void {
+    const request = this.pending().find(item => item.id === row['id']);
+    if (!request || this.processingId() !== null) return;
+    if (action === 'approve') {
+      this.approve(request);
+      return;
+    }
+    this.rememberActiveElement();
+    this.rejectReason.set('');
+    this.rejectReasonMissing.set(false);
+    this.rejectTarget.set(request);
+  }
+
+  protected statusTone(status: string): 'success' | 'danger' | 'neutral' {
+    return STATUS_TONES[status] ?? 'neutral';
+  }
+
   protected addDirect(email: string, role: WhitelistableRole): void {
     const value = email.trim();
     if (!value || this.adding()) return;
@@ -271,11 +400,6 @@ export class WhitelistAdminPageComponent {
           );
         },
       });
-  }
-
-  protected askRemove(entry: WhitelistEntry, event: Event): void {
-    this.rememberTrigger(event);
-    this.removeTarget.set(entry);
   }
 
   protected cancelRemove(): void {
@@ -332,20 +456,22 @@ export class WhitelistAdminPageComponent {
     requestedPage = this.page(),
   ): void {
     this.entriesRequest?.unsubscribe();
-    const email = this.searchedEmail() || undefined;
+    const query = this.entriesQuery();
     const scrollPosition = preserveScroll ? window.scrollY : null;
     this.entriesLoading.set(true);
     this.entriesError.set('');
-    if (showLoading) this.entries.set(undefined);
+    // Only a first load or a retry swaps the table for a skeleton: while an order or a page
+    // changes, the table stays mounted and keeps its sort state and focus.
+    if (showLoading && this.entries() == null) this.entries.set(undefined);
     this.entriesRequest = this.adminService
-      .listWhitelist(requestedPage, this.pageSize, email)
+      .listWhitelist(requestedPage, this.pageSize, query)
       .pipe(
         catchError((error: unknown) => {
           if (requestedPage > 0 && errorSlug(error) === 'validation') {
             this.page.set(0);
             this.toast.info(this.i18n.t('admin.whitelist.toasts.listChanged'));
             return this.adminService
-              .listWhitelist(0, this.pageSize, email)
+              .listWhitelist(0, this.pageSize, query)
               .pipe(catchError((fallbackError: unknown) => this.entriesFailure(fallbackError)));
           }
           return this.entriesFailure(error);
@@ -362,6 +488,11 @@ export class WhitelistAdminPageComponent {
         }
         if (scrollPosition !== null) this.restoreScrollPosition(scrollPosition);
       });
+  }
+
+  /** What the backend is asked to filter and order the enabled list by. */
+  private entriesQuery(): WhitelistListQuery {
+    return { email: this.searchedEmail() || undefined, ...this.entrySort() };
   }
 
   private entriesFailure(error: unknown): Observable<null> {
@@ -381,13 +512,6 @@ export class WhitelistAdminPageComponent {
 
   protected approve(request: WhitelistRequest): void {
     this.review(request, { approve: true });
-  }
-
-  protected askReject(request: WhitelistRequest, event: Event): void {
-    this.rememberTrigger(event);
-    this.rejectReason.set('');
-    this.rejectReasonMissing.set(false);
-    this.rejectTarget.set(request);
   }
 
   protected closeReject(): void {
@@ -463,9 +587,10 @@ export class WhitelistAdminPageComponent {
       });
   }
 
-  private rememberTrigger(event: Event): void {
-    const host = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-    this.dialogTrigger = host?.querySelector('button') ?? host;
+  /** The table reports the action, not the click, so the focused control is the trigger. */
+  private rememberActiveElement(): void {
+    const active = document.activeElement;
+    this.dialogTrigger = active instanceof HTMLElement ? active : null;
   }
 
   private restoreFocus(): void {

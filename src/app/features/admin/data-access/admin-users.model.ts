@@ -58,6 +58,14 @@ export interface CreateWhitelistRequest {
 /** Role a whitelist entry can grant. An ADMIN may invite ADMIN, GESTOR, or PROFESSOR. */
 export type WhitelistableRole = 'ADMIN' | 'GESTOR' | 'PROFESSOR';
 
+/** Filters and order the whitelist listing accepts (`GET /whitelist`). */
+export interface WhitelistListQuery {
+  /** Literal contains over the whole whitelist. */
+  email?: string;
+  sort?: 'createdAt' | 'email';
+  direction?: 'asc' | 'desc';
+}
+
 /** Matches the backend `AddEmailRequest` record (ADMIN/GESTOR direct add). */
 export interface AddEmailRequest {
   email: string;
