@@ -17,6 +17,8 @@
   <div class="dc-track">
     @for (option of positions(); track option.value; let index = $index) {
       <button
+        genericButton
+        variant="quiet"
         type="button"
         class="dc-item"
         [class.on]="option.offset === 0"
@@ -43,6 +45,8 @@
     }
   </div>
   <button
+    genericButton
+    variant="quiet"
     type="button"
     class="dc-arrow prev"
     tabindex="-1"
@@ -51,6 +55,8 @@
     (click)="move(-1)"
   ></button>
   <button
+    genericButton
+    variant="quiet"
     type="button"
     class="dc-arrow next"
     tabindex="-1"

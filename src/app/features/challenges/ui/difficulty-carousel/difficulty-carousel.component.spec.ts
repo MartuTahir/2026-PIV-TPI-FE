@@ -21,6 +21,7 @@ describe('DifficultyCarouselComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('.seg.dcar')?.getAttribute('role')).toBe('listbox');
     expect(root.querySelectorAll('.dc-item').length).toBe(3);
+    expect(root.querySelectorAll('button[genericButton]').length).toBe(5);
     expect(root.querySelector('.dc-item.on')?.getAttribute('data-v')).toBe('MEDIUM');
     expect(root.querySelector('.dc-arrow.prev')).toBeTruthy();
     expect(root.querySelector('.dc-arrow.next')).toBeTruthy();

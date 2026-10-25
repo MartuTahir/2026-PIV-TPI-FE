@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
+
 import { TPipe } from '../../../../core/i18n';
 
 const LEVELS: readonly DifficultyValue[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
@@ -12,7 +14,7 @@ const LABEL_KEYS: Record<DifficultyValue, string> = {
 @Component({
   selector: 'app-difficulty-carousel',
   standalone: true,
-  imports: [TPipe],
+  imports: [GenericButtonStyle, TPipe],
   templateUrl: './difficulty-carousel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
