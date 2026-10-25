@@ -1,9 +1,6 @@
 :host {
   display: block;
-  flex: 1;
-  min-height: 0;
   min-width: 0;
-  overflow: hidden auto;
   box-sizing: border-box;
 }
 
@@ -139,12 +136,6 @@
 }
 
 @media (width > 900px) and (height > 600px) {
-  :host {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden auto;
-  }
-
   .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
