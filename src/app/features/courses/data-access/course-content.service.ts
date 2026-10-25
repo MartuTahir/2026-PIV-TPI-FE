@@ -4,6 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable, catchError, forkJoin, from, map, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { ContentRelinkService } from '../../roadmap/data-access/content-relink/content-relink.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import {
@@ -35,6 +36,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class CourseContentService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly relinkService = inject(ContentRelinkService, { optional: true });
 
   /**
    * Declarative query resource listing the available content of a cohort. With a
@@ -202,6 +204,51 @@ export class CourseContentService {
       externalUrl: draft.url,
       ...(courseSectionId ? { courseSectionId: courseSectionId } : {}),
     }).pipe(map(created => created.content));
+  }
+
+  /**
+   * Publishes a replacement file, moves every reading node that used the previous content to it,
+   * and removes the previous file. If relinking fails, the new file is discarded and the original
+   * content remains linked.
+   */
+  replaceFile(
+    courseCohortId: string,
+    courseSectionId: string,
+    previousContentId: string,
+    draft: CourseContentDraft,
+  ): Observable<CourseContent> {
+    if (!this.relinkService) return this.publish(courseCohortId, draft, courseSectionId);
+    return this.publish(courseCohortId, draft, courseSectionId).pipe(
+      switchMap(replacement =>
+        this.relinkService.nodesLinking(courseCohortId, previousContentId).pipe(
+          switchMap(nodes =>
+            this.relinkService.link(nodes, replacement.id).pipe(
+              switchMap(() =>
+                this.deleteContent(previousContentId).pipe(
+                  map(() => replacement),
+                  // The new content is already linked; keep it if cleanup of the old object fails.
+                  catchError(() => of(replacement)),
+                ),
+              ),
+              catchError((error: unknown) =>
+                this.relinkService.link(nodes, previousContentId).pipe(
+                  catchError(() => of([])),
+                  switchMap(() => this.deleteContent(replacement.id)),
+                  catchError(() => of(undefined)),
+                  switchMap(() => throwError(() => error)),
+                ),
+              ),
+            ),
+          ),
+          catchError((error: unknown) =>
+            this.deleteContent(replacement.id).pipe(
+              catchError(() => of(undefined)),
+              switchMap(() => throwError(() => error)),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /**
