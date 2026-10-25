@@ -744,7 +744,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint')).toHaveLength(4);
+    expect(host.querySelectorAll('app-help-hint')).toHaveLength(3);
     expect(host.querySelector('.head [role="heading"][aria-level="1"]')?.textContent).toContain(
       'practicalReview.title',
     );
@@ -753,7 +753,7 @@ describe('PracticalReviewPageComponent', () => {
     );
   });
 
-  it('places rubric and AI-use help beside the detail headings, including an unpublished evaluation', async () => {
+  it('places the AI-use help beside its heading, including an unpublished evaluation', async () => {
     await openReady();
 
     http
@@ -767,7 +767,7 @@ describe('PracticalReviewPageComponent', () => {
     });
     await tick();
     const host = fixture.nativeElement as HTMLElement;
-    for (const label of ['Ayuda: Rúbrica técnica', 'Ayuda: Evaluación del uso de IA']) {
+    for (const label of ['Ayuda: Evaluación del uso de IA']) {
       const button = host.querySelector<HTMLButtonElement>(
         `app-help-hint button[aria-label="${label}"]`,
       );
@@ -775,7 +775,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint')).toHaveLength(4);
+    expect(host.querySelectorAll('app-help-hint')).toHaveLength(3);
   });
 
   it('shows only the selected attempt even when the challenge has six attempts', async () => {
@@ -1002,7 +1002,7 @@ describe('PracticalReviewPageComponent', () => {
     http.match(() => true).forEach(req => req.flush({}));
   });
 
-  it('renders findings, breakdown, telemetry and a null rubric from the correction', async () => {
+  it('renders findings, breakdown and telemetry from the correction, without the rubric', async () => {
     await openReady();
     http
       .expectOne(PRACTICAL('a1', 'submission'))
@@ -1011,7 +1011,7 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('practicalReview.breakdown.title');
     expect(text()).toContain('practicalReview.telemetry.title');
     expect(text()).toContain('practicalReview.findings.title');
-    expect(text()).toContain('practicalReview.rubric.unavailable');
+    expect(text()).not.toContain('practicalReview.rubric.title');
     expect(text()).toContain('practicalReview.technical.evaluatedAt');
   });
 

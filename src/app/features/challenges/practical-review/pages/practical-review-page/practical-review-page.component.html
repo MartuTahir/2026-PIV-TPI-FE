@@ -207,6 +207,16 @@
         }
       </p>
     }
+    <app-result-summary
+      [compact]="true"
+      [breakdown]="breakdown()"
+      [verdict]="current()?.verdict ?? null"
+      [score]="current()?.score ?? null"
+      [maxScore]="maxScore()"
+      [experience]="current()?.experience ?? null"
+      [maxExperience]="current()?.maxExperience ?? null"
+      [coins]="coins()"
+    />
     <app-counted-attempt-card [counted]="counted()" />
     <div class="title-row">
       <generic-title [level]="2">{{ 'practicalReview.metrics.label' | t }}</generic-title>
@@ -377,64 +387,63 @@
           (retry)="retryRefactoringCorrection()"
         />
       }
-      @if (correctionData()) {
-        @if (dimensions().length > 0) {
-          <section aria-labelledby="breakdown-title" class="block">
-            <generic-title id="breakdown-title" [level]="2">
-              {{ 'practicalReview.breakdown.title' | t }}
-            </generic-title>
-            <p class="muted">{{ 'practicalReview.breakdown.scope' | t }}</p>
-            <app-dimension-breakdown [rows]="dimensions()" />
-          </section>
-        }
-
-        <section aria-labelledby="rubric-title" class="block">
-          <div class="title-row">
-            <generic-title id="rubric-title" [level]="2">
-              {{ 'practicalReview.rubric.title' | t }}
-            </generic-title>
-            <app-help-hint [topic]="help.technicalRubric" />
-          </div>
-          @if (rubric(); as used) {
-            <app-rubric-used [rubric]="used" />
-          } @else {
-            <p class="muted" data-testid="rubric-missing">
-              {{ 'practicalReview.rubric.unavailable' | t }}
-            </p>
-          }
-        </section>
-      }
-      <section
-        aria-labelledby="ai-evaluation-title"
-        class="block"
-        [attr.aria-busy]="aiEvaluation.isLoading()"
+      <!-- One box for how the result was computed: the rows and the AI-use evaluation. -->
+      <generic-section-card
+        [title]="'practicalReview.breakdown.title' | t"
+        [headingLevel]="2"
+        [description]="'practicalReview.breakdown.scope' | t"
       >
-        <div class="title-row">
-          <generic-title id="ai-evaluation-title" [level]="2">
-            {{ 'practicalReview.aiEvaluation.title' | t }}
-          </generic-title>
-          <app-help-hint [topic]="help.aiEvaluation" />
-        </div>
-        @if (detailsOpen()) {
-          @if (aiEvaluation.isLoading()) {
-            <p role="status" class="muted">{{ 'practicalReview.aiEvaluation.loading' | t }}</p>
-            <generic-skeleton variant="text" [lines]="3" />
-          } @else if (aiEvaluationFailure() === 'unavailable') {
-            <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
-          } @else if (aiEvaluationFailure()) {
-            <generic-callout tone="warning" [title]="'practicalReview.aiEvaluation.failed' | t">
-              {{ 'practicalReview.aiEvaluation.failedBody' | t }}
-              <generic-button action variant="secondary" size="sm" (click)="aiEvaluation.reload()">
-                {{ 'practicalReview.retry' | t }}
-              </generic-button>
-            </generic-callout>
-          } @else if (aiEvaluationData(); as evaluation) {
-            <app-ai-evaluation [evaluation]="evaluation" />
-          } @else {
-            <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
+        <div class="card-body">
+          <app-result-summary
+            [breakdown]="breakdown()"
+            [verdict]="current()?.verdict ?? null"
+            [score]="current()?.score ?? null"
+            [maxScore]="maxScore()"
+            [experience]="current()?.experience ?? null"
+            [maxExperience]="current()?.maxExperience ?? null"
+            [coins]="coins()"
+          />
+          @if (breakdown(); as result) {
+            <app-result-breakdown [breakdown]="result" [rectified]="!!current()?.rectification" />
           }
-        }
-      </section>
+          <section
+            aria-labelledby="ai-evaluation-title"
+            class="block subsection"
+            [attr.aria-busy]="aiEvaluation.isLoading()"
+          >
+            <div class="title-row">
+              <generic-title id="ai-evaluation-title" [level]="3">
+                {{ 'practicalReview.aiEvaluation.title' | t }}
+              </generic-title>
+              <app-help-hint [topic]="help.aiEvaluation" />
+            </div>
+            @if (detailsOpen()) {
+              @if (aiEvaluation.isLoading()) {
+                <p role="status" class="muted">{{ 'practicalReview.aiEvaluation.loading' | t }}</p>
+                <generic-skeleton variant="text" [lines]="3" />
+              } @else if (aiEvaluationFailure() === 'unavailable') {
+                <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
+              } @else if (aiEvaluationFailure()) {
+                <generic-callout tone="warning" [title]="'practicalReview.aiEvaluation.failed' | t">
+                  {{ 'practicalReview.aiEvaluation.failedBody' | t }}
+                  <generic-button
+                    action
+                    variant="secondary"
+                    size="sm"
+                    (click)="aiEvaluation.reload()"
+                  >
+                    {{ 'practicalReview.retry' | t }}
+                  </generic-button>
+                </generic-callout>
+              } @else if (aiEvaluationData(); as evaluation) {
+                <app-ai-evaluation [evaluation]="evaluation" />
+              } @else {
+                <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
+              }
+            }
+          </section>
+        </div>
+      </generic-section-card>
     </div>
   </ng-template>
   <ng-template #runContent>

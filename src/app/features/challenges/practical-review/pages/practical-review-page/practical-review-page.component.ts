@@ -22,6 +22,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericSectionCard,
   GenericSkeleton,
   GenericSubtitle,
   GenericTitle,
@@ -60,10 +61,11 @@ import {
   readFailure,
   refactoringEvidenceView,
   resultGate,
-  rubricView,
+  resultBreakdown,
   technicalFailureOf,
   technicalState,
   telemetryOf,
+  toNumber,
 } from '../../data-access/attempt-feedback.rules';
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
 import {
@@ -85,12 +87,12 @@ import {
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { CountedAttemptCardComponent } from '../../ui/counted-attempt-card/counted-attempt-card.component';
-import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
+import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
+import { ResultSummaryComponent } from '../../ui/result-summary/result-summary.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
 import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.component';
 import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
 import { RefactoringEvidenceComponent } from '../../ui/refactoring-evidence/refactoring-evidence.component';
-import { RubricUsedComponent } from '../../ui/rubric-used/rubric-used.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
 import {
   CodeFailure,
@@ -205,18 +207,19 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericSectionCard,
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     AiEvaluationComponent,
     CountedAttemptCardComponent,
-    DimensionBreakdownComponent,
+    ResultBreakdownComponent,
+    ResultSummaryComponent,
     FindingsListComponent,
     ReviewMetricsComponent,
     ReviewMarkWarningComponent,
     RefactoringEvidenceComponent,
-    RubricUsedComponent,
     RunTelemetryComponent,
     SubmissionCodeViewerComponent,
     EvidencePanelPageComponent,
@@ -962,11 +965,14 @@ export class PracticalReviewPageComponent {
     const data = this.correctionData();
     return data ? dimensionRows(data) : [];
   });
+  /** How the result was computed: the criteria Motor keeps, else the correction's dimensions. */
+  readonly breakdown = computed(() => resultBreakdown(this.correctionData(), this.current()));
+  readonly coins = computed(() => toNumber(this.current()?.coins));
+  readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
   readonly telemetry = computed(() => {
     const data = this.correctionData();
     return data ? telemetryOf(data) : null;
   });
-  readonly rubric = computed(() => rubricView(this.correctionData()?.rubric));
   readonly evaluatedAt = computed(() => this.formatDate(this.correctionData()?.evaluatedAt));
 
   // ---- header ----
