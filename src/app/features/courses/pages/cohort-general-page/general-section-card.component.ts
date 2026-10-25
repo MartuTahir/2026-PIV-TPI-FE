@@ -362,7 +362,9 @@ export class GeneralSectionCardComponent {
       return;
     }
     // A resource opens the node dialog on a new reading; outside the roadmap, its resources page.
-    if (item.id === 'add-resource' && resources.addContent()) return;
+    if (item.id === 'add-resource') {
+      if (resources.addContent() || this.roadmapOnly()) return;
+    }
     this.action.emit({ section, item });
   }
 

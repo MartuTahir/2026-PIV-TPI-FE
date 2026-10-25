@@ -9,6 +9,8 @@
   <!-- Whoever edits the course sees the resources as the reading nodes of the roadmap. -->
   <app-roadmap-section-nodes
     [sectionTitle]="sectionTitle()"
+    [roadmapOnly]="roadmapOnly()"
+    [roadmapUnitId]="roadmapOnly() ? roadmapUnitId() : null"
     [resources]="resources()"
     [canLeaveToCreate]="true"
     [courseSectionId]="roadmapOnly() ? '' : courseSectionId()"

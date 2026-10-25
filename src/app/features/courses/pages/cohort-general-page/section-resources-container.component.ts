@@ -98,6 +98,8 @@ export class SectionResourcesContainerComponent {
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
   readonly roadmapOnly = input(false);
+  /** Set only for a top-level card that represents an OWN roadmap unit. */
+  readonly roadmapUnitId = input<string | null>(null);
   readonly showCompletion = input(false);
   readonly completionLabel = input('');
   readonly completionDescription = input('');
@@ -116,8 +118,14 @@ export class SectionResourcesContainerComponent {
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
 
-  /** Roadmap unit the section maps to, matched by name (same rule as the editor's node list). */
-  readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
+  /** Own-roadmap cards map by id; primary/Courses sections retain the existing name pairing. */
+  readonly unit = computed(() => {
+    if (this.roadmapOnly()) {
+      const unitId = this.roadmapUnitId();
+      return unitId ? this.store?.sectionById(unitId) : undefined;
+    }
+    return this.store?.unitOfCourseSection(this.sectionTitle());
+  });
 
   /** Challenge nodes of the unit, in order: the student's direct entry to each one. */
   readonly challengeNodes = computed<readonly Activity[]>(() =>

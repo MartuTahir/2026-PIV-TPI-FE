@@ -275,6 +275,10 @@ export class RoadmapSectionNodesComponent {
 
   /** Title of the Courses section: the roadmap unit is the one named after it. */
   readonly sectionTitle = input.required<string>();
+  /** Own-roadmap cards do not use Courses' name-based section pairing. */
+  readonly roadmapOnly = input(false);
+  /** Id of an OWN roadmap unit rendered as a section card; absent on Courses/primary views. */
+  readonly roadmapUnitId = input<string | null>(null);
   /** Files and links of the section: each one is a reading node of the unit. */
   readonly resources = input<readonly SectionResource[]>([]);
   /** A file was clicked: the page opens it through Courses. Carries the resource id. */
@@ -289,8 +293,15 @@ export class RoadmapSectionNodesComponent {
   /** The code of an HTML page of the section is edited in its own page: emits its content id. */
   readonly editHtmlPage = output<string>();
 
-  /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
-  readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
+  /**
+   * Roadmap unit of the section. OWN roadmaps identify their cards by roadmap id, while the
+   * primary roadmap still pairs Courses sections with units by name.
+   */
+  readonly unit = computed(() => {
+    const unitId = this.roadmapUnitId();
+    if (this.roadmapOnly()) return unitId ? this.store.sectionById(unitId) : undefined;
+    return this.store.unitOfCourseSection(this.sectionTitle());
+  });
 
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;

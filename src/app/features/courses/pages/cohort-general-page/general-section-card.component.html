@@ -262,6 +262,7 @@
                 [courseCohortId]="section().courseCohortId"
                 [courseSectionId]="section().id"
                 [roadmapOnly]="roadmapOnly()"
+                [roadmapUnitId]="roadmapOnly() ? section().id : null"
                 [editNodes]="canWrite()"
                 [sectionTitle]="section().title"
                 [showCompletion]="canToggleCompletion(section())"

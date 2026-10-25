@@ -1293,6 +1293,9 @@ export class CohortGeneralPageComponent {
   }
 
   openSectionResources(section: SectionResponse): void {
+    // OWN-roadmap sections are not Courses sections; their add-resource action is handled by the
+    // roadmap node editor in the card and must never fall through to Courses' settings route.
+    if (this.isNonPrimaryRoadmap()) return;
     const cohortId = this.cohortId();
     if (!cohortId) return;
     void this.router.navigate(
