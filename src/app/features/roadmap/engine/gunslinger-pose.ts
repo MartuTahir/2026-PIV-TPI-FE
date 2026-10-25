@@ -1,14 +1,33 @@
 import * as THREE from 'three';
 
+const rigPart = (character: THREE.Group, name: string): THREE.Object3D | undefined =>
+  character.getObjectByName(name) ?? character.getObjectByName(name.replaceAll('.', ''));
+
+/** Validate before allocating any duel resources or changing either character. */
+export function assertGunslingerRig(character: THREE.Group): void {
+  for (const [name, childName] of [
+    ['upperarm.l', 'lowerarm.l'],
+    ['lowerarm.l', 'wrist.l'],
+    ['upperarm.r', 'lowerarm.r'],
+    ['lowerarm.r', 'wrist.r'],
+  ]) {
+    const bone = rigPart(character, name);
+    const child = rigPart(character, childName);
+    if (!(bone instanceof THREE.Bone) || !(child instanceof THREE.Bone) || !bone.parent)
+      throw new Error(`Incomplete gunslinger rig: ${name}/${childName}`);
+  }
+  if (!rigPart(character, 'handslot.r')) throw new Error('Incomplete gunslinger rig: handslot.r');
+}
+
 /** Poses the native Character V2 rig without hiding, replacing or reparenting any body parts. */
 export function poseNativeGunslinger(
   character: THREE.Group,
   gun: THREE.Object3D,
   gunScale: number,
 ): { tip: THREE.Object3D; rest: THREE.Quaternion; updateAim(): void } {
+  assertGunslingerRig(character);
   // GLTFLoader removes dots when sanitizing animation-track node names.
-  const part = (name: string): THREE.Object3D | undefined =>
-    character.getObjectByName(name) ?? character.getObjectByName(name.replaceAll('.', ''));
+  const part = (name: string): THREE.Object3D | undefined => rigPart(character, name);
   const aim = (name: string, childName: string, direction: THREE.Vector3): void => {
     const bone = part(name) as THREE.Bone | undefined;
     const child = part(childName) as THREE.Bone | undefined;
@@ -38,6 +57,10 @@ export function poseNativeGunslinger(
     aim('lowerarm.r', 'wrist.r', new THREE.Vector3(0, 0, 1));
   };
   poseArms();
+  const arms = ['upperarm.l', 'lowerarm.l', 'upperarm.r', 'lowerarm.r'].map(name => {
+    const bone = part(name)!;
+    return { bone, pose: bone.quaternion.clone() };
+  });
 
   const hand = part('handslot.r');
   if (!hand) throw new Error('Incomplete gunslinger rig: handslot.r');
@@ -59,13 +82,19 @@ export function poseNativeGunslinger(
 
   hand.add(gun);
   gun.scale.setScalar(gunScale);
+  const barrelRotation = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 1, 0),
+    -Math.PI / 2,
+  );
+  const world = new THREE.Quaternion();
+  const handRotation = new THREE.Quaternion();
   const updateAim = (): void => {
-    poseArms();
-    const world = character
-      .getWorldQuaternion(new THREE.Quaternion())
-      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2));
-    gun.quaternion.copy(hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
+    // Arm pose is constant; only the barrel compensates for animated torso movement.
+    arms.forEach(({ bone, pose }) => bone.quaternion.copy(pose));
     character.updateMatrixWorld(true);
+    character.getWorldQuaternion(world).multiply(barrelRotation);
+    gun.quaternion.copy(hand.getWorldQuaternion(handRotation).invert().multiply(world));
+    gun.updateMatrixWorld(true);
   };
   updateAim();
   return { tip, rest: gun.quaternion.clone(), updateAim };

@@ -1,6 +1,7 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import * as THREE from 'three';
 import { AssetCacheService } from './asset-cache.service';
+import { isAssetLoadCancelled } from './asset-load-cancelled';
 import { WorldTextures } from './world-3d.textures';
 import { buildDesertDuel, type DesertDuel } from './desert-duel';
 import { buildDesertScenery, DESERT_DAY, type DesertScenery } from './desert-scenery';
@@ -1443,6 +1444,7 @@ export class World3dService {
     root.add(this.buildStormSky(owned));
     // Fire and forget, but never unhandled: a model that fails to load must not leave a rejection.
     this.buildZombieSkyline(root, radius, islandR, owned).catch((err: unknown) => {
+      if (isAssetLoadCancelled(err)) return;
       this.logger.error('Zombie skyline could not be built', err);
     });
   }
@@ -1677,6 +1679,7 @@ export class World3dService {
       try {
         return await this.loadModel(model);
       } catch (err) {
+        if (isAssetLoadCancelled(err)) throw err;
         failed.add(model);
         this.logger.warn(`Zombie skyline model skipped: ${model}`, err);
         return null;
@@ -1974,6 +1977,7 @@ export class World3dService {
     }
   }
 
+  /** Rejects on cancellation to stop the build; the page's completeWorldInitialization handles it. */
   async init(
     canvas: HTMLCanvasElement,
     layout: WorldLayout,
@@ -2662,34 +2666,7 @@ export class World3dService {
       this.environmentGroup = ArcadeBuilder.buildArcadeEnvironment(islandRadius);
       this.scene.add(this.environmentGroup);
 
-      if (this.arcadeBg) {
-        this.scene.background = this.arcadeBg;
-      } else {
-        this.scene.background = new THREE.Color(0x0f0b1a);
-      }
-      this.scene.fog = new THREE.Fog(0x0f0b1a, 40, 120);
-
-      if (this.hemiLight) {
-        this.hemiLight.color.setHex(0xd8b4fe);
-        this.hemiLight.groundColor.setHex(0x1e1b4b);
-        this.hemiLight.intensity = 0.9;
-      }
-      if (this.dirLight) {
-        this.dirLight.color.setHex(0xf8fafc);
-        this.dirLight.intensity = 1.4;
-      }
-      if (this.accentLight1) {
-        this.accentLight1.position.set(-15, 12, 10);
-        this.accentLight1.color.setHex(0x06b6d4); // Cyan
-        this.accentLight1.intensity = 2.2;
-        this.accentLight1.visible = true;
-      }
-      if (this.accentLight2) {
-        this.accentLight2.position.set(15, 12, 10);
-        this.accentLight2.color.setHex(0xec4899); // Magenta
-        this.accentLight2.intensity = 2.2;
-        this.accentLight2.visible = true;
-      }
+      this.applyRoomLighting('arcade');
     } else if (this.biome === 'pirate') {
       // Pirate seas replace the store table: open ocean to the horizon.
       // Background and fog follow in applyBiome, mirroring the space biome.
@@ -2724,6 +2701,7 @@ export class World3dService {
           g.visible = this.effectsOn;
         })
         .catch((err: unknown) => {
+          if (isAssetLoadCancelled(err)) return;
           this.logger.error('Failed to build meadow surroundings', err);
         });
 
@@ -4437,25 +4415,40 @@ export class World3dService {
 
   /** Reverts the scene background, fog, and lighting to the warm tabletop store aesthetic. */
   private applyTabletopLighting(): void {
-    this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
-    this.scene.fog = new THREE.Fog(0x231610, 50, 130);
+    this.applyRoomLighting('tabletop');
+  }
+
+  /** Shared room style for theme changes and immersive-biome FX resets. */
+  private applyRoomLighting(theme: EnvironmentTheme): void {
+    const arcade = theme === 'arcade';
+    this.scene.background =
+      (arcade ? this.arcadeBg : this.tabletopBg) ?? new THREE.Color(arcade ? 0x0f0b1a : 0x231610);
+    this.scene.fog = new THREE.Fog(
+      arcade ? 0x0f0b1a : 0x231610,
+      arcade ? 40 : 50,
+      arcade ? 120 : 130,
+    );
     if (this.hemiLight) {
-      this.hemiLight.color.setHex(0xfff1e0);
-      this.hemiLight.groundColor.setHex(0x3d271d);
-      this.hemiLight.intensity = 1.1;
+      this.hemiLight.color.setHex(arcade ? 0xd8b4fe : 0xfff1e0);
+      this.hemiLight.groundColor.setHex(arcade ? 0x1e1b4b : 0x3d271d);
+      this.hemiLight.intensity = arcade ? 0.9 : 1.1;
     }
     if (this.dirLight) {
-      this.dirLight.color.setHex(0xffedd5);
-      this.dirLight.intensity = 1.8;
+      this.dirLight.position.set(15, 35, 12);
+      this.dirLight.color.setHex(arcade ? 0xf8fafc : 0xffedd5);
+      this.dirLight.intensity = arcade ? 1.4 : 1.8;
     }
     if (this.accentLight1) {
-      this.accentLight1.position.set(0, 15, 0);
-      this.accentLight1.color.setHex(0xf59e0b); // Warm amber
-      this.accentLight1.intensity = 0.6;
+      this.accentLight1.position.set(arcade ? -15 : 0, arcade ? 12 : 15, arcade ? 10 : 0);
+      this.accentLight1.color.setHex(arcade ? 0x06b6d4 : 0xf59e0b);
+      this.accentLight1.intensity = arcade ? 2.2 : 0.6;
       this.accentLight1.visible = true;
     }
     if (this.accentLight2) {
-      this.accentLight2.visible = false;
+      this.accentLight2.position.set(15, 12, 10);
+      this.accentLight2.color.setHex(0xec4899);
+      this.accentLight2.intensity = arcade ? 2.2 : 0;
+      this.accentLight2.visible = arcade;
     }
   }
 
@@ -4738,6 +4731,7 @@ export class World3dService {
     try {
       await this.buildDistantCities(cx, cz, islandR);
     } catch (err) {
+      if (isAssetLoadCancelled(err)) return;
       this.logger.error('Failed to build the Japan distant cities', err);
     }
   }
@@ -4817,6 +4811,7 @@ export class World3dService {
         try {
           await this.apartmentBuildPromise;
         } catch (err) {
+          if (isAssetLoadCancelled(err)) return;
           this.logger.error('Failed to build the Japan apartment', err);
           // Back to outside; the next entry into a market tries again (the in-flight promise is
           // cleared), so a failing asset is not re-requested on every frame while the player stays
@@ -6180,36 +6175,7 @@ export class World3dService {
       if (this.accentLight2) this.accentLight2.intensity = 0;
       this.updateDesertScenery(0);
     } else {
-      const arcade = this.currentTheme === 'arcade';
-      this.scene.background =
-        (arcade ? this.arcadeBg : this.tabletopBg) ?? new THREE.Color(arcade ? 0x0f0b1a : 0x231610);
-      this.scene.fog = new THREE.Fog(
-        arcade ? 0x0f0b1a : 0x231610,
-        arcade ? 40 : 50,
-        arcade ? 120 : 130,
-      );
-      if (this.hemiLight) {
-        this.hemiLight.color.setHex(arcade ? 0xd8b4fe : 0xfff1e0);
-        this.hemiLight.groundColor.setHex(arcade ? 0x1e1b4b : 0x3d271d);
-        this.hemiLight.intensity = arcade ? 0.9 : 1.1;
-      }
-      if (this.dirLight) {
-        this.dirLight.position.set(15, 35, 12);
-        this.dirLight.color.setHex(arcade ? 0xf8fafc : 0xffedd5);
-        this.dirLight.intensity = arcade ? 1.4 : 1.8;
-      }
-      if (this.accentLight1) {
-        this.accentLight1.position.set(arcade ? -15 : 0, arcade ? 12 : 15, arcade ? 10 : 0);
-        this.accentLight1.color.setHex(arcade ? 0x06b6d4 : 0xf59e0b);
-        this.accentLight1.intensity = arcade ? 2.2 : 0.6;
-        this.accentLight1.visible = true;
-      }
-      if (this.accentLight2) {
-        this.accentLight2.position.set(15, 12, 10);
-        this.accentLight2.color.setHex(0xec4899);
-        this.accentLight2.intensity = arcade ? 2.2 : 0;
-        this.accentLight2.visible = arcade;
-      }
+      this.applyRoomLighting(this.currentTheme);
     }
   }
 
@@ -6236,6 +6202,7 @@ export class World3dService {
         this.desertScenery?.setTimeCar(timeCar);
       })
       .catch((error: unknown) => {
+        if (isAssetLoadCancelled(error)) return;
         this.logger.warn('Could not load the railway DeLorean', error);
       });
     return Promise.resolve();
@@ -6290,6 +6257,7 @@ export class World3dService {
       this.desertDuelGroup.visible = this.effectsOn;
       this.desertDuelState.update(0, this.effectsOn && !this.reducedMotion);
     } catch (error) {
+      if (isAssetLoadCancelled(error)) return;
       this.logger.warn('Could not load complete desert gunslingers', error);
     }
   }

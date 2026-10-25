@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildTimeCarEffects } from './time-car-effects';
+import { canBatchStaticMesh, geometryBatchSignature } from './static-mesh-batching';
 
 export const RAIL_TIME_CAR_LENGTH = 3.8;
 
@@ -22,17 +23,19 @@ export function buildRailTimeCar(model: THREE.Group): {
   const ownedGeometry = new Set<THREE.BufferGeometry>();
   model.updateMatrixWorld(true);
   const inverse = model.matrixWorld.clone().invert();
-  const batches = new Map<THREE.Material, THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]>();
+  const batches = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]>();
   model.traverse(object => {
-    const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-    const meshes = batches.get(mesh.material) ?? [];
+    if (!canBatchStaticMesh(object, inverse)) return;
+    const mesh = object;
+    const key = mesh.material.uuid + geometryBatchSignature(mesh.geometry);
+    const meshes = batches.get(key) ?? [];
     meshes.push(mesh);
-    batches.set(mesh.material, meshes);
+    batches.set(key, meshes);
   });
   // Batch only identical surfaces; never modify cached geometry.
-  for (const [surface, meshes] of batches) {
+  for (const meshes of batches.values()) {
     if (meshes.length < 2) continue;
+    const surface = meshes[0].material;
     const copies = meshes.map(mesh =>
       mesh.geometry.clone().applyMatrix4(inverse.clone().multiply(mesh.matrixWorld)),
     );

@@ -3,6 +3,26 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildRailTimeCar } from './rail-time-car';
 
 describe('provided DeLorean model on rails', () => {
+  it('preserves mirrored meshes and separately batches compatible attributes', () => {
+    const group = new THREE.Group();
+    const material = new THREE.MeshStandardMaterial();
+    const a = new THREE.Mesh(new THREE.BoxGeometry(9, 3, 4), material);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(9, 3, 4), material);
+    const mirrored = new THREE.Mesh(new THREE.BoxGeometry(9, 3, 4), material);
+    mirrored.scale.x = -1;
+    const different = new THREE.Mesh(new THREE.BoxGeometry(9, 3, 4), material);
+    different.geometry.deleteAttribute('uv');
+    group.add(a, b, mirrored, different);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const car = buildRailTimeCar(group);
+    expect(mirrored.parent).toBe(group);
+    expect(different.parent).toBe(group);
+    expect(a.parent).toBeNull();
+    expect(b.parent).toBeNull();
+    expect(errors).not.toHaveBeenCalled();
+    car.dispose();
+    errors.mockRestore();
+  });
   it('uses the supplied meshes and materials, faces forward and rests its wheels on the rails', () => {
     const source = new THREE.Group();
     source.position.set(-0.8, 1, -12);

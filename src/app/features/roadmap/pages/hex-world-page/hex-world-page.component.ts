@@ -95,6 +95,7 @@ import {
 import { CourseMentorService } from '../../data-access/mentor/course-mentor.service';
 import { genQuestion, type Question } from '../../domain/quiz/math';
 import { World3dService } from '../../engine/world-3d.service';
+import { completeWorldInitialization } from '../../engine/world-initialization';
 import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
@@ -1217,8 +1218,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.layout = withCourseMentor(this.layout, await mentor);
     this.currentLayout.set(this.layout);
 
-    this.world3d
-      .init(
+    void completeWorldInitialization(
+      this.world3d.init(
         this.cv().nativeElement,
         this.layout,
         avatarSpec,
@@ -1244,8 +1245,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           isOpenNode: nodeId => this.isOpenNode(nodeId),
         },
         this.theme.environment(),
-      )
-      .then(() => {
+      ),
+      () => {
         this.world3d.setEffectsEnabled(this.theme.effects());
         this.setView(this.theme.cameraView());
         const savedPos = consumeReturnPosition(id, u.id);
@@ -1254,12 +1255,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         }
         this.loading.set(false);
         this.worldReady.set(true);
-      })
-      .catch((e: unknown) => {
+      },
+      (e: unknown) => {
         this.logger.error('Failed to load the 3D world', e);
         this.error.set(this.i18n.t('hexWorld.loadFailedHint'));
         this.loading.set(false);
-      });
+      },
+    );
   }
 
   /**

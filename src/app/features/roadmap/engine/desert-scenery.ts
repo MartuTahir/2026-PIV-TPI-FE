@@ -453,26 +453,35 @@ export function buildDesertScenery(
 
   // Only the rolling stock fades in the deep tunnel; shared track materials stay opaque.
   const trainMaterials = new Map<THREE.Material, THREE.Material>();
-  const fadeMaterial = (source: THREE.Material): THREE.Material => {
+  let carMaterials = new Map<THREE.Material, THREE.Material>();
+  const fadingMaterials = new Set<THREE.Material>();
+  const fadeMaterial = (
+    source: THREE.Material,
+    owner: Map<THREE.Material, THREE.Material>,
+  ): THREE.Material => {
     if (source === puffMaterial) return source;
-    let owned = trainMaterials.get(source);
+    let owned = owner.get(source);
     if (!owned) {
       owned = material(source.clone());
       owned.transparent = true;
       owned.alphaTest = 0.01;
-      trainMaterials.set(source, owned);
+      owner.set(source, owned);
+      fadingMaterials.add(owned);
     }
     return owned;
   };
-  const prepareFade = (root: THREE.Object3D): void =>
+  const prepareFade = (root: THREE.Object3D, owner: Map<THREE.Material, THREE.Material>): void =>
     root.traverse(object => {
       const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
       if (!mesh.isMesh) return;
       mesh.material = Array.isArray(mesh.material)
-        ? mesh.material.map(fadeMaterial)
-        : fadeMaterial(mesh.material);
+        ? mesh.material.map(source => fadeMaterial(source, owner))
+        : fadeMaterial(mesh.material, owner);
     });
-  prepareFade(train);
+  timeCar.group.removeFromParent();
+  prepareFade(train, trainMaterials);
+  prepareFade(timeCar.group, carMaterials);
+  train.add(timeCar.group);
 
   // Shared meshes become a handful of draw calls rather than hundreds of individual rocks/sleepers.
   const batch = (parent: THREE.Group): void => {
@@ -518,7 +527,7 @@ export function buildDesertScenery(
       train.visible = true;
       steam.visible = false;
       train.position.set(cx + 8, trackY + 0.12, trackZ);
-      trainMaterials.forEach(value => {
+      fadingMaterials.forEach(value => {
         value.opacity = 1;
       });
       return;
@@ -544,7 +553,7 @@ export function buildDesertScenery(
     const fade =
       THREE.MathUtils.smoothstep(x, -halfTrack - 20, -halfTrack - 15) *
       (1 - THREE.MathUtils.smoothstep(x, halfTrack + endOffset - 5, halfTrack + endOffset));
-    trainMaterials.forEach(value => {
+    fadingMaterials.forEach(value => {
       value.opacity = fade;
     });
     const carRear = x + timeCar.group.position.x - RAIL_TIME_CAR_LENGTH / 2;
@@ -577,9 +586,16 @@ export function buildDesertScenery(
       const replacement = buildRailTimeCar(model);
       replacement.group.position.set(4.1, -0.055, 0);
       replacement.group.visible = timeCar.group.visible;
-      prepareFade(replacement.group);
+      const replacementMaterials = new Map<THREE.Material, THREE.Material>();
+      prepareFade(replacement.group, replacementMaterials);
       timeCar.group.removeFromParent();
       timeCar.dispose();
+      carMaterials.forEach(value => {
+        fadingMaterials.delete(value);
+        materials.delete(value);
+        value.dispose();
+      });
+      carMaterials = replacementMaterials;
       timeCar = replacement;
       train.add(timeCar.group);
       update(0, lastReducedMotion);

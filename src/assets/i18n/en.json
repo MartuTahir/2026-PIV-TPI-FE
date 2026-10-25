@@ -18245,19 +18245,7 @@
     "backToArchipelago": "Back to the archipelago",
     "pageHeading": "Roadmap unit",
     "castleBackWorlds": "Back to Archipelago",
-    "castleBackCourses": "Back to My Courses",
-    "noMandatory": "no mandatory readings",
-    "cameraModesShort": {
-      "third": "3rd",
-      "first": "1st",
-      "free": "Free"
-    },
-    "cameraModes": {
-      "third": "3rd Person",
-      "first": "1st Person",
-      "free": "Free"
-    },
-    "cameraLabel": "Camera"
+    "castleBackCourses": "Back to My Courses"
   },
   "roadmapLabels": {
     "biome": {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DESERT_KIT } from '../domain/world-gen/desert-kit';
+import { canBatchStaticMesh, geometryBatchSignature } from './static-mesh-batching';
 
 const SCALES: Record<string, number> = {
   [DESERT_KIT.annex]: 0.28,
@@ -41,11 +42,8 @@ export function batchDesertBuilding(group: THREE.Group): void {
   const inverse = group.matrixWorld.clone().invert();
   const batches = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]>();
   group.traverse(object => {
-    if (!(object instanceof THREE.Mesh) || object instanceof THREE.SkinnedMesh) return;
-    const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
-    // Preserve mirrored winding and mesh-parent transforms through Three.js's normal rendering path.
-    if (mesh.children.length || inverse.clone().multiply(mesh.matrixWorld).determinant() < 0)
-      return;
+    if (!canBatchStaticMesh(object, inverse)) return;
+    const mesh = object;
     const material = mesh.material;
     if (!(material instanceof THREE.MeshStandardMaterial) || material.map || material.transparent)
       return;
@@ -53,7 +51,7 @@ export function batchDesertBuilding(group: THREE.Group): void {
     delete profile.uuid;
     delete profile.name;
     delete profile.color;
-    const key = JSON.stringify(profile);
+    const key = JSON.stringify(profile) + geometryBatchSignature(mesh.geometry);
     const meshes = batches.get(key) ?? [];
     meshes.push(object as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>);
     batches.set(key, meshes);

@@ -28,14 +28,17 @@ interface DesertInternals {
   updateDesertScenery(dt: number): void;
   disposeDesertScenery(): void;
   destroy(): void;
+  desertScenery: { setTimeCar(model: THREE.Group): void };
   loadBackground(theme: 'tabletop'): void;
 }
 
 describe('desert immersive scenery', () => {
   let state: DesertInternals;
   const load = vi.fn();
+  const warn = vi.fn();
 
   beforeEach(() => {
+    warn.mockClear();
     load.mockImplementation(() => {
       const car = new THREE.Group();
       car.add(new THREE.Mesh(new THREE.BoxGeometry(9, 3, 4), new THREE.MeshStandardMaterial()));
@@ -52,7 +55,7 @@ describe('desert immersive scenery', () => {
           useValue: { load, dispose: vi.fn() },
         },
         { provide: AvatarModularService, useValue: { resetCaches: vi.fn() } },
-        { provide: LoggerService, useValue: { error: vi.fn(), warn: vi.fn() } },
+        { provide: LoggerService, useValue: { error: vi.fn(), warn } },
       ],
     });
     state = runInInjectionContext(
@@ -130,6 +133,39 @@ describe('desert immersive scenery', () => {
     expect(state.scene.background).toBe(state.tabletopBg);
     expect(state.desertSceneryGroup?.visible).toBe(false);
     expect(state.environmentGroup.visible).toBe(true);
+  });
+
+  it('ignores expected vehicle cancellation but still warns for real failures', async () => {
+    load.mockRejectedValueOnce(Object.assign(new Error('cancelled'), { name: 'AbortError' }));
+    await state.initDesertScenery(0, 0, 20);
+    await Promise.resolve();
+    expect(warn).not.toHaveBeenCalled();
+    load.mockRejectedValueOnce(new Error('missing model'));
+    await state.initDesertScenery(0, 0, 20);
+    await Promise.resolve();
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('disposes replaced car materials immediately and stops updating their opacity', async () => {
+    await state.initDesertScenery(0, 0, 20);
+    const old = state.desertSceneryGroup!.getObjectByName('desert-delorean')!;
+    const mesh = old.getObjectByProperty('isMesh', true) as THREE.Mesh<
+      THREE.BufferGeometry,
+      THREE.Material
+    >;
+    const material = mesh.material;
+    const disposed = vi.spyOn(material, 'dispose');
+    const replacement = new THREE.Group();
+    replacement.add(
+      new THREE.Mesh(new THREE.BoxGeometry(9, 3, 4), new THREE.MeshStandardMaterial()),
+    );
+    state.desertScenery.setTimeCar(replacement);
+    expect(disposed).toHaveBeenCalledOnce();
+    material.opacity = 0.123;
+    state.updateDesertScenery(16);
+    expect(material.opacity).toBe(0.123);
+    state.disposeDesertScenery();
+    expect(disposed).toHaveBeenCalledOnce();
   });
 
   it('starts the train after 15 active seconds, repeats at 60, and pauses with FX off', async () => {

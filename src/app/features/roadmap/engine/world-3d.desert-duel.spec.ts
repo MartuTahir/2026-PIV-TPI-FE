@@ -8,6 +8,7 @@ import { AvatarModularService } from './avatar-modular.service';
 import { World3dService } from './world-3d.service';
 import { WorldTextures } from './world-3d.textures';
 import { poseNativeGunslinger } from './gunslinger-pose';
+import { buildDesertDuel } from './desert-duel';
 
 /** Character V2 rest transforms, with a complete body and both hand slots. */
 function character(): THREE.Group {
@@ -133,6 +134,48 @@ describe('complete desert gunslingers', () => {
     state.updateDesertDuel(120, 120);
     expect(matrices.mock.calls.length).toBeLessThan(100);
     expect(state.desertDuelState.hits).toEqual([0, 0]);
+  });
+
+  it('does no repeated matrix or contact work while reduced motion keeps the duel static', async () => {
+    await state.initDesertDuel(0, 0, 20);
+    state.reducedMotion = true;
+    state.updateDesertDuel(0, 1 / 60);
+    const matrices = vi.spyOn(state.desertDuelState.duelistA, 'updateMatrixWorld');
+    for (let i = 0; i < 30; i++) state.updateDesertDuel(0, 1 / 60);
+    expect(matrices).not.toHaveBeenCalled();
+  });
+
+  it('poses arms once instead of traversing the body for each arm every frame', () => {
+    const model = character();
+    const gun = new THREE.Group();
+    gun.add(new THREE.Mesh(new THREE.BoxGeometry()));
+    const pose = poseNativeGunslinger(model, gun, 0.65);
+    const matrices = vi.spyOn(model, 'updateMatrixWorld');
+    pose.updateAim();
+    expect(matrices.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+
+  it('rejects an invalid second rig before allocating duel textures or mixers', () => {
+    const canvas = vi.mocked(WorldTextures.prototype.canvasTexture);
+    canvas.mockClear();
+    const mixer = vi.spyOn(THREE.AnimationMixer.prototype, 'clipAction');
+    expect(() =>
+      buildDesertDuel(
+        character(),
+        new THREE.Group(),
+        new THREE.Group(),
+        new THREE.Group(),
+        [1, 1],
+        [],
+        new WorldTextures(),
+        1.8,
+        0,
+        0,
+        20,
+      ),
+    ).toThrow('Incomplete gunslinger rig');
+    expect(canvas).not.toHaveBeenCalled();
+    expect(mixer).not.toHaveBeenCalled();
   });
 
   it('does not attach a duel whose model loading finished after disposal', async () => {

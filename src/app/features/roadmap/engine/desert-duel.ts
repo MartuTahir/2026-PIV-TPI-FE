@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { poseNativeGunslinger } from './gunslinger-pose';
+import { assertGunslingerRig, poseNativeGunslinger } from './gunslinger-pose';
 import { WorldTextures } from './world-3d.textures';
 
 export interface DesertDuel {
@@ -12,6 +12,16 @@ export interface DesertDuel {
   readonly misses: number;
   update(dt: number, animate: boolean): void;
   dispose(): void;
+}
+
+function releaseSkeletons(models: THREE.Group[]): void {
+  const skeletons = new Set<THREE.Skeleton>();
+  models.forEach(model =>
+    model.traverse(object => {
+      if (object instanceof THREE.SkinnedMesh) skeletons.add(object.skeleton);
+    }),
+  );
+  skeletons.forEach(skeleton => skeleton.dispose());
 }
 
 /** Re-sample only the sole vertices, avoiding stale skinned bounds and expensive whole-body scans. */
@@ -54,6 +64,13 @@ export function buildDesertDuel(
   cz: number,
   radius: number,
 ): DesertDuel {
+  try {
+    assertGunslingerRig(duelistA);
+    assertGunslingerRig(duelistB);
+  } catch (error) {
+    releaseSkeletons([duelistA, duelistB]);
+    throw error;
+  }
   const group = new THREE.Group();
   group.name = 'desert-duel';
   const groundY = -0.24;
@@ -243,6 +260,7 @@ export function buildDesertDuel(
     if (shot.age >= 0.3) shot = null;
   };
   step(0, false);
+  let paused = true;
   return {
     group,
     duelistA,
@@ -254,10 +272,19 @@ export function buildDesertDuel(
       return misses;
     },
     update: (dt: number, animate: boolean): void => {
-      if (!animate || dt <= 0) {
-        step(0, animate);
+      if (!animate) {
+        if (paused) return;
+        paused = true;
+        shot = null;
+        tracer.visible = false;
+        actors.forEach(actor => {
+          actor.flash.visible = false;
+          actor.pose.updateAim();
+        });
         return;
       }
+      paused = false;
+      if (dt <= 0) return;
       // Ambient animation must never catch up a whole background-tab pause in one frame.
       let remaining = Math.min(dt, 0.1);
       while (remaining > 0.000001) {
@@ -271,13 +298,8 @@ export function buildDesertDuel(
       actors.forEach(actor => {
         actor.mixer.stopAllAction();
         actor.mixer.uncacheRoot(actor.model);
-        const skeletons = new Set<THREE.Skeleton>();
-        actor.model.traverse(object => {
-          if ((object as THREE.SkinnedMesh).isSkinnedMesh)
-            skeletons.add((object as THREE.SkinnedMesh).skeleton);
-        });
-        skeletons.forEach(skeleton => skeleton.dispose());
       });
+      releaseSkeletons([duelistA, duelistB]);
       shadowTexture.dispose();
       shadowGeometry.dispose();
       shadowMaterial.dispose();
