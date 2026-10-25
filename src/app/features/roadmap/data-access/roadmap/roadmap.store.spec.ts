@@ -1,4 +1,5 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../core/i18n';
 import { firstValueFrom, of, Subject, switchMap, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -24,7 +25,6 @@ import {
   RuleGroup,
   Section,
 } from './roadmap.models';
-import { withoutElement } from '../../domain/rule-tree';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -1648,7 +1648,7 @@ describe('RoadmapStore', () => {
     });
   });
 
-  describe('moveActivityTo() (rules only look backwards)', () => {
+  describe('moveActivityTo() preserves prerequisite rules', () => {
     function openUnit(): { section: Section; first: Activity; second: Activity; third: Activity } {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
@@ -1658,19 +1658,18 @@ describe('RoadmapStore', () => {
       return { section, first, second, third };
     }
 
-    it('unlinks forward prerequisites without reloading stale order', () => {
-      const { section, first, second, third } = openUnit();
+    it('preserves prerequisites without reloading stale order', () => {
+      const { section, first, third } = openUnit();
       const flat = vi.spyOn(port, 'updateRules');
       const reload = vi.spyOn(store, 'reload');
       const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
 
       store.moveActivityTo(section.id, first.id, third.id, false);
 
-      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, 'AND', []);
-      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, 'AND', [second.id]);
+      expect(flat).not.toHaveBeenCalled();
       expect(reload).not.toHaveBeenCalled();
       expect(ok).toHaveBeenCalledOnce();
-      expect(store.connections().some(c => c.nodeOriginId === first.id)).toBe(false);
+      expect(store.connections().some(c => c.nodeOriginId === first.id)).toBe(true);
     });
 
     it('shows the new activity order immediately while the server request is pending', () => {
@@ -1728,7 +1727,7 @@ describe('RoadmapStore', () => {
       ]);
     });
 
-    it('serializes consecutive moves without restoring rules removed by an earlier move', () => {
+    it('serializes consecutive moves without changing rules', () => {
       const { section, first, second, third } = openUnit();
       const firstRequest = new Subject<void>();
       const secondRequest = new Subject<void>();
@@ -1755,14 +1754,14 @@ describe('RoadmapStore', () => {
       secondRequest.next();
       secondRequest.complete();
 
-      expect(saveRules).toHaveBeenLastCalledWith(COURSE_SEED_ID, third.id, 'AND', []);
+      expect(saveRules).not.toHaveBeenCalled();
       expect(store.connections().some(connection => connection.nodeOriginId === first.id)).toBe(
-        false,
+        true,
       );
       expect(reload).not.toHaveBeenCalled();
     });
 
-    it('prunes a rule with groups through the tree', () => {
+    it('preserves a nested rule when its prerequisite moves after the owner', () => {
       const { section, first, second, third } = openUnit();
       const rule: RuleGroup = {
         op: 'AND',
@@ -1776,7 +1775,10 @@ describe('RoadmapStore', () => {
 
       store.moveActivityTo(section.id, first.id, third.id, false);
 
-      expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, withoutElement(rule, first.id));
+      expect(tree).not.toHaveBeenCalled();
+      expect(
+        store.sectionById(section.id)?.activities.find(node => node.id === third.id)?.rule,
+      ).toEqual(rule);
     });
 
     it('touches no rule when the move breaks nothing', () => {
@@ -1790,7 +1792,7 @@ describe('RoadmapStore', () => {
       expect(tree).not.toHaveBeenCalled();
     });
 
-    it('clears a rule with groups that loses every leaf through the flat body', () => {
+    it('keeps every nested leaf when moving the owner before its prerequisites', () => {
       const { section, first, second, third } = openUnit();
       const rule: RuleGroup = {
         op: 'AND',
@@ -1805,11 +1807,11 @@ describe('RoadmapStore', () => {
 
       store.moveActivityTo(section.id, third.id, first.id, true);
 
-      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, 'AND', []);
+      expect(flat).not.toHaveBeenCalled();
       expect(tree).not.toHaveBeenCalled();
     });
 
-    it('sends a grouped rule left flat with leaves through the flat body', () => {
+    it('does not flatten a grouped rule after an order change', () => {
       const { section, first, second, third } = openUnit();
       const fourth = section.activities[3];
       const rule: RuleGroup = {
@@ -1829,20 +1831,20 @@ describe('RoadmapStore', () => {
 
       store.moveActivityTo(section.id, fourth.id, second.id, true);
 
-      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, fourth.id, 'AND', [first.id]);
+      expect(flat).not.toHaveBeenCalled();
       expect(tree).not.toHaveBeenCalled();
     });
 
-    it('words the toast in the singular when a single prerequisite is unlinked', () => {
+    it('confirms the order without claiming dependencies were removed', () => {
       const { section, second, third } = openUnit();
       const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
 
       store.moveActivityTo(section.id, third.id, second.id, true);
 
-      expect(ok).toHaveBeenCalledWith(expect.stringContaining('Se quitó 1 restricción'));
+      expect(ok).toHaveBeenCalledWith(TestBed.inject(I18nPort).t('roadmapStore.orderSaved'));
     });
 
-    it('keeps the order, reloads once and warns when the unlink fails', () => {
+    it('does not call rule writes even if that endpoint is unavailable', () => {
       const { section, first, third } = openUnit();
       vi.spyOn(port, 'updateRules').mockReturnValue(throwError(() => new Error('down')));
       const reload = vi.spyOn(store, 'reload');
@@ -1851,10 +1853,8 @@ describe('RoadmapStore', () => {
 
       store.moveActivityTo(section.id, first.id, third.id, false, onOk);
 
-      expect(reload).toHaveBeenCalledTimes(1);
-      expect(error).toHaveBeenCalledWith(
-        expect.stringContaining('algunas reglas todavía exigen nodos que ahora están después'),
-      );
+      expect(reload).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
       expect(onOk).toHaveBeenCalledOnce();
     });
   });

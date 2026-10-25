@@ -13,7 +13,6 @@ import {
   nodesBefore,
   nodeRuleCandidates,
   nodesThatWouldCloseCycle,
-  prerequisitesBrokenByMove,
   prerequisitesOf,
   previousInUnit,
   sectionLockState,
@@ -185,15 +184,20 @@ describe('previousInUnit', () => {
 describe('nodeRuleCandidates', () => {
   const sections = [section('u1', ['a', 'b']), section('u2', ['c', 'd', 'e'])];
 
-  it('offers the nodes above it in its unit, with the name of the unit', () => {
+  it('offers nodes across units independently of order', () => {
     const candidates = nodeRuleCandidates(sections, [], 'e');
 
-    expect(candidates.map(c => c.id)).toEqual(['c', 'd']);
-    expect(candidates[0].detail).toBe('u2');
+    expect(candidates.map(c => c.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(candidates[0].detail).toBe('u1');
   });
 
   it('also offers a prerequisite of another unit saved before, so it can be removed', () => {
-    expect(nodeRuleCandidates(sections, [edge('a', 'd')], 'd').map(c => c.id)).toEqual(['a', 'c']);
+    expect(nodeRuleCandidates(sections, [edge('a', 'd')], 'd').map(c => c.id)).toEqual([
+      'a',
+      'b',
+      'c',
+      'e',
+    ]);
   });
 
   it('blocks a node that would close a cycle', () => {
@@ -202,13 +206,11 @@ describe('nodeRuleCandidates', () => {
     expect(candidates.find(c => c.id === 'c')?.blocked).toBe(true);
   });
 
-  it('flags a saved prerequisite that no longer comes before the node, but keeps it removable', () => {
-    // `d` was saved as a prerequisite of `c` and now sits below it: requiring it would look
-    // forward inside the unit. Blocking it would leave it ticked with no way to take it out.
+  it('keeps later prerequisites eligible and removable', () => {
     const candidates = nodeRuleCandidates(sections, [edge('d', 'c')], 'c');
     const misplaced = candidates.find(c => c.id === 'd');
 
-    expect(misplaced?.misplaced).toBe(true);
+    expect(misplaced?.misplaced).toBe(false);
     expect(misplaced?.blocked).toBe(false);
     expect(candidates.filter(c => c.id !== 'd').every(c => !c.misplaced)).toBe(true);
   });
@@ -218,7 +220,7 @@ describe('nodeRuleCandidates', () => {
     // and can be removed.
     const candidates = nodeRuleCandidates(sections, [edge('e', 'a')], 'a');
 
-    expect(candidates.map(c => c.id)).toEqual(['e']);
+    expect(candidates.map(c => c.id)).toEqual(['b', 'c', 'd', 'e']);
     expect(candidates[0].blocked).toBe(false);
     expect(candidates[0].misplaced).toBe(false);
   });
@@ -227,9 +229,9 @@ describe('nodeRuleCandidates', () => {
 describe('unitRuleCandidates', () => {
   const sections = [section('u1', ['a']), section('u2', ['b']), section('u3', ['c'])];
 
-  it('offers the units before it in the course, and nothing for the first one', () => {
+  it('offers other units independently of order', () => {
     expect(unitRuleCandidates(sections, 'u3').map(c => c.id)).toEqual(['u1', 'u2']);
-    expect(unitRuleCandidates(sections, 'u1')).toEqual([]);
+    expect(unitRuleCandidates(sections, 'u1').map(c => c.id)).toEqual(['u2', 'u3']);
     expect(unitRuleCandidates(sections, 'missing')).toEqual([]);
   });
 
@@ -238,17 +240,17 @@ describe('unitRuleCandidates', () => {
       s.id === 'u1' ? { ...s, prerequisiteSectionIds: ['u3'] } : s,
     );
 
-    expect(unitRuleCandidates(withRule, 'u1').map(c => c.id)).toEqual(['u3']);
+    expect(unitRuleCandidates(withRule, 'u1').map(c => c.id)).toEqual(['u2', 'u3']);
   });
 
-  it('marks a later unit saved before as misplaced, and the units before as in place', () => {
+  it('does not mark later saved units as misplaced', () => {
     const withRule = sections.map(s =>
       s.id === 'u2' ? { ...s, prerequisiteSectionIds: ['u1', 'u3'] } : s,
     );
 
     expect(unitRuleCandidates(withRule, 'u2').map(c => [c.id, c.misplaced])).toEqual([
       ['u1', false],
-      ['u3', true],
+      ['u3', false],
     ]);
   });
 });
@@ -635,64 +637,6 @@ describe('unitLockReasonKey (message of a locked unit)', () => {
       'roadmapLabels.blockReason.node_unavailable',
     );
     expect(unitLockReasonKey('course_archived')).toBe('roadmapLabels.blockReason.course_archived');
-  });
-});
-
-describe('prerequisitesBrokenByMove', () => {
-  const unit = section('u', ['a', 'b', 'c']).activities;
-  const entries = (map: Map<string, string[]>): [string, string[]][] => [...map.entries()];
-
-  it('breaks the edges of the nodes that required the first one when it goes to the end', () => {
-    const connections = [edge('a', 'b'), edge('a', 'c'), edge('b', 'c')];
-
-    const broken = prerequisitesBrokenByMove(unit, connections, 'a', 'c', false);
-
-    expect(entries(broken)).toEqual([
-      ['b', ['a']],
-      ['c', ['a']],
-    ]);
-  });
-
-  it('breaks the edges of the moved node to the ones it now sits above', () => {
-    const connections = [edge('a', 'c'), edge('b', 'c')];
-
-    const broken = prerequisitesBrokenByMove(unit, connections, 'c', 'a', true);
-
-    expect(entries(broken)).toEqual([['c', ['a', 'b']]]);
-  });
-
-  it('leaves alone an edge to a node of another unit', () => {
-    expect(
-      prerequisitesBrokenByMove(unit, [edge('x', 'a'), edge('c', 'y')], 'a', 'c', false).size,
-    ).toBe(0);
-  });
-
-  it('returns an empty map when the move crosses no edge', () => {
-    expect(
-      prerequisitesBrokenByMove(unit, [edge('a', 'b'), edge('b', 'c')], 'c', 'b', false).size,
-    ).toBe(0);
-  });
-
-  it('leaves alone an edge between two nodes that did not move', () => {
-    expect(prerequisitesBrokenByMove(unit, [edge('b', 'c')], 'a', 'c', false).size).toBe(0);
-  });
-
-  it('reads the prerequisites of a grouped rule from the node', () => {
-    const grouped = unit.map(node =>
-      node.id === 'c'
-        ? {
-            ...node,
-            rule: {
-              op: 'AND' as const,
-              operands: [{ elementId: 'b' }, { op: 'OR' as const, operands: [{ elementId: 'a' }] }],
-            },
-          }
-        : node,
-    );
-
-    expect(entries(prerequisitesBrokenByMove(grouped, [], 'a', 'c', false))).toEqual([
-      ['c', ['a']],
-    ]);
   });
 });
 

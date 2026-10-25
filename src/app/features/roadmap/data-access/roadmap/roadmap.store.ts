@@ -40,14 +40,8 @@ import {
   withSubsections,
   zonesOf,
 } from './roadmap.models';
-import {
-  asFlatRule,
-  combinedRuleOf,
-  replaceElement,
-  ruleLeaves,
-  withoutElement,
-} from '../../domain/rule-tree';
-import { prerequisitesBrokenByMove, prerequisitesOf } from '../../domain/unlock-rules';
+import { combinedRuleOf, replaceElement, ruleLeaves } from '../../domain/rule-tree';
+import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { RoadmapSelection } from './roadmap-selection';
@@ -241,8 +235,6 @@ export class RoadmapStore {
         activityId: string;
         targetActivityId: string;
         before: boolean;
-        saveRules: () => Observable<boolean>;
-        unlinkedCount: number;
         onOk: () => void;
         onError: () => void;
       }[];
@@ -1089,24 +1081,6 @@ export class RoadmapStore {
     // A read started before this move must not overwrite its local order after the save.
     this.reloadRequest?.unsubscribe();
     this.reloadSeq++;
-    const broken = prerequisitesBrokenByMove(
-      activities,
-      this.connections(),
-      activityId,
-      targetActivityId,
-      before,
-    );
-    const connections = this.connections();
-    const prunedRules = new Map<string, RuleGroup>();
-    for (const [nodeId, origins] of broken) {
-      const node = activities.find(activity => activity.id === nodeId);
-      const rule = node && combinedRuleOf(node);
-      if (rule)
-        prunedRules.set(
-          nodeId,
-          origins.reduce((pruned, id) => withoutElement(pruned, id), rule),
-        );
-    }
     const [movedActivity] = reorderedActivities.splice(from, 1);
     const targetIndexAfterRemoval = from < to ? to - 1 : to;
     reorderedActivities.splice(
@@ -1118,23 +1092,10 @@ export class RoadmapStore {
       ...previousSection,
       activities: reorderedActivities.map((activity, index) => ({
         ...activity,
-        ...(prunedRules.has(activity.id) ? { rule: prunedRules.get(activity.id) } : {}),
         sortOrder: index + 1,
       })),
     };
     this.replaceRoadmapSection(reorderedSection);
-    this._roadmap.update(roadmap =>
-      roadmap
-        ? {
-            ...roadmap,
-            connections: roadmap.connections.filter(
-              connection =>
-                !broken.get(connection.nodeDestinationId)?.includes(connection.nodeOriginId),
-            ),
-          }
-        : roadmap,
-    );
-
     const queue = this.reorderQueues.get(sectionId) ?? { active: false, jobs: [] };
     queue.jobs.push({
       courseCohortId,
@@ -1142,44 +1103,6 @@ export class RoadmapStore {
       activityId,
       targetActivityId,
       before,
-      unlinkedCount: [...broken.values()].reduce((sum, origins) => sum + origins.length, 0),
-      saveRules: () => {
-        const unlinks: Observable<unknown>[] = [];
-        for (const [nodeId, origins] of broken) {
-          const node = activities.find(activity => activity.id === nodeId);
-          if (!node) continue;
-          const rule = prunedRules.get(nodeId);
-          if (rule) {
-            const flat = asFlatRule(rule);
-            unlinks.push(
-              flat
-                ? this.port.updateRules(courseCohortId, nodeId, flat.mode, flat.prerequisiteIds)
-                : this.port.updateRuleTree(courseCohortId, nodeId, rule),
-            );
-          } else {
-            unlinks.push(
-              this.port.updateRules(
-                courseCohortId,
-                nodeId,
-                prerequisiteModeOf(node),
-                prerequisitesOf(connections, nodeId).filter(id => !origins.includes(id)),
-              ),
-            );
-          }
-        }
-        return unlinks.length
-          ? forkJoin(unlinks).pipe(
-              map(() => true),
-              catchError((error: unknown) => {
-                this.feedback.error(
-                  this.partialMessage(error, 'roadmapStore.unlinkAfterMoveFailed'),
-                );
-                this.reloadAfterReorder = true;
-                return of(false);
-              }),
-            )
-          : of(true);
-      },
       onOk,
       onError,
     });
@@ -1205,20 +1128,11 @@ export class RoadmapStore {
         job.targetActivityId,
         job.before,
       )
-      .pipe(switchMap(() => job.saveRules()))
       .subscribe({
-        next: pruned => {
+        next: () => {
           queue.jobs.shift();
           queue.active = false;
-          if (pruned) {
-            const key =
-              job.unlinkedCount === 0
-                ? 'roadmapStore.orderSaved'
-                : job.unlinkedCount === 1
-                  ? 'roadmapStore.orderSavedUnlinked.one'
-                  : 'roadmapStore.orderSavedUnlinked.many';
-            this.feedback.ok(this.i18n.t(key, { count: job.unlinkedCount }));
-          }
+          this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
           job.onOk();
           this.processNextReorder(sectionId);
         },
