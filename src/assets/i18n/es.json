@@ -21797,6 +21797,7 @@
     "missingFileDescription": "No se encontró el archivo tests/grading.yml en el borrador. Agregalo desde la pestaña Contenido para poder configurar la ejecución.",
     "invalidYamlTitle": "Archivo YAML inválido",
     "invalidYamlDescription": "El archivo tests/grading.yml tiene errores de formato. Corregilo en la pestaña Contenido y volvé a esta pestaña.",
+    "invalidYamlAtLine": "El archivo tests/grading.yml tiene un error de formato en la línea {{ line }}. Corregí esa línea en el editor YAML para seguir configurando la corrección.",
     "loading": "Cargando perfiles...",
     "errorTitle": "No se pudieron cargar los perfiles de ejecución",
     "errorDescription": "No pudimos conectar con el Sandbox. Revisá tu conexión y probá de nuevo.",

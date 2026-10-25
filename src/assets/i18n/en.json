@@ -21797,6 +21797,7 @@
     "missingFileDescription": "The file tests/grading.yml was not found in the draft. Add it from the Content tab to configure the execution.",
     "invalidYamlTitle": "Invalid YAML file",
     "invalidYamlDescription": "The file tests/grading.yml has format errors. Fix it in the Content tab and come back to this tab.",
+    "invalidYamlAtLine": "The tests/grading.yml file has a format error on line {{ line }}. Fix that line in the YAML editor to keep setting up the grading.",
     "loading": "Loading profiles...",
     "errorTitle": "The execution profiles could not be loaded",
     "errorDescription": "We could not reach the Sandbox. Check your connection and try again.",
