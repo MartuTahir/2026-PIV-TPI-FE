@@ -21395,7 +21395,8 @@
           "assigned": "Moderador asignado.",
           "revoked": "Designación revocada."
         },
-        "entryLink": "Gestionar moderadores"
+        "entryLink": "Gestionar moderadores",
+        "back": "Volver a moderación"
       }
     },
     "markdown": {
@@ -22446,7 +22447,8 @@
     "management": {
       "title": "Gestión",
       "moderation": "Moderación",
-      "moderators": "Moderadores"
+      "moderators": "Moderadores",
+      "back": "Volver a la comunidad"
     },
     "tagExplorer": {
       "viewAll": "Ver todos ({{ count }})",
