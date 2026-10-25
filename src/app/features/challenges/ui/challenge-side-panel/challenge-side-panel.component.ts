@@ -49,6 +49,7 @@ import {
   baseXpFor,
   settingsContext,
 } from '../../utils/challenge-authoring.util';
+import { ChallengeDescriptionComponent } from '../challenge-description/challenge-description.component';
 
 /**
  * Side panel for challenge details and version history, next to the catalog table.
@@ -58,6 +59,7 @@ import {
   selector: 'app-challenge-side-panel',
   standalone: true,
   imports: [
+    ChallengeDescriptionComponent,
     LocalDateTimePipe,
     GenericBadge,
     GenericButton,

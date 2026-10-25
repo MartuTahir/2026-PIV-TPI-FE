@@ -144,7 +144,10 @@
         <section class="field">
           <h4 class="field-label">{{ 'teacherCatalog.description' | t }}</h4>
           @if (challenge().description) {
-            <p class="description">{{ challenge().description }}</p>
+            <app-challenge-description
+              class="description"
+              [description]="challenge().description"
+            />
           } @else {
             <p class="description muted">{{ 'teacherCatalog.noDescription' | t }}</p>
           }

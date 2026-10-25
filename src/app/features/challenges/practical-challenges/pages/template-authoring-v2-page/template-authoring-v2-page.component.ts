@@ -876,6 +876,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             <app-rubric-authoring-tab
               [challengeId]="challengeId()"
               [aiEnabled]="rubricAiEnabled()"
+              [evaluatorIntention]="evaluatorIntention()"
             />
           </section>
         }
@@ -986,6 +987,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Query parameters of the entry URL, kept so context survives back and recovery. */
   private readonly queryParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  /** Evaluator intention carried from the creation flow (`aiEvaluator=LLM`). */
+  readonly evaluatorIntention = computed<string | undefined>(() => {
+    const value = this.queryParams()?.get('aiEvaluator')?.trim();
+    return value ? value.toUpperCase() : undefined;
   });
 
   /** Course context carried by the entry link (`origin=course`). */
