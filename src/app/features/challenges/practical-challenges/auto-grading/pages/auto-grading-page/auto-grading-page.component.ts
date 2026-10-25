@@ -629,14 +629,18 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     this.applyTarget(() => {
       this.limitsSnapshot.set(null);
       const compiled = this.yamlToSave();
+      // What the page compares against is the canonical YAML of the form at this moment, not the
+      // patched text that is written: a file with comments or `image` never equals the compiled one.
+      const baseline = this.store.compiledYaml();
+      const sentIds = this.store.cards().map(card => card.id);
       this.lastEmittedYaml = compiled;
       this.gradingYamlChange.emit(compiled);
       this.saveRequested.emit(saved => {
         this.isSaving.set(false);
         if (saved) {
-          // What was just saved is the base to retire ids from, also for cards added this session.
-          this.store.markSaved();
-          this.savedYaml.set(compiled);
+          // What was sent is the base to retire ids from, also for cards added this session.
+          this.store.markSaved(sentIds);
+          this.savedYaml.set(baseline);
           this.justSaved.set(true);
         }
       });

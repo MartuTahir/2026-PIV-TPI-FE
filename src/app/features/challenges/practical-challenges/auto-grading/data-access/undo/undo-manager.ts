@@ -39,10 +39,20 @@ export function captureSnapshot(
  *
  * @param cards cards of the form
  * @param retiredIds reserved retired ids
- * @returns text that changes when the cards or the retired ids are edited
+ * @param revision loads and saves so far: after one of them an undo step is not valid anymore, even
+ * when the cards look the same (another challenge with no tests, a save that retired an id)
+ * @returns text that changes when the cards or the retired ids are edited, or a load or a save happens
  */
-export function undoSignature(cards: readonly TestCard[], retiredIds: readonly string[]): string {
-  return JSON.stringify([cards.map(({ collapsed: _collapsed, ...card }) => card), retiredIds]);
+export function undoSignature(
+  cards: readonly TestCard[],
+  retiredIds: readonly string[],
+  revision: number,
+): string {
+  return JSON.stringify([
+    cards.map(({ collapsed: _collapsed, ...card }) => card),
+    retiredIds,
+    revision,
+  ]);
 }
 
 /**
