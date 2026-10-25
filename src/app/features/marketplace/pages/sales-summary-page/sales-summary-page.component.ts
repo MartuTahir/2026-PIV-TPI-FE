@@ -22,6 +22,7 @@ import {
   ItemKind,
 } from '@2026-p4-fe/ui';
 
+import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -62,11 +63,6 @@ function isoDay(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${date.getFullYear()}-${month}-${day}`;
-}
-
-/** `dd/MM/yyyy` of a `yyyy-MM-dd` day. */
-function displayDay(iso: string): string {
-  return iso.split('-').reverse().join('/');
 }
 
 /**
@@ -307,8 +303,12 @@ export class SalesSummaryPageComponent {
     const { from, to } = this.applied();
     if (!from && !to) return this.i18n.t('marketplace.professor.analysis.wholeCourse');
     return this.i18n.t('marketplace.professor.analysis.range', {
-      from: from ? displayDay(from) : this.i18n.t('marketplace.professor.analysis.start'),
-      to: to ? displayDay(to) : this.i18n.t('marketplace.professor.analysis.today'),
+      from: from
+        ? (formatIsoDay(from, this.i18n.locale()) ?? from)
+        : this.i18n.t('marketplace.professor.analysis.start'),
+      to: to
+        ? (formatIsoDay(to, this.i18n.locale()) ?? to)
+        : this.i18n.t('marketplace.professor.analysis.today'),
     });
   });
 

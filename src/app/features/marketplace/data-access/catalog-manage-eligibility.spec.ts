@@ -53,6 +53,9 @@ describe('formatCohortPeriod', () => {
   it('formats ISO dates as DD/MM/YYYY without shifting the day', () => {
     expect(formatCohortPeriod('2026-03-01', '2026-07-31')).toBe('01/03/2026 — 31/07/2026');
   });
+  it('follows the locale it is given, still without shifting the day', () => {
+    expect(formatCohortPeriod('2026-03-01', '2026-07-31', 'en')).toBe('03/01/2026 — 07/31/2026');
+  });
   it('shows a placeholder for a missing side', () => {
     expect(formatCohortPeriod('2026-03-01', '')).toBe('01/03/2026 — —');
   });
