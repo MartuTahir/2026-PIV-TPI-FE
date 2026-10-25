@@ -91,7 +91,7 @@ describe('ManualCorrectionPageComponent', () => {
     fixture.detectChanges();
   };
 
-  /** The back does not answer the history yet; these specs exercise the drawer behind the flag. */
+  /** Permite activar el historial explícitamente en los casos del drawer. */
   const enableHistory = (): void => {
     TestBed.overrideProvider(CORRECTION_HISTORY_AVAILABLE, { useValue: true });
   };
@@ -448,7 +448,8 @@ describe('ManualCorrectionPageComponent', () => {
     );
   });
 
-  it('HU34: hides the Historial action while the service does not answer the history', () => {
+  it('HU34: permite desactivar el historial explícitamente', () => {
+    TestBed.overrideProvider(CORRECTION_HISTORY_AVAILABLE, { useValue: false });
     pendingValue.set([answer()]);
 
     const fixture = render();
@@ -457,6 +458,11 @@ describe('ManualCorrectionPageComponent', () => {
     expect(text(fixture)).not.toContain('Historial');
     expect(service.history).not.toHaveBeenCalled();
     expect(fixture.debugElement.query(By.directive(GenericDrawer))).toBeNull();
+  });
+
+  it('muestra el historial por defecto', () => {
+    pendingValue.set([answer()]);
+    expect(text(render())).toContain('Historial');
   });
 
   it('HU34 (Task #4802): opens drawer and fetches history when clicking Historial', () => {

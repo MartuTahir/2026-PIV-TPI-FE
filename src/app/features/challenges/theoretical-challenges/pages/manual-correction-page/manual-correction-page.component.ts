@@ -16,27 +16,14 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericEmptyState,
-  GenericInput,
   GenericDrawer,
   GenericSpinner,
   GenericSubtitle,
-  GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
-import {
-  StatementTextPipe,
-  StatementViewComponent,
-} from '../../ui/statement-view/statement-view.component';
 
-import {
-  formatCents,
-  formatInScale,
-  GradeScale,
-  toScaleCents,
-  toStoredCents,
-} from '../../data-access/grade-scale';
+import { formatInScale, GradeScale, toStoredCents } from '../../data-access/grade-scale';
 import {
   earliestDueAt,
   formatTimeLeft,
@@ -50,91 +37,26 @@ import {
   CORRECTION_HISTORY_AVAILABLE,
   ManualCorrectionService,
 } from '../../data-access/manual-correction.service';
+import { StatementTextPipe } from '../../ui/statement-view/statement-view.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
-import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
-/** The two decimals the service keeps for every score (CI-69). */
-const MAX_DECIMALS = 2;
+import {
+  gradeError,
+  reasonError,
+  isAlreadySettled,
+  typedCents,
+} from '../../data-access/correction-grading';
+import { CorrectionCardComponent } from '../../ui/correction-card/correction-card.component';
+export {
+  gradeError,
+  reasonError,
+  MIN_REASON_LENGTH,
+  isAlreadySettled,
+} from '../../data-access/correction-grading';
 
-/** Minimum characters required for a reason when modifying an already settled grade (HU34). */
-export const MIN_REASON_LENGTH = 10;
-
-/** Statuses after which the answer is no longer this professor's to grade. */
 const STALE_STATUSES = new Set([403, 404, 409]);
-
-/**
- * Checks whether an answer was already graded previously (HU34).
- * @param item the pending correction
- * @returns true if currentScore is present and non-null
- */
-export const isAlreadySettled = (item: PendingCorrection): boolean =>
-  item.currentScore !== null && item.currentScore !== undefined;
-
-/**
- * Validates the reason for modifying an already settled grade.
- * @param i18n translation port, read in the active language
- * @param reason typed reason
- * @param isSettled whether the grade was already settled before
- * @returns error message or null if valid
- */
-export const reasonError = (
-  i18n: I18nPort,
-  reason: string | null | undefined,
-  isSettled: boolean,
-): string | null => {
-  if (!isSettled) {
-    return null;
-  }
-  const trimmed = (reason ?? '').trim();
-  if (!trimmed) {
-    return i18n.t('manualCorrection.validation.reasonRequired');
-  }
-  if (trimmed.length < MIN_REASON_LENGTH) {
-    return i18n.t('manualCorrection.validation.reasonTooShort', { min: MIN_REASON_LENGTH });
-  }
-  if (!/[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]/.test(trimmed)) {
-    return i18n.t('manualCorrection.validation.reasonInvalid');
-  }
-  return null;
-};
-
-/**
- * Reads a grade typed in the content's scale, with "," or "." as decimal separator.
- * @param typed what the professor typed
- * @returns the grade in cents of the scale, e.g. 225 for "2,25"
- */
-const typedCents = (typed: string): number =>
-  Math.round(Number(typed.trim().replace(',', '.')) * 100);
-
-/**
- * Validates a grade typed in the content's scale. It compares in cents, like
- * the rest of the slice, so the maximum is the same one the card shows.
- * @param i18n translation port, read in the active language
- * @param typed what the professor typed
- * @param item the answer being graded
- * @returns the error message, or null when the grade can be sent
- */
-export const gradeError = (
-  i18n: I18nPort,
-  typed: string,
-  item: PendingCorrection,
-): string | null => {
-  const text = typed.trim().replace(',', '.');
-  if (!text) {
-    return i18n.t('manualCorrection.validation.gradeRequired');
-  }
-  const cents = typedCents(text);
-  const maxCents = toScaleCents(item.points, item.gradeScale);
-  if (!Number.isFinite(cents) || cents < 0 || cents > maxCents) {
-    return i18n.t('manualCorrection.validation.gradeRange', {
-      max: formatCents(maxCents, i18n.locale()),
-    });
-  }
-  const decimals = text.includes('.') ? text.split('.')[1].length : 0;
-  return decimals > MAX_DECIMALS ? i18n.t('manualCorrection.validation.gradeDecimals') : null;
-};
 
 /**
  * The professor's manual correction queue (HU36): the open answers of their
@@ -144,22 +66,18 @@ export const gradeError = (
 @Component({
   selector: 'app-manual-correction-page',
   imports: [
-    StatementTextPipe,
-    StatementViewComponent,
     OverlayFocusDirective,
+    StatementTextPipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericEmptyState,
-    GenericInput,
     GenericDrawer,
     GenericSpinner,
     GenericSubtitle,
-    GenericTextarea,
     GenericTitle,
     TheoryNavComponent,
-    IntegrityFlagsBadgeComponent,
+    CorrectionCardComponent,
     TPipe,
   ],
   template: `
@@ -223,99 +141,22 @@ export const gradeError = (
         <ol class="queue">
           @for (item of items(); track item.correctionId) {
             <li>
-              <generic-card padding="md">
-                <article class="answer-card" [attr.data-correction]="item.correctionId">
-                  <header class="answer-header">
-                    <div class="answer-header-main">
-                      <h3>{{ item.statement | statementText }}</h3>
-                      @if (item.dueSoon) {
-                        <generic-badge tone="gold" appearance="soft" size="sm">
-                          {{ 'manualCorrection.dueSoon' | t }}
-                        </generic-badge>
-                      }
-                      @if ((item.integrityFlags ?? 0) > 0) {
-                        <app-integrity-flags-badge [count]="item.integrityFlags ?? 0" />
-                      }
-                      @if (isSettled(item)) {
-                        <generic-badge tone="gold" appearance="outline" size="sm">
-                          {{
-                            'manualCorrection.previousScore' | t: { score: previousScoreOf(item) }
-                          }}
-                        </generic-badge>
-                      }
-                    </div>
-                    <div class="answer-header-actions">
-                      <generic-badge tone="neutral" appearance="outline" size="sm">
-                        {{
-                          'manualCorrection.worth' | t: { max: maxOf(item), scale: item.gradeScale }
-                        }}
-                      </generic-badge>
-                      @if (historyAvailable) {
-                        <generic-button variant="ghost" size="sm" (click)="openHistory(item)">
-                          {{ 'manualCorrection.history' | t }}
-                        </generic-button>
-                      }
-                    </div>
-                  </header>
-                  <app-statement-view [statement]="item.statement" [showText]="false" />
-
-                  @if (item.instructions) {
-                    <p class="instructions">
-                      <strong>{{ 'manualCorrection.instructions' | t }}</strong>
-                      {{ item.instructions }}
-                    </p>
-                  }
-                  @if (item.rubric) {
-                    <p class="rubric">
-                      <strong>{{ 'manualCorrection.rubric' | t }}</strong>
-                      {{ item.rubric }}
-                    </p>
-                  }
-
-                  <div class="answer">
-                    <span class="answer-label">{{ 'manualCorrection.answer' | t }}</span>
-                    @if (item.answer) {
-                      <p class="answer-text">{{ item.answer }}</p>
-                    } @else {
-                      <p class="answer-empty">{{ 'manualCorrection.noAnswer' | t }}</p>
-                    }
-                  </div>
-
-                  @if (isSettled(item)) {
-                    <div class="reason-row">
-                      <generic-textarea
-                        [label]="'manualCorrection.reasonLabel' | t"
-                        [placeholder]="'manualCorrection.reasonPlaceholder' | t"
-                        [value]="reasons()[item.correctionId] ?? ''"
-                        (valueChange)="typeReason(item.correctionId, $event)"
-                        [error]="reasonErrors()[item.correctionId] ?? ''"
-                        [rows]="2"
-                      />
-                    </div>
-                  }
-
-                  <div class="grade-row">
-                    <generic-input
-                      [label]="'manualCorrection.gradeLabel' | t: { max: maxOf(item) }"
-                      [value]="typed()[item.correctionId] ?? ''"
-                      (valueChange)="type(item.correctionId, $event)"
-                      [error]="errors()[item.correctionId] ?? ''"
-                    />
-                    <generic-button
-                      variant="success"
-                      [disabled]="submitting() !== null"
-                      (click)="settle(item)"
-                    >
-                      {{
-                        (submitting() === item.correctionId
-                          ? 'manualCorrection.saving'
-                          : 'manualCorrection.settle'
-                        ) | t
-                      }}
-                    </generic-button>
-                  </div>
-                </article>
-              </generic-card>
+              <app-correction-card
+                [item]="item"
+                [dueSoon]="item.dueSoon"
+                [integrityFlags]="item.integrityFlags ?? 0"
+                [historyAvailable]="historyAvailable"
+                [grade]="typed()[item.correctionId] ?? ''"
+                [reason]="reasons()[item.correctionId] ?? ''"
+                [gradeError]="errors()[item.correctionId] ?? ''"
+                [reasonError]="reasonErrors()[item.correctionId] ?? ''"
+                [busy]="submitting() !== null"
+                [saving]="submitting() === item.correctionId"
+                (gradeChange)="type(item.correctionId, $event)"
+                (reasonChange)="typeReason(item.correctionId, $event)"
+                (settleRequested)="settle(item)"
+                (historyRequested)="openHistory(item)"
+              />
             </li>
           }
         </ol>
@@ -416,58 +257,6 @@ export const gradeError = (
         list-style: none;
       }
 
-      .answer-card {
-        display: grid;
-        gap: 0.75rem;
-      }
-
-      .answer-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 1rem;
-      }
-
-      .answer-header-main {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-      }
-
-      h3 {
-        margin: 0;
-      }
-
-      .instructions,
-      .rubric {
-        margin: 0;
-        color: var(--tpi-text-secondary, #9ca3af);
-      }
-
-      .answer {
-        padding: 0.75rem;
-        border-left: 3px solid var(--tpi-primary);
-        background: var(--tpi-surface-alt);
-      }
-
-      .answer-label {
-        font-size: 0.8rem;
-        text-transform: uppercase;
-        color: var(--tpi-text-secondary, #9ca3af);
-      }
-
-      .answer-text {
-        margin: 0.25rem 0 0;
-        white-space: pre-wrap;
-      }
-
-      .answer-empty {
-        margin: 0.25rem 0 0;
-        font-style: italic;
-        color: var(--tpi-text-secondary, #9ca3af);
-      }
-
       .deadline {
         margin: 0.5rem 0 0;
         color: var(--tpi-text-secondary);
@@ -475,24 +264,6 @@ export const gradeError = (
 
       .expired-notice:focus {
         outline: none;
-      }
-
-      .reason-row {
-        display: grid;
-        gap: 0.5rem;
-      }
-
-      .grade-row {
-        display: flex;
-        align-items: flex-end;
-        gap: 0.75rem;
-        flex-wrap: wrap;
-      }
-      .answer-header-actions {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        flex-shrink: 0;
       }
 
       .history-list {
@@ -576,7 +347,7 @@ export class ManualCorrectionPageComponent {
 
   protected readonly service = inject(ManualCorrectionService);
 
-  /** Whether the "Historial" action is shown: hidden until the back ships it (HU34). */
+  /** El historial auditado está disponible en el backend (HU34). */
   protected readonly historyAvailable = inject(CORRECTION_HISTORY_AVAILABLE);
 
   /** The pending answers, as the service returns them. */
@@ -669,31 +440,6 @@ export class ManualCorrectionPageComponent {
 
   /** Error message when history fetch fails. */
   protected readonly historyError = signal<string | null>(null);
-
-  /**
-   * The answer's maximum grade in the content's scale.
-   * @param item the answer
-   * @returns the maximum, e.g. "2,50" for a 25-point question with scale 10
-   */
-  protected maxOf(item: PendingCorrection): string {
-    return formatInScale(item.points, item.gradeScale, this.i18n.locale());
-  }
-
-  /**
-   * Formats the currently settled score in the content's scale (HU34).
-   * @param item the answer
-   * @returns the formatted score, or empty string if not settled
-   */
-  protected previousScoreOf(item: PendingCorrection): string {
-    return item.currentScore != null
-      ? formatInScale(item.currentScore, item.gradeScale, this.i18n.locale())
-      : '';
-  }
-
-  /** Checks whether an answer already has a settled score (HU34). */
-  protected isSettled(item: PendingCorrection): boolean {
-    return isAlreadySettled(item);
-  }
 
   /**
    * Keeps what the professor types and clears that answer's error.

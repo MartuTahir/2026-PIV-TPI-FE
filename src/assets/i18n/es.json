@@ -24767,3 +24767,87 @@
     }
   }
 }
+  },
+  "rectifyAnswers": {
+    "filters": {
+      "question": "Pregunta",
+      "allQuestions": "Todas las preguntas",
+      "questionOption": "Pregunta {{ number }}: {{ statement }} ({{ count }})",
+      "result": "Resultado",
+      "all": "Todas",
+      "results": {
+        "correct": "Correctas",
+        "partial": "Parciales",
+        "failed": "Fallidas"
+      },
+      "gradedBy": "Quién puso la nota",
+      "count": "Mostrando {{ shown }} de {{ total }} respuestas",
+      "empty": "Ninguna respuesta coincide con los filtros",
+      "clear": "Limpiar filtros"
+    },
+    "title": "Rectificar respuestas",
+    "subtitle": "Revisá las respuestas abiertas y cortas ya calificadas de este desafío. Las respuestas son anónimas.",
+    "gradedBy": "Nota asentada por: {{ source }}",
+    "sources": {
+      "TEACHER": "Docente",
+      "AI": "IA",
+      "AUTO": "Automática"
+    },
+    "suggestion": "Nota sugerida por IA: {{ score }}",
+    "noSuggestion": "Sin sugerencia de IA",
+    "questionTypes": {
+      "OPEN_ANSWER": "Respuesta abierta",
+      "SHORT_ANSWER": "Respuesta corta"
+    },
+    "emptyTitle": "Sin respuestas para rectificar",
+    "emptyDescription": "Este desafío todavía no tiene respuestas abiertas o cortas con nota asentada.",
+    "missingContent": "Este desafío no tiene un cuestionario asociado.",
+    "saved": "La nota rectificada quedó asentada.",
+    "back": "Volver a las entregas",
+    "loadError": "No se pudieron cargar las respuestas. Volvé a intentar.",
+    "contentError": "No se pudo cargar el cuestionario de este desafío.",
+    "loading": "Buscando respuestas calificadas...",
+    "loadErrorTitle": "No pudimos cargar las respuestas",
+    "expiredBody": "Venció el plazo para modificar esta respuesta. La nota previa se mantiene y la rectificación no se guardó.",
+    "bulk": {
+      "openButton": "Rectificar las {{ count }} respuestas",
+      "confirmButton": "Rectificar {{ count }} respuestas",
+      "modalTitle": "Rectificación masiva de respuestas",
+      "selectQuestionHelp": "Elegí una pregunta para rectificar en masa",
+      "questionHeading": "Pregunta {{ number }}: {{ statement }}",
+      "worthPoints": "Vale {{ points }} puntos",
+      "divergentMaxTitle": "Puntajes máximos discordantes",
+      "divergentMaxWarning": "Las respuestas de esta pregunta tienen puntajes máximos diferentes. No es posible asignar un valor fijo arbitrario; elegí Puntaje completo o Cero.",
+      "filterSummaryTitle": "Qué vas a rectificar",
+      "filterResult": "Solo respuestas: {{ value }}",
+      "filterGradedBy": "Solo notas puestas por: {{ value }}",
+      "filterCount": "Respuestas incluidas: {{ count }}",
+      "modeLabel": "Elegir qué nota dar",
+      "modes": {
+        "FULL_SCORE": "Puntaje completo",
+        "ZERO": "Cero",
+        "POINTS": "Otro valor"
+      },
+      "customGradeLabel": "Nota en la escala del cuestionario (máx: {{ max }})",
+      "reasonLabel": "Motivo obligatorio",
+      "reasonPlaceholder": "Explicá el motivo de esta rectificación masiva (mínimo 10 caracteres)",
+      "impactTitle": "Qué va a cambiar",
+      "impactWillChange": "Respuestas que cambian de nota: {{ count }}",
+      "impactAlreadyHas": "Respuestas que ya tienen esa nota y no se modifican: {{ count }}",
+      "impactPointsDelta": "Diferencia total de puntos: {{ delta }}",
+      "impactPointsDeltaHint": "Es lo que suben o bajan, sumadas, las respuestas que cambian. Si es positivo, en total quedan con más puntos que ahora.",
+      "progress": "Rectificando… {{ current }} de {{ total }}",
+      "summary": "Actualizadas {{ updated }}, sin cambios {{ unchanged }}, con error {{ failed }}",
+      "errorsTitle": "Errores reportados",
+      "errors": {
+        "EXPIRED": "Venció el plazo de corrección",
+        "NOT_FOUND": "Respuesta no encontrada",
+        "INVALID_POINTS": "Puntaje inválido para la pregunta",
+        "RECALCULATION_PENDING": "Recálculo pendiente",
+        "unknown": "Error al procesar la respuesta"
+      },
+      "retryRemaining": "Reintentar respuestas restantes ({{ count }})",
+      "batchErrorTooLarge": "El pedido excede el tope de 100 respuestas permitido por el servidor.",
+      "batchNetworkError": "Error de comunicación con el servidor al procesar la tanda.",
+      "partialApplied": "Se aplicaron {{ count }} respuestas antes del corte por error."
+    }

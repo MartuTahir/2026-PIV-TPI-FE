@@ -24767,3 +24767,87 @@
     }
   }
 }
+  },
+  "rectifyAnswers": {
+    "filters": {
+      "question": "Question",
+      "allQuestions": "All questions",
+      "questionOption": "Question {{ number }}: {{ statement }} ({{ count }})",
+      "result": "Result",
+      "all": "All",
+      "results": {
+        "correct": "Correct",
+        "partial": "Partial",
+        "failed": "Failed"
+      },
+      "gradedBy": "Who assigned the grade",
+      "count": "Showing {{ shown }} of {{ total }} answers",
+      "empty": "No answers match the filters",
+      "clear": "Clear filters"
+    },
+    "title": "Revise answers",
+    "subtitle": "Review the graded open and short answers for this challenge. Answers are anonymous.",
+    "gradedBy": "Grade recorded by: {{ source }}",
+    "sources": {
+      "TEACHER": "Teacher",
+      "AI": "AI",
+      "AUTO": "Automatic"
+    },
+    "suggestion": "AI suggested grade: {{ score }}",
+    "noSuggestion": "No AI suggestion",
+    "questionTypes": {
+      "OPEN_ANSWER": "Open answer",
+      "SHORT_ANSWER": "Short answer"
+    },
+    "emptyTitle": "No answers to revise",
+    "emptyDescription": "This challenge has no graded open or short answers yet.",
+    "missingContent": "This challenge has no associated quiz.",
+    "saved": "The revised grade was recorded.",
+    "back": "Back to submissions",
+    "loadError": "Could not load the answers. Try again.",
+    "contentError": "Could not load the quiz for this challenge.",
+    "loading": "Loading graded answers...",
+    "loadErrorTitle": "Could not load the answers",
+    "expiredBody": "The deadline to revise this answer has passed. The previous grade remains and the revision was not saved.",
+    "bulk": {
+      "openButton": "Revise the {{ count }} answers",
+      "confirmButton": "Revise {{ count }} answers",
+      "modalTitle": "Bulk answer revision",
+      "selectQuestionHelp": "Choose a question to revise in bulk",
+      "questionHeading": "Question {{ number }}: {{ statement }}",
+      "worthPoints": "Worth {{ points }} points",
+      "divergentMaxTitle": "Conflicting maximum points",
+      "divergentMaxWarning": "Answers to this question have different maximum points. Assigning a custom fixed value is not allowed; choose Full score or Zero.",
+      "filterSummaryTitle": "What you will rectify",
+      "filterResult": "Only answers: {{ value }}",
+      "filterGradedBy": "Only grades set by: {{ value }}",
+      "filterCount": "Included answers: {{ count }}",
+      "modeLabel": "Choose grade to assign",
+      "modes": {
+        "FULL_SCORE": "Full score",
+        "ZERO": "Zero",
+        "POINTS": "Other value"
+      },
+      "customGradeLabel": "Grade in quiz scale (max: {{ max }})",
+      "reasonLabel": "Mandatory reason",
+      "reasonPlaceholder": "Explain the reason for this bulk revision (minimum 10 characters)",
+      "impactTitle": "What will change",
+      "impactWillChange": "Answers that change grade: {{ count }}",
+      "impactAlreadyHas": "Answers that already have this grade and are left as is: {{ count }}",
+      "impactPointsDelta": "Total point difference: {{ delta }}",
+      "impactPointsDeltaHint": "How much the answers that change go up or down, added together. If positive, they end up with more points in total than now.",
+      "progress": "Revising… {{ current }} of {{ total }}",
+      "summary": "Updated {{ updated }}, unchanged {{ unchanged }}, with error {{ failed }}",
+      "errorsTitle": "Reported errors",
+      "errors": {
+        "EXPIRED": "Correction deadline expired",
+        "NOT_FOUND": "Answer not found",
+        "INVALID_POINTS": "Invalid points for question",
+        "RECALCULATION_PENDING": "Recalculation pending",
+        "unknown": "Error processing answer"
+      },
+      "retryRemaining": "Retry remaining answers ({{ count }})",
+      "batchErrorTooLarge": "Request exceeds the maximum limit of 100 answers allowed by the server.",
+      "batchNetworkError": "Server communication error while processing batch.",
+      "partialApplied": "{{ count }} answers applied before failure."
+    }
