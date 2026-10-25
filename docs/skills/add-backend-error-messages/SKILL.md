@@ -45,8 +45,31 @@ A service that has not migrated sends a body with a `type` (or nothing) and no `
    ```
    - Both files, same keys, same `{{ params }}`. Params come from the enum Javadoc ("Params: retryAfterSeconds").
    - Never put literal `{{` in a text: the i18n layer reads it as a param.
-4. **Check the calls that fail on their own.** If a screen calls an endpoint for its own sake and already absorbs the failure (`catchError(() => of(null))`), pass `SKIP_ERROR_TOAST` in the request context, or the interceptor toasts an error nobody asked for (see `QUIET_FAILURE` in `features/chat/data-access/chat.service.ts`).
+4. **Check the calls that fail on their own.** If a screen calls an endpoint for its own sake and already absorbs the failure (`catchError(() => of(null))`), pass `{ context: skipErrorToast() }` (it sets `SKIP_ERROR_TOAST`), or the interceptor toasts an error nobody asked for (see `QUIET_FAILURE` in `features/chat/data-access/chat.service.ts`).
 5. **Run** `npx ng test --no-watch --include='src/app/core/**/*.spec.ts'`, then `npm run verify` before pushing. Parity of keys and params between es and en is enforced there.
+
+## Show the error on a screen
+
+When a screen shows its own error (a callout, a modal, a toast of its own), pick the text with `userErrorMessage` from `src/app/core/http/user-error-message.ts`. Do not write a new helper per feature:
+
+```ts
+readonly errorMessage = computed(() => {
+  this.i18n.lang();
+  return userErrorMessage(this.error(), this.i18n, this.i18n.t('myFeature.myScreen.loadError'));
+});
+```
+
+1. A `code` with a text in `errors.byCode` → that text, with its params.
+2. An agreed type (`errors.byType`, for example `access-denied`) → its agreed text.
+3. Otherwise → the screen text you pass. It says what failed and what to do.
+
+It never returns the backend `detail`, `title` or `message`, nor `Error.message`. When a service loads its codes in `errors.byCode`, every screen that uses it shows them with no code change.
+
+- **Texts per status.** If the screen has a better text for a status (a 409 that explains why an activation is refused), check `errorCodeMessage(error, i18n)` first, then `errorStatus(error)`, and call `userErrorMessage` last. Generic agreed types such as `conflict` would otherwise replace the specific screen text; only a specific `code` should beat it.
+- **Read the status with `errorStatus`**, never `error.status` or `error.error`: the interceptor hands an `ApiError` for `problem+json` answers, and it has neither.
+- **Never match the English `detail`** to choose a text. Ask the backend for a `code`.
+- **Skip the global toast** when the screen already shows the error: pass `{ context: skipErrorToast() }` (`core/interceptors/auth.interceptor.ts`) in the service call, `httpResource` requests included. It applies to every screen that uses that call, so check them all first. Session redirects (401) still happen.
+- **Tests:** build the error as the interceptor does, `new ApiError(problem, problemSlug(problem))`, and cover a generic error (screen text), an agreed type (its text) and that the `detail` never shows. In the service spec, assert `options.context.get(SKIP_ERROR_TOAST)`.
 
 ## How to write the text
 
@@ -72,5 +95,5 @@ Rules:
 
 - Example: the `NOTIFICATIONS_*` block in `errors.byCode` (PR #1142).
 - [`AGENTS.md`](../../../AGENTS.md), rule 12 (i18n).
-- Code: `src/app/core/models/problem-details.model.ts` (`resolveErrorMessage`), `src/app/core/interceptors/auth.interceptor.ts`.
+- Code: `src/app/core/models/problem-details.model.ts` (`resolveErrorMessage`), `src/app/core/interceptors/auth.interceptor.ts` (`SKIP_ERROR_TOAST`, `skipErrorToast`), `src/app/core/http/user-error-message.ts` (`userErrorMessage`).
 - Tests: `src/app/core/models/problem-details.model.spec.ts` (resolution order, key and param parity).

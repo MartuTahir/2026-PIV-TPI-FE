@@ -69,10 +69,6 @@
             />
           }
 
-          @if (me.role === 'PROFESSOR') {
-            <app-profile-students-panel />
-          }
-
           @if (permissions.can('requestWhitelist')) {
             <generic-card>
               <section class="panel" aria-labelledby="profile-whitelist-title">
@@ -97,6 +93,18 @@
               <section class="panel" aria-labelledby="profile-access-title">
                 <h2 id="profile-access-title">{{ 'profile.admin.title' | t }}</h2>
                 <p class="lead">{{ 'profile.admin.lead' | t }}</p>
+                @if (pendingRequestsFailed()) {
+                  <generic-callout tone="danger" [title]="'profile.admin.pendingError' | t">
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryPendingRequests()"
+                    >
+                      {{ 'profile.admin.pendingRetry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
                 <div class="row">
                   <span class="who">
                     @if (pendingRequests(); as pending) {
@@ -353,7 +361,7 @@
                         'profile.terms.graceBody'
                           | t
                             : {
-                                date: (current.enforcementDate | date: 'dd/MM/yyyy' : 'UTC') ?? '',
+                                date: (current.enforcementDate | localDay: 'UTC'),
                                 summary: current.changeSummary,
                               }
                       }}
@@ -383,8 +391,8 @@
                 }
                 @if (upcomingTerms(); as upcoming) {
                   <!-- ui-review: @let declarations, not visible text; dates in UTC like the rest here -->
-                  @let effective = upcoming.effectiveFrom | date: 'dd/MM/yyyy' : 'UTC';
-                  @let deadline = upcoming.enforcementDate | date: 'dd/MM/yyyy' : 'UTC';
+                  @let effective = upcoming.effectiveFrom | localDay: 'UTC';
+                  @let deadline = upcoming.enforcementDate | localDay: 'UTC';
                   <generic-callout
                     tone="info"
                     [title]="

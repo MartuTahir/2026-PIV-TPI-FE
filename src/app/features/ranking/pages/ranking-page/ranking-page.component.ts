@@ -98,6 +98,11 @@ import type { StreakInput } from '../../ui/ranking-detail/ranking-detail.compone
 import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { compareText } from '../../../../core/format';
+import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
+import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
+import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
+export { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 
 const PAGE_SIZE = 10;
 /** Courses of the user offered to pick from when `/ranking` arrives without a course. */
@@ -182,7 +187,13 @@ interface Line {
   row: RankingRow | RankingAnonRow;
 }
 
-function compareLines(a: Line, b: Line, field: RankingSortField, dir: SortDirection): number {
+function compareLines(
+  a: Line,
+  b: Line,
+  field: RankingSortField,
+  dir: SortDirection,
+  locale?: string,
+): number {
   let cmp = 0;
   switch (field) {
     case 'pos':
@@ -191,7 +202,7 @@ function compareLines(a: Line, b: Line, field: RankingSortField, dir: SortDirect
     case 'name': {
       const nameA = a.isMe ? '' : a.label;
       const nameB = b.isMe ? '' : b.label;
-      cmp = nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+      cmp = compareText(nameA, nameB, locale, { sensitivity: 'base' });
       break;
     }
     case 'fileNumber': {
@@ -378,6 +389,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
 export class RankingPageComponent {
   protected readonly helpTopics = RANKING_HELP_TOPICS;
   private readonly data = inject(RankingDataPort);
+  private readonly courseRoadmaps = inject(CourseRoadmapsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly roadmapData = inject(RoadmapDataPort);
@@ -399,41 +411,48 @@ export class RankingPageComponent {
   protected readonly courseId = toSignal(this.route.paramMap.pipe(map(p => p.get('courseId'))), {
     initialValue: null,
   });
+  private readonly visibleRoadmapsResource = this.courseRoadmaps.listResource(
+    () => this.courseId() ?? '',
+  );
+  protected readonly roadmapRankingChoices = computed(() => {
+    const roadmaps = this.visibleRoadmapsResource.value();
+    return (Array.isArray(roadmaps) ? roadmaps : []).filter(
+      (roadmap: CourseRoadmap) =>
+        roadmap.visibleToAll === false && roadmap.progressScope === 'ROADMAP',
+    );
+  });
+  protected readonly selectedRoadmapId = signal('');
+  protected readonly roadmapRankOptions = computed<GenericSelectOption[]>(() => [
+    ...(this.isStudent() ? [] : [{ value: '', label: this.i18n.t('ranking.page.roadmap.course') }]),
+    ...this.roadmapRankingChoices().map(roadmap => ({
+      value: roadmap.roadmapId,
+      label: roadmap.name,
+    })),
+  ]);
+  protected readonly rankingRoadmapId = computed(() => {
+    const choices = this.roadmapRankingChoices();
+    return rankingRoadmapSelection(choices, this.isStudent(), this.selectedRoadmapId());
+  });
 
   /** Courses of the user, read always so the active course name can be displayed. */
   protected readonly myCourses = inject(HttpGenericService).resource<CourseCohortPageResponse>(
     () => MY_COURSES_URL,
   );
 
-  /**
-   * Courses the ranking endpoint refused with 403 during this session (K-03). The picker stops
-   * offering them: the backend already said this user does not belong to them, even when
-   * `course-cohorts/me` still lists them (see `docs/ranking/course-scope.md`).
-   */
-  private readonly refusedCourses = signal<ReadonlySet<string>>(new Set());
-
   /** Whether current logged in user is a student. */
   protected readonly isStudent = computed(
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
-  /**
-   * Courses to pick from, by the name the course shows everywhere else (K-03). A student only
-   * gets the active ones; staff get their assignments. The list is deduplicated by id and leaves
-   * out whatever the ranking endpoint already refused, so a course that is not really theirs does
-   * not come back to the picker and loop.
-   */
+  /** Courses to pick from, by the name the course shows everywhere else. */
   protected readonly choices = computed(() => {
     const isStudent = this.isStudent();
-    const refused = this.refusedCourses();
     const raw = this.myCourses.value()?.content ?? [];
     const list = isStudent ? raw.filter(c => c.status === 'ACTIVE') : raw;
-    const seen = new Set<string>();
-    return list.flatMap(course => {
-      if (!course.id || refused.has(course.id) || seen.has(course.id)) return [];
-      seen.add(course.id);
-      return [{ id: course.id, name: cohortDisplayName(course) }];
-    });
+    return list.map(course => ({
+      id: course.id,
+      name: cohortDisplayName(course),
+    }));
   });
 
   /** Name of the course currently being viewed; null when not found in myCourses. */
@@ -691,21 +710,19 @@ export class RankingPageComponent {
         distinctUntilChanged(),
       ),
       toObservable(this.reloadCount),
+      toObservable(this.rankingRoadmapId),
     ]).pipe(
       tap(() => this.page.set(0)),
       // Without a course there is no ranking to read: the course picker shows instead.
-      switchMap(([id, group]) =>
+      switchMap(([id, group, _reloadCount, roadmapId]) =>
         id
-          ? this.data.getRanking(id, group).pipe(
-              catchError((error: unknown) => {
-                const failure = error instanceof RankingLoadError ? error.kind : 'unknown';
-                // The backend has the last word on who belongs to a course: keep it out of the
-                // picker for the rest of the session (K-03).
-                if (failure === 'forbidden') {
-                  this.refusedCourses.update(set => new Set(set).add(id));
-                }
-                return of({ failure });
-              }),
+          ? (roadmapId
+              ? this.data.getRoadmapRanking(roadmapId, group)
+              : this.data.getRanking(id, group)
+            ).pipe(
+              catchError((error: unknown) =>
+                of({ failure: error instanceof RankingLoadError ? error.kind : 'unknown' }),
+              ),
               startWith(undefined),
             )
           : of(undefined),
@@ -735,7 +752,7 @@ export class RankingPageComponent {
     if (v.role !== 'TEACHER') return v.availableGroups;
     return (v.groupMembers ?? [])
       .map(({ id, name }) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+      .sort((a, b) => compareText(a.name, b.name, this.i18n.locale(), { sensitivity: 'base' }));
   });
 
   /**
@@ -903,7 +920,7 @@ export class RankingPageComponent {
     const placed = this.inViewOrder(
       v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false)),
     ).map(line => line.row as RankingRow);
-    const all = rankGroups(placed, v.groupMembers ?? [], this.currentOrder());
+    const all = rankGroups(placed, v.groupMembers ?? [], this.currentOrder(), this.i18n.locale());
     const query = this.searchQuery().trim().toLowerCase();
     return query ? all.filter(group => group.name.toLowerCase().includes(query)) : all;
   });
@@ -1139,13 +1156,14 @@ export class RankingPageComponent {
 
     const field = this.sortField();
     const dir = this.sortDirection();
+    const locale = this.i18n.locale();
 
     // Cards view does not support custom column sorting; keeps natural ranking order
     if (this.viewMode() === 'cards' || (field === 'pos' && dir === 'asc')) {
       return [...list].sort((a, b) => a.position - b.position);
     }
 
-    return [...list].sort((a, b) => compareLines(a, b, field, dir));
+    return [...list].sort((a, b) => compareLines(a, b, field, dir, locale));
   });
 
   /**
@@ -1313,18 +1331,6 @@ export class RankingPageComponent {
   protected openDetail(line: Line): void {
     this.selected.set(line.row);
   }
-
-  /** A podium step opens the detail of whoever holds it; an empty place has nothing to open. */
-  protected openPodiumStep(step: PodiumStep): void {
-    if (step.lead) this.selected.set(step.lead.row);
-  }
-
-  /** Students in each zone, for the summary above the cards (K-01). */
-  protected readonly standingCounts = computed(() => {
-    const counts: Record<Standing, number> = { promo: 0, regular: 0, risk: 0 };
-    for (const line of this.lines()) counts[line.standing] += 1;
-    return counts;
-  });
 
   protected retry(): void {
     this.reloadCount.update(count => count + 1);

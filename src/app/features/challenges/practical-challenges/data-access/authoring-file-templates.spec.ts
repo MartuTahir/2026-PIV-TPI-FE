@@ -26,4 +26,11 @@ describe('authoring file templates', () => {
     expect(buildAuthoringTemplate('java', 'invalid-name.java')).toBeNull();
     expect(buildAuthoringTemplate('java', 'src/main/java/invalid-package/Helper.java')).toBeNull();
   });
+
+  it('only builds the refactoring policy at its required path', () => {
+    const policy = buildAuthoringTemplate('refactoringPolicy', 'tests/refactoring.yml');
+    expect(policy).toContain('type: REFACTORING');
+    expect(policy).toContain('min_improvement_pct: 10');
+    expect(buildAuthoringTemplate('refactoringPolicy', 'tests/other.yml')).toBeNull();
+  });
 });

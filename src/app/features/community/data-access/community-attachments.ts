@@ -23,12 +23,6 @@ export type AttachmentValidationError =
   | 'community.attachments.errors.tooLarge'
   | 'community.attachments.errors.tooMany';
 
-/** Returns whether a file name uses one of the attachment formats supported by the backend. */
-export function isCommunityAttachmentTypeSupported(file: File): boolean {
-  const normalizedName = file.name.toLowerCase();
-  return COMMUNITY_ATTACHMENT_EXTENSIONS.some(extension => normalizedName.endsWith(extension));
-}
-
 /** Returns the translated error key for a file that violates a client-side upload constraint. */
 export function validateCommunityAttachment(
   file: File,
@@ -40,7 +34,8 @@ export function validateCommunityAttachment(
   if (file.size > COMMUNITY_ATTACHMENT_MAX_BYTES) {
     return 'community.attachments.errors.tooLarge';
   }
-  if (!isCommunityAttachmentTypeSupported(file)) {
+  const normalizedName = file.name.toLowerCase();
+  if (!COMMUNITY_ATTACHMENT_EXTENSIONS.some(extension => normalizedName.endsWith(extension))) {
     return 'community.attachments.errors.unsupportedType';
   }
   return null;
@@ -61,6 +56,18 @@ export function communityAttachmentContentType(file: File): string {
     '.jpg': 'image/jpeg',
   };
   return contentTypes[extension] ?? 'application/octet-stream';
+}
+
+const IMAGE_FILE_NAME = /\.(png|jpe?g|webp|gif|svg)$/iu;
+
+/**
+ * Whether a file to upload is an image the browser can preview (png, jpg, jpeg, gif, webp, svg),
+ * by MIME type or, when the browser leaves it empty, by extension.
+ * @param file the file the person selected
+ * @returns true when a thumbnail can be drawn from it
+ */
+export function isImageFile(file: Pick<File, 'name' | 'type'>): boolean {
+  return file.type.toLowerCase().startsWith('image/') || IMAGE_FILE_NAME.test(file.name);
 }
 
 /** Creates a fresh queued item so the UI never mutates a selected File object. */

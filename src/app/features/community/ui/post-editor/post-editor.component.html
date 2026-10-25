@@ -1,15 +1,17 @@
 <generic-card padding="md" class="editor-card">
-  <div class="form-header">
-    <generic-title [level]="1">
-      {{
-        (isResolution()
-          ? 'community.postEditor.titleResolution'
-          : 'community.postEditor.titleQuestion'
-        ) | t
-      }}
-    </generic-title>
-    <p class="form-subtitle">{{ 'community.postEditor.subtitle' | t }}</p>
-  </div>
+  @if (showHeader()) {
+    <div class="form-header">
+      <generic-title [level]="1">
+        {{
+          (isResolution()
+            ? 'community.postEditor.titleResolution'
+            : 'community.postEditor.titleQuestion'
+          ) | t
+        }}
+      </generic-title>
+      <p class="form-subtitle">{{ 'community.postEditor.subtitle' | t }}</p>
+    </div>
+  }
 
   @if (errorsList().length > 0) {
     <div

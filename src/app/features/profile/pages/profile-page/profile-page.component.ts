@@ -15,7 +15,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { Observable, catchError, of, switchMap } from 'rxjs';
@@ -43,6 +42,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../core/accent/accent.service';
+import { LocalDayPipe } from '../../../../core/format';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
@@ -52,6 +52,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { NoticeDotComponent } from '../../../../core/ui/notice-dot/notice-dot.component';
+import { AccountLinksState } from '../../data-access/account-links.state';
 import {
   DESCRIPTION_MAX_LENGTH,
   UpdateProfileDetailsRequest,
@@ -66,11 +67,10 @@ import {
 } from '../../data-access/profile.service';
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
-import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
+import { LinkedProvidersPanelComponent } from '../linked-providers-panel/linked-providers-panel.component';
 import { BannerCropDialogComponent } from '../../ui/banner-crop-dialog/banner-crop-dialog.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
-import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PROFILE_HELP_TOPICS } from '../../help-topics';
@@ -119,7 +119,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
-    DatePipe,
+    LocalDayPipe,
     GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
@@ -137,7 +137,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     TPipe,
     LanguageSwitcherComponent,
     AccentPickerComponent,
-    LinkedProvidersComponent,
+    LinkedProvidersPanelComponent,
     GoogleAccountPanelComponent,
     SecondaryEmailPanelComponent,
     TotpPanelComponent,
@@ -145,7 +145,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
     AccessHistoryPanelComponent,
-    ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileActivityCardComponent,
     HelpHintComponent,
@@ -170,6 +169,8 @@ export class ProfilePageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly profileService = inject(ProfileService);
+  /** The Google and backup-email panels read the `/me` this page already loaded from here. */
+  private readonly accountLinks = inject(AccountLinksState);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
@@ -189,8 +190,19 @@ export class ProfilePageComponent {
   /** Student enrollments: `undefined` until loaded, `null` if the request failed. */
   protected readonly enrollments = signal<StudentEnrollment[] | null | undefined>(undefined);
   protected readonly enrollmentsLoading = signal(false);
-  /** Pending whitelist requests for admins; `null` while unknown. */
-  protected readonly pendingRequests = signal<number | null>(null);
+  /**
+   * Per-status counts of the whitelist review queue, read only by whoever may manage it.
+   * Asking for the counts keeps the page from downloading the whole queue just to count it.
+   */
+  protected readonly pendingSummary = this.permissions.can('manageWhitelist')
+    ? this.profileService.whitelistRequestsSummaryResource()
+    : null;
+  /** Pending whitelist requests for admins; `null` while loading or after a failure. */
+  protected readonly pendingRequests = computed(() =>
+    this.pendingSummary?.hasValue() ? this.pendingSummary.value().pending : null,
+  );
+  /** The count could not be read: the notice says so and offers a retry instead of vanishing. */
+  protected readonly pendingRequestsFailed = computed(() => !!this.pendingSummary?.error());
 
   /** The extended profile. A failed load leaves it without a value: its parts are then left out. */
   private readonly detailsResource = this.profileService.profileDetailsResource();
@@ -411,20 +423,10 @@ export class ProfilePageComponent {
     this.destroyRef.onDestroy(() => this.accentService.discardPreview());
 
     this.loadMe();
+  }
 
-    if (this.permissions.can('manageWhitelist')) {
-      this.profileService
-        .whitelistRequests()
-        .pipe(
-          catchError(() => of(null)),
-          takeUntilDestroyed(this.destroyRef),
-        )
-        .subscribe(requests =>
-          this.pendingRequests.set(
-            requests ? requests.filter(request => request.status === 'PENDING').length : null,
-          ),
-        );
-    }
+  protected retryPendingRequests(): void {
+    this.pendingSummary?.reload();
   }
 
   protected setTheme(theme: string): void {
@@ -844,6 +846,7 @@ export class ProfilePageComponent {
       )
       .subscribe(me => {
         this.me.set(me);
+        if (me) this.accountLinks.seed(me);
         if (me?.role === 'STUDENT') this.loadEnrollments();
         if (me && this.returnToSessions) {
           // Only on arrival: a later refresh of `me` must not yank the page back to the card.
@@ -870,10 +873,17 @@ export class ProfilePageComponent {
   private refreshMe(): void {
     this.profileService
       .me({ quiet: true })
-      .pipe(catchError(() => of(null)))
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe(me => {
-        if (me) this.me.set(me);
-        else this.toast.warning(this.i18n.t('profile.terms.refreshFailed'));
+        if (me) {
+          this.me.set(me);
+          this.accountLinks.seed(me);
+        } else {
+          this.toast.warning(this.i18n.t('profile.terms.refreshFailed'));
+        }
       });
   }
 

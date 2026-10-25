@@ -50,6 +50,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
         class="art-icon"
         [kind]="offer().kind"
         [tier]="offer().tier"
+        [variant]="offer().variant"
         [size]="artSize()"
       />
     </ng-template>
@@ -175,6 +176,9 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
       <!-- TODO(ui-kit#pending): GenericOfferCard names the offer with a fixed <h3> and has no
            heading level input; under the page's <h1> the list view uses <h2>. -->
       <generic-offer-card
+        [dealLabel]="'kit.offer.deal' | t"
+        [wasTerm]="'kit.offer.was' | t"
+        [discountTerm]="'kit.offer.discount' | t"
         [name]="offer().name"
         [typeLabel]="offer().typeLabel"
         [effect]="offer().effect"
@@ -268,7 +272,7 @@ export class CatalogOfferComponent {
   readonly buy = output<number>();
 
   /** Cards: the stylesheet's `--offer-art-size` (60px, 40px on a narrow card). */
-  protected readonly artSize = computed(() => (this.view() === 'list' ? 56 : 60));
+  protected readonly artSize = computed(() => (this.view() === 'list' ? 36 : 60));
   protected readonly toneClass = computed(() => `tone-${this.offer().tone}`);
   /** Starts with the visible label, then names the offer so every card's button is distinct. */
   protected readonly toggleLabel = computed(() => {

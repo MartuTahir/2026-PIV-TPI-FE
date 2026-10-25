@@ -228,6 +228,12 @@ export interface SectionMaterials {
 }
 
 /**
+ * A unit or subsection whose materials are read (HU-58): its Courses id when the backend links
+ * it, and its parent, since only a unit may be paired by name.
+ */
+export type MaterialSection = Pick<Section, 'id' | 'name' | 'courseSectionId' | 'parentSectionId'>;
+
+/**
  * What the editor can offer to link to the content nodes of one unit (HU-04, T-04.3):
  * `loading` and `error` while Courses is being read or did not answer, `unmatched` when the unit
  * has no Courses section, and `ready` with the files of the unit (possibly none).
@@ -276,13 +282,8 @@ export function sortOrderOf(node: Pick<Activity, 'sortOrder'>, index: number): n
 }
 
 /** A node a rule requires: a leaf of the rule tree (HU-59). */
-/** A node or a unit required by a rule; the wire carries it in `element_type`. */
-export type RuleElementType = 'NODE' | 'SECTION';
-
 export interface RuleLeaf {
   elementId: string;
-  /** What the id points to; absent means the owner's type (legacy rules). */
-  elementType?: RuleElementType;
 }
 
 /** Operands combined with AND (all of them) or OR (any one); operands may be groups. */
@@ -374,12 +375,6 @@ export interface NewActivity {
 export interface Section {
   id: string;
   name: string;
-  /**
-   * Courses section this unit or zone mirrors, when the backend reports the anchor
-   * (`course_section_id`). Optional: the roadmap response does not send it yet, so the
-   * pairing falls back to the name, which the Courses sync keeps in place.
-   */
-  courseSectionId?: string;
   xpThreshold: number;
   order: number;
   activities: Activity[];
@@ -405,6 +400,9 @@ export interface Section {
   subsections?: Section[];
   // Section that holds this subsection (HU-58); absent on a unit.
   parentSectionId?: string;
+  // Courses section it mirrors (HU-36, HU-58): Courses manages its name and its removal. Absent
+  // when the section is the roadmap's own.
+  courseSectionId?: string;
 }
 
 /**

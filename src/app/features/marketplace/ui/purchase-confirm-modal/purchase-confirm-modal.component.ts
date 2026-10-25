@@ -40,7 +40,12 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     TPipe,
   ],
   template: `
-    <generic-modal [(open)]="open" [title]="title()" size="md">
+    <generic-modal
+      [closeLabel]="'common.actions.close' | t"
+      [(open)]="open"
+      [title]="title()"
+      size="md"
+    >
       @if (shop(); as current) {
         <div class="detail">
           <!-- Same staging as the login: the mascot peeks over the top edge of the card. -->
@@ -77,6 +82,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
                     <generic-item-icon
                       [kind]="current.view.kind"
                       [tier]="current.view.tier"
+                      [variant]="current.view.variant"
                       [size]="44"
                     />
                   </div>

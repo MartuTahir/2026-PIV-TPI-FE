@@ -45,6 +45,7 @@ interface BadgesCatalogInternals {
 }
 
 interface BadgesDataPortMock {
+  catalogResource: BadgesDataPort['catalogResource'];
   getCatalog: ReturnType<typeof vi.fn>;
   create: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
@@ -66,7 +67,6 @@ describe('BadgesCatalogPageComponent', () => {
     description: 'Insignia inicial',
     type: 'CROSS_CUTTING',
     origin: 'TEACHER',
-    pendingIcon: false,
     criterion: 'MIN_XP',
     valueCriterion: 100,
   };
@@ -76,6 +76,7 @@ describe('BadgesCatalogPageComponent', () => {
     role: 'TEACHER' | 'STUDENT' = 'TEACHER',
   ): Promise<void> {
     badgesDataMock = {
+      catalogResource: BadgesDataPort.prototype.catalogResource,
       getCatalog: vi.fn(() => of(initialBadges)),
       create: vi.fn(() => of(SAMPLE_BADGE)),
       update: vi.fn(() => of(SAMPLE_BADGE)),
@@ -151,19 +152,6 @@ describe('BadgesCatalogPageComponent', () => {
     expect(compiled.textContent).toContain('1 en total');
   });
 
-  it('leaves the way back to the course on the right of the header', async () => {
-    await setup();
-    await harness.navigateByUrl(`/badges/${COURSE_ID}`);
-    harness.detectChanges();
-    const header = harness.routeNativeElement!.querySelector('.catalog-header');
-    const back = header?.querySelector('a');
-
-    expect(back).not.toBeNull();
-    expect(Array.from(header?.children ?? []).at(-1)).toBe(back);
-    expect(back?.getAttribute('href')).toBe(`/courses/${COURSE_ID}/general`);
-    expect(back?.textContent).toContain('Volver al curso');
-  });
-
   it('shows error state and does NOT call store fallback when route has no id', async () => {
     await setup();
     component = await harness.navigateByUrl('/badges', BadgesCatalogPageComponent);
@@ -226,7 +214,6 @@ describe('BadgesCatalogPageComponent', () => {
       description: 'Desc',
       type: 'CROSS_CUTTING',
       origin: 'SYSTEM',
-      pendingIcon: false,
     });
 
     expect(icon).toEqual(BADGE_ICONS['badge_level_up']);
@@ -245,7 +232,6 @@ describe('BadgesCatalogPageComponent', () => {
       type: 'CROSS_CUTTING',
       origin: 'SYSTEM',
       criterion: 'MAX_STREAK',
-      pendingIcon: false,
     });
 
     // Registered in BADGE_ICONS, so the catalog no longer falls back to generic_star (the evidence
@@ -440,7 +426,6 @@ describe('BadgesCatalogPageComponent', () => {
       description: 'Insignia del sistema',
       type: 'CROSS_CUTTING',
       origin: 'SYSTEM',
-      pendingIcon: false,
     };
     const PER_NODE_BADGE: BadgeCatalog = {
       badgeId: 'b-9',
@@ -449,7 +434,6 @@ describe('BadgesCatalogPageComponent', () => {
       description: 'Completá el desafío de Funciones.',
       type: 'PER_NODE',
       origin: 'TEACHER',
-      pendingIcon: false,
       criterion: 'SPECIFIC_MANDATORY_NODE',
       nodeId: 'node-7',
     };
@@ -496,7 +480,7 @@ describe('BadgesCatalogPageComponent', () => {
       // The backend sends the code in upper case: the picker still shows the badge's icon chosen.
       expect(iconOption('generic_sword')?.getAttribute('aria-pressed')).toBe('true');
       expect(text).toContain('Editar insignia');
-      expect(text).toContain('guardar cambios');
+      expect(text).toContain('Guardar cambios');
       // The rule is not edited here: no type nor criterion fields.
       expect(text).not.toContain('Tipo');
     });
@@ -525,6 +509,8 @@ describe('BadgesCatalogPageComponent', () => {
         nodeId: 'node-7',
       });
       expect(badgesDataMock.create).not.toHaveBeenCalled();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
       expect(badgesDataMock.getCatalog).toHaveBeenCalledTimes(2);
       expect(comp.showForm()).toBe(false);
       expect(comp.editing()).toBeNull();
@@ -649,7 +635,6 @@ describe('BadgesCatalogPageComponent', () => {
         description: '',
         type: 'CROSS_CUTTING',
         origin: 'TEACHER',
-        pendingIcon: false,
       };
       const comp = await open([noCriterion]);
       const note = harness.routeNativeElement!.querySelector('.catalog-card-note');
@@ -686,7 +671,6 @@ describe('BadgesCatalogPageComponent', () => {
       description: 'Insignia del sistema',
       type: 'CROSS_CUTTING',
       origin: 'SYSTEM',
-      pendingIcon: false,
     };
     const TEACHER_BADGE: BadgeCatalog = {
       badgeId: 'b-20',
@@ -695,7 +679,6 @@ describe('BadgesCatalogPageComponent', () => {
       description: 'Juntá 500 de XP.',
       type: 'CROSS_CUTTING',
       origin: 'TEACHER',
-      pendingIcon: false,
       criterion: 'MIN_XP',
       valueCriterion: 500,
     };
@@ -718,8 +701,15 @@ describe('BadgesCatalogPageComponent', () => {
 
       expect(buttons).toHaveLength(1);
       expect(buttons[0].querySelector('button')?.getAttribute('aria-label')).toBe(
-        'Dar de baja la insignia Coleccionista',
+        'Eliminar la insignia Coleccionista',
       );
+      const helpButton = harness.routeNativeElement!.querySelector<HTMLButtonElement>(
+        'app-help-hint button[aria-haspopup="dialog"]',
+      );
+      expect(helpButton?.getAttribute('aria-label')).toBe('Ayuda: Insignia editable');
+      expect(harness.routeNativeElement!.querySelectorAll('app-help-hint')).toHaveLength(1);
+      expect(helpButton?.closest('.catalog-card-title')).not.toBeNull();
+      expect(buttons[0].closest('.catalog-tags')).not.toBeNull();
     });
 
     it('offers Remove on a badge that cannot be edited, because the removal does not need the rule', async () => {
@@ -738,7 +728,7 @@ describe('BadgesCatalogPageComponent', () => {
       const buttons = deleteButtons();
       expect(buttons).toHaveLength(1);
       expect(buttons[0].querySelector('button')?.getAttribute('aria-label')).toBe(
-        'Dar de baja la insignia Sin criterio',
+        'Eliminar la insignia Sin criterio',
       );
     });
 
@@ -749,7 +739,7 @@ describe('BadgesCatalogPageComponent', () => {
       harness.detectChanges();
 
       expect(comp.removing()).toEqual(TEACHER_BADGE);
-      expect(harness.routeNativeElement!.textContent).toContain('¿Dar de baja esta insignia?');
+      expect(harness.routeNativeElement!.textContent).toContain('¿Eliminar esta insignia?');
       expect(harness.routeNativeElement!.textContent).toContain('Coleccionista');
 
       comp.cancelRemove();
@@ -776,7 +766,7 @@ describe('BadgesCatalogPageComponent', () => {
       harness.detectChanges();
 
       expect(comp.confirmOpen()).toBe(true);
-      expect(harness.routeNativeElement!.textContent).toContain('¿Dar de baja esta insignia?');
+      expect(harness.routeNativeElement!.textContent).toContain('¿Eliminar esta insignia?');
     });
 
     it('removes the badge after confirming and reloads the catalog without it', async () => {
@@ -785,6 +775,8 @@ describe('BadgesCatalogPageComponent', () => {
 
       comp.askRemove(TEACHER_BADGE);
       comp.confirmRemove();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
       harness.detectChanges();
 
       expect(badgesDataMock.remove).toHaveBeenCalledWith(COURSE_ID, 'b-20');
@@ -801,6 +793,8 @@ describe('BadgesCatalogPageComponent', () => {
 
       comp.askRemove(TEACHER_BADGE);
       comp.confirmRemove();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
       harness.detectChanges();
 
       expect(comp.removeErrorKey()).toBe('badges.catalog.errors.forbidden');
@@ -820,6 +814,8 @@ describe('BadgesCatalogPageComponent', () => {
       comp.askRemove(TEACHER_BADGE);
       comp.confirmRemove();
       harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
       expect(comp.removeErrorKey()).toBe('badges.catalog.errors.' + key);
       expect(harness.routeNativeElement!.textContent).not.toContain('PRIVATE');
       expect(comp.deleting()).toBe(false);
@@ -831,6 +827,8 @@ describe('BadgesCatalogPageComponent', () => {
 
       comp.askRemove(TEACHER_BADGE);
       comp.confirmRemove();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
       harness.detectChanges();
 
       expect(comp.removeErrorKey()).toBe('badges.catalog.errors.deleteGeneric');
@@ -847,6 +845,8 @@ describe('BadgesCatalogPageComponent', () => {
 
       comp.askRemove(TEACHER_BADGE);
       comp.confirmRemove();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
       harness.detectChanges();
 
       expect(comp.removeErrorKey()).toBe('badges.catalog.errors.notFound');

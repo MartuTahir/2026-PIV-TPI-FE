@@ -63,8 +63,7 @@ describe('GeneralSubsectionCardComponent', () => {
         {
           provide: CourseContentService,
           useValue: {
-            listSectionContents: (): HttpResourceRef<CourseContent[] | undefined> =>
-              contentsResource,
+            listContents: (): HttpResourceRef<CourseContent[] | undefined> => contentsResource,
           },
         },
       ],
@@ -111,54 +110,30 @@ describe('GeneralSubsectionCardComponent', () => {
       'add-resource',
       'add-challenge',
       'add-subsection',
-      'add-node-wizard',
     ]);
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
       { id: 'add-challenge', label: 'Desafío' },
-      { id: 'add-node-wizard', label: 'Nodo guiado (asistente)' },
     ]);
   });
 
-  it('offers the challenge entry at every nested level', () => {
-    for (const depth of [2, 3, 4, 5]) {
-      fixture.componentRef.setInput('depth', depth);
-      fixture.detectChanges();
-
-      expect(fixture.componentInstance.contentActionItems(false).map(item => item.id)).toEqual([
-        'add-resource',
-        'add-challenge',
-        'add-node-wizard',
-      ]);
-    }
-  });
-
-  it('keeps the Add content menu of a deep subsection with no roadmap zone yet', () => {
-    fixture.componentRef.setInput('canWrite', true);
-    fixture.componentRef.setInput('depth', 5);
+  it('limits OWN subsection actions to its roadmap controls and hides Courses restrictions', () => {
+    fixture.componentRef.setInput('roadmapOnly', true);
+    fixture.componentRef.setInput('restrictions', {
+      [SUBSECTION_L2.id]: ['Restricción de Courses'],
+    });
     fixture.detectChanges();
-
-    const actions = host().querySelector('.subsection-actions generic-dropdown');
-
-    expect(actions).not.toBeNull();
-  });
-
-  it('passes itself down as an ancestor of its child subsections', () => {
-    fixture.componentRef.setInput('ancestors', [
-      { courseSectionId: 'root-1', title: 'Sección raíz' },
-    ]);
-    fixture.componentRef.setInput('subsectionsByParent', (parentId: string) =>
-      parentId === 'sub-2' ? [SUBSECTION_L3] : [],
-    );
-    fixture.detectChanges();
-
-    const child = fixture.debugElement.query(By.css('app-general-subsection-card'));
 
     expect(
-      (child.componentInstance as unknown as GeneralSubsectionCardComponent).ancestors(),
-    ).toEqual([
-      { courseSectionId: 'root-1', title: 'Sección raíz' },
-      { courseSectionId: 'sub-2', title: 'Subsección Nivel 2' },
+      fixture.componentInstance.sectionActionItems(SUBSECTION_L2).map(item => item.id),
+    ).toEqual(['edit', 'unit-rules', 'visibility', 'delete']);
+    expect(host().textContent).not.toContain('Restricción de Courses');
+  });
+
+  it('offers no challenge entry while no roadmap unit carries the subsection name', () => {
+    expect(fixture.componentInstance.contentActionItems(true, false).map(item => item.id)).toEqual([
+      'add-resource',
+      'add-subsection',
     ]);
   });
 
@@ -224,9 +199,10 @@ describe('GeneralSubsectionCardComponent', () => {
   });
 
   it('displays descriptive stats for subsection and fallback activities', () => {
+    fixture.componentRef.setInput('resourceCounts', new Map([[SUBSECTION_L2.id, 1]]));
     fixture.detectChanges();
 
     const stats = text('.subsection-stats');
-    expect(stats).toContain('1 actividad');
+    expect(stats).toContain('1 recurso');
   });
 });

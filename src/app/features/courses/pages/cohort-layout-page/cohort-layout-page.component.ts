@@ -92,11 +92,11 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isStudent]="isStudent()"
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
-          [roleLabel]="roleLabel()"
           (assignProfessors)="openAssignModal()"
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
           (openParameters)="goToCourseSection(currentCohort.id, 'parameters')"
+          (openQuestionBank)="goToCourseSection(currentCohort.id, 'question-bank')"
           (openRoadmap)="openRoadmap(currentCohort.id)"
         />
 
@@ -216,7 +216,6 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
-  readonly roleLabel = this.facade.roleLabel;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
 
@@ -316,7 +315,10 @@ export class CohortLayoutPageComponent {
     void this.router.navigate(['/courses']);
   }
 
-  goToCourseSection(cohortId: string, section: 'settings' | 'groups' | 'parameters'): void {
+  goToCourseSection(
+    cohortId: string,
+    section: 'settings' | 'groups' | 'parameters' | 'question-bank',
+  ): void {
     if (!cohortId) return;
     void this.router.navigate(['/courses', cohortId, section]);
   }
@@ -324,7 +326,15 @@ export class CohortLayoutPageComponent {
   /** Opens the course in Adventure Mode (the 3D roadmap) without going back to the list. */
   openRoadmap(cohortId: string): void {
     if (!cohortId) return;
-    void this.router.navigate(['/roadmap/play', cohortId]);
+    const rawRoadmap: unknown = this.router.parseUrl(this.router.url).queryParams['roadmap'];
+    const roadmapId = typeof rawRoadmap === 'string' && rawRoadmap ? rawRoadmap : undefined;
+    const rawGroup: unknown = this.router.parseUrl(this.router.url).queryParams['group'];
+    const groupId = typeof rawGroup === 'string' && rawGroup ? rawGroup : undefined;
+    const queryParams = {
+      ...(roadmapId ? { roadmap: roadmapId } : {}),
+      ...(groupId ? { group: groupId } : {}),
+    };
+    void this.router.navigate(['/roadmap/play', cohortId], { queryParams });
   }
 
   openAssignModal(): void {

@@ -16,6 +16,7 @@ import {
   GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
+import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
@@ -59,7 +60,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
 /**
  * Presentational header component for the professor and student cohort layout.
- * Shows cohort metadata, lifecycle status, role badge, the teaching team and the
+ * Shows cohort metadata, lifecycle status, the teaching team and the
  * student gamification HUD. Occasional administrative actions (assign professors,
  * manage the storefront, and course configuration) live behind the "Manage course" menu so the
  * header stays a compact identity block.
@@ -87,10 +88,9 @@ export class CohortProfessorHeaderComponent {
   readonly studentStats = input<StudentCourseStats | null>(null);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
-  /** i18n key of the role label. */
-  readonly roleLabel = input<string>('courses.roles.professor');
   readonly isGestor = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
+  readonly roleLabel = input<string>('');
 
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();
@@ -100,6 +100,8 @@ export class CohortProfessorHeaderComponent {
   readonly openGroups = output<void>();
   /** Asks the host to navigate to the course parameters screen. */
   readonly openParameters = output<void>();
+  /** Asks the host to navigate to the question bank of the course (HU111). */
+  readonly openQuestionBank = output<void>();
   /** Asks the host to open the course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<void>();
 
@@ -181,6 +183,8 @@ export class CohortProfessorHeaderComponent {
       items.push({ id: 'settings', label: this.i18n.t('courses.nav.settings') });
       items.push({ id: 'groups', label: this.i18n.t('courses.nav.groups') });
       items.push({ id: 'parameters', label: this.i18n.t('courses.nav.parameters') });
+      // The bank is a tool of the course, not content: it lives in this menu, not in the tabs.
+      items.push({ id: 'question-bank', label: this.i18n.t('courses.nav.questionBank') });
     }
     return items;
   });
@@ -206,16 +210,15 @@ export class CohortProfessorHeaderComponent {
     }
     if (item.id === 'parameters') {
       this.openParameters.emit();
+      return;
+    }
+    if (item.id === 'question-bank') {
+      this.openQuestionBank.emit();
     }
   }
 
   private formatDate(dateStr: string): string {
     if (!dateStr) return '—';
-    const parts = dateStr.split('-');
-    if (parts.length === 3) {
-      const [year, month, day] = parts;
-      return `${day}/${month}/${year}`;
-    }
-    return dateStr;
+    return formatIsoDay(dateStr, this.i18n.locale()) ?? dateStr;
   }
 }

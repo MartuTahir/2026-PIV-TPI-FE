@@ -1,3 +1,4 @@
+import { I18nPort } from '../../../core/i18n';
 import { ProblemDetails } from '../../../core/models/problem-details.model';
 
 /**
@@ -42,25 +43,32 @@ export function githubEmailMismatchOf(
 /**
  * "El GitHub @usuario tiene el mail X, pero tu cuenta usa Y. Cambiá el mail
  * principal verificado de tu GitHub (o usá otra cuenta de GitHub) y reintentá".
- * The same copy serves Bitbucket and GitLab through `providerLabel`.
+ * The same copy serves Bitbucket and GitLab through `provider`.
  */
 export function githubEmailMismatchMessage(
+  i18n: I18nPort,
   details: GithubEmailMismatch,
-  providerLabel = 'GitHub',
+  provider = 'GitHub',
 ): string {
-  const advice = `Cambiá el mail principal verificado de tu ${providerLabel} (o usá otra cuenta de ${providerLabel}) y reintentá.`;
+  const advice = i18n.t('onboarding.gitLink.errors.emailMismatchAdvice', { provider });
   if (!details.providerUsername || !details.providerEmail || !details.accountEmail) {
-    return `El mail de tu ${providerLabel} no coincide con el de tu cuenta. ${advice}`;
+    return `${i18n.t('onboarding.gitLink.errors.emailMismatch', { provider })} ${advice}`;
   }
-  return `El ${providerLabel} @${details.providerUsername} tiene el mail ${details.providerEmail}, pero tu cuenta usa ${details.accountEmail}. ${advice}`;
+  const detail = i18n.t('onboarding.gitLink.errors.emailMismatchDetail', {
+    provider,
+    username: details.providerUsername,
+    providerEmail: details.providerEmail,
+    accountEmail: details.accountEmail,
+  });
+  return `${detail} ${advice}`;
 }
 
 /** U8: this account already has an active link for that provider. */
-export function providerAlreadyLinkedMessage(providerLabel: string): string {
-  return `Ya tenés una cuenta de ${providerLabel} vinculada a esta cuenta.`;
+export function providerAlreadyLinkedMessage(i18n: I18nPort, providerLabel: string): string {
+  return i18n.t('onboarding.gitLink.errors.alreadyLinked', { provider: providerLabel });
 }
 
 /** U8: that provider account is already linked to another account. */
-export function providerAccountTakenMessage(providerLabel: string): string {
-  return `Este ${providerLabel} ya está usado por otra cuenta.`;
+export function providerAccountTakenMessage(i18n: I18nPort, providerLabel: string): string {
+  return i18n.t('onboarding.gitLink.errors.accountTaken', { provider: providerLabel });
 }

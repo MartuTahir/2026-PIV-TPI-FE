@@ -146,7 +146,7 @@ describe('AiConsumptionSummaryComponent', () => {
   });
 
   describe('help texts', () => {
-    /** Opens the help of a button and reads its three steps; the last click closes it. */
+    /** Opens the help of a button and reads its three steps; the cross of the last one closes it. */
     async function readSteps(label: string): Promise<string[]> {
       const button = Array.from(
         element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
@@ -160,7 +160,10 @@ describe('AiConsumptionSummaryComponent', () => {
         const navigation = document.querySelectorAll<HTMLButtonElement>(
           '[role="dialog"] .nav button',
         );
-        navigation[navigation.length - 1]?.click();
+        const closeCross = document.querySelector<HTMLButtonElement>(
+          '[role="dialog"] button[aria-label="Cerrar la ayuda"]',
+        );
+        (index < 2 ? navigation[navigation.length - 1] : closeCross)?.click();
         await settle();
       }
       return steps;

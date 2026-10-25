@@ -51,7 +51,9 @@ describe('TheoryChoiceEditorComponent', () => {
     kind => {
       const changed = vi.fn();
       component.kindChanged.subscribe(changed);
-      fixture.debugElement.query(By.css('generic-select')).triggerEventHandler('valueChange', kind);
+      fixture.debugElement
+        .query(By.css('generic-segmented'))
+        .triggerEventHandler('valueChange', kind);
       expect(changed).toHaveBeenCalledExactlyOnceWith(kind);
       expect(component.kind()).toBe('SINGLE');
     },
@@ -60,7 +62,9 @@ describe('TheoryChoiceEditorComponent', () => {
   it.each(['', 'ALL_OR_NOTHING', 'unexpected'])('ignores an unsupported scoring kind %s', kind => {
     const changed = vi.fn();
     component.kindChanged.subscribe(changed);
-    fixture.debugElement.query(By.css('generic-select')).triggerEventHandler('valueChange', kind);
+    fixture.debugElement
+      .query(By.css('generic-segmented'))
+      .triggerEventHandler('valueChange', kind);
     expect(changed).not.toHaveBeenCalled();
   });
 
@@ -108,7 +112,7 @@ describe('TheoryChoiceEditorComponent', () => {
   it('emits the clicked option index without changing the input-owned selection', () => {
     const changed = vi.fn();
     component.correctToggled.subscribe(changed);
-    fixture.debugElement.queryAll(By.css('.correct-selector-btn'))[1].triggerEventHandler('click');
+    fixture.debugElement.queryAll(By.css('.correct-mark'))[1].triggerEventHandler('click');
     expect(changed).toHaveBeenCalledExactlyOnceWith(1);
     expect(component.correctIndex()).toBe(0);
   });
@@ -134,23 +138,14 @@ describe('TheoryChoiceEditorComponent', () => {
     expect(component.weights()).toEqual([100, 0, 0]);
   });
 
-  it('renders and forwards weight lock changes for correct answers', () => {
-    setInputs({
-      mode: 'WEIGHTED',
-      kind: 'WEIGHTED',
-      usesWeights: true,
-      weights: [60, 40, 0],
-      weightLocks: [0],
-    });
-    const changed = vi.fn();
-    component.weightLockToggled.subscribe(changed);
-    const locks = fixture.debugElement.queryAll(By.css('.weight-lock'));
-    expect(locks).toHaveLength(2);
-    expect(locks[0].attributes['aria-pressed']).toBe('true');
-    expect(locks[1].attributes['aria-pressed']).toBe('false');
-    locks[1].triggerEventHandler('click');
-    expect(changed).toHaveBeenCalledExactlyOnceWith(1);
-    expect(component.weightLocks()).toEqual([0]);
+  it('HU122: keeps every row the same width, with or without its remove action', () => {
+    setInputs({ options: ['A', 'B'] });
+    expect(fixture.debugElement.queryAll(By.css('.option-row .remove-slot'))).toHaveLength(2);
+    expect(fixture.debugElement.queryAll(By.css('.option-row .remove-option'))).toHaveLength(0);
+
+    setInputs({ options: ['A', 'B', 'C'] });
+    expect(fixture.debugElement.queryAll(By.css('.option-row .remove-slot'))).toHaveLength(0);
+    expect(fixture.debugElement.queryAll(By.css('.option-row .remove-option'))).toHaveLength(3);
   });
 
   it('forwards splitting weights from the weighted summary', () => {
@@ -158,7 +153,7 @@ describe('TheoryChoiceEditorComponent', () => {
     const split = vi.fn();
     component.splitWeights.subscribe(split);
     fixture.debugElement
-      .query(By.css('.weights-summary generic-button'))
+      .query(By.css('.grading-rules generic-button'))
       .triggerEventHandler('click');
     expect(split).toHaveBeenCalledOnce();
   });
@@ -183,11 +178,9 @@ describe('TheoryChoiceEditorComponent', () => {
     const removed = vi.fn();
     component.optionAdded.subscribe(added);
     component.optionRemoved.subscribe(removed);
+    fixture.debugElement.query(By.css('button.add-row')).triggerEventHandler('click');
     fixture.debugElement
-      .query(By.css('.section-actions generic-button'))
-      .triggerEventHandler('click');
-    fixture.debugElement
-      .queryAll(By.css('.option-row generic-button'))[1]
+      .queryAll(By.css('.option-row .remove-option'))[1]
       .triggerEventHandler('click');
     expect(added).toHaveBeenCalledOnce();
     expect(removed).toHaveBeenCalledExactlyOnceWith(1);
@@ -196,11 +189,11 @@ describe('TheoryChoiceEditorComponent', () => {
   it('does not offer removal while the question has only two options', () => {
     setInputs({ options: ['Java', 'Python'] });
     expect(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('.option-row generic-button'),
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.option-row .remove-option'),
     ).toHaveLength(0);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('.correct-selector-btn'),
-    ).toHaveLength(2);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.correct-mark')).toHaveLength(
+      2,
+    );
   });
 
   it('shows backend payload and correction errors beside the editor', () => {

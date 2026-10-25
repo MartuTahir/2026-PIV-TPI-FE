@@ -30,9 +30,11 @@ import {
   DiscoveredModel,
   LlmScope,
   ProviderProblem,
+  ProviderCard,
   toProviderProblem,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
+import { ProviderModelDiscoveryService } from '../../../09-llm-providers/data-access/provider-model-discovery.service';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
 import {
   choicesOf,
@@ -103,6 +105,7 @@ export class LlmFunctionsPanelComponent {
   readonly introHelpOpen = signal(false);
 
   private readonly providers = inject(LlmProvidersService);
+  private readonly discovery = inject(ProviderModelDiscoveryService);
   private readonly models = inject(FunctionModelsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -147,12 +150,33 @@ export class LlmFunctionsPanelComponent {
   readonly practicalGrader = this.models.singleResource('PRACTICAL_GRADER', this.isGlobal);
   readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
   readonly authoring = this.models.singleResource('AUTHORING', this.isGlobal);
+  /** Like the practical grader: shown only while llm-service knows the function. */
+  readonly openAnswerGrader = this.models.singleResource('OPEN_ANSWER_GRADER', this.isGlobal);
+  /** Without a model of its own the Agent uses the Tutor's (`inheritedFrom`). */
+  readonly agent = this.models.singleResource('AGENT', this.isGlobal);
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,
     this.generator,
     this.embedding,
   ];
+  /** The platform Agent uses the Tutor's model until an admin gives it one. */
+  readonly agentInheritedFrom = computed(() =>
+    this.agent.error() ? null : (this.agent.value()?.inheritedFrom ?? null),
+  );
+  /** The model the Agent uses while it inherits (the Tutor's), readable; empty if unknown. */
+  readonly agentInheritedLabel = computed(() => {
+    if (!this.agentInheritedFrom()) {
+      return '';
+    }
+    const ref = this.refOf(this.agent.value()?.modelDeploymentId ?? null);
+    const choice = this.choices().find(item => item.ref === ref);
+    return choice ? `${choice.providerName} · ${choice.modelId}` : '';
+  });
+  /** The platform Agent has a model of its own: it can go back to the Tutor's. */
+  readonly agentHasOwnModel = computed(
+    () => !this.agent.error() && !!this.agent.value() && !this.agentInheritedFrom(),
+  );
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
   readonly overrides = this.models.overridesResource(this.isGlobal);
@@ -176,7 +200,8 @@ export class LlmFunctionsPanelComponent {
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
-  private readonly asked = new Set<string>();
+  private discoveryContext = '';
+  private readonly discoveryRequests = new Map<string, symbol>();
 
   readonly choices = computed<ModelChoice[]>(() =>
     this.isCourse()
@@ -229,9 +254,23 @@ export class LlmFunctionsPanelComponent {
   constructor() {
     effect(() => {
       const scope = this.keys();
+      const context = JSON.stringify([
+        this.auth.currentUser()?.id,
+        LlmProvidersService.basePath(scope),
+      ]);
+      if (context !== this.discoveryContext) {
+        this.discoveryContext = context;
+        untracked(() => {
+          this.discovered.set({});
+          this.tests.set({});
+        });
+      }
+      if (this.cards.isLoading()) {
+        return;
+      }
       // A disabled key cannot be tested (404): it only offers what it already registered.
       for (const card of this.cards.value().filter(item => item.state === 'ACTIVE')) {
-        untracked(() => this.discover(scope, card.id));
+        untracked(() => this.discover(scope, card, context));
       }
     });
   }
@@ -257,7 +296,12 @@ export class LlmFunctionsPanelComponent {
 
   /** Whether the function's card shows in this scope (see `functions`). */
   private visible(fn: LlmFunction): boolean {
-    if (fn !== 'PRACTICAL_GRADER' && fn !== 'AUTHORING') {
+    if (
+      fn !== 'PRACTICAL_GRADER' &&
+      fn !== 'AUTHORING' &&
+      fn !== 'OPEN_ANSWER_GRADER' &&
+      fn !== 'AGENT'
+    ) {
       return true;
     }
     if (this.isCourse()) {
@@ -266,9 +310,16 @@ export class LlmFunctionsPanelComponent {
     if (!this.isGlobal()) {
       return false;
     }
-    return fn === 'AUTHORING'
-      ? readable(this.authoring)
-      : readable(this.practicalGrader, isGraderUnassigned);
+    switch (fn) {
+      case 'AUTHORING':
+        return readable(this.authoring);
+      case 'OPEN_ANSWER_GRADER':
+        return readable(this.openAnswerGrader);
+      case 'AGENT':
+        return readable(this.agent);
+      default:
+        return readable(this.practicalGrader, isGraderUnassigned);
+    }
   }
 
   private savedOf(fn: LlmFunction): FunctionDraft {
@@ -300,6 +351,11 @@ export class LlmFunctionsPanelComponent {
         return this.singleDraft(this.generator);
       case 'AUTHORING':
         return this.singleDraft(this.authoring);
+      case 'OPEN_ANSWER_GRADER':
+        return this.singleDraft(this.openAnswerGrader);
+      case 'AGENT':
+        // Inheriting the Tutor's model is not a model of its own: the draft stays empty.
+        return this.agentInheritedFrom() ? EMPTY_DRAFT : this.singleDraft(this.agent);
       case 'EMBEDDING':
         return this.singleDraft(this.embedding);
       case 'EVALUATOR': {
@@ -434,6 +490,9 @@ export class LlmFunctionsPanelComponent {
   reset(fn: LlmFunction): void {
     const courseId = this.courseId();
     if (!courseId) {
+      if (fn === 'AGENT') {
+        this.inheritAgent();
+      }
       return;
     }
     this.setBusy(fn, true);
@@ -450,6 +509,28 @@ export class LlmFunctionsPanelComponent {
         },
         error: (failure: unknown) => {
           this.setBusy(fn, false);
+          this.toastProblem(toProviderProblem(failure));
+        },
+      });
+  }
+
+  /** "Volver a heredar del Tutor": the platform Agent drops its own model. */
+  private inheritAgent(): void {
+    this.setBusy('AGENT', true);
+    this.models
+      .inheritAgentFromTutor()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.localSavedDrafts.update(current =>
+            Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'AGENT')),
+          );
+          this.setBusy('AGENT', false);
+          this.toast.success(this.i18n.t('admin.llm.functions.toast.agentInherited'));
+          this.agent.reload();
+        },
+        error: (failure: unknown) => {
+          this.setBusy('AGENT', false);
           this.toastProblem(toProviderProblem(failure));
         },
       });
@@ -476,7 +557,6 @@ export class LlmFunctionsPanelComponent {
 
   /** Retry after the screen failed to load. */
   retry(): void {
-    this.rediscover();
     this.cards.reload();
     if (this.isCourse()) {
       this.courseAssignments.reload();
@@ -490,25 +570,17 @@ export class LlmFunctionsPanelComponent {
     }
   }
 
-  /** The next load of the keys asks each provider for its models again. */
-  private rediscover(): void {
-    this.asked.clear();
-  }
-
-  private discover(scope: LlmScope, credentialId: string): void {
-    const key = `${scope.kind === 'course' ? scope.courseId : scope.kind}:${credentialId}`;
-    if (this.asked.has(key)) {
-      return;
-    }
-    this.asked.add(key);
-    this.providers
-      .testExisting(scope, credentialId, { quiet: true })
+  private discover(scope: LlmScope, card: ProviderCard, context: string): void {
+    const request = Symbol();
+    this.discoveryRequests.set(card.id, request);
+    this.discovery
+      .discover(scope, card)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: result =>
-          this.discovered.update(current => ({ ...current, [credentialId]: result.models })),
-        // A provider that does not answer only offers its registered models.
-        error: () => undefined,
+      .subscribe(models => {
+        // An earlier course's response must not populate the current course's selectors.
+        if (context === this.discoveryContext && this.discoveryRequests.get(card.id) === request) {
+          this.discovered.update(current => ({ ...current, [card.id]: models }));
+        }
       });
   }
 
@@ -649,6 +721,12 @@ export class LlmFunctionsPanelComponent {
         return;
       case 'AUTHORING':
         this.authoring.reload();
+        return;
+      case 'OPEN_ANSWER_GRADER':
+        this.openAnswerGrader.reload();
+        return;
+      case 'AGENT':
+        this.agent.reload();
         return;
       case 'EMBEDDING':
         this.embedding.reload();

@@ -72,15 +72,12 @@ export const ROADMAP_ROUTES: Routes = [
                 m => m.CourseRoadmapsPageComponent,
               ),
           },
-          // Badges of the course as a tab of the editor (M-09): the same screen the course opens
-          // from elsewhere, embedded so it does not repeat the way back.
           {
-            path: 'badges',
-            title: () => inject(I18nPort).t('badges.catalog.bar'),
-            data: { embedded: true },
+            path: 'roadmaps/setup',
+            title: () => inject(I18nPort).t('roadmapSetup.title'),
             loadComponent: () =>
-              import('./pages/badges-catalog-page/badges-catalog-page.component').then(
-                m => m.BadgesCatalogPageComponent,
+              import('./pages/roadmap-setup-page/roadmap-setup-page.component').then(
+                m => m.RoadmapSetupPageComponent,
               ),
           },
         ],

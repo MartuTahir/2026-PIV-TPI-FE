@@ -14,13 +14,20 @@ export interface NotificationVisual {
 
 const CATEGORY_VISUALS: Readonly<Record<string, NotificationVisual>> = {
   GRADES: { icon: 'check', tone: 'success' },
+  NOTAS: { icon: 'check', tone: 'success' },
   CHALLENGES: { icon: 'swords', tone: 'accent' },
+  DESAFIOS: { icon: 'swords', tone: 'accent' },
   COURSES: { icon: 'book', tone: 'info' },
   CHAT: { icon: 'chat', tone: 'info' },
+  MENSAJES: { icon: 'chat', tone: 'info' },
+  MESSAGES: { icon: 'chat', tone: 'info' },
   MARKET: { icon: 'coin', tone: 'warning' },
+  SUBASTAS: { icon: 'coin', tone: 'warning' },
+  AUCTIONS: { icon: 'coin', tone: 'warning' },
   ACCOUNT: { icon: 'user', tone: 'neutral' },
   ALERTS: { icon: 'alert', tone: 'danger' },
   SYSTEM: { icon: 'alert', tone: 'warning' },
+  SISTEMA: { icon: 'alert', tone: 'warning' },
 };
 
 const FALLBACK_VISUAL: NotificationVisual = { icon: 'bell', tone: 'neutral' };
@@ -30,5 +37,6 @@ const FALLBACK_VISUAL: NotificationVisual = { icon: 'bell', tone: 'neutral' };
  * without a category, fall back to the bell.
  */
 export function notificationVisual(category: string | null | undefined): NotificationVisual {
-  return CATEGORY_VISUALS[category ?? ''] ?? FALLBACK_VISUAL;
+  const key = (category ?? '').toUpperCase().trim();
+  return CATEGORY_VISUALS[key] ?? FALLBACK_VISUAL;
 }

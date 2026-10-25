@@ -77,3 +77,9 @@
   gap: var(--space-3, 0.75rem);
   width: 100%;
 }
+
+.empty-caps-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}

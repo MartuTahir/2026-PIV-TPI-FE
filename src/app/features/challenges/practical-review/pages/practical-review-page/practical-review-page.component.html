@@ -101,13 +101,16 @@
                   (addComment)="addFeedbackComment($event)"
                   (discardDraft)="discardFeedbackDraft()"
                 />
+              } @else {
+                <!-- The technical block measures what the internal grader found. When the LLM
+                     evaluator graded the attempt, its own feedback above is the feedback. -->
+                <ng-container [ngTemplateOutlet]="feedbackContent" />
               }
-              <ng-container [ngTemplateOutlet]="feedbackContent" />
               <ng-container [ngTemplateOutlet]="evaluationContent" />
             }
           }
           @case ('technical') {
-            @if (view() === 'ready') {
+            @if (canInspectSubmission()) {
               <ng-container [ngTemplateOutlet]="codeContent" />
               <ng-container [ngTemplateOutlet]="runContent" />
             }
@@ -120,7 +123,10 @@
             }
           }
         }
-        @if (view() === 'hidden' || view() === 'notCorrected') {
+        @if (
+          (view() === 'hidden' || view() === 'notCorrected') &&
+          !(tab.id === 'technical' && canInspectSubmission())
+        ) {
           <generic-empty-state
             [title]="
               (view() === 'hidden'
@@ -361,6 +367,16 @@
         [late]="late()"
         [technicalLoading]="correctionLoading()"
       />
+      @if (isTeacher && isRefactoringChallenge()) {
+        <app-refactoring-evidence
+          [evidence]="refactoringEvidence()"
+          [loading]="refactoringLoading()"
+          [error]="refactoringError()"
+          [showAudit]="true"
+          [llmGraded]="refactoringGradedByLlm()"
+          (retry)="retryRefactoringCorrection()"
+        />
+      }
       @if (correctionData()) {
         @if (dimensions().length > 0) {
           <section aria-labelledby="breakdown-title" class="block">

@@ -186,6 +186,37 @@ describe('AttendanceQrPageComponent', () => {
     expect(liveCall).toHaveBeenCalledTimes(3);
   });
 
+  it('skips a poll tick while the previous live read is still pending', async () => {
+    const pending = new Subject<ReturnType<typeof live>>();
+    liveCall.mockReturnValueOnce(pending);
+    create();
+    await advance(0);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    await advance(9000);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    pending.next(live());
+    pending.complete();
+    await advance(3000);
+    expect(liveCall).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not poll while the tab is hidden and reads again when it comes back', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    create();
+    await advance(0);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    await advance(9000);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(liveCall).toHaveBeenCalledTimes(2);
+    visibility.mockRestore();
+  });
+
   it('shows a sync warning after a failed poll and clears it after a successful refresh', async () => {
     liveCall
       .mockReturnValueOnce(throwError(() => new Error('request failed')))

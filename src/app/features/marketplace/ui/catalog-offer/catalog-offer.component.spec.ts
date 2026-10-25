@@ -18,6 +18,7 @@ const OFFER: CourseCatalogManageOffer = {
   totalStock: 10,
   availableStock: 4,
   unitsSold: 6,
+  icon: { shape: 1, variant: 'default' },
   active: true,
   configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
   effectSummary: 'Absorbe un fallo.',
