@@ -59,6 +59,7 @@
   "errors": {
     "unexpected": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.",
     "connection": "No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.",
+    "unhandled": "Algo falló en la aplicación y esta pantalla puede quedar sin responder. Recargá la página para seguir trabajando.",
     "notFound": {
       "title": "No encontramos la página que buscás",
       "description": "Verificá el enlace o volvé al inicio.",

@@ -59,6 +59,7 @@
   "errors": {
     "unexpected": "Something went wrong. Please try again in a moment.",
     "connection": "We couldn't reach the server. Check your internet connection and try again in a few seconds.",
+    "unhandled": "Something broke inside the app and this screen may stop responding. Reload the page to keep working.",
     "notFound": {
       "title": "We could not find the page you are looking for",
       "description": "Check the link or go back to the start.",
