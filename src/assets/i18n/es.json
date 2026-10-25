@@ -10145,6 +10145,8 @@
         "table": {
           "caption": "Historial de auditoría administrativa",
           "loading": "Cargando el historial de auditoría…",
+          "range": "Mostrando {{ from }}–{{ to }} de {{ total }}",
+          "rangeOpen": "Mostrando {{ from }}–{{ to }}",
           "columns": {
             "occurredAt": "Cuándo",
             "user": "Usuario",

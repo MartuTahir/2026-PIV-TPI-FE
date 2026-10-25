@@ -250,7 +250,10 @@ export class AdminAuditPageComponent {
     const first = this.offset() + 1;
     const last = this.offset() + count;
     const total = this.total();
-    return total === null ? `Mostrando ${first}–${last}` : `Mostrando ${first}–${last} de ${total}`;
+    this.i18n.lang();
+    return total === null
+      ? this.i18n.t('admin.backoffice.audit.table.rangeOpen', { from: first, to: last })
+      : this.i18n.t('admin.backoffice.audit.table.range', { from: first, to: last, total });
   });
 
   /** True while the history is being read for an export (FX-02). */

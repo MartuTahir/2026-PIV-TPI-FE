@@ -22,11 +22,14 @@ export type NameTranslator = (key: string) => string;
  * code named like a prototype member (`toString`) has none.
  *
  * @param code `sourceTeam` code as the backend sends it.
- * @param translate dictionary lookup of the active language; without it the Spanish name is used.
+ * @param translate dictionary lookup of the active language; without it, or when the dictionary
+ * has no entry (the lookup echoes the key back), the Spanish name is used.
  */
 export function knownTeamName(code: string, translate?: NameTranslator): string | undefined {
   if (!Object.hasOwn(TEAM_NAMES, code)) return undefined;
-  return translate ? translate(`admin.teamNames.${code}`) : TEAM_NAMES[code];
+  const key = `admin.teamNames.${code}`;
+  const translated = translate?.(key);
+  return translated && translated !== key ? translated : TEAM_NAMES[code];
 }
 
 /** Name of a team, or its code as the backend sent it when it has no name yet. */

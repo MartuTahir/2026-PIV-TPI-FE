@@ -10145,6 +10145,8 @@
         "table": {
           "caption": "Administrative audit history",
           "loading": "Loading the audit history…",
+          "range": "Showing {{ from }}–{{ to }} of {{ total }}",
+          "rangeOpen": "Showing {{ from }}–{{ to }}",
           "columns": {
             "occurredAt": "When",
             "user": "User",
