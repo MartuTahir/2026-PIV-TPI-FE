@@ -39,7 +39,15 @@
       {{ 'courses.aiSettings.personal.noKeys' | t }}
     </p>
   } @else if (modelsPending() && !hasModels()) {
-    <div aria-busy="true"><generic-skeleton variant="text" /></div>
+    <div
+      class="models-loading"
+      role="status"
+      aria-busy="true"
+      [attr.aria-label]="'courses.aiSettings.personal.modelsLoading' | t"
+    >
+      <span class="hint" aria-hidden="true">{{ 'courses.aiSettings.personal.model' | t }}</span>
+      <generic-skeleton variant="card" />
+    </div>
   } @else if (hasModels()) {
     <generic-select
       variant="listbox"

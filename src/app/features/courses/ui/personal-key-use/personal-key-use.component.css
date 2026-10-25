@@ -40,3 +40,8 @@
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
+
+.models-loading {
+  display: grid;
+  gap: var(--space-1);
+}

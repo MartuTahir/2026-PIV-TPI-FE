@@ -1,9 +1,10 @@
-import { ModelChoice } from './function-models.models';
+import { CourseAssignment, CourseDeployment, ModelChoice } from './function-models.models';
 import {
   admitsPersonalModel,
   FUNCTION_OF_USE,
   noPersonalModelsKey,
   PERSONAL_KEY_USES,
+  tutorFallbackOf,
 } from './personal-key-uses';
 
 const choice = (patch: Partial<ModelChoice> = {}): ModelChoice => ({
@@ -49,5 +50,53 @@ describe('personal key uses', () => {
     expect(noPersonalModelsKey('tutor')).toBe('courses.aiSettings.personal.noRecommendedModels');
     expect(noPersonalModelsKey('evaluator')).toBe('courses.aiSettings.personal.noSameModel');
     expect(noPersonalModelsKey('agent')).toBe('courses.aiSettings.personal.noModels');
+  });
+
+  describe('tutorFallbackOf', () => {
+    const deployment = (id: string, patch: Partial<CourseDeployment> = {}): CourseDeployment => ({
+      id,
+      provider: 'openai-compatible',
+      modelId: `model-${id}`,
+      state: 'ACTIVE',
+      ...patch,
+    });
+    const tutor = (patch: Partial<CourseAssignment> = {}): CourseAssignment =>
+      ({
+        function: 'TUTOR',
+        principalModelDeploymentId: 'd1',
+        backups: [
+          { modelDeploymentId: 'd3', priority: 2 },
+          { modelDeploymentId: 'd2', priority: 1 },
+        ],
+        ...patch,
+      }) as CourseAssignment;
+
+    it('listsThePrincipalThenTheBackupsByPriority', () => {
+      const deployments = [
+        deployment('d1', { credentialName: 'Groq' }),
+        deployment('d2'),
+        deployment('d3'),
+      ];
+
+      expect(tutorFallbackOf([tutor()], deployments)).toEqual([
+        'Groq · model-d1',
+        'openai-compatible · model-d2',
+        'openai-compatible · model-d3',
+      ]);
+    });
+
+    it('skipsAModelThatIsNotAmongTheDeployments', () => {
+      expect(tutorFallbackOf([tutor()], [deployment('d1'), deployment('d3')])).toEqual([
+        'openai-compatible · model-d1',
+        'openai-compatible · model-d3',
+      ]);
+    });
+
+    it('isEmptyWithoutATutorPrincipal', () => {
+      expect(tutorFallbackOf([], [deployment('d1')])).toEqual([]);
+      expect(
+        tutorFallbackOf([tutor({ principalModelDeploymentId: null })], [deployment('d1')]),
+      ).toEqual([]);
+    });
   });
 });

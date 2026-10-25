@@ -14438,7 +14438,8 @@
         "keysLoadError": "Your personal keys could not be loaded",
         "keysLoadErrorBody": "We could not check the keys saved in your account. Try again to use them in this course.",
         "activated": "Your key is on",
-        "stopped": "Back to the platform AI"
+        "stopped": "Back to the platform AI",
+        "modelsLoading": "Loading the models of your keys…"
       },
       "tabs": {
         "providers": "LLM providers",

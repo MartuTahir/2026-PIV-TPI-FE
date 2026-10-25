@@ -14438,7 +14438,8 @@
         "keysLoadError": "No se pudieron cargar tus keys personales",
         "keysLoadErrorBody": "No pudimos verificar las keys guardadas en tu cuenta. Reintentá para volver a usarlas en este curso.",
         "activated": "Tu key quedó activada",
-        "stopped": "Volvió a la IA de la plataforma"
+        "stopped": "Volvió a la IA de la plataforma",
+        "modelsLoading": "Cargando los modelos de tus keys…"
       },
       "tabs": {
         "providers": "Proveedores LLM",

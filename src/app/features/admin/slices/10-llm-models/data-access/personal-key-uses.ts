@@ -1,4 +1,10 @@
-import { LlmFunction, ModelChoice, PersonalKeyUse } from './function-models.models';
+import {
+  CourseAssignment,
+  CourseDeployment,
+  LlmFunction,
+  ModelChoice,
+  PersonalKeyUse,
+} from './function-models.models';
 
 /** The course function each personal-key use runs, to look up the models recommended for it. */
 export const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
@@ -54,4 +60,34 @@ export function noPersonalModelsKey(use: PersonalKeyUse): string {
   return RECOMMENDED_ONLY.includes(FUNCTION_OF_USE[use])
     ? 'courses.aiSettings.personal.noRecommendedModels'
     : 'courses.aiSettings.personal.noModels';
+}
+
+/**
+ * What the course runs for the tutor when the personal key fails: the principal, then the backups
+ * in priority order. A model missing from the deployments is left out.
+ *
+ * @param assignments what the course uses for each function
+ * @param deployments every model the course may pick
+ * @returns one "key · model" label per step of the chain, empty when the tutor has no principal
+ */
+export function tutorFallbackOf(
+  assignments: readonly CourseAssignment[],
+  deployments: readonly CourseDeployment[],
+): string[] {
+  const assignment = assignments.find(item => item.function === 'TUTOR');
+  if (!assignment?.principalModelDeploymentId) {
+    return [];
+  }
+  const ids = [
+    assignment.principalModelDeploymentId,
+    ...[...assignment.backups]
+      .sort((a, b) => a.priority - b.priority)
+      .map(backup => backup.modelDeploymentId),
+  ];
+  return ids.flatMap(id => {
+    const deployment = deployments.find(item => item.id === id);
+    return deployment
+      ? [`${deployment.credentialName ?? deployment.provider} · ${deployment.modelId}`]
+      : [];
+  });
 }

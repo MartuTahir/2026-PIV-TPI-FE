@@ -152,8 +152,12 @@ describe('PersonalKeyUseComponent', () => {
   it('showsASkeletonInsteadOfSayingThereAreNoModelsWhileTheyAreStillPending', () => {
     const host = render({ hasKeys: true, options: [], modelsPending: true });
 
+    const loading = host.querySelector('.models-loading');
     expect(host.querySelector('generic-skeleton')).not.toBeNull();
-    expect(host.querySelector('.hint')).toBeNull();
+    expect(loading?.getAttribute('aria-busy')).toBe('true');
+    expect(loading?.getAttribute('role')).toBe('status');
+    expect(loading?.getAttribute('aria-label')).toBe('Cargando los modelos de tus keys…');
+    expect(host.textContent).not.toContain('Tus keys todavía no ofrecen modelos');
   });
 
   it('doesNotOfferToTryAKeyThatIsNotSuspended', () => {

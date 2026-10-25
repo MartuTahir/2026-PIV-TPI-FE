@@ -39,6 +39,7 @@ import {
   FUNCTION_OF_USE,
   noPersonalModelsKey,
   PERSONAL_KEY_USES,
+  tutorFallbackOf,
 } from '../../../admin/slices/10-llm-models/data-access/personal-key-uses';
 import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
 import { CourseAiModelsComponent } from '../../ui/course-ai-models/course-ai-models.component';
@@ -147,25 +148,9 @@ export class CourseAiPanelComponent {
   readonly keysFailed = computed(() => !!this.cards.error());
 
   /** What the course runs for the tutor when the personal key fails: principal, then backups. */
-  readonly tutorFallback = computed<string[]>(() => {
-    const assignment = this.assignments.value().find(item => item.function === 'TUTOR');
-    if (!assignment?.principalModelDeploymentId) {
-      return [];
-    }
-    const ids = [
-      assignment.principalModelDeploymentId,
-      ...[...assignment.backups]
-        .sort((a, b) => a.priority - b.priority)
-        .map(backup => backup.modelDeploymentId),
-    ];
-    const deployments = this.deployments.value();
-    return ids.flatMap(id => {
-      const deployment = deployments.find(item => item.id === id);
-      return deployment
-        ? [`${deployment.credentialName ?? deployment.provider} · ${deployment.modelId}`]
-        : [];
-    });
-  });
+  readonly tutorFallback = computed(() =>
+    tutorFallbackOf(this.assignments.value(), this.deployments.value()),
+  );
 
   /** The chain only matters while my key is the one answering: it is where the key falls back to. */
   fallbackOf(use: PersonalKeyUse): string[] {
