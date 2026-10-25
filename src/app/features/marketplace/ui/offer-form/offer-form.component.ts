@@ -21,6 +21,7 @@ import {
   GenericButton,
   GenericCard,
   GenericCallout,
+  GenericIcon,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
@@ -198,6 +199,7 @@ function cardOf(
     GenericCard,
     GenericStepper,
     GenericCallout,
+    GenericIcon,
     ItemIconPickerComponent,
     OfferPreviewComponent,
     TemplatePickerComponent,
@@ -311,6 +313,7 @@ function cardOf(
                   <legend class="duration-heading">
                     <span>{{ 'marketplace.offerForm.duration.title' | t }}</span>
                   </legend>
+                  <p class="duration-hint">{{ 'marketplace.offerForm.duration.hint' | t }}</p>
                   <div class="duration-row">
                     <div class="duration-grid">
                       @for (unit of durationUnits; track unit) {
@@ -330,11 +333,18 @@ function cardOf(
                         />
                       }
                     </div>
+                    <!-- What the typed time means, first, and the cohort limit it has to fit in. -->
                     <div class="duration-context">
-                      <p class="cohort-context">{{ cohortDeadlineText() }}</p>
                       @if (durationPreview(); as preview) {
-                        <p class="duration-preview">{{ preview }}</p>
+                        <p class="duration-preview">
+                          <generic-icon name="clock" [size]="16" />
+                          <span>{{ preview }}</span>
+                        </p>
                       }
+                      <p class="cohort-context">
+                        <generic-icon name="calendar" [size]="14" />
+                        <span>{{ cohortDeadlineText() }}</span>
+                      </p>
                     </div>
                   </div>
                   <!-- TODO(ui-kit#153): link each input to shared rejection feedback when external describedby is supported. -->

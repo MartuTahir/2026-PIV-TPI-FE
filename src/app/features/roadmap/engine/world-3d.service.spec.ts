@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { AssetCacheService } from './asset-cache.service';
 import { AvatarModularService } from './avatar-modular.service';
+import { buildProcedural } from './world-3d.procedural';
 import { buildFire, seededRand } from './zombie-props';
 import { ZOMBIE_CAMPFIRE, ZOMBIE_WRECK } from '../domain/world-gen/zombie-assets';
 import { World3dService } from './world-3d.service';
@@ -30,7 +31,6 @@ interface ZombieInternals {
     owned: Set<Disposable>,
   ): Promise<void>;
   registerCampfire(g: THREE.Object3D, owner?: THREE.Object3D): void;
-  buildProcedural(model: string, rand?: () => number): THREE.Group;
   decorSeed(d: { q: number; r: number; ox?: number; oz?: number; model: string }): number;
   updateZombies(dt: number, px: number, pz: number): void;
   updateCampfires(t: number, dt: number): void;
@@ -411,13 +411,13 @@ describe('World3dService zombie biome teardown', () => {
     });
 
     it('builds the same wreck from the same seed', () => {
-      const a = internals.buildProcedural(ZOMBIE_WRECK, seededRand(internals.decorSeed(tile)));
-      const b = internals.buildProcedural(ZOMBIE_WRECK, seededRand(internals.decorSeed(tile)));
+      const a = buildProcedural(ZOMBIE_WRECK, seededRand(internals.decorSeed(tile)));
+      const b = buildProcedural(ZOMBIE_WRECK, seededRand(internals.decorSeed(tile)));
       expect(a.children[0].rotation.y).toBe(b.children[0].rotation.y);
     });
 
     it('builds the campfire with the shared fire: three flames, a light and sparks', () => {
-      const camp = internals.buildProcedural(ZOMBIE_CAMPFIRE);
+      const camp = buildProcedural(ZOMBIE_CAMPFIRE);
       const flagged = (flag: string): number => {
         let n = 0;
         camp.traverse(o => {

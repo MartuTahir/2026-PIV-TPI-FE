@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
 import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -213,6 +213,15 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(banner()).toBeNull();
     expect(api.provisioningStatus).not.toHaveBeenCalled();
     expect(saveDisabled()).toBe(false);
+  });
+
+  it('blocks saving while the challenge status has not been verified', () => {
+    render({ hasDetail: false, source: 'REPOSITORY' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+    fixture.detectChanges();
+
+    expect(saveDisabled()).toBe(true);
+    expect(host().querySelector('#save-hint')?.textContent).toContain('verificando');
   });
 
   it('shows the banner and gates Save while PROVISIONING, keeping the draft local', () => {
@@ -831,6 +840,32 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
       expect(host().querySelector('.sr-status')?.textContent).toContain(
         'No pudimos crear el repositorio',
+      );
+    });
+
+    it('announces a missing challenge when provisioning fails while another tab is open', () => {
+      api.provisioningStatus.mockReturnValue(throwError(() => ({ status: 404 })));
+      render({ status: 'PROVISIONING' });
+      fixture.componentInstance.selectTab('calibration');
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.sr-status')?.textContent).toContain('El desafío ya no existe');
+    });
+
+    it('announces denied access when provisioning fails while another tab is open', () => {
+      api.provisioningStatus.mockReturnValue(throwError(() => ({ status: 403 })));
+      render({ status: 'PROVISIONING' });
+      fixture.componentInstance.selectTab('calibration');
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.sr-status')?.textContent).toContain(
+        'No tenés permisos sobre este desafío',
       );
     });
 

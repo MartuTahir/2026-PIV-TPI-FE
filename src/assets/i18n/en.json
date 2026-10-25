@@ -512,6 +512,14 @@
     }
   },
   "core": {
+    "accentPresets": {
+      "cyber": "Cyber Clan",
+      "neon": "Neon",
+      "hacker": "Hacker",
+      "gold": "Epic Gold",
+      "violet": "Violet",
+      "crimson": "Crimson"
+    },
     "helpHint": {
       "trigger": "Help: {{ topic }}",
       "close": "Close the help",
@@ -3502,6 +3510,11 @@
       }
     },
     "changePassword": {
+      "title": "Change password",
+      "subtitle": "Update your sign-in password",
+      "subtitleForced": "You must change your password before continuing",
+      "forcedTitle": "Change required",
+      "forcedBody": "Your account requires a password change before you can continue.",
       "sessionNoticeTitle": "Your session will be closed",
       "sessionNoticeText": "Changing your password will close your current session. You will need to log in again.",
       "currentPassword": "Current password",
@@ -3554,11 +3567,11 @@
         "emailTaken": "That email is already in use",
         "institutional": "It has to be a personal email",
         "invalidCredential": "We could not validate Google",
-        "unavailable": "Signing in with Google is not available",
+        "unavailable": "Linking a Google account is not available.",
         "invalidCode": "The code is not valid",
         "tooManyAttempts": "Wait a few seconds and try again",
         "notLinked": "Google is not linked",
-        "unknown": "We could not complete the action"
+        "unknown": "We could not complete the action with your Google account. Try again in a moment."
       }
     },
     "secondaryEmail": {
@@ -3638,6 +3651,13 @@
       "action": "Request access"
     },
     "whitelistRequest": {
+      "title": "Request whitelist access",
+      "lead": "Ask for an email to be enabled so a teacher can sign up.",
+      "emailLabel": "Email to enable",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "e.g. course assignment",
+      "sending": "Sending…",
+      "submit": "Send request",
       "sent": "We sent the request. An administrator or manager will review it.",
       "sentTitle": "Request sent",
       "errorTitle": "The request could not be sent",
@@ -3648,7 +3668,9 @@
         "alreadyRegistered": "That email is already registered.",
         "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
         "institutional": "The email has to be an institutional address.",
-        "generic": "We couldn't send the request. Try again."
+        "generic": "We could not send the access request. Try again; if the problem continues, contact an administrator.",
+        "emailInvalid": "Enter a valid email.",
+        "reasonRequired": "Tell us why this email is being enabled."
       }
     },
     "admin": {
@@ -3868,10 +3890,11 @@
       "errors": {
         "type": "Choose a JPG, PNG or WebP image.",
         "size": "The image is larger than 5 MB. Choose a smaller one.",
-        "invalid": "The file is not a valid image. Try another one.",
+        "invalid": "We could not use that image. Try another one in JPG, PNG or WebP format.",
         "conflict": "Your banner changed in another session. Reload the profile and try again.",
         "unavailable": "We could not save the banner right now. Try again later.",
         "failed": "We could not upload the cover image. Check your connection or try another image.",
+        "exportFailed": "We couldn't process the crop in your browser. Try another image or adjust the zoom.",
         "removeFailed": "We couldn't remove the banner right now. Try again in a few minutes."
       },
       "removeConfirmTitle": "Remove your banner?",
@@ -4187,6 +4210,9 @@
       "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
     },
     "publicProfile": {
+      "detailsSubtitle": "Profile information of the user.",
+      "activitySubtitle": "Activity and sign-in log of the user.",
+      "noActivity": "No activity recorded",
       "hint": "This is the public profile: it only shows name, last name, GitHub username and photo.",
       "adminDataFailed": "We could not load all the data of this user. Some may be missing; reload the page to try again."
     }
@@ -4875,7 +4901,8 @@
         "overCutoff": "The duration exceeds the time left in the cohort. Review days, hours and minutes; the server confirms the limit when saving.",
         "reviewTitle": "Review duration",
         "unavailableTitle": "The cohort is about to end",
-        "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured."
+        "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured.",
+        "hint": "Optional. Leave it blank and the offer lasts until the cohort ends."
       },
       "icon": {
         "label": "Icon",
@@ -6198,7 +6225,13 @@
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
             "start": "Choose an opening in the future."
           },
-          "requiredNote": "Fields marked with * are required."
+          "requiredNote": "Fields marked with * are required.",
+          "timingGroup": "Duration and closing",
+          "amountsGroup": "Bid amounts",
+          "startDate": "Date",
+          "startTime": "Time (24 h)",
+          "hourLabel": "Hour",
+          "minuteLabel": "Minutes"
         },
         "viewLabel": "Auctions view"
       },
@@ -7674,6 +7707,14 @@
         "abstentions": {
           "label": "Abstentions",
           "hint": "Reported separately"
+        },
+        "nps": {
+          "label": "Net Promoter Score (NPS)",
+          "hint": "Scale from -100 to 100"
+        },
+        "participation": {
+          "label": "Participation",
+          "hint": "Submissions over eligible students"
         }
       },
       "card": {
@@ -8509,7 +8550,6 @@
         "colScope": "Scope",
         "scopePlatform": "Platform / Global",
         "scopeUnknown": "No data",
-        "courseIdHint": "Course id: {{ id }}",
         "noSourcesTitle": "No ingestion sources",
         "noSourcesDescription": "The backend reported no event sources.",
         "summaryCaption": "Ingestion sources summary",
@@ -9854,6 +9894,7 @@
         "challengesSection": "Challenges",
         "totalAttempts": "total attempts",
         "livesExhaustedPrefix": "Ran out of lives ",
+        "livesUnavailable": "Lives balance not reported.",
         "riskSection": "Risk and evolution",
         "movedTo": "moved to",
         "comparedPrefix": "Compared to previous measurement. Calculated on ",
@@ -12705,6 +12746,8 @@
       "contentTitle": "Course content",
       "contentSubtitle": "Sections in the order the teaching team will see them.",
       "contentSummary": "{{ units }} units · {{ activities }} activities",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all",
       "moreActions": "More actions",
       "dragHandle": "Drag to reorder",
       "exitReorder": "Stop reordering",
@@ -12892,7 +12935,9 @@
       "externalVideo": "External video",
       "file": "File · {{ size }}",
       "sizeUnavailable": "Size not available",
-      "openVideoAria": "Watch the video {{ title }}"
+      "openVideoAria": "Watch the video {{ title }}",
+      "read": "Read",
+      "blocked": "Blocked"
     },
     "content": {
       "types": {
@@ -15063,6 +15108,7 @@
         "modelNotSelected": "There is no model for the Evaluator yet. Choose it in Course AI or ask an administrator.",
         "goldenSetIncomplete": "The Golden Set needs at least 3 cases with a teacher score in every rubric dimension.",
         "previewInvalid": "The calibration state changed. Review the new list and confirm again.",
+        "previewInvalidVisibleOnly": "Only visible tests fail, so no private test detects the bug in the draft: add or fix a private test.",
         "activationConflict": "Someone else just activated a calibration. Review the new list and confirm again.",
         "runNotPassed": "This calibration has not passed, so it cannot be activated.",
         "recalibrationRequired": "The course configuration changed since it was calibrated. Start a new calibration."
@@ -17958,8 +18004,17 @@
     "dragHint": "Drag a node to change its order in the unit, or use Move up and Move down in its actions menu (or Alt + ↑ / Alt + ↓ from the node).",
     "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
     "moveMenuAria": "Move the node {{ name }}",
+    "studentStatus": {
+      "resolved": "Resolved",
+      "blocked": "Blocked"
+    },
     "dependency": {
       "title": "Depends on",
+      "goTo": "Go to node {{ name }}",
+      "goToStatus": "Go to node {{ name }}. Status: {{ status }}",
+      "pending": "Pending",
+      "showMore": "Show {{ count }} more",
+      "showLess": "Show less",
       "modeAll": "all",
       "modeAny": "any one",
       "modeCombined": "combined rule",
@@ -19346,6 +19401,10 @@
     "failedTitle": "We could not create the repository",
     "failedBody": "Your changes are still kept in this browser. Retry the creation to be able to save.",
     "failedBodyFinal": "Your changes are still kept in this browser. This creation cannot be retried from here: contact support.",
+    "notFoundTitle": "The challenge no longer exists",
+    "notFound": "The challenge no longer exists. Check that it was not deleted or contact support.",
+    "accessDeniedTitle": "You do not have permission to access this challenge",
+    "accessDenied": "You do not have permission to access this challenge. Check that you are using the correct account or request access from an administrator.",
     "failedAnnouncement": "We could not create the repository. Your changes are still kept in this browser. Retry the creation to be able to save.",
     "errorCode": "Error code: {{ code }}",
     "retry": "Retry",
@@ -19353,6 +19412,8 @@
     "retryFailed": "We could not retry the creation. Try again in a few seconds.",
     "saveBlockedProvisioning": "You can save once the repository has been created.",
     "saveBlockedFailed": "Retry the repository creation to be able to save.",
+    "saveBlockedNotFound": "You cannot save because the challenge no longer exists. Contact support.",
+    "saveBlockedAccessDenied": "You do not have permission to save this challenge. Check your account or request access from an administrator.",
     "saveBlockedVerifying": "We are verifying the repository content. You will be able to save in a few seconds.",
     "saveRefused": "The repository is still being created. Your changes are still kept in this browser.",
     "verifyingTitle": "Verifying the repository content…",
@@ -19367,12 +19428,23 @@
     "useRepository": "Use the repository version"
   },
   "practicalAuthoringV2": {
+    "validatingSave": "Validating and saving…",
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
     "bugFixBaseline": {
+      "saveGate": {
+        "required": "The challenge was not saved because this save has no validation. Save again to start a fresh validation.",
+        "pending": "The save validation is still running. The files have not been saved yet.",
+        "invalid": "The challenge was not saved: no private test detects the bug in the original code. Correct the private tests and save again. Public tests may pass or fail.",
+        "failed": "The challenge was not saved because its validation could not complete. Review compilation or execution errors and save again; retry saving if the service was unavailable.",
+        "stale": "The challenge was not saved because the content changed during validation. Review the files and save again to validate them afresh.",
+        "misplaced": "The challenge was not saved because some tests are outside the supported folders. Put public tests in src/test/java and private tests in tests/src/test/java, then save again.",
+        "incomplete": "The challenge was not saved because required content is missing. Review the project, private tests and tests/grading.yml before saving again."
+      },
       "retryStored": "Retry saved validation",
       "status": {
         "NOT_RUN": "Not run",
         "UNAVAILABLE": "Status unavailable",
+        "OUTDATED": "Outdated",
         "PENDING": "Running",
         "READY": "Valid",
         "INVALID": "Invalid",
@@ -19393,6 +19465,11 @@
       "rerunFailed": "A new run of the original code could not be requested. Try again.",
       "previewFinished": "Test preview finished",
       "previewSummary": "{{ passing }} test/s pass and {{ failing }} fail with the current editor code.",
+      "previewGradingInvalid": "The grading configuration is invalid. Check tests/grading.yml in the auto-grading tab: fix the errors and make sure the points total 100. Nothing was saved.",
+      "previewGradingUnavailable": "The grading service is unavailable, so tests/grading.yml could not be validated. Try again when the service is available. Nothing was saved.",
+      "previewLocalUnsupported": "Local execution does not support complete drafts with tests/grading.yml. Use an environment connected to Sandbox to preview them. Nothing was saved.",
+      "previewCompilationFailed": "The draft code or tests do not compile. Check them and try again. Nothing was saved.",
+      "previewNoPrivateTests": "No private test ran. Check their selection in tests/grading.yml and try again. Nothing was saved.",
       "previewFailed": "The test preview could not be run.",
       "markFailing": "✗ Detects the bug",
       "markPassing": "✓ Already passes with the original code",
@@ -19400,19 +19477,25 @@
       "previewStatus": "Draft: {{ status }}",
       "preview": "Test the draft",
       "previewRunning": "Testing the draft…",
-      "previewHint": "Testing the draft runs the tests against the unsaved editor code and does not open attempts: only the saved validation does.",
+      "previewHint": "Testing the draft runs the tests of the complete editor draft (code, visible tests, private tests and grading configuration) without saving it. It does not open attempts or change the saved validation: only the saved validation does.",
       "previewInvalidTitle": "No test detects the bug in the draft",
       "previewInvalid": "Every test passes with the editor code: check that it has the bug or add a test that detects it.",
       "previewLoadFailed": "The result of the draft test could not be read. Test it again.",
       "previewLimits": {
-        "files": "The draft must have between 1 and 100 files (tests excluded) to be tested.",
-        "size": "The draft code exceeds the 512 KB the test accepts.",
-        "java": "The draft needs at least one .java file to be tested."
+        "files": "The draft must have between 1 and 100 files to be tested.",
+        "size": "The draft exceeds the 512 KB the test accepts.",
+        "java": "The draft needs at least one production .java file to be tested.",
+        "privateTests": "The draft needs at least one private test under tests/src/test/java/ to be tested.",
+        "grading": "The draft needs a non-empty tests/grading.yml to be tested."
       },
       "testsTitle": "Tests of the saved validation",
       "testsNone": "None.",
       "previewRequestFailed": "The draft test could not be requested. Try again.",
-      "previewRejected": "The draft was rejected. Check the file paths and limits; this preview uses the saved private tests."
+      "previewRejected": "The draft was rejected. Check that it has code, a private test and tests/grading.yml, and the file paths and limits. Nothing was saved.",
+      "previewResultsTitle": "Draft test results",
+      "previewPrivateTitle": "Private tests (they show whether the bug is detected)",
+      "previewVisibleTitle": "Visible tests (what students see)",
+      "previewOutdated": "The editor changed after this test: test the draft again. These results do not describe the current code."
     },
     "refactoringBaseline": {
       "panelTitle": "Starter validation",
@@ -19745,6 +19828,14 @@
     },
     "clipboard": {
       "copyFailed": "We couldn't copy to the clipboard. Check your browser permissions or copy the text manually."
+    },
+    "dateField": {
+      "placeholder": "dd/mm/yyyy",
+      "picker": "Open calendar",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "invalid": "Type a real date in the dd/mm/yyyy format.",
+      "outOfRange": "Pick a date inside the allowed range."
     }
   },
   "groupProgress": {
@@ -19957,7 +20048,8 @@
       "title": "Where is the bug?",
       "hint": "Pick the first line of the bug and then the last one. For a one-line bug, pick it twice. Mark each bug separately.",
       "codeLabel": "Challenge code",
-      "pending": "A range starts at line {{ line }}: pick the last line of the bug.",
+      "pendingTitle": "Unfinished selection",
+      "pending": "You started marking a bug at line {{ line }} but did not finish the selection: pick the last line of the bug (for a one-line bug, pick the same line again).",
       "cancelPending": "Cancel",
       "marked": "Marked bugs",
       "none": "No bug is marked yet.",
@@ -19995,6 +20087,8 @@
       "failedTitle": "The submission failed",
       "failedBody": "Try again in a few seconds.",
       "alreadySubmitted": "This attempt was already submitted.",
+      "done": "Your answer was submitted.",
+      "pendingSelection": "A bug marked from line {{ line }} is unfinished: it will not be submitted.",
       "saveFailed": "Your latest answer could not be saved. Your edits are kept: submit again to retry."
     },
     "save": {
@@ -21101,9 +21195,9 @@
     },
     "errors": {
       "title": "We could not load the attempts",
-      "forbidden": "You do not have permission to view attempts for this course.",
+      "forbidden": "You do not have permission to view the attempts of this course. Ask the course owner or an administrator for access.",
       "notFound": "We could not find the challenge or course. Return to the challenge catalog to continue.",
-      "serviceUnavailable": "We could not load the students' attempts right now. Try again later.",
+      "serviceUnavailable": "We could not load the students' attempts right now. Try again in a few moments.",
       "network": "We could not load the students' attempts. Check your internet connection and try again.",
       "generic": "We could not load the students' attempts. Try again in a few moments.",
       "sessionExpired": "Your session has expired. Sign in again to view the students' attempts."

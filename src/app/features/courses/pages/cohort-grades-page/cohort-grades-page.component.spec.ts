@@ -243,7 +243,7 @@ describe('CohortGradesPageComponent', () => {
     expect(fixture.componentInstance.challengeId()).toBe('c1');
   });
 
-  it('shows every challenge column and its progress without challenge-level filters', async () => {
+  it('narrows the displayed grade details to the selected challenge without dropping students', async () => {
     const base = snapshot();
     load = () =>
       of({
@@ -268,6 +268,13 @@ describe('CohortGradesPageComponent', () => {
     expect(page.shownPageRows()[0].cells.map(cell => cell.challengeId)).toEqual(['c1', 'c2']);
     expect(page.shownPageRows()[0].passedChallenges).toBe(1);
     expect(page.columns()).toHaveLength(2);
+
+    page.challengeId.set('c2');
+    fixture.detectChanges();
+    expect(page.visibleRows()).toHaveLength(2);
+    expect(page.shownColumns().map(column => column.challengeId)).toEqual(['c2']);
+    expect(page.shownPageRows()[0].cells.map(cell => cell.challengeId)).toEqual(['c2']);
+    expect(page.shownPageRows()[0].passedChallenges).toBe(0);
   });
 
   it('goes back to the first page when a filter changes', async () => {
