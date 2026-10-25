@@ -20181,7 +20181,14 @@
     "title": "My theoretical challenges",
     "searching": "Looking for your theoretical challenges...",
     "loadFailedTitle": "We could not load your theoretical challenges",
-    "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds.",
+    "errors": {
+      "sessionExpired": "Your session expired. Sign in again to see your theoretical challenges.",
+      "forbidden": "You do not have permission to see these theoretical challenges. If you think this is a mistake, check with an administrator.",
+      "invalidFilters": "We could not process the request for this list. Reload the page and try again.",
+      "unavailable": "The theoretical challenges service is not responding. Try again in a few minutes.",
+      "network": "We could not connect to bring your theoretical challenges. Check your connection and try again.",
+      "generic": "We could not bring your theoretical challenges. Try again in a moment."
+    },
     "retry": "Retry",
     "emptyTitle": "You have no theoretical challenges yet",
     "emptyDescription": "Create a theoretical challenge from the catalog to see it here.",
