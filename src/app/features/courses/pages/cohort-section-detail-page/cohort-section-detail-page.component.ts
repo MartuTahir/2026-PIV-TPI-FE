@@ -444,7 +444,7 @@ export class CohortSectionDetailPageComponent {
       return;
     }
     if (item.id === 'add-repository') {
-      this.openResourceUpload(section, 'GITHUB_REPO');
+      this.openRepositoryBoard(section);
       return;
     }
     if (item.id === 'add-subsection' && this.currentDepth() < 5) {
@@ -488,11 +488,18 @@ export class CohortSectionDetailPageComponent {
       });
   }
 
-  /** The resources of a section; with a type, its form opens with that type already chosen. */
-  openResourceUpload(section: SectionResponse, resourceType?: 'GITHUB_REPO'): void {
+  openResourceUpload(section: SectionResponse): void {
     void this.router.navigate(
       ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'settings'],
-      { queryParams: { tab: 'resources', resourceType } },
+      { queryParams: { tab: 'resources' } },
+    );
+  }
+
+  /** «Repositorio de GitHub»: chooses what students see of a repository, then back here. */
+  openRepositoryBoard(section: SectionResponse): void {
+    void this.router.navigate(
+      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'repository'],
+      { queryParams: { returnUrl: this.router.url } },
     );
   }
 

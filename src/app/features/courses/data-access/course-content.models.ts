@@ -67,6 +67,8 @@ export interface CreateCourseContentRequest {
   size?: number;
   /** Only for GITHUB_REPO, to publish a private one: the backend uses it once and never keeps it. */
   repositoryToken?: string;
+  /** Only for GITHUB_REPO: files or folders to publish; absent for the whole repository. */
+  includePaths?: string[];
 }
 
 /** Where and how the browser uploads the bytes of a file. */
@@ -97,6 +99,8 @@ export interface CourseContentDraft {
   url?: string;
   /** GitHub token of a private repository; sent once, never stored here either. */
   repositoryToken?: string;
+  /** Files or folders of a repository to publish; absent or empty for all of it. */
+  includePaths?: string[];
 }
 
 /** Content and destination selected in a presentation component and handled by its container. */

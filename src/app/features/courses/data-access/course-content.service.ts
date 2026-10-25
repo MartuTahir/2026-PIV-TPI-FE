@@ -16,6 +16,7 @@ import {
   mimeTypeFor,
 } from './course-content.models';
 import { RepositoryFile, RepositoryFolder } from './repository-browser.models';
+import { RepositoryPreview, RepositorySelectionRules } from './repository-selection.models';
 
 /** The repository browser shows its own errors, next to what it could load. */
 const QUIET = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
@@ -211,6 +212,7 @@ export class CourseContentService {
       externalUrl: draft.url,
       ...(courseSectionId ? { courseSectionId: courseSectionId } : {}),
       ...(draft.repositoryToken ? { repositoryToken: draft.repositoryToken } : {}),
+      ...(draft.includePaths?.length ? { includePaths: draft.includePaths } : {}),
     }).pipe(map(created => created.content));
   }
 
@@ -225,12 +227,13 @@ export class CourseContentService {
     previousContentId: string,
     draft: CourseContentDraft,
   ): Observable<CourseContent> {
-    if (!this.relinkService) return this.publish(courseCohortId, draft, courseSectionId);
+    const relink = this.relinkService;
+    if (!relink) return this.publish(courseCohortId, draft, courseSectionId);
     return this.publish(courseCohortId, draft, courseSectionId).pipe(
       switchMap(replacement =>
-        this.relinkService.nodesLinking(courseCohortId, previousContentId).pipe(
+        relink.nodesLinking(courseCohortId, previousContentId).pipe(
           switchMap(nodes =>
-            this.relinkService.link(nodes, replacement.id).pipe(
+            relink.link(nodes, replacement.id).pipe(
               switchMap(() =>
                 this.deleteContent(previousContentId).pipe(
                   map(() => replacement),
@@ -239,7 +242,7 @@ export class CourseContentService {
                 ),
               ),
               catchError((error: unknown) =>
-                this.relinkService.link(nodes, previousContentId).pipe(
+                relink.link(nodes, previousContentId).pipe(
                   catchError(() => of([])),
                   switchMap(() => this.deleteContent(replacement.id)),
                   catchError(() => of(undefined)),
@@ -343,6 +346,64 @@ export class CourseContentService {
     return this.httpService.post<CourseContent, { repositoryToken: string } | null>(
       `/course/course-contents/${courseContentId}/repository/refresh`,
       repositoryToken ? { repositoryToken } : null,
+      { context: QUIET() },
+    );
+  }
+
+  /**
+   * The whole tree of a repository before publishing it, so the teacher chooses what students
+   * see. Nothing is saved. The screen shows its own errors.
+   *
+   * @param courseCohortId Cohort it would be published in.
+   * @param externalUrl Link of the repository, or the permalink of a published one.
+   * @param repositoryToken GitHub token of a private repository; omitted for a public one.
+   */
+  previewRepository(
+    courseCohortId: string,
+    externalUrl: string,
+    repositoryToken?: string,
+  ): Observable<RepositoryPreview> {
+    return this.httpService.post<
+      RepositoryPreview,
+      { externalUrl: string; repositoryToken?: string }
+    >(
+      `/course/course-cohorts/${courseCohortId}/contents/repository-preview`,
+      { externalUrl, ...(repositoryToken ? { repositoryToken } : {}) },
+      { context: QUIET() },
+    );
+  }
+
+  /**
+   * The rules a published repository was published with; only teaching staff that edits it.
+   *
+   * @param courseContentId Identifier of the GITHUB_REPO content.
+   */
+  repositorySelection(courseContentId: string): Observable<RepositorySelectionRules> {
+    return this.httpService.get<RepositorySelectionRules>(
+      `/course/course-contents/${courseContentId}/repository/selection`,
+      { context: QUIET() },
+    );
+  }
+
+  /**
+   * Changes what students see of a published repository, at the commit it is pinned to. It shares
+   * the refresh cooldown, and a private repository needs the token again.
+   *
+   * @param courseContentId Identifier of the GITHUB_REPO content.
+   * @param rules The new rules; empty for the whole repository.
+   * @param repositoryToken GitHub token of a private repository; omitted for a public one.
+   */
+  updateRepositorySelection(
+    courseContentId: string,
+    rules: RepositorySelectionRules,
+    repositoryToken?: string,
+  ): Observable<CourseContent> {
+    return this.httpService.put<
+      CourseContent,
+      RepositorySelectionRules & { repositoryToken?: string }
+    >(
+      `/course/course-contents/${courseContentId}/repository/selection`,
+      { ...rules, ...(repositoryToken ? { repositoryToken } : {}) },
       { context: QUIET() },
     );
   }

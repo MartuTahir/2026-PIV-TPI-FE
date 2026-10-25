@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent } from '../../data-access/course-content.models';
+import { CourseContentService } from '../../data-access/course-content.service';
 import { SectionResourceListComponent } from './section-resource-list.component';
 
 const BASE: CourseContent = {
@@ -23,7 +25,23 @@ describe('SectionResourceListComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        {
+          provide: CourseContentService,
+          useValue: {
+            repositoryFolder: (): unknown => ({
+              error: () => undefined,
+              isLoading: () => false,
+              value: () => ({
+                entries: [{ name: 'src', path: 'src', type: 'DIRECTORY', size: null }],
+              }),
+              reload: () => undefined,
+            }),
+          },
+        },
+      ],
       imports: [SectionResourceListComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(SectionResourceListComponent);
@@ -57,7 +75,7 @@ describe('SectionResourceListComponent', () => {
     expect(host.querySelectorAll('a').length).toBe(2);
   });
 
-  it('shows a repository by its owner and name and opens it in its viewer', () => {
+  it('shows a repository by its owner and name and opens its folders under its title', () => {
     fixture.componentRef.setInput('contents', [
       {
         ...BASE,
@@ -86,8 +104,21 @@ describe('SectionResourceListComponent', () => {
 
     expect(host.textContent).toContain('Repositorio de GitHub · utn/tp-final');
     expect(host.querySelector('a')).toBeNull();
-    host.querySelector<HTMLButtonElement>('button')?.click();
-    expect(emitted?.id).toBe('repo-1');
+    expect(host.querySelector('app-repository-folder-tree')).toBeNull();
+    const title = host.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    expect(title?.textContent).toContain('TP final');
+    expect(title?.getAttribute('aria-expanded')).toBe('false');
+
+    title?.click();
+    fixture.detectChanges();
+
+    expect(title?.getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector('app-repository-folder-tree')?.textContent).toContain('src');
+    expect(emitted).toBeUndefined();
+
+    title?.click();
+    fixture.detectChanges();
+    expect(host.querySelector('app-repository-folder-tree')).toBeNull();
   });
 
   it('marks a private repository in its second line', () => {

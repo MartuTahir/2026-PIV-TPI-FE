@@ -7,7 +7,8 @@
  * trailing slash; the root itself is the empty path.
  */
 
-import { CourseContentRepository } from './course-content.models';
+import { ContentPreview, PREVIEW_TABLE_MAX_ROWS, parseCsv } from './content-preview';
+import { CourseContentRepository, extensionOf } from './course-content.models';
 
 /** A file or a folder of the saved tree. */
 export type RepositoryEntryType = 'FILE' | 'DIRECTORY';
@@ -89,4 +90,27 @@ export function shortCommit(sha: string): string {
  */
 export function normalizeRepositoryPath(raw: string | null | undefined): string {
   return (raw ?? '').replace(/^\/+|\/+$/g, '');
+}
+
+/**
+ * What the viewer of the course's files shows for a file of a repository: Markdown rendered, a CSV
+ * as a table and any other text as it is. A file the backend does not hand as text (binary or too
+ * large) has no viewer. The backend already cut the text to what is shown here.
+ */
+export function repositoryFilePreview(file: RepositoryFile): ContentPreview {
+  if (!file.previewable || file.content === null) return { kind: 'none' };
+  const extension = extensionOf(entryNameOf(file.path));
+  if (extension === 'md' || extension === 'markdown') {
+    return { kind: 'markdown', text: file.content, truncated: false };
+  }
+  if (extension === 'csv') {
+    const [header = [], ...rows] = parseCsv(file.content);
+    return {
+      kind: 'table',
+      header,
+      rows: rows.slice(0, PREVIEW_TABLE_MAX_ROWS),
+      truncated: rows.length > PREVIEW_TABLE_MAX_ROWS,
+    };
+  }
+  return { kind: 'text', text: file.content, truncated: false };
 }

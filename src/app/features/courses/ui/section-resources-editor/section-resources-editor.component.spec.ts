@@ -16,58 +16,29 @@ describe('SectionResourcesEditorComponent', () => {
     fixture.detectChanges();
   });
 
-  it('opens with a GitHub repository chosen when it comes from the section menu', () => {
-    fixture.componentRef.setInput('initialType', 'GITHUB_REPO');
-    fixture.detectChanges();
+  it('hands a GitHub repository to the board that chooses what students see', () => {
+    let requested = 0;
     const emitted: unknown[] = [];
+    fixture.componentInstance.repositoryRequested.subscribe(() => requested++);
     fixture.componentInstance.externalSubmitted.subscribe(value => emitted.push(value));
 
+    fixture.componentInstance.setSelectedType('GITHUB_REPO');
+    fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    expect(fixture.componentInstance.selectedType()).toBe('GITHUB_REPO');
     expect(host.textContent).toContain('repositorio de GitHub');
-
-    fixture.componentInstance.title.set('TP final');
-    fixture.componentInstance.externalUrl.set('https://github.com/utn/tp');
+    expect(host.querySelector('input[type="url"]')).toBeNull();
+    host.querySelector<HTMLButtonElement>('.publish-panel generic-button button')?.click();
     fixture.componentInstance.submitExternal();
 
-    expect(emitted).toEqual([
-      { type: 'GITHUB_REPO', title: 'TP final', externalUrl: 'https://github.com/utn/tp' },
-    ]);
+    expect(requested).toBe(1);
+    expect(emitted).toEqual([]);
   });
 
-  it('hands over the token of a private repository once and forgets it', () => {
-    fixture.componentRef.setInput('initialType', 'GITHUB_REPO');
-    fixture.detectChanges();
-    const emitted: unknown[] = [];
-    fixture.componentInstance.externalSubmitted.subscribe(value => emitted.push(value));
-
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Token de GitHub (solo para repositorios privados)');
-    expect(host.querySelector('input[type="password"]')).not.toBeNull();
-
-    const token = 'github_pat_' + 'a'.repeat(40);
-    fixture.componentInstance.title.set('TP privado');
-    fixture.componentInstance.externalUrl.set('https://github.com/utn/tp');
-    fixture.componentInstance.repositoryToken.set(` ${token} `);
-    fixture.componentInstance.submitExternal();
-
-    expect(emitted).toEqual([
-      {
-        type: 'GITHUB_REPO',
-        title: 'TP privado',
-        externalUrl: 'https://github.com/utn/tp',
-        repositoryToken: token,
-      },
-    ]);
-    expect(fixture.componentInstance.repositoryToken()).toBe('');
-  });
-
-  it('never sends a token with a link', () => {
+  it('publishes a link with its title and address', () => {
     const emitted: unknown[] = [];
     fixture.componentInstance.externalSubmitted.subscribe(value => emitted.push(value));
 
     fixture.componentInstance.setSelectedType('LINK');
-    fixture.componentInstance.repositoryToken.set('github_pat_' + 'a'.repeat(40));
     fixture.componentInstance.title.set('Guía');
     fixture.componentInstance.externalUrl.set('https://example.com');
     fixture.componentInstance.submitExternal();

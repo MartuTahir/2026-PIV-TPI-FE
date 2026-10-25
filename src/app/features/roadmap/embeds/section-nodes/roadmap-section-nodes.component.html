@@ -52,8 +52,15 @@
                 class="node-title-link"
                 variant="link"
                 size="sm"
-                [attr.aria-label]="'roadmapNodes.openFileAria' | t: { title: resource.title }"
-                (click)="openResource.emit(resource.id)"
+                [attr.aria-label]="
+                  expands(resource)
+                    ? null
+                    : ('roadmapNodes.openFileAria' | t: { title: resource.title })
+                "
+                [attr.aria-expanded]="
+                  expands(resource) ? expandedResources().has(resource.id) : null
+                "
+                (click)="pickResource(resource)"
               >
                 {{ node?.name ?? resource.title }}
               </button>
@@ -77,7 +84,14 @@
               <span class="node-title">{{ node?.name }}</span>
             }
             @if (node) {
-              <span class="node-type">{{ nodeTypeLabel[node.type] | t }}</span>
+              <span class="node-type">
+                {{ nodeTypeLabel[node.type] | t }}
+                @if (resource?.kindLabel; as kind) {
+                  · {{ kind }}
+                }
+              </span>
+            } @else if (resource?.kindLabel; as kind) {
+              <span class="node-type node-kind">{{ kind }}</span>
             }
             @if (node && prerequisiteChips().get(node.id); as dependencies) {
               <app-prerequisite-chips
@@ -141,6 +155,13 @@
                 {{ 'common.actions.delete' | t }}
               </generic-button>
             </span>
+          }
+          @if (resource && expands(resource) && expandedResources().has(resource.id)) {
+            <div class="node-detail">
+              <ng-container
+                *ngTemplateOutlet="resourceDetail(); context: { $implicit: resource }"
+              />
+            </div>
           }
         </li>
       } @empty {

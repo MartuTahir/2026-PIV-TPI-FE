@@ -31,8 +31,6 @@ import { CourseContentService } from '../../data-access/course-content.service';
 import {
   CONTENT_URL_MAX_LENGTH,
   validateExternalUrl,
-  validateGithubRepositoryUrl,
-  validateGithubToken,
 } from '../../data-access/course-content.models';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
@@ -329,11 +327,6 @@ export class SectionSettingsPageComponent {
 
   readonly sectionId = input<string>();
   readonly tab = input<string>();
-  /** Type the resources form opens with, from the query: only a GitHub repository is offered. */
-  readonly resourceType = input<string>();
-  readonly initialResourceType = computed(() =>
-    this.resourceType() === 'GITHUB_REPO' ? 'GITHUB_REPO' : null,
-  );
   /** Where the node dialog waits, when the teacher came from it to upload a resource. */
   readonly returnUrl = input<string>();
   /** The way back to the new reading, only for a local path. */
@@ -532,10 +525,7 @@ export class SectionSettingsPageComponent {
     const section = this.section();
     if (!section || !this.canWrite() || this.isPublishingContent()) return;
     const title = value.title.trim();
-    const urlError =
-      value.type === 'GITHUB_REPO'
-        ? validateGithubRepositoryUrl(value.externalUrl)
-        : validateExternalUrl(value.externalUrl);
+    const urlError = validateExternalUrl(value.externalUrl);
     if (!title) {
       this.contentRequestError.set(this.i18n.t('courses.sectionSettings.titleRequired'));
       return;
@@ -544,23 +534,12 @@ export class SectionSettingsPageComponent {
       this.contentRequestError.set(this.i18n.t(urlError, { maxLength: CONTENT_URL_MAX_LENGTH }));
       return;
     }
-    const repositoryToken = value.repositoryToken?.trim() ?? '';
-    const tokenError = validateGithubToken(repositoryToken);
-    if (tokenError) {
-      this.contentRequestError.set(this.i18n.t(tokenError));
-      return;
-    }
     this.isPublishingContent.set(true);
     this.contentRequestError.set('');
     this.contentService
       .publish(
         section.courseCohortId,
-        {
-          type: value.type,
-          title,
-          url: value.externalUrl,
-          ...(repositoryToken ? { repositoryToken } : {}),
-        },
+        { type: value.type, title, url: value.externalUrl },
         section.id,
       )
       .pipe(finalize(() => this.isPublishingContent.set(false)))

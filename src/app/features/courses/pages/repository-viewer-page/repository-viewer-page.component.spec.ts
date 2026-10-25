@@ -233,18 +233,20 @@ describe('RepositoryViewerPageComponent', () => {
       host();
 
       fixture.componentInstance.requestRefresh(PRIVATE);
-      expect(fixture.componentInstance.tokenModalOpen()).toBe(true);
+      expect(fixture.componentInstance.tokenPanelOpen()).toBe(true);
+      expect(host().querySelector('generic-modal')).toBeNull();
+      expect(host().querySelector('input[type="password"]')).not.toBeNull();
       expect(service.refreshRepository).not.toHaveBeenCalled();
 
       fixture.componentInstance.refreshToken.set(` ${TOKEN} `);
       fixture.componentInstance.confirmRefresh(PRIVATE);
 
       expect(service.refreshRepository).toHaveBeenCalledWith('repo-1', TOKEN);
-      expect(fixture.componentInstance.tokenModalOpen()).toBe(false);
+      expect(fixture.componentInstance.tokenPanelOpen()).toBe(false);
       expect(fixture.componentInstance.refreshToken()).toBe('');
     });
 
-    it('keeps the dialog open on a value that is not a token', () => {
+    it('keeps the panel open on a value that is not a token', () => {
       host();
       fixture.componentInstance.requestRefresh(PRIVATE);
 
@@ -252,20 +254,32 @@ describe('RepositoryViewerPageComponent', () => {
       fixture.componentInstance.confirmRefresh(PRIVATE);
 
       expect(service.refreshRepository).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.tokenModalOpen()).toBe(true);
+      expect(fixture.componentInstance.tokenPanelOpen()).toBe(true);
       expect(fixture.componentInstance.tokenError()).toContain('github_pat_');
     });
 
-    it('forgets the token when the dialog is closed', () => {
+    it('forgets the token when the panel is closed', () => {
       host();
       fixture.componentInstance.requestRefresh(PRIVATE);
       fixture.componentInstance.refreshToken.set(TOKEN);
 
-      fixture.componentInstance.onTokenModalOpenChange(false);
+      fixture.componentInstance.closeTokenPanel();
 
       expect(fixture.componentInstance.refreshToken()).toBe('');
       expect(service.refreshRepository).not.toHaveBeenCalled();
     });
+  });
+
+  it('links whoever edits the course to the board that chooses what students see', () => {
+    const link = host().querySelector<HTMLAnchorElement>('a[href*="/repository"]');
+
+    expect(link?.textContent).toContain('Elegir qué ven los alumnos');
+    expect(link?.getAttribute('href')).toContain(
+      '/courses/cohort-1/general/sections/section-1/repository?contentId=repo-1',
+    );
+
+    canWrite.set(false);
+    expect(host().querySelector('a[href*="/repository"]')).toBeNull();
   });
 
   it('says the repository is not there when the content is another kind', () => {

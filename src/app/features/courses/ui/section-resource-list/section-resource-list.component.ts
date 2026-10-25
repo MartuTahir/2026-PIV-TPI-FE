@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericButton, GenericCheckbox, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -14,6 +22,7 @@ import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
 } from '../../../roadmap/ui/prerequisite-chips/prerequisite-chips.component';
+import { RepositoryFolderTreeComponent } from '../repository-folder-tree/repository-folder-tree.component';
 
 /** Part a row plays while a node of the unit is marked: the node, one it needs, or neither. */
 export type DependencyRole = 'focus' | 'prerequisite' | 'dimmed' | null;
@@ -47,6 +56,7 @@ export interface ResourceEntry {
     GenericIcon,
     GenericSpinner,
     PrerequisiteChipsComponent,
+    RepositoryFolderTreeComponent,
     TPipe,
   ],
   template: `
@@ -88,6 +98,17 @@ export interface ResourceEntry {
                   }
                   @if (info?.state === 'blocked') {
                     <span class="resource-title resource-title-blocked">{{ titleOf(row) }}</span>
+                  } @else if (content.type === 'GITHUB_REPO') {
+                    <!-- A repository opens its folders under its row, without leaving the page. -->
+                    <generic-button
+                      class="resource-title-link"
+                      variant="link"
+                      size="sm"
+                      [ariaExpanded]="isExpanded(row)"
+                      (click)="toggleExpanded(row)"
+                    >
+                      {{ titleOf(row) }}
+                    </generic-button>
                   } @else if (opensInViewer(content)) {
                     <generic-button
                       class="resource-title-link"
@@ -140,6 +161,15 @@ export interface ResourceEntry {
                   (checkedChange)="completionRequested.emit()"
                 />
               }
+              @if (content.type === 'GITHUB_REPO' && info?.state !== 'blocked' && isExpanded(row)) {
+                <app-repository-folder-tree
+                  class="repository-contents"
+                  [contentId]="content.id"
+                  [cohortId]="content.courseCohortId"
+                  [sectionId]="content.courseSectionId"
+                  [label]="'courses.repositoryTree.aria' | t: { title: titleOf(row) }"
+                />
+              }
             </li>
           }
           @if (showCompletion() && rows().length === 0) {
@@ -174,6 +204,9 @@ export interface ResourceEntry {
     }
     .completion-control {
       justify-self: end;
+    }
+    .repository-contents {
+      grid-column: 1 / -1;
     }
     ul {
       display: grid;
@@ -310,6 +343,20 @@ export class SectionResourceListComponent {
   readonly completionRequested = output<void>();
 
   private readonly i18n = inject(I18nPort);
+
+  /** Keys of the repository rows open under their title; all start closed. */
+  private readonly expanded = signal<ReadonlySet<string>>(new Set());
+
+  protected isExpanded(row: ResourceEntry): boolean {
+    return this.expanded().has(row.key);
+  }
+
+  protected toggleExpanded(row: ResourceEntry): void {
+    const next = new Set(this.expanded());
+    if (next.has(row.key)) next.delete(row.key);
+    else next.add(row.key);
+    this.expanded.set(next);
+  }
 
   /**
    * Files, YouTube or Vimeo videos and GitHub repositories open in their viewer; any other address

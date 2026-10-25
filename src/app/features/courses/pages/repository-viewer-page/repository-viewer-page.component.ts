@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { finalize } from 'rxjs';
 
@@ -7,8 +7,8 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCard,
   GenericInput,
-  GenericModal,
   GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
@@ -47,10 +47,11 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
     GenericInput,
-    GenericModal,
     GenericPageLoading,
     RepositoryBrowserComponent,
+    RouterLink,
     TPipe,
   ],
   template: `
@@ -74,6 +75,24 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
             }
           </div>
           <div class="page-actions">
+            @if (canWrite() && repository.courseSectionId; as sectionId) {
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="[
+                  '/courses',
+                  repository.courseCohortId,
+                  'general',
+                  'sections',
+                  sectionId,
+                  'repository',
+                ]"
+                [queryParams]="{ contentId: repository.id, returnUrl: currentUrl() }"
+              >
+                {{ 'courses.repository.editSelection' | t }}
+              </a>
+            }
             @if (canWrite()) {
               <generic-button
                 variant="secondary"
@@ -112,34 +131,37 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
             <p>{{ refreshError() }}</p>
           </generic-callout>
         }
-        <generic-modal
-          [open]="tokenModalOpen()"
-          [title]="'courses.repository.tokenTitle' | t"
-          [subtitle]="'courses.repository.tokenSubtitle' | t"
-          [closeLabel]="'courses.repository.tokenClose' | t"
-          (openChange)="onTokenModalOpenChange($event)"
-        >
-          <generic-input
-            type="password"
-            autocomplete="off"
-            [label]="'courses.repository.tokenLabel' | t"
-            [error]="tokenError()"
-            [value]="refreshToken()"
-            (valueChange)="refreshToken.set($event)"
-          />
-          <generic-button footer variant="ghost" type="button" (click)="closeTokenModal()">
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button
-            footer
-            variant="primary"
-            type="button"
-            [disabled]="!refreshToken().trim()"
-            (click)="confirmRefresh(repository)"
-          >
-            {{ 'courses.repository.tokenConfirm' | t }}
-          </generic-button>
-        </generic-modal>
+        @if (tokenPanelOpen()) {
+          <!-- Inline, not a modal: the token is a short form and the repository stays in sight. -->
+          <generic-card padding="md">
+            <section class="token-panel" aria-labelledby="repository-token-title">
+              <h2 class="token-title" id="repository-token-title">
+                {{ 'courses.repository.tokenTitle' | t }}
+              </h2>
+              <p class="page-details">{{ 'courses.repository.tokenSubtitle' | t }}</p>
+              <generic-input
+                type="password"
+                autocomplete="off"
+                [label]="'courses.repository.tokenLabel' | t"
+                [error]="tokenError()"
+                [value]="refreshToken()"
+                (valueChange)="refreshToken.set($event)"
+              />
+              <div class="token-actions">
+                <generic-button variant="ghost" (click)="closeTokenPanel()">
+                  {{ 'courses.common.cancel' | t }}
+                </generic-button>
+                <generic-button
+                  variant="primary"
+                  [disabled]="!refreshToken().trim()"
+                  (click)="confirmRefresh(repository)"
+                >
+                  {{ 'courses.repository.tokenConfirm' | t }}
+                </generic-button>
+              </div>
+            </section>
+          </generic-card>
+        }
         @if (repository.repository?.treeTruncated) {
           <generic-callout tone="warning" [title]="'courses.repository.truncatedTitle' | t">
             <p>{{ 'courses.repository.truncatedBody' | t }}</p>
@@ -275,7 +297,9 @@ export class RepositoryViewerPageComponent {
     const content = this.content();
     return content ? isPrivateRepository(content) : false;
   });
-  readonly tokenModalOpen = signal(false);
+  readonly tokenPanelOpen = signal(false);
+  /** This page, to come back to it from the repository board. */
+  readonly currentUrl = (): string => this.router.url;
   /** Token pasted to refresh a private repository; cleared as soon as it is sent. */
   readonly refreshToken = signal('');
   readonly tokenError = signal('');
@@ -295,7 +319,7 @@ export class RepositoryViewerPageComponent {
     if (!this.canWrite() || this.refreshing()) return;
     if (isPrivateRepository(content)) {
       this.tokenError.set('');
-      this.tokenModalOpen.set(true);
+      this.tokenPanelOpen.set(true);
       return;
     }
     this.refresh(content);
@@ -308,18 +332,14 @@ export class RepositoryViewerPageComponent {
       this.tokenError.set(error ? this.i18n.t(error) : '');
       return;
     }
-    this.closeTokenModal();
+    this.closeTokenPanel();
     this.refresh(content, token);
   }
 
-  closeTokenModal(): void {
-    this.tokenModalOpen.set(false);
+  closeTokenPanel(): void {
+    this.tokenPanelOpen.set(false);
     this.refreshToken.set('');
     this.tokenError.set('');
-  }
-
-  onTokenModalOpenChange(open: boolean): void {
-    if (!open) this.closeTokenModal();
   }
 
   /**

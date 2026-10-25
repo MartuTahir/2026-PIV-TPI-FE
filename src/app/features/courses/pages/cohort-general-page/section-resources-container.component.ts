@@ -29,6 +29,7 @@ import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
+import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
 import {
   contentDetails,
   contentIconName,
@@ -88,6 +89,7 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
     GenericConfirmModal,
     GenericIcon,
     PrerequisiteChipsComponent,
+    RepositoryFolderTreeComponent,
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
     TPipe,
@@ -448,6 +450,10 @@ export class SectionResourcesContainerComponent {
         : contentDetails(this.i18n, content),
       url: opensThroughCourses(content) ? null : content.externalUrl,
       ...(isHtmlPage(content) ? { htmlPage: true } : {}),
+      // A repository opens its folders under its own row, without leaving the page.
+      ...(content.type === 'GITHUB_REPO'
+        ? { expandable: true, kindLabel: this.i18n.t('courses.resourceList.repositoryUnnamed') }
+        : {}),
     }));
   });
 
