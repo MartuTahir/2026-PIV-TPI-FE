@@ -7,6 +7,7 @@ export { provideRoadmapEditor } from './roadmap-editor.providers';
 export {
   RoadmapSectionNodesComponent,
   type ResourceTarget,
+  type CourseSectionAncestor,
 } from './section-nodes/roadmap-section-nodes.component';
 export {
   nodeRequirementsOf,
