@@ -7550,6 +7550,37 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "placeholder": {
+      "title": "Sección en construcción",
+      "description": "Esta sección está en construcción. El equipo la va a completar próximamente."
+    },
+    "userDelete": {
+      "title": "Eliminar usuario",
+      "codeTitle": "Confirmá con tu código",
+      "codeLead": "Te enviamos un código de verificación por email. Ingresalo para eliminar definitivamente a",
+      "confirmLead": "Esta acción es irreversible. Vas a tener que confirmar tu contraseña y un código de verificación.",
+      "emailLabel": "Email de la cuenta a eliminar",
+      "emailPlaceholder": "nombre@frc.utn.edu.ar",
+      "passwordLabel": "Tu contraseña",
+      "passwordPlaceholder": "Tu contraseña de administrador",
+      "confirmDelete": "Eliminar definitivamente",
+      "sendCode": "Enviar código",
+      "sending": "Enviando…",
+      "deleted": "Usuario eliminado",
+      "errors": {
+        "invalidCode": "El código de verificación es incorrecto o venció.",
+        "lastAdmin": "No se puede eliminar al último administrador.",
+        "userNotFound": "Ese usuario ya no existe. Actualizá la lista.",
+        "generic": "No pudimos eliminar el usuario. Probá de nuevo.",
+        "noAccount": "No pudimos identificar tu cuenta. Recargá la página.",
+        "codeNotSent": "No pudimos enviar el código de verificación.",
+        "wrongPassword": "Tu contraseña actual es incorrecta.",
+        "tooManyAttempts": "Demasiados intentos. Probá de nuevo en un rato."
+      }
+    },
+    "otp": {
+      "label": "Código de verificación"
+    },
     "parameterValues": {
       "yes": "Sí",
       "no": "No",
@@ -7632,6 +7663,81 @@
       }
     },
     "triggers": {
+      "catalog": {
+        "title": "Catálogo de Disparadores",
+        "subtitle": "Administración de disparadores de eventos vinculados a plantillas de notificación.",
+        "newTrigger": "+ Nuevo Disparador",
+        "createAria": "Crear nuevo disparador de notificación",
+        "operationErrorTitle": "Error en la operación",
+        "loading": "Cargando catálogo de disparadores...",
+        "loadErrorTitle": "Error al cargar el catálogo",
+        "loadErrorText": "No fue posible obtener el catálogo de disparadores desde el servidor.",
+        "retry": "Reintentar",
+        "retryAria": "Reintentar carga del catálogo de disparadores",
+        "emptyRegion": "Catálogo sin elementos",
+        "emptyTitle": "No hay disparadores configurados",
+        "emptyText": "Aún no se han dado de alta disparadores de notificación en el catálogo del sistema.",
+        "createFirstAria": "Crear el primer disparador del sistema",
+        "caption": "Disparadores de notificación",
+        "assigned": "Asignada",
+        "noTemplate": "Sin plantilla",
+        "protected": "Protegido",
+        "configurable": "Configurable",
+        "pause": "Pausar",
+        "activate": "Activar",
+        "edit": "Editar",
+        "pauseAria": "Pausar disparador {{ name }}",
+        "activateAria": "Activar disparador {{ name }}",
+        "editAria": "Editar disparador {{ name }}",
+        "requiredAria": "Disparador obligatorio del sistema {{ name }}; no puede pausarse",
+        "channelInApp": "En la app",
+        "statusValue": {
+          "ACTIVO": "Activo",
+          "INACTIVO": "Inactivo"
+        },
+        "columns": {
+          "trigger": "Disparador (Trigger)",
+          "template": "Plantilla asignada",
+          "channel": "Canal",
+          "type": "Tipo",
+          "status": "Estado",
+          "actions": "Acción"
+        },
+        "statusChangeFailed": "No pudimos cambiar el estado del disparador. Actualizá la lista y volvé a intentar."
+      },
+      "form": {
+        "titleCreate": "Nuevo Disparador de Notificación",
+        "titleEdit": "Editar Disparador",
+        "close": "Cerrar formulario modal",
+        "idLabel": "Identificador (Trigger ID)",
+        "idPlaceholder": "EJ: NUEVO_DESAFIO_PUBLICADO",
+        "idHint": "El identificador no puede modificarse una vez creado.",
+        "nameLabel": "Nombre Descriptivo",
+        "namePlaceholder": "Ej: Aviso de nuevo desafío disponible",
+        "nameRequired": "El nombre del disparador es obligatorio.",
+        "currentTemplate": "Plantilla actual:",
+        "templateLabelEdit": "Reasignar Plantilla (Template ID)",
+        "templateLabelCreate": "Plantilla Asignada (Template ID)",
+        "templatePlaceholder": "Ej: TPL_DESAFIO_PUBLICADO",
+        "templateRequired": "La plantilla asociada es obligatoria.",
+        "statusLabel": "Estado",
+        "statusHintLocked": "Disparador obligatorio del sistema: no puede desactivarse.",
+        "statusInactiveLocked": "Inactivo (bloqueado por el sistema)",
+        "channelLabel": "Canal",
+        "reasonLabel": "Motivo de la Operación (Auditoría)",
+        "reasonPlaceholder": "Describa el motivo por el cual se da de alta o modifica este disparador...",
+        "reasonRequired": "El motivo de la operación es obligatorio para auditoría.",
+        "createAria": "Crear nuevo disparador",
+        "saveAria": "Guardar cambios del disparador",
+        "saving": "Guardando...",
+        "create": "Crear Disparador",
+        "save": "Guardar Cambios",
+        "idRequired": "El identificador del disparador es obligatorio.",
+        "idFormat": "Debe respetar el formato UPPER_SNAKE_CASE (ej: NUEVO_DESAFIO).",
+        "createFailed": "No pudimos dar de alta el disparador. Revisá los datos ingresados y volvé a intentar.",
+        "saveFailed": "No pudimos guardar los cambios del disparador. Revisá los valores ingresados y volvé a intentar.",
+        "systemRequiredError": "Este disparador es obligatorio para el funcionamiento de la plataforma y no se puede desactivar."
+      },
       "statusDialog": {
         "titleDeactivate": "¿Pausar el disparador?",
         "titleActivate": "¿Activar el disparador?",
@@ -8417,12 +8523,142 @@
       }
     },
     "userRole": {
+      "updated": "Rol actualizado",
+      "pick": "Elegí el nuevo rol para este usuario.",
+      "errors": {
+        "lastAdmin": "No se puede quitar el rol ADMIN al último administrador.",
+        "invalidTransition": "Ese cambio de rol no está permitido.",
+        "userNotFound": "Ese usuario ya no existe. Actualizá la lista.",
+        "generic": "No pudimos cambiar el rol. Probá de nuevo."
+      },
       "closeLabel": "Cerrar panel de rol"
     },
     "usersList": {
+      "title": "Usuarios",
+      "newUser": "+ Nuevo usuario",
+      "empty": "Todavía no hay usuarios.",
+      "noun": "usuarios",
+      "countOne": "{{ count }} usuario",
+      "countMany": "{{ count }} usuarios",
+      "loadErrorTitle": "No pudimos cargar los usuarios",
+      "createPanel": "Alta de administrador",
+      "rolePanel": "Cambiar rol de usuario",
+      "search": {
+        "label": "Buscar usuarios",
+        "placeholder": "Buscar por nombre o email…",
+        "clear": "Borrar búsqueda"
+      },
+      "noMatch": {
+        "title": "Ningún usuario coincide con los filtros.",
+        "description": "Probá con otra búsqueda o quitá algún filtro."
+      },
+      "columns": {
+        "user": "Usuario",
+        "email": "Email",
+        "role": "Rol",
+        "status": "Estado",
+        "createdAt": "Alta",
+        "actions": "Acciones"
+      },
+      "status": {
+        "ACTIVE": "Activo",
+        "PENDING_EMAIL": "Pendiente de email",
+        "PENDING_COURSE": "Pendiente de curso",
+        "DEACTIVATED": "Desactivado"
+      },
+      "menu": {
+        "profile": "Ver perfil",
+        "role": "Cambiar rol",
+        "delete": "Eliminar"
+      },
+      "errors": {
+        "network": "No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo.",
+        "server": "El servidor no pudo procesar la solicitud. Por favor, reintentá en unos momentos.",
+        "generic": "No pudimos cargar los usuarios. Si tu conexión a internet funciona correctamente, reintentá en unos instantes."
+      },
       "rowActionsAria": "Acciones para {{ name }}"
     },
     "whitelist": {
+      "title": "Solicitudes de acceso",
+      "view": "Vista",
+      "proposeGroup": "Habilitar email",
+      "notInList": "no está en la lista",
+      "enabling": "Habilitando…",
+      "enableAsProfessor": "Habilitar como Profesor",
+      "enableAsManager": "Habilitar como Gestor",
+      "search": {
+        "label": "Buscar o habilitar un email",
+        "placeholder": "Buscar o habilitar un email…",
+        "clear": "Borrar búsqueda"
+      },
+      "views": {
+        "enabled": "Habilitados",
+        "pending": "Pendientes",
+        "done": "Finalizadas"
+      },
+      "columns": {
+        "email": "Email",
+        "role": "Rol",
+        "added": "Agregado",
+        "actions": "Acciones",
+        "reason": "Motivo",
+        "requested": "Pedida",
+        "expires": "Vence",
+        "result": "Resultado",
+        "detail": "Detalle",
+        "date": "Fecha"
+      },
+      "status": {
+        "PENDING": "Pendiente",
+        "APPROVED": "Aprobada",
+        "REJECTED": "Rechazada",
+        "EXPIRED": "Vencida"
+      },
+      "loadError": {
+        "search": "No pudimos buscar en la lista.",
+        "list": "No pudimos cargar la lista blanca.",
+        "requests": "No pudimos cargar las solicitudes."
+      },
+      "serviceHint": "Revisá que el servicio esté activo.",
+      "remove": "Quitar",
+      "removeAria": "Quitar {{ email }}",
+      "noMatchEnabled": {
+        "title": "Ningún email habilitado coincide.",
+        "description": "Escribí el email completo para habilitarlo."
+      },
+      "emptyEnabled": "Todavía no hay emails habilitados.",
+      "pageStatus": "Página {{ page }} de {{ pages }} · {{ count }} emails",
+      "noun": "emails",
+      "approveNote": "Al aprobar, el email queda habilitado como",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "noMatchRequests": "Ninguna solicitud coincide.",
+      "nonePending": "No hay solicitudes pendientes.",
+      "noneDone": "Todavía no hay solicitudes finalizadas.",
+      "expiredOn": "Venció: {{ at }}",
+      "rejectModal": {
+        "title": "Rechazar solicitud",
+        "reasonLabel": "Motivo (obligatorio)",
+        "reasonPlaceholder": "ej. el email no corresponde a la cátedra",
+        "reasonRequired": "Escribí el motivo del rechazo."
+      },
+      "removeModal": {
+        "title": "¿Quitar de la whitelist?",
+        "body": "ya no va a poder registrarse. Si ya tiene una cuenta creada, sigue activa: para desactivarla, hacelo desde Usuarios."
+      },
+      "toasts": {
+        "added": "Email habilitado en la lista blanca",
+        "alreadyEnabled": "Ese email ya está habilitado.",
+        "addFailed": "No pudimos habilitar el email",
+        "removed": "Email quitado de la lista blanca",
+        "removeFailed": "No pudimos quitar el email",
+        "listChanged": "La lista cambió. Volvimos a la primera página.",
+        "reasonRequired": "El rechazo exige un motivo",
+        "approved": "Solicitud aprobada",
+        "rejected": "Solicitud rechazada",
+        "requestExpired": "La solicitud venció y ya no puede aprobarse ni rechazarse.",
+        "reviewFailed": "No fue posible actualizar el estado de la solicitud. Por favor, reintentá la acción."
+      },
       "rejecting": "Rechazando…",
       "inviteLabel": "Invitar por email",
       "inviteHint": "La persona recibirá un enlace para completar el alta.",
@@ -9205,6 +9441,12 @@
           }
         },
         "catalog": {
+          "search": {
+            "label": "Buscar parámetro",
+            "placeholder": "Buscar por clave, nombre o descripción"
+          },
+          "noMatch": "Ningún parámetro coincide con la búsqueda.",
+          "readOnlyHint": "Solo ADMIN puede editar parámetros",
           "loading": "Cargando catálogo de parámetros...",
           "errorTitle": "Error al cargar parámetros",
           "caption": "Catálogo de parámetros globales",
