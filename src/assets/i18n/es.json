@@ -13278,6 +13278,7 @@
       "filtersDone": "Listo"
     },
     "participantsTable": {
+      "paginationNoun": "participantes",
       "aria": "Nómina de participantes",
       "name": "Participante",
       "role": "Rol",
