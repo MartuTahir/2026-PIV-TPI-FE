@@ -1,6 +1,6 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -59,17 +59,27 @@ export class CalibrationRunsService {
   }
 
   /**
-   * Loads one calibration run with its per-dimension errors.
+   * Reactive query of one calibration run with its per-dimension errors, keyed
+   * by the selected run. A newer id cancels the request in flight, so a late
+   * response never replaces it.
    *
-   * @param runId the run id.
-   * @returns the run with its errors, flattened by `toRunDetail`.
+   * @param runId the selected run; null or empty sends no request.
+   * @returns the run with its errors, flattened by `toRunDetail`; undefined while it loads.
    */
-  getRun(runId: string): Observable<unknown> {
-    return this.httpService
-      .get<unknown>(`${CALIBRATION_RUNS_ENDPOINT}/${encodeURIComponent(runId)}`, {
-        context: this.requestContext(),
-      })
-      .pipe(map(toRunDetail));
+  runResource(runId: () => string | null): HttpResourceRef<unknown> {
+    return this.httpService.resource<unknown>(
+      () => {
+        const id = runId();
+        if (!id) {
+          return undefined;
+        }
+        return {
+          url: `${CALIBRATION_RUNS_ENDPOINT}/${encodeURIComponent(id)}`,
+          context: this.requestContext(),
+        };
+      },
+      { parse: toRunDetail },
+    );
   }
 
   /**

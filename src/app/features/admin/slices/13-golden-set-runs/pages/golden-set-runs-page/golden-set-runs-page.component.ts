@@ -108,9 +108,6 @@ export class GoldenSetRunsPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
 
-  /** Sequence of the last detail request, to drop out-of-order responses. */
-  private detailRequestId = 0;
-
   protected readonly help = GOLDEN_SET_RUNS_HELP_TOPICS;
 
   /** Reactive query of the calibration runs (raw free object). */
@@ -205,14 +202,41 @@ export class GoldenSetRunsPageComponent {
     return error ? this.messageOf(error) : null;
   });
 
-  /** Run selected for the per-dimension detail. */
-  readonly selectedRun = signal<CalibrationRun | null>(null);
+  /** Id of the run whose per-dimension detail is open; null when the drawer is closed. */
+  readonly selectedRunId = signal<string | null>(null);
 
-  /** Last operation error, shown as a callout. */
+  /** Detail of the selected run. The resource drops responses for a previous id on its own. */
+  readonly runDetail = this.service.runResource(this.selectedRunId);
+
+  /** Run selected for the per-dimension detail, once its detail has loaded. */
+  readonly selectedRun = computed<CalibrationRun | null>(() => {
+    if (!this.selectedRunId() || this.runDetail.isLoading() || this.runDetail.error()) {
+      return null;
+    }
+    return (this.runDetail.value() as CalibrationRun | undefined) ?? null;
+  });
+
+  /** Mapped error of the detail read, when it failed. */
+  readonly detailError = computed<string | null>(() => {
+    const error = this.runDetail.error();
+    return this.selectedRunId() && error ? this.messageOf(error) : null;
+  });
+
+  /** Last operation error. */
   readonly errorMessage = signal<string | null>(null);
 
   /** Expected evaluator unavailability is a warning; other failures remain errors. */
   readonly errorTone = signal<'warning' | 'danger'>('danger');
+
+  /** Error shown as a callout: the last operation one, or else the detail read one. */
+  readonly calloutMessage = computed<string | null>(
+    () => this.errorMessage() ?? this.detailError(),
+  );
+
+  /** Tone of the callout; a failed detail read is always an error. */
+  readonly calloutTone = computed<'warning' | 'danger'>(() =>
+    this.errorMessage() ? this.errorTone() : 'danger',
+  );
 
   /** Confirmation shown after starting a run. */
   readonly successMessage = signal<string | null>(null);
@@ -437,8 +461,9 @@ export class GoldenSetRunsPageComponent {
   }
 
   /**
-   * Loads the per-dimension detail of a run. A newer call wins: responses that
-   * arrive after a later click are dropped.
+   * Opens the per-dimension detail of a run. The detail resource is keyed by
+   * the selected id, so a newer click wins over a response still in flight.
+   * Selecting the same run again retries its read.
    *
    * @param run the run to inspect.
    */
@@ -449,32 +474,18 @@ export class GoldenSetRunsPageComponent {
       this.errorMessage.set(this.i18n.t('admin.calibration.errors.noRunId'));
       return;
     }
-    const requestId = ++this.detailRequestId;
     this.errorMessage.set(null);
     this.errorTone.set('danger');
-    this.selectedRun.set(null);
-    this.service
-      .getRun(runId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: detail => {
-          if (requestId === this.detailRequestId) {
-            this.selectedRun.set(detail as CalibrationRun);
-          }
-        },
-        error: error => {
-          if (requestId === this.detailRequestId) {
-            this.errorMessage.set(this.messageOf(error));
-            this.errorTone.set('danger');
-          }
-        },
-      });
+    if (this.selectedRunId() === runId) {
+      this.runDetail.reload();
+      return;
+    }
+    this.selectedRunId.set(runId);
   }
 
   /** Closes the detail drawer; a response still in flight is dropped. */
   closeDetail(): void {
-    this.detailRequestId++;
-    this.selectedRun.set(null);
+    this.selectedRunId.set(null);
   }
 
   /**
