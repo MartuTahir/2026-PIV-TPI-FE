@@ -87,8 +87,8 @@ describe('CalibrationRunsService', () => {
   });
 
   it('starts a run with POST, no body, no case conversion and a fresh Idempotency-Key', () => {
-    service.startRun().subscribe();
-    service.startRun().subscribe();
+    (service.startRun() as Observable<unknown>).subscribe();
+    (service.startRun() as Observable<unknown>).subscribe();
 
     expect(httpService.postCalls[0].url).toBe(CALIBRATION_RUNS_ENDPOINT);
     expect(httpService.postCalls[0].body).toBeUndefined();
@@ -104,7 +104,8 @@ describe('CalibrationRunsService', () => {
   });
 
   it('loads one run detail by id, skipping the case converter', () => {
-    service.getRun('run-9').subscribe();
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+    (service.getRun('run-9') as Observable<unknown>).subscribe();
 
     expect(httpService.getCalls[0].url).toBe('/llm/admin/institutional-calibration/runs/run-9');
     expect(httpService.getCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
@@ -112,7 +113,8 @@ describe('CalibrationRunsService', () => {
   });
 
   it('encodes the run id in the detail URL', () => {
-    service.getRun('run 9/x').subscribe();
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+    (service.getRun('run 9/x') as Observable<unknown>).subscribe();
 
     expect(httpService.getCalls[0].url).toBe(
       '/llm/admin/institutional-calibration/runs/run%209%2Fx',
@@ -125,7 +127,10 @@ describe('CalibrationRunsService', () => {
       dimension_errors: { CORRECTNESS: 0.5 },
     });
     let detail: unknown;
-    service.getRun('run-9').subscribe(value => (detail = value));
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+    (service.getRun('run-9') as Observable<unknown>).subscribe(value => {
+      detail = value;
+    });
 
     expect(detail).toEqual({
       id: 'run-9',

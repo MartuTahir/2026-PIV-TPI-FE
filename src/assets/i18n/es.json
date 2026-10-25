@@ -3253,7 +3253,8 @@
     },
     "languages": {
       "es": "Español",
-      "en": "Inglés"
+      "en": "Inglés",
+      "pt": "Portugués"
     }
   },
   "auth": {
@@ -4490,10 +4491,10 @@
     },
     "preview": {
       "title": "Vista previa",
-      "summary": "Cómo verá esta pregunta el estudiante",
-      "loading": "Cargando vista previa…",
-      "error": "No pudimos cargar la vista previa.",
-      "retry": "Reintentar"
+      "subtitle": "Así lo va a ver el alumno: sin ninguna respuesta marcada.",
+      "loading": "Buscando el cuestionario...",
+      "errorTitle": "No pudimos traer el cuestionario",
+      "errorDescription": "El cuestionario no existe o no es tuyo."
     },
     "score": {
       "title": "Puntaje total",
@@ -6616,7 +6617,10 @@
       "difusion": "Difusión",
       "activeContacts": "Contactos activos",
       "online": "{{ count }} online",
-      "unreadConversations": "{{ count }} conversaciones sin leer"
+      "unreadConversations": "{{ count }} conversaciones sin leer",
+      "expand": "Expandir chat",
+      "collapse": "Contraer chat",
+      "expandedOverlay": "Chat expandido"
     },
     "expanded": {
       "empty": {
@@ -6727,7 +6731,14 @@
       "send": "Enviar individualmente",
       "page": "{{ page }}/{{ total }}",
       "previousPage": "Mensajes anteriores",
-      "nextPage": "Mensajes siguientes"
+      "nextPage": "Mensajes siguientes",
+      "coursesLabel": "Cursos",
+      "allCourses": "Todos los cursos",
+      "selectPeople": "Seleccionar personas",
+      "selectAll": "Seleccionar todos",
+      "emptyPeople": "No hay personas en este curso.",
+      "selectedSingular": "{{ count }} seleccionada",
+      "selectedPlural": "{{ count }} seleccionadas"
     },
     "newGroup": {
       "action": "Nuevo grupo",
@@ -8616,7 +8627,8 @@
         "userNotFound": "Ese usuario ya no existe. Actualizá la lista.",
         "generic": "No pudimos cambiar el rol. Probá de nuevo."
       },
-      "closeLabel": "Cerrar panel de rol"
+      "closeLabel": "Cerrar panel de rol",
+      "title": "Cambiar rol"
     },
     "usersList": {
       "title": "Usuarios",
@@ -18638,7 +18650,18 @@
     "shortcutsButton": "Atajos de teclado",
     "mentorAdvice": "Completá las actividades en orden para consolidar tus conocimientos antes del próximo desafío.",
     "nodesBadgeLabel": "{{ n }} nodos",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}",
+    "subsections": "Subsecciones de la unidad",
+    "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
+    "newNodeInSubsection": "+ Desafío",
+    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}",
+    "shortcutTraverse": "Recorrer nodos y controles",
+    "shortcutNeighbor": "Navegar al nodo vecino",
+    "shortcutSelect": "Seleccionar nodo",
+    "shortcutConnect": "Unir con otro nodo",
+    "shortcutEdges": "Recorrer aristas conectadas",
+    "shortcutDelete": "Eliminar elemento",
+    "shortcutZoom": "Zoom y restablecer"
   },
   "entityEditor": {
     "challengeList": {
@@ -22490,7 +22513,8 @@
       "pointsSum": "Los puntos suman {{ total }}: tienen que sumar exactamente 100 para poder guardar.",
       "review": "Revisar",
       "moreErrors": "…y {{ count }} más",
-      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar)."
+      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar).",
+      "stateBannerAria": "Estado del YAML"
     },
     "limitsEdit": {
       "title": "Perfil y límites",
@@ -24289,7 +24313,8 @@
       "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
       "errorToastTitle": "No pudimos enviar tu evaluación",
       "errorToastBody": "Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar.",
-      "noCohort": "Identificador de cohorte no especificado."
+      "noCohort": "Identificador de cohorte no especificado.",
+      "scaleHint": "Calificá de 1 a 5 estrellas"
     },
     "matrix": {
       "label": "Matriz de evaluación",

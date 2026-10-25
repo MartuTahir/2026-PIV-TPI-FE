@@ -3253,7 +3253,8 @@
     },
     "languages": {
       "es": "Spanish",
-      "en": "English"
+      "en": "English",
+      "pt": "Portuguese"
     }
   },
   "auth": {
@@ -4490,10 +4491,10 @@
     },
     "preview": {
       "title": "Preview",
-      "summary": "How the student will see this question",
-      "loading": "Loading preview…",
-      "error": "We couldn't load the preview.",
-      "retry": "Try again"
+      "subtitle": "How the student will see it: without any marked answer.",
+      "loading": "Loading quiz...",
+      "errorTitle": "Could not load quiz",
+      "errorDescription": "The quiz does not exist or does not belong to you."
     },
     "score": {
       "title": "Total score",
@@ -6616,7 +6617,10 @@
       "difusion": "Broadcast",
       "activeContacts": "Active contacts",
       "online": "{{ count }} online",
-      "unreadConversations": "{{ count }} unread conversations"
+      "unreadConversations": "{{ count }} unread conversations",
+      "expand": "Expand chat",
+      "collapse": "Collapse chat",
+      "expandedOverlay": "Expanded chat"
     },
     "expanded": {
       "empty": {
@@ -6727,7 +6731,14 @@
       "send": "Send individually",
       "page": "{{ page }}/{{ total }}",
       "previousPage": "Previous messages",
-      "nextPage": "Next messages"
+      "nextPage": "Next messages",
+      "coursesLabel": "Courses",
+      "allCourses": "All courses",
+      "selectPeople": "Select people",
+      "selectAll": "Select all",
+      "emptyPeople": "No people in this course.",
+      "selectedSingular": "{{ count }} selected",
+      "selectedPlural": "{{ count }} selected"
     },
     "newGroup": {
       "action": "New group",
@@ -8616,7 +8627,8 @@
         "userNotFound": "That user no longer exists. Refresh the list.",
         "generic": "We could not change the role. Try again."
       },
-      "closeLabel": "Close role panel"
+      "closeLabel": "Close role panel",
+      "title": "Change role"
     },
     "usersList": {
       "title": "Users",
@@ -9367,9 +9379,9 @@
         "ageDays": "{{ days }} d ago",
         "ageNone": "—",
         "summaryAllGood": "All up to date",
-        "summaryLate": "{{ late }} of {{ total }} delayed",
+        "summaryLate": "{{ late }} of {{ total }} {{ lateWord }}",
         "summaryDegraded": "{{ degraded }} of {{ total }} with errors",
-        "summaryBoth": "{{ late }} of {{ total }} delayed and {{ degraded }} with errors",
+        "summaryBoth": "{{ late }} of {{ total }} {{ lateWord }} and {{ degraded }} with errors",
         "delayedSingular": "delayed",
         "delayedPlural": "delayed",
         "viewMode": "View mode",
@@ -18638,7 +18650,18 @@
     "shortcutsButton": "Keyboard shortcuts",
     "mentorAdvice": "Complete activities in order to reinforce your knowledge before the next challenge.",
     "nodesBadgeLabel": "{{ n }} nodes",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}",
+    "subsections": "Subsections of the unit",
+    "subsectionNodes": "{{ name }} · Nodes: {{ n }}",
+    "newNodeInSubsection": "+ Challenge",
+    "newNodeInSubsectionOf": "Add a challenge to the subsection {{ name }}",
+    "shortcutTraverse": "Navigate nodes and controls",
+    "shortcutNeighbor": "Navigate to neighboring node",
+    "shortcutSelect": "Select node",
+    "shortcutConnect": "Connect to another node",
+    "shortcutEdges": "Traverse connected edges",
+    "shortcutDelete": "Delete item",
+    "shortcutZoom": "Zoom and reset"
   },
   "entityEditor": {
     "challengeList": {
@@ -22490,7 +22513,8 @@
       "pointsSum": "Points add up to {{ total }}: they must add up to exactly 100 to save.",
       "review": "Review",
       "moreErrors": "...and {{ count }} more",
-      "targetChange": "Execution target: {{ from }} → {{ to }} (not in the YAML: assigned in Sandbox on save)."
+      "targetChange": "Execution target: {{ from }} → {{ to }} (not in the YAML: assigned in Sandbox on save).",
+      "stateBannerAria": "YAML status"
     },
     "limitsEdit": {
       "title": "Profile and limits",
@@ -24289,7 +24313,8 @@
       "successToastBody": "Thank you for your evaluation. You have completed the mandatory survey.",
       "errorToastTitle": "We couldn't send your evaluation",
       "errorToastBody": "Your answers are still here. Check your connection and try again.",
-      "noCohort": "No cohort identifier was given."
+      "noCohort": "No cohort identifier was given.",
+      "scaleHint": "Rate from 1 to 5 stars"
     },
     "matrix": {
       "label": "Evaluation matrix",

@@ -1,16 +1,17 @@
 import { Component, ChangeDetectionStrategy, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { TPipe } from '../../../core/i18n';
 
 @Component({
   selector: 'app-survey-respond-page',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, TPipe],
   template: `
     <section>
-      <h2>Responder encuesta</h2>
+      <h2>{{ 'surveys.respond.title' | t }}</h2>
       @if (true) {
         <form>
-          <p>Calificá de 1 a 5 estrellas</p>
+          <p>{{ 'surveys.respond.scaleHint' | t }}</p>
         </form>
       }
     </section>
