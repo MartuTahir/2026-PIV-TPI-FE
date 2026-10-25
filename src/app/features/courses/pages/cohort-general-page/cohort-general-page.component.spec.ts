@@ -455,7 +455,7 @@ describe('CohortGeneralPageComponent', () => {
     const component = fixture.componentInstance;
     const compiled = fixture.nativeElement as HTMLElement;
 
-expect(compiled.textContent).toContain('Expandir todo');
+    expect(compiled.textContent).toContain('Expandir todo');
     component.setAllSectionsExpanded(true);
     fixture.detectChanges();
     expect(compiled.textContent).toContain('Cerrar todo');

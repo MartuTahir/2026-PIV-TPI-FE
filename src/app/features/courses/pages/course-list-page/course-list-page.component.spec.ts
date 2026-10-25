@@ -162,7 +162,7 @@ class CoursesServiceStub {
     return this.createCohortResponse;
   }
 
-getProfessors(_options?: {
+  getProfessors(_options?: {
     quiet?: boolean;
   }): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
     return this.professorsResponse;

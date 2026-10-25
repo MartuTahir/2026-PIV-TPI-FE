@@ -936,7 +936,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       return of([]);
     };
 
-const bases$ = this.service.getInstitutionByName(DEFAULT_INSTITUTION_NAME).pipe(
+    const bases$ = this.service.getInstitutionByName(DEFAULT_INSTITUTION_NAME).pipe(
       switchMap((institution: { id: string }) =>
         this.service.getCourseBasesByInstitution(institution.id),
       ),

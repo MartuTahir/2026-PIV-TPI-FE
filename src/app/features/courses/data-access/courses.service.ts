@@ -246,7 +246,7 @@ export class CoursesService {
           role?: string;
           accountStatus?: string;
         }[]
-      >('/users', inlineErrorOptions())
+      >('/users', options.quiet !== false ? inlineErrorOptions() : undefined)
       .pipe(
         map(users =>
           users

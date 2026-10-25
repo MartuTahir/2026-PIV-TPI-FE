@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -422,6 +423,9 @@ export class CohortGroupsPageComponent {
   readonly search = signal('');
   readonly appliedSearch = signal('');
   private searchTimer?: ReturnType<typeof setTimeout>;
+  private readonly _cleanupTimer = inject(DestroyRef).onDestroy(() =>
+    clearTimeout(this.searchTimer),
+  );
   readonly page = signal(0);
   readonly pageSize = PARTICIPANTS_PAGE_SIZE;
   readonly participantOverrides = signal<ReadonlyMap<string, CohortParticipant>>(new Map());
