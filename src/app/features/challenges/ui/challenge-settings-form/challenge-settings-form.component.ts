@@ -158,11 +158,11 @@ export class ChallengeSettingsFormComponent {
     }
 
     if (
-      this.xpEdited() &&
       settings.xp !== null &&
-      !isXpInRange(settings.xp, this.context().xpRange)
+      !isXpInRange(settings.xp, this.xpEdited() ? this.context().xpRange : null)
     ) {
-      const { min, max } = this.xpRange();
+      // The engine ceiling always applies; the difficulty window only from the first edit.
+      const { min, max } = this.xpEdited() ? this.xpRange() : xpRangeOrEngineDefault(null);
       errors['xp'] = t('challengeSettings.validation.xpPoints', { min, maximum: max });
     }
 
