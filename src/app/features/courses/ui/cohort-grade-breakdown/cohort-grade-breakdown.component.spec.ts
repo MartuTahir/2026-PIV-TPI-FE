@@ -12,6 +12,7 @@ try {
   // Already initialized
 }
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseGradeBreakdown, GradebookColumn } from '../../data-access/cohort-grades.models';
 import { CohortGradeBreakdownComponent } from './cohort-grade-breakdown.component';
@@ -141,7 +142,7 @@ describe('CohortGradeBreakdownComponent', () => {
     });
     await TestBed.configureTestingModule({
       imports: [CohortGradeBreakdownComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGradeBreakdownComponent);
   });
@@ -237,12 +238,13 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(history[1].querySelector('.attempt-score')).toBeNull();
   });
 
-  it('shows the submission date only when the attempt has one', () => {
+  it('shows the submission date only when the attempt has one, in the platform zone and format', () => {
     setReady();
 
     const attempts = attemptRows();
     expect(attempts).toHaveLength(3);
-    expect(facts(attempts[0])['Entrega']).not.toBe('');
+    // 14:30 UTC in the default SYS-02 zone (UTC-3) with the default SYS-03 pattern.
+    expect(facts(attempts[0])['Entrega']).toBe('15/06/2026 11:30');
     expect(facts(attempts[1])).not.toHaveProperty('Entrega');
   });
 
