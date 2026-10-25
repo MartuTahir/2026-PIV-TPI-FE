@@ -8423,7 +8423,9 @@
         "alreadyRegistered": "That email is already registered.",
         "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
         "validation": "Check the email address you entered.",
-        "resend": "We couldn't resend the invitation."
+        "resend": "We couldn't resend the invitation.",
+        "loadEntries": "Check your connection and try again in a few seconds.",
+        "listChanged": "The list changed while you were browsing it. Load it again."
       },
       "invitationStates": {
         "ISSUED": "Sent",

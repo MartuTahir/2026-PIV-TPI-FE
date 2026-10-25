@@ -8423,7 +8423,9 @@
         "alreadyRegistered": "Ese correo ya está registrado.",
         "alreadyRegisteredOtherRole": "Ese correo ya está registrado como {{ role }}. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.",
         "validation": "Revisá el correo ingresado.",
-        "resend": "No pudimos reenviar la invitación."
+        "resend": "No pudimos reenviar la invitación.",
+        "loadEntries": "Revisá tu conexión y volvé a intentar en unos segundos.",
+        "listChanged": "La lista cambió mientras la recorrías. Volvé a cargarla."
       },
       "invitationStates": {
         "ISSUED": "Enviada",

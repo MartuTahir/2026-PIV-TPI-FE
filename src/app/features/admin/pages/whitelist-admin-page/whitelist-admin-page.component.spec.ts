@@ -621,7 +621,9 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
     show('Habilitados');
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
-    expect(compiled.textContent).toContain('Reintentá cargar la lista.');
+    expect(compiled.textContent).toContain(
+      'Revisá tu conexión y volvé a intentar en unos segundos.',
+    );
     expect(compiled.querySelector('generic-pagination')).toBeNull();
     click('Reintentar');
     loadPage(0);
@@ -750,7 +752,41 @@ describe('WhitelistAdminPageComponent pagination', () => {
     show('Habilitados');
     expect(compiled.textContent).not.toContain('3fa85f64-5717-4562-b3fc-2c963f66afa6');
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
-    expect(compiled.textContent).toContain('Reintentá cargar la lista.');
+    expect(compiled.textContent).toContain(
+      'Revisá tu conexión y volvé a intentar en unos segundos.',
+    );
+  });
+
+  it('shows the text of a known contract code and no global toast when the list fails', () => {
+    expectPage(0).flush(
+      {
+        ...outOfRangeProblem,
+        type: 'https://tpi.utn.edu.ar/errors/conflict',
+        status: 409,
+        code: 'USERS_EMAIL_NOT_WHITELISTED',
+        detail: 'Email 3fa85f64 is not whitelisted.',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    fixture.detectChanges();
+    show('Habilitados');
+    expect(compiled.textContent).toContain('Ese email no está habilitado para usar la plataforma.');
+    expect(compiled.textContent).not.toContain('3fa85f64');
+    expect(errors).toEqual([]);
+  });
+
+  it('keeps the screen text over a generic agreed type and shows no global toast', () => {
+    expectPage(0).flush(
+      { ...outOfRangeProblem, type: 'https://tpi.utn.edu.ar/errors/unexpected-error', status: 503 },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    fixture.detectChanges();
+    show('Habilitados');
+    expect(compiled.textContent).toContain(
+      'Revisá tu conexión y volvé a intentar en unos segundos.',
+    );
+    expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
+    expect(errors).toEqual([]);
   });
 
   it('cancels an older navigation request when an enabled email reloads page zero', () => {
