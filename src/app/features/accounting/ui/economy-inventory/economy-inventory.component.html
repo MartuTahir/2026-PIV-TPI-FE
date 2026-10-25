@@ -278,7 +278,8 @@
     (overlayKeydown)="onPopupKeydown($event)"
     (attach)="focusPopup()"
   >
-    <!-- Focus enters the popup when it opens, so its title is read, and Tab stays inside it. -->
+    <!-- Focus enters the popup when it opens, so its title is read, and Tab stays inside it. It is
+      not modal: the tiles and free slots behind it still pick another item or take this one. -->
     <section
       #popupPanel
       tabindex="-1"
@@ -286,7 +287,6 @@
       [class.above]="popupPlacement().above"
       [attr.data-align]="popupPlacement().align"
       role="dialog"
-      aria-modal="true"
       aria-labelledby="inventory-popup-title"
       cdkTrapFocus
     >

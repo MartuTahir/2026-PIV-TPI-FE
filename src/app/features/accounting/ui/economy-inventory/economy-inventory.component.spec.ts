@@ -448,11 +448,11 @@ describe('EconomyInventoryComponent', () => {
     expect(screen.picked()).toBeNull();
   });
 
-  it('marks the popup as a modal dialog, since focus stays inside it', () => {
+  it('marks the popup as a non-modal dialog, since the tiles behind it still respond', () => {
     click(poolTile('Libro de Signals'));
 
     expect(popup()?.getAttribute('role')).toBe('dialog');
-    expect(popup()?.getAttribute('aria-modal')).toBe('true');
+    expect(popup()?.hasAttribute('aria-modal')).toBe(false);
   });
 
   it('moves focus into the popup and back to the tile when its close button is pressed', async () => {
