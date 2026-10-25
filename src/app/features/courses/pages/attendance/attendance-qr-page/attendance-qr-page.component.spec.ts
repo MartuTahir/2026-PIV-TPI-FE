@@ -186,6 +186,65 @@ describe('AttendanceQrPageComponent', () => {
     expect(liveCall).toHaveBeenCalledTimes(3);
   });
 
+  it('skips a poll tick while the previous live read is still pending', async () => {
+    const pending = new Subject<ReturnType<typeof live>>();
+    liveCall.mockReturnValueOnce(pending);
+    create();
+    await advance(0);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    await advance(9000);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    pending.next(live());
+    pending.complete();
+    await advance(3000);
+    expect(liveCall).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not poll while the tab is hidden and reads again when it comes back', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    create();
+    await advance(0);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    await advance(9000);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(liveCall).toHaveBeenCalledTimes(2);
+    visibility.mockRestore();
+  });
+
+  it('shows a sync warning after a failed poll and clears it after a successful refresh', async () => {
+    liveCall
+      .mockReturnValueOnce(throwError(() => new Error('request failed')))
+      .mockReturnValue(of(live()));
+    create();
+    await advance(0);
+
+    expect(text()).toContain('No se pudo actualizar la asistencia en vivo.');
+    expect(text()).toContain('La lista puede estar desactualizada.');
+
+    await advance(3000);
+
+    expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
+    expect(liveCall).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the sync warning when a manual refresh fails and clears it on retry', async () => {
+    liveCall.mockReturnValueOnce(throwError(() => new Error('request failed')));
+    create('CLOSED');
+    await advance(0);
+
+    expect(text()).toContain('No se pudo actualizar la asistencia en vivo.');
+    button('Reintentar').click();
+    await advance(0);
+
+    expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
+  });
+
   it('reads a class that is closed once instead of polling it', async () => {
     liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
     create('CLOSED');

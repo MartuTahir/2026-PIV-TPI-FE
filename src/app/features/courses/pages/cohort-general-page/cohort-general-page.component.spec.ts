@@ -1,10 +1,12 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import type { ResourceRef } from '@angular/core';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -33,6 +35,7 @@ import { SectionRestrictionsService } from '../../data-access/section-restrictio
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
+import { GeneralSectionCardComponent } from './general-section-card.component';
 
 class CoursesServiceStub {
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
@@ -143,6 +146,18 @@ class CourseContentServiceStub {
     (_courseCohortId: () => string | undefined, _courseSectionId: () => string | undefined) =>
       this.contentsResource,
   );
+  readonly contentsBySection = signal<Record<string, CourseContent[]> | undefined>({
+    [this.content.courseSectionId ?? '']: [this.content],
+  });
+  listContentsBySection = vi.fn(
+    (_courseCohortId: () => string | undefined, _courseSectionIds: () => readonly string[]) =>
+      ({
+        value: this.contentsBySection,
+        isLoading: () => false,
+        error: () => undefined,
+        reload: vi.fn<() => void>(),
+      }) as unknown as ResourceRef<Record<string, CourseContent[]> | undefined>,
+  );
   getDownloadUrl = vi.fn<
     (_contentId: string, _inline: boolean) => Observable<CourseContentDownload>
   >(() =>
@@ -241,6 +256,71 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
   });
 
+  describe('expand and collapse all sections', () => {
+    it('toggles expandAll signal and flips button label', () => {
+      const component = fixture.componentInstance;
+      expect(component.allExpanded()).toBeNull();
+
+      component.toggleExpandAll();
+      expect(component.allExpanded()).toBe(true);
+
+      component.toggleExpandAll();
+      expect(component.allExpanded()).toBe(false);
+    });
+  });
+
+  describe('published resources of the sections', () => {
+    const sectionId = '11111111-1111-4111-8111-111111111111';
+
+    it('reads the contents of every section once', () => {
+      expect(contentService.listContentsBySection).toHaveBeenCalledTimes(1);
+      const [cohortId, sectionIds] = contentService.listContentsBySection.mock.calls[0];
+      expect(cohortId()).toBe('cohort-200');
+      expect(sectionIds()).toContain(sectionId);
+    });
+
+    it('hands the published resources of each section to its card', () => {
+      const card = fixture.debugElement.query(By.directive(GeneralSectionCardComponent));
+      const counts = (card.componentInstance as GeneralSectionCardComponent).resourceCounts();
+
+      expect(counts?.get(sectionId)).toBe(1);
+    });
+
+    it('adds the published resources to the activities of the summary', () => {
+      const ready = (id: string): CourseContent => ({ ...contentService.content, id });
+      contentService.contentsBySection.set({
+        [sectionId]: [ready('a'), ready('b'), ready('c'), { ...ready('d'), status: 'PENDING' }],
+      });
+      fixture.detectChanges();
+
+      const nodes = TestBed.inject(RoadmapStore)
+        .sections()
+        .flatMap(section => section.activities);
+      const otherNodes = nodes.filter(node => node.type !== 'theory').length;
+      const component = fixture.componentInstance;
+      expect(component.contentSummary()).toBe(
+        `${component.sections().length} unidades · ${3 + otherNodes} actividades`,
+      );
+    });
+
+    it('counts the reading nodes instead while the resources load', () => {
+      contentService.contentsBySection.set(undefined);
+      fixture.detectChanges();
+
+      const nodes = TestBed.inject(RoadmapStore)
+        .sections()
+        .flatMap(section => section.activities);
+      const component = fixture.componentInstance;
+      expect(component.resourceCounts()).toBeNull();
+      const activities = nodes.length;
+      expect(component.contentSummary()).toBe(
+        activities === 0 && component.sections().length === 0
+          ? ''
+          : `${component.sections().length} unidades · ${activities} actividades`,
+      );
+    });
+  });
+
   it('renders the content header with the primary create action', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Contenido del curso');
@@ -308,6 +388,21 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Unidad 1');
   });
 
+  it('expands and collapses every root section from the course overview controls', () => {
+    const component = fixture.componentInstance;
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.textContent).toContain('Expandir todas');
+    expect(compiled.textContent).toContain('Contraer todas');
+    component.setAllSectionsExpanded(true);
+    fixture.detectChanges();
+    expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(true);
+
+    component.setAllSectionsExpanded(false);
+    fixture.detectChanges();
+    expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(false);
+  });
+
   it('explains the section visibility to the teaching staff next to the content heading', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const labels = [...compiled.querySelectorAll('.tab-header-title-row app-help-hint button')].map(
@@ -318,7 +413,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('explains the locked sections to a student instead of the visibility', () => {
+  it('explains the course content to a student instead of the visibility', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
     facade.setMembership({
       courseCohortId: mockCohort.id,
@@ -333,7 +428,24 @@ describe('CohortGeneralPageComponent', () => {
       ),
     ].map(button => button.getAttribute('aria-label'));
 
-    expect(labels).toEqual(['Ayuda: Secciones bloqueadas']);
+    expect(labels).toEqual(['Ayuda: Contenido del curso']);
+  });
+
+  it('explains locked sections on a locked section card to a student', () => {
+    facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    sectionsService.sectionItems.set([{ ...sectionsService.section, accessState: 'LOCKED' }]);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const lockedHint = compiled.querySelector('.locked-node .section-heading app-help-hint button');
+    expect(lockedHint?.getAttribute('aria-label')).toBe('Ayuda: Secciones bloqueadas');
+    expect(compiled.querySelector('h3 app-help-hint')).toBeNull();
   });
 
   it('shows the section visibility badge to the teaching staff', () => {
@@ -717,39 +829,147 @@ describe('CohortGeneralPageComponent', () => {
       'section-2',
       sectionsService.section.id,
     ]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const renderedTitles = Array.from(
+      host.querySelectorAll('.section-item .section-title'),
+      (title: Element) => title.textContent?.trim(),
+    );
+    expect(renderedTitles).toEqual(['Unidad 2', 'Unidad 1']);
   });
 
-  it('sends the whole section tree when a section with subsections is dropped (M-08)', () => {
-    const section1 = sectionsService.section;
-    const section2: SectionResponse = {
-      ...sectionsService.section,
-      id: 'section-2',
-      title: 'Unidad 2',
-      orderIndex: 1,
-    };
-    const subsection: SectionResponse = {
-      ...sectionsService.section,
-      id: 'section-1-1',
-      title: 'Subunidad 1.1',
-      parentSectionId: section1.id,
-      orderIndex: 1,
-    };
-    sectionsService.sectionItems.set([section1, section2, subsection]);
+  it('sends every section ID when reordering roots with nested and orphaned subsections', () => {
+    const root = sectionsService.section;
+    const root2 = { ...root, id: 'root-2', orderIndex: 2 };
+    const child = { ...root, id: 'child', parentSectionId: root.id };
+    const nested = { ...root, id: 'nested', parentSectionId: child.id };
+    const orphan = { ...root, id: 'orphan', parentSectionId: 'missing-parent' };
+    sectionsService.sectionItems.set([root, nested, root2, orphan, child]);
     fixture.detectChanges();
 
     const component = fixture.componentInstance;
-    component.onSectionDrop({
-      previousIndex: 0,
-      currentIndex: 1,
-    } as unknown as Parameters<typeof component.onSectionDrop>[0]);
+    component.onSectionDrop({ previousIndex: 0, currentIndex: 1 } as unknown as Parameters<
+      typeof component.onSectionDrop
+    >[0]);
 
-    // The backend rejects the order when one section of the cohort is missing: the subsection
-    // travels with its unit, right below it.
     expect(sectionsService.reorderSections).toHaveBeenCalledWith('cohort-200', [
-      'section-2',
-      section1.id,
-      subsection.id,
+      root2.id,
+      root.id,
+      child.id,
+      nested.id,
+      orphan.id,
     ]);
+  });
+
+  it('moves sections with five consecutive Alt shortcuts while saving and keeps their focus', async () => {
+    const roots = Array.from({ length: 5 }, (_, index) => ({
+      ...sectionsService.section,
+      id: `section-${index}`,
+      title: `Unidad ${index}`,
+      orderIndex: index,
+    }));
+    sectionsService.sectionItems.set(roots);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const summary = host.querySelector<HTMLElement>('.section-item summary.section-summary')!;
+    expect(summary.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowUp Alt+ArrowDown');
+    const expected = roots.map(section => section.id);
+    const movedId = expected[0];
+    const responses = [new Subject<undefined>(), new Subject<undefined>()];
+    let requestIndex = 0;
+    sectionsService.reorderSections.mockImplementation(() => responses[requestIndex++]);
+    const expectOrder = (): void => {
+      expect(
+        Array.from(host.querySelectorAll<HTMLElement>('.section-item')).map(
+          item => item.dataset['sectionId'],
+        ),
+      ).toEqual(expected);
+      expect(document.activeElement).toBe(summary);
+    };
+
+    summary.focus();
+    for (const direction of ['down', 'down', 'down', 'down', 'up']) {
+      const from = expected.indexOf(movedId);
+      const to = from + (direction === 'up' ? -1 : 1);
+      expected.splice(from, 1);
+      expected.splice(to, 0, movedId);
+      const event = new KeyboardEvent('keydown', {
+        key: direction === 'up' ? 'ArrowUp' : 'ArrowDown',
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      summary.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectOrder();
+      expect(requestIndex).toBe(1);
+    }
+
+    responses[0].next(undefined);
+    responses[0].complete();
+    expect(requestIndex).toBe(2);
+    expect(sectionsService.reorderSections.mock.calls.at(-1)).toEqual(['cohort-200', expected]);
+    responses[1].next(undefined);
+    responses[1].complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.isReordering()).toBe(false);
+    expectOrder();
+  });
+
+  it('releases the saved section order after refresh and honors insertions and external moves', () => {
+    const root = sectionsService.section;
+    const root2 = { ...root, id: 'root-2', orderIndex: 1 };
+    sectionsService.sectionItems.set([root, root2]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.onSectionDrop({ previousIndex: 0, currentIndex: 1 } as unknown as Parameters<
+      typeof component.onSectionDrop
+    >[0]);
+    fixture.detectChanges();
+    expect(component.sections().map(section => section.id)).toEqual([root2.id, root.id]);
+
+    // The response to the post-save refresh confirms the persisted order.
+    sectionsService.sectionItems.set([
+      { ...root2, orderIndex: 0 },
+      { ...root, orderIndex: 2 },
+    ]);
+    fixture.detectChanges();
+    const inserted = { ...root, id: 'new-section', orderIndex: 1 };
+    sectionsService.sectionItems.update(sections => [...sections, inserted]);
+    fixture.detectChanges();
+    expect(component.sections().map(section => section.id)).toEqual([
+      root2.id,
+      inserted.id,
+      root.id,
+    ]);
+
+    sectionsService.sectionItems.update(sections =>
+      sections.map(section => ({
+        ...section,
+        orderIndex: section.id === root.id ? -1 : section.orderIndex,
+      })),
+    );
+    fixture.detectChanges();
+    expect(component.sections()[0].id).toBe(root.id);
+  });
+
+  it('does not move a section for shortcuts on controls inside its card', () => {
+    const control = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.section-item button',
+    )!;
+    control.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    expect(sectionsService.reorderSections).not.toHaveBeenCalled();
+  });
+
+  it('starts section dragging from the visible handle, leaving the disclosure summary clickable', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.section-item[cdkDragHandle]')).toBeNull();
+    expect(compiled.querySelector('.section-item .drag-handle[cdkDragHandle]')).toBeTruthy();
   });
 
   describe('roadmap synchronization on section mutations', () => {
@@ -814,10 +1034,11 @@ describe('CohortGeneralPageComponent', () => {
     });
   });
 
-  it('does not render the floating assistant: the wizard opens from add content', () => {
+  it('renders the assistant wizard as a floating action button for writers', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.assistant-fab')).toBeNull();
-    expect(compiled.querySelector('.assistant-fab-container')).toBeNull();
+    const fab = compiled.querySelector('.assistant-fab');
+    expect(fab).toBeTruthy();
+    expect(compiled.querySelector('.assistant-fab-container')).toBeTruthy();
   });
 
   it('does not display professor assignment actions on the general page', () => {
@@ -900,6 +1121,12 @@ describe('CohortGeneralPageComponent empty sections', () => {
     expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
 
     // The roadmap of the cohort is edited from here: its map, its badges and the sync of its units.
+    const component = emptyFixture.componentInstance;
+    expect(component.workspaceItems().map(item => item.label)).toEqual([
+      'Ver mapa del roadmap',
+      'Insignias del curso',
+    ]);
+    expect(compiled.textContent).toContain('Más acciones');
     expect(compiled.querySelector('app-roadmap-course-status')).toBeTruthy();
   });
 });

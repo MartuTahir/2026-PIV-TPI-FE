@@ -1,3 +1,5 @@
+import { englishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import { DataFreshness, SourceFreshness } from '../../../data-access/reports.models';
 
 import {
@@ -31,6 +33,20 @@ const freshness = (overrides: Partial<DataFreshness> = {}): DataFreshness => ({
 });
 
 describe('elapsedParts', () => {
+  it('buildFreshnessNotice_english_translatesSourcesAndMissingMetrics', () => {
+    // GIVEN
+    const value = freshness({ stale: true, sources: [source()] });
+
+    // WHEN
+    const notice = buildFreshnessNotice(value, ['Pass rate'], englishI18n());
+
+    // THEN
+    expect(notice?.title).toBe('Data may be out of date');
+    expect(notice?.paragraphs.join(' ')).toContain('Delayed sources: Challenges (2 h ago).');
+    expect(notice?.paragraphs.join(' ')).toContain('Pass rate');
+    expect(humanDuration(null, englishI18n())).toBe('no events');
+  });
+
   const CASES: readonly (readonly [number | null, ElapsedParts | null])[] = [
     [null, null],
     [Number.NaN, null],
@@ -55,6 +71,16 @@ describe('elapsedParts', () => {
 });
 
 describe('humanDuration', () => {
+  it('keeps the active language after delegating elapsed units to core', () => {
+    const i18n = englishI18n();
+
+    expect(humanDuration(5, i18n)).toBe('5 min ago');
+    expect(humanDuration(90, i18n)).toBe('2 h ago');
+    expect(humanDuration(24 * 60, i18n)).toBe('1 day ago');
+    expect(humanDuration(3 * 24 * 60, i18n)).toBe('3 days ago');
+    expect(humanDuration(Number.POSITIVE_INFINITY, i18n)).toBe('no events');
+  });
+
   it('says "sin eventos" when no duration exists', () => {
     expect(humanDuration(null)).toBe(NEVER_PUBLISHED_TEXT);
     expect(humanDuration(Number.NaN)).toBe(NEVER_PUBLISHED_TEXT);

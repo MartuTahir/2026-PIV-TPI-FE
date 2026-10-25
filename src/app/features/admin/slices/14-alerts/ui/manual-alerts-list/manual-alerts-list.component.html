@@ -24,13 +24,14 @@
     </ng-template>
   </generic-table>
 
-  @if (alerts().length > pageSize) {
+  @if (total() > pageSize) {
     <div class="pagination">
       <generic-pagination
-        [(page)]="page"
+        [page]="page()"
+        (pageChange)="changePage($event)"
         [pageSize]="pageSize"
         [pageSizeOptions]="[]"
-        [total]="alerts().length"
+        [total]="total()"
         [noun]="'admin.alerts.manual.list.noun' | t"
         [showingLabel]="'common.pagination.showing' | t"
         [ofLabel]="'common.pagination.of' | t"

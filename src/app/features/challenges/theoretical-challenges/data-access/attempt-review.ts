@@ -12,6 +12,7 @@ import {
 
 import {
   AttemptReview,
+  AttemptReviewFeedback,
   ReviewAnswerLine,
   ReviewOutcome,
   ReviewQuestion,
@@ -197,12 +198,14 @@ const variablesOf = (question: StudentQuestion): ReviewQuestion['variables'] =>
  * @param view   the student view of the attempt
  * @param result the result of the attempt
  * @param i18n   the translation port, read in the active language
+ * @param feedback the professor's feedback per question (HU121), when the review could be read
  * @returns the review, one row per question in the order the student saw them
  */
 export const buildAttemptReview = (
   view: StudentContent,
   result: AttemptResult,
   i18n: I18nPort,
+  feedback: AttemptReviewFeedback | null = null,
 ): AttemptReview => {
   const t: ReviewTranslate = (key, params) => i18n.t(key, params);
   const scale = gradeScaleOf(result.gradeScale ?? view.gradeScale);
@@ -210,8 +213,13 @@ export const buildAttemptReview = (
   const answers = new Map(
     (view.draft?.answers ?? []).map(answer => [answer.itemVersionId, answer.response]),
   );
+  const feedbacks = new Map(
+    (feedback?.questions ?? []).map(question => [question.itemVersionId, question]),
+  );
   const questions = view.questions.map((question, index): ReviewQuestion => {
     const item = items.get(question.itemVersionId);
+    const written = feedbacks.get(question.itemVersionId);
+    const teacherFeedback = written?.teacherFeedback?.trim() ?? '';
     const lines = describeResponse(
       question.type,
       question.payload,
@@ -229,15 +237,20 @@ export const buildAttemptReview = (
       lines,
       outcome: reviewOutcomeOf(item),
       pointsObtained:
-        item?.pointsObtained == null ? null : formatInScale(item.pointsObtained, scale),
-      pointsPossible: formatInScale(item?.pointsPossible ?? question.points, scale),
+        item?.pointsObtained == null
+          ? null
+          : formatInScale(item.pointsObtained, scale, i18n.locale()),
+      pointsPossible: formatInScale(item?.pointsPossible ?? question.points, scale, i18n.locale()),
+      teacherFeedback: teacherFeedback.length > 0 ? teacherFeedback : null,
+      aiAssisted: written?.aiAssisted === true,
     };
   });
   return {
     attemptId: result.attemptId,
     status: result.status,
     submitted: result.submitted,
-    grade: result.status === 'GRADED' ? formatInScale(result.grade ?? 0, scale) : null,
+    grade:
+      result.status === 'GRADED' ? formatInScale(result.grade ?? 0, scale, i18n.locale()) : null,
     scale,
     correctCount: questions.filter(question => question.outcome === 'correct').length,
     questions,

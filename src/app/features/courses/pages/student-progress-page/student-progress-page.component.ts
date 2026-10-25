@@ -76,7 +76,7 @@ export class StudentProgressPageComponent {
   /** Balance of this course; Accounting leaves out the courses it cannot read. */
   readonly account = computed(() => {
     const courseId = this.cohortId();
-    return courseId
+    return courseId && this.accountResource.hasValue()
       ? (this.accountResource.value()?.courses.find(course => course.courseId === courseId) ?? null)
       : null;
   });
@@ -100,19 +100,22 @@ export class StudentProgressPageComponent {
     account: progressBlockStateOf(this.accountResource, this.account() !== null),
     grade: progressBlockStateOf(this.grade, this.grade.hasValue()),
     attendance: progressBlockStateOf(this.attendance, this.attendance.hasValue()),
-    ranking: progressBlockStateOf(this.ranking, rankingProgress(this.ranking.value()) !== null),
+    ranking: progressBlockStateOf(
+      this.ranking,
+      this.ranking.hasValue() && rankingProgress(this.ranking.value()) !== null,
+    ),
   }));
 
   /** Screen model, with the wire models mapped once. */
   readonly view = computed(() =>
     studentProgressView(
       {
-        progress: this.progress.value() ?? null,
-        level: this.level.value() ?? null,
+        progress: this.progress.hasValue() ? this.progress.value() : null,
+        level: this.level.hasValue() ? this.level.value() : null,
         account: this.account(),
-        grade: this.grade.value() ?? null,
-        attendance: this.attendance.value() ?? null,
-        ranking: this.ranking.value() ?? null,
+        grade: this.grade.hasValue() ? this.grade.value() : null,
+        attendance: this.attendance.hasValue() ? this.attendance.value() : null,
+        ranking: this.ranking.hasValue() ? this.ranking.value() : null,
       },
       this.states(),
     ),

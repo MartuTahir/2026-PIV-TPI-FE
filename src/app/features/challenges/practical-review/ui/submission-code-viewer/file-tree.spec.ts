@@ -55,4 +55,22 @@ describe('fileTree', () => {
       'b/Main.java',
     ]);
   });
+
+  it('groups frontend submission files under their frontend folder', () => {
+    const rows = fileTree([
+      { path: 'frontend/package.json' },
+      { path: 'frontend/src/main.ts' },
+      { path: 'frontend/src/styles.scss' },
+    ]);
+
+    expect(rows.filter(row => row.kind === 'folder').map(row => row.name)).toEqual([
+      'frontend',
+      'src',
+    ]);
+    expect(rows.filter(row => row.kind === 'file').map(row => row.path)).toEqual([
+      'frontend/src/main.ts',
+      'frontend/src/styles.scss',
+      'frontend/package.json',
+    ]);
+  });
 });

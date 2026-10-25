@@ -53,14 +53,17 @@
     @default {
       <app-cohort-grades-toolbar
         [groupOptions]="groupOptions()"
+        [challengeOptions]="challengeOptions()"
         [(search)]="search"
         [(groupId)]="groupId"
+        [(challengeId)]="challengeId"
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
         [correctionsLink]="correctionsLink()"
         [submissionItems]="submissionItems()"
         (submissionsRequested)="openSubmissions($event)"
         (exportRequested)="exportCsv()"
+        (challengeChange)="challengeId.set($event)"
       />
 
       <div class="results" #results tabindex="-1">
@@ -74,21 +77,24 @@
               {{ 'courses.grades.states.clearFilters' | t }}
             </generic-button>
           </div>
-        } @else if (viewMode() === 'cards') {
-          <app-cohort-grades-cards
-            [rows]="shownPageRows()"
-            [challengeCount]="shownColumns().length"
-            [approvalThreshold]="approvalThreshold()"
-            (selectionChange)="selectStudent($event)"
-          />
         } @else {
-          <app-cohort-grades-table
-            [columns]="shownColumns()"
-            [rows]="shownPageRows()"
-            [approvalThreshold]="approvalThreshold()"
-            [selectedStudentId]="selectedStudentId()"
-            (selectionChange)="selectStudent($event)"
-          />
+          <div class="grade-table-view" [class.is-selected]="viewMode() === 'list'">
+            <app-cohort-grades-table
+              [columns]="shownColumns()"
+              [rows]="shownPageRows()"
+              [approvalThreshold]="approvalThreshold()"
+              [selectedStudentId]="selectedStudentId()"
+              (selectionChange)="selectStudent($event)"
+            />
+          </div>
+          <div class="grade-card-view" [class.is-selected]="viewMode() === 'cards'">
+            <app-cohort-grades-cards
+              [rows]="shownPageRows()"
+              [challengeCount]="shownColumns().length"
+              [approvalThreshold]="approvalThreshold()"
+              (selectionChange)="selectStudent($event)"
+            />
+          </div>
         }
       </div>
 

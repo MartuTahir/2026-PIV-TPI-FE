@@ -1,20 +1,23 @@
 import {
   CdkDrag,
   CdkDragDrop,
+  CdkDragHandle,
   CdkDragPlaceholder,
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   inject,
+  Injector,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
@@ -22,6 +25,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDropdown,
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
@@ -33,6 +37,8 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import { CourseContentService } from '../../data-access/course-content.service';
+import { countReadyResourcesBySection } from '../../data-access/section-resource-counts';
 import {
   courseCodeMessage,
   errorStatus,
@@ -65,6 +71,7 @@ import {
   type NodeWizardResult,
   type SectionWizardResult,
 } from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
+import { formatIsoDay } from '../../../../core/format';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
@@ -88,11 +95,13 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
   imports: [
     CdkDropList,
     CdkDrag,
+    CdkDragHandle,
     CdkDragPlaceholder,
     RouterLink,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericDropdown,
     GenericEmptyState,
     GenericIcon,
     GenericSpinner,
@@ -105,6 +114,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
     HelpHintComponent,
     TPipe,
   ],
+  host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
     <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
       @if (sectionSuccess()) {
@@ -120,28 +130,40 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
         >
           <span titleExtra>
             @if (isStudent()) {
-              <app-help-hint [topic]="help.lockedSections" />
+              <app-help-hint [topic]="help.studentCourseContent" />
             } @else {
               <app-help-hint [topic]="help.sectionVisibility" />
             }
           </span>
-          @if (canWrite()) {
-            <ng-container ngProjectAs="[actions]">
+          <ng-container ngProjectAs="[actions]">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="sections().length === 0"
+              (click)="setAllSectionsExpanded(true)"
+            >
+              {{ 'courses.general.expandAll' | t }}
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="sections().length === 0"
+              (click)="setAllSectionsExpanded(false)"
+            >
+              {{ 'courses.general.collapseAll' | t }}
+            </generic-button>
+            @if (canWrite()) {
               <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                 {{ 'courses.general.newSection' | t }}
               </generic-button>
-              <!-- One yellow Roadmap button (M-09): the editor behind it holds the map, the
-                   character, the course maps and the badges. -->
-              <a
-                genericButton
-                variant="gold"
-                size="sm"
-                [routerLink]="['/roadmap/teacher/course', cohortId() ?? '']"
-              >
-                {{ 'courses.general.roadmapShort' | t }}
-              </a>
-            </ng-container>
-          }
+              <generic-dropdown
+                [label]="'courses.general.moreActions' | t"
+                align="right"
+                [items]="workspaceItems()"
+                (itemSelect)="onWorkspaceAction($event)"
+              />
+            }
+          </ng-container>
         </app-course-tab-header>
       }
 
@@ -201,6 +223,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
           @for (section of sections(); track section.id; let position = $index) {
             <div
               class="section-item"
+              [attr.data-section-id]="section.id"
               cdkDrag
               cdkDragLockAxis="y"
               [cdkDragDisabled]="!canWrite() || isReordering()"
@@ -221,6 +244,8 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
                 [restrictions]="restrictionSummariesById()"
                 [mutatingId]="mutatingSectionId()"
                 [isDragging]="isDraggingSection()"
+                [resourceCounts]="resourceCounts()"
+                [bulkExpanded]="bulkExpanded()"
                 (action)="handleSectionAction($event.section, $event.item)"
                 (completionRequested)="toggleSectionCompletion($event)"
               />
@@ -229,6 +254,21 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
         </div>
       }
     </section>
+
+    @if (canWrite()) {
+      <aside class="assistant-fab-container">
+        <generic-button
+          variant="primary"
+          size="md"
+          class="assistant-fab"
+          [attr.aria-label]="'courseBuilder.wizard' | t"
+          (click)="openAssistant()"
+        >
+          <generic-icon name="bot" [size]="18" />
+          <span>{{ 'courseBuilder.wizard' | t }}</span>
+        </generic-button>
+      </aside>
+    }
 
     @if (isCreateSectionOpen()) {
       <app-section-form-modal
@@ -318,6 +358,16 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       place-items: center;
       padding: 3rem;
     }
+    .assistant-fab-container {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      z-index: 100;
+    }
+    .assistant-fab {
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--tpi-text) 25%, transparent);
+      border-radius: 9999px;
+    }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -329,11 +379,19 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       white-space: nowrap;
       border: 0;
     }
+    @media (max-width: 640px) {
+      .assistant-fab-container {
+        bottom: 1rem;
+        right: 1rem;
+      }
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortGeneralPageComponent {
+  private readonly injector = inject(Injector);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly logger = inject(LoggerService);
   private readonly facade = inject(CohortContextFacade);
   private readonly cohortGroupsService = inject(CohortGroupsService);
@@ -374,6 +432,9 @@ export class CohortGeneralPageComponent {
   );
   /** Keeps the visible tree mounted while a silent list refresh is in flight. */
   private readonly lastLoadedSections = signal<SectionResponse[]>([]);
+  readonly bulkExpanded = signal<boolean | null>(null);
+  /** Optimistic root order while a section move is being persisted. */
+  private readonly optimisticSectionIds = signal<readonly string[] | null>(null);
   readonly allSections = computed<SectionResponse[]>(() => {
     if (this.sectionsResource.error()) return [];
     return this.sectionsResource.value()?.content ?? this.lastLoadedSections();
@@ -389,27 +450,71 @@ export class CohortGeneralPageComponent {
           .map(section => section.id),
       ),
   );
-  readonly sections = computed<SectionResponse[]>(() =>
-    this.allSections()
-      .filter(section => !section.parentSectionId)
-      .sort((left, right) => left.orderIndex - right.orderIndex),
+  readonly sections = computed<SectionResponse[]>(() => {
+    const roots = this.allSections().filter(section => !section.parentSectionId);
+    const optimisticIds = this.optimisticSectionIds();
+    if (!optimisticIds) return roots.sort((left, right) => left.orderIndex - right.orderIndex);
+
+    const byId = new Map(roots.map(section => [section.id, section]));
+    const optimisticRoots = optimisticIds
+      .map(id => byId.get(id))
+      .filter((section): section is SectionResponse => section !== undefined);
+    const includedIds = new Set(optimisticRoots.map(section => section.id));
+    return [...optimisticRoots, ...roots.filter(section => !includedIds.has(section.id))];
+  });
+
+  private readonly contentService = inject(CourseContentService);
+
+  /** Contents of every section, read once: the cards and the summary count its resources. */
+  private readonly sectionContents = this.contentService.listContentsBySection(
+    () => this.cohortId(),
+    () => this.allSections().map(section => section.id),
   );
+
+  /** Published resources per section id; null while they load or after a failure. */
+  readonly resourceCounts = computed<ReadonlyMap<string, number> | null>(() => {
+    if (this.sectionContents.error()) {
+      return null;
+    }
+    const contents = this.sectionContents.value();
+    return contents ? countReadyResourcesBySection(contents) : null;
+  });
+
+  /** State of expand/collapse all sections; null initially to respect individual defaults. */
+  readonly allExpanded = signal<boolean | null>(null);
+
+  toggleExpandAll(): void {
+    this.allExpanded.update(v => !v);
+  }
 
   /**
    * Compact "N units · M activities" summary shown under the content heading. The activities are
-   * the roadmap nodes living inside the units (Courses no longer counts them per section, since the
-   * content of a unit is its roadmap nodes).
+   * the published resources of the sections plus the other roadmap nodes of the units (challenges
+   * and the like). A reading node points to one of those resources, so it is not counted twice;
+   * while the resources load, the reading nodes stand in for them.
    */
   readonly contentSummary = computed<string>(() => {
     this.i18n.lang();
     const units = this.sections().length;
-    const activities = this.roadmapStore
-      .sections()
-      .reduce((total, section) => total + section.activities.length, 0);
+    const nodes = this.roadmapStore.sections().flatMap(section => section.activities);
+    const readings = nodes.filter(node => node.type === 'theory').length;
+    const counts = this.resourceCounts();
+    const resources = counts
+      ? [...counts.values()].reduce((total, count) => total + count, 0)
+      : readings;
+    const activities = resources + nodes.length - readings;
     if (units === 0 && activities === 0) return '';
     return this.i18n.t('courses.general.contentSummary', { units, activities });
   });
 
+  /** Secondary actions grouped under "More actions" so the primary CTA stays alone. */
+  readonly workspaceItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'roadmap-map', label: this.i18n.t('courses.general.roadmapMap') },
+      { id: 'roadmap-badges', label: this.i18n.t('courses.general.roadmapBadges') },
+    ];
+  });
   private readonly subsectionsByParent = computed(() => {
     const grouped = new Map<string, SectionResponse[]>();
     for (const section of this.allSections()) {
@@ -449,16 +554,51 @@ export class CohortGeneralPageComponent {
   readonly isReordering = signal(false);
   readonly isDraggingSection = signal(false);
   readonly reorderError = signal('');
+  private pendingSectionOrder: {
+    cohortId: string;
+    rootIds: readonly string[];
+    orderedIds: string[];
+  } | null = null;
+  private confirmedSectionIds: readonly string[] | null = null;
+  private sectionOrderSnapshot: readonly SectionResponse[] | null = null;
+  private sectionReorderEpoch = 0;
 
   constructor() {
+    const qp = this.route.snapshot.queryParamMap;
+    const targetSection = qp.get('sectionId');
+    const targetAction = qp.get('action');
+    if (targetSection) {
+      this.bulkExpanded.set(true);
+    }
+    if (targetAction === 'add-resource' || targetAction === 'add-challenge') {
+      this.assistantOpen.set(true);
+    }
+
     effect(() => {
       this.cohortId();
+      this.sectionReorderEpoch++;
+      this.pendingSectionOrder = null;
+      this.confirmedSectionIds = null;
+      this.sectionOrderSnapshot = null;
+      this.isReordering.set(false);
       this.lastLoadedSections.set([]);
+      this.optimisticSectionIds.set(null);
     });
 
     effect(() => {
       const page = this.sectionsResource.value();
       if (page) this.lastLoadedSections.set(page.content);
+      if (
+        page &&
+        this.sectionOrderSnapshot &&
+        page.content !== this.sectionOrderSnapshot &&
+        !this.isReordering() &&
+        !this.pendingSectionOrder
+      ) {
+        this.optimisticSectionIds.set(null);
+        this.confirmedSectionIds = null;
+        this.sectionOrderSnapshot = null;
+      }
     });
 
     effect(() => {
@@ -553,8 +693,7 @@ export class CohortGeneralPageComponent {
   }
 
   private formatRestrictionDate(value: string): string {
-    const [year, month, day] = value.slice(0, 10).split('-');
-    return year && month && day ? `${day}/${month}/${year}` : value;
+    return formatIsoDay(value, this.i18n.locale()) ?? value;
   }
 
   /** Returns the direct children of one section in sibling order. */
@@ -564,11 +703,6 @@ export class CohortGeneralPageComponent {
   handleSectionAction(section: SectionResponse, item: GenericMenuItem): void {
     if (item.id === 'view') {
       this.openSectionView(section);
-      return;
-    }
-    // The guided assistant, now opened from "+ Add content" instead of a floating button (E-12).
-    if (item.id === 'add-node-wizard') {
-      this.openAssistant();
       return;
     }
     if (item.id === 'add-resource') {
@@ -670,7 +804,19 @@ export class CohortGeneralPageComponent {
     this.isCreateSectionOpen.set(true);
   }
 
-  /** Opens the subsection form under `parent`; only up to the fifth level. */
+  /** Runs a "More actions" entry: the roadmap map or the badge catalog of the cohort. */
+  onWorkspaceAction(item: GenericMenuItem): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    if (item.id === 'roadmap-map') {
+      void this.router.navigate(['/roadmap/teacher/course', cohortId]);
+      return;
+    }
+    if (item.id === 'roadmap-badges') {
+      void this.router.navigate(['/roadmap/badges', cohortId]);
+    }
+  }
+
   openCreateSubsection(parent: SectionResponse): void {
     if (!this.canWrite() || this.getSectionDepth(parent) >= 5) return;
     this.sectionCreateError.set('');
@@ -707,8 +853,6 @@ export class CohortGeneralPageComponent {
       result.position,
       () => this.closeAssistant(),
       () => this.assistantSaving.set(false),
-      // The prerequisites chosen in the wizard replace the unit's linear rule (E-01).
-      result.rule,
     );
   }
 
@@ -874,33 +1018,86 @@ export class CohortGeneralPageComponent {
     this.isDraggingSection.set(false);
   }
 
+  setAllSectionsExpanded(expanded: boolean): void {
+    this.bulkExpanded.set(expanded);
+  }
+
   onSectionDrop(event: CdkDragDrop<SectionResponse[]>): void {
     this.isDraggingSection.set(false);
+    if (this.isReordering()) return;
+    this.moveSection(event.previousIndex, event.currentIndex);
+  }
+
+  onSectionKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || !event.altKey || !this.canWrite()) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const summary = event.target instanceof HTMLElement ? event.target : null;
+    const item = summary?.closest<HTMLElement>('.section-item');
+    // The node shortcuts and other controls inside an expanded section belong to that control.
+    if (!summary || summary !== item?.querySelector('summary.section-summary')) return;
+    event.preventDefault();
+    const from = this.sections().findIndex(section => section.id === item?.dataset['sectionId']);
+    const to = from + (event.key === 'ArrowUp' ? -1 : 1);
+    if (from < 0 || to < 0 || to >= this.sections().length) return;
+    this.moveSection(from, to);
+    afterNextRender(() => summary.focus({ preventScroll: true }), { injector: this.injector });
+  }
+
+  private moveSection(from: number, to: number): void {
     const cohortId = this.cohortId();
-    if (!cohortId || !this.canWrite() || this.isReordering()) return;
-    if (event.previousIndex === event.currentIndex) return;
+    if (!cohortId || !this.canWrite()) return;
+    if (from === to || from < 0 || to < 0 || to >= this.sections().length) return;
 
     const currentSections = [...this.sections()];
-    moveItemInArray(currentSections, event.previousIndex, event.currentIndex);
+    moveItemInArray(currentSections, from, to);
     const orderedIds = this.orderedSectionIds(currentSections);
+    if (!this.isReordering()) {
+      this.confirmedSectionIds = this.sections().map(section => section.id);
+    }
 
-    this.isReordering.set(true);
+    this.optimisticSectionIds.set(currentSections.map(section => section.id));
     this.reorderError.set('');
+    // Full-order requests can coalesce rapid keyboard moves while one write is in flight.
+    this.pendingSectionOrder = {
+      cohortId,
+      rootIds: currentSections.map(section => section.id),
+      orderedIds,
+    };
+    this.savePendingSectionOrder();
+  }
 
-    this.sectionsService
-      .reorderSections(cohortId, orderedIds)
-      .pipe(finalize(() => this.isReordering.set(false)))
-      .subscribe({
-        next: () => {
-          this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
-          this.reloadSections();
-        },
-        error: (error: HttpErrorResponse) => {
-          this.reorderError.set(
-            requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
-          );
-        },
-      });
+  private savePendingSectionOrder(): void {
+    if (this.isReordering() || !this.pendingSectionOrder) return;
+    const order = this.pendingSectionOrder;
+    this.pendingSectionOrder = null;
+    const epoch = this.sectionReorderEpoch;
+    this.isReordering.set(true);
+    this.sectionsService.reorderSections(order.cohortId, order.orderedIds).subscribe({
+      next: () => {
+        if (epoch !== this.sectionReorderEpoch) return;
+        this.confirmedSectionIds = order.rootIds;
+        this.isReordering.set(false);
+        if (this.pendingSectionOrder) {
+          this.savePendingSectionOrder();
+          return;
+        }
+        this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
+        // Release the overlay only when the read after the final write supplies fresh data.
+        this.sectionOrderSnapshot = this.sectionsResource.value()?.content ?? [];
+        this.reloadSections();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (epoch !== this.sectionReorderEpoch) return;
+        this.pendingSectionOrder = null;
+        this.isReordering.set(false);
+        this.optimisticSectionIds.set(this.confirmedSectionIds);
+        this.reorderError.set(
+          requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
+        );
+        this.sectionOrderSnapshot = this.sectionsResource.value()?.content ?? [];
+        this.sectionsResource.reload();
+      },
+    });
   }
 
   private reloadSections(): void {
@@ -908,17 +1105,19 @@ export class CohortGeneralPageComponent {
     this.roadmapStore.syncSections({ quiet: true });
   }
 
-  /**
-   * Ids of the whole section tree in the new order: the backend takes every section of the cohort,
-   * subsections included, and rejects the request when one is missing. The dropped root goes where
-   * the teacher put it and each root keeps its own descendants right below it.
-   */
+  /** The order endpoint replaces the complete cohort order, including nested sections. */
   private orderedSectionIds(roots: readonly SectionResponse[]): string[] {
-    const byParent = this.subsectionsByParent();
-    const collect = (section: SectionResponse): string[] => [
-      section.id,
-      ...(byParent.get(section.id) ?? []).flatMap(collect),
-    ];
-    return roots.flatMap(collect);
+    const orderedIds: string[] = [];
+    const included = new Set<string>();
+    const collect = (section: SectionResponse): void => {
+      if (included.has(section.id)) return;
+      included.add(section.id);
+      orderedIds.push(section.id);
+      this.subsectionsFor(section.id).forEach(collect);
+    };
+    roots.forEach(collect);
+    // Preserve loaded sections whose parent is absent from the visible tree as well.
+    this.allSections().forEach(collect);
+    return orderedIds;
   }
 }

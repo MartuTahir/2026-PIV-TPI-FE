@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpParams } from '@angular/common/http';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +24,7 @@ import {
   Forum,
   PostComment,
   PostDetail,
+  TagResponse,
   ThreadAnswer,
   VoteResponse,
 } from './community.models';
@@ -38,6 +40,7 @@ describe('CommunityService', () => {
     post: ReturnType<typeof vi.fn>;
     patch: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
+    resource: ReturnType<typeof vi.fn>;
   };
 
   const mockCohortId = 'c1234567-89ab-cdef-0123-456789abcdef';
@@ -97,6 +100,7 @@ describe('CommunityService', () => {
       post: vi.fn(),
       patch: vi.fn(),
       delete: vi.fn(),
+      resource: vi.fn(),
     };
 
     TestBed.configureTestingModule({
@@ -208,6 +212,27 @@ describe('CommunityService', () => {
       },
       expect.any(Object),
     );
+  });
+
+  it('suggests tags with GET on the cohort tags collection with optional query', () => {
+    const mockTags: TagResponse[] = [
+      { id: 't-1', name: 'java', normalizedName: 'java', usageCount: 5 },
+      { id: 't-2', name: 'spring', normalizedName: 'spring', usageCount: 3 },
+    ];
+    httpMock.get.mockReturnValue(of(mockTags));
+
+    let result: TagResponse[] | undefined;
+    service.getTags(mockCohortId, 'ja').subscribe(tags => (result = tags));
+
+    expect(result).toEqual(mockTags);
+    expect(httpMock.get).toHaveBeenCalledTimes(1);
+    const [url, options] = httpMock.get.mock.calls[0] as [
+      string,
+      { params: HttpParams; context: HttpContext },
+    ];
+    expect(url).toBe(`/community/cohorts/${mockCohortId}/tags`);
+    expect(options.params.get('q')).toBe('ja');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('creates a forum with POST on the cohort forums collection', () => {
@@ -724,6 +749,112 @@ describe('CommunityService', () => {
       expect(url).toBe('/community/comments/c-1');
       expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(completed).toBe(true);
+    });
+  });
+
+  it('validates a post with POST /community/posts/{postId}/validation', () => {
+    httpMock.post.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.validatePost('p-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.post).toHaveBeenCalledWith('/community/posts/p-1/validation', null);
+    expect(completed).toBe(true);
+  });
+
+  it('invalidates a post with DELETE /community/posts/{postId}/validation', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.invalidatePost('p-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/posts/p-1/validation');
+    expect(completed).toBe(true);
+  });
+
+  it('validates an answer with POST /community/answers/{answerId}/validation', () => {
+    httpMock.post.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.validateAnswer('a-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.post).toHaveBeenCalledWith('/community/answers/a-1/validation', null);
+    expect(completed).toBe(true);
+  });
+
+  it('invalidates an answer with DELETE /community/answers/{answerId}/validation', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.invalidateAnswer('a-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/answers/a-1/validation');
+    expect(completed).toBe(true);
+  });
+
+  describe('side column resources', () => {
+    type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
+
+    /** The request function the service handed to `HttpGenericService.resource`. */
+    const requestOf = (call: number): (() => Request) =>
+      httpMock.resource.mock.calls[call][0] as () => Request;
+
+    it('asks for the stats of the cohort without a toast', () => {
+      const cohortId = signal<string | undefined>(undefined);
+      service.stats(cohortId);
+
+      expect(requestOf(0)()).toBeUndefined();
+
+      cohortId.set(mockCohortId);
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/stats`);
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('asks for the most used tags of the cohort, without a prefix and without a toast', () => {
+      const cohortId = signal<string | undefined>(undefined);
+      service.popularTags(cohortId);
+
+      expect(requestOf(0)()).toBeUndefined();
+
+      cohortId.set(mockCohortId);
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/tags`);
+      expect(request?.params.keys()).toEqual([]);
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('asks for a few posts of the whole community for a tab, without a forum and without a toast', () => {
+      const query = signal<
+        { cohortId: string; tab: 'unanswered' | 'featured'; size: number } | undefined
+      >(undefined);
+      service.postsPreview(query);
+
+      expect(requestOf(0)()).toBeUndefined();
+
+      query.set({ cohortId: mockCohortId, tab: 'featured', size: 3 });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/posts`);
+      expect(request?.params.get('tab')).toBe('featured');
+      expect(request?.params.get('size')).toBe('3');
+      expect(request?.params.has('forum_id')).toBe(false);
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 });

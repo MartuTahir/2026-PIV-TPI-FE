@@ -53,6 +53,7 @@
     <div class="toolbar" role="search" [attr.aria-label]="'studentAttempts.filtersLabel' | t">
       <div class="search-box">
         <generic-search-field
+          [clearLabel]="'kit.search.clear' | t"
           [label]="'studentAttempts.filtersLabel' | t"
           [value]="searchQuery()"
           [placeholder]="'studentAttempts.searchPlaceholder' | t"

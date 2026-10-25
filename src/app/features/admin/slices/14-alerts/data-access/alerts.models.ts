@@ -158,3 +158,30 @@ export const MANUAL_ALERT_MESSAGE_MAX_LENGTH = 450;
 
 /** Backend endpoint of the manual alerts. */
 export const MANUAL_ALERTS_ENDPOINT = '/backoffice/reports/alerts/manual';
+
+/** One bounded history window, after the shared snake_case interceptor. */
+export interface AlertPage<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+}
+
+/** Server filters and zero-based window, shared by the container and list. */
+export interface AlertPageQuery {
+  page: number;
+  size: number;
+  status?: AlertStatus;
+  courseId?: string;
+  platform?: boolean;
+  q?: string;
+  indicators?: AlertIndicator[];
+  courses?: string[];
+  globalMatch?: boolean;
+}
+
+/** Tab counters obtained without downloading either history. */
+export interface AlertSummary {
+  activeAlerts: number;
+  manualAlerts: number;
+}

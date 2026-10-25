@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import {
   ActivatedRoute,
   convertToParamMap,
@@ -11,10 +12,17 @@ import {
 import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { it, vi } from 'vitest';
 
+import { GenericSelect } from '@2026-p4-fe/ui';
+
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../../core/services/toast.service';
 
-import { languageDefinition } from '../../data-access/language-registry';
+import {
+  JAVA_LANGUAGE,
+  LanguageDescriptor,
+  languageDefinition,
+} from '../../data-access/language-registry';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import {
   ChallengeAuthoringService,
@@ -28,6 +36,7 @@ import {
 } from '../../data-access/authoring-draft.store';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
+import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
@@ -55,6 +64,9 @@ describe('ChallengeContentPageComponent', () => {
     ensureFromMotor: vi.fn(),
     updateStatement: vi.fn(),
     syncTemplate: vi.fn(),
+    provisioningHint: (): unknown => undefined,
+    provisioningStatus: vi.fn(),
+    retryProvisioning: vi.fn(),
     readTemplateBaseline: vi.fn(),
     adoptBaselineRefs: vi.fn(),
     templateResourceRefs: vi.fn((): { ref: string; sha: string | null }[] => []),
@@ -69,6 +81,9 @@ describe('ChallengeContentPageComponent', () => {
     language: 'JAVA',
     repositoryUrl: 'https://git.test/org/repo',
     versionCommitSha: 'sha-0',
+    // The page keeps the editor behind the "creating the repository" notice until the
+    // provisioning status is READY, so a ready fixture has to say so.
+    provisioningStatus: 'READY',
   };
 
   let fixture: ComponentFixture<ChallengeContentPageComponent>;
@@ -86,6 +101,18 @@ describe('ChallengeContentPageComponent', () => {
   };
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  const setFrontendCatalog = (entries: readonly LanguageDescriptor[]): void => {
+    const catalog = fixture.componentInstance.languageCatalog as unknown as {
+      readonly languages: { set(entries: readonly LanguageDescriptor[]): void };
+    };
+    catalog.languages.set(entries);
+  };
+
+  const javaWithFrontend: LanguageDescriptor = {
+    ...JAVA_LANGUAGE,
+    availableFrontendKinds: ['none', 'angular'],
+  };
 
   const setChallenge = (
     id = 'challenge-1',
@@ -122,7 +149,7 @@ describe('ChallengeContentPageComponent', () => {
     );
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     params.next(convertToParamMap({}));
     teachingStub.enabled.set(false);
@@ -163,6 +190,15 @@ describe('ChallengeContentPageComponent', () => {
         },
       ],
     });
+    TestBed.overrideComponent(ChallengeContentPageComponent, {
+      set: {
+        providers: [
+          { provide: ChallengeAuthoringService, useValue: serviceStub },
+          ChallengeProvisioningPoller,
+        ],
+      },
+    });
+    await TestBed.compileComponents();
     fixture = TestBed.createComponent(ChallengeContentPageComponent);
   });
 
@@ -181,6 +217,60 @@ describe('ChallengeContentPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
   });
 
+  it('renders the frontend selector with the catalog options for Java', () => {
+    setFrontendCatalog([javaWithFrontend]);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
+    expect(selects.length).toBe(2);
+    expect((selects[1].componentInstance as GenericSelect).options()).toEqual([
+      { value: 'none', label: 'Sin frontend' },
+      { value: 'angular', label: 'Angular' },
+    ]);
+  });
+
+  it('hides the frontend selector when the language only offers none', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.queryAll(By.directive(GenericSelect)).length).toBe(1);
+  });
+
+  it('sends the frontend selected for Java to the Motor hand-off', () => {
+    setFrontendCatalog([javaWithFrontend]);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.debugElement
+      .queryAll(By.directive(GenericSelect))[1]
+      .triggerEventHandler('valueChange', 'angular');
+    fixture.componentInstance.courseForm.controls.course.setValue('course-1');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor.mock.calls.at(-1)).toEqual([
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      undefined,
+      undefined,
+      'angular',
+    ]);
+  });
+
+  it('resets the frontend to none when the language changes', () => {
+    setFrontendCatalog([
+      javaWithFrontend,
+      { ...JAVA_LANGUAGE, code: 'PYTHON', name: 'Python', availableFrontendKinds: ['none'] },
+    ]);
+    fixture.detectChanges();
+    fixture.componentInstance.courseForm.controls.frontendKind.setValue('angular');
+    fixture.componentInstance.courseForm.controls.language.setValue('PYTHON');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.courseForm.controls.frontendKind.value).toBe('none');
+  });
+
   it('keeps an imported inline challenge on this page, where its answer key editor lives', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     setChallenge('challenge-1', 'course-1', undefined, ChallengeType.BugHunting);
@@ -190,6 +280,22 @@ describe('ChallengeContentPageComponent', () => {
     expect(navigate).not.toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
   });
 
+  it('cancels the previous hand-off when the ID changes and the current hand-off on destroy', () => {
+    const first = new Subject<typeof readyChallenge>();
+    const second = new Subject<typeof readyChallenge>();
+    serviceStub.ensureFromMotor.mockReturnValueOnce(first).mockReturnValue(second);
+    setChallenge();
+    fixture.detectChanges();
+    expect(first.observed).toBe(true);
+
+    fixture.componentRef.setInput('challengeId', 'challenge-2');
+    fixture.detectChanges();
+    expect(first.observed).toBe(false);
+    expect(second.observed).toBe(true);
+
+    fixture.destroy();
+    expect(second.observed).toBe(false);
+  });
   it('uses the shared loading component while preparing and clears it on success', () => {
     const preparation = new Subject<typeof readyChallenge>();
     serviceStub.ensureFromMotor.mockReturnValue(preparation);
@@ -306,7 +412,9 @@ describe('ChallengeContentPageComponent', () => {
     );
     setChallenge('challenge-1', 'course-1', 'cohort-1');
     fixture.detectChanges();
-    expect(serviceStub.select).not.toHaveBeenCalled();
+    // Only the read on entry: the challenge prepared for another cohort is never taken up.
+    expect(serviceStub.select).toHaveBeenCalledTimes(1);
+    expect(serviceStub.reload).not.toHaveBeenCalled();
     expect(fixture.componentInstance.ensureError()).toContain('otra comisión');
   });
 
@@ -476,14 +584,45 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
     fixture.detectChanges();
 
-    expect(serviceStub.select).not.toHaveBeenCalled();
+    // Only the read on entry: a failed hand-off never takes the challenge up.
+    expect(serviceStub.select).toHaveBeenCalledTimes(1);
+    expect(serviceStub.reload).not.toHaveBeenCalled();
     expect(nativeText()).toContain('No se pudo preparar el desafío');
     expect(nativeText()).toContain('no está disponible');
 
     serviceStub.ensureFromMotor.mockImplementation(() => of(readyChallenge));
     fixture.componentInstance.retryEnsure();
 
-    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+    expect(serviceStub.select).toHaveBeenCalledTimes(2);
+    expect(serviceStub.select.mock.lastCall).toEqual(['challenge-1']);
+    expect(serviceStub.reload).toHaveBeenCalled();
+  });
+
+  it('shows the frontend recovery copy when the backend rejects the selected combination', () => {
+    setFrontendCatalog([javaWithFrontend]);
+    serviceStub.ensureFromMotor.mockReturnValue(
+      throwError(
+        () =>
+          new ChallengeAuthoringWriteError(400, 'backend frontend detail', {
+            code: 'FRONTEND_KIND_REQUIRES_JAVA',
+            type: 'https://tpi.utn.frc/errors/frontend-kind-requires-java',
+            title: 'Invalid frontend kind',
+            detail: 'This detail must not reach the professor',
+            retryAfter: undefined,
+          }),
+      ),
+    );
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.componentInstance.courseForm.controls.frontendKind.setValue('angular');
+    fixture.componentInstance.courseForm.controls.course.setValue('course-1');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.ensureError()).toBe(
+      'El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».',
+    );
+    expect(nativeText()).not.toContain('This detail must not reach the professor');
   });
 
   it('seeds the statement draft from the loaded challenge', () => {
@@ -539,10 +678,20 @@ describe('ChallengeContentPageComponent', () => {
   it('stops the save with an inline error while the statement is empty', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
 
     fixture.componentInstance.onStatementChange('   ');
     fixture.componentInstance.saveContent();
     fixture.detectChanges();
+
+    // The save failure goes to the toast at the bottom right, like the other errors.
+    expect(toastError).toHaveBeenCalledWith(
+      'No se pudo guardar el contenido',
+      fixture.componentInstance.statementError(),
+    );
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.save-area generic-callout'),
+    ).toBeNull();
 
     expect(serviceStub.updateStatement).not.toHaveBeenCalled();
     expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
@@ -586,6 +735,18 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.missingHint()).toContain('Falta completar');
     expect(fixture.componentInstance.missingHint()).toContain('tests privados obligatorios');
     expect(nativeText()).not.toContain('Contenido incompleto');
+  });
+
+  it('names a missing frontend file in the friendly content hint', () => {
+    serviceStub.contentStatus.hasValue = (): boolean => true;
+    serviceStub.contentStatus.value = (): unknown => ({
+      complete: false,
+      missing: ['frontend/angular.json'],
+    });
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.missingHint()).toContain('frontend/angular.json');
   });
 
   it('shows the files as tabs grouped by code and tests', () => {
@@ -1156,17 +1317,19 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
-  it('only lists the creatable workspace types in the type selector', () => {
+  it('lists algorithms, bug fixing, refactoring and the inline types for Java in the type selector', () => {
     fixture.detectChanges();
 
     const options = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
     );
-    const refactoring = options.find(option => option.value === 'REFACTORING');
-    expect(refactoring).toBeUndefined();
     expect(options.map(option => option.value)).toEqual([
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       'BUG_FIXING',
+      'REFACTORING',
+      'ARCHITECTURE_AND_MICROSERVICES_MODELING',
+      'BUG_HUNTING',
+      'CODE_COMPLETION',
     ]);
   });
 
@@ -1187,14 +1350,14 @@ describe('ChallengeContentPageComponent', () => {
     ).toBe(true);
   });
 
-  it('only offers bug fixing for Java and falls back to algorithms when the language changes', () => {
+  it('only offers bug fixing, refactoring and the inline types for Java and falls back to algorithms when the language changes', () => {
     const component = fixture.componentInstance;
     fixture.detectChanges();
     const typeValues = (): string[] =>
       Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
       ).map(option => option.value);
-    component.courseForm.controls.type.setValue(ChallengeType.BugFixing);
+    component.courseForm.controls.type.setValue(ChallengeType.Refactoring);
 
     component.courseForm.controls.language.setValue('JAVASCRIPT');
     fixture.detectChanges();
@@ -1207,7 +1370,101 @@ describe('ChallengeContentPageComponent', () => {
     component.courseForm.controls.language.setValue('JAVA');
     fixture.detectChanges();
 
-    expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'BUG_FIXING']);
+    expect(typeValues()).toEqual([
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      'BUG_FIXING',
+      'REFACTORING',
+      'ARCHITECTURE_AND_MICROSERVICES_MODELING',
+      'BUG_HUNTING',
+      'CODE_COMPLETION',
+    ]);
+  });
+
+  describe('with a challenge practical already prepared (from the creation screen)', () => {
+    const PROVISIONING_REFUSAL = {
+      status: 409,
+      error: { type: 'https://tpi.utn.frc/errors/challenge-provisioning' },
+    };
+
+    const seedPrepared = (detail: Record<string, unknown>, files?: unknown): void => {
+      teachingStub.enabled.set(true);
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({ ...readyChallenge, ...detail });
+      if (files === undefined) {
+        serviceStub.templateFiles.error = (): unknown => PROVISIONING_REFUSAL;
+      } else {
+        serviceStub.templateFiles.hasValue = (): boolean => true;
+        serviceStub.templateFiles.value = (): unknown => files;
+      }
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+    };
+
+    it('skips the hand-off form and opens the answer key editor of an inline challenge', () => {
+      seedPrepared({ type: ChallengeType.BugHunting, provisioningStatus: 'READY' }, [
+        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\n' },
+      ]);
+      fixture.detectChanges();
+
+      expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+      expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+      expect(nativeText()).not.toContain('¿En qué curso se dicta este desafío?');
+      expect(nativeText()).toContain('Código que lee el alumno');
+    });
+
+    it('waits for the repository instead of failing, and reads the challenge again once ready', () => {
+      vi.useFakeTimers();
+      try {
+        serviceStub.provisioningStatus.mockReturnValue(
+          of({ status: 'READY', retryable: true, errorCode: null, baselineMatches: null }),
+        );
+        seedPrepared({ type: ChallengeType.CodeCompletion, provisioningStatus: 'PROVISIONING' });
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.repositoryPending()).toBe(true);
+        expect(nativeText()).toContain('Creando el repositorio en GitHub');
+        expect(nativeText()).not.toContain('¿En qué curso se dicta este desafío?');
+        expect(nativeText()).not.toContain('No se pudo cargar el desafío');
+        expect(serviceStub.reload).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1000);
+        fixture.detectChanges();
+
+        expect(serviceStub.provisioningStatus).toHaveBeenCalledWith('challenge-1');
+        expect(serviceStub.reload).toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('offers to retry a repository that could not be created', () => {
+      serviceStub.retryProvisioning.mockReturnValue(
+        of({ status: 'PROVISIONING', retryable: true, errorCode: null, baselineMatches: null }),
+      );
+      seedPrepared({
+        type: ChallengeType.BugHunting,
+        provisioningStatus: 'FAILED',
+        provisioningErrorCode: 'GIT_UNAVAILABLE',
+      });
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('No pudimos crear el repositorio');
+      expect(nativeText()).toContain('GIT_UNAVAILABLE');
+      const retry = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+      ).find(button => button.textContent?.trim() === 'Reintentar');
+      retry?.click();
+
+      expect(serviceStub.retryProvisioning).toHaveBeenCalledWith('challenge-1');
+    });
+
+    it('sends a repository challenge to the template editor, where it is authored', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+      seedPrepared({ provisioningStatus: 'READY' }, []);
+      fixture.detectChanges();
+
+      expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+      expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges/practical/edit', 'challenge-1']);
+    });
   });
 
   describe('content status read', () => {
@@ -1302,7 +1559,7 @@ describe('ChallengeContentPageComponent', () => {
       type: ChallengeType.BugHunting,
       scoringMode: 'ALL_OR_NOTHING',
       answerMode: 'OPTIONS',
-      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' }],
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 } }],
       blanks: [],
     });
     fixture.componentInstance.saveContent();
@@ -1314,7 +1571,7 @@ describe('ChallengeContentPageComponent', () => {
       'README.md',
     ]);
     expect((JSON.parse(files[1].content) as { bugs: unknown[] }).bugs).toEqual([
-      { id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' },
+      { id: 'bug-1', lines: { from: 2, to: 3 } },
     ]);
     expect(files[2].content).toContain('# Suma');
   });
@@ -1350,7 +1607,7 @@ describe('ChallengeContentPageComponent', () => {
       type: ChallengeType.BugHunting,
       scoringMode: 'ALL_OR_NOTHING',
       answerMode: 'OPTIONS',
-      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' }],
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 } }],
       blanks: [],
     });
     fixture.componentInstance.saveContent();
@@ -1572,8 +1829,8 @@ describe('ChallengeContentPageComponent', () => {
           ? { blanks: [{ id: 'a', options: ['x', 'y'], correct: 'x', accepted: [] }] }
           : {
               bugs: [
-                { id: 'a', lines: { from: 1, to: 2 }, description: 'First' },
-                { id: 'b', lines: { from: 2, to: 2 }, description: 'Second' },
+                { id: 'a', lines: { from: 1, to: 2 } },
+                { id: 'b', lines: { from: 2, to: 2 } },
               ],
             }),
       });
@@ -1581,7 +1838,7 @@ describe('ChallengeContentPageComponent', () => {
       expect(serviceStub.updateStatement).not.toHaveBeenCalled();
       expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
       expect(page.savingContent()).toBe(false);
-      expect(page.contentError()).toContain(duplicate ? 'identificador' : 'comparten l?neas');
+      expect(page.contentError()).toContain(duplicate ? 'identificador' : 'comparten líneas');
     },
   );
 
@@ -1602,7 +1859,7 @@ describe('ChallengeContentPageComponent', () => {
       page.onInlineSource('a');
       page.onInlineKey({
         ...page.inlineKey(),
-        bugs: [{ id: 'a', lines: { from: 1, to: 1 }, description: 'Bug' }],
+        bugs: [{ id: 'a', lines: { from: 1, to: 1 } }],
       });
       page.onStatementChange('Updated statement');
       page.saveContent();
@@ -1654,9 +1911,47 @@ describe('ChallengeContentPageComponent', () => {
       serviceStub.templateFiles.hasValue = (): boolean => true;
       serviceStub.templateFiles.value = (): unknown => files;
       setChallenge();
+      fixture.componentRef.setInput('courseId', undefined);
       fixture.detectChanges();
     };
 
+    it('keeps a prepared SQL challenge on setup without redirecting back to edit', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      seedSql([]);
+      fixture.componentRef.setInput('courseId', undefined);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(serviceStub.select).toHaveBeenCalledTimes(1);
+      expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
+    });
+
+    it('does not gate SQL authoring on Git provisioning or start Git polling', () => {
+      vi.useFakeTimers();
+      try {
+        seedSql([]);
+        serviceStub.challenge.value = (): unknown => ({
+          ...readyChallenge,
+          type: ChallengeType.SqlQuery,
+          language: 'SQL',
+          provisioningStatus: 'PROVISIONING',
+        });
+        fixture.destroy();
+        fixture = TestBed.createComponent(ChallengeContentPageComponent);
+        fixture.componentRef.setInput('challengeId', 'challenge-1');
+        fixture.detectChanges();
+        vi.advanceTimersByTime(10000);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.repositoryPending()).toBe(false);
+        expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
+        expect(serviceStub.provisioningStatus).not.toHaveBeenCalled();
+        fixture.destroy();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
     it('shows the SQL key editor instead of the project editor', () => {
       seedSql([{ path: 'README.md', content: '# Suma\n\nConsigna\n' }]);
       const page = fixture.componentInstance;
@@ -1824,6 +2119,108 @@ describe('ChallengeContentPageComponent', () => {
         undefined,
         'SQL',
       );
+    });
+  });
+
+  describe('statement preview', () => {
+    const architectureChallenge = {
+      ...readyChallenge,
+      type: 'ARCHITECTURE_AND_MICROSERVICES_MODELING',
+      statement: '# Capas',
+    };
+
+    const seedChallenge = (challenge: typeof readyChallenge): void => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => challenge;
+      serviceStub.templateFiles.hasValue = (): boolean => true;
+      serviceStub.templateFiles.value = (): unknown => [];
+      setChallenge();
+    };
+
+    const previewElement = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-markdown-viewer');
+
+    const typeStatement = (value: string): void => {
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
+        'generic-textarea textarea',
+      );
+      if (!textarea) {
+        throw new Error('statement textarea not found');
+      }
+      textarea.value = value;
+      textarea.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('shows the preview of the loaded statement right away for the architecture type', () => {
+      seedChallenge(architectureChallenge);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('Vista previa');
+      expect(previewElement()?.querySelector('h1')?.textContent).toBe('Capas');
+    });
+
+    it('does not render the preview for a type without preview support', () => {
+      seedChallenge({ ...readyChallenge, type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(nativeText()).not.toContain('Vista previa');
+      expect(previewElement()).toBeNull();
+    });
+
+    it('shows a hint instead of the viewer when the draft is empty', () => {
+      seedChallenge(architectureChallenge);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      typeStatement('');
+      vi.advanceTimersByTime(400);
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('Escribí el enunciado para ver la vista previa.');
+      expect(previewElement()).toBeNull();
+    });
+
+    it('updates the preview only after the debounce when the textarea changes', () => {
+      seedChallenge(architectureChallenge);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      typeStatement('## Microservicios');
+      vi.advanceTimersByTime(399);
+      fixture.detectChanges();
+      expect(previewElement()?.querySelector('h1')?.textContent).toBe('Capas');
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(previewElement()?.querySelector('h2')?.textContent).toBe('Microservicios');
+    });
+
+    it('keeps only the last keystroke of a burst', () => {
+      seedChallenge(architectureChallenge);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      typeStatement('## Uno');
+      vi.advanceTimersByTime(300);
+      typeStatement('## Dos');
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(previewElement()?.querySelector('h1')?.textContent).toBe('Capas');
+
+      vi.advanceTimersByTime(100);
+      fixture.detectChanges();
+      expect(previewElement()?.querySelector('h2')?.textContent).toBe('Dos');
     });
   });
 });

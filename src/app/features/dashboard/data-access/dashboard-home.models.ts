@@ -1,6 +1,7 @@
 import { CourseStats } from '../../../core/ui/course-card/course-card.component';
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
+import { compareText } from '../../../core/format';
 
 /**
  * View models for the student home (dashboard) redesign.
@@ -88,6 +89,7 @@ export function filterTimelineActivities(
   filter: TimelineFilter,
   sort: TimelineSort,
   query: string,
+  locale?: string,
 ): TimelineActivity[] {
   const normalizedQuery = query.trim().toLowerCase();
   const visible = activities.filter(activity => {
@@ -101,7 +103,9 @@ export function filterTimelineActivities(
     );
   });
   if (sort === 'course') {
-    return [...visible].sort((left, right) => left.courseName.localeCompare(right.courseName));
+    return [...visible].sort((left, right) =>
+      compareText(left.courseName, right.courseName, locale),
+    );
   }
   return [...visible];
 }

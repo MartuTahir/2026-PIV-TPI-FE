@@ -1,20 +1,18 @@
 <section class="history">
   <header class="history-header">
-    <div class="history-heading">
-      <p class="history-eyebrow">{{ 'notifications.eyebrow' | t }}</p>
-      <generic-title [level]="1">{{ 'notifications.title' | t }}</generic-title>
-      <p class="history-lead">{{ 'notifications.page.lead' | t }}</p>
-    </div>
-    <generic-button
-      variant="ghost"
-      size="sm"
+    <button
+      genericIconButton
       type="button"
-      [disabled]="service.unreadCount() === 0"
-      (click)="service.markAllAsRead()"
+      size="sm"
+      class="history-back"
+      [attr.aria-label]="'notifications.page.back' | t"
+      (click)="back()"
     >
-      <generic-icon name="check" [size]="16" />
-      {{ 'notifications.markAllRead' | t }}
-    </generic-button>
+      <generic-icon class="history-back-icon" name="chevron" [size]="16" />
+    </button>
+    <div class="history-heading">
+      <generic-title [level]="1">{{ 'notifications.title' | t }}</generic-title>
+    </div>
   </header>
 
   <generic-tabs
@@ -66,15 +64,15 @@
           }
         </div>
       } @else if (visibleItems().length === 0) {
-        @if (isFiltered()) {
+        @if (filters().unreadOnly) {
+          <p class="history-unread-empty" role="status">
+            {{ 'notifications.empty.unreadOnly' | t }}
+          </p>
+        } @else if (isFiltered()) {
           <generic-empty-state
             [title]="'notifications.empty.filteredTitle' | t"
             [description]="'notifications.empty.filteredDescription' | t"
-          >
-            <generic-button action variant="ghost" size="sm" type="button" (click)="clearFilters()">
-              {{ 'notifications.filters.clear' | t }}
-            </generic-button>
-          </generic-empty-state>
+          />
         } @else {
           <generic-empty-state
             [title]="'notifications.empty.title' | t"
@@ -126,6 +124,7 @@
               [previousLabel]="'common.pagination.previous' | t"
               [nextLabel]="'common.pagination.next' | t"
               [pageLabel]="'common.pagination.page' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
             />
           </div>
         }
@@ -141,7 +140,32 @@
       @if (isProfessor()) {
         <app-invitation-manager />
       } @else {
-        <p class="history-tab-lead">{{ 'notifications.invitations.lead' | t }}</p>
+        <div class="invitations-help">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="invitationGuideOpen.set(true)"
+          >
+            <generic-icon name="book" [size]="16" />
+            {{ 'notifications.guide.openButton' | t }}
+          </generic-button>
+          <generic-tooltip [text]="'notifications.invitations.lead' | t">
+            <button
+              genericIconButton
+              type="button"
+              class="help-mark"
+              [attr.aria-label]="'notifications.invitations.what' | t"
+            >
+              ?
+            </button>
+          </generic-tooltip>
+        </div>
+        <app-notification-guide-drawer
+          [(open)]="invitationGuideOpen"
+          topic="invitations"
+          [forProfessor]="false"
+        />
         <app-invitation-list
           [invitations]="pendingInvitations()"
           [loading]="invitations.isLoading()"
@@ -161,7 +185,7 @@
       [id]="panelId('channels')"
       [attr.aria-labelledby]="tabId('channels')"
     >
-      <app-notification-channels />
+      <app-notification-channels [forProfessor]="isProfessor()" />
     </div>
   }
 </section>

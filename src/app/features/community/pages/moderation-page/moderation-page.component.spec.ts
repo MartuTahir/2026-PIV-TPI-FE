@@ -16,7 +16,6 @@ import type {
   ReportPage,
   ReportPageQuery,
 } from '../../data-access/community.models';
-import { CommunityContextLoader } from '../../data-access/community-context.loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ModerationPageComponent } from './moderation-page.component';
@@ -132,7 +131,6 @@ describe('ModerationPageComponent', () => {
   let router: Router;
   let resolveReport: ReturnType<typeof vi.fn>;
   let moderate: ReturnType<typeof vi.fn>;
-  let retryContext: ReturnType<typeof vi.fn>;
 
   // Only the search debounce runs on a timer; the rest of the page stays on real time.
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
@@ -143,7 +141,6 @@ describe('ModerationPageComponent', () => {
     pageQuery = (): ReportPageQuery | undefined => undefined;
     resolveReport = vi.fn();
     moderate = vi.fn();
-    retryContext = vi.fn();
 
     await TestBed.configureTestingModule({
       imports: [ModerationPageComponent],
@@ -151,7 +148,6 @@ describe('ModerationPageComponent', () => {
         provideSpanishI18n(),
         provideSystemSettingsTesting(),
         provideRouter([]),
-        { provide: CommunityContextLoader, useValue: { retry: retryContext } },
         {
           provide: CommunityService,
           useValue: {
@@ -195,6 +191,25 @@ describe('ModerationPageComponent', () => {
     return host.querySelector(`generic-callout[tone="${tone}"]`);
   }
 
+  it('goes back to the community from above the tray, even while it loads', () => {
+    const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
+
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community');
+    expect(link?.textContent?.trim()).toBe('Volver a la comunidad');
+    expect(
+      link!.compareDocumentPosition(host.querySelector('.moderation-head')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('keeps the way back when the caller may not moderate', () => {
+    grant({ permissions: { ...me().permissions, canManageReports: false } });
+
+    expect(host.querySelector('app-back-link a')?.getAttribute('href')).toBe(
+      '/courses/cohort-1/community',
+    );
+  });
+
   it('waits for the permissions with a skeleton instead of guessing', () => {
     expect(host.querySelector('generic-skeleton')).not.toBeNull();
     expect(host.querySelector('generic-callout')).toBeNull();
@@ -232,23 +247,10 @@ describe('ModerationPageComponent', () => {
     expect(pageQuery()).toBeUndefined();
   });
 
-  it('retries the permissions in place instead of reloading the document', () => {
-    communityStore.setLoading(false);
-    communityStore.setError('community.errorState');
-    fixture.detectChanges();
-
-    const retry = Array.from(
-      host.querySelectorAll<HTMLButtonElement>('generic-callout button'),
-    ).find(button => button.textContent?.trim() === 'Reintentar');
-    retry?.click();
-
-    expect(retryContext).toHaveBeenCalledTimes(1);
-  });
-
   it('links to the moderators panel only for who can assign moderators', () => {
     grant();
 
-    const link = host.querySelector<HTMLAnchorElement>('a[genericButton]');
+    const link = host.querySelector<HTMLAnchorElement>('.moderation-head a[genericButton]');
     expect(link?.textContent?.trim()).toBe('Gestionar moderadores');
     expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/moderators');
   });
@@ -256,7 +258,7 @@ describe('ModerationPageComponent', () => {
   it('hides the moderators link from who cannot assign moderators', () => {
     grant({ permissions: { ...PERMISSIONS, canAssignModerators: false } });
 
-    expect(host.querySelector('a[genericButton]')).toBeNull();
+    expect(host.querySelector('.moderation-head a[genericButton]')).toBeNull();
   });
 
   it('names the community of the cohort in the subtitle', () => {

@@ -13,7 +13,6 @@ import {
   QuestionImportService,
   importFailureReason as importFailureReasonRule,
   importableQuestions,
-  shuffledCopy,
   summarizeImport,
   toImportedItem,
 } from './question-import';
@@ -381,8 +380,6 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
 });
 
 describe('toImportedItem, the five types that use the course material (T07 section 5)', () => {
-  /** Always draws 0: Fisher-Yates then moves the first item to the end. */
-  const first = (): number => 0;
   /** Always draws just under 1: Fisher-Yates leaves the order as it was. */
   const last = (): number => 0.999;
 
@@ -392,14 +389,6 @@ describe('toImportedItem, the five types that use the course material (T07 secti
     { left: 'Lista', right: 'Secuencia' },
   ];
   const orderedItems = ['Calcular el hash', 'Ubicar la posición', 'Agregar la clave'];
-
-  it('shuffledCopy never leaves the original order of two or more items', () => {
-    expect(shuffledCopy(['a', 'b'], last)).toEqual(['b', 'a']);
-    expect(shuffledCopy(orderedItems, last)).not.toEqual(orderedItems);
-    expect(shuffledCopy(orderedItems, first)).not.toEqual(orderedItems);
-    expect([...shuffledCopy(orderedItems)].sort()).toEqual([...orderedItems].sort());
-    expect(shuffledCopy(['solo'])).toEqual(['solo']);
-  });
 
   it('MATCHING keeps the left side in order, shuffles the right side and keys the pairs', () => {
     const item = toImportedItem(

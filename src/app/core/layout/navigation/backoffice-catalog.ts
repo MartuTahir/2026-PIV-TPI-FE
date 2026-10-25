@@ -262,11 +262,6 @@ export const SUB_SCREENS: readonly {
     labelKey: 'admin.rubricTemplates.editor.title',
   },
   {
-    segments: ['admin', 'llm', 'golden-set', 'governance'],
-    sectionId: 'calibration',
-    labelKey: 'admin.backoffice.screens.goldenSetGovernance',
-  },
-  {
     segments: ['admin', 'ai-consumption', 'domains', ':domain'],
     sectionId: 'ai-domains',
     labelKey: 'admin.backoffice.screens.aiDomain',

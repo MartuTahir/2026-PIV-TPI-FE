@@ -19,8 +19,8 @@ import {
 } from '../../data-access/section.models';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
-import type { CourseSectionAncestor } from '../../../roadmap/embeds';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { resourceCountOf } from '../../data-access/section-resource-counts';
 import { SectionCardAction } from './general-section-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -130,7 +130,6 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
           [courseSectionId]="subsection().id"
           [editNodes]="canWrite()"
           [sectionTitle]="subsection().title"
-          [ancestors]="ancestors()"
           [showCompletion]="canToggleCompletion(subsection())"
           [completionLabel]="completionLabel(subsection())"
           [completionDescription]="completionDescription(subsection())"
@@ -142,7 +141,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
           <div class="content-actions subsection-actions">
             <generic-dropdown
               [label]="'courses.contentActions.add' | t"
-              [items]="contentActionItems(depth() < 5)"
+              [items]="contentActionItems(depth() < 5, !!subsectionResources.unit())"
               (itemSelect)="onContentAction(subsection(), $event, subsectionResources)"
             />
           </div>
@@ -163,7 +162,6 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
               [completionEligibleSectionIds]="completionEligibleSectionIds()"
               [restrictions]="restrictions()"
               [mutatingId]="mutatingId()"
-              [ancestors]="childAncestors()"
               (action)="action.emit($event)"
               (completionRequested)="completionRequested.emit($event)"
             />
@@ -343,8 +341,6 @@ export class GeneralSubsectionCardComponent {
 
   readonly subsection = input.required<SectionResponse>();
   readonly depth = input<number>(2);
-  /** Courses sections above this one, root first: its zone is created inside the closest one. */
-  readonly ancestors = input<readonly CourseSectionAncestor[]>([]);
   readonly subsectionsByParent = input<(parentId: string) => readonly SectionResponse[]>(() => []);
   readonly canWrite = input(false);
   readonly studentView = input(false);
@@ -353,17 +349,14 @@ export class GeneralSubsectionCardComponent {
   readonly completionEligibleSectionIds = input<ReadonlySet<string>>(new Set());
   readonly restrictions = input<Record<string, readonly string[]>>({});
   readonly mutatingId = input<string | null>(null);
+  /** Published resources per section id, read once by the page; null while they load. */
+  readonly resourceCounts = input<ReadonlyMap<string, number> | null>(null);
 
   readonly action = output<SectionCardAction>();
   readonly completionRequested = output<SectionResponse>();
 
   readonly childSubsections = computed(() => this.subsectionsByParent()(this.subsection().id));
   readonly canAddSubsection = computed(() => this.depth() < 5 && this.canWrite());
-  /** This subsection and its ancestors: the chain a child's missing roadmap zone hangs from. */
-  readonly childAncestors = computed<readonly CourseSectionAncestor[]>(() => [
-    ...this.ancestors(),
-    { courseSectionId: this.subsection().id, title: this.subsection().title },
-  ]);
 
   /** Descriptive stats list for the subsection (child subsections, resources, challenges). */
   readonly statsList = computed<readonly string[]>(() => {
@@ -382,7 +375,9 @@ export class GeneralSubsectionCardComponent {
       );
     }
 
-    const unit = this.store?.unitOfCourseSection(this.subsection().title, this.subsection().id);
+    const unit = this.store?.unitOfCourseSection(this.subsection().title);
+    // Published resources of Courses, the ones the section lists; null while they load.
+    const readyResources = resourceCountOf(this.resourceCounts(), this.subsection().id);
     if (unit) {
       const theoryNodes = unit.activities.filter(a => a.type === 'theory');
       const linkedContentIds = new Set(theoryNodes.map(n => n.contentId).filter(Boolean));
@@ -391,7 +386,7 @@ export class GeneralSubsectionCardComponent {
         materials?.status === 'ready'
           ? materials.materials.filter(m => !linkedContentIds.has(m.contentId))
           : [];
-      const resourcesCount = theoryNodes.length + unlinkedMaterials.length;
+      const resourcesCount = readyResources ?? theoryNodes.length + unlinkedMaterials.length;
 
       const challengesCount = unit.activities.filter(
         a =>
@@ -421,12 +416,14 @@ export class GeneralSubsectionCardComponent {
           ),
         );
       }
-    } else if (this.subsection().activeActivityCount > 0) {
-      const count = this.subsection().activeActivityCount;
+    } else if (readyResources) {
+      // The backend activity count only holds Courses quizzes, which no screen lists any more.
       stats.push(
         this.i18n.t(
-          count === 1 ? 'courses.sectionCard.activitiesOne' : 'courses.sectionCard.activities',
-          { count },
+          readyResources === 1
+            ? 'courses.sectionCard.resourcesOne'
+            : 'courses.sectionCard.resourcesMany',
+          { count: readyResources },
         ),
       );
     }
@@ -485,13 +482,12 @@ export class GeneralSubsectionCardComponent {
   }
 
   /**
-   * Entries of «Añadir contenido». Every subsection at any depth offers a challenge: its roadmap
-   * zone is created under its parent the first time one is added, even when it does not exist yet.
+   * A subsection is never mirrored as a roadmap unit by the Courses sync: it offers challenges only
+   * when a unit already carries its name.
    */
-  contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
+  contentActionItems(canAddSubsection: boolean, hasUnit = true): GenericMenuItem[] {
     this.i18n.lang();
-    // The guided assistant is offered here too, whatever the subsection holds (E-12).
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true, true);
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), hasUnit);
   }
 
   onContentAction(

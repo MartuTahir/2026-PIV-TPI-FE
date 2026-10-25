@@ -5,33 +5,42 @@
   [attr.aria-label]="'notifications.filters.label' | t"
 >
   @if (variant() === 'full') {
-    <div class="filters-main">
-      <generic-search-field
-        class="filters-search"
-        [label]="'notifications.filters.search' | t"
-        [placeholder]="'notifications.filters.searchPlaceholder' | t"
-        [clearLabel]="'notifications.filters.clearSearch' | t"
-        [value]="query()"
-        (valueChange)="setQuery($event)"
-      />
-      @if (chipOptions().length > 1) {
-        <generic-filter-chips
-          class="filters-chips"
-          [label]="'notifications.filters.category' | t"
-          [options]="chipOptions()"
-          [value]="chipValue()"
-          (valueChange)="selectChip($event)"
-        />
-      }
-    </div>
+    <generic-search-field
+      class="filters-search"
+      [label]="'notifications.filters.search' | t"
+      [placeholder]="'notifications.filters.searchPlaceholder' | t"
+      [clearLabel]="'notifications.filters.clearSearch' | t"
+      [value]="query()"
+      (valueChange)="setQuery($event)"
+    />
+  }
 
-    <div class="filters-row">
-      <generic-checkbox
-        class="filters-unread"
-        [label]="'notifications.filters.unreadOnly' | t"
-        [checked]="filters().unreadOnly"
-        (checkedChange)="setUnreadOnly($event)"
-      />
+  <div class="filters-tabs" role="tablist" [attr.aria-label]="'notifications.filters.category' | t">
+    @for (tab of tabs; track tab.id) {
+      <button
+        genericButton
+        type="button"
+        class="filters-tab"
+        role="tab"
+        [style.--notice-accent]="tabAccent(tab.id)"
+        [attr.aria-selected]="activeTab() === tab.id"
+        [class.is-on]="activeTab() === tab.id"
+        (click)="selectTab(tab.id)"
+      >
+        {{ tabLabel(tab.id) }}
+      </button>
+    }
+  </div>
+
+  @if (variant() === 'full') {
+    <generic-checkbox
+      class="filters-unread check-end"
+      [label]="'notifications.filters.unreadShort' | t"
+      [checked]="filters().unreadOnly"
+      (checkedChange)="setUnreadOnly($event)"
+    />
+
+    <div class="filters-dates">
       <generic-input
         class="filters-date"
         type="date"
@@ -46,37 +55,10 @@
         [value]="filters().to ?? ''"
         (valueChange)="setTo($event)"
       />
-      @if (showClear() && hasFilters()) {
-        <generic-button
-          class="filters-clear"
-          variant="ghost"
-          size="sm"
-          type="button"
-          (click)="clear()"
-        >
-          {{ 'notifications.filters.clear' | t }}
-        </generic-button>
-      }
     </div>
 
     @if (invalidRange()) {
       <p class="filters-error" role="alert">{{ 'notifications.filters.invalidRange' | t }}</p>
     }
-  } @else {
-    @if (chipOptions().length > 1) {
-      <generic-filter-chips
-        class="filters-chips"
-        [label]="'notifications.filters.category' | t"
-        [options]="chipOptions()"
-        [value]="chipValue()"
-        (valueChange)="selectChip($event)"
-      />
-    }
-    <generic-checkbox
-      class="filters-unread"
-      [label]="'notifications.filters.unreadOnly' | t"
-      [checked]="filters().unreadOnly"
-      (checkedChange)="setUnreadOnly($event)"
-    />
   }
 </div>

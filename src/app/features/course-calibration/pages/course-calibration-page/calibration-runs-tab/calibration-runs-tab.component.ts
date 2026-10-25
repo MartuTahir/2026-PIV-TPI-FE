@@ -463,8 +463,19 @@ export class CalibrationRunsTabComponent {
 
   /** @param runId a run @returns the rows of its metrics table */
   metricRows(runId: string): GenericTableRow[] {
-    return (this.metricsByRun()[runId]?.value()?.metrics ?? []).map(metric => ({
-      case: shortId(metric.case_id),
+    const metrics = this.metricsByRun()[runId]?.value()?.metrics ?? [];
+    // A case has one row per dimension: it keeps the number of its first row, never a piece of its id.
+    const caseNumbers = new Map<string, number>();
+    const caseNumber = (caseId: string): number => {
+      let number = caseNumbers.get(caseId);
+      if (number === undefined) {
+        number = caseNumbers.size + 1;
+        caseNumbers.set(caseId, number);
+      }
+      return number;
+    };
+    return metrics.map(metric => ({
+      case: caseNumber(metric.case_id),
       dimension: this.dimensionLabel(metric.dimension ?? metric.subcriterion_id ?? null),
       human: metric.human_score,
       model: metric.model_score,
@@ -588,7 +599,7 @@ export class CalibrationRunsTabComponent {
 
   /** @param iso instant @returns the date in the active language */
   date(iso: string): string {
-    return formatDate(iso, 'dd/MM/yyyy HH:mm', this.i18n.locale());
+    return formatDate(iso, 'short', this.i18n.locale());
   }
 
   /**
@@ -644,13 +655,4 @@ export class CalibrationRunsTabComponent {
         },
       });
   }
-}
-
-/**
- * @param id a UUID
- * @returns its last block, random in real ids and enough to tell rows apart on screen
- */
-function shortId(id: string): string {
-  const blocks = id.split('-');
-  return blocks[blocks.length - 1].slice(-8) || id;
 }

@@ -97,6 +97,7 @@ describe('DomainsRankingPageComponent', () => {
       providers: [
         provideRouter([
           { path: 'admin/ai-consumption/domains', component: DomainsRankingPageComponent },
+          { path: 'admin/ai-consumption/domains/:domain', children: [] },
         ]),
         provideSwitchableI18n(),
         { provide: AiConsumptionService, useValue: mockService },
@@ -125,7 +126,7 @@ describe('DomainsRankingPageComponent', () => {
     const table = host.querySelector('app-domains-ranking-table');
     expect(table).not.toBeNull();
     // The share chart lives in the month summary, not here.
-    expect(host.querySelector('app-domain-cost-share-chart')).toBeNull();
+    expect(host.querySelector('app-domain-cost-ranking')).toBeNull();
     expect(host.querySelector('app-domains-ranking-cards')).toBeNull();
   });
 
@@ -174,22 +175,49 @@ describe('DomainsRankingPageComponent', () => {
     expect(router.url).toContain('to=2026-10-15');
   });
 
-  it('opens and closes the domain detail drawer', async () => {
+  it('opens the detail page of a domain, keeping the period, filters and view', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains?from=2026-10-01&to=2026-10-07&view=cards',
+      DomainsRankingPageComponent,
+    );
+    const router = TestBed.inject(Router);
+
+    component.openDetail('tutor');
+    await harness.fixture.whenStable();
+
+    expect(router.url).toBe(
+      '/admin/ai-consumption/domains/tutor?from=2026-10-01&to=2026-10-07&view=cards',
+    );
+  });
+
+  it('carries the typed search term to the detail page', async () => {
     harness = await RouterTestingHarness.create();
     const component = await harness.navigateByUrl(
       '/admin/ai-consumption/domains',
       DomainsRankingPageComponent,
     );
+    const router = TestBed.inject(Router);
 
-    expect(component.isDrawerOpen()).toBe(false);
-
+    component.searchTerm.set(' tut ');
     component.openDetail('tutor');
-    expect(component.isDrawerOpen()).toBe(true);
-    expect(component.selectedDomain()).toBe('tutor');
+    await harness.fixture.whenStable();
 
-    component.closeDrawer();
-    expect(component.isDrawerOpen()).toBe(false);
-    expect(component.selectedDomain()).toBeNull();
+    expect(router.url).toBe('/admin/ai-consumption/domains/tutor?q=tut');
+  });
+
+  it('ignores a domain the service does not measure', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
+    const router = TestBed.inject(Router);
+
+    component.openDetail('unknown');
+    await harness.fixture.whenStable();
+
+    expect(router.url).toBe('/admin/ai-consumption/domains');
   });
 
   it('lists every domain: the ones with usage first, the rest in zero', async () => {

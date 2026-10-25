@@ -1,13 +1,6 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  Injector,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
@@ -26,7 +19,6 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
-import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
   getCourseAccessTimestamps,
@@ -62,6 +54,7 @@ import { StudentCoursesComponent } from '../../ui/student-courses/student-course
 import { PendingSurvey } from '../../data-access/survey.models';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyModalComponent } from '../../ui/survey-modal/survey-modal.component';
+import { compareText } from '../../../../core/format';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -322,6 +315,13 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               [pageSizeOptions]="[]"
               [total]="totalElements()"
               [noun]="'courses.list.paginationNoun' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
             />
           }
         </main>
@@ -337,8 +337,10 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           [cloneOriginCohort]="selectedCohortToClone()"
           [submitting]="isSubmittingCohort()"
           [requestError]="cohortRequestError()"
+          [loadError]="professorsLoadError()"
           [nameConflict]="cohortNameConflict()"
           (createCourseBaseRequested)="openCreateModal()"
+          (loadRetried)="reloadProfessors()"
           (submitted)="createCourseCohort($event)"
           (cloneSubmitted)="cloneCourseCohort($event)"
           (cancelled)="closeCreateCohortModal()"
@@ -521,8 +523,6 @@ export class CourseListPageComponent {
   private readonly studentStatsService = inject(CourseStudentStatsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
-  /** Resolves the roadmap store only when a course is created; the route provides it. */
-  private readonly injector = inject(Injector);
   private readonly surveysService = inject(SurveysService);
 
   readonly pendingSurvey = signal<PendingSurvey | null>(null);
@@ -571,7 +571,14 @@ export class CourseListPageComponent {
             isTutorCurrentUser(tutor, currentUser) ? { ...tutor, isCurrentUser: true } : tutor,
           )
         : undefined;
-      return toStudentCourse(cohort, combinedStats, professors, undefined, currentUser);
+      return toStudentCourse(
+        cohort,
+        combinedStats,
+        professors,
+        undefined,
+        currentUser,
+        this.i18n.locale(),
+      );
     });
   });
 
@@ -686,7 +693,7 @@ export class CourseListPageComponent {
       return [...list].sort((a, b) => {
         const nameA = cohortDisplayName(a);
         const nameB = cohortDisplayName(b);
-        return nameA.localeCompare(nameB);
+        return compareText(nameA, nameB, this.i18n.locale());
       });
     }
     if (this.sort() === 'recent') {
@@ -726,6 +733,8 @@ export class CourseListPageComponent {
   /** Subject created from inside the cohort form, preselected there once it exists. */
   readonly newCourseBaseId = signal('');
   readonly availableProfessors = signal<ProfessorOption[]>([]);
+  /** Shown in the cohort form when the professor list failed; the form still opens without it. */
+  readonly professorsLoadError = signal('');
   readonly cohortRequestError = signal('');
   readonly cohortNameConflict = signal(false);
   readonly createdCohort = signal<CourseCohortResponse | null>(null);
@@ -908,9 +917,8 @@ export class CourseListPageComponent {
     const bases$ = institution$.pipe(
       switchMap(institution => this.service.getCourseBasesByInstitution(institution.id)),
     );
-    const profs$ = this.service.getProfessors().pipe(catchError(() => of([])));
 
-    forkJoin({ bases: bases$, professors: profs$ })
+    forkJoin({ bases: bases$, professors: this.assignableProfessors() })
       .pipe(finalize(() => this.isLoadingCohortData.set(false)))
       .subscribe({
         next: ({ bases, professors }) => {
@@ -928,31 +936,22 @@ export class CourseListPageComponent {
       });
   }
 
+  /** Asks for the professor list again from the cohort form, which stays open. */
+  reloadProfessors(): void {
+    this.assignableProfessors().subscribe(professors => this.availableProfessors.set(professors));
+  }
+
   /**
-   * Seeds the roadmap of a just-created course with a welcome unit and an optional content node, so
-   * the student finds a first screen instead of an empty map. It is best effort: the course is
-   * already created, and the roadmap store owns the messages if either request fails. Both are
-   * created with the text of the language active at that moment.
+   * Professors for the cohort form. A failure does not block the form: the list stays empty
+   * and `professorsLoadError` says why, so it is not mistaken for "no professors".
    */
-  private prepareWelcomeUnit(courseCohortId: string): void {
-    let roadmap: RoadmapStore;
-    try {
-      roadmap = this.injector.get(RoadmapStore);
-    } catch {
-      // The route does not provide the editor (a page without a roadmap): nothing to seed.
-      return;
-    }
-    roadmap.ensureOpen(courseCohortId);
-    roadmap.addSection(
-      { name: this.i18n.t('courses.list.welcome.unitName'), xpThreshold: 0 },
-      '__end',
-      section =>
-        roadmap.addActivity(section.id, {
-          name: this.i18n.t('courses.list.welcome.nodeName'),
-          type: 'theory',
-          isMandatory: false,
-          description: this.i18n.t('courses.list.welcome.text'),
-        }),
+  private assignableProfessors(): Observable<ProfessorOption[]> {
+    this.professorsLoadError.set('');
+    return this.service.getAssignableProfessors().pipe(
+      catchError(() => {
+        this.professorsLoadError.set(this.i18n.t('courses.cohortForm.professorsLoadError'));
+        return of<ProfessorOption[]>([]);
+      }),
     );
   }
 
@@ -979,7 +978,6 @@ export class CourseListPageComponent {
           this.isCreateCohortModalOpen.set(false);
           this.selectedCohortToClone.set(null);
           this.reloadCohorts();
-          this.prepareWelcomeUnit(cohort.id);
         },
         error: (error: unknown) => this.showCohortError(error, 'courses.list.errors.createCourse'),
       });

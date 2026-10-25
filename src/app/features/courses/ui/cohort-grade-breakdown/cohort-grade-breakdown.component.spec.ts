@@ -15,6 +15,7 @@ try {
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseGradeBreakdown, GradebookColumn } from '../../data-access/cohort-grades.models';
 import { CohortGradeBreakdownComponent } from './cohort-grade-breakdown.component';
+import { isDisclosureOpen } from '../../../../testing/disclosure.testing';
 
 const column = (challengeId: string): GradebookColumn => ({
   challengeId,
@@ -124,16 +125,33 @@ const breakdown: CourseGradeBreakdown = {
 describe('CohortGradeBreakdownComponent', () => {
   let fixture: ComponentFixture<CohortGradeBreakdownComponent>;
   const scrollIntoView = vi.fn();
+  let originalScrollIntoView: PropertyDescriptor | undefined;
 
   beforeEach(async () => {
     scrollIntoView.mockClear();
     // jsdom has no scrolling; the component asks the browser to bring the card into view.
-    Element.prototype.scrollIntoView = scrollIntoView;
+    originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: scrollIntoView,
+    });
     await TestBed.configureTestingModule({
       imports: [CohortGradeBreakdownComponent],
       providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGradeBreakdownComponent);
+  });
+
+  afterEach(() => {
+    if (originalScrollIntoView) {
+      Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    }
   });
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -185,8 +203,7 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(text(primary?.querySelector('.attempt-score-value') ?? null)).toBe('75,5 / 100');
     expect(primary?.querySelector('.attempt-score')?.classList.contains('passed')).toBe(true);
 
-    const disclosure = loops?.querySelector<HTMLDetailsElement>('generic-disclosure details');
-    expect(disclosure?.open).toBe(false);
+    expect(isDisclosureOpen(loops?.querySelector('generic-disclosure'))).toBe(false);
     expect(text(loops?.querySelector('generic-disclosure') ?? null)).toContain(
       'Intentos anteriores (2)',
     );
@@ -328,18 +345,24 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it('links each practical attempt to its own telemetry and keeps the course/student context', () => {
+  it('opens each practical delivery in the teacher review and keeps the telemetry as secondary', () => {
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('breakdown', breakdown);
     fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.detectChanges();
+    const context = '?cohortId=cohort-1&studentId=u1&challengeId=c1';
     const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('.attempt a'));
-    expect(links.map(link => link.getAttribute('href'))).toEqual([
-      '/challenges/practical/attempts/a2/evidence?cohortId=cohort-1&studentId=u1&challengeId=c1',
-      '/challenges/practical/attempts/a1/evidence?cohortId=cohort-1&studentId=u1&challengeId=c1',
-      '/challenges/practical/attempts/a3/evidence?cohortId=cohort-1&studentId=u1&challengeId=c1',
-    ]);
-    expect(links.every(link => link.classList.contains('tpi-btn-primary'))).toBe(true);
+    expect(links.map(link => link.getAttribute('href'))).toEqual(
+      ['a2', 'a1', 'a3'].flatMap(id => [
+        `/challenges/practical/attempts/${id}/evidence${context}`,
+        `/challenges/practical/attempts/${id}/review${context}`,
+      ]),
+    );
+    const delivery = links.filter(link => link.getAttribute('href')?.includes('/review'));
+    const telemetry = links.filter(link => link.getAttribute('href')?.includes('/evidence'));
+    expect(delivery.every(link => link.classList.contains('tpi-btn-primary'))).toBe(true);
+    expect(delivery.map(link => text(link))).toEqual(['Ver entrega', 'Ver entrega', 'Ver entrega']);
+    expect(telemetry.every(link => link.classList.contains('tpi-btn-secondary'))).toBe(true);
     expect(links.every(link => !link.hasAttribute('target'))).toBe(true);
   });
 

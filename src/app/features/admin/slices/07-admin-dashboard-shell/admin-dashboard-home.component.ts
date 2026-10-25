@@ -12,6 +12,7 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericChart,
@@ -29,6 +30,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { DEFAULT_POLL_MS, pollEvery } from '../../../../core/utils/poll-every';
 
 import { CourseLookupService } from '../../data-access/course-lookup.service';
@@ -38,7 +40,7 @@ import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.ser
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
 import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access/audit-entry.view';
 import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
-import { CsatKpi } from '../15-kpi-dashboard/data-access/csat-kpi.models';
+import { CsatKpi, csatKpiStatus } from '../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import {
   TeacherPanel,
@@ -51,6 +53,7 @@ import { BackofficeStatusService } from './data-access/backoffice-status.service
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import { AttentionQueueComponent } from './ui/attention-queue/attention-queue.component';
 import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
+import { ADMIN_DASHBOARD_HELP_TOPICS } from './help-topics';
 
 /** Most courses the satisfaction block lists; the screen with the whole list is one click away. */
 const MAX_CSAT_COURSES = 3;
@@ -168,6 +171,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     NgTemplateOutlet,
     RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericChart,
@@ -179,6 +183,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     GenericSkeleton,
     GenericStat,
     AttentionQueueComponent,
+    HelpHintComponent,
     ManagerHomeComponent,
     TPipe,
   ],
@@ -188,6 +193,8 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
   providers: [CourseLookupService],
 })
 export class AdminDashboardHomeComponent {
+  protected readonly help = ADMIN_DASHBOARD_HELP_TOPICS;
+
   private readonly permissions = inject(PermissionsService);
   private readonly courses = inject(CourseLookupService);
   private readonly i18n = inject(I18nPort);
@@ -335,7 +342,7 @@ export class AdminDashboardHomeComponent {
 
   readonly satisfactionValue = computed(() => {
     const kpi = this.consolidated();
-    return !kpi || kpi.insufficientSample || kpi.satisfiedPct === null
+    return !kpi || csatKpiStatus(kpi) !== 'AVAILABLE' || kpi.satisfiedPct === null
       ? '—'
       : `${Math.round(kpi.satisfiedPct)}%`;
   });
@@ -346,7 +353,7 @@ export class AdminDashboardHomeComponent {
     if (!kpi) {
       return '';
     }
-    return kpi.insufficientSample
+    return csatKpiStatus(kpi) === 'INSUFFICIENT_SAMPLE'
       ? this.i18n.t('admin.backoffice.home.stats.csat.insufficient')
       : this.i18n.t('admin.backoffice.home.stats.csat.hint', { count: kpi.responses });
   });
@@ -553,7 +560,7 @@ export class AdminDashboardHomeComponent {
         kpi =>
           kpi.courseId !== null &&
           kpi.courseId !== PLATFORM_COURSE &&
-          !kpi.insufficientSample &&
+          csatKpiStatus(kpi) === 'AVAILABLE' &&
           kpi.satisfiedPct !== null,
       )
       .map(kpi => ({

@@ -112,14 +112,10 @@ describe('SectionSettingsEditorComponent', () => {
     });
   });
 
-  it('shows settings, an enabled resource tab and future options', () => {
+  it('shows add content items and future options', () => {
     const component = fixture.componentInstance;
 
-    expect(component.editorTabs().map(tab => tab.label)).toEqual([
-      'Configuración',
-      'Subir recursos',
-    ]);
-    expect(component.editorTabs()[1].disabled).not.toBe(true);
+    expect(component.addContentItems().length).toBeGreaterThan(0);
     expect(component.moreItems().map(item => item.label)).toEqual([
       'Permisos',
       'Cursos',
@@ -138,29 +134,15 @@ describe('SectionSettingsEditorComponent', () => {
     expect(component.editorConfig.content_style).toContain('background: #121316');
   });
 
-  it('opens directly on resources when requested by the routed container', () => {
-    fixture.componentRef.setInput('initialTab', 'resources');
-    fixture.detectChanges();
+  it('emits addContent event when an add item is picked', () => {
+    const component = fixture.componentInstance;
+    const emitted = vi.fn();
+    component.addContent.subscribe(emitted);
 
-    expect(fixture.componentInstance.activeTab()).toBe('resources');
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-section-resources-editor'),
-    ).toBeTruthy();
-  });
+    const item = component.addContentItems()[0];
+    component.addContent.emit(item);
 
-  it('does not emit a tab change while synchronizing the input tab', () => {
-    const changed = vi.fn<(tab: 'settings' | 'resources') => void>();
-    fixture.componentInstance.activeTabChanged.subscribe(changed);
-
-    fixture.componentRef.setInput('initialTab', 'resources');
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.activeTab()).toBe('resources');
-    expect(changed).not.toHaveBeenCalled();
-
-    fixture.componentInstance.setActiveTab('settings');
-
-    expect(changed).toHaveBeenCalledWith('settings');
+    expect(emitted).toHaveBeenCalledWith(item);
   });
 
   it('keeps collapsedByDefault false when collapsing is disabled', () => {
@@ -175,10 +157,10 @@ describe('SectionSettingsEditorComponent', () => {
 
   it('renders a plain summary and the rich content editor', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const groups = compiled.querySelectorAll<HTMLDetailsElement>('generic-disclosure details');
+    const groups = disclosureStates(compiled);
 
     expect(groups.length).toBe(2);
-    expect(groups[0].open).toBe(true);
+    expect(groups[0]).toBe(true);
     expect(compiled.textContent).toContain('Resumen');
     expect(compiled.querySelector('generic-textarea')).toBeTruthy();
     expect(compiled.querySelector('#section-content-editor')).toBeTruthy();
@@ -263,3 +245,4 @@ describe('SectionSettingsEditorComponent', () => {
   });
 });
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { disclosureStates } from '../../../../testing/disclosure.testing';

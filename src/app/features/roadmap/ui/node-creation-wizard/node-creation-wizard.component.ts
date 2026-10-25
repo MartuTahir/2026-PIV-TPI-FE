@@ -2,11 +2,13 @@ import {
   Component,
   ChangeDetectionStrategy,
   computed,
+  effect,
   inject,
   input,
   OnInit,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -29,7 +31,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   countIsInvalid,
   countOf,
@@ -44,31 +45,32 @@ import {
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import type {
-  Connection,
   Difficulty,
   MaterialChoices,
   NewActivity,
   NewSection,
   NodeType,
   PrerequisiteMode,
-  RuleGroup,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
 import type { Biome } from '../../data-access/roadmap/biomes';
-import { newNodeRuleCandidates, type RuleCandidate } from '../../domain/unlock-rules';
-import { ruleGroup, ruleLeaf } from '../../domain/rule-tree';
+import { type RuleCandidate } from '../../domain/unlock-rules';
 import { BIOME_LABEL } from '../labels';
-import { LIVES_POLICY_HELP } from '../lives-policy-help';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { SectionContentUploaderComponent } from '../../../courses/ui/section-content-uploader/section-content-uploader.component';
+import type {
+  CourseContent,
+  CourseContentDraft,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
 import {
   CREATABLE_NODE_TYPES,
   insertionNodesOf,
   isCreatableNodeType,
 } from './node-creation-wizard.selection';
 
-export type NodeWizardStepId =
-  'kind' | 'section' | 'type' | 'detail' | 'rules' | 'review' | 'sectionForm';
+export type NodeWizardStepId = 'kind' | 'section' | 'type' | 'detail' | 'review' | 'sectionForm';
 
 /** What the assistant creates: a node inside a unit, or a whole unit (section). */
 export type WizardKind = 'node' | 'section';
@@ -81,12 +83,6 @@ export interface NodeWizardResult {
    * inserted after. The parent chains the prerequisites accordingly.
    */
   position: string;
-  /**
-   * Prerequisites the teacher chose for the node in the wizard. Absent leaves the unit's linear
-   * rule (the node before it) in place. It can name units and subsections too, so it travels to the
-   * store as a rule tree.
-   */
-  rule?: RuleGroup;
 }
 
 /** What the assistant emits when creating a unit (section) instead of a node. */
@@ -105,9 +101,9 @@ interface WizardStep {
   locked?: boolean;
 }
 
-/** Steps of each kind: a node goes through unit/type/detail/prerequisites/review, a unit has its own form. */
+/** Steps of each kind: a node goes through unit/type/detail/review, a unit has its own form. */
 const STEP_ORDER: Record<WizardKind, readonly NodeWizardStepId[]> = {
-  node: ['kind', 'section', 'type', 'detail', 'rules', 'review'],
+  node: ['kind', 'section', 'type', 'detail', 'review'],
   section: ['kind', 'sectionForm'],
 };
 
@@ -116,7 +112,6 @@ const STEP_LABEL: Record<NodeWizardStepId, string> = {
   section: 'nodeWizard.step.section',
   type: 'nodeWizard.step.type',
   detail: 'nodeWizard.step.detail',
-  rules: 'nodeWizard.step.rules',
   review: 'nodeWizard.step.review',
   sectionForm: 'nodeWizard.step.sectionForm',
 };
@@ -166,7 +161,6 @@ const NODE_NAME_MIN = 2;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     OverlayFocusDirective,
-    HelpHintComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -181,11 +175,12 @@ const NODE_NAME_MIN = 2;
     GenericStepper,
     GenericSwitch,
     GenericTextarea,
-    HelpHintComponent,
+    SectionContentUploaderComponent,
     TPipe,
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       size="lg"
       [title]="'nodeWizard.title' | t"
@@ -194,20 +189,13 @@ const NODE_NAME_MIN = 2;
     >
       <!-- Always present, so a pool notice that appears later is announced; the callouts are not live. -->
       <p class="tpi-sr-only" aria-live="polite">{{ poolNotice() }}</p>
-      @if (kind() === 'node') {
-        <!-- Scope of the node's configuration (R-05): what the teacher sets here never reaches the
-             challenge in the Motor catalog. -->
-        <generic-callout tone="info" [live]="false" [title]="'entityEditor.scopeTitle' | t">
-          {{ 'entityEditor.scopeBody' | t }}
-        </generic-callout>
-      }
       <generic-stepper
         [steps]="steps()"
         [currentIndex]="activeIndex()"
         (stepClick)="onStepClick($event.index)"
       />
 
-      <!-- Paso 1: qué crear (nodo o unidad) -->
+      <!-- Step 1: what to create (node or unit) -->
       @if (activeStepId() === 'kind') {
         <div class="pane">
           <h3>{{ 'nodeWizard.kindQuestion' | t }}</h3>
@@ -229,7 +217,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 2 (unidad): unidad destino -->
+      <!-- Step 2 (unit): destination unit -->
       @if (activeStepId() === 'section') {
         <div class="pane">
           <h3>{{ 'nodeWizard.sectionQuestion' | t }}</h3>
@@ -274,7 +262,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 2 (unidad): datos de la unidad -->
+      <!-- Step 2 (unit): unit details -->
       @if (activeStepId() === 'sectionForm') {
         <div class="pane">
           <h3>{{ 'nodeWizard.sectionFormTitle' | t }}</h3>
@@ -310,13 +298,7 @@ const NODE_NAME_MIN = 2;
           }
           <fieldset class="rules-field">
             <legend>{{ 'nodeWizard.sectionRules' | t }}</legend>
-            <div class="field-help-row">
-              <app-help-hint
-                placement="left"
-                [title]="'nodeWizard.sectionRules' | t"
-                [steps]="['nodeWizard.sectionRulesHint' | t]"
-              />
-            </div>
+            <p class="field-hint">{{ 'nodeWizard.sectionRulesHint' | t }}</p>
             @for (candidate of sectionRuleCandidates(); track candidate.id) {
               <generic-checkbox
                 [label]="candidate.name"
@@ -349,7 +331,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 3: tipo de nodo -->
+      <!-- Step 3: node type -->
       @if (activeStepId() === 'type') {
         <div class="pane">
           <h3>{{ 'nodeWizard.typeQuestion' | t }}</h3>
@@ -374,7 +356,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 3: detalle según el tipo -->
+      <!-- Step 3: details by node type -->
       @if (activeStepId() === 'detail') {
         <div class="pane">
           <h3>{{ 'nodeWizard.detailIntro' | t }}</h3>
@@ -391,32 +373,68 @@ const NODE_NAME_MIN = 2;
             [(value)]="description"
           />
           @if (isTheory()) {
-            @switch (materials().status) {
-              @case ('loading') {
-                <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
-              }
-              @case ('error') {
-                <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
-                  {{ 'entityEditor.wizardMaterialsErrorBody' | t }}
-                  <generic-button action variant="ghost" size="sm" (click)="retryMaterials.emit()">
-                    {{ 'entityEditor.retry' | t }}
-                  </generic-button>
-                </generic-callout>
-              }
-              @case ('unmatched') {
-                <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
-                  {{ 'entityEditor.unmatchedBody' | t }}
-                </generic-callout>
-              }
-              @default {
-                <generic-select
-                  [label]="'entityEditor.material' | t"
-                  [placeholder]="'entityEditor.materialPlaceholder' | t"
-                  [options]="materialOptions()"
-                  [hint]="materialHint()"
-                  [error]="materialError()"
-                  [(value)]="contentId"
+            @if (canUploadDirectly()) {
+              <div class="theory-source-toggle">
+                <generic-segmented
+                  size="sm"
+                  [label]="'courses.resourcesEditor.type' | t"
+                  [options]="theorySourceOptions()"
+                  [value]="theorySource()"
+                  (valueChange)="onTheorySourceChange($event)"
                 />
+              </div>
+            }
+
+            @if (theorySource() === 'upload' && canUploadDirectly()) {
+              <div class="theory-uploader-panel">
+                @if (uploadedContent(); as uploaded) {
+                  <generic-callout
+                    tone="success"
+                    [title]="'nodeWizard.theoryUploadedSuccess' | t: { title: uploaded.title }"
+                  >
+                    <p>{{ uploaded.fileName || uploaded.title }}</p>
+                  </generic-callout>
+                }
+                <app-section-content-uploader
+                  [publishing]="contentUploading()"
+                  [publishError]="contentUploadError()"
+                  [publishedContent]="uploadedContent()"
+                  (publishRequested)="onContentUploadRequested($event)"
+                />
+              </div>
+            } @else {
+              @switch (materials().status) {
+                @case ('loading') {
+                  <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
+                }
+                @case ('error') {
+                  <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
+                    {{ 'entityEditor.wizardMaterialsErrorBody' | t }}
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryMaterials.emit()"
+                    >
+                      {{ 'entityEditor.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+                @case ('unmatched') {
+                  <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
+                    {{ 'entityEditor.unmatchedBody' | t }}
+                  </generic-callout>
+                }
+                @default {
+                  <generic-select
+                    [label]="'entityEditor.material' | t"
+                    [placeholder]="'entityEditor.materialPlaceholder' | t"
+                    [options]="materialOptions()"
+                    [hint]="materialHint()"
+                    [error]="materialError()"
+                    [(value)]="contentId"
+                  />
+                }
               }
             }
             <generic-checkbox
@@ -484,19 +502,12 @@ const NODE_NAME_MIN = 2;
               {{ 'nodeWizard.rewardBody' | t: { xp: xpPreview() } }}
             </generic-callout>
             <generic-segmented
-              class="lives-wide"
               [label]="'entityEditor.livesPolicy' | t"
               [options]="livesOptions()"
               [value]="livesPolicyValue"
               (valueChange)="livesPolicyValue = $event"
             />
-            <div class="field-help-row">
-              <app-help-hint
-                placement="left"
-                [title]="'entityEditor.livesPolicy' | t"
-                [steps]="livesHelpSteps()"
-              />
-            </div>
+            <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
             <generic-checkbox
               [label]="'nodeWizard.challengeMandatoryLabel' | t"
               [description]="'nodeWizard.challengeMandatoryHint' | t"
@@ -555,64 +566,16 @@ const NODE_NAME_MIN = 2;
             <span class="spacer"></span>
             <generic-button
               variant="primary"
-              (click)="goToStep('rules')"
+              (click)="goToStep('review')"
               [disabled]="!canLeaveDetail()"
             >
-              {{ 'nodeWizard.nextRules' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <!-- Paso 5: prerrequisitos del nodo (nodos, unidades y subsecciones) -->
-      @if (activeStepId() === 'rules') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.rulesTitle' | t }}</h3>
-          <p class="rules-lead">
-            {{ 'nodeWizard.rulesQuestion' | t }}
-            <app-help-hint
-              placement="left"
-              [title]="'nodeWizard.rulesTitle' | t"
-              [steps]="rulesHelpSteps()"
-            />
-          </p>
-          @if (nodeRuleCandidates().length === 0) {
-            <generic-callout tone="info" [live]="false" [title]="'nodeWizard.rulesNoneTitle' | t">
-              {{ 'nodeWizard.rulesNoneBody' | t }}
-            </generic-callout>
-          } @else {
-            <div class="rule-options">
-              @for (candidate of nodeRuleCandidates(); track candidate.id) {
-                <generic-checkbox
-                  [label]="candidate.name"
-                  [description]="ruleCandidateDetail(candidate)"
-                  [disabled]="candidate.blocked"
-                  [checked]="ruleSelected(candidate.id)"
-                  (checkedChange)="toggleRule(candidate.id, $event)"
-                />
-              }
-            </div>
-            @if (ruleModeApplies()) {
-              <generic-select
-                [label]="'rulesWizard.modeQuestion' | t"
-                [options]="ruleModeOptions()"
-                [(value)]="ruleModeValue"
-              />
-            }
-          }
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('detail')">
-              {{ 'nodeWizard.backDetail' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button variant="primary" (click)="goToStep('review')">
               {{ 'nodeWizard.nextReview' | t }}
             </generic-button>
           </div>
         </div>
       }
 
-      <!-- Paso 4: revisión y guardado -->
+      <!-- Step 4: review and save -->
       @if (activeStepId() === 'review') {
         <div class="pane">
           <h3>{{ 'nodeWizard.reviewTitle' | t }}</h3>
@@ -668,10 +631,6 @@ const NODE_NAME_MIN = 2;
                 <dt>{{ 'nodeWizard.reviewPosition' | t }}</dt>
                 <dd>{{ positionLabel() }}</dd>
               </div>
-              <div>
-                <dt>{{ 'nodeWizard.reviewRules' | t }}</dt>
-                <dd>{{ ruleSummary() }}</dd>
-              </div>
             </dl>
           </generic-card>
           @if (!canCreate()) {
@@ -680,8 +639,8 @@ const NODE_NAME_MIN = 2;
             </generic-callout>
           }
           <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('rules')">
-              {{ 'nodeWizard.backRules' | t }}
+            <generic-button variant="ghost" (click)="goToStep('detail')">
+              {{ 'nodeWizard.backDetail' | t }}
             </generic-button>
             <span class="spacer"></span>
             <generic-button
@@ -700,20 +659,20 @@ const NODE_NAME_MIN = 2;
 })
 export class NodeCreationWizardComponent implements OnInit {
   private readonly i18n = inject(I18nPort);
-  /** Help of the lives policy, shared with the node editor (K-06). */
-  protected readonly livesHelp = LIVES_POLICY_HELP;
   protected readonly TYPE_LABEL = TYPE_LABEL;
   protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
   protected readonly TYPE_DESCRIPTION = TYPE_DESCRIPTION;
 
+  /** Cohort and section IDs for uploading content directly from the wizard (HU-69, #582). */
+  readonly courseCohortId = input<string>('');
+  readonly courseSectionId = input<string>('');
+  readonly contentUploading = input(false);
+  readonly contentUploadError = input<string | null>(null);
+  readonly uploadedContent = input<CourseContent | null>(null);
+  readonly contentUploadRequested = output<SectionContentPublishRequest>();
+
   /** Units to choose the destination from. */
   readonly sections = input.required<Section[]>();
-
-  /**
-   * Prerequisite edges of the open roadmap, read to tell apart an optional node (it cannot block
-   * another one) and to avoid offering a prerequisite that would close a cycle.
-   */
-  readonly connections = input<readonly Connection[]>([]);
 
   /** Preselected unit (the one that opened the assistant). */
   readonly initialSectionId = input<string>('');
@@ -807,13 +766,13 @@ export class NodeCreationWizardComponent implements OnInit {
     return this.i18n.t('entityEditor.countInvalid');
   }
 
-  /** Steps of the chosen kind; detail/rules/review stay locked without a valid unit. */
+  /** Steps of the chosen kind; detail/review stay locked without a valid unit. */
   readonly steps = computed<WizardStep[]>(() => {
     this.i18n.lang();
     return STEP_ORDER[this.kind()].map(id => ({
       id,
       label: this.i18n.t(STEP_LABEL[id]),
-      locked: (id === 'detail' || id === 'rules' || id === 'review') && !this.canLeaveSection(),
+      locked: (id === 'detail' || id === 'review') && !this.canLeaveSection(),
     }));
   });
 
@@ -840,56 +799,9 @@ export class NodeCreationWizardComponent implements OnInit {
   }
   set kindValue(value: string | undefined) {
     if (value !== 'node' && value !== 'section') return;
-    if (value !== this.kind()) {
-      this.activeStep.set('kind');
-      // A node and a unit choose their prerequisites from different lists: nothing is carried over.
-      this.ruleIds.set([]);
-    }
+    if (value !== this.kind()) this.activeStep.set('kind');
     this.kind.set(value);
   }
-
-  /**
-   * What the rule of the node being created can require: any other editable node, plus the units
-   * and subsections it may wait for. The unit that holds it and its own containers are left out.
-   */
-  readonly nodeRuleCandidates = computed<RuleCandidate[]>(() => {
-    const sectionId = this.sectionId();
-    if (!sectionId) return [];
-    return newNodeRuleCandidates(this.sections(), this.connections(), sectionId);
-  });
-
-  /** What the checkbox of a candidate says under its name: where it lives, or why it is blocked. */
-  ruleCandidateDetail(candidate: RuleCandidate): string {
-    this.i18n.lang();
-    if (candidate.blocked) return this.i18n.t('nodeWizard.rulesBlocked');
-    return candidate.detail ?? '';
-  }
-
-  /** Steps of the help of the prerequisites step, with the blocking rules spelled out. */
-  readonly rulesHelpSteps = computed<readonly string[]>(() => {
-    this.i18n.lang();
-    return [
-      this.i18n.t('nodeWizard.rulesHelpWhat'),
-      this.i18n.t('nodeWizard.rulesHelpBlocked'),
-      this.i18n.t('nodeWizard.rulesHelpContainer'),
-    ];
-  });
-
-  /** Steps of the help of the lives policy, the same text the editor used to print inline. */
-  readonly livesHelpSteps = computed<readonly string[]>(() => {
-    this.i18n.lang();
-    return [this.i18n.t('entityEditor.livesHint')];
-  });
-
-  /** Prerequisites chosen for the node, in words, for the review step. */
-  readonly ruleSummary = computed(() => {
-    this.i18n.lang();
-    const names = this.nodeRuleCandidates()
-      .filter(candidate => this.ruleSelected(candidate.id))
-      .map(candidate => candidate.name);
-    if (names.length === 0) return this.i18n.t('nodeWizard.rulesNone');
-    return names.join(', ');
-  });
 
   /** Biomes the new unit can choose, with their icon. */
   readonly biomeOptions = computed<GenericSelectOption[]>(() => {
@@ -1079,6 +991,40 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly isTheory = computed(() => this.nodeType() === 'theory');
   readonly isChallenge = computed(() => !this.isTheory());
 
+  readonly theorySource = signal<'existing' | 'upload'>('existing');
+
+  private readonly selectUploadedContent = effect(() => {
+    const content = this.uploadedContent();
+    if (!content) return;
+    untracked(() => {
+      this.contentId.set(content.id);
+      if (!this.name().trim()) this.name.set(content.title);
+    });
+  });
+
+  readonly effectiveCourseSectionId = computed(() => this.courseSectionId() || this.sectionId());
+  readonly canUploadDirectly = computed(
+    () => !!this.courseCohortId() && !!this.effectiveCourseSectionId(),
+  );
+
+  readonly theorySourceOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'existing', label: this.i18n.t('nodeWizard.theorySourceExisting') },
+      { value: 'upload', label: this.i18n.t('nodeWizard.theorySourceUpload') },
+    ];
+  });
+
+  onTheorySourceChange(value: string): void {
+    this.theorySource.set(value as 'existing' | 'upload');
+  }
+
+  onContentUploadRequested(draft: CourseContentDraft): void {
+    const courseSectionId = this.effectiveCourseSectionId();
+    if (!this.canUploadDirectly() || !courseSectionId) return;
+    this.contentUploadRequested.emit({ draft, courseSectionId });
+  }
+
   /** Files and links of the chosen unit, as read from Courses (a reading node links to one). */
   readonly materials = computed(() => this.materialsOf()(this.sectionId()));
 
@@ -1092,7 +1038,10 @@ export class NodeCreationWizardComponent implements OnInit {
     }));
     const current = this.contentId();
     if (current && !options.some(option => option.value === current)) {
-      options.push({ value: current, label: this.i18n.t('entityEditor.materialMissing') });
+      options.push({
+        value: current,
+        label: this.uploadedContent()?.title ?? this.i18n.t('entityEditor.materialMissing'),
+      });
     }
     return options;
   });
@@ -1112,6 +1061,8 @@ export class NodeCreationWizardComponent implements OnInit {
     this.i18n.lang();
     const current = this.contentId();
     if (!current) return this.i18n.t('entityEditor.noMaterial');
+    const uploaded = this.uploadedContent();
+    if (uploaded?.id === current) return uploaded.title;
     return (
       this.materials().materials.find(m => m.contentId === current)?.title ??
       this.i18n.t('entityEditor.materialMissing')
@@ -1129,7 +1080,9 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** A reading node needs its material: there are no nodes without content. */
   readonly hasMaterial = computed(
-    () => this.materials().status === 'ready' && this.contentId() !== '',
+    () =>
+      (this.materials().status === 'ready' && this.contentId() !== '') ||
+      (this.uploadedContent()?.id === this.contentId() && this.contentId() !== ''),
   );
 
   /** Says the material is missing once the unit's files are listed and none is chosen. */
@@ -1271,7 +1224,6 @@ export class NodeCreationWizardComponent implements OnInit {
       this.activeStep.set(step.id);
     }
     if (step.id === 'detail' && this.canLeaveSection()) this.activeStep.set(step.id);
-    if (step.id === 'rules' && this.canLeaveDetail()) this.activeStep.set(step.id);
     if (step.id === 'review' && this.canCreate()) this.activeStep.set(step.id);
   }
 
@@ -1282,7 +1234,6 @@ export class NodeCreationWizardComponent implements OnInit {
       return;
     }
     if (step === 'detail' && this.canLeaveSection()) this.activeStep.set(step);
-    if (step === 'rules' && this.canLeaveDetail()) this.activeStep.set(step);
     if (step === 'review' && this.canCreate()) this.activeStep.set(step);
   }
 
@@ -1300,20 +1251,6 @@ export class NodeCreationWizardComponent implements OnInit {
       ruleIds: this.ruleIds(),
       ruleMode: this.ruleModeApplies() ? this.ruleMode() : 'AND',
     });
-  }
-
-  /**
-   * Rule the teacher chose for the new node, as a tree: a unit or subsection arrives with its type,
-   * so the store sends the tree form instead of a flat list of node ids. Undefined when nothing was
-   * chosen, which leaves the unit's linear rule (the node before it) in place.
-   */
-  private chosenRule(): RuleGroup | undefined {
-    const chosen = this.nodeRuleCandidates().filter(candidate => this.ruleSelected(candidate.id));
-    if (chosen.length === 0) return undefined;
-    return ruleGroup(
-      chosen.length >= 2 ? this.ruleMode() : 'AND',
-      chosen.map(candidate => ruleLeaf(candidate.id, candidate.elementType)),
-    );
   }
 
   /** Emits the node with the same editor mapping (D10: one retry). */
@@ -1340,12 +1277,6 @@ export class NodeCreationWizardComponent implements OnInit {
       allowedRetries: theory ? undefined : countOf(this.allowedRetriesField()),
       timeLimitMinutes: theory ? undefined : countOf(this.timeLimitField()),
     };
-    const rule = this.chosenRule();
-    this.completed.emit({
-      sectionId: this.sectionId(),
-      node,
-      position: this.effectivePosition(),
-      ...(rule ? { rule } : {}),
-    });
+    this.completed.emit({ sectionId: this.sectionId(), node, position: this.effectivePosition() });
   }
 }

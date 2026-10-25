@@ -1,3 +1,4 @@
+import { ApiError } from '../../../core/models/problem-details.model';
 import type { CohortPermissions, PostModerationAction, PostStatus } from './community.models';
 
 /**
@@ -35,4 +36,25 @@ export function acceptsAnswers(status: PostStatus): boolean {
   return (
     status !== 'CLOSED' && status !== 'LOCKED' && status !== 'DUPLICATE' && status !== 'HIDDEN'
   );
+}
+
+/**
+ * Maps a failed moderation call to an i18n key under the `base` of the action.
+ *
+ * @param error What the moderation request threw.
+ * @param base Key prefix ending in a dot, e.g. `community.postModeration.errors.`.
+ * @returns The key of the message to show.
+ */
+export function moderationErrorKey(error: unknown, base: string): string {
+  if (!(error instanceof ApiError)) return `${base}generic`;
+  const slug = (error.problem.type ?? '').split('/').pop() ?? '';
+  const status = error.problem.status;
+  if (slug === 'community-read-only') return `${base}readOnly`;
+  if (slug === 'conflict' || status === 409) return `${base}conflict`;
+  if (slug === 'access-denied' || status === 403) return `${base}forbidden`;
+  if (status === 404) return `${base}notFound`;
+  if (slug === 'validation' || slug === 'validation-failed' || status === 422 || status === 400) {
+    return `${base}invalid`;
+  }
+  return `${base}generic`;
 }

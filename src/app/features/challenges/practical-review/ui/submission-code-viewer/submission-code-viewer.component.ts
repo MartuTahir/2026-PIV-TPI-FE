@@ -1,4 +1,4 @@
-import { NgTemplateOutlet, formatNumber } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,6 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
@@ -215,6 +216,7 @@ function linesOf(content: string): PatchRow[] {
 export class SubmissionCodeViewerComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly viewerId = `submission-code-${nextViewerId++}`;
   private readonly loadTokenizer = inject(CODE_TOKENIZER);
 
@@ -918,10 +920,8 @@ export class SubmissionCodeViewerComponent {
   }
 
   publishedLabel(publishedAt: string | null): string {
-    if (publishedAt === null) return '';
-    const date = new Intl.DateTimeFormat(this.i18n.locale(), { dateStyle: 'medium' }).format(
-      new Date(publishedAt),
-    );
+    if (!publishedAt || Number.isNaN(new Date(publishedAt).getTime())) return '';
+    const date = this.regional.date(publishedAt);
     return this.i18n.t('practicalReview.code.review.publishedOn', { date });
   }
 
@@ -949,7 +949,7 @@ export class SubmissionCodeViewerComponent {
           ? 'notPassed'
           : null;
     const base = this.i18n.t('practicalReview.code.review.regrade.completed', {
-      quality: quality === null ? '—' : formatNumber(quality, this.i18n.locale(), '1.0-2'),
+      quality: quality === null ? '—' : this.regional.number(quality, '1.0-2'),
     });
     return verdict === null
       ? base

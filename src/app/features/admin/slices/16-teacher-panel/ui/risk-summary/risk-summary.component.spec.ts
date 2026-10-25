@@ -3,7 +3,11 @@ import { By } from '@angular/platform-browser';
 
 import { GenericStat } from '@2026-p4-fe/ui';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
+import {
+  provideSpanishI18n,
+  provideSwitchableI18n,
+} from '../../../../../../core/i18n/i18n-testing';
 import { RiskLevel } from '../../../../data-access/reports.models';
 import { TeacherPanelRiskSummaryComponent } from './risk-summary.component';
 
@@ -151,5 +155,31 @@ describe('TeacherPanelRiskSummaryComponent', () => {
       'Empeoraron 2',
       'Mejoraron 1',
     ]);
+  });
+});
+
+describe('TeacherPanelRiskSummaryComponent language formatting', () => {
+  it('approvalRate_languageChanges_updatesTheRenderedDecimalSeparator', async () => {
+    // GIVEN
+    await TestBed.configureTestingModule({
+      imports: [TeacherPanelRiskSummaryComponent],
+      providers: [provideSwitchableI18n()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TeacherPanelRiskSummaryComponent);
+    fixture.componentRef.setInput('distribution', { GREEN: 58 });
+    fixture.componentRef.setInput('total', 80);
+    fixture.componentRef.setInput('approvalRate', 72.5);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('72,5 %');
+
+    // WHEN
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    // THEN
+    expect(host.textContent).toContain('72.5 %');
+    expect(host.textContent).not.toContain('72,5 %');
+    expect(fixture.componentInstance.approvalText()).toBe('72.5 %');
   });
 });

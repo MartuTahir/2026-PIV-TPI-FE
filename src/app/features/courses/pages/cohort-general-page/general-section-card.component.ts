@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
@@ -16,6 +17,8 @@ import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@20
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 import {
   SectionBlockedBy,
@@ -28,7 +31,8 @@ import { contentActionItems as buildContentActionItems } from '../../ui/section-
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
 import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
-import { type CourseSectionAncestor, RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
+import { resourceCountOf } from '../../data-access/section-resource-counts';
+import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -51,6 +55,7 @@ export interface SectionCardAction {
     GenericBadge,
     GenericDropdown,
     GenericIcon,
+    HelpHintComponent,
     RichContentComponent,
     SectionMarkdownComponent,
     GeneralSubsectionCardComponent,
@@ -64,6 +69,7 @@ export interface SectionCardAction {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GeneralSectionCardComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly section = input.required<SectionResponse>();
   /** Zero-based position among the root sections, shown as "01", "02"... */
   readonly position = input.required<number>();
@@ -86,6 +92,10 @@ export class GeneralSectionCardComponent {
   readonly mutatingId = input<string | null>(null);
   /** Indicates a drag & drop reorder interaction is actively taking place. */
   readonly isDragging = input(false);
+  /** Published resources per section id, read once by the page; null while they load. */
+  readonly resourceCounts = input<ReadonlyMap<string, number> | null>(null);
+  /** Opens or closes all root sections when the overview page requests a bulk action. */
+  readonly bulkExpanded = input<boolean | null>(null);
 
   private pointerDownX = 0;
   private pointerDownY = 0;
@@ -101,6 +111,8 @@ export class GeneralSectionCardComponent {
 
   /** Roadmap editor of the section; missing while the section stays collapsed. */
   private readonly resources = viewChild(SectionResourcesContainerComponent);
+  /** Native disclosure element of the section. */
+  private readonly disclosureRef = viewChild<ElementRef<HTMLDetailsElement>>('disclosure');
   /** Set while the section must open before its unit rules can be shown. */
   private readonly pendingUnitRules = signal(false);
 
@@ -114,6 +126,20 @@ export class GeneralSectionCardComponent {
       untracked(() => {
         this.pendingUnitRules.set(false);
         resources.openUnitRules();
+      });
+    });
+
+    effect(() => {
+      const state = this.bulkExpanded();
+      if (state === null || state === undefined) return;
+      if (!this.section().settings.presentation.collapsible && state === false) return;
+      untracked(() => {
+        this.userOverrides.update(map => ({ ...map, [this.section().id]: state }));
+        this.sectionExpanded.set(state);
+        const el = this.disclosureRef()?.nativeElement;
+        if (el && el.open !== state) {
+          el.open = state;
+        }
       });
     });
   }
@@ -140,10 +166,18 @@ export class GeneralSectionCardComponent {
     return false;
   });
 
+  /** HTML or plain text body for the expanded section body. */
+  readonly sectionContent = computed(() => {
+    return this.section().settings.content.html || this.section().description || '';
+  });
+
   readonly sectionExpanded = linkedSignal({
     source: () => ({
       id: this.section().id,
-      defaultExpanded: this.holdsWaitingDraft(),
+      defaultExpanded:
+        !this.section().settings.presentation.collapsible ||
+        !this.section().settings.presentation.collapsedByDefault ||
+        this.holdsWaitingDraft(),
       manual: this.userOverrides()[this.section().id],
     }),
     computation: source => {
@@ -154,14 +188,16 @@ export class GeneralSectionCardComponent {
     },
   });
 
+  private readonly applyBulkExpansion = effect(() => {
+    const expanded = this.bulkExpanded();
+    if (expanded === null) return;
+    this.userOverrides.update(map => ({ ...map, [this.section().id]: expanded }));
+    this.sectionExpanded.set(expanded);
+  });
+
   isLocked(section: SectionResponse): boolean {
     return section.accessState === 'LOCKED';
   }
-
-  /** This root section as the first ancestor of its subsections, whose zones hang from its unit. */
-  readonly subsectionAncestors = computed<readonly CourseSectionAncestor[]>(() => [
-    { courseSectionId: this.section().id, title: this.section().title },
-  ]);
 
   private readonly store = inject(RoadmapStore, { optional: true });
 
@@ -187,7 +223,9 @@ export class GeneralSectionCardComponent {
       );
     }
 
-    const unit = this.store?.unitOfCourseSection(this.section().title, this.section().id);
+    const unit = this.store?.unitOfCourseSection(this.section().title);
+    // Published resources of Courses, the ones the section lists; null while they load.
+    const readyResources = resourceCountOf(this.resourceCounts(), this.section().id);
     if (unit) {
       const theoryNodes = unit.activities.filter(a => a.type === 'theory');
       const linkedContentIds = new Set(theoryNodes.map(n => n.contentId).filter(Boolean));
@@ -196,7 +234,7 @@ export class GeneralSectionCardComponent {
         materials?.status === 'ready'
           ? materials.materials.filter(m => !linkedContentIds.has(m.contentId))
           : [];
-      const resourcesCount = theoryNodes.length + unlinkedMaterials.length;
+      const resourcesCount = readyResources ?? theoryNodes.length + unlinkedMaterials.length;
 
       const challengesCount = unit.activities.filter(
         a =>
@@ -226,12 +264,14 @@ export class GeneralSectionCardComponent {
           ),
         );
       }
-    } else if (this.section().activeActivityCount > 0) {
-      const count = this.section().activeActivityCount;
+    } else if (readyResources) {
+      // The backend activity count only holds Courses quizzes, which no screen lists any more.
       stats.push(
         this.i18n.t(
-          count === 1 ? 'courses.sectionCard.activitiesOne' : 'courses.sectionCard.activities',
-          { count },
+          readyResources === 1
+            ? 'courses.sectionCard.resourcesOne'
+            : 'courses.sectionCard.resourcesMany',
+          { count: readyResources },
         ),
       );
     }
@@ -284,7 +324,18 @@ export class GeneralSectionCardComponent {
     }
   }
 
+  onSummaryPointerUp(): void {
+    // CDK emits pointerup before the browser's synthesized click. Keep the movement
+    // flag until that click is handled, then clear the gesture state there.
+    this.pointerDownTime = 0;
+  }
+
   onSummaryClick(event: MouseEvent): void {
+    if (!this.section().settings.presentation.collapsible) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const moved = this.wasDragged;
     const dragging = this.isDragging();
     const heldDown = this.pointerDownTime > 0 && Date.now() - this.pointerDownTime > 250;
@@ -299,6 +350,14 @@ export class GeneralSectionCardComponent {
   }
 
   setSectionExpanded(event: Event): void {
+    if (!this.section().settings.presentation.collapsible) {
+      const target = event.currentTarget as HTMLDetailsElement;
+      if (!target.open) {
+        target.open = true;
+      }
+      this.sectionExpanded.set(true);
+      return;
+    }
     const open = (event.currentTarget as HTMLDetailsElement).open;
     this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
     this.sectionExpanded.set(open);
@@ -328,7 +387,7 @@ export class GeneralSectionCardComponent {
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
     // The guided assistant is offered here: its floating button was removed (E-12).
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true, true);
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
   }
 
   /**
