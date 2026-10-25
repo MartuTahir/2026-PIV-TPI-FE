@@ -76,7 +76,7 @@ interface SetupResult {
   component: GoldenSetRunsPageComponent;
   startMock: ReturnType<typeof vi.fn>;
   startSubject: Subject<unknown>;
-  getRunMock: ReturnType<typeof vi.fn>;
+  runDetail: LiveResource;
   runsResource: FakeResource<unknown>;
   selectMock: ReturnType<typeof vi.fn>;
   chatMock: ReturnType<typeof vi.fn>;
@@ -126,7 +126,7 @@ function setup(overrides?: {
 }): SetupResult {
   const startSubject = new Subject<unknown>();
   const startMock = vi.fn(() => startSubject.asObservable());
-  const getRunMock = vi.fn(() => new Subject<unknown>().asObservable());
+  const runDetail = liveResource(undefined);
   const runsResource =
     overrides?.resource ?? stubResource<unknown>(overrides?.runs ?? { value: RUNS });
   const candidatesResource = stubResource<unknown>({ value: CANDIDATES });
@@ -149,7 +149,8 @@ function setup(overrides?: {
           runsResource: (): HttpResourceRef<unknown> =>
             runsResource as unknown as HttpResourceRef<unknown>,
           startRun: startMock,
-          getRun: getRunMock,
+          runResource: (): HttpResourceRef<unknown> =>
+            runDetail as unknown as HttpResourceRef<unknown>,
           candidatesResource: (): HttpResourceRef<unknown> =>
             candidatesResource as unknown as HttpResourceRef<unknown>,
           activeEvaluatorResource: (): HttpResourceRef<unknown> =>
@@ -172,7 +173,7 @@ function setup(overrides?: {
     component,
     startMock,
     startSubject,
-    getRunMock,
+    runDetail,
     runsResource,
     selectMock,
     chatMock,
@@ -270,7 +271,7 @@ describe('GoldenSetRunsPageComponent', () => {
 
   it('opens the detail of the run of the row whose action was clicked', () => {
     // GIVEN
-    const { fixture, getRunMock } = setup();
+    const { fixture, component } = setup();
     const detailButtons = Array.from(
       host(fixture).querySelectorAll<HTMLButtonElement>('.runs-table tbody tr button'),
     ).filter(button => button.textContent?.trim() === 'Ver detalle');
@@ -280,7 +281,7 @@ describe('GoldenSetRunsPageComponent', () => {
     detailButtons[1].click();
 
     // THEN
-    expect(getRunMock).toHaveBeenCalledWith('run-2');
+    expect(component.selectedRunId()).toBe('run-2');
   });
 
   it('names each row action after its run, starting with the visible text', () => {
@@ -417,17 +418,15 @@ describe('GoldenSetRunsPageComponent', () => {
   });
 
   it('uses the safe load fallback for detail failures, not evaluation or start copy', () => {
-    const { fixture, component, startSubject, getRunMock } = setup();
-    const detailSubject = new Subject<unknown>();
-    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+    const { fixture, component, startSubject, runDetail } = setup();
 
     component.startCalibration();
     startSubject.error(new HttpErrorResponse({ status: 503 }));
     component.showDetail(RUNS[0]);
-    detailSubject.error(new HttpErrorResponse({ status: 500, error: { detail: 'worker secret' } }));
+    runDetail.error.set(new HttpErrorResponse({ status: 500, error: { detail: 'worker secret' } }));
     fixture.detectChanges();
 
-    expect(component.errorMessage()).toBe(
+    expect(component.calloutMessage()).toBe(
       'No se pudo cargar la información de calibración. Intentá de nuevo.',
     );
     const callout = fixture.debugElement.query(By.directive(GenericCallout))
@@ -436,14 +435,12 @@ describe('GoldenSetRunsPageComponent', () => {
   });
 
   it('loads and renders the per-dimension errors of a run', () => {
-    const { fixture, component, getRunMock } = setup();
-    const detailSubject = new Subject<unknown>();
-    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+    const { fixture, component, runDetail } = setup();
 
     component.showDetail(RUNS[0]);
-    expect(getRunMock).toHaveBeenCalledWith('run-1');
+    expect(component.selectedRunId()).toBe('run-1');
 
-    detailSubject.next({
+    runDetail.answer.set({
       id: 'run-1',
       state: 'PASSED',
       errors_by_dimension: { claridad: 0.5, profundidad: 0.2 },
@@ -488,13 +485,11 @@ describe('GoldenSetRunsPageComponent', () => {
 
   it('shows a run that missed the limits as disapproved, with why it did not pass', () => {
     // GIVEN
-    const { fixture, component, getRunMock } = setup();
-    const detailSubject = new Subject<unknown>();
-    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+    const { fixture, component, runDetail } = setup();
 
     // WHEN its detail opens
     component.showDetail(RUNS[1]);
-    detailSubject.next({
+    runDetail.answer.set({
       id: 'run-2',
       state: 'FAILED',
       failure_code: 'PAR14_NOT_MET',
@@ -512,12 +507,10 @@ describe('GoldenSetRunsPageComponent', () => {
   });
 
   it('shows why a run did not finish and closes the drawer', () => {
-    const { fixture, component, getRunMock } = setup();
-    const detailSubject = new Subject<unknown>();
-    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+    const { fixture, component, runDetail } = setup();
 
     component.showDetail(RUNS[1]);
-    detailSubject.next({ id: 'run-2', state: 'FAILED', failureDetail: 'Sin cuota' });
+    runDetail.answer.set({ id: 'run-2', state: 'FAILED', failureDetail: 'Sin cuota' });
     fixture.detectChanges();
 
     expect(host(fixture).textContent).toContain('Con error');
@@ -552,11 +545,11 @@ describe('GoldenSetRunsPageComponent', () => {
   });
 
   it('refuses to open the detail of a run without an id', () => {
-    const { component, getRunMock } = setup();
+    const { component } = setup();
 
     component.showDetail({});
 
-    expect(getRunMock).not.toHaveBeenCalled();
+    expect(component.selectedRunId()).toBeNull();
     expect(component.errorMessage()).toContain('identificador');
   });
 
@@ -631,10 +624,10 @@ describe('GoldenSetRunsPageComponent', () => {
     });
 
     it('tells what happened to the evaluator when a passed run carries its promotion', () => {
-      const { component } = setup();
+      const { component, runDetail } = setup();
 
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
-      component.selectedRun.set({
+      component.selectedRunId.set('run-1');
+      runDetail.answer.set({
         id: 'run-1',
         state: 'PASSED',
         evaluator_promotion: {
@@ -649,10 +642,10 @@ describe('GoldenSetRunsPageComponent', () => {
     });
 
     it('tells an evaluator activated without being assigned (promotion turned off)', () => {
-      const { component } = setup();
+      const { component, runDetail } = setup();
 
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
-      component.selectedRun.set({
+      component.selectedRunId.set('run-1');
+      runDetail.answer.set({
         id: 'run-1',
         state: 'PASSED',
         evaluator_promotion: { state: 'ACTIVATED', reason_code: null, at: null },
@@ -674,10 +667,10 @@ describe('GoldenSetRunsPageComponent', () => {
     });
 
     it('names a promotion state it has no text for instead of showing a dictionary key', () => {
-      const { component } = setup();
+      const { component, runDetail } = setup();
 
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
-      component.selectedRun.set({
+      component.selectedRunId.set('run-1');
+      runDetail.answer.set({
         id: 'run-1',
         state: 'PASSED',
         evaluator_promotion: { state: 'SKIPPED' },
@@ -692,8 +685,7 @@ describe('GoldenSetRunsPageComponent', () => {
       const { fixture, component, candidatesResource } = setup();
 
       candidatesResource.isLoading = (): boolean => true;
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
-      component.selectedRun.set(null);
+      component.selectedRunId.set(null);
       fixture.componentRef.changeDetectorRef.markForCheck();
       fixture.detectChanges();
 
