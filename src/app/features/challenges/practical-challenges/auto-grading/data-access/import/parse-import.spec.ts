@@ -46,9 +46,7 @@ describe('parseImportText', () => {
 
   it('rejects JSON without array or pruebas key', () => {
     const result = parseImportText('{"foo": "bar"}', MOCK_CLASSES, []);
-    expect(result.parseError).toBe(
-      'Esperaba una lista de pruebas o un objeto con la clave "pruebas".',
-    );
+    expect(result.parseError).toEqual({ key: 'autoGrading.listTools.importErrors.wrongShape' });
   });
 
   it('rejects JSON with empty list', () => {
