@@ -489,6 +489,42 @@ describe('CatalogManagePageComponent', () => {
     });
   });
 
+  describe('view', () => {
+    const VIEW_KEY = 'tpi.view.marketplace.store';
+
+    beforeEach(() => localStorage.removeItem(VIEW_KEY));
+    afterEach(() => localStorage.removeItem(VIEW_KEY));
+
+    it('remembers the view chosen with the toggle for the next visit', async () => {
+      await renderOffers();
+
+      buttonNamed('Lista')?.click();
+      fixture.detectChanges();
+
+      expect(element().querySelectorAll('.row').length).toBe(3);
+      expect(localStorage.getItem(VIEW_KEY)).toBe('list');
+    });
+
+    it('opens in the view remembered from a previous visit', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await renderOffers();
+
+      expect(element().querySelectorAll('.row').length).toBe(3);
+    });
+
+    it('shows row skeletons, one per offer of a page, while loading in the list view', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await renderAs('PROFESSOR');
+
+      const skeletons = element().querySelectorAll('[aria-busy="true"] generic-skeleton');
+      expect(skeletons.length).toBe(8);
+      expect(element().querySelector('.tpi-skeleton-card')).toBeNull();
+      expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('list');
+      http.expectOne(CATALOG_URL).flush([]);
+      await settle();
+    });
+  });
+
   describe('list view', () => {
     it('switches the same offers to compact rows and back', async () => {
       await renderOffers();
@@ -506,17 +542,17 @@ describe('CatalogManagePageComponent', () => {
   });
 
   describe('pagination', () => {
-    it('shows ten offers per page and no pager while everything fits on one page', async () => {
-      await renderOffers([...managementOffers, ...extraShields(7)]);
+    it('shows eight offers per page and no pager while everything fits on one page', async () => {
+      await renderOffers([...managementOffers, ...extraShields(5)]);
 
-      expect(offerCards().length).toBe(10);
+      expect(offerCards().length).toBe(8);
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
 
-    it('shows a pager from the eleventh offer on, with ten offers on the first page', async () => {
-      await renderOffers([...managementOffers, ...extraShields(8)]);
+    it('shows a pager from the ninth offer on, with eight offers on the first page', async () => {
+      await renderOffers([...managementOffers, ...extraShields(6)]);
 
-      expect(offerCards().length).toBe(10);
+      expect(offerCards().length).toBe(8);
       expect(element().querySelector('generic-pagination')).not.toBeNull();
       expect(text()).toContain('ofertas');
     });
@@ -527,7 +563,7 @@ describe('CatalogManagePageComponent', () => {
 
       page.requestedPage.set(1);
       fixture.detectChanges();
-      expect(offerCards().length).toBe(4);
+      expect(offerCards().length).toBe(6);
 
       page.statusFilter.set('ACTIVE');
       fixture.detectChanges();
@@ -545,7 +581,7 @@ describe('CatalogManagePageComponent', () => {
     });
 
     it('keeps the pager on the last page that still exists when the list shrinks', async () => {
-      await renderOffers([...managementOffers, ...extraShields(10)]);
+      await renderOffers([...managementOffers, ...extraShields(8)]);
       const page = fixture.componentInstance;
       page.statusFilter.set('ACTIVE');
       page.requestedPage.set(1);
@@ -555,11 +591,11 @@ describe('CatalogManagePageComponent', () => {
 
       page.catalog.reload();
       fixture.detectChanges();
-      http.expectOne(CATALOG_URL).flush([managementOffers[0], ...extraShields(9)]);
+      http.expectOne(CATALOG_URL).flush([managementOffers[0], ...extraShields(7)]);
       await settle();
 
       expect(page.page()).toBe(0);
-      expect(offerCards().length).toBe(10);
+      expect(offerCards().length).toBe(8);
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
   });
@@ -765,7 +801,7 @@ describe('CatalogManagePageComponent', () => {
     it('shows card skeletons while loading, never an empty vitrina', async () => {
       await renderAs('PROFESSOR');
 
-      expect(element().querySelectorAll('generic-skeleton').length).toBe(10);
+      expect(element().querySelectorAll('.tpi-skeleton-card').length).toBe(8);
       // A busy ancestor would defer the loading announcement until loading ends.
       expect(element().querySelector('[role="status"]')?.closest('[aria-busy="true"]')).toBeNull();
       expect(

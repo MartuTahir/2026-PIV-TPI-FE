@@ -40,6 +40,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { localDateTimeValue, withSeconds } from '../../data-access/auction-form';
 import {
   AuctionDraftSort,
@@ -70,7 +74,8 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 8;
+const VIEW_KEY = 'tpi.view.marketplace.auctions';
 /** Staff lists are read whole (bounded per course) and filtered on the page. */
 const LIST_SIZE = 100;
 const MODES = ['ALL', 'VISIBLE', 'BLIND'] as const;
@@ -133,9 +138,13 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
 
         @if (loadingFirstTime()) {
           <div aria-busy="true">
-            <div class="auctions-grid" aria-hidden="true">
+            <div class="auctions-grid" aria-hidden="true" [attr.data-view]="view()">
               @for (placeholder of placeholders; track placeholder) {
-                <generic-skeleton variant="card" />
+                @if (view() === 'list') {
+                  <generic-skeleton variant="text" [lines]="2" />
+                } @else {
+                  <generic-skeleton variant="card" />
+                }
               }
             </div>
           </div>
@@ -206,7 +215,8 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                 [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
                 [listLabel]="'marketplace.catalog.store.viewList' | t"
                 [listTitle]="'marketplace.catalog.store.viewListTitle' | t"
-                [(mode)]="view"
+                [mode]="view()"
+                (modeChange)="onViewChange($event)"
               />
               @if (!readOnly()) {
                 <a genericButton variant="primary" [routerLink]="createLink()">
@@ -389,9 +399,11 @@ export class AuctionsManagePageComponent {
   readonly modeFilter = signal<string>('ALL');
   readonly searchQuery = signal('');
   readonly sort = signal<AuctionSort>('schedule');
-  readonly view = signal<ViewMode>('cards');
+  /** Cards by default; the choice is remembered for the next visit. */
+  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
   readonly pageSize = PAGE_SIZE;
-  protected readonly placeholders = Array.from({ length: 6 }, (_, index) => index);
+  /** One skeleton per auction of a page, shaped like the view. */
+  protected readonly placeholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   readonly open = this.service.openAuctions(this.course);
   readonly drafts = this.service.drafts(this.course, {
@@ -596,6 +608,11 @@ export class AuctionsManagePageComponent {
 
   openDetail(row: GenericTableRow): void {
     void this.router.navigate(this.detailLink(String(row['id'])));
+  }
+
+  onViewChange(mode: ViewMode): void {
+    this.view.set(mode);
+    persistViewMode(VIEW_KEY, mode);
   }
 
   onSortChange(value: string): void {

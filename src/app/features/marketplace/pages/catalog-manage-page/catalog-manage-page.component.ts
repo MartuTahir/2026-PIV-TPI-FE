@@ -33,6 +33,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { searchable } from '../../data-access/catalog-search';
@@ -52,7 +56,8 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const CLOCK_TICK_MS = 30_000;
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 8;
+const VIEW_KEY = 'tpi.view.marketplace.store';
 
 const NO_PAGE_SIZE_CHOICES: number[] = [];
 
@@ -120,9 +125,13 @@ function isSort(value: string): value is CatalogManageSort {
 
         @if (loadingFirstTime()) {
           <div aria-busy="true">
-            <div class="offers" aria-hidden="true">
+            <div class="offers" aria-hidden="true" [attr.data-view]="view()">
               @for (placeholder of loadingPlaceholders; track placeholder) {
-                <generic-skeleton variant="card" />
+                @if (view() === 'list') {
+                  <generic-skeleton variant="text" [lines]="2" />
+                } @else {
+                  <generic-skeleton variant="card" />
+                }
               }
             </div>
           </div>
@@ -193,7 +202,8 @@ function isSort(value: string): value is CatalogManageSort {
                 [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
                 [listLabel]="'marketplace.catalog.store.viewList' | t"
                 [listTitle]="'marketplace.catalog.store.viewListTitle' | t"
-                [(mode)]="view"
+                [mode]="view()"
+                (modeChange)="onViewChange($event)"
               />
               @if (!readOnly()) {
                 <a genericButton variant="primary" [routerLink]="publishLink()">
@@ -356,14 +366,15 @@ export class CatalogManagePageComponent {
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
   readonly pageSize = PAGE_SIZE;
 
-  /** One card skeleton per offer of the first page while the catalog loads. */
+  /** One skeleton per offer of the first page, shaped like the view, while the catalog loads. */
   protected readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   readonly selectedCategory = signal<string>('all');
   readonly searchQuery = signal<string>('');
   /** `ALL` or a publication state; a plain string because the segmented control binds one. */
   readonly statusFilter = signal<string>('ALL');
-  readonly view = signal<ViewMode>('cards');
+  /** Cards by default; the choice is remembered for the next visit. */
+  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
   readonly sort = signal<CatalogManageSort>('recent');
 
   readonly hasFilters = computed(
@@ -464,6 +475,11 @@ export class CatalogManagePageComponent {
       return;
     }
     void this.router.navigate(this.link(this.courseId(), 'publish'));
+  }
+
+  onViewChange(mode: ViewMode): void {
+    this.view.set(mode);
+    persistViewMode(VIEW_KEY, mode);
   }
 
   onSortChange(value: string): void {
