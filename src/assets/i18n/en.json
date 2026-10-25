@@ -617,6 +617,14 @@
     "relogin": "Sign in"
   },
   "practicalReview": {
+    "sql": {
+      "loading": "Loading the submitted query…",
+      "failed": "Could not load the query",
+      "failedBody": "The query could not be retrieved. Retry to load it again.",
+      "filename": "Submitted query.sql",
+      "absent": "No submitted query",
+      "absentBody": "This attempt has no SQL query saved at submission."
+    },
     "tabs": {
       "summary": {
         "title": "Summary",
@@ -924,6 +932,8 @@
     },
     "delivery": {
       "title": "Your submission",
+      "metadataFailed": "Could not load the challenge details",
+      "metadataFailedBody": "The submission is retrieved separately. Retry to load the challenge details and identify the correct submission viewer.",
       "submittedAt": "Submitted on",
       "elapsed": "Time between attempt creation and submission",
       "version": "Submitted version"

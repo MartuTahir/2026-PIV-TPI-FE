@@ -617,6 +617,14 @@
     "relogin": "Iniciar sesión"
   },
   "practicalReview": {
+    "sql": {
+      "loading": "Cargando la consulta entregada…",
+      "failed": "No se pudo cargar la consulta",
+      "failedBody": "La consulta no se pudo recuperar. Reintentá para volver a cargarla.",
+      "filename": "Consulta entregada.sql",
+      "absent": "Sin consulta entregada",
+      "absentBody": "Este intento no tiene una consulta SQL guardada al entregar."
+    },
     "tabs": {
       "summary": {
         "title": "Resumen",
@@ -924,6 +932,8 @@
     },
     "delivery": {
       "title": "Tu entrega",
+      "metadataFailed": "No se pudieron cargar los detalles del desafío",
+      "metadataFailedBody": "La entrega se recupera por separado. Reintentá para cargar los detalles del desafío y mostrar el visor correspondiente.",
       "submittedAt": "Entregado el",
       "elapsed": "Tiempo entre creación del intento y entrega",
       "version": "Versión entregada"

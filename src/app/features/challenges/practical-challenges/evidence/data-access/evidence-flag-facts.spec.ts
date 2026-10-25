@@ -30,7 +30,12 @@ describe('evidenceFlagFacts', () => {
     });
     expect(
       evidenceFlagFacts(
-        flag('TYPING_PACE_EXCEEDED', { chars: 600, edits: 4, charsPerMinute: 600, maxCharsPerMinute: 400 }),
+        flag('TYPING_PACE_EXCEEDED', {
+          chars: 600,
+          edits: 4,
+          charsPerMinute: 600,
+          maxCharsPerMinute: 400,
+        }),
       ),
     ).toEqual({ chars: 600, edits: 4, rate: 600, max: 400 });
     expect(
@@ -50,7 +55,9 @@ describe('evidenceFlagFacts', () => {
   it('returns nothing when the detail is missing or the code has no sentence', () => {
     expect(evidenceFlagFacts(flag('EXTERNAL_PASTE', null))).toBeNull();
     expect(evidenceFlagFacts(flag('EXTERNAL_PASTE', { chars: 800 }))).toBeNull();
-    expect(evidenceFlagFacts(flag('UNEXPLAINED_DIFF_LINES', { reason: 'TREE_HASH_CHANGED' }))).toBeNull();
+    expect(
+      evidenceFlagFacts(flag('UNEXPLAINED_DIFF_LINES', { reason: 'TREE_HASH_CHANGED' })),
+    ).toBeNull();
     expect(evidenceFlagFacts(flag('CLOCK_SKEW', { skewMs: 9000 }))).toBeNull();
   });
 });

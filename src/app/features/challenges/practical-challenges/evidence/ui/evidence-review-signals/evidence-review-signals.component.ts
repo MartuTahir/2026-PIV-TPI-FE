@@ -23,7 +23,13 @@ const I18N = 'evidencePanel.charts.reviewSignals';
  */
 @Component({
   selector: 'app-evidence-review-signals',
-  imports: [GenericCallout, GenericDisclosure, EvidenceLinkedEventsComponent, NgTemplateOutlet, TPipe],
+  imports: [
+    GenericCallout,
+    GenericDisclosure,
+    EvidenceLinkedEventsComponent,
+    NgTemplateOutlet,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ng-template #groups let-summary let-open="open">
