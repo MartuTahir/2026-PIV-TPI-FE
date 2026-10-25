@@ -13,7 +13,7 @@ import {
 } from '@angular/router';
 
 import { BehaviorSubject, NEVER, Observable, of, tap, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';

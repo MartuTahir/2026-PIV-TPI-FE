@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Signal, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -470,6 +470,29 @@ describe('CohortParticipantsPageComponent', () => {
 
   it('resolves effective cohort ID from route/facade', () => {
     expect(component.effectiveCohortId()).toBe('cohort-100');
+  });
+
+  describe('progress of a student', () => {
+    const student = { id: 'membership-1', userId: 'user-1', role: 'STUDENT' } as CohortParticipant;
+
+    it('opens it by the user id of the student, not by the id of the membership', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      component.openProgress(student);
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-100', 'students', 'user-1', 'progress'],
+        { queryParams: {} },
+      );
+    });
+
+    it('does nothing for a participant without a user id', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      component.openProgress({ ...student, userId: '' });
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   describe('invitation code panel', () => {

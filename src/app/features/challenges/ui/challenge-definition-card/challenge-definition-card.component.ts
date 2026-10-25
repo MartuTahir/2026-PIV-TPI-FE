@@ -8,7 +8,12 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericSegmented, GenericSegmentedOption, GenericSelect } from '@2026-p4-fe/ui';
+import {
+  GenericSegmented,
+  GenericSegmentedOption,
+  GenericSelect,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { DifficultyOption } from '../difficulty-carousel/difficulty-carousel.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
@@ -17,7 +22,13 @@ import { LanguageCatalogService } from '../../practical-challenges/data-access/l
 @Component({
   selector: 'app-challenge-definition-card',
   standalone: true,
-  imports: [GenericSegmented, GenericSelect, ChallengeRichTextFieldComponent, TPipe],
+  imports: [
+    GenericSegmented,
+    GenericSelect,
+    GenericTooltip,
+    ChallengeRichTextFieldComponent,
+    TPipe,
+  ],
   templateUrl: './challenge-definition-card.component.html',
   styleUrl: './challenge-definition-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,6 +36,8 @@ import { LanguageCatalogService } from '../../practical-challenges/data-access/l
 export class ChallengeDefinitionCardComponent {
   private readonly i18n = inject(I18nPort);
   readonly title = model('');
+  /** The typed title, shown as the card heading; empty keeps the generic heading. */
+  readonly headerTitle = computed(() => this.title().trim());
   readonly description = model('');
   readonly type = model<'PRACTICAL' | 'THEORETICAL'>('PRACTICAL');
   readonly difficulty = model<'BASIC' | 'MEDIUM' | 'ADVANCED'>('MEDIUM');

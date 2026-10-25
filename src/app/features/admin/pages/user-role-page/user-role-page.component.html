@@ -1,6 +1,6 @@
 @if (embedded()) {
   <app-side-panel
-    heading="Cambiar rol"
+    [heading]="'admin.userRole.title' | t"
     [subtitle]="userName()"
     [closeDisabled]="loading()"
     [closeLabel]="'admin.userRole.closeLabel' | t"
@@ -17,7 +17,7 @@
 } @else {
   <div class="page">
     <generic-card padding="md" class="card">
-      <generic-title [level]="2">Cambiar rol</generic-title>
+      <generic-title [level]="2">{{ 'admin.userRole.title' | t }}</generic-title>
       <ng-container [ngTemplateOutlet]="picker" />
       <ng-container [ngTemplateOutlet]="saveButton" />
     </generic-card>

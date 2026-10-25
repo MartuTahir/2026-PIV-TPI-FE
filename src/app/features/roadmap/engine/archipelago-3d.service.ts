@@ -26,6 +26,7 @@ import {
 } from '../../../core/time-of-day/atmosphere-cycle';
 import { TabletopBuilder } from './tabletop-props';
 import {
+  SELECTION_RING_COLOR,
   UNLOCK_PULSE_SECONDS,
   UNLOCK_TRAVEL_SECONDS,
   advanceUnlockRing,
@@ -116,6 +117,7 @@ export class Archipelago3dService {
 
   // Physical island colliders (prevent the boat from crossing land)
   private islandColliders: IslandCollider[] = [];
+  private selectedSectionId: string | null = null;
   /** Swirling cores of the zones' portals (HU-58), turned every frame. */
   private zonePortalCores: THREE.Mesh[] = [];
 
@@ -198,7 +200,7 @@ export class Archipelago3dService {
   private questBeaconLight?: THREE.PointLight;
 
   /**
-   * Unlock animation playing now: camera trip to the island, gold ring around its base and the sign
+   * Unlock animation playing now: camera trip to the island, green ring around its base and the sign
    * the page draws when the camera arrives. Null when nothing is celebrating.
    */
   private unlockCelebration: {
@@ -392,7 +394,7 @@ export class Archipelago3dService {
   }
 
   /**
-   * Unlock animation of a unit of the archipelago: the camera moves to its island, a gold ring
+   * Unlock animation of a unit of the archipelago: the camera moves to its island, a green ring
    * pulses around its base for a couple of seconds and the page shows the sign. The page decides
    * when, from the progress diff and the active roadmap/commission; a unit that is not drawn (the
    * roadmap changed under it) returns false and is simply skipped.
@@ -644,6 +646,7 @@ export class Archipelago3dService {
 
     // 3. Rebuild the mini-islands with the new list of sections
     this.buildHexClusterIslands(newSections);
+    this.updateQuestBeaconPosition();
 
     // A running unlock celebration follows its island; if the unit is gone, the celebration ends
     // (the page takes its sign down and moves on to the next one).
@@ -1802,7 +1805,7 @@ export class Archipelago3dService {
       index,
     );
     const ribbonMat = new THREE.MeshBasicMaterial({
-      color: 0xf59e0b,
+      color: SELECTION_RING_COLOR,
       transparent: true,
       opacity: 0.95,
       side: THREE.DoubleSide,
@@ -1820,7 +1823,7 @@ export class Archipelago3dService {
       index,
     );
     const glowMat = new THREE.MeshBasicMaterial({
-      color: 0xfde047,
+      color: SELECTION_RING_COLOR,
       transparent: true,
       opacity: 0.42,
       side: THREE.DoubleSide,
@@ -2262,7 +2265,7 @@ export class Archipelago3dService {
 
   // -------------------------------------------------------------
   // -------------------------------------------------------------
-  // Golden Selection Aura Halo Encircling Active Island
+  // Sky-blue Selection Aura Halo Encircling Active Island
   // -------------------------------------------------------------
   private setupQuestBeacon(): void {
     if (this.questBeaconLight) {
@@ -2270,8 +2273,8 @@ export class Archipelago3dService {
       this.questBeaconLight = undefined;
     }
 
-    // Subtle warm golden beacon light at water level
-    const auraLight = new THREE.PointLight(0xf59e0b, 1.2, 12, 1.8);
+    // Subtle sky-blue beacon light at water level
+    const auraLight = new THREE.PointLight(SELECTION_RING_COLOR, 1.2, 12, 1.8);
     auraLight.position.set(0, 0.6, 0);
     this.scene.add(auraLight);
     this.questBeaconLight = auraLight;
@@ -2279,8 +2282,14 @@ export class Archipelago3dService {
     this.updateQuestBeaconPosition();
   }
 
+  /** Selection follows the UI independently of docking and unlock celebrations. */
+  setSelectedSection(sectionId: string | null): void {
+    this.selectedSectionId = sectionId;
+    this.updateQuestBeaconPosition();
+  }
+
   private updateQuestBeaconPosition(): void {
-    const active = this.islands.find(isl => isl.id === this.currentDockedId) ?? this.islands[0];
+    const active = this.islands.find(isl => isl.id === this.selectedSectionId);
     for (const isl of this.islands) {
       if (isl.selectionGroup) {
         isl.selectionGroup.visible = isl.id === active?.id;
@@ -3450,14 +3459,6 @@ export class Archipelago3dService {
           0.4 + Math.sin(t * 1.8 + foam.phase) * 0.15;
       }
 
-      // 4.6 Warm golden organic aura pulse on active island
-      for (const isl of this.islands) {
-        if (isl.selectionGroup?.visible) {
-          const pulse = 1.0 + Math.sin(t * 2.2) * 0.035;
-          isl.selectionGroup.scale.set(pulse, 1.0, pulse);
-        }
-      }
-
       // 4.8 Space Orbiting mini planets
       for (const orb of this.spaceOrbiters) {
         orb.angle += orb.speed * animDt;
@@ -4180,6 +4181,7 @@ export class Archipelago3dService {
 
   destroy(): void {
     this.running = false;
+    this.selectedSectionId = null;
     this.sceneGen++;
     cancelAnimationFrame(this.animId);
 
