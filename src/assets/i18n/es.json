@@ -16018,6 +16018,8 @@
         "loadTitle": "No se pudo cargar",
         "load": "Revisá la conexión e intentá de nuevo.",
         "generic": "No se pudo completar la operación. Intentá de nuevo.",
+        "startFailed": "No pudimos iniciar la calibración. Revisá la rúbrica y el Golden Set elegidos e intentá de nuevo.",
+        "activationFailed": "No pudimos activar esta calibración. Revisá el estado de la corrida e intentá de nuevo.",
         "versionsNotPublished": "La rúbrica o el Golden Set elegidos no son versiones publicadas del curso. Elegí otras.",
         "modelNotSelected": "Todavía no hay un modelo para el Evaluador. Elegilo en IA del curso o pedíselo a un administrador.",
         "goldenSetIncomplete": "El Golden Set necesita al menos 3 casos con nota del docente en todas las dimensiones de la rúbrica.",
@@ -16546,7 +16548,9 @@
           "invalid": "El servidor rechazó la rúbrica: {{ detail }}",
           "stale": "La rúbrica cambió en otro dispositivo o ya no es un borrador. Recargala antes de seguir.",
           "notPublishable": "La rúbrica ya no es un borrador que se pueda publicar. Recargala.",
-          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado."
+          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado.",
+          "createInvalid": "El servidor rechazó la rúbrica del desafío. Revisá los datos e intentá de nuevo.",
+          "createFailed": "No se pudo crear la rúbrica del desafío. Probá de nuevo en unos minutos."
         }
       }
     },
