@@ -11,6 +11,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import {
   QUESTION_IMPORT_MAX_BYTES,
   WHOLE_ROW_FIELD,
+  formatMegabytes,
   importFailureOf,
   importFileProblem,
   normalizeImportResult,
@@ -120,6 +121,14 @@ describe('HU108 - question file import rules', () => {
 
     expect(failure.key).toBe(`theoryBankUi.import.failure.${key}`);
     expect(failure.params).toMatchObject(params);
+  });
+
+  it.each([
+    [QUESTION_IMPORT_MAX_BYTES, '1 MB'],
+    [3 * 1024 * 1024, '3 MB'],
+    [1000, '1 MB'],
+  ])('shows %i bytes as %s', (bytes, expected) => {
+    expect(formatMegabytes(bytes)).toBe(expected);
   });
 
   it('explains the 413 of the edge nginx, whose HTML body never becomes an ApiError', () => {

@@ -91,6 +91,13 @@ export interface RawQuestionImportResult {
   errors?: { rowNumber?: number; field?: string; code?: string; params?: { rule?: unknown } }[];
 }
 
+/**
+ * The rows of the result tables. The backend always sends both numbers (`ItemFileImportResponse.ImportedRow`);
+ * a row without them could not be linked to the file nor to the bank, so it is left out of the table and the
+ * counts stay as the backend sent them.
+ * @param rows the rows as the interceptor leaves them
+ * @returns the rows that carry their row number and item id
+ */
 const rowsOf = (rows: RawQuestionImportResult['added']): ImportedQuestionRow[] =>
   (rows ?? [])
     .filter(
@@ -168,8 +175,13 @@ const failure = (key: string, params: Record<string, string> = {}): ImportFailur
   params,
 });
 
-/** Bytes as the professor reads them: `1 MB`. */
-const megabytes = (bytes: string): string => `${Math.round(Number(bytes) / (1024 * 1024)) || 1} MB`;
+/**
+ * Bytes as the professor reads them, never below `1 MB`.
+ * @param bytes the size in bytes
+ * @returns the size in whole megabytes, such as `1 MB`
+ */
+export const formatMegabytes = (bytes: number): string =>
+  `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`;
 
 /**
  * Splits `field: rule; name: value; name: value` into the rule and its details.
@@ -211,7 +223,7 @@ export function importFailureOf(error: unknown): ImportFailure {
         ? error.status
         : undefined;
   if (status === 413) {
-    return failure('tooLarge', { max: megabytes(String(QUESTION_IMPORT_MAX_BYTES)) });
+    return failure('tooLarge', { max: formatMegabytes(QUESTION_IMPORT_MAX_BYTES) });
   }
   if (status === 0) {
     return failure('network');
@@ -227,7 +239,9 @@ export function importFailureOf(error: unknown): ImportFailure {
   }
   const { details } = parsed;
   return failure(key, {
-    max: details['max_bytes'] ? megabytes(details['max_bytes']) : (details['max'] ?? ''),
+    max: details['max_bytes']
+      ? formatMegabytes(Number(details['max_bytes']))
+      : (details['max'] ?? ''),
     columns: details['columns'] ?? '',
     allowed: details['allowed'] ?? '',
   });
