@@ -1,4 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -75,16 +87,41 @@ export class LinkedProvidersPanelComponent {
   /** That provider answered provider-not-supported. */
   readonly unavailable = output<GitLinkProvider>();
 
-  protected readonly links = signal<GitProviderLinkView[] | null>(null);
+  /**
+   * The read of the links: once when the container opens, again after an unlink or a retry.
+   * Quiet: the list explains a failure itself, so the interceptor must not toast it too.
+   */
+  private readonly linksResource = rxResource<GitProviderLinkView[], void>({
+    stream: () => this.gitLinks.list({ quiet: true }),
+  });
+
+  /** What the list shows: `null` until the first read. A failed read keeps the last links. */
+  protected readonly links = linkedSignal<
+    GitProviderLinkView[] | undefined,
+    GitProviderLinkView[] | null
+  >({
+    source: () => (this.linksResource.hasValue() ? this.linksResource.value() : undefined),
+    computation: (fresh, previous) => fresh ?? previous?.value ?? null,
+  });
   /** The list could not be read: an empty list would wrongly say no account is linked. */
-  protected readonly loadFailed = signal(false);
+  protected readonly loadFailed = computed(() => this.linksResource.status() === 'error');
   protected readonly busyProvider = signal<GitLinkProvider | null>(null);
   protected readonly confirmOpen = signal(false);
   protected readonly confirmProvider = signal<GitLinkProvider | null>(null);
 
   constructor() {
-    const holdEntry = this.consumeNotice();
-    this.reload(holdEntry);
+    // An error notice from the OAuth return holds the first read, so onboarding does not
+    // skip past it. Every later read with links (after an unlink, after a retry) reports them.
+    let holdEntry = this.consumeNotice();
+    effect(() => {
+      const status = this.linksResource.status();
+      if (status !== 'resolved' && status !== 'error') return;
+      const links = status === 'resolved' ? this.linksResource.value() : undefined;
+      untracked(() => {
+        if (links && links.length > 0 && !holdEntry) this.linked.emit();
+        holdEntry = false;
+      });
+    });
   }
 
   protected link(provider: GitLinkProvider): void {
@@ -146,7 +183,7 @@ export class LinkedProvidersPanelComponent {
     this.gitLinks.unlink(provider).subscribe({
       next: () => {
         this.busyProvider.set(null);
-        this.reload();
+        this.linksResource.reload();
       },
       error: (error: unknown) => {
         this.busyProvider.set(null);
@@ -155,21 +192,10 @@ export class LinkedProvidersPanelComponent {
     });
   }
 
+  /** Reads the list again from scratch: the spinner shows until the answer. */
   protected retry(): void {
-    this.loadFailed.set(false);
     this.links.set(null);
-    this.reload();
-  }
-
-  private reload(holdEntry = false): void {
-    this.gitLinks.list({ quiet: true }).subscribe({
-      next: links => {
-        this.loadFailed.set(false);
-        this.links.set(links);
-        if (links.length > 0 && !holdEntry) this.linked.emit();
-      },
-      error: () => this.loadFailed.set(true),
-    });
+    this.linksResource.reload();
   }
 
   /** Returns true when the notice is an error, so onboarding does not skip past it. */

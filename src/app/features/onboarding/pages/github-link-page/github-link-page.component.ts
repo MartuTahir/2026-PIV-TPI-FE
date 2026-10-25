@@ -119,16 +119,17 @@ export class GithubLinkPageComponent {
       this.phase.set('tour');
       return;
     }
-    if (this.showingNotice) this.phase.set('link');
+    // With a notice the answer would be ignored: the providers list reads the links itself.
+    if (this.showingNotice) {
+      this.phase.set('link');
+      return;
+    }
     this.gitLinks.list().subscribe({
       next: links => {
-        if (this.showingNotice) return;
         if (links.length > 0) this.enter();
         else this.phase.set('tour');
       },
-      error: () => {
-        if (!this.showingNotice) this.phase.set('tour');
-      },
+      error: () => this.phase.set('tour'),
     });
   }
 
