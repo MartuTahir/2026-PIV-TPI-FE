@@ -418,6 +418,17 @@ describe('ThreadPageComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('gives the answers counter its own icon, distinct from the comments chat icon', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const answers = compiled.querySelector('.stat-item[aria-label="Respuestas (1)"]');
+    expect(answers).not.toBeNull();
+    expect(answers?.querySelector('generic-icon[name="scroll"]')).not.toBeNull();
+    expect(answers?.querySelector('generic-icon[name="chat"]')).toBeNull();
+  });
+
   it('renders question details, tags, author, and answers count', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
