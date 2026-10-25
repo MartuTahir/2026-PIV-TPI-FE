@@ -114,6 +114,8 @@ export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
       return httpStatus(failure) === 400 ? `${KEY}.errors.invalidDraft` : `${KEY}.saveGate.invalid`;
     case 'BUG_FIX_PREVIEW_FAILED':
       return `${KEY}.saveGate.failed`;
+    case 'BUG_FIX_PREVIEW_COMPILATION_FAILED':
+      return `${KEY}.saveGate.compilationFailed`;
     case 'BUG_FIX_PREVIEW_GRADING_INVALID':
       return `${KEY}.previewGradingInvalid`;
     case 'TEST_SOURCE_MISPLACED':
@@ -129,6 +131,10 @@ export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
 
 /** Maps stable preview rejection codes to recovery instructions in the active language. */
 export function bugFixPreviewRequestProblem(failure: unknown): string {
+  const code = requestCode(failure);
+  if (code === 'TEST_SOURCE_MISPLACED' || code === 'MISPLACED_TEST_SOURCE') {
+    return `${KEY}.previewMisplaced`;
+  }
   return bugFixAuthoringRequestProblem(
     failure,
     httpStatus(failure) === 400 ? `${KEY}.previewRejected` : `${KEY}.previewRequestFailed`,

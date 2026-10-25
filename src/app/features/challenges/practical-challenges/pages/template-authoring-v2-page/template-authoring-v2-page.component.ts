@@ -1267,6 +1267,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly saving = signal(false);
   readonly saveMessage = signal('');
   readonly saveError = signal('');
+  private readonly feedbackAction = signal<'preview' | 'save'>('preview');
   /** Outcome of the last publish (HU-9.3-T5), shown by the auto-grading screen. */
   readonly publishState = signal<PublishState>('idle');
   /** Where the tests of this challenge live, which the execution target is assigned to. */
@@ -1357,6 +1358,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     );
   });
   readonly bugFixPreviewFeedback = computed(() => {
+    if (this.feedbackAction() !== 'preview') return null;
     const requestError = this.previewRequestError();
     const readError = this.service.bugFixPreview.error();
     if (requestError || readError) {
@@ -1896,6 +1898,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.baselineTimedOut.set(false);
         this.previewRequestError.set(null);
         this.saveError.set('');
+        this.feedbackAction.set('preview');
         this.previousBaselineId = null;
         this.expectedTemplateCommit.set(undefined);
         this.watchedRefactoringBaseline = null;
@@ -2504,6 +2507,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       (this.bugFixBaseline()?.status !== 'FAILED' && !this.bugFixBaselineLoadFailed())
     )
       return;
+    this.feedbackAction.set('preview');
+    this.saveError.set('');
+    this.saveMessage.set('');
     this.rerunningBaseline.set(true);
     this.service.retryStoredBugFixBaseline().subscribe({
       next: () => {
@@ -2531,6 +2537,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   rerunBugFixBaseline(): void {
     if (this.rerunningBaseline()) return;
+    this.feedbackAction.set('preview');
+    this.saveError.set('');
+    this.saveMessage.set('');
     this.previewRequestError.set(null);
     const files = this.draftFiles().map(file => ({ path: file.path, content: file.content }));
     const problem = bugFixPreviewProblem(files);
@@ -2658,6 +2667,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   save(onSettled?: (saved: boolean) => void): void {
     if (!this.canSave()) return;
+    this.feedbackAction.set('save');
     this.saving.set(true);
     this.saveError.set('');
     if (this.isBugFixing())

@@ -56,7 +56,7 @@ describe('bug-fixing save validation', () => {
     [400, 'PRACTICAL_CHALLENGE_CONTENT_INCOMPLETE', 'saveGate.incomplete'],
     [400, 'PRACTICAL_WORKSPACE_PATH_INVALID', 'errors.invalidPath'],
     [400, 'PRACTICAL_BUG_FIX_PREVIEW_TOO_LARGE', 'errors.tooLarge'],
-    [409, 'PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED', 'previewCompilationFailed'],
+    [409, 'PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED', 'saveGate.compilationFailed'],
     [409, 'PRACTICAL_BUG_FIX_PREVIEW_NO_PRIVATE_TESTS', 'previewNoPrivateTests'],
     [409, 'PRACTICAL_BUG_FIX_PREVIEW_NO_TESTS', 'errors.noTests'],
     [409, 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE', 'errors.executionIncomplete'],
@@ -396,6 +396,8 @@ describe('bugFixPreviewNotice with visible and private tests', () => {
 
 describe('bugFixPreviewRequestProblem', () => {
   it.each([
+    [400, 'PRACTICAL_TEST_SOURCE_MISPLACED', 'previewMisplaced'],
+    [400, 'PRACTICAL_MISPLACED_TEST_SOURCE', 'previewMisplaced'],
     [400, 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_INVALID', 'previewGradingInvalid'],
     [503, 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_UNAVAILABLE', 'previewGradingUnavailable'],
     [400, 'https://example.test/problems/bug-fix-preview-grading-invalid', 'previewGradingInvalid'],

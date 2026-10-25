@@ -971,6 +971,52 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(alert?.closest('.tab-panel')).toBeNull();
     });
 
+    for (const code of [
+      'PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED',
+      'PRACTICAL_TEST_SOURCE_MISPLACED',
+    ]) {
+      it(`replaces preview and save feedback in both directions for ${code}`, () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(COMPLETE_DRAFT);
+        const component = fixture.componentInstance;
+        component.editContent('class Main { int changed; }');
+        const failure = new ChallengeAuthoringWriteError(
+          code === 'PRACTICAL_TEST_SOURCE_MISPLACED' ? 400 : 409,
+          'Rejected',
+          { code, type: undefined, title: undefined, detail: undefined, retryAfter: undefined },
+        );
+        const previewFailure = (): void => {
+          if (code === 'PRACTICAL_TEST_SOURCE_MISPLACED') {
+            api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => failure));
+          }
+          component.rerunBugFixBaseline();
+          if (code !== 'PRACTICAL_TEST_SOURCE_MISPLACED') {
+            givenPreview({ status: 'FAILED', errorCode: code });
+          }
+          fixture.detectChanges();
+        };
+        previewFailure();
+        expect(page().querySelector('[data-testid="bug-fix-preview-error"]')).not.toBeNull();
+        api.syncTemplate.mockReturnValueOnce(throwError(() => failure));
+
+        component.saveHeader();
+        fixture.detectChanges();
+
+        expect(component.saveError()).toBeTruthy();
+        expect(page().querySelector('[data-testid="bug-fix-preview-error"]')).toBeNull();
+        expect(page().querySelectorAll('generic-callout[role="alert"]').length).toBe(1);
+        expect(component.isDirty()).toBe(true);
+
+        previewFailure();
+
+        expect(component.saveError()).toBe('');
+        expect(component.saveMessage()).toBe('');
+        expect(page().querySelector('[data-testid="bug-fix-preview-error"]')).not.toBeNull();
+        expect(page().querySelectorAll('generic-callout[role="alert"]').length).toBe(1);
+        expect(component.isDirty()).toBe(true);
+      });
+    }
+
     it('tells nothing and offers no new run for an algorithms challenge', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([{ path: 'Main.java', content: 'class Main {}' }]);

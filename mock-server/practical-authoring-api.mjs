@@ -22,6 +22,7 @@
  *   are created on first touch so they can be opened directly in the editor.
  */
 import { randomUUID } from 'node:crypto';
+import { registerBugFixAuthoringMock } from './bug-fix-authoring-api.mjs';
 
 const BASE = '/api/practical-challenge';
 const SNAPSHOT_ID = 'mock-base-commit-0001';
@@ -62,6 +63,7 @@ const repositoryFiles = scenario => {
 };
 
 export function registerPracticalAuthoringMock(app, { requireSession }) {
+  registerBugFixAuthoringMock(app, { requireSession });
   const readyAfterMs = Number(process.env.PRACTICAL_AUTHORING_MOCK_READY_MS ?? 4000);
   const failAfterMs = 2000;
   const retryReadyMs = 3000;
