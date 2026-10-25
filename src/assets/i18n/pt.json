@@ -617,6 +617,14 @@
     "relogin": "Faça login"
   },
   "practicalReview": {
+    "sql": {
+      "loading": "Carregando a consulta enviada…",
+      "failed": "Não foi possível carregar a consulta",
+      "failedBody": "Não foi possível recuperar a consulta. Tente novamente para carregá-la.",
+      "filename": "Consulta enviada.sql",
+      "absent": "Nenhuma consulta enviada",
+      "absentBody": "Esta tentativa não tem uma consulta SQL salva no momento do envio."
+    },
     "tabs": {
       "summary": {
         "title": "Resumo",
@@ -924,6 +932,8 @@
     },
     "delivery": {
       "title": "Sua entrega",
+      "metadataFailed": "Não foi possível carregar os detalhes do desafio",
+      "metadataFailedBody": "A entrega é recuperada separadamente. Tente novamente para carregar os detalhes do desafio e exibir o visualizador correspondente.",
       "submittedAt": "Entregue em",
       "elapsed": "Tempo entre a criação e a entrega da tentativa",
       "version": "Versão entregue"
@@ -17840,6 +17850,7 @@
     "finishReviewOne": "1 resposta aberta precisa ser corrigida: seu professor corrige.",
     "finishReviewMany": "{{ count }} respostas abertas precisam ser corrigidas: seu professor as corrige.",
     "seeDetail": "Ver detalhes",
+    "finishHome": "Ir para o início",
     "tourDone": "Questionário concluído! {{ correct }} de {{ total }} correto.",
     "tourLook": "Veja como você se saiu com cada personagem",
     "prompt": {
@@ -20247,6 +20258,8 @@
     "pageStatus": "Página {{ page }} de {{ pages }}",
     "generate": "Gere com IA",
     "newQuestion": "Nova pergunta",
+    "newQuestionByHand": "Escrevê-la à mão",
+    "newQuestionMenu": "Como criar a pergunta",
     "created": "Pergunta criada",
     "close": "Fechar",
     "searchLabel": "Pesquisar por extrato",
@@ -23609,7 +23622,8 @@
       "tabs": {
         "pending": "Brincos",
         "resolved": "Resolvido",
-        "dismissed": "Rejeitado"
+        "dismissed": "Rejeitado",
+        "audit": "Auditoria"
       },
       "column": {
         "content": "Conteúdo",
@@ -23713,6 +23727,67 @@
         "visible": "Visível",
         "restored": "Restaurado",
         "gone": "Já não existe"
+      },
+      "audit": {
+        "title": "Auditoria de Moderação",
+        "subtitle": "Histórico imutável de ações de moderação na turma",
+        "emptyTitle": "Nenhum registro de auditoria",
+        "emptyDescription": "Ainda não foram registradas ações de moderação nesta turma.",
+        "filterActionLabel": "Ação",
+        "filterActionAll": "Todas as ações",
+        "filterModeratorLabel": "Moderador",
+        "filterModeratorAll": "Todos os moderadores",
+        "filterReset": "Limpar filtros",
+        "filteredEmptyTitle": "Nenhum resultado para os filtros selecionados",
+        "filteredEmptyDescription": "Tente alterar os filtros de ação ou de moderador.",
+        "table": {
+          "caption": "Histórico de auditoria de moderação",
+          "date": "Data",
+          "moderator": "Moderador",
+          "role": "Papel",
+          "delegated": "Por delegação",
+          "action": "Ação",
+          "target": "Alvo",
+          "reason": "Motivo"
+        },
+        "delegated": {
+          "yes": "Sim",
+          "no": "Não"
+        },
+        "actions": {
+          "HIDE_CONTENT": "Ocultar conteúdo",
+          "RESTORE_CONTENT": "Restaurar conteúdo",
+          "CLOSE_QUESTION": "Fechar pergunta",
+          "REOPEN": "Reabrir pergunta",
+          "LOCK": "Bloquear",
+          "UNLOCK": "Desbloquear",
+          "DUPLICATE": "Marcar como duplicada",
+          "FEATURE": "Destacar",
+          "DISMISS_REPORT": "Descartar denúncia"
+        },
+        "roles": {
+          "STUDENT": "Aluno",
+          "PROFESSOR": "Professor",
+          "PROFESSOR_READ_ONLY": "Professor (somente leitura)",
+          "GESTOR": "Gestor",
+          "ADMIN": "Administrador"
+        },
+        "target": {
+          "viewPost": "Ver pergunta",
+          "viewAnswer": "Ver resposta",
+          "viewComment": "Ver comentário",
+          "unknown": "Ver alvo"
+        },
+        "pagination": {
+          "noun": "registros",
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginação da auditoria",
+          "previous": "Página anterior",
+          "next": "Próxima página",
+          "page": "Página"
+        }
       }
     },
     "postModeration": {

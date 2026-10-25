@@ -22,6 +22,7 @@ import {
   CohortMe,
   FeedPage,
   Forum,
+  ModerationAuditQuery,
   PostComment,
   PostDetail,
   TagResponse,
@@ -855,6 +856,48 @@ describe('CommunityService', () => {
       expect(request?.params.get('size')).toBe('3');
       expect(request?.params.has('forum_id')).toBe(false);
       expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+  });
+
+  describe('moderation audit resource', () => {
+    type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
+
+    const requestOf = (call: number): (() => Request) =>
+      httpMock.resource.mock.calls[call][0] as () => Request;
+
+    it('asks for the moderation audit page with pagination and optional filters without a toast', () => {
+      const query = signal<ModerationAuditQuery | undefined>(undefined);
+      service.moderationAuditPage(query);
+
+      expect(requestOf(0)()).toBeUndefined();
+
+      query.set({
+        cohortId: mockCohortId,
+        page: 0,
+        size: 10,
+        action: 'HIDE_CONTENT',
+        moderatorUserId: 'mod-1',
+      });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/moderation-audit`);
+      expect(request?.params.get('page')).toBe('0');
+      expect(request?.params.get('size')).toBe('10');
+      expect(request?.params.get('action')).toBe('HIDE_CONTENT');
+      expect(request?.params.get('moderator_user_id')).toBe('mod-1');
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('omits action and moderator when filters are empty', () => {
+      const query = signal<ModerationAuditQuery | undefined>(undefined);
+      service.moderationAuditPage(query);
+
+      query.set({ cohortId: mockCohortId, page: 2, size: 20 });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/moderation-audit`);
+      expect(request?.params.get('page')).toBe('2');
+      expect(request?.params.get('size')).toBe('20');
+      expect(request?.params.has('action')).toBe(false);
+      expect(request?.params.has('moderator_user_id')).toBe(false);
     });
   });
 });

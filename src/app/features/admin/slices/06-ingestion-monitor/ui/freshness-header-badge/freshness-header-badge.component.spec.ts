@@ -1,10 +1,25 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import {
+  englishI18n,
+  provideSpanishI18n,
+  spanishI18n,
+} from '../../../../../../core/i18n/i18n-testing';
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import {
   FreshnessHeaderBadgeComponent,
-  summarizeFreshness,
+  summarizeFreshness as summarize,
 } from './freshness-header-badge.component';
+
+const spanish = spanishI18n();
+
+/** The summary in Spanish, the language the assertions below read. */
+function summarizeFreshness(
+  stats: SourceIngestionStats[],
+  refreshFailed = false,
+): ReturnType<typeof summarize> {
+  return summarize(stats, spanish, refreshFailed);
+}
 
 function buildStats(overrides: Partial<SourceIngestionStats> = {}): SourceIngestionStats {
   return {
@@ -188,6 +203,7 @@ describe('FreshnessHeaderBadgeComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FreshnessHeaderBadgeComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(FreshnessHeaderBadgeComponent);
   });
@@ -290,5 +306,17 @@ describe('FreshnessHeaderBadgeComponent', () => {
     expect(element().querySelector(`#${detailId}`)?.textContent).toBe(
       'No se pudo actualizar la frescura. Último estado conocido: ✓ Datos sincronizados.',
     );
+  });
+});
+
+describe('summarizeFreshness in English', () => {
+  it('words the status and the delayed sources in English', () => {
+    const status = summarize(
+      [buildStats({ stale: true, minutesSinceLastEvent: 40 })],
+      englishI18n(),
+    );
+
+    expect(status.label).toBe('⚠ Outdated data: 40 min ago');
+    expect(status.detail).toBe('No recent data from Challenges (40 min ago). Threshold: 15 min.');
   });
 });
