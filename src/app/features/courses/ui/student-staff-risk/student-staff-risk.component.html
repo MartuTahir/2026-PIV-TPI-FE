@@ -52,7 +52,7 @@
             <p class="hint">
               {{
                 'dashboard.studentProgress.staff.risk.computedAt'
-                  | t: { date: (risk.computedAt | date: 'dd/MM/yyyy HH:mm') ?? '' }
+                  | t: { date: formatDate(risk.computedAt) }
               }}
             </p>
           }

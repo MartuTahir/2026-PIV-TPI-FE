@@ -2,7 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../core/i18n';
+import { provideEnglishI18n, provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 
 import { ProgressBlockState, RiskProgress } from '../../data-access/student-progress.view';
 import { StudentStaffRiskComponent } from './student-staff-risk.component';
@@ -93,8 +94,35 @@ describe('StudentStaffRiskComponent', () => {
     expect(root.textContent).toContain('dashboard.studentProgress.staff.risk.noFactors');
   });
 
-  it('shows the instant the risk was computed in a fixed numeric format', () => {
-    expect(render('ready', risk()).textContent).toContain('21/10/2026 08:30');
+  it('shows the instant the risk was computed in the format of the active language', () => {
+    const expected = new Intl.DateTimeFormat(TestBed.inject(I18nPort).locale(), {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(new Date('2026-10-21T08:30:00'));
+
+    expect(render('ready', risk()).textContent).toContain(expected);
+  });
+
+  it('writes that instant the English way when the language is English', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [StudentStaffRiskComponent],
+      providers: [
+        provideEnglishI18n({
+          'dashboard.studentProgress.staff.risk.computedAt': 'Computed on {{ date }}',
+        }),
+      ],
+    });
+    fixture = TestBed.createComponent(StudentStaffRiskComponent);
+
+    const text = render('ready', risk()).textContent ?? '';
+
+    expect(text).toContain('Computed on ');
+    expect(text).toContain(
+      new Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeStyle: 'short' }).format(
+        new Date('2026-10-21T08:30:00'),
+      ),
+    );
   });
 
   it('shows the empty state when Backoffice has no risk for the student', () => {

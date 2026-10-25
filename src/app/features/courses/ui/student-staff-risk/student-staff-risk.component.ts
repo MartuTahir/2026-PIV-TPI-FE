@@ -1,5 +1,4 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
 import {
   GenericBadge,
@@ -11,7 +10,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { RiskLevel } from '../../../admin/data-access/reports.models';
 import { RiskTrend } from '../../../admin/slices/16-teacher-panel/data-access/teacher-panel.models';
@@ -28,7 +27,6 @@ type RiskTone = 'success' | 'gold' | 'danger';
 @Component({
   selector: 'app-student-staff-risk',
   imports: [
-    DatePipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -43,6 +41,8 @@ type RiskTone = 'success' | 'gold' | 'danger';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentStaffRiskComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Risk of the student; `null` when Backoffice has no row for them. */
   readonly risk = input.required<RiskProgress | null>();
 
@@ -51,6 +51,17 @@ export class StudentStaffRiskComponent {
 
   /** Asks the page to reload the risk. */
   readonly retry = output<void>();
+
+  /** The instant the risk was computed, short date and time in the active language. */
+  protected formatDate(iso: string): string {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime())
+      ? ''
+      : new Intl.DateTimeFormat(this.i18n.locale(), {
+          dateStyle: 'short',
+          timeStyle: 'short',
+        }).format(date);
+  }
 
   /** Tone of the badge of a level. */
   protected levelTone(level: RiskLevel): RiskTone {
