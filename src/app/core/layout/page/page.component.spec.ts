@@ -204,11 +204,14 @@ describe('PageComponent with the tabs of its layout', () => {
     expect(taken()).toBe(0);
   });
 
-  it('shows no back link, since a screen with tabs is a section home', () => {
+  it('keeps the back link on top, then the tabs, then the title', () => {
     // GIVEN / WHEN
     const { element } = render();
 
     // THEN
-    expect(element.querySelector('app-back-link')).toBeNull();
+    const order = [...(element.querySelector('header.head')?.children ?? [])].map(
+      child => child.tagName.toLowerCase() + (child.className ? `.${child.className}` : ''),
+    );
+    expect(order).toEqual(['app-back-link', 'app-route-tabs', 'div.title-row']);
   });
 });
