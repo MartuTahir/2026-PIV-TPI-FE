@@ -52,6 +52,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { NoticeDotComponent } from '../../../../core/ui/notice-dot/notice-dot.component';
+import { AccountLinksState } from '../../data-access/account-links.state';
 import {
   DESCRIPTION_MAX_LENGTH,
   UpdateProfileDetailsRequest,
@@ -168,6 +169,8 @@ export class ProfilePageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly profileService = inject(ProfileService);
+  /** The Google and backup-email panels read the `/me` this page already loaded from here. */
+  private readonly accountLinks = inject(AccountLinksState);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
@@ -843,6 +846,7 @@ export class ProfilePageComponent {
       )
       .subscribe(me => {
         this.me.set(me);
+        if (me) this.accountLinks.seed(me);
         if (me?.role === 'STUDENT') this.loadEnrollments();
         if (me && this.returnToSessions) {
           // Only on arrival: a later refresh of `me` must not yank the page back to the card.
@@ -869,10 +873,17 @@ export class ProfilePageComponent {
   private refreshMe(): void {
     this.profileService
       .me({ quiet: true })
-      .pipe(catchError(() => of(null)))
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe(me => {
-        if (me) this.me.set(me);
-        else this.toast.warning(this.i18n.t('profile.terms.refreshFailed'));
+        if (me) {
+          this.me.set(me);
+          this.accountLinks.seed(me);
+        } else {
+          this.toast.warning(this.i18n.t('profile.terms.refreshFailed'));
+        }
       });
   }
 

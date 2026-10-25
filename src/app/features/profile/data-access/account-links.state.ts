@@ -65,6 +65,17 @@ export class AccountLinksState {
     this.reloads.update(count => count + 1);
   }
 
+  /**
+   * Shows a profile the page already read, with no request of its own. The cards
+   * no longer read on creation: only their own actions call `reload()`.
+   */
+  seed(me: MeResponse): void {
+    this.secondaryEmail.set(me.secondaryEmail ?? null);
+    this.secondaryVerified.set(Boolean(me.secondaryEmailVerified));
+    this.googleLinked.set(Boolean(me.googleLinked));
+    this.googleEmail.set(me.googleEmail ?? null);
+  }
+
   /** A field that follows each successful read and keeps its last value while a read is pending or fails. */
   private field<T>(pick: (me: MeResponse) => T, initial: T): WritableSignal<T> {
     return linkedSignal<MeResponse | undefined, T>({

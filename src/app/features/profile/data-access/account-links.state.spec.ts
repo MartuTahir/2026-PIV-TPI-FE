@@ -95,6 +95,36 @@ describe('AccountLinksState', () => {
     expect(state.secondaryEmail()).toBe('new@example.com');
   });
 
+  it('shows a profile read by the page without a request of its own', async () => {
+    const { state, read } = setup(() => of({}));
+
+    state.seed({
+      secondaryEmail: 'b@example.com',
+      secondaryEmailVerified: false,
+      googleLinked: true,
+      googleEmail: 'g@gmail.com',
+    } as never);
+    await settle();
+
+    expect(read).not.toHaveBeenCalled();
+    expect(state.secondaryEmail()).toBe('b@example.com');
+    expect(state.secondaryVerified()).toBe(false);
+    expect(state.googleLinked()).toBe(true);
+    expect(state.googleEmail()).toBe('g@gmail.com');
+  });
+
+  it('keeps the seeded profile when a later read fails', async () => {
+    const { state, warning } = setup(() => throwError(() => new Error('down')));
+    state.seed({ secondaryEmail: 'b@example.com', googleLinked: true } as never);
+
+    state.reload();
+    await settle();
+
+    expect(state.secondaryEmail()).toBe('b@example.com');
+    expect(state.googleLinked()).toBe(true);
+    expect(warning).toHaveBeenCalledOnce();
+  });
+
   it('keeps an answer set by a card while the read that confirms it is pending', async () => {
     const answer = new Subject<unknown>();
     const { state } = setup(() => answer);
