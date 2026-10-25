@@ -7,7 +7,8 @@
  *
  * It answers for ANY attempt id: open `/challenges/theoretical/attempts/<any>/review` to see a
  * graded attempt with a corrected-by-AI answer, one with feedback and one to appeal. The professor
- * sees those appeals, and one already waiting, at `/challenges/theoretical/appeals`.
+ * sees those appeals, and one already waiting, in the course at `/courses/<id>/grades/appeals`
+ * (the course pages still need the gateway behind `/api/course`).
  *
  * Wire JSON is snake_case, like the real service. State is in memory and resets on restart.
  */

@@ -21,18 +21,16 @@ describe('TheoryNavComponent', () => {
     });
   });
 
-  it('renders correction, appeals and integrity review, without the generator of one course (HU120)', () => {
+  it('renders correction and integrity review, without the generator of one course (HU120)', () => {
     const { fixture } = render();
     const root = fixture.nativeElement as HTMLElement;
     const links = root.querySelectorAll('nav a');
 
-    expect(links.length).toBe(3);
+    expect(links.length).toBe(2);
     expect(links[0]?.textContent?.trim()).toBe('Corrección pendiente');
     expect(links[0]?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
-    expect(links[1]?.textContent?.trim()).toBe('Apelaciones');
-    expect(links[1]?.getAttribute('href')).toBe('/challenges/theoretical/appeals');
-    expect(links[2]?.textContent?.trim()).toBe('Revisión de integridad');
-    expect(links[2]?.getAttribute('href')).toBe('/challenges/theoretical/integrity');
+    expect(links[1]?.textContent?.trim()).toBe('Revisión de integridad');
+    expect(links[1]?.getAttribute('href')).toBe('/challenges/theoretical/integrity');
   });
 
   it('no longer offers the quiz list or the question bank as tabs', () => {

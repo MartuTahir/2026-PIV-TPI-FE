@@ -268,7 +268,6 @@ describe('COURSES_ROUTES', () => {
     expect(appeals.canMatch?.length).toBe(1);
     expect((await appeals.loadComponent()) as Type<unknown>).toBe(AppealQueuePageComponent);
     expect(es.t(String(appeals.data?.['title']))).toBe('Apelaciones');
-    expect(appeals.data?.['showTheoryNav']).toBe(false);
   });
 
   it('redirects roster, import, and pending-requests to participants', () => {

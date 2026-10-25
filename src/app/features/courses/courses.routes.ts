@@ -343,7 +343,8 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
-        // HU122: the appeals the professor has to resolve, next to the correction queue.
+        // HU122: the appeals the professor has to resolve, next to the correction queue. This is
+        // the only route to them: the professor reaches theory from the course, not /challenges.
         path: 'grades/appeals',
         title: titleOf('courses.routes.gradesAppeals.title'),
         canMatch: [permissionGuard('correctAttempts')],
@@ -353,7 +354,6 @@ export const COURSES_ROUTES: Routes = [
             m => m.AppealQueuePageComponent,
           ),
         data: {
-          showTheoryNav: false,
           title: 'courses.routes.gradesAppeals.title',
           description: 'courses.routes.gradesAppeals.description',
         },

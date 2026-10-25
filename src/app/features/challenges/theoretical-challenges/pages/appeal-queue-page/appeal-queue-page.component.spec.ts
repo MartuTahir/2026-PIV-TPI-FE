@@ -2,7 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -43,10 +42,9 @@ describe('AppealQueuePageComponent (HU122)', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => host().textContent?.replace(/\s+/g, ' ') ?? '';
-  const render = (items: PendingAppeal[] | undefined, showTheoryNav = true): void => {
+  const render = (items: PendingAppeal[] | undefined): void => {
     pending.set(items);
     fixture = TestBed.createComponent(AppealQueuePageComponent);
-    fixture.componentRef.setInput('showTheoryNav', showTheoryNav);
     fixture.detectChanges();
   };
   const choose = (value: string): void => {
@@ -81,11 +79,7 @@ describe('AppealQueuePageComponent (HU122)', () => {
     isLoading.set(false);
     error.set(undefined);
     TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([]),
-        { provide: AppealQueueService, useValue: service },
-      ],
+      providers: [provideSpanishI18n(), { provide: AppealQueueService, useValue: service }],
     });
   });
 
@@ -111,19 +105,6 @@ describe('AppealQueuePageComponent (HU122)', () => {
 
     expect(host().innerHTML).not.toContain('alumno-secreto-42');
     expect(host().innerHTML).not.toContain('intento-99');
-  });
-
-  it('shows the theory menu unless the course mounts the page', () => {
-    render([]);
-    expect(host().querySelector('app-theory-nav')).not.toBeNull();
-
-    // A route without `showTheoryNav` in its data binds undefined.
-    fixture.componentRef.setInput('showTheoryNav', undefined);
-    fixture.detectChanges();
-    expect(host().querySelector('app-theory-nav')).not.toBeNull();
-
-    render([], false);
-    expect(host().querySelector('app-theory-nav')).toBeNull();
   });
 
   it('shows an empty state when there are no appeals', () => {

@@ -5,7 +5,6 @@ import {
   Injector,
   computed,
   inject,
-  input,
   signal,
 } from '@angular/core';
 
@@ -40,7 +39,6 @@ import {
   StatementTextPipe,
   StatementViewComponent,
 } from '../../ui/statement-view/statement-view.component';
-import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
 /** The errors of the form of one appeal, by field. */
 interface AppealFormErrors {
@@ -78,14 +76,14 @@ export const appealResponseError = (
  * The professor's appeals (HU122): the grades that students asked to review, oldest first. Each
  * one shows the question, the answer, the appealed grade and the student's reason, and is
  * resolved by keeping the grade or changing it, always with an answer for the student. The list
- * is anonymous (HU56): it never shows who appealed.
+ * is anonymous (HU56): it never shows who appealed. It lives in the course, next to the
+ * correction queue (`/courses/:cohortId/grades/appeals`).
  */
 @Component({
   selector: 'app-appeal-queue-page',
   imports: [
     StatementTextPipe,
     StatementViewComponent,
-    TheoryNavComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -108,15 +106,6 @@ export class AppealQueuePageComponent {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly service = inject(AppealQueueService);
-
-  /**
-   * The theoretical challenges menu. The course gradebook mounts this page inside the course
-   * and turns it off through route data, like the correction queue. A route without that data
-   * binds `undefined`, which still shows it.
-   */
-  readonly showTheoryNav = input(true, {
-    transform: (value: boolean | undefined): boolean => value !== false,
-  });
 
   protected readonly pending = this.service.pending;
   protected readonly items = computed(() => this.pending.value() ?? []);
