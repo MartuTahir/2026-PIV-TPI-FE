@@ -118,11 +118,25 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     });
   const rubricApi = { profiles: resource(), rubric: resource(), select: vi.fn(), reload: vi.fn() };
   const toast = { info: vi.fn(), error: vi.fn() };
+  // A settled 204 (`null`) is the discovery answer: no actionable pending proposal.
+  const pendingProposal = {
+    ...resource(),
+    hasValue: (): boolean => true,
+    value: (): unknown => null,
+  };
   const copilotApi = {
     proposal: resource(),
+    pendingProposal,
+    operation: resource(),
     selectProposal: vi.fn(),
     clearProposal: vi.fn(),
     reloadProposal: vi.fn(),
+    selectPendingProposal: vi.fn(),
+    clearPendingProposal: vi.fn(),
+    reloadPendingProposal: vi.fn(),
+    selectOperation: vi.fn(),
+    clearOperation: vi.fn(),
+    reloadOperation: vi.fn(),
     createOperation: vi.fn(),
     decideProposal: vi.fn(),
   };
@@ -136,6 +150,17 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
   };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
   let storage: MemoryDraftStorage;
+  let originalScrollIntoView: PropertyDescriptor | undefined;
+  let originalMatchMedia: PropertyDescriptor | undefined;
+
+  /** Puts a global back exactly as it was so later specs in the same worker see the real one. */
+  function restoreProperty(target: object, key: string, original?: PropertyDescriptor): void {
+    if (original) {
+      Object.defineProperty(target, key, original);
+    } else {
+      Reflect.deleteProperty(target, key);
+    }
+  }
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const banner = (): HTMLElement | null => host().querySelector('#provisioning-banner');
@@ -190,6 +215,11 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     api.templateResourceRefs.mockReturnValue([]);
     api.syncTemplate.mockReset();
     storage = new MemoryDraftStorage();
+    originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       writable: true,
@@ -241,6 +271,8 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
   });
 
   afterEach(() => {
+    restoreProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+    restoreProperty(window, 'matchMedia', originalMatchMedia);
     vi.useRealTimers();
   });
 
