@@ -752,6 +752,44 @@ app.patch('/api/users/whitelist/requests/:id', (req, res) => {
   res.status(200).json(request);
 });
 
+// --- Course Mock for local development ------------------------------
+app.get('/api/course/course-cohorts/me', (req, res) => {
+  res.json({
+    content: [
+      {
+        id: 'c1111111-1111-1111-1111-111111111111',
+        course_base_name: 'Programación IV',
+        status: 'ACTIVE',
+        start_date: '2026-03-01T00:00:00Z',
+        end_date: '2026-12-31T23:59:59Z',
+        professor_role: 'PROFESSOR',
+      },
+    ],
+    page: 0,
+    size: 100,
+    total_elements: 1,
+    total_pages: 1,
+  });
+});
+
+app.get('/api/course/course-cohorts/:cohortId/participants', (req, res) => {
+  res.json({
+    content: [
+      {
+        user_id: '00000000-0000-4000-8000-000000000004',
+        first_names: 'Alumno',
+        last_names: 'Demo',
+        email: 'alumno@frc.utn.edu.ar',
+        role: 'STUDENT',
+      },
+    ],
+    page: 0,
+    size: 100,
+    total_elements: 1,
+    total_pages: 1,
+  });
+});
+
 await loadDb();
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
