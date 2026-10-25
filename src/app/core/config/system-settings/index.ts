@@ -30,5 +30,3 @@ export type {
   TypedSystemSetting,
 } from './system-settings.models';
 export { SYSTEM_SETTINGS_ENDPOINT, SystemSettingsService } from './system-settings.service';
-export { createSystemSettingsStub } from './system-settings.testing';
-export type { SystemSettingsStub } from './system-settings.testing';

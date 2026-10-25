@@ -11,7 +11,8 @@ try {
   // Already initialized
 }
 
-import { SystemSettingsService, createSystemSettingsStub } from '../config/system-settings';
+import { SystemSettingsService } from '../config/system-settings';
+import { createSystemSettingsStub } from '../config/system-settings/system-settings.testing';
 import { DEFAULT_FAVICON_ICO, DEFAULT_FAVICON_SVG, FaviconService } from './favicon.service';
 
 describe('FaviconService', () => {
