@@ -22886,6 +22886,8 @@
       "startSurvey": "Complete evaluation"
     },
     "respond": {
+      "sectionLabel": "Section {{ n }}",
+      "successAllToastBody": "Thank you for your evaluation. You have completed all the mandatory surveys.",
       "title": "Satisfaction Survey",
       "loading": "Loading evaluation form...",
       "errorTitle": "Error loading evaluation",

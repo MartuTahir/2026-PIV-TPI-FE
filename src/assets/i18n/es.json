@@ -22886,6 +22886,8 @@
       "startSurvey": "Completar evaluación"
     },
     "respond": {
+      "sectionLabel": "Sección {{ n }}",
+      "successAllToastBody": "Muchas gracias por tu evaluación. Has completado todas las encuestas obligatorias.",
       "title": "Encuesta de Satisfacción",
       "loading": "Cargando formulario de evaluación...",
       "errorTitle": "Error al cargar la evaluación",
