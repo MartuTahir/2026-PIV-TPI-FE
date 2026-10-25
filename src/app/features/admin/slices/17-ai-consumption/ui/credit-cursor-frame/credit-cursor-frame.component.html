@@ -1,0 +1,54 @@
+<div class="frame" [attr.aria-busy]="loading()">
+  @if (problem() && !failedWithRows()) {
+    <app-consumption-state [problem]="problem()" (retry)="retry.emit()" />
+  } @else if (firstLoad()) {
+    <app-consumption-state [loading]="true" />
+  } @else {
+    @if (failureText(); as failure) {
+      @if (failedWithRows()) {
+        <generic-callout tone="danger" [title]="failure.titleKey | t">
+          <p>{{ failure.messageKey | t: failure.params }}</p>
+          @if (!denied()) {
+            <generic-button variant="secondary" size="sm" (click)="retry.emit()">
+              {{ 'admin.aiConsumption.credits.list.retry' | t }}
+            </generic-button>
+          }
+        </generic-callout>
+      }
+    }
+    @if (count() === 0 && asOf() !== null) {
+      <app-consumption-state
+        [empty]="true"
+        [emptyTitleKey]="emptyTitleKey()"
+        [emptyDescriptionKey]="
+          nextCursor() !== null
+            ? 'admin.aiConsumption.credits.list.emptyPage'
+            : emptyDescriptionKey()
+        "
+      />
+    }
+    <ng-content />
+    @if (asOf(); as observed) {
+      <p class="meta" role="status">
+        {{ 'admin.aiConsumption.credits.list.loaded' | t: { count: count() } }}
+        ·
+        {{
+          'admin.aiConsumption.credits.list.asOf'
+            | t: { date: (observed | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
+        }}
+      </p>
+    }
+    @if (nextCursor() !== null && !problem()) {
+      <div class="more">
+        <generic-button variant="secondary" [disabled]="loading()" (click)="more.emit()">
+          {{
+            (loading()
+              ? 'admin.aiConsumption.credits.list.loading'
+              : 'admin.aiConsumption.credits.list.more'
+            ) | t
+          }}
+        </generic-button>
+      </div>
+    }
+  }
+</div>

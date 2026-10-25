@@ -8792,6 +8792,201 @@
       }
     },
     "aiConsumption": {
+      "credits": {
+        "title": "Créditos de alumnos",
+        "lead": "Saldo, movimientos y uso de IA de la cuenta de un alumno en un curso. Cada consulta queda registrada.",
+        "refresh": "Actualizar",
+        "account": {
+          "course": "Curso",
+          "student": "Alumno",
+          "studentPlaceholder": "Buscá por nombre",
+          "noStudents": "Ningún alumno coincide",
+          "pickCourseFirst": "Primero elegí un curso",
+          "loadingStudents": "Cargando alumnos del curso…",
+          "studentsFailed": "No pudimos cargar los alumnos de este curso. Probá de nuevo en unos minutos.",
+          "unnamedStudent": "Alumno sin nombre",
+          "emptyTitle": "Elegí un curso y un alumno",
+          "emptyDescription": "Los créditos se consultan por cuenta: un alumno dentro de un curso."
+        },
+        "period": {
+          "title": "Período",
+          "default": "Sin fechas personalizadas",
+          "description": "Filtra las estadísticas físicas, los movimientos y las llamadas; el saldo sigue siendo el actual. Sin fechas, el historial consulta toda la historia reconstruible y las estadísticas físicas y llamadas, el mes actual hasta hoy. Fechas en UTC, ambos días incluidos, hasta 366 días.",
+          "from": "Desde",
+          "to": "Hasta",
+          "apply": "Aplicar",
+          "clear": "Quitar fechas",
+          "invalid": "Completá las dos fechas, con «Desde» anterior o igual a «Hasta» y hasta 366 días."
+        },
+        "summary": {
+          "title": "Cuenta del alumno",
+          "titleNamed": "Cuenta de {{ name }}",
+          "asOf": "Saldo consultado: {{ date }} UTC",
+          "tokensTitle": "Uso de tokens en el período",
+          "tokensDescription": "Tokens que procesaron y generaron los modelos en la asistencia del alumno. No son créditos.",
+          "discrepancyTitle": "Información financiera incompleta",
+          "discrepancy": "No recibimos algunos importes requeridos. No podemos confirmar el saldo completo. No se reemplazan por cero. Informá el código de consulta al soporte.",
+          "budgetMode": {
+            "OFF": "Control de presupuesto: apagado.",
+            "OBSERVE": "Control de presupuesto: solo observación, no bloquea.",
+            "ENFORCE": "Control de presupuesto: activo."
+          }
+        },
+        "balance": {
+          "available": "Disponible",
+          "allocated": "Asignado",
+          "consumed": "Consumido",
+          "reserved": "Reservado",
+          "debt": "Deuda",
+          "commitmentShortfall": "Déficit con reservas"
+        },
+        "totals": {
+          "title": "Totales registrados y calidad",
+          "summary": "Ya están incluidos en el saldo: no se suman de nuevo.",
+          "settledConsumption": "Consumo liquidado",
+          "historicalConsumption": "Consumo histórico",
+          "topUps": "Recargas",
+          "settlementAdjustments": "Ajustes de liquidación"
+        },
+        "quality": {
+          "estimated": {
+            "true": "Hay liquidaciones estimadas.",
+            "false": "No hay liquidaciones estimadas."
+          },
+          "partial": {
+            "true": "Hay liquidaciones con información parcial.",
+            "false": "No hay liquidaciones parciales."
+          },
+          "pending": "Intentos pendientes de liquidar: {{ count }}.",
+          "breakdown": {
+            "true": "El detalle de ajustes está disponible.",
+            "false": "El detalle de ajustes no está disponible."
+          }
+        },
+        "history": {
+          "title": "Historial",
+          "movements": "Movimientos",
+          "reservations": "Reservas",
+          "hint": {
+            "MOVEMENTS": "Asignaciones, recargas, consumos, ajustes y conciliaciones registrados.",
+            "RESERVATIONS": "Saldo apartado antes de conocer el consumo final. Una reserva no es un gasto."
+          },
+          "emptyTitle": "Sin registros",
+          "empty": {
+            "MOVEMENTS": "La cuenta no tiene movimientos en el período.",
+            "RESERVATIONS": "La cuenta no tiene reservas en el período.",
+            "EVENTS": "La cuenta no tiene eventos en el período."
+          },
+          "late": "Evidencia posterior al cierre",
+          "currentHeld": "Retenido ahora",
+          "detail": "Ver detalle",
+          "direction": {
+            "CREDIT": "Suma al saldo",
+            "DEBIT": "Resta del saldo",
+            "NONE": "No cambia el saldo",
+            "NOT_POSTED": "Sin efecto contabilizado en el saldo"
+          }
+        },
+        "technical": {
+          "title": "Detalle técnico",
+          "summary": "Eventos económicos y llamadas a los modelos. Se cargan al abrir.",
+          "events": "Eventos",
+          "calls": "Llamadas",
+          "eventsHint": "Cambios de estado registrados. No son cargos y no se suman al consumo.",
+          "callsHint": "Intentos registrados a modelos, con tokens, costo físico y cargo imputado al alumno cuando existe evidencia.",
+          "attemptFilter": "Mostrando solo las llamadas de un intento.",
+          "clearAttempt": "Ver todas las llamadas",
+          "callsEmptyTitle": "Sin intentos vinculados a esta cuenta",
+          "callsEmpty": "No se encontraron intentos con vínculo financiero a esta cuenta para los filtros elegidos. Esto no demuestra que no exista actividad física atribuida al alumno."
+        },
+        "calls": {
+          "tokensIn": "Tokens de entrada",
+          "tokensOut": "Tokens de salida",
+          "physicalCost": "Costo físico registrado",
+          "studentCharge": "Cargo imputado al alumno",
+          "scope": "Clave {{ scope }}",
+          "detail": "Ver detalle",
+          "link": {
+            "LINKED": "Vinculado a la cuenta del alumno",
+            "UNLINKED": "Sin vínculo económico acreditado",
+            "LOGICAL_ONLY": "Cargo fijo de la operación, no por intento",
+            "NON_STUDENT_ACCOUNT": "Vinculado a una cuenta no estudiantil"
+          }
+        },
+        "detail": {
+          "subtitle": "Datos tal como quedaron registrados",
+          "close": "Cerrar",
+          "notRecorded": "No registrado",
+          "yes": "Sí",
+          "no": "No",
+          "date": "Fecha",
+          "quality": "Calidad del dato",
+          "late": "Evidencia posterior al cierre",
+          "exactCredits": "Créditos exactos",
+          "usd": "USD",
+          "original": "Reserva original (créditos exactos)",
+          "currentHeld": "Retenido ahora (créditos exactos)",
+          "released": "Liberado",
+          "releaseUnknown": "Importe no reconstruible: no hay un historial completo de liberaciones",
+          "closedAt": "Fecha de cierre registrada",
+          "coverage": "Cobertura",
+          "provider": "Proveedor",
+          "model": "Modelo",
+          "attemptSequence": "Número de intento",
+          "credentialScope": "Alcance de la clave",
+          "usageQuality": "Calidad de los tokens",
+          "physicalCost": "Costo físico registrado",
+          "costQuality": "Calidad del costo",
+          "inputPrice": "Precio aplicado de entrada (USD / 1.000 tokens)",
+          "outputPrice": "Precio aplicado de salida (USD / 1.000 tokens)",
+          "noPrice": "Sin precio registrado",
+          "priceSource": "Origen del precio",
+          "priceFrom": "Vigencia inicial del precio registrado",
+          "link": "Vínculo económico",
+          "settlementMode": "Modo de liquidación",
+          "settlementCount": "Liquidaciones",
+          "studentCharge": "Cargo imputado al alumno (créditos exactos)",
+          "outcome": "Resultado",
+          "attemptState": "Estado del intento",
+          "source": "Origen",
+          "operation": "Operación",
+          "requestId": "Código de consulta para soporte",
+          "copy": "Copiar código",
+          "copied": "Código copiado",
+          "attemptCalls": "Ver las llamadas de este intento"
+        },
+        "list": {
+          "more": "Cargar más",
+          "loading": "Cargando…",
+          "retry": "Reintentar",
+          "loaded": "{{ count }} cargados",
+          "asOf": "consultado {{ date }} UTC",
+          "emptyPage": "Esta página vino vacía, pero puede haber más: usá «Cargar más»."
+        },
+        "policy": {
+          "title": "Cómo se calculan los créditos",
+          "summary": "Conversión oficial, fórmula y redondeo. No se puede editar.",
+          "conversion": "Conversión",
+          "conversionValue": "1 USD = {{ factor }} créditos ({{ version }})",
+          "formula": "Fórmula",
+          "scale": "Precisión",
+          "scaleValue": "{{ scale }} decimales en los créditos exactos",
+          "rounding": "Redondeo",
+          "roundingTarget": {
+            "available": "Disponible",
+            "amounts": "Importes",
+            "debt": "Deuda"
+          },
+          "roundingMode": {
+            "FLOOR": "hacia menos infinito",
+            "DOWN": "hacia cero",
+            "CEILING": "hacia más infinito"
+          },
+          "editable": "Edición",
+          "notEditable": "No editable",
+          "explanation": "Explicación que ve el alumno"
+        }
+      },
       "estimated": {
         "title": "Importes estimados",
         "body": "Los costos se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."
@@ -9467,6 +9662,7 @@
         "aiTimeseries": "Evolución del costo",
         "aiUsers": "Consumo por curso",
         "aiSystems": "Sistemas",
+        "aiCredits": "Créditos",
         "alerts": "Alertas y umbrales",
         "ingestion": "Monitor de datos",
         "teacherPanel": "Panel docente",

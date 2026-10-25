@@ -1,0 +1,355 @@
+<header class="page-head">
+  <generic-title [level]="1">{{ 'admin.aiConsumption.credits.title' | t }}</generic-title>
+  <p class="lead">{{ 'admin.aiConsumption.credits.lead' | t }}</p>
+</header>
+
+<div class="toolbar">
+  <div class="picker">
+    <app-course-picker
+      [label]="'admin.aiConsumption.credits.account.course' | t"
+      [value]="courseCohortId()"
+      (valueChange)="selectCourse($event)"
+    />
+  </div>
+  <div class="picker">
+    <app-searchable-select
+      [label]="'admin.aiConsumption.credits.account.student' | t"
+      [options]="studentOptions()"
+      [value]="studentId()"
+      [placeholder]="'admin.aiConsumption.credits.account.studentPlaceholder' | t"
+      [noResultsLabel]="'admin.aiConsumption.credits.account.noStudents' | t"
+      [disabled]="!courseCohortId() || rosterLoading()"
+      [disabledHint]="
+        (courseCohortId()
+          ? 'admin.aiConsumption.credits.account.loadingStudents'
+          : 'admin.aiConsumption.credits.account.pickCourseFirst'
+        ) | t
+      "
+      [error]="rosterFailed() ? ('admin.aiConsumption.credits.account.studentsFailed' | t) : ''"
+      (valueChange)="selectStudent($event)"
+    />
+  </div>
+  <generic-button variant="secondary" [disabled]="!account()" (click)="refresh()">
+    {{ 'admin.aiConsumption.credits.refresh' | t }}
+  </generic-button>
+</div>
+
+@if (!account()) {
+  <generic-empty-state
+    [title]="'admin.aiConsumption.credits.account.emptyTitle' | t"
+    [description]="'admin.aiConsumption.credits.account.emptyDescription' | t"
+  />
+} @else {
+  <generic-disclosure
+    [flush]="true"
+    [title]="'admin.aiConsumption.credits.period.title' | t"
+    [summary]="
+      range().from
+        ? range().from + ' / ' + range().to
+        : ('admin.aiConsumption.credits.period.default' | t)
+    "
+  >
+    <div class="period">
+      <p>{{ 'admin.aiConsumption.credits.period.description' | t }}</p>
+      <form class="filters" (submit)="$event.preventDefault(); applyRange()">
+        <generic-input
+          type="date"
+          name="from"
+          [label]="'admin.aiConsumption.credits.period.from' | t"
+          [(value)]="fromDraft"
+          [error]="rangeError() ? ('admin.aiConsumption.credits.period.invalid' | t) : ''"
+        />
+        <generic-input
+          type="date"
+          name="to"
+          [label]="'admin.aiConsumption.credits.period.to' | t"
+          [(value)]="toDraft"
+          [error]="rangeError() ? ('admin.aiConsumption.credits.period.invalid' | t) : ''"
+        />
+        <generic-button type="submit" variant="primary">
+          {{ 'admin.aiConsumption.credits.period.apply' | t }}
+        </generic-button>
+        <generic-button variant="ghost" (click)="clearRange()">
+          {{ 'admin.aiConsumption.credits.period.clear' | t }}
+        </generic-button>
+      </form>
+    </div>
+  </generic-disclosure>
+
+  <section class="block" aria-labelledby="ai-credits-summary-title">
+    <generic-title [level]="2" id="ai-credits-summary-title">
+      {{
+        studentName()
+          ? ('admin.aiConsumption.credits.summary.titleNamed' | t: { name: studentName() })
+          : ('admin.aiConsumption.credits.summary.title' | t)
+      }}
+    </generic-title>
+    <app-consumption-state
+      [loading]="summaryLoading() && !summaryData()"
+      [problem]="summaryProblem()"
+      (retry)="refresh()"
+    >
+      @if (summaryData(); as data) {
+        <div class="summary">
+          @if (discrepancies().length > 0) {
+            <generic-callout
+              tone="warning"
+              [title]="'admin.aiConsumption.credits.summary.discrepancyTitle' | t"
+            >
+              <p>{{ 'admin.aiConsumption.credits.summary.discrepancy' | t }}</p>
+            </generic-callout>
+          }
+          <app-credit-availability [availability]="data.availability" />
+          <p class="meta">
+            {{
+              'admin.aiConsumption.credits.summary.budgetMode.' + data.availability.budgetMode | t
+            }}
+          </p>
+          <div class="stats">
+            @for (key of balanceKeys; track key) {
+              <div class="stat">
+                <app-credit-amount
+                  [label]="'admin.aiConsumption.credits.balance.' + key | t"
+                  [amount]="data.balance[key] ?? null"
+                />
+                <p class="meta">{{ usd(data.balance[key]?.usd) }}</p>
+              </div>
+            }
+          </div>
+          <p class="meta">
+            {{
+              'admin.aiConsumption.credits.summary.asOf'
+                | t: { date: (data.asOf | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
+            }}
+          </p>
+          <app-credit-token-usage
+            [usage]="data.physicalUsage"
+            [title]="'admin.aiConsumption.credits.summary.tokensTitle' | t"
+            [description]="'admin.aiConsumption.credits.summary.tokensDescription' | t"
+            [headingLevel]="3"
+          />
+          <generic-disclosure
+            [flush]="true"
+            [title]="'admin.aiConsumption.credits.totals.title' | t"
+            [summary]="'admin.aiConsumption.credits.totals.summary' | t"
+          >
+            <div class="stats">
+              @for (key of totalKeys; track key) {
+                <div class="stat">
+                  <app-credit-amount
+                    [label]="'admin.aiConsumption.credits.totals.' + key | t"
+                    [amount]="data.recordedTotals[key] ?? null"
+                  />
+                  <p class="meta">{{ usd(data.recordedTotals[key]?.usd) }}</p>
+                </div>
+              }
+            </div>
+            <ul class="quality">
+              <li>
+                {{
+                  'admin.aiConsumption.credits.quality.estimated.' +
+                    data.financialQuality.hasEstimatedSettlements | t
+                }}
+              </li>
+              <li>
+                {{
+                  'admin.aiConsumption.credits.quality.partial.' +
+                    data.financialQuality.hasPartialSettlements | t
+                }}
+              </li>
+              <li>
+                {{
+                  'admin.aiConsumption.credits.quality.pending'
+                    | t: { count: data.financialQuality.pendingAttempts }
+                }}
+              </li>
+              <li>
+                {{
+                  'admin.aiConsumption.credits.quality.breakdown.' +
+                    data.financialQuality.adjustmentBreakdownAvailable | t
+                }}
+              </li>
+            </ul>
+          </generic-disclosure>
+        </div>
+      }
+    </app-consumption-state>
+  </section>
+
+  <section class="block" aria-labelledby="ai-credits-history-title">
+    <generic-title [level]="2" id="ai-credits-history-title">
+      {{ 'admin.aiConsumption.credits.history.title' | t }}
+    </generic-title>
+    <generic-tabs
+      [idPrefix]="tabsPrefix"
+      [tabs]="mainTabs()"
+      [activeId]="mainView()"
+      (tabChange)="selectMainView($event.id)"
+    />
+    <div
+      class="panel"
+      role="tabpanel"
+      [id]="tabsPrefix + '-panel-' + mainView()"
+      [attr.aria-labelledby]="tabsPrefix + '-tab-' + mainView()"
+    >
+      <p class="meta">{{ 'admin.aiConsumption.credits.history.hint.' + mainView() | t }}</p>
+      <app-credit-cursor-frame
+        [count]="mainList().items().length"
+        [loading]="mainList().loading()"
+        [problem]="problemOf(mainList().error())"
+        [asOf]="mainList().asOf()"
+        [nextCursor]="mainList().nextCursor()"
+        [emptyTitleKey]="'admin.aiConsumption.credits.history.emptyTitle'"
+        [emptyDescriptionKey]="'admin.aiConsumption.credits.history.empty.' + mainView()"
+        (more)="mainList().more()"
+        (retry)="mainList().retry()"
+      >
+        <app-credit-movements-list
+          [items]="mainList().items()"
+          (detailRequested)="detail.set({ kind: 'movement', item: $event })"
+        />
+      </app-credit-cursor-frame>
+    </div>
+  </section>
+
+  <generic-disclosure
+    [flush]="true"
+    [title]="'admin.aiConsumption.credits.technical.title' | t"
+    [summary]="'admin.aiConsumption.credits.technical.summary' | t"
+    [(open)]="technicalOpen"
+  >
+    @if (technicalOpen()) {
+      <div class="block">
+        <generic-tabs
+          [idPrefix]="technicalTabsPrefix"
+          [tabs]="technicalTabs()"
+          [activeId]="technicalView()"
+          (tabChange)="selectTechnicalView($event.id)"
+        />
+        <div
+          class="panel"
+          role="tabpanel"
+          [id]="technicalTabsPrefix + '-panel-' + technicalView()"
+          [attr.aria-labelledby]="technicalTabsPrefix + '-tab-' + technicalView()"
+        >
+          @if (technicalView() === 'EVENTS') {
+            <p class="meta">{{ 'admin.aiConsumption.credits.technical.eventsHint' | t }}</p>
+            <app-credit-cursor-frame
+              [count]="eventsList.items().length"
+              [loading]="eventsList.loading()"
+              [problem]="problemOf(eventsList.error())"
+              [asOf]="eventsList.asOf()"
+              [nextCursor]="eventsList.nextCursor()"
+              [emptyTitleKey]="'admin.aiConsumption.credits.history.emptyTitle'"
+              [emptyDescriptionKey]="'admin.aiConsumption.credits.history.empty.EVENTS'"
+              (more)="eventsList.more()"
+              (retry)="eventsList.retry()"
+            >
+              <app-credit-movements-list
+                [items]="eventsList.items()"
+                (detailRequested)="detail.set({ kind: 'movement', item: $event })"
+              />
+            </app-credit-cursor-frame>
+          } @else {
+            <p class="meta">{{ 'admin.aiConsumption.credits.technical.callsHint' | t }}</p>
+            @if (attemptFilter()) {
+              <generic-callout tone="info">
+                <p>{{ 'admin.aiConsumption.credits.technical.attemptFilter' | t }}</p>
+                <generic-button variant="link" size="sm" (click)="clearAttemptFilter()">
+                  {{ 'admin.aiConsumption.credits.technical.clearAttempt' | t }}
+                </generic-button>
+              </generic-callout>
+            }
+            <app-credit-cursor-frame
+              [count]="callsList.items().length"
+              [loading]="callsList.loading()"
+              [problem]="problemOf(callsList.error())"
+              [asOf]="callsList.asOf()"
+              [nextCursor]="callsList.nextCursor()"
+              [emptyTitleKey]="'admin.aiConsumption.credits.technical.callsEmptyTitle'"
+              [emptyDescriptionKey]="'admin.aiConsumption.credits.technical.callsEmpty'"
+              (more)="callsList.more()"
+              (retry)="callsList.retry()"
+            >
+              <app-credit-calls-list
+                [items]="callsList.items()"
+                (detailRequested)="detail.set({ kind: 'call', item: $event })"
+              />
+            </app-credit-cursor-frame>
+          }
+        </div>
+      </div>
+    }
+  </generic-disclosure>
+}
+
+<generic-disclosure
+  [flush]="true"
+  [title]="'admin.aiConsumption.credits.policy.title' | t"
+  [summary]="'admin.aiConsumption.credits.policy.summary' | t"
+  [(open)]="policyOpen"
+>
+  @if (policyOpen()) {
+    <app-consumption-state
+      [loading]="policyLoading() && !policyData()"
+      [problem]="policyProblem()"
+      (retry)="retryPolicy()"
+    >
+      @if (policyData(); as policy) {
+        <dl class="policy">
+          <div>
+            <dt>{{ 'admin.aiConsumption.credits.policy.conversion' | t }}</dt>
+            <dd>
+              {{
+                'admin.aiConsumption.credits.policy.conversionValue'
+                  | t: { factor: policy.factor, version: policy.version }
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'admin.aiConsumption.credits.policy.formula' | t }}</dt>
+            <dd>
+              <code>{{ policy.formula }}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'admin.aiConsumption.credits.policy.scale' | t }}</dt>
+            <dd>
+              {{
+                'admin.aiConsumption.credits.policy.scaleValue' | t: { scale: policy.exactScale }
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'admin.aiConsumption.credits.policy.rounding' | t }}</dt>
+            <dd>
+              <ul class="rounding">
+                @for (rule of roundingRules(policy.rounding); track rule.target) {
+                  <li>
+                    {{ 'admin.aiConsumption.credits.policy.roundingTarget.' + rule.target | t }}:
+                    {{ rule.mode }}
+                    ({{ 'admin.aiConsumption.credits.policy.roundingMode.' + rule.mode | t }})
+                  </li>
+                }
+              </ul>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'admin.aiConsumption.credits.policy.editable' | t }}</dt>
+            <dd>{{ 'admin.aiConsumption.credits.policy.notEditable' | t }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'admin.aiConsumption.credits.policy.explanation' | t }}</dt>
+            <dd>{{ policy.explanation }}</dd>
+          </div>
+        </dl>
+      }
+    </app-consumption-state>
+  }
+</generic-disclosure>
+
+<app-credit-detail-drawer
+  [detail]="detail()"
+  (closed)="detail.set(null)"
+  (attemptRequested)="showAttemptCalls($event)"
+/>

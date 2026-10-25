@@ -30,8 +30,12 @@ export interface CourseAiSummary extends CourseAiUsage {
 
 /** A progressively collected roster, not a fabricated single backend page. */
 export interface CourseAiRoster {
+  /** Participants with an account; pending invitations without one are never listed. */
   students: readonly CohortParticipant[];
+  /** Every record Courses reports, invitations included. */
   expectedCount: number;
+  /** Pending invitations left out because their person has no account yet (optional: additive). */
+  pendingInvitations?: number;
   pendingPages: number;
   failedPages: readonly number[];
   complete: boolean;

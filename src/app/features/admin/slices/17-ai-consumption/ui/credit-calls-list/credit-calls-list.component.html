@@ -1,0 +1,53 @@
+<ul class="entries">
+  @for (item of items(); track item.attemptId) {
+    <li>
+      <article>
+        <header>
+          <h4>{{ domain(item.domain) }}</h4>
+          <time [attr.datetime]="item.occurredAt">
+            {{ item.occurredAt | date: 'medium' : 'UTC' : i18n.locale() }} UTC
+          </time>
+        </header>
+        <p>{{ item.provider }} · {{ item.model }}</p>
+        <div class="badges">
+          <generic-badge tone="neutral" appearance="outline" size="sm">
+            {{ 'admin.aiConsumption.credits.calls.link.' + item.financialLink.status | t }}
+          </generic-badge>
+          @if (item.credentialScope) {
+            <generic-badge tone="neutral" appearance="soft" size="sm">
+              {{ 'admin.aiConsumption.credits.calls.scope' | t: { scope: item.credentialScope } }}
+            </generic-badge>
+          }
+        </div>
+        <dl class="figures">
+          <div>
+            <dt>{{ 'admin.aiConsumption.credits.calls.tokensIn' | t }}</dt>
+            <dd>{{ tokens(item.usage.inputTokens) }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'admin.aiConsumption.credits.calls.tokensOut' | t }}</dt>
+            <dd>{{ tokens(item.usage.outputTokens) }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'admin.aiConsumption.credits.calls.physicalCost' | t }}</dt>
+            <dd>{{ usd(item.physicalCost.usd) }}</dd>
+          </div>
+        </dl>
+        @if (item.financialLink.postedStudentCharge; as charge) {
+          <div>
+            <app-credit-amount
+              [label]="'admin.aiConsumption.credits.calls.studentCharge' | t"
+              [amount]="charge"
+            />
+            <p>{{ usd(charge.usd) }}</p>
+          </div>
+        }
+        <div class="actions">
+          <generic-button variant="link" size="sm" (click)="detailRequested.emit(item)">
+            {{ 'admin.aiConsumption.credits.calls.detail' | t }}
+          </generic-button>
+        </div>
+      </article>
+    </li>
+  }
+</ul>

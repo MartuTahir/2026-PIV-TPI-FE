@@ -1,0 +1,56 @@
+<ul class="entries">
+  @for (item of items(); track item.id) {
+    <li>
+      <article>
+        <header>
+          <h4>{{ labelKey('kinds', item.kind) | t }}</h4>
+          <time [attr.datetime]="item.occurredAt">
+            {{ item.occurredAt | date: 'medium' : 'UTC' : i18n.locale() }} UTC
+          </time>
+        </header>
+        <div class="badges">
+          <generic-badge tone="neutral" appearance="outline" size="sm">
+            {{ labelKey('qualities', item.quality) | t }}
+          </generic-badge>
+          @if (item.late) {
+            <generic-badge tone="gold" appearance="soft" size="sm">
+              {{ 'admin.aiConsumption.credits.history.late' | t }}
+            </generic-badge>
+          }
+          @if (item.reservation; as reservation) {
+            <generic-badge tone="neutral" appearance="soft" size="sm">
+              {{ labelKey('reservationStates', reservation.state) | t }}
+            </generic-badge>
+          }
+        </div>
+        <div class="amounts">
+          @if (item.reservation; as reservation) {
+            <div>
+              <app-credit-amount
+                [label]="'admin.aiConsumption.credits.history.currentHeld' | t"
+                [amount]="reservation.currentHeld"
+              />
+              <p>{{ usd(reservation.currentHeld?.usd) }}</p>
+            </div>
+          } @else if (item.direction === 'NOT_POSTED' || item.direction === 'NONE') {
+            <p>{{ 'admin.aiConsumption.credits.history.direction.' + item.direction | t }}</p>
+          } @else {
+            <div>
+              <app-credit-amount
+                [label]="'admin.aiConsumption.credits.history.direction.' + item.direction | t"
+                [amount]="item.postedDelta"
+                [direction]="item.direction"
+              />
+              <p>{{ usd(item.postedDelta?.usd) }}</p>
+            </div>
+          }
+        </div>
+        <div class="actions">
+          <generic-button variant="link" size="sm" (click)="detailRequested.emit(item)">
+            {{ 'admin.aiConsumption.credits.history.detail' | t }}
+          </generic-button>
+        </div>
+      </article>
+    </li>
+  }
+</ul>

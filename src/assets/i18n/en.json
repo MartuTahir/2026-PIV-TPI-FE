@@ -8792,6 +8792,201 @@
       }
     },
     "aiConsumption": {
+      "credits": {
+        "title": "Student credits",
+        "lead": "Balance, movements and AI usage of one student's account in one course. Every query is recorded.",
+        "refresh": "Refresh",
+        "account": {
+          "course": "Course",
+          "student": "Student",
+          "studentPlaceholder": "Search by name",
+          "noStudents": "No student matches",
+          "pickCourseFirst": "Pick a course first",
+          "loadingStudents": "Loading the course's students…",
+          "studentsFailed": "We couldn't load this course's students. Try again in a few minutes.",
+          "unnamedStudent": "Unnamed student",
+          "emptyTitle": "Pick a course and a student",
+          "emptyDescription": "Credits are read per account: one student in one course."
+        },
+        "period": {
+          "title": "Period",
+          "default": "No custom dates",
+          "description": "Filters the physical statistics, the movements and the calls; the balance stays the current one. Without dates, the history reads the whole reconstructible history and the physical statistics and calls read the current month up to today. Dates in UTC, both days included, up to 366 days.",
+          "from": "From",
+          "to": "To",
+          "apply": "Apply",
+          "clear": "Clear dates",
+          "invalid": "Fill in both dates, with “From” on or before “To” and up to 366 days."
+        },
+        "summary": {
+          "title": "Student account",
+          "titleNamed": "{{ name }}'s account",
+          "asOf": "Balance read: {{ date }} UTC",
+          "tokensTitle": "Token usage in the period",
+          "tokensDescription": "Tokens the models processed and generated for the student's assistance. They are not credits.",
+          "discrepancyTitle": "Incomplete financial information",
+          "discrepancy": "Some required amounts did not arrive. We cannot confirm the full balance. They are not replaced with zero. Give the query code to support.",
+          "budgetMode": {
+            "OFF": "Budget control: off.",
+            "OBSERVE": "Budget control: observe only, does not block.",
+            "ENFORCE": "Budget control: active."
+          }
+        },
+        "balance": {
+          "available": "Available",
+          "allocated": "Allocated",
+          "consumed": "Consumed",
+          "reserved": "Reserved",
+          "debt": "Debt",
+          "commitmentShortfall": "Shortfall including reservations"
+        },
+        "totals": {
+          "title": "Recorded totals and quality",
+          "summary": "Already included in the balance: they are not added again.",
+          "settledConsumption": "Settled consumption",
+          "historicalConsumption": "Historical consumption",
+          "topUps": "Top-ups",
+          "settlementAdjustments": "Settlement adjustments"
+        },
+        "quality": {
+          "estimated": {
+            "true": "There are estimated settlements.",
+            "false": "There are no estimated settlements."
+          },
+          "partial": {
+            "true": "There are settlements with partial information.",
+            "false": "There are no partial settlements."
+          },
+          "pending": "Attempts pending settlement: {{ count }}.",
+          "breakdown": {
+            "true": "The adjustment breakdown is available.",
+            "false": "The adjustment breakdown is not available."
+          }
+        },
+        "history": {
+          "title": "History",
+          "movements": "Movements",
+          "reservations": "Reservations",
+          "hint": {
+            "MOVEMENTS": "Recorded allocations, top-ups, consumption, adjustments and reconciliations.",
+            "RESERVATIONS": "Balance set aside before the final consumption is known. A reservation is not a spend."
+          },
+          "emptyTitle": "No records",
+          "empty": {
+            "MOVEMENTS": "The account has no movements in the period.",
+            "RESERVATIONS": "The account has no reservations in the period.",
+            "EVENTS": "The account has no events in the period."
+          },
+          "late": "Evidence after closing",
+          "currentHeld": "Held now",
+          "detail": "See detail",
+          "direction": {
+            "CREDIT": "Adds to the balance",
+            "DEBIT": "Subtracts from the balance",
+            "NONE": "Does not change the balance",
+            "NOT_POSTED": "No posted effect on the balance"
+          }
+        },
+        "technical": {
+          "title": "Technical detail",
+          "summary": "Economic events and model calls. Loaded when opened.",
+          "events": "Events",
+          "calls": "Calls",
+          "eventsHint": "Recorded state changes. They are not charges and are not added to consumption.",
+          "callsHint": "Recorded model attempts, with tokens, physical cost and the charge posted to the student when there is evidence.",
+          "attemptFilter": "Showing only the calls of one attempt.",
+          "clearAttempt": "Show every call",
+          "callsEmptyTitle": "No attempts linked to this account",
+          "callsEmpty": "No attempts with a financial link to this account were found for the chosen filters. This does not prove there is no physical activity attributed to the student."
+        },
+        "calls": {
+          "tokensIn": "Input tokens",
+          "tokensOut": "Output tokens",
+          "physicalCost": "Recorded physical cost",
+          "studentCharge": "Charge posted to the student",
+          "scope": "{{ scope }} key",
+          "detail": "See detail",
+          "link": {
+            "LINKED": "Linked to the student's account",
+            "UNLINKED": "No proven economic link",
+            "LOGICAL_ONLY": "Fixed charge of the operation, not per attempt",
+            "NON_STUDENT_ACCOUNT": "Linked to a non-student account"
+          }
+        },
+        "detail": {
+          "subtitle": "Data as it was recorded",
+          "close": "Close",
+          "notRecorded": "Not recorded",
+          "yes": "Yes",
+          "no": "No",
+          "date": "Date",
+          "quality": "Data quality",
+          "late": "Evidence after closing",
+          "exactCredits": "Exact credits",
+          "usd": "USD",
+          "original": "Original reservation (exact credits)",
+          "currentHeld": "Held now (exact credits)",
+          "released": "Released",
+          "releaseUnknown": "Amount cannot be rebuilt: there is no complete release history",
+          "closedAt": "Recorded closing date",
+          "coverage": "Coverage",
+          "provider": "Provider",
+          "model": "Model",
+          "attemptSequence": "Attempt number",
+          "credentialScope": "Key scope",
+          "usageQuality": "Token quality",
+          "physicalCost": "Recorded physical cost",
+          "costQuality": "Cost quality",
+          "inputPrice": "Applied input price (USD / 1,000 tokens)",
+          "outputPrice": "Applied output price (USD / 1,000 tokens)",
+          "noPrice": "No recorded price",
+          "priceSource": "Price source",
+          "priceFrom": "Recorded price valid from",
+          "link": "Economic link",
+          "settlementMode": "Settlement mode",
+          "settlementCount": "Settlements",
+          "studentCharge": "Charge posted to the student (exact credits)",
+          "outcome": "Outcome",
+          "attemptState": "Attempt state",
+          "source": "Source",
+          "operation": "Operation",
+          "requestId": "Query code for support",
+          "copy": "Copy code",
+          "copied": "Code copied",
+          "attemptCalls": "See the calls of this attempt"
+        },
+        "list": {
+          "more": "Load more",
+          "loading": "Loading…",
+          "retry": "Retry",
+          "loaded": "{{ count }} loaded",
+          "asOf": "read {{ date }} UTC",
+          "emptyPage": "This page came back empty, but there may be more: use “Load more”."
+        },
+        "policy": {
+          "title": "How credits are calculated",
+          "summary": "Official conversion, formula and rounding. It cannot be edited.",
+          "conversion": "Conversion",
+          "conversionValue": "1 USD = {{ factor }} credits ({{ version }})",
+          "formula": "Formula",
+          "scale": "Precision",
+          "scaleValue": "{{ scale }} decimals in exact credits",
+          "rounding": "Rounding",
+          "roundingTarget": {
+            "available": "Available",
+            "amounts": "Amounts",
+            "debt": "Debt"
+          },
+          "roundingMode": {
+            "FLOOR": "towards negative infinity",
+            "DOWN": "towards zero",
+            "CEILING": "towards positive infinity"
+          },
+          "editable": "Editing",
+          "notEditable": "Not editable",
+          "explanation": "Explanation the student sees"
+        }
+      },
       "estimated": {
         "title": "Estimated amounts",
         "body": "Costs are computed from tokens and a price table, so they may differ from the provider invoice."
@@ -9467,6 +9662,7 @@
         "aiTimeseries": "Cost trend",
         "aiUsers": "Usage by course",
         "aiSystems": "Systems",
+        "aiCredits": "Credits",
         "alerts": "Alerts and thresholds",
         "ingestion": "Data monitor",
         "teacherPanel": "Teacher panel",

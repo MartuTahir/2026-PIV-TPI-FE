@@ -223,6 +223,87 @@ describe('CourseAiConsumptionService', () => {
     http.expectNone(req => req.url.endsWith('/participants'));
   });
 
+  describe('pending invitations', () => {
+    const invitation = { status: 'PENDING', email: 'invited@example.com' };
+
+    function page(
+      index: number,
+      content: Record<string, unknown>[],
+      totals: { pages: number; elements: number },
+    ): Record<string, unknown> {
+      return {
+        content,
+        page: index,
+        size: content.length,
+        total_pages: totals.pages,
+        total_elements: totals.elements,
+      };
+    }
+
+    it('lists only the students with an account and counts the invitations apart', async () => {
+      const roster = start(() => service.studentsRosterResource(() => 'cohort-1'));
+      rosterRequest(0).flush(
+        page(0, [{ user_id: 's1', status: 'ACTIVE' }, invitation], { pages: 1, elements: 2 }),
+      );
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(roster.error()).toBeUndefined();
+      expect(roster.value()?.students.map(student => student.userId)).toEqual(['s1']);
+      expect(roster.value()).toMatchObject({
+        complete: true,
+        expectedCount: 2,
+        pendingInvitations: 1,
+      });
+    });
+
+    it('keeps reading after a page that holds only invitations', async () => {
+      const roster = start(() => service.studentsRosterResource(() => 'cohort-1'));
+      rosterRequest(0).flush(page(0, [invitation, invitation], { pages: 2, elements: 3 }));
+      rosterRequest(1).flush(
+        page(1, [{ user_id: 's3', status: 'ACTIVE' }], { pages: 2, elements: 3 }),
+      );
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(roster.value()?.students.map(student => student.userId)).toEqual(['s3']);
+      expect(roster.value()).toMatchObject({ complete: true, pendingInvitations: 2 });
+    });
+
+    it.each([
+      { status: 'ACTIVE' },
+      { status: 'PENDING', user_id: '  ' },
+      { status: 'WITHDRAWN' },
+      {},
+    ])(
+      'still rejects a participant without an account that is not an invitation: %j',
+      async bad => {
+        const roster = start(() => service.studentsRosterResource(() => 'cohort-1'));
+        rosterRequest(0).flush(
+          page(0, [{ user_id: 's1', status: 'ACTIVE' }, bad], { pages: 1, elements: 2 }),
+        );
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(roster.error()).toBeInstanceOf(Error);
+        expect(roster.hasValue()).toBe(false);
+      },
+    );
+
+    it('marks a later page with a malformed participant as failed, not as students', async () => {
+      const roster = start(() => service.studentsRosterResource(() => 'cohort-1'));
+      rosterRequest(0).flush(
+        page(0, [{ user_id: 's1', status: 'ACTIVE' }], { pages: 2, elements: 2 }),
+      );
+      rosterRequest(1).flush(page(1, [{ status: 'ACTIVE' }], { pages: 2, elements: 2 }));
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(roster.value()).toMatchObject({ complete: false, failedPages: [1] });
+      expect(roster.value()?.students.map(student => student.userId)).toEqual(['s1']);
+    });
+
+    it.each([401, 403])('keeps a %i as an error even with invitations around', async status => {
+      const roster = start(() => service.studentsRosterResource(() => 'cohort-1'));
+      rosterRequest(0).flush({}, { status, statusText: 'Denied' });
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect((roster.error() as HttpErrorResponse).status).toBe(status);
+      expect(roster.hasValue()).toBe(false);
+    });
+  });
+
   it('keeps incomplete data marked incomplete rather than authorizing everyone', async () => {
     const roster = start(() => service.studentsRosterResource(() => 'cohort-1'));
     rosterRequest(0).flush({ ...rosterPage(0, 1), total_elements: 2 });
