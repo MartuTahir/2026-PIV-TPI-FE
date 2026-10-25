@@ -18,6 +18,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
 import type { CreateWhitelistRequest } from '../../../admin/data-access/admin-users.model';
 
@@ -35,6 +36,7 @@ import type { CreateWhitelistRequest } from '../../../admin/data-access/admin-us
     GenericDrawer,
     GenericInput,
     GenericTextarea,
+    OverlayFocusDirective,
     TPipe,
   ],
   template: `
