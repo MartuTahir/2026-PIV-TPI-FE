@@ -17741,6 +17741,7 @@
     "worldErrorTitle": "No se pudo cargar el mundo",
     "toast": {
       "fogBlockedBy": "Bloqueado: completá primero «{{ title }}» para desbloquear este nodo.",
+      "fogBlockedByInUnit": "Bloqueado: completá primero «{{ title }}», en {{ unit }}, para desbloquear este nodo.",
       "fogPrevious": "Bloqueado: completá primero el desafío anterior para desbloquear este nodo.",
       "effectsOn": "✨ Efectos activados",
       "effectsOff": "⏸️ Efectos desactivados",
@@ -17889,6 +17890,7 @@
     "goContent": "Ir al contenido",
     "goAria": "{{ label }}: {{ title }}",
     "fogBy": "Bloqueado: completá primero «{{ name }}» para llegar a este nodo.",
+    "fogByInUnit": "Bloqueado: completá primero «{{ name }}», en {{ unit }}, para llegar a este nodo.",
     "fogPlain": "Bloqueado: completá primero el desafío anterior para llegar a este nodo.",
     "completeFirst": "Completá primero: {{ names }}.",
     "hiddenOne": "Completá el nodo bloqueante que no está visible.",
@@ -17896,7 +17898,8 @@
     "hiddenAlsoOne": "También falta 1 nodo bloqueante que no está visible.",
     "hiddenAlsoMany": "También faltan {{ count }} nodos bloqueantes que no están visibles.",
     "missingXp": "Te faltan {{ xp }} XP.",
-    "goTo": "Ir a {{ name }}"
+    "goTo": "Ir a {{ name }}",
+    "goToInUnit": "Ir a {{ name }} ({{ unit }})"
   },
   "nodeWizard": {
     "title": "Asistente de nodo",
