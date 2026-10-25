@@ -23385,7 +23385,9 @@
         "unfeature": "Remover destaque",
         "share": "Compartilhar",
         "shareCopied": "Copiamos o link da publicação.",
-        "shareFailed": "O link não pôde ser copiado. Copie-o da barra de endereço."
+        "shareFailed": "O link não pôde ser copiado. Copie-o da barra de endereço.",
+        "files": "Arquivos da publicação",
+        "images": "Imagens da publicação"
       },
       "search": {
         "label": "Pesquise no fórum",
@@ -24062,6 +24064,15 @@
           "loading": "Carregando visualização",
           "error": "Não foi possível exibir {{ filename }} . Tente baixá-lo.",
           "thumbnailError": "Sem visualização"
+        },
+        "text": {
+          "copied": "Copiado",
+          "copy": "Copiar",
+          "copyAria": "Copiar o conteúdo de {{ filename }}",
+          "copyError": "Não foi possível copiar. Baixe o arquivo para usar o conteúdo.",
+          "error": "Não foi possível mostrar o conteúdo do arquivo. Tente baixá-lo.",
+          "loading": "Carregando o conteúdo do arquivo",
+          "truncated": "O arquivo tem mais de 1 MB: só o início é mostrado. Baixe-o para vê-lo completo."
         }
       },
       "errors": {
@@ -24165,7 +24176,9 @@
           "cancel": "Cancelar",
           "deleting": "Eliminando...",
           "success": "Comentário excluído."
-        }
+        },
+        "countConversationAria": "Respostas e comentários: {{ count }}",
+        "toggleConversationAria": "Comentar. Respostas e comentários: {{ count }}"
       },
       "filterByTag": "Veja as perguntas marcadas com {{ tag }}",
       "forumArchivedNotice": "Este fórum está arquivado: é somente leitura. Você não pode responder, comentar, votar ou editar."
