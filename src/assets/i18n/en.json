@@ -18065,6 +18065,7 @@
     "finishReviewOne": "1 open answer is left to grade: your professor grades it.",
     "finishReviewMany": "{{ count }} open answers are left to grade: your professor grades them.",
     "seeDetail": "See details",
+    "finishHome": "Go to home",
     "tourDone": "Quiz completed! {{ correct }} of {{ total }} correct.",
     "tourLook": "See how you did with each character",
     "prompt": {
