@@ -3,6 +3,7 @@ import { CourseStats } from '../../../core/ui/course-card/course-card.component'
 import { readCohortSettings } from './cohort-settings.models';
 import { CurrentUserIdentity, extractTutorsList } from './cohort-tutors.util';
 import { CohortStatus, MyCohortSummary } from './course-cohort.models';
+import { compareText } from '../../../core/format';
 
 /**
  * View models for the student "Mis Cursos" redesign
@@ -209,6 +210,7 @@ export function filterStudentCourses(
   sort: StudentCourseSort,
   query: string,
   accessTimestamps?: Record<string, number>,
+  locale?: string,
 ): StudentCourse[] {
   let visible = courses.filter(course => {
     if (tab === 'active' && !course.active) return false;
@@ -222,7 +224,7 @@ export function filterStudentCourses(
   }
 
   if (sort === 'name') {
-    return [...visible].sort((left, right) => left.name.localeCompare(right.name));
+    return [...visible].sort((left, right) => compareText(left.name, right.name, locale));
   }
   if (sort === 'recent' && accessTimestamps) {
     const hasAnyTimestamp = visible.some(c => (accessTimestamps[c.id] ?? 0) > 0);

@@ -34,6 +34,7 @@ const UNIT_UNITS: RequirementUnit[] = [
     name: 'Unidad 2',
     order: 1,
     eligible: false,
+    self: true,
     nodeNames: ['C'],
     items: [],
   },
@@ -63,32 +64,44 @@ describe('RequirementsCanvasComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function buttons(): HTMLButtonElement[] {
-    return Array.from(host().querySelectorAll<HTMLButtonElement>('button.pick'));
+  /** The kit check boxes, in reading order. */
+  function boxes(): HTMLElement[] {
+    return Array.from(host().querySelectorAll<HTMLElement>('generic-checkbox'));
+  }
+
+  function inputs(): HTMLInputElement[] {
+    return Array.from(host().querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
   }
 
   it('draws the nodes of the unit and says which ones are picked', () => {
     open('node', NODE_UNITS, ['a']);
 
-    expect(buttons()).toHaveLength(3);
-    expect(buttons()[0].getAttribute('aria-pressed')).toBe('true');
-    expect(buttons()[1].getAttribute('aria-pressed')).toBe('false');
-    expect(buttons()[0].textContent).toContain('A');
-    expect(buttons()[0].textContent).toContain('✓');
+    expect(inputs()).toHaveLength(3);
+    expect(inputs()[0].checked).toBe(true);
+    expect(inputs()[1].checked).toBe(false);
+    expect(boxes()[0].textContent).toContain('A');
+  });
+
+  it('heads each card with its unit and hangs the nodes below it in a node rule', () => {
+    open('node', NODE_UNITS);
+
+    const card = host().querySelector<HTMLElement>('.unit')!;
+    expect(card.querySelector('.unit-name')?.textContent).toContain('Unidad 1');
+    // The unit is only the heading: the boxes are its nodes.
+    expect(card.querySelectorAll('.nodes generic-checkbox')).toHaveLength(3);
   });
 
   it('says why a node that comes after the owner cannot be picked and does not pick it', () => {
     const component = open('node', NODE_UNITS);
     const picked: RequirementPick[] = [];
-    const blocked: string[] = [];
     component.toggled.subscribe(value => picked.push(value));
-    component.blocked.subscribe(value => blocked.push(value));
 
-    buttons()[1].click();
+    expect(inputs()[1].disabled).toBe(true);
+    expect(boxes()[1].textContent).toContain('Va después');
+
+    inputs()[1].click();
 
     expect(picked).toEqual([]);
-    expect(blocked).toEqual(['B']);
-    expect(buttons()[1].textContent).toContain('Va después');
   });
 
   it('emits a pick for an eligible node', () => {
@@ -96,27 +109,19 @@ describe('RequirementsCanvasComponent', () => {
     const picked: RequirementPick[] = [];
     component.toggled.subscribe(value => picked.push(value));
 
-    buttons()[0].click();
+    inputs()[0].click();
 
     expect(picked).toEqual([{ id: 'a', name: 'A', selected: true }]);
   });
 
-  it('moves the focus with the arrow keys along the buttons', () => {
-    open('node', NODE_UNITS);
-    const canvas = host().querySelector<HTMLElement>('.canvas')!;
-
-    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    fixture.detectChanges();
-
-    expect(document.activeElement).toBe(buttons()[1]);
-  });
-
-  it('draws one target per unit when the rule is a unit rule', () => {
+  it('draws one box per unit when the rule is a unit rule, saying it means the whole unit', () => {
     open('section', UNIT_UNITS, ['u1']);
 
-    expect(buttons()).toHaveLength(2);
-    expect(buttons()[0].getAttribute('aria-pressed')).toBe('true');
-    expect(buttons()[1].getAttribute('aria-disabled')).toBe('true');
-    expect(buttons()[1].textContent).toContain('Unidad 2');
+    expect(inputs()).toHaveLength(2);
+    expect(inputs()[0].checked).toBe(true);
+    expect(boxes()[0].textContent).toContain('Toda la unidad');
+    expect(inputs()[1].disabled).toBe(true);
+    expect(boxes()[1].textContent).toContain('Unidad 2');
+    expect(boxes()[1].textContent).toContain('Es este mismo');
   });
 });

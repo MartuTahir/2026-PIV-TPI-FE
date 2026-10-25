@@ -24,7 +24,6 @@ import {
   GenericTopbar,
 } from '@2026-p4-fe/ui';
 
-import { environment } from '../../../../environments/environment';
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
 import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
@@ -36,7 +35,6 @@ import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
 import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
-import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
 import { PermissionsService } from '../../services/permissions.service';
 
 /** Who is signed in, as the topbar shows it. */
@@ -70,7 +68,6 @@ export interface TopbarUser {
     AccountPreferencesComponent,
     NotificationBellComponent,
     NoticeDotComponent,
-    OrganizationBrandComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,8 +80,6 @@ export interface TopbarUser {
 })
 export class TopbarComponent {
   protected readonly breadcrumb = inject(BreadcrumbService);
-  /** The organization logo shows in the top bar only when its flag is on (SYS-07). */
-  protected readonly logoEnabled = environment.organizationLogoEnabled;
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');

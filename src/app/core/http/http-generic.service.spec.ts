@@ -2,6 +2,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { environment as productionEnvironment } from '../../../environments/environment.production';
+import { environment } from '../../../environments/environment';
+import { API } from '../config/api.config';
+
 import { HttpGenericService } from './http-generic.service';
 
 describe('HttpGenericService.deleteWithBody', () => {
@@ -49,4 +55,48 @@ describe('HttpGenericService.deleteWithBody', () => {
     expect(req.request.headers.get('X-Test')).toBe('1');
     req.flush(null);
   });
+});
+
+describe('HttpGenericService same-origin API URL contract', () => {
+  let service: HttpGenericService;
+  let controller: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(HttpGenericService);
+    controller = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => controller.verify());
+
+  it.each([
+    { name: 'development', config: environment },
+    { name: 'production', config: productionEnvironment },
+  ])('requires the supported /api base in $name', ({ config }) => {
+    expect(config.apiUrl).toBe('/api');
+  });
+
+  it.each([
+    API.gitLinks,
+    API.gitLinkStart('GITHUB'),
+    API.gitLinkCallback('GITHUB'),
+    API.gitLinkByProvider('GITHUB'),
+    API.trustedDevices,
+    API.trustedDevice('d1'),
+  ])('does not duplicate the API prefix for %s', endpoint => {
+    service.get<unknown>(endpoint).subscribe();
+    const req = controller.expectOne(endpoint);
+    expect(req.request.url).not.toContain('/api/api/');
+    req.flush({});
+  });
+
+  it.each(['users/me/git-links', '/users/me/git-links'])(
+    'prefixes a relative endpoint %s once',
+    endpoint => {
+      service.get<unknown>(endpoint).subscribe();
+      controller.expectOne('/api/users/me/git-links').flush([]);
+    },
+  );
 });

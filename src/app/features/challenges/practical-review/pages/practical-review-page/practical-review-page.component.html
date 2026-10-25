@@ -370,6 +370,7 @@
           [loading]="refactoringLoading()"
           [error]="refactoringError()"
           [showAudit]="true"
+          [llmGraded]="refactoringGradedByLlm()"
           (retry)="retryRefactoringCorrection()"
         />
       }
