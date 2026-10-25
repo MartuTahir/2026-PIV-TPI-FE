@@ -55,6 +55,7 @@ import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
+import { insignia3dImageOf } from '../../ui/badge-icons/insignia-3d';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
@@ -485,6 +486,10 @@ export class BadgesCatalogPageComponent {
 
   protected genericIcon(code: string): GenericIcon {
     return GENERIC_ICONS[code];
+  }
+
+  protected insigniaImage(code: string): string | undefined {
+    return insignia3dImageOf(code);
   }
 
   protected criterionLabel(c: BadgeCriterion): string {
