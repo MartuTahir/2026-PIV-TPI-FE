@@ -142,6 +142,51 @@ describe('CourseKpiCardComponent', () => {
       expect(text(host(), '.kpi-notice')).toContain('Disponible al cierre del curso');
       expect(host().textContent).not.toContain('Muestra insuficiente');
     });
+
+    it('shows dashes and hides the notice when the KPI has no data (NO_DATA status)', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...HIDDEN_KPI,
+        status: 'NO_DATA',
+        responses: 0,
+        insufficientSample: false,
+      });
+      fixture.detectChanges();
+
+      expect(items().map(item => text(item, '.kpi-value'))).toEqual(['–', '–', '0', '–']);
+      expect(host().querySelector('.kpi-notice')).toBeNull();
+    });
+
+    it('lists NPS and participation when present in the KPI', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...VISIBLE_KPI,
+        nps: {
+          score: 32.3,
+          promotersPct: 48.4,
+          passivesPct: 32.3,
+          detractorsPct: 19.4,
+          responses: 31,
+          distribution: { '1': 0, '10': 7 },
+        },
+        participation: {
+          eligible: 40,
+          submissions: 31,
+          ratePct: 77.5,
+        },
+      });
+      fixture.detectChanges();
+
+      expect(items().length).toBe(6);
+      expect(
+        items().map(item => [text(item, 'dt'), text(item, '.kpi-value'), text(item, '.kpi-hint')]),
+      ).toEqual([
+        ['Satisfacción (4-5)', '81.2 %', 'Sobre respuestas emitidas'],
+        ['Detractores (1-2)', '6.4 %', 'Sobre respuestas emitidas'],
+        ['Respuestas', '120', 'Sin abstención'],
+        ['Abstenciones', '15', 'Se informan aparte'],
+        ['Net Promoter Score (NPS)', '32.3', 'Escala de -100 a 100'],
+        ['Participación', '77.5 %', 'Envíos sobre alumnos habilitados'],
+      ]);
+    });
   });
 
   describe('KPI download (HU22)', () => {
@@ -226,6 +271,35 @@ describe('CourseKpiCardComponent', () => {
       expect(text(host(), '.kpi-notice')).toBe(
         'Available when the course closes: percentages are enabled once the course closes.',
       );
+    });
+
+    it('translates NPS and participation when present in the KPI', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...VISIBLE_KPI,
+        nps: {
+          score: 32.3,
+          promotersPct: 48.4,
+          passivesPct: 32.3,
+          detractorsPct: 19.4,
+          responses: 31,
+          distribution: { '1': 0, '10': 7 },
+        },
+        participation: {
+          eligible: 40,
+          submissions: 31,
+          ratePct: 77.5,
+        },
+      });
+      fixture.detectChanges();
+
+      expect(
+        items()
+          .slice(4)
+          .map(item => [text(item, 'dt'), text(item, '.kpi-hint')]),
+      ).toEqual([
+        ['Net Promoter Score (NPS)', 'Scale from -100 to 100'],
+        ['Participation', 'Submissions over eligible students'],
+      ]);
     });
   });
 

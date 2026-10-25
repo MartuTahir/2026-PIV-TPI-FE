@@ -336,7 +336,16 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 <p>{{ 'evidencePanel.tabs.challenge.description' | t }}</p>
               </header>
               @if (challengeInfoRequested()) {
-                <app-evidence-challenge-info [attemptId]="data.attemptId" />
+                <app-evidence-challenge-info
+                  [attemptId]="data.attemptId"
+                  [embedded]="embedded()"
+                  [reviewQueryParams]="{
+                    cohortId: cohortId(),
+                    studentId: studentId(),
+                    challengeId: challengeId(),
+                    tab: 'technical',
+                  }"
+                />
               }
             </section>
           }

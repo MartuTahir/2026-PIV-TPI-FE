@@ -94,8 +94,8 @@ export class GeneralSectionCardComponent {
   readonly isDragging = input(false);
   /** Published resources per section id, read once by the page; null while they load. */
   readonly resourceCounts = input<ReadonlyMap<string, number> | null>(null);
-  /** When true or false, overrides the expansion state of the section (expand all / collapse all). */
-  readonly expandAll = input<boolean | null>(null);
+  /** Opens or closes all root sections when the overview page requests a bulk action. */
+  readonly bulkExpanded = input<boolean | null>(null);
 
   private pointerDownX = 0;
   private pointerDownY = 0;
@@ -130,7 +130,7 @@ export class GeneralSectionCardComponent {
     });
 
     effect(() => {
-      const state = this.expandAll();
+      const state = this.bulkExpanded();
       if (state === null || state === undefined) return;
       if (!this.section().settings.presentation.collapsible && state === false) return;
       untracked(() => {
@@ -186,6 +186,13 @@ export class GeneralSectionCardComponent {
       }
       return source.defaultExpanded;
     },
+  });
+
+  private readonly applyBulkExpansion = effect(() => {
+    const expanded = this.bulkExpanded();
+    if (expanded === null) return;
+    this.userOverrides.update(map => ({ ...map, [this.section().id]: expanded }));
+    this.sectionExpanded.set(expanded);
   });
 
   isLocked(section: SectionResponse): boolean {

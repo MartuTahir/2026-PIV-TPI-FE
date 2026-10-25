@@ -62,3 +62,90 @@
   padding-top: var(--space-2);
   border-top: 1px solid var(--tpi-border);
 }
+
+/* Searchable dropdown inside popover */
+.searchable-dropdown-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.searchable-input-wrapper {
+  margin-bottom: var(--space-1);
+}
+
+.searchable-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.searchable-option-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 2rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--tpi-radius-sm);
+  background: transparent;
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.searchable-option-item:hover,
+.searchable-option-item:focus-visible {
+  background: var(--bg-surface-alt);
+  outline: none;
+}
+
+.searchable-option-item.is-selected {
+  background: var(--bg-surface-alt);
+  border-color: var(--tpi-border);
+  font-weight: 600;
+}
+
+.searchable-empty {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  text-align: center;
+}
+
+/* Challenge selector inside Filtros */
+.challenge-filter-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.filter-field-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.challenge-filter-list {
+  max-height: 180px;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-sm);
+  padding: var(--space-1);
+}
+
+/* Dropdown trigger chevron */
+.dropdown-chev {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  margin-left: var(--space-1);
+}

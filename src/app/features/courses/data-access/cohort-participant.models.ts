@@ -1,3 +1,4 @@
+import { formatInstantDay } from '../../../core/format';
 import type { I18nParams } from '../../../core/i18n';
 import { PaginatedResponse, PaginationMeta } from '../../../core/models';
 import { CohortGroup } from './cohort-groups.models';
@@ -315,6 +316,7 @@ export function formatRelativeTime(
   isoDate: string | null | undefined,
   translate: TranslateFn,
   nowMs: number = Date.now(),
+  locale = 'es-AR',
 ): string {
   if (!isoDate || typeof isoDate !== 'string' || !isoDate.trim()) {
     return '—';
@@ -364,11 +366,7 @@ export function formatRelativeTime(
     return ago(diffWeeks, 'week', 'weeksUnit');
   }
 
-  const date = new Date(time);
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const year = date.getFullYear();
-  return `${day}/${month}/${year}`;
+  return formatInstantDay(time, locale) ?? '—';
 }
 
 /**

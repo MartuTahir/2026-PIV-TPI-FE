@@ -198,7 +198,7 @@ export interface GradebookRow {
   pendingCorrections: number;
 }
 
-/** Gradebook filters; every one narrows the visible students only. */
+/** Gradebook filters that narrow the visible students. Challenge selection narrows grade columns. */
 export interface GradebookFilters {
   /** Free text matched against the student name and file number. */
   search: string;

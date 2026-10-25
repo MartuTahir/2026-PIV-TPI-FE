@@ -33,6 +33,8 @@ import {
   contentDetails,
   contentIconName,
   SectionResourceListComponent,
+  type DependencyRole,
+  type ResourceEntry,
 } from '../../ui/section-resource-list/section-resource-list.component';
 import {
   RoadmapSectionNodesComponent,
@@ -41,8 +43,24 @@ import {
 } from '../../../roadmap/embeds';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import {
+  isEditableActivity,
+  prerequisiteModeOf,
+  withSubsections,
+} from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { combinedRuleOf } from '../../../roadmap/domain/rule-tree';
+import { prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
+import { prerequisiteRuleMetOf } from '../../../roadmap/domain/world-unlock';
 import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
+import {
+  type PrerequisiteChip,
+  PrerequisiteChipsComponent,
+} from '../../../roadmap/ui/prerequisite-chips/prerequisite-chips.component';
+import { PrerequisiteJumpService } from '../../../roadmap/ui/prerequisite-chips/prerequisite-jump.service';
+
+/** Focus key of a listed content that has no node in the roadmap. */
+const looseContentKey = (contentId: string): string => `content:${contentId}`;
 
 /**
  * Smart section-level resource loader used by the cohort overview. For whoever edits the course,
@@ -56,6 +74,7 @@ import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
+    PrerequisiteChipsComponent,
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
     TPipe,
@@ -69,6 +88,7 @@ export class SectionResourcesContainerComponent {
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly jump = inject(PrerequisiteJumpService);
   /** Cohort of the page: its AI switch decides whether a node may use the platform AI. */
   private readonly cohortFacade = inject(CohortContextFacade, { optional: true });
 
@@ -109,9 +129,204 @@ export class SectionResourcesContainerComponent {
 
   /** Completed roadmap nodes do not open a new attempt until the student chooses to repeat them. */
   readonly completedNodeIds = computed(() => this.store?.completedNodeIds() ?? new Set<string>());
+  readonly progressNodesById = computed(
+    () =>
+      new Map((this.store?.progress()?.nodes ?? []).map(progress => [progress.nodeId, progress])),
+  );
+
+  studentNodeState(node: Activity): 'resolved' | 'available' | 'blocked' {
+    if (this.completedNodeIds().has(node.id)) return 'resolved';
+    const progress = this.store?.progress();
+    const nodeProgress = this.progressNodesById().get(node.id);
+    if (
+      node.available === false ||
+      node.challengeUnavailable ||
+      nodeProgress?.status === 'locked' ||
+      (!!progress && !nodeProgress)
+    ) {
+      return 'blocked';
+    }
+    // The server keeps open a node created before its prerequisites were saved, so the saved
+    // rule is checked here too: a node whose prerequisites are pending reads as blocked.
+    if (!this.ruleMetOf()(node)) return 'blocked';
+    return 'available';
+  }
 
   isCompleted(node: Activity): boolean {
     return this.completedNodeIds().has(node.id);
+  }
+
+  /** Reading nodes of the unit: the contents the student sees listed under «Recursos». */
+  private readonly readingNodes = computed<readonly Activity[]>(() =>
+    (this.unit()?.activities ?? []).filter(
+      node => !!node.contentId || (node.type === 'theory' && !!node.resourceUrl),
+    ),
+  );
+
+  /** Nodes that can list prerequisites: the challenges and the readings. */
+  private readonly chipNodes = computed(() => [...this.challengeNodes(), ...this.readingNodes()]);
+
+  /**
+   * Whether a node's saved prerequisites are met by what the student completed. The server may
+   * keep a node open anyway (an unlock reached before its rules were set is never reverted).
+   */
+  private readonly ruleMetOf = computed(() => {
+    const connections = this.store?.connections() ?? [];
+    const completed = this.completedNodeIds();
+    const xpTotal = this.store?.progress()?.xpTotal ?? 0;
+    return (node: Activity): boolean =>
+      prerequisiteRuleMetOf(node.id, {
+        connections,
+        completed,
+        xpTotal,
+        modeOf: () => prerequisiteModeOf(node),
+        ruleOf: () => combinedRuleOf(node),
+      });
+  });
+
+  /**
+   * The rows of «Recursos»: one per reading node, because several nodes may point to the same
+   * file, and the plain file when it has none. A row is keyed by its node (or its content).
+   */
+  readonly resourceEntries = computed<readonly ResourceEntry[]>(() => {
+    const chips = this.prerequisiteChips();
+    const readings = this.readingNodes();
+    return this.contents().flatMap((content): ResourceEntry[] => {
+      const nodes = readings.filter(
+        node =>
+          node.contentId === content.id ||
+          (!!content.externalUrl && node.resourceUrl === content.externalUrl),
+      );
+      if (!nodes.length) return [{ key: content.id, content }];
+      return nodes.map(node => ({
+        key: node.id,
+        content,
+        info: {
+          name: node.name,
+          state: this.studentNodeState(node),
+          chips: chips.get(node.id)?.chips ?? [],
+          modeKey: chips.get(node.id)?.modeKey ?? null,
+        },
+      }));
+    });
+  });
+
+  /** Role of each row while a node is in focus, so «Recursos» marks what it needs. */
+  readonly resourceRoles = computed(() => {
+    const focused = this.focusedNodeId();
+    return new Map<string, DependencyRole>(
+      this.resourceEntries().map(entry => {
+        // A file with no node has nothing to need, but it is marked like any other node.
+        if (entry.info) return [entry.key, this.dependencyRoleOf(entry.key)];
+        const loose = focused === looseContentKey(entry.key) ? 'focus' : 'dimmed';
+        return [entry.key, focused ? loose : null];
+      }),
+    );
+  });
+
+  /** Focus coming from the resource list: the node behind that row, or the file itself. */
+  onResourceFocus(key: string | null): void {
+    if (key === null) {
+      this.clearFocus();
+      return;
+    }
+    const isNode = this.readingNodes().some(node => node.id === key);
+    this.focusNode(isNode ? key : looseContentKey(key));
+  }
+
+  /** Saved prerequisites of each challenge as chips, including nodes that live in another unit. */
+  readonly prerequisiteChips = computed(() => {
+    const sections = withSubsections(this.store?.sections() ?? []);
+    const unitOf = new Map<string, string>();
+    const byId = new Map<string, Activity>();
+    for (const section of sections) {
+      for (const activity of section.activities.filter(isEditableActivity)) {
+        unitOf.set(activity.id, section.id);
+        byId.set(activity.id, activity);
+      }
+    }
+    const unitNames = new Map(sections.map(section => [section.id, section.name]));
+    const currentUnitId = this.unit()?.id;
+    const connections = this.store?.connections() ?? [];
+    const completed = this.completedNodeIds();
+    const byNode = new Map<
+      string,
+      { readonly chips: readonly PrerequisiteChip[]; readonly modeKey: string | null }
+    >();
+    for (const node of this.chipNodes()) {
+      const mode = prerequisiteModeOf(node);
+      const chips = prerequisitesOf(connections, node.id).flatMap(id => {
+        const prerequisite = byId.get(id);
+        if (!prerequisite) return [];
+        const unitId = unitOf.get(id);
+        return [
+          {
+            id,
+            name: prerequisite.name,
+            type: prerequisite.type ?? null,
+            unit: unitId && unitId !== currentUnitId ? (unitNames.get(unitId) ?? null) : null,
+            mode,
+            completed: completed.has(id),
+          },
+        ];
+      });
+      if (!chips.length) continue;
+      let modeKey: string | null = null;
+      if (combinedRuleOf(node)) modeKey = 'roadmapNodes.dependency.modeCombined';
+      else if (chips.length > 1) {
+        modeKey =
+          mode === 'OR' ? 'roadmapNodes.dependency.modeAny' : 'roadmapNodes.dependency.modeAll';
+      }
+      byNode.set(node.id, { chips, modeKey });
+    }
+    return byNode;
+  });
+
+  /** Node whose prerequisites are marked (pointer over or focus inside its row); null at rest. */
+  readonly focusedNodeId = signal<string | null>(null);
+
+  private readonly focusedPrerequisiteIds = computed(
+    () =>
+      new Set(
+        (this.prerequisiteChips().get(this.focusedNodeId() ?? '')?.chips ?? []).map(c => c.id),
+      ),
+  );
+
+  /** Role of a row while a node is in focus: the node, one it needs, or neither; null at rest. */
+  dependencyRoleOf(nodeId: string): 'focus' | 'prerequisite' | 'dimmed' | null {
+    const focused = this.focusedNodeId();
+    // Like the teacher's list: the node in focus is marked even when it needs nothing.
+    if (!focused) return null;
+    if (nodeId === focused) return 'focus';
+    return this.focusedPrerequisiteIds().has(nodeId) ? 'prerequisite' : 'dimmed';
+  }
+
+  focusNode(nodeId: string): void {
+    if (!this.jump.isMovingFocus) this.focusedNodeId.set(nodeId);
+  }
+
+  clearFocus(): void {
+    this.focusedNodeId.set(null);
+  }
+
+  onRowFocusOut(event: FocusEvent): void {
+    const row = event.currentTarget as HTMLElement;
+    if (!row.contains(event.relatedTarget as Node | null)) this.clearFocus();
+  }
+
+  /** Moves to the prerequisite's challenge, or to its course section when it is reading content. */
+  goToPrerequisite(nodeId: string): void {
+    const sections = withSubsections(this.store?.sections() ?? []);
+    const unit = sections.find(section => section.activities.some(node => node.id === nodeId));
+    if (!unit) return;
+    const isReading = sections
+      .flatMap(section => section.activities)
+      .some(node => node.id === nodeId && (!!node.contentId || !!node.resourceUrl));
+    this.clearFocus();
+    this.jump.go(
+      [unit.name],
+      isReading ? `course-resource-${nodeId}` : `student-roadmap-node-${nodeId}`,
+    );
   }
 
   /** Opens the student's attempt history without starting or resuming an attempt. */
@@ -312,6 +527,9 @@ export class SectionResourcesContainerComponent {
    * and the download.
    */
   openFile(content: CourseContent): void {
+    // A reading the server locks does not open from the list either.
+    const rows = this.resourceEntries().filter(entry => entry.content.id === content.id);
+    if (rows.length && rows.every(entry => entry.info?.state === 'blocked')) return;
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {

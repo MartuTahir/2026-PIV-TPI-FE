@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericBadge, GenericCallout, GenericSpinner, GenericStatusIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericSpinner, GenericStatusIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 
@@ -21,7 +21,7 @@ import { translateOrderStatus } from '../../data-access/order-status.text';
 @Component({
   selector: 'app-order-status',
   standalone: true,
-  imports: [GenericBadge, GenericCallout, GenericSpinner, GenericStatusIcon],
+  imports: [GenericBadge, GenericSpinner, GenericStatusIcon],
   template: `
     <div class="order-status" aria-live="polite" aria-atomic="true">
       @if (view(); as v) {
@@ -50,19 +50,21 @@ import { translateOrderStatus } from '../../data-access/order-status.text';
             <p [title]="v.detail">{{ v.detail }}</p>
           </div>
         } @else {
+          <!-- One tinted status badge, with the spinner while it runs. A running purchase says
+               nothing more (the badge is the message); one that did not go through says why. -->
           <div class="order-status-visual" aria-hidden="true">
             <div class="order-status-header">
-              <!-- Outline keeps the badge secondary: the tinted callout below carries the emphasis. -->
-              <generic-badge [tone]="v.badgeTone" appearance="outline" size="sm">
+              <generic-badge [tone]="v.badgeTone" appearance="soft" size="md">
+                <generic-status-icon [tone]="v.calloutTone" [size]="16" />
                 {{ v.label }}
               </generic-badge>
               @if (v.busy) {
                 <generic-spinner size="sm" />
               }
             </div>
-            <generic-callout [tone]="v.calloutTone" [title]="v.title">
-              <p>{{ v.detail }}</p>
-            </generic-callout>
+            @if (!v.busy) {
+              <p class="order-status-detail">{{ v.detail }}</p>
+            }
           </div>
         }
         <p class="visually-hidden">{{ v.title }}. {{ v.detail }}</p>

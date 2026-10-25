@@ -198,6 +198,7 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
           [previousLabel]="'common.pagination.previous' | t"
           [nextLabel]="'common.pagination.next' | t"
           [pageLabel]="'common.pagination.page' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
         />
       }
     </section>

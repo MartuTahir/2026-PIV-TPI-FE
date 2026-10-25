@@ -1360,19 +1360,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.focusedNodeId()).toBe(first.id);
     });
 
-    it('shows nothing extra at rest: no links, no summary, no highlight or fading', () => {
+    it('shows prerequisite chips at rest without arrows or fading', () => {
       const { fixture } = unitWithRule();
       const root = fixture.nativeElement as HTMLElement;
 
       expect(fixture.componentInstance.focusedNodeId()).toBeNull();
-      expect(root.querySelector('app-node-dependency-links')).toBeNull();
-      expect(root.querySelector('.dependency-summary')).toBeNull();
+      expect(root.querySelector('.dependency-chip')).not.toBeNull();
       expect(
         root.querySelector('.dep-focus, .dep-prerequisite, .dep-dimmed, .dep-badge'),
       ).toBeNull();
     });
 
-    it('on hover, marks the node, its prerequisites and fades the rest, with links to them', async () => {
+    it('on hover, marks the node and its prerequisites while keeping the chips visible', async () => {
       const { fixture, section, rows } = unitWithRule();
       const [first, second, third] = section.activities;
 
@@ -1384,21 +1383,21 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(rows[2].classList).toContain('dep-focus');
       expect(rows[0].classList).toContain('dep-prerequisite');
       expect(rows[0].querySelector('.dep-badge')).toBeNull();
-      expect(
-        rows[2].querySelector('.dependency-summary')?.textContent?.replace(/\s+/g, ' '),
-      ).toContain(`Depende de: ${first.name}`);
+      expect(rows[2].querySelector('.dependency-list')?.textContent).toContain(first.name);
       expect(rows[1].classList).toContain('dep-dimmed');
       expect(rows[2].querySelector('.dep-panel')).toBeNull();
-      expect(rows[2].querySelector('.dependency-summary')?.textContent).not.toContain(second.name);
-      expect(rows[2].querySelector('.dependency-summary')?.getAttribute('aria-hidden')).toBe(
-        'true',
-      );
+      expect(rows[2].querySelector('.dependency-list')?.textContent).not.toContain(second.name);
+      expect(rows[2].querySelectorAll('.dependency-chip')).toHaveLength(1);
+    });
 
-      const links = (fixture.nativeElement as HTMLElement).querySelectorAll(
-        'app-node-dependency-links path.link',
-      );
-      expect(links).toHaveLength(1);
-      expect(links[0].classList).not.toContain('any');
+    it('takes a prerequisite chip to its node and focuses its action', () => {
+      const { fixture, rows } = unitWithRule();
+      const destination = rows[0];
+      destination.scrollIntoView = vi.fn();
+      rows[2].querySelector<HTMLElement>('.dependency-chip')?.click();
+
+      expect(destination.scrollIntoView).toHaveBeenCalled();
+      fixture.destroy();
     });
 
     it('also follows the keyboard focus, closes with Escape and clears when it leaves', async () => {
@@ -1413,7 +1412,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
       expect(fixture.componentInstance.focusedNodeId()).toBeNull();
-      expect(rows[2].querySelector('.dependency-summary')).toBeNull();
+      expect(rows[2].querySelector('.dependency-list')).not.toBeNull();
 
       hover(fixture, rows[1]);
       expect(fixture.componentInstance.focusedNodeId()).toBe(section.activities[1].id);
@@ -1426,7 +1425,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect((fixture.nativeElement as HTMLElement).querySelector('.dep-dimmed')).toBeNull();
     });
 
-    it('names prerequisites and their units for screen readers, and draws OR links dashed', async () => {
+    it('names prerequisites and their units on the chips and for screen readers', async () => {
       const sections = store().sections();
       const index = sections.findIndex((s, i) => i > 0 && s.activities.length >= 2);
       if (index < 1) throw new Error('the seed has no second unit with two nodes');
@@ -1446,11 +1445,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const dependencyText = rows[1].querySelector('.dep-sr')?.textContent ?? '';
       expect(dependencyText).toContain(outside.name);
       expect(dependencyText).toContain(other.name);
-      const links = (fixture.nativeElement as HTMLElement).querySelectorAll(
-        'app-node-dependency-links path.link',
-      );
-      expect(links).toHaveLength(1);
-      expect(links[0].classList).toContain('any');
+      const chips = rows[1].querySelectorAll('.dependency-chip');
+      expect(chips).toHaveLength(2);
+      expect(chips[1].textContent).toContain(outside.name);
     });
 
     it('shows no hover message for nodes without prerequisites and keeps the rule for screen readers', () => {
@@ -1464,7 +1461,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.detectChanges();
       hover(fixture, rows[0]);
 
-      expect(rows[0].querySelector('.dependency-summary')).toBeNull();
+      expect(rows[0].querySelector('.dependency-list')).toBeNull();
     });
 
     it('drops the focus as soon as a drag starts', () => {

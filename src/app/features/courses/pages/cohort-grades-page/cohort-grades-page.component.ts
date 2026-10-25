@@ -179,7 +179,7 @@ export class CohortGradesPageComponent {
 
   /** Changing a filter goes back to the first page; toggling the view does not. */
   readonly page = linkedSignal<GradebookFilters, number>({
-    source: this.filters,
+    source: computed(() => ({ ...this.filters(), challengeId: this.challengeId() })),
     computation: () => 0,
   });
 
@@ -202,10 +202,32 @@ export class CohortGradesPageComponent {
     return this.visibleRows().slice(start, start + this.pageSize);
   });
 
-  /** Every challenge of the roadmap is a column; the toolbar only filters the roster. */
-  readonly shownColumns = computed(() => this.columns());
+  /** A chosen challenge narrows the grade detail while student/group filters narrow the roster. */
+  readonly shownColumns = computed(() => {
+    const challengeId = this.challengeId();
+    return challengeId
+      ? this.columns().filter(column => column.challengeId === challengeId)
+      : this.columns();
+  });
 
-  readonly shownPageRows = computed<GradebookRow[]>(() => this.pageRows());
+  readonly shownRows = computed<GradebookRow[]>(() => {
+    const challengeId = this.challengeId();
+    if (!challengeId) return this.visibleRows();
+    return this.visibleRows().map(row => {
+      const cells = row.cells.filter(cell => cell.challengeId === challengeId);
+      return {
+        ...row,
+        cells,
+        passedChallenges: cells.filter(cell => cell.state === 'passed').length,
+        pendingCorrections: cells.filter(cell => cell.state === 'pendingCorrection').length,
+      };
+    });
+  });
+
+  readonly shownPageRows = computed<GradebookRow[]>(() => {
+    const start = this.page() * this.pageSize;
+    return this.shownRows().slice(start, start + this.pageSize);
+  });
 
   readonly view = computed<GradebookView>(() => {
     const snapshot = this.snapshot();
@@ -410,13 +432,13 @@ export class CohortGradesPageComponent {
   /** Downloads what the professor is looking at: every page of the current filters. */
   exportCsv(): void {
     const id = this.cohortId();
-    const rows = this.visibleRows();
+    const rows = this.shownRows();
     if (!id || !rows.length) {
       return;
     }
     const t = (key: string): string => this.i18n.t('courses.grades.' + key);
     const csv = gradebookCsv(
-      this.columns(),
+      this.shownColumns(),
       rows,
       {
         student: t('table.student'),

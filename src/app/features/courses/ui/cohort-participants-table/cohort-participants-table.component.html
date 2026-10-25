@@ -4,6 +4,16 @@
   } @else {
     <div class="table-wrapper">
       <table class="participants-table">
+        <colgroup>
+          <col class="name-col" />
+          <col class="role-col" />
+          <col class="group-col" />
+          <col class="status-col" />
+          <col class="connection-col" />
+          @if (canEdit()) {
+            <col class="actions-col" />
+          }
+        </colgroup>
         <thead>
           <tr>
             <th scope="col" class="name-col tpi-sortable-th" [attr.aria-sort]="ariaSort('name')">
@@ -277,6 +287,14 @@
           [pageSize]="pageSize()"
           [total]="total()"
           (pageChange)="onPageChange($event)"
+          [noun]="'courses.participantsTable.paginationNoun' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
         />
       </div>
     }

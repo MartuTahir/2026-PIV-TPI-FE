@@ -14,7 +14,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
-  GenericDropdown,
   GenericIcon,
   GenericMenuItem,
   GenericPopover,
@@ -29,7 +28,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
  * Gradebook toolbar, laid out like the participants one: search, a "Filtros" popover (group and challenge),
- * the corrections action, submissions dropdown, export button and the cards/list toggle on the first row.
+ * the corrections action, searchable submissions dropdown, export button and the cards/list toggle on the first row.
  */
 @Component({
   selector: 'app-cohort-grades-toolbar',
@@ -38,7 +37,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
-    GenericDropdown,
     GenericIcon,
     GenericPopover,
     RouterLink,
@@ -76,7 +74,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
             </span>
 
             <div
-              class="filters-panel"
+              class="filters-panel filters"
               role="group"
               [attr.aria-label]="'courses.grades.toolbar.filters' | t"
             >
@@ -88,12 +86,35 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
                 />
               }
               @if (challengeOptions().length > 1) {
-                <generic-select
-                  [(value)]="challengeId"
-                  (valueChange)="challengeChange.emit($event)"
-                  [label]="'courses.grades.toolbar.challenge' | t"
-                  [options]="challengeOptions()"
-                />
+                <div class="challenge-filter-box">
+                  <span class="filter-field-label">
+                    {{ 'courses.grades.toolbar.challenge' | t }}
+                  </span>
+                  <generic-search-field
+                    [value]="challengeFilterSearch()"
+                    (valueChange)="challengeFilterSearch.set($event)"
+                    [label]="'courses.grades.toolbar.searchChallenge' | t"
+                    [placeholder]="'courses.grades.toolbar.searchChallengePlaceholder' | t"
+                  />
+                  <div class="searchable-options-list challenge-filter-list" role="listbox">
+                    @for (option of filteredChallengeOptions(); track option.value) {
+                      <button
+                        type="button"
+                        role="option"
+                        class="searchable-option-item"
+                        [class.is-selected]="challengeId() === option.value"
+                        [attr.aria-selected]="challengeId() === option.value"
+                        (click)="onSelectChallengeFilter(option.value)"
+                      >
+                        {{ option.label }}
+                      </button>
+                    } @empty {
+                      <p class="searchable-empty">
+                        {{ 'courses.grades.toolbar.noChallengesFound' | t }}
+                      </p>
+                    }
+                  </div>
+                </div>
               }
               <div class="filters-actions">
                 <generic-button
@@ -120,11 +141,57 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
             </a>
           }
           @if (submissionItems().length) {
-            <generic-dropdown
-              [label]="'courses.grades.toolbar.submissions' | t"
-              [items]="submissionItems()"
-              (itemSelect)="submissionsRequested.emit($event.id)"
-            />
+            <generic-popover
+              [(open)]="submissionsOpen"
+              [triggerLabel]="'courses.grades.toolbar.submissions' | t"
+              [panelLabel]="'courses.grades.toolbar.submissions' | t"
+              placement="bottom"
+              alignment="end"
+              [width]="320"
+            >
+              <button
+                popoverTrigger
+                type="button"
+                genericButton
+                variant="ghost"
+                size="sm"
+                class="button-content dropdown-trigger-btn"
+                [attr.aria-expanded]="submissionsOpen()"
+              >
+                <generic-icon name="scroll" [size]="14" label="" />
+                {{ 'courses.grades.toolbar.submissions' | t }}
+                <svg class="dropdown-chev" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+
+              <div class="searchable-dropdown-panel" role="menu">
+                <div class="searchable-input-wrapper">
+                  <generic-search-field
+                    [value]="submissionsSearch()"
+                    (valueChange)="submissionsSearch.set($event)"
+                    [label]="'courses.grades.toolbar.searchChallenge' | t"
+                    [placeholder]="'courses.grades.toolbar.searchChallengePlaceholder' | t"
+                  />
+                </div>
+                <div class="searchable-options-list">
+                  @for (item of filteredSubmissionItems(); track item.id) {
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="searchable-option-item"
+                      (click)="onSelectSubmission(item.id)"
+                    >
+                      {{ item.label }}
+                    </button>
+                  } @empty {
+                    <p class="searchable-empty">
+                      {{ 'courses.grades.toolbar.noChallengesFound' | t }}
+                    </p>
+                  }
+                </div>
+              </div>
+            </generic-popover>
           }
           <generic-button
             variant="ghost"
@@ -184,6 +251,29 @@ export class CohortGradesToolbarComponent {
   /** Whether the filters panel popover is open. */
   readonly filtersOpen = signal(false);
 
+  /** Search text for challenge filter inside Filtros panel. */
+  readonly challengeFilterSearch = signal('');
+
+  readonly filteredChallengeOptions = computed(() => {
+    const q = this.challengeFilterSearch().trim().toLowerCase();
+    const options = this.challengeOptions();
+    if (!q) return options;
+    return options.filter(option => option.label.toLowerCase().includes(q) || option.value === '');
+  });
+
+  /** Whether the submissions dropdown popover is open. */
+  readonly submissionsOpen = signal(false);
+
+  /** Search text for submissions dropdown. */
+  readonly submissionsSearch = signal('');
+
+  readonly filteredSubmissionItems = computed(() => {
+    const q = this.submissionsSearch().trim().toLowerCase();
+    const items = this.submissionItems();
+    if (!q) return items;
+    return items.filter(item => item.label.toLowerCase().includes(q));
+  });
+
   readonly activeFiltersCount = computed(() => {
     let count = 0;
     if (this.groupId()) count++;
@@ -199,9 +289,21 @@ export class CohortGradesToolbarComponent {
       : this.i18n.t('courses.grades.toolbar.filtersButton');
   });
 
+  onSelectChallengeFilter(value: string): void {
+    this.challengeId.set(value);
+    this.challengeChange.emit(value);
+  }
+
+  onSelectSubmission(id: string): void {
+    this.submissionsOpen.set(false);
+    this.submissionsSearch.set('');
+    this.submissionsRequested.emit(id);
+  }
+
   clearFilters(): void {
     this.groupId.set('');
     this.challengeId.set('');
+    this.challengeFilterSearch.set('');
     this.challengeChange.emit('');
   }
 }

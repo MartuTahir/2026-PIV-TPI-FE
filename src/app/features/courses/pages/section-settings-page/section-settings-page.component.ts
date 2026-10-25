@@ -476,6 +476,7 @@ export class SectionSettingsPageComponent {
       )
       .subscribe({
         next: () => {
+          this.sectionsService.invalidateListingCache();
           this.goBack();
         },
         error: (error: HttpErrorResponse) =>
