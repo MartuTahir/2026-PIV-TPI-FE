@@ -2841,7 +2841,9 @@ export class World3dService {
       onDone: callbacks.onDone,
     };
     const cam = this.camController;
-    if (this.reducedMotion || cam?.mode !== 'follow') {
+    // Progress can arrive during the short return after a reading closes. That return is no longer
+    // an active reading/dialogue, so the unlock trip may smoothly take over and reveal its node.
+    if (this.reducedMotion || (cam?.mode !== 'follow' && cam?.mode !== 'returning')) {
       this.arriveUnlockCelebration();
       return true;
     }
