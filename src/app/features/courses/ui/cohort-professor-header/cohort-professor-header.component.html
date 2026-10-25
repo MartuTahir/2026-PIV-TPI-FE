@@ -6,7 +6,7 @@
         <span class="color-mark" [style.background]="settings().color" aria-hidden="true"></span>
       }
       <h1 class="course-title">{{ displayName() }}</h1>
-      <app-help-hint [topic]="help.cohortStatus" />
+      <app-help-hint [topic]="isStudent() ? help.studentCohortStatus : help.cohortStatus" />
 
       <div class="badges-row" role="group" [attr.aria-label]="'courses.header.badgesAria' | t">
         <generic-badge
@@ -18,21 +18,6 @@
           <span class="badge-content">
             <generic-icon [name]="statusInfo().icon" [size]="14" />
             <span>{{ statusInfo().label | t }}</span>
-          </span>
-        </generic-badge>
-
-        <generic-badge
-          [tone]="isStudent() ? 'primary' : canWrite() ? 'cyan' : 'neutral'"
-          appearance="outline"
-          size="sm"
-          [attr.aria-label]="
-            (isStudent() ? 'courses.header.roleAria' : 'courses.header.permissionAria')
-              | t: { role: roleLabel() | t }
-          "
-        >
-          <span class="badge-content">
-            <generic-icon name="user" [size]="14" />
-            <span>{{ roleLabel() | t }}</span>
           </span>
         </generic-badge>
       </div>

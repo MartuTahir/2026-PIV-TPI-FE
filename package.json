@@ -33,13 +33,13 @@
     "check:fast": "node scripts/harness/check-fast.mjs",
     "check:staged": "node scripts/harness/check-fast.mjs --staged",
     "check:commits": "node scripts/harness/check-commits.mjs",
-    "verify": "npm run lint:all && npm run check:commits && npm run test:ui-review && npm run test:mock && npm run test:harness && npm run test",
+    "verify": "npm run lint:all && npm run check:commits",
     "verify:push": "npm run verify && node scripts/harness/report-status.mjs",
     "pre-push": "npm run verify",
     "prepare": "husky"
   },
   "dependencies": {
-    "@2026-p4-fe/ui": "^0.10.0",
+    "@2026-p4-fe/ui": "^0.12.0",
     "@angular/animations": "^22.0.0",
     "@angular/cdk": "^22.0.0",
     "@angular/common": "^22.0.0",

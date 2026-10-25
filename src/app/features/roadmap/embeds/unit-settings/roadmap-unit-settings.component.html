@@ -4,15 +4,13 @@
     <span class="unit-biome">
       <!-- The biome is the roadmap's own: only it changes, never the name or order of Courses.
            An open unit has nothing to warn about, so its rule is just the picker's tooltip. -->
-      <generic-tooltip [text]="isOpenUnit() ? unitRuleText() : ('roadmapNodes.biome' | t)">
-        <generic-select
-          class="biome-select"
-          [ariaLabel]="'roadmapNodes.biome' | t"
-          [options]="biomeOptions()"
-          [value]="un.biome ?? defaultBiome"
-          (valueChange)="changeBiome($event)"
-        />
-      </generic-tooltip>
+      <generic-select
+        class="biome-select"
+        [ariaLabel]="'roadmapNodes.biome' | t"
+        [options]="biomeOptions()"
+        [value]="un.biome ?? defaultBiome"
+        (valueChange)="changeBiome($event)"
+      />
     </span>
   } @else if (!isOpenUnit()) {
     <!-- Unit rules: the units to complete (all their mandatory nodes) before this one. The

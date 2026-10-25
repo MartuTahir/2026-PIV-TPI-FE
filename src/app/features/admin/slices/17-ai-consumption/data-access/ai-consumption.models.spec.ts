@@ -27,13 +27,15 @@ describe('ai-consumption.models', () => {
       expect(all.slice(1).every(item => item.calls === 0 && item.costUsd === '0.0000')).toBe(true);
     });
 
-    it('lists the ten domains in zero when nothing came', () => {
+    it('lists every domain in zero when nothing came', () => {
       expect(withAllDomains([]).map(item => item.domain)).toEqual([...AI_DOMAINS]);
     });
   });
 
-  it('lists the ten domains of the closed list, unattributed included', () => {
-    expect(AI_DOMAINS.length).toBe(10);
+  it('lists the twelve domains T07 records, unattributed included', () => {
+    expect(AI_DOMAINS.length).toBe(12);
+    expect(AI_DOMAINS).toContain('authoring');
+    expect(AI_DOMAINS).toContain('practical_grader');
     expect(AI_DOMAINS).toContain('unattributed');
   });
 

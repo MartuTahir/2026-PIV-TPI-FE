@@ -323,6 +323,8 @@ export interface CourseOverview extends CourseSummary {
   nodes: number;
   /** Biome of the first section, for the course cover; absent when it has no sections. */
   firstBiome?: Biome;
+  /** The roadmap could not be read (not a 404): `sections` and `nodes` are unknown, not zero. */
+  loadFailed?: boolean;
 }
 
 /** Creation/edition of an activity from the teacher's editor (Phase 2). */

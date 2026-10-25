@@ -12,13 +12,13 @@ current implementation, every biome uses challenge **towers** and content **ches
 (`space`) was the prototype of a different presentation; the table records that design for context,
 not as a description of the current flow:
 
-|                                  | Current behavior                                 | Historical moon prototype                                     |
-| -------------------------------- | ------------------------------------------------ | ------------------------------------------------------------- |
-| Content nodes (PDF, video, link) | Chests along the road                            | Keeper hands them in a talk; no chests                        |
-| Theoretical challenge            | Tower                                            | Keeper represents the challenge; no tower                     |
-| Practical challenge              | Tower                                            | Tower plus keeper; prototype included a talk hint             |
-| Annexes already read             | Re-open the chest                                | Librarian at the Biblioteca                                   |
-| Node buildings                   | Per-biome buildings; default medieval pack      | Per-biome table (`BIOME_BUILDINGS`): radar tower              |
+|                                  | Current behavior                           | Historical moon prototype                         |
+| -------------------------------- | ------------------------------------------ | ------------------------------------------------- |
+| Content nodes (PDF, video, link) | Chests along the road                      | Keeper hands them in a talk; no chests            |
+| Theoretical challenge            | Tower                                      | Keeper represents the challenge; no tower         |
+| Practical challenge              | Tower                                      | Tower plus keeper; prototype included a talk hint |
+| Annexes already read             | Re-open the chest                          | Librarian at the Biblioteca                       |
+| Node buildings                   | Per-biome buildings; default medieval pack | Per-biome table (`BIOME_BUILDINGS`): radar tower  |
 
 Nothing changes in the backend: towers and chests keep the node ids, so reading an annex still
 calls `POST /nodes/{id}/read` (HU-06), the annex panel still asks the node detail (HU-05) and a
@@ -60,11 +60,11 @@ All under `src/app/features/roadmap/`:
 | ----------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Challenge kind on towers                  | `domain/world-gen/from-nodes.ts`, `world-types.ts` | `Module.challenge` (`'theoretical' \| 'practical'`; boss = practical)                                                                                           |
 | Layout: characters, Biblioteca, buildings | `domain/world-gen/world-gen.ts`                    | `NpcSpot` (`role: 'keeper' \| 'librarian'`), `LIBRARY_ID`, `annexesByNpc`, `BIOME_BUILDINGS`, `spaceNpcModel`, `ADVENTURER_NPC_MODEL`                           |
-| Who says what                             | `domain/npc/npc-dialogue.ts`                       | `NPC_CAST`, `castFor`, `LIBRARIAN`, `challengeTalk`, `afterReadingLine`, `departureLine`, `librarianTalk`                                                     |
+| Who says what                             | `domain/npc/npc-dialogue.ts`                       | `NPC_CAST`, `castFor`, `LIBRARIAN`, `challengeTalk`, `afterReadingLine`, `departureLine`, `librarianTalk`                                                       |
 | Character behaviour                       | `engine/npc-controller.ts`                         | patrol, greet, face the student, reactions; clip aliases (`Hello`, `Idle_A`, `Walking_A`, `Interact`)                                                           |
 | 3D                                        | `engine/world-3d.service.ts`                       | `isNpcChallenge` (no theoretical tower), annex scenery, `holderOf`, `goToAttachment`, `startDialogue(moduleId?)`, `highlightNpc`, `buildLibrarian`, `NPC_SCALE` |
 | Camera while talking                      | `engine/camera-controller.ts`                      | `startDialogue` / `finishDialogue`                                                                                                                              |
-| Page                                      | `pages/hex-world-page/`                            | `talk`, `dialogue`, `handedAnnex`, `shownAnnex`, `backToTalk`; no `towerHint` or `showHolder` state                                                          |
+| Page                                      | `pages/hex-world-page/`                            | `talk`, `dialogue`, `handedAnnex`, `shownAnnex`, `backToTalk`; no `towerHint` or `showHolder` state                                                             |
 | Dialogue box                              | `ui/npc-dialogue/npc-dialogue.component.ts`        | typewriter + options                                                                                                                                            |
 
 The moon's look (starry void shader, craters, dust, stars, planets) is in the same engine file

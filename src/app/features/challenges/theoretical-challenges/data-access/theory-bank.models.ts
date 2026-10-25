@@ -312,6 +312,68 @@ export const countTypedBlanks = (text: string): number =>
   (text.match(TYPED_BLANK_PATTERN) ?? []).length;
 
 /**
+ * Where each blank of a text starts and ends, as the professor typed them.
+ * @param text the text in the editor
+ * @returns one range per blank, in reading order
+ */
+const typedBlankRanges = (text: string): { start: number; end: number }[] =>
+  Array.from(text.matchAll(TYPED_BLANK_PATTERN), match => ({
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+
+/**
+ * Keeps what the form holds for each blank with its own blank when the text changes (HU122): a
+ * blank typed before the others brings a new empty row and the later rows stay with their blank,
+ * instead of every row sliding one place. Only the stretch that changed is paired in order, so
+ * typing or deleting a blank at the end of the text works as it always did.
+ * @param before the text before the edit
+ * @param after  the text after the edit
+ * @param rows   what the form holds for each blank of `before`
+ * @param fresh  a row with nothing in it yet
+ * @returns one row per blank of `after`
+ */
+export const alignRowsToTypedBlanks = <T>(
+  before: string,
+  after: string,
+  rows: readonly T[],
+  fresh: () => T,
+): T[] => {
+  const was = typedBlankRanges(before);
+  const now = typedBlankRanges(after).length;
+  if (rows.length !== was.length) {
+    // The rows were not written for this text (a saved question, say): all that is left is the order.
+    return Array.from({ length: now }, (_, i) => rows[i] ?? fresh());
+  }
+  const shortest = Math.min(before.length, after.length);
+  let prefix = 0;
+  while (prefix < shortest && before[prefix] === after[prefix]) {
+    prefix++;
+  }
+  let suffix = 0;
+  while (
+    suffix < shortest - prefix &&
+    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
+  ) {
+    suffix++;
+  }
+  // A blank is untouched when the character that decides it, the one after it (before it, for
+  // the tail), is also in the stretch both texts share: then the same blank is in `after`.
+  const head = was.filter(blank => blank.end < prefix).length;
+  const tail = Math.min(
+    was.filter(blank => blank.start > before.length - suffix).length,
+    Math.max(0, now - head),
+  );
+  const changed = Math.max(0, now - head - tail);
+  const changedRows = rows.slice(head, rows.length - tail);
+  return [
+    ...rows.slice(0, head),
+    ...Array.from({ length: changed }, (_, i) => changedRows[i] ?? fresh()),
+    ...rows.slice(rows.length - tail),
+  ];
+};
+
+/**
  * Rewrites every blank the professor typed to the canonical {@link CLOZE_BLANK}, which is
  * the only marker the service and the student's view understand.
  * @param text the text in the editor

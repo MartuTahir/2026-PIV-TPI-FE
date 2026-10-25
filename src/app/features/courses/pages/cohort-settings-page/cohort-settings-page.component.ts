@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 
 import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 
@@ -45,6 +45,10 @@ import {
   nameConflictOf,
 } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
+import {
+  CohortGitIntegrationComponent,
+  GitLinkResult,
+} from '../../ui/cohort-git-integration/cohort-git-integration.component';
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CourseAlertRulesComponent } from '../../../notifications/ui/course-alert-rules/course-alert-rules.component';
@@ -66,6 +70,24 @@ const REQUIREMENT_TONES: Readonly<Record<RequirementState, GenericStatusTone>> =
   checking: 'info',
   unknown: 'info',
 };
+
+/** Reads the Git link result from the callback query; unknown values are ignored. */
+function gitLinkResultFrom(query: ParamMap): GitLinkResult | null {
+  const status = query.get('git');
+  if (status === 'error') {
+    return { status, code: query.get('code') ?? undefined };
+  }
+  return status === 'linked' || status === 'cancelled' ? { status } : null;
+}
+
+/** The cohort id belongs to the layout route, which is an ancestor of settings. */
+function cohortIdFromRoute(route: ActivatedRoute): string | null {
+  for (const current of route.pathFromRoot) {
+    const id = current.snapshot.paramMap.get('cohortId');
+    if (id) return id;
+  }
+  return null;
+}
 
 /** Backend activation messages mapped to i18n keys. */
 const ACTIVATION_ERROR_KEYS: Readonly<Record<string, string>> = {
@@ -159,6 +181,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
   standalone: true,
   imports: [
     CohortArchiveCardComponent,
+    CohortGitIntegrationComponent,
     CourseAlertRulesComponent,
     CourseCohortFormModalComponent,
     OverlayFocusDirective,
@@ -282,13 +305,22 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
           [readOnly]="readOnlyReason() !== ''"
           [submitting]="isSaving()"
           [connectedGroups]="connectedGroups()"
-          [aiEnabled]="aiEnabled()"
+          [gitConnected]="gitConnected()"
+          [aiEnabled]="aiSwitchOn()"
+          [aiRequested]="aiRequested()"
           [aiCalibrationHint]="aiCalibrationHint()"
-          [aiTurnOnBlocked]="aiTurnOnBlocked()"
           [saveError]="saveError()"
           [saveSuccess]="saveSuccess()"
           (saved)="save($event)"
         >
+          <app-cohort-git-integration
+            settingsIntegrations
+            [cohortId]="current.id"
+            [readOnly]="readOnlyReason() !== ''"
+            [unsavedChanges]="hasUnsavedChanges()"
+            [result]="gitLinkResult()"
+            (linkedChange)="gitConnected.set($event)"
+          />
           <app-course-alert-rules
             settingsIntegrations
             [courseId]="current.id"
@@ -395,6 +427,11 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
                 <span class="tpi-sr-only">
                   ({{ 'courses.settings.requirementState.' + calibrationRequirement() | t }})
                 </span>
+                @if (calibrationRequirement() === 'checking') {
+                  <span class="requirement-note">
+                    {{ 'courses.settings.requirementState.' + calibrationRequirement() | t }}
+                  </span>
+                }
                 <a class="ai-link" routerLink="calibration">
                   {{ 'courses.calibration.settingsLink' | t }}
                 </a>
@@ -487,6 +524,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly service = inject(CoursesService);
   private readonly cohortList = inject(CohortFacade);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly externalGroups = inject(ExternalGroupsService);
 
@@ -505,6 +543,10 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     );
   });
   readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));
+  /** Git link outcome from the callback redirect, shown once and then removed from the URL. */
+  readonly gitLinkResult = signal<GitLinkResult | null>(null);
+  /** Canonical linked state published by the Git panel, counted in the integrations summary. */
+  readonly gitConnected = signal(false);
   readonly isSaving = signal(false);
   readonly saveSuccess = signal(false);
   readonly saveError = signal('');
@@ -515,6 +557,10 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly successMessage = signal('');
 
   readonly aiEnabled = computed(() => this.cohort()?.aiEnabled ?? true);
+  /** A saved request waits for calibration while effective AI remains off. */
+  readonly aiRequested = computed(() => !this.aiEnabled() && !!this.cohort()?.aiRequestedAt);
+  /** The switch represents the saved preference, including a request that is still pending. */
+  readonly aiSwitchOn = computed(() => this.aiEnabled() || this.aiRequested());
   /**
    * One page of a single active roster entry, read only while the activation
    * confirmation is open: it tells whether the roster requirement is met.
@@ -534,9 +580,11 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     return page.totalElements > 0 ? 'met' : 'unmet';
   });
   /** Approved calibration; only required when the cohort uses AI. */
-  readonly calibrationRequirement = computed<RequirementState>(() =>
-    this.cohort()?.calibrationStatus === 'APPROVED' ? 'met' : 'unmet',
-  );
+  readonly calibrationRequirement = computed<RequirementState>(() => {
+    // The cached status may be stale until the course has been reread.
+    if (this.facade.isLoading()) return 'checking';
+    return this.cohort()?.calibrationStatus === 'APPROVED' ? 'met' : 'unmet';
+  });
   /**
    * The confirmation waits for every requirement that is known to be missing. A roster
    * that could not be checked does not block it: the backend still decides.
@@ -546,7 +594,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       this.isActivating() ||
       this.rosterRequirement() === 'unmet' ||
       this.rosterRequirement() === 'checking' ||
-      (this.aiEnabled() && this.calibrationRequirement() === 'unmet'),
+      (this.aiEnabled() && this.calibrationRequirement() !== 'met'),
   );
 
   /** Whether the cohort has a calibration that is not approved yet. */
@@ -554,20 +602,13 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     const status = this.cohort()?.calibrationStatus;
     return !!status && status !== 'APPROVED';
   });
-  /**
-   * An active cohort cannot turn AI on until its calibration is approved; a draft can,
-   * since the calibration is checked again when it is activated.
-   */
-  readonly aiTurnOnBlocked = computed(
-    () => this.cohort()?.status === 'ACTIVE' && this.calibrationPending(),
-  );
-  /** Why AI needs the calibration in the current state, or an empty string when it is approved. */
+  /** Explains the saved AI request and the calibration it needs before becoming effective. */
   readonly aiCalibrationHint = computed(() => {
     this.i18n.lang();
+    if (this.facade.isLoading()) return '';
+    if (this.aiRequested()) return this.i18n.t('courses.settings.aiRequested');
     if (!this.calibrationPending()) return '';
-    return this.i18n.t(
-      this.aiTurnOnBlocked() ? 'courses.settings.aiBlockedActive' : 'courses.settings.aiBlocked',
-    );
+    return this.i18n.t('courses.settings.aiRequestOnSave');
   });
 
   readonly isArchiveConfirmationOpen = signal(false);
@@ -674,6 +715,32 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     () => this.hasUnsavedChanges() && this.readOnlyReason() === '',
   );
 
+  constructor() {
+    // Settings needs a current calibration status even when the layout has cached the course.
+    // On a deep link or a different cohort, the layout owns the initial request instead.
+    const cohortId = cohortIdFromRoute(this.route);
+    if (cohortId && this.facade.cohort()?.id === cohortId) {
+      this.facade.reload();
+    }
+    const query = this.route.snapshot.queryParamMap;
+    this.gitLinkResult.set(gitLinkResultFrom(query));
+    if (this.gitLinkResult()) {
+      const queryParams: Record<string, string | string[]> = {};
+      for (const key of query.keys) {
+        const values = query.getAll(key);
+        if (key !== 'git' && key !== 'code') {
+          queryParams[key] = values.length === 1 ? values[0] : values;
+        }
+      }
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams,
+        preserveFragment: true,
+        replaceUrl: true,
+      });
+    }
+  }
+
   /** Holds a navigation back while the form has unsaved changes and asks first. */
   canLeave(targetUrl: string): boolean {
     if (this.leaveAllowed || !this.losesChangesOnLeave()) return true;
@@ -730,7 +797,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     this.successMessage.set('');
 
     this.service
-      .activateCourseCohort(currentCohort.id, this.aiEnabled())
+      // Preserve the saved AI request when activating without an active calibration.
+      .activateCourseCohort(currentCohort.id, this.aiRequested() ? undefined : this.aiEnabled())
       .pipe(finalize(() => this.isActivating.set(false)))
       .subscribe({
         next: activatedCohort => {
@@ -776,7 +844,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
         },
         error: (error: unknown) => {
           this.isArchiveConfirmationOpen.set(false);
-          const message = archiveErrorMessage(error);
+          const message = archiveErrorMessage(error, this.i18n.locale());
           this.archiveError.set(this.i18n.t(message.key, message.params));
         },
       });

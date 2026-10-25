@@ -60,8 +60,9 @@
                       [attr.aria-label]="slotLabel(row.row, cell.item)"
                     >
                       <div
-                        #slotTile
+                        #pickTile
                         class="drag"
+                        [attr.data-pick]="'slot:' + cell.id"
                         cdkDrag
                         [cdkDragData]="{
                           from: 'slot',
@@ -76,7 +77,7 @@
                         <app-accounting-item-slot
                           [item]="cell.item"
                           [selected]="isPicked({ from: 'slot', instanceId: cell.id })"
-                          (picked)="pickFromSlot(cell.id, slotTile)"
+                          (picked)="pickFromSlot(cell.id)"
                           (dblclick)="quickRemove(cell.id)"
                         />
                       </div>
@@ -199,8 +200,9 @@
     >
       @for (entry of pageEntries(); track entry.item.id) {
         <div
-          #poolTile
+          #pickTile
           class="drag"
+          [attr.data-pick]="'pool:' + entry.item.id"
           [class.off-target]="isOffTarget(entry.item.scope)"
           [class.glow]="glows(entry.item.scope)"
           [attr.data-glow]="glowScope(entry.item.scope)"
@@ -215,7 +217,7 @@
             [item]="entry.item"
             [quantity]="entry.free.length"
             [selected]="isPicked({ from: 'pool', itemId: entry.item.id })"
-            (picked)="pickFromPool(entry.item, poolTile)"
+            (picked)="pickFromPool(entry.item)"
             (dblclick)="quickEquip(entry.item)"
           />
         </div>
@@ -276,14 +278,18 @@
     (positionChange)="onPopupPosition($event)"
     (overlayOutsideClick)="closePopupOutside($event)"
     (overlayKeydown)="onPopupKeydown($event)"
-    (detach)="closePopup()"
+    (attach)="focusPopup()"
   >
+    <!-- Focus enters the popup when it opens, so its title is read, and Tab stays inside it. -->
     <section
+      #popupPanel
+      tabindex="-1"
       class="popup"
       [class.above]="popupPlacement().above"
       [attr.data-align]="popupPlacement().align"
       role="dialog"
       aria-labelledby="inventory-popup-title"
+      cdkTrapFocus
     >
       <generic-button
         class="popup-close"
@@ -291,7 +297,7 @@
         size="sm"
         [iconOnly]="true"
         [ariaLabel]="'accounting.inventory.detailClose' | t"
-        (click)="closePopup()"
+        (click)="closePopupToTile()"
       >
         <generic-icon name="close" [size]="16" />
       </generic-button>

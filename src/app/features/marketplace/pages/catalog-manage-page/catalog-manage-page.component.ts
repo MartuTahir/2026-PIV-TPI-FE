@@ -20,9 +20,8 @@ import {
   GenericIcon,
   GenericItemIcon,
   GenericPagination,
-  GenericRadioGroup,
-  GenericRadioOption,
   GenericSearchField,
+  GenericFilterChipOption,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -46,11 +45,14 @@ import { toCatalogOfferView } from '../../ui/catalog-offer/catalog-offer-view';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { OfferPublicationState, publicationState } from '../../data-access/offer-publication';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { ManageMarketFilterComponent } from '../../ui/manage-market-filter/manage-market-filter.component';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
 const CLOCK_TICK_MS = 30_000;
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 10;
 
 const NO_PAGE_SIZE_CHOICES: number[] = [];
 
@@ -70,7 +72,7 @@ function isSort(value: string): value is CatalogManageSort {
 /**
  * Tienda section of the professor market: the market header, type and status filters in the side
  * column (each option with its count), and a toolbar with search, result count, order, view and
- * "Publicar ítem" over the offers as cards or rows, twelve per page. Each offer can be paused or
+ * "Publicar ítem" over the offers as cards or rows, ten per page. Each offer can be paused or
  * activated right from its card. The catalog totals live in Análisis. `courseId` is bound from the route
  * (see `marketplace.routes.ts`). A read-only professor or an archived cohort
  * gets the same catalog without publishing, editing or toggling.
@@ -88,7 +90,6 @@ function isSort(value: string): value is CatalogManageSort {
     GenericIcon,
     GenericItemIcon,
     GenericPagination,
-    GenericRadioGroup,
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
@@ -98,6 +99,7 @@ function isSort(value: string): value is CatalogManageSort {
     CatalogOfferComponent,
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
+    ManageMarketFilterComponent,
     ManageMarketFrameComponent,
     ManageMarketNavComponent,
   ],
@@ -148,41 +150,33 @@ function isSort(value: string): value is CatalogManageSort {
           <app-manage-market-frame
             [filtersLabel]="'marketplace.professor.nav.filters' | t"
             [resultsLabel]="'marketplace.professor.nav.results' | t"
+            [activeFilters]="activeFiltersCount()"
+            (filtersCleared)="clearPanelFilters()"
           >
+            <generic-search-field
+              search
+              [label]="'marketplace.manage.searchLabel' | t"
+              [clearLabel]="'marketplace.manage.clearSearch' | t"
+              [placeholder]="'marketplace.manage.searchPlaceholder' | t"
+              [(value)]="searchQuery"
+            />
+
             <ng-container filters>
-              <generic-radio-group
-                name="store-type"
+              <app-manage-market-filter
                 [label]="'marketplace.professor.store.typeLabel' | t"
                 [options]="typeOptions()"
                 [value]="selectedCategory()"
-                (valueChange)="selectedCategory.set($event ?? 'all')"
+                (valueChange)="selectedCategory.set($event)"
               />
-              <generic-radio-group
-                name="store-status"
+              <app-manage-market-filter
                 [label]="'marketplace.professor.store.statusLabel' | t"
                 [options]="statusOptions()"
                 [value]="statusFilter()"
-                (valueChange)="statusFilter.set($event ?? 'ALL')"
+                (valueChange)="statusFilter.set($event)"
               />
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!hasFilters()"
-                (click)="clearFilters()"
-              >
-                {{ 'common.actions.clearFilters' | t }}
-              </generic-button>
             </ng-container>
 
             <ng-container toolbar>
-              <generic-search-field
-                class="search"
-                size="lg"
-                [label]="'marketplace.manage.searchLabel' | t"
-                [clearLabel]="'marketplace.manage.clearSearch' | t"
-                [placeholder]="'marketplace.manage.searchPlaceholder' | t"
-                [(value)]="searchQuery"
-              />
               <p class="count" role="status">{{ resultsStatus() }}</p>
               <generic-select
                 class="sort"
@@ -271,6 +265,8 @@ export class CatalogManagePageComponent {
   private readonly context = inject(CourseMarketContextService);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
 
   /** Courses archived the course: the catalog stays visible but is read-only. */
@@ -338,17 +334,15 @@ export class CatalogManagePageComponent {
   }
 
   /** Type filter, each option with how many offers of that type the catalog holds. */
-  readonly typeOptions = computed((): GenericRadioOption[] => {
+  readonly typeOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
     return CATEGORY_IDS.map(value => ({
       value,
-      label: this.i18n.t('marketplace.professor.filterOption', {
-        label: this.i18n.t(`marketplace.professor.store.type.${value}`),
-        count:
-          value === 'all'
-            ? this.offers().length
-            : this.offers().filter(offer => offer.itemType === value).length,
-      }),
+      label: this.i18n.t(`marketplace.professor.store.type.${value}`),
+      count:
+        value === 'all'
+          ? this.offers().length
+          : this.offers().filter(offer => offer.itemType === value).length,
     }));
   });
 
@@ -379,7 +373,12 @@ export class CatalogManagePageComponent {
       this.searchQuery().trim() !== '',
   );
 
-  readonly publishLink = computed(() => ['/marketplace/manage', this.courseId(), 'publish']);
+  /** How many filters of the filters popover (not the search) are away from "all". */
+  readonly activeFiltersCount = computed(
+    () => Number(this.selectedCategory() !== 'all') + Number(this.statusFilter() !== 'ALL'),
+  );
+
+  readonly publishLink = computed(() => this.link(this.courseId(), 'publish'));
 
   /** Expired offers keep `active = true` in tpi-market, so they are not counted as active. */
   readonly activeOffersCount = computed(
@@ -394,17 +393,15 @@ export class CatalogManagePageComponent {
   });
 
   /** Status filter with how many offers of the chosen type each one holds. */
-  readonly statusOptions = computed<GenericRadioOption[]>(() => {
+  readonly statusOptions = computed<GenericFilterChipOption[]>(() => {
     this.i18n.lang();
     return STATUS_VALUES.map(value => ({
       value,
-      label: this.i18n.t('marketplace.professor.filterOption', {
-        label: this.i18n.t(`marketplace.manage.status.${value}`),
-        count:
-          value === 'ALL'
-            ? this.offersOfCategory().length
-            : this.offersOfCategory().filter(offer => this.stateOf(offer) === value).length,
-      }),
+      label: this.i18n.t(`marketplace.manage.status.${value}`),
+      count:
+        value === 'ALL'
+          ? this.offersOfCategory().length
+          : this.offersOfCategory().filter(offer => this.stateOf(offer) === value).length,
     }));
   });
 
@@ -466,7 +463,7 @@ export class CatalogManagePageComponent {
     if (this.readOnly()) {
       return;
     }
-    void this.router.navigate(['/marketplace/manage', this.courseId(), 'publish']);
+    void this.router.navigate(this.link(this.courseId(), 'publish'));
   }
 
   onSortChange(value: string): void {
@@ -479,7 +476,7 @@ export class CatalogManagePageComponent {
     if (this.readOnly()) {
       return;
     }
-    void this.router.navigate(['/marketplace/manage', this.courseId(), 'edit', offerId]);
+    void this.router.navigate(this.link(this.courseId(), 'edit', offerId));
   }
 
   /** Pauses or activates an offer in place, then reloads the catalog and says what happened. */
@@ -515,9 +512,14 @@ export class CatalogManagePageComponent {
   }
 
   clearFilters(): void {
+    this.clearPanelFilters();
+    this.searchQuery.set('');
+  }
+
+  /** Resets the filters of the popover and leaves the search as it is. */
+  clearPanelFilters(): void {
     this.selectedCategory.set('all');
     this.statusFilter.set('ALL');
-    this.searchQuery.set('');
   }
 
   /** Order of the list; ties keep the newest offer first. */

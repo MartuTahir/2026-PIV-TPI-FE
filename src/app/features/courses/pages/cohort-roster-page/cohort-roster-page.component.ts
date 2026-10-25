@@ -117,10 +117,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
                 [disabled]="isExporting()"
                 (click)="exportRoster()"
               >
-                {{
-                  (isExporting() ? 'courses.participants.exporting' : 'courses.participants.export')
-                    | t
-                }}
+                {{ (isExporting() ? 'courses.roster.exporting' : 'courses.roster.export') | t }}
               </generic-button>
             </div>
           }
@@ -146,12 +143,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
                   [disabled]="isExporting()"
                   (click)="exportRoster()"
                 >
-                  {{
-                    (isExporting()
-                      ? 'courses.participants.exporting'
-                      : 'courses.participants.export'
-                    ) | t
-                  }}
+                  {{ (isExporting() ? 'courses.roster.exporting' : 'courses.roster.export') | t }}
                 </generic-button>
               }
             </div>

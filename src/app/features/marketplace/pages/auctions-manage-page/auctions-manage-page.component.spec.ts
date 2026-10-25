@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
@@ -13,7 +14,8 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
-import { marketHeaderDataDouble } from '../../data-access/market-header-data.testing';
+import { toMarketDateTime } from '../../data-access/goal-closes-at';
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { AuctionsManagePageComponent } from './auctions-manage-page.component';
 
 const BASE = '/api/market/courses/C1/auctions';
@@ -112,7 +114,6 @@ describe('AuctionsManagePageComponent', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         courseMarketContextDouble(signal(false), { readOnly }),
-        marketHeaderDataDouble(),
       ],
     }).compileComponents();
     TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
@@ -164,13 +165,33 @@ describe('AuctionsManagePageComponent', () => {
     return cards().map(card => card.querySelector('h2')?.textContent?.trim() ?? '');
   }
 
-  function radioLabels(legend: string): string[] {
-    const group = Array.from(element().querySelectorAll('generic-radio-group')).find(
-      candidate => candidate.querySelector('legend')?.textContent?.trim() === legend,
+  /** The chips of the filter named `label`; the filters popover is opened to reach them. */
+  function filterChips(label: string): HTMLButtonElement[] {
+    const frame = fixture.debugElement.query(By.directive(ManageMarketFrameComponent));
+    (frame.componentInstance as ManageMarketFrameComponent).filtersOpen.set(true);
+    fixture.detectChanges();
+    const group = Array.from(
+      document.body.querySelectorAll<HTMLElement>('.filters-panel [role="group"]'),
+    ).find(candidate => candidate.getAttribute('aria-label') === label);
+    if (!group) throw new Error(`No ${label} filter`);
+    return Array.from(group.querySelectorAll<HTMLButtonElement>('button'));
+  }
+
+  /** Visible chip labels of the filter named `label`. */
+  function filterLabels(label: string): string[] {
+    return filterChips(label).map(
+      chip => chip.textContent?.replace(/[ \t\r\n]+/g, ' ').trim() ?? '',
     );
-    return Array.from(group?.querySelectorAll('label.tpi-radio') ?? []).map(label =>
-      textOf(label as HTMLElement).trim(),
+  }
+
+  /** Presses the chip whose label starts with `option` in the filter named `label`. */
+  function pickFilter(label: string, option: string): void {
+    const chip = filterChips(label).find(candidate =>
+      candidate.textContent?.trim().startsWith(option),
     );
+    if (!chip) throw new Error(`No ${option} option in ${label}`);
+    chip.click();
+    fixture.detectChanges();
   }
 
   function buttonNamed(label: string, root: ParentNode = element()): HTMLButtonElement | undefined {
@@ -201,6 +222,26 @@ describe('AuctionsManagePageComponent', () => {
     ).toBe('Vista de las subastas');
   });
 
+  it('counts the filters of the popover on its button, not the search, and clears only them', async () => {
+    await render();
+    await answer();
+    const page = fixture.componentInstance;
+    const badge = (): string | undefined =>
+      element().querySelector('.filters-trigger generic-badge')?.textContent?.trim();
+
+    page.searchQuery.set('turbo');
+    fixture.detectChanges();
+    expect(badge()).toBeUndefined();
+
+    pickFilter('Modalidad', 'Puja ciega');
+    expect(badge()).toBe('1');
+
+    page.clearPanelFilters();
+    fixture.detectChanges();
+    expect(badge()).toBeUndefined();
+    expect(page.searchQuery()).toBe('turbo');
+  });
+
   it('lists open, scheduled, draft and ended auctions, next to open or close first', async () => {
     await render();
     await answer();
@@ -214,7 +255,7 @@ describe('AuctionsManagePageComponent', () => {
     expect(element().querySelector('p.count[role="status"]')?.textContent?.trim()).toBe(
       '4 subastas',
     );
-    expect(radioLabels('Estado')).toEqual([
+    expect(filterLabels('Estado')).toEqual([
       'Todas (4)',
       'En curso (1)',
       'Programadas (1)',
@@ -222,7 +263,7 @@ describe('AuctionsManagePageComponent', () => {
       'Finalizadas (1)',
       'Canceladas (0)',
     ]);
-    expect(radioLabels('Modalidad')).toEqual(['Todas (4)', 'Puja visible (3)', 'Puja ciega (1)']);
+    expect(filterLabels('Modalidad')).toEqual(['Todas (4)', 'Puja visible (3)', 'Puja ciega (1)']);
     // A blind auction never shows its bids; a visible one shows the best.
     expect(cardOf('Turbo de XP').textContent).toContain('Oculta hasta el cierre');
     expect(cardOf('Escudo del final').textContent).toContain('260');
@@ -400,7 +441,10 @@ describe('AuctionsManagePageComponent', () => {
     page.scheduleAt.set('2026-10-28T09:00');
     page.confirmSchedule();
     const request = http.expectOne(`${BASE}/draft-1/schedule`);
-    expect(request.request.body).toEqual({ scheduled_start_at: '2026-10-28T09:00:00', version: 1 });
+    expect(request.request.body).toEqual({
+      scheduled_start_at: toMarketDateTime('2026-10-28T09:00'),
+      version: 1,
+    });
     request.flush({ id: 'draft-1', status: 'SCHEDULED', mode: 'BLIND', version: 2 });
     TestBed.tick();
     flushReloads();

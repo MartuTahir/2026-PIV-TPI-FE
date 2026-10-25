@@ -18,8 +18,8 @@ import { TPipe } from '../../../../core/i18n';
 
 /**
  * Gradebook toolbar, laid out like the participants one: search, the export action and the
- * cards/list toggle on the first row, then the labelled filters. The section filter narrows the
- * challenge columns, so a roadmap with many challenges still fits the screen.
+ * cards/list toggle on the first row, then the student-level filters. The group filter narrows
+ * the roster; the challenge filter narrows the columns/detail view.
  *
  * TEMPORARY: while the challenges screen is retired, a professor reaches the manual correction
  * queue and the submission tracking of each challenge from here.
@@ -74,6 +74,7 @@ import { TPipe } from '../../../../core/i18n';
             </span>
           </generic-button>
           <generic-view-toggle
+            size="control"
             [(mode)]="viewMode"
             [groupLabel]="'courses.grades.toolbar.viewGroup' | t"
             [cardsLabel]="'courses.grades.toolbar.cards' | t"
@@ -93,18 +94,12 @@ import { TPipe } from '../../../../core/i18n';
             [options]="groupOptions()"
           />
         }
-        <generic-select
-          class="filter"
-          [(value)]="status"
-          [label]="'courses.grades.toolbar.status' | t"
-          [options]="statusOptions()"
-        />
-        @if (sectionOptions().length > 2) {
+        @if (challengeOptions().length > 1) {
           <generic-select
             class="filter"
-            [(value)]="sectionId"
-            [label]="'courses.grades.toolbar.section' | t"
-            [options]="sectionOptions()"
+            [(value)]="challengeId"
+            [label]="'courses.grades.toolbar.challenge' | t"
+            [options]="challengeOptions()"
           />
         }
       </div>
@@ -116,13 +111,8 @@ import { TPipe } from '../../../../core/i18n';
 export class CohortGradesToolbarComponent {
   /** Group options, the first one meaning "every group"; hidden when the cohort has no groups. */
   readonly groupOptions = input.required<GenericSelectOption[]>();
-  /** Course status options, the first one meaning "every status". */
-  readonly statusOptions = input.required<GenericSelectOption[]>();
-  /**
-   * Roadmap section options, the first one meaning "every section"; shown only when the roadmap
-   * has more than one section.
-   */
-  readonly sectionOptions = input<GenericSelectOption[]>([]);
+  /** Challenge options, the first one meaning "every challenge"; hidden when there are no challenges. */
+  readonly challengeOptions = input.required<GenericSelectOption[]>();
   /** Link to the manual correction queue; null hides it (only professors may correct). */
   readonly correctionsLink = input<string | null>(null);
   /** One entry per challenge, to open its submission tracking; empty hides the menu. */
@@ -133,14 +123,14 @@ export class CohortGradesToolbarComponent {
   readonly search = model('');
   /** Selected group id, `''` for every group. */
   readonly groupId = model('');
-  /** Selected course status, `''` for every status. */
-  readonly status = model('');
-  /** Section whose challenges are shown as columns, `''` for every section. */
-  readonly sectionId = model('');
+  /** Selected challenge id, `''` for every challenge. */
+  readonly challengeId = model('');
   readonly viewMode = model<ViewMode>('list');
 
   /** The CSV of the students the filters leave was requested. */
   readonly exportRequested = output();
   /** The submission tracking of a challenge was requested; emits the challenge id. */
   readonly submissionsRequested = output<string>();
+  /** The challenge filter changed. */
+  readonly challengeChange = output<string>();
 }

@@ -18,7 +18,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { type Observable, Subscription, catchError, firstValueFrom, of } from 'rxjs';
+import { type Observable, Subscription, catchError, firstValueFrom, of, throwError } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -108,6 +108,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 
 /** G09 Market screen, lazily loaded under `marketplace` in app.routes.ts. */
@@ -143,9 +144,7 @@ type TalkStep = number | { read: string } | 'going';
 import { MaterialAccessComponent } from '../../ui/material-access/material-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
-import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { isDone, UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
-import { StreakComponent } from '../../ui/streak/streak.component';
 import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
 import {
   isUnitLocked,
@@ -169,7 +168,6 @@ import {
   GenericSkeleton,
   GenericProgress,
   GenericTitle,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 function firstMissingNodeId(missing?: MissingRule): string | undefined {
@@ -193,6 +191,20 @@ const CAMERA_KEYS: Record<string, View> = {
   Digit3: 'free',
   Numpad3: 'free',
 };
+
+/**
+ * Whether a failed read says nothing about the unit, so it is worth a retry: network down, a
+ * timeout (408, 425), throttling (429), a server error or any other unexpected answer. Only an
+ * explicit 404 (it is not there) or 403 (it is not yours) means «missing». The port's deliberate
+ * `courses.not-owned-by-roadmap` (courses are listed by Courses, not by Roadmap) is not a
+ * failure either.
+ */
+function isLookupFailure(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return true;
+  if ('code' in err && err.code === 'courses.not-owned-by-roadmap') return false;
+  const status = 'status' in err && typeof err.status === 'number' ? err.status : 0;
+  return status !== 404 && status !== 403;
+}
 
 @Component({
   selector: 'app-hex-world-page',
@@ -218,17 +230,15 @@ const CAMERA_KEYS: Record<string, View> = {
     GenericSkeleton,
     GenericProgress,
     GenericTitle,
-    GenericTooltip,
     GenericCallout,
     GenericEmptyState,
+    ErrorStateComponent,
     GenericIcon,
     NodeDetailComponent,
     MaterialAccessComponent,
     UnitNodeListComponent,
-    LevelHudComponent,
     Icon3dComponent,
     InventoryHudComponent,
-    StreakComponent,
     UnlockBannerComponent,
   ],
   providers: [World3dService],
@@ -239,25 +249,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly i18n = inject(I18nPort);
   private readonly logger = inject(LoggerService);
   private store = inject(RoadmapStore);
-  /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
-  protected readonly level = this.store.level;
-  protected readonly levelFailed = this.store.levelFailed;
-
-  protected retryLevel(): void {
-    this.store.retryLevel();
-  }
   protected readonly progressFailed = this.store.progressFailed;
   protected retryProgress(): void {
     this.store.refreshProgress();
   }
-  /**
-   * Current streak of consecutive days with activity (HU-73, T-73.3), read from the same progress
-   * payload the world already loads. 0 while the progress is not available, so the flame stays
-   * inactive instead of breaking the HUD.
-   */
-  protected readonly streak = computed(() => this.store.progress()?.currentStreak ?? 0);
-  /** Longest streak reached in the cohort (HU-73, T-73.3); 0 while the progress is not available. */
-  protected readonly maxStreak = computed(() => this.store.progress()?.maxStreak ?? 0);
   private port = inject(RoadmapDataPort);
   private inventoryPort = inject(InventoryDataPort);
   private visits = inject(VisitService);
@@ -289,6 +284,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly activeUnitId = signal('');
   readonly title = signal('');
   readonly missing = signal(false);
+  /** The unit could not be looked up (network or server failure): not the same as «not found». */
+  readonly lookupFailed = signal(false);
   readonly loading = signal(true);
   readonly pct = signal(0);
   readonly error = signal('');
@@ -844,7 +841,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Mandatory reading of this unit (HU: reading progress), for the HUD pill. */
   protected readonly readingProgress = rxResource({
+    // The endpoint answers 403 to anyone who is not a student, so a teacher preview must not
+    // ask for it (the rest of the page already treats non-students as a preview).
     params: () => {
+      if (!this.isStudentSession()) return undefined;
       const studentId = this.auth.currentUser()?.id;
       return this.aid() && this.activeUnitId()
         ? { courseCohortId: this.aid(), sectionId: this.activeUnitId(), studentId }
@@ -857,14 +857,25 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
       return this.port
         .getSectionReadingProgress(params.studentId, params.courseCohortId, params.sectionId)
-        .pipe(catchError(() => of(undefined)));
+        .pipe(
+          // 403/404 means this student has no reading progress to show (not enrolled, or the
+          // section is not theirs), not a failed read worth a retry.
+          catchError((error: unknown) =>
+            isLookupFailure(error) ? throwError(() => error) : of(undefined),
+          ),
+        );
     },
   });
+
+  /** Retries only the reading query; does not recreate the world or repeat an attempt. */
+  retryReadingProgress(): void {
+    if (!this.readingProgress.isLoading()) this.readingProgress.reload();
+  }
 
   /** Reading pill text: how many mandatory readings are done, or that there are none. */
   protected readonly readingProgressLabel = computed(() => {
     this.i18n.lang();
-    const p = this.readingProgress.value();
+    const p = this.readingProgress.hasValue() ? this.readingProgress.value() : undefined;
     if (!p) return null;
     return p.mandatoryTotal === 0
       ? this.i18n.t('hexWorld.noMandatory')
@@ -1166,6 +1177,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   private async initWorld(): Promise<void> {
     this.worldReady.set(false);
+    this.lookupFailed.set(false);
+    this.missing.set(false);
     const inputId = this.id() ?? this.route.snapshot.paramMap.get('id') ?? '';
     const inputSectionId = this.sectionId() ?? this.route.snapshot.paramMap.get('sectionId') ?? '';
     const inputBiome = this.biome() ?? this.route.snapshot.queryParamMap.get('biome') ?? '';
@@ -1179,6 +1192,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const found = await this.findSection(id, sectionId);
     // Leaving for the group picker is not a missing unit: no "unit not found" flash meanwhile.
     if (found === 'group-picker') return;
+    if (found === 'lookup-failed') {
+      this.lookupFailed.set(true);
+      return;
+    }
     if (!found) {
       this.missing.set(true);
       return;
@@ -1270,8 +1287,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       });
   }
 
-  reload(): void {
-    window.location.reload();
+  /**
+   * Retries a failed world build in place: the same teardown and rebuild a route change does, so
+   * the page keeps its session and route. Reloading the document is only the fallback when the
+   * teardown itself throws, since the renderer is then in a state we cannot trust.
+   */
+  retryWorld(): void {
+    try {
+      this.rebuildWorld();
+    } catch (e: unknown) {
+      this.logger.error('Failed to rebuild the 3D world, reloading the page', e);
+      window.location.reload();
+    }
   }
 
   /** Switches to a specific camera view and saves preference. */
@@ -2267,8 +2294,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private async findSection(
     courseCohortId: string,
     sectionId: string,
-  ): Promise<{ courseCohortId: string; section: WorldSection } | 'group-picker' | null> {
-    const courses = await firstValueFrom(this.port.listCourses()).catch(() => []);
+  ): Promise<
+    { courseCohortId: string; section: WorldSection } | 'group-picker' | 'lookup-failed' | null
+  > {
+    // Courses whose roadmap (or the course list itself) could not be read for a reason other than
+    // "it is not there": with the unit missing, that is a failure to retry, not a missing unit.
+    const failedIds: string[] = [];
+    let listFailed = false;
+    const courses = await firstValueFrom(this.port.listCourses()).catch((err: unknown) => {
+      listFailed = isLookupFailure(err);
+      return [];
+    });
     const ids = [
       ...(courseCohortId ? [courseCohortId] : []),
       ...courses.map(c => c.courseCohortId).filter(c => c !== courseCohortId),
@@ -2288,6 +2324,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.port.getRoadmap(id, groupId, { quiet: true }),
       ).catch((err: unknown) => {
         if (groupChoicesOf(err)) groupNeededIn.push(id);
+        else if (isLookupFailure(err)) failedIds.push(id);
         return null;
       });
       if (roadmap) roadmaps.push(roadmap);
@@ -2304,6 +2341,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!exact && groupNeededIn.length > 0) {
       return this.toGroupPicker(groupNeededIn[0]);
     }
+    // The unit is in none of the roadmaps that could be read: if the one it should be in failed to
+    // load, saying «not found» (or opening another course's first unit) would be a lie.
+    const failedHere =
+      listFailed || (courseCohortId ? failedIds.includes(courseCohortId) : failedIds.length > 0);
+    if (!exact && failedHere) return 'lookup-failed';
     if (exact) {
       // From the unit down to the section asked: a zone may be inside another zone
       const path = sectionPath(exact.sections, sectionId);

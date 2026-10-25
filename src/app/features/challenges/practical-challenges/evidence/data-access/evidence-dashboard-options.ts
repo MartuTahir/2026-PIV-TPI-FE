@@ -4,12 +4,17 @@ import { EvidenceDistributionEntry } from './evidence-dashboard';
 import { EvidenceDrilldown } from './evidence-drilldown';
 import { EvidenceGroup, evidenceEventGroup } from '../evidence-catalog';
 
+/**
+ * Identity colors only, from the process screen palette (declared by the evidence page), so the
+ * ring agrees with the trail: the tutor is pink there and here, the workspace sky, executions
+ * lime. The tutor is not an error, so no group wears the danger tone.
+ */
 export const EVIDENCE_GROUP_COLORS: Readonly<Record<EvidenceGroup, string>> = {
-  connection: 'var(--tpi-primary)',
-  workspace: 'var(--tpi-success)',
-  execution: 'var(--tpi-warning)',
-  ai: 'var(--tpi-danger)',
-  quality: 'var(--tpi-secondary)',
+  connection: 'var(--evidence-orange)',
+  workspace: 'var(--evidence-sky)',
+  execution: 'var(--evidence-lime)',
+  ai: 'var(--evidence-pink)',
+  quality: 'var(--tpi-text-secondary)',
 };
 
 /** Every type inherits its catalog group's color. */

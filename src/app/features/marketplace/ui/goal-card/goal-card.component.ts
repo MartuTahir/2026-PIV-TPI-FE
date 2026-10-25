@@ -29,6 +29,8 @@ import {
 } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
 /**
  * Presentational card representing a single collective goal in the course listing (US-9480).
  */
@@ -50,17 +52,18 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
       <div class="goal-card">
         <div class="card-header">
           <div class="badges">
-            <generic-badge [tone]="statusTone()">
+            <generic-badge size="sm" [tone]="statusTone()">
               {{ 'marketplace.goals.manage.status.' + goal().status | t }}
             </generic-badge>
             @switch (deadlineState()) {
               @case ('CLOSING_SOON') {
-                <generic-badge tone="gold">
+                <generic-badge size="sm" tone="gold">
                   {{ 'marketplace.goals.manage.deadline.closingSoon' | t }}
                 </generic-badge>
               }
               @case ('CLOSING') {
                 <generic-badge
+                  size="sm"
                   tone="gold"
                   [explanation]="'marketplace.goals.manage.deadline.closingHint' | t"
                 >
@@ -70,29 +73,26 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
             }
             @if (overTargetPercent() !== null) {
               <generic-badge
+                size="sm"
                 tone="success"
                 [explanation]="'marketplace.goals.manage.overTarget.hint' | t"
               >
                 {{ 'marketplace.goals.manage.overTarget.label' | t }}
               </generic-badge>
             }
-            <generic-badge appearance="outline" tone="neutral">
-              {{ 'marketplace.goals.manage.benefitType.' + goal().benefitType | t }}
-            </generic-badge>
-            <generic-badge appearance="outline" tone="neutral">
-              {{
-                'marketplace.goals.manage.goalDetails.mode' +
-                  (goal().contributionMode === 'FREE' ? 'Free' : 'Fixed') | t
-              }}
-            </generic-badge>
           </div>
 
-          <a
-            class="goal-title-link"
-            [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
-          >
+          <a class="goal-title-link" [routerLink]="link(courseId(), 'goals', goal().goalId)">
             <h2 class="goal-title">{{ goal().title }}</h2>
           </a>
+          <!-- Benefit and mode are secondary in the preview: one muted line instead of two more chips. -->
+          <p class="goal-kind">
+            {{ 'marketplace.goals.manage.benefitType.' + goal().benefitType | t }} ·
+            {{
+              'marketplace.goals.manage.goalDetails.mode' +
+                (goal().contributionMode === 'FREE' ? 'Free' : 'Fixed') | t
+            }}
+          </p>
         </div>
 
         <div class="progress-block">
@@ -138,7 +138,7 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   genericButton
                   variant="secondary"
                   size="sm"
-                  [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
+                  [routerLink]="link(courseId(), 'goals', goal().goalId)"
                 >
                   {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
                 </a>
@@ -163,7 +163,7 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   genericButton
                   variant="ghost"
                   size="sm"
-                  [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
+                  [routerLink]="link(courseId(), 'goals', goal().goalId, 'edit')"
                 >
                   {{ 'marketplace.goals.manage.actions.edit' | t }}
                 </a>
@@ -210,6 +210,8 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 })
 export class GoalCardComponent {
   private readonly i18n = inject(I18nPort);
+
+  protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
   readonly goal = input.required<GoalSummary>();

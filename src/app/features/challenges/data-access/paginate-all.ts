@@ -23,7 +23,7 @@ export function paginateAll<T>(http: HttpGenericService, endpoint: string): Obse
           !Array.isArray(result.content) ||
           (result.content.length === 0 && index + 1 < result.totalPages)
         ) {
-          throw new Error('Invalid pagination from ' + endpoint);
+          throw new Error('Invalid pagination response');
         }
         return result;
       }),

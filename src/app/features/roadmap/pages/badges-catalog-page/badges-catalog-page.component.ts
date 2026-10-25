@@ -30,7 +30,6 @@ import {
   GenericText,
   GenericTextarea,
   GenericTitle,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -68,6 +67,8 @@ function isNotFound(err: unknown): boolean {
 /** i18n key of a remove failure; a 403 (not owner / system badge) is the forbidden message. */
 function removeErrorMessageKey(err: unknown): string {
   if (err instanceof BadgesApiError) {
+    if (err.status === 401) return 'badges.catalog.errors.session';
+    if (err.status === 429) return 'badges.catalog.errors.limited';
     if (
       err.status === 403 ||
       err.code === 'course.not-owner' ||
@@ -122,7 +123,6 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericText,
     GenericTextarea,
     GenericTitle,
-    GenericTooltip,
     TPipe,
   ],
   templateUrl: './badges-catalog-page.component.html',

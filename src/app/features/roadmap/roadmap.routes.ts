@@ -89,15 +89,6 @@ export const ROADMAP_ROUTES: Routes = [
       { path: 'teacher/map/:id', redirectTo: 'teacher/course/:id/map' },
       // The student enters a course from My courses (/courses); this former home only redirects.
       { path: 'student', pathMatch: 'full', redirectTo: '/courses' },
-      // Customization of the avatar that walks the section board.
-      {
-        path: 'student/avatar',
-        title: () => inject(I18nPort).t('navbar.account.character'),
-        loadComponent: () =>
-          import('./pages/avatar-editor-page/avatar-editor-page.component').then(
-            m => m.AvatarEditorPageComponent,
-          ),
-      },
       // Worlds hub of the course
       {
         path: 'play/:id',

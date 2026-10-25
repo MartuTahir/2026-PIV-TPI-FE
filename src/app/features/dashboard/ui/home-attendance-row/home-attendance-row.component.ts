@@ -9,7 +9,13 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericListItem, GenericProgress, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericListItem,
+  GenericProgress,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { AttendanceService } from '../../../courses/data-access/attendance/attendance.service';
@@ -18,7 +24,15 @@ import { AttendanceService } from '../../../courses/data-access/attendance/atten
 @Component({
   selector: 'app-home-attendance-row',
   standalone: true,
-  imports: [RouterLink, GenericBadge, GenericListItem, GenericProgress, GenericSkeleton, TPipe],
+  imports: [
+    RouterLink,
+    GenericBadge,
+    GenericButton,
+    GenericListItem,
+    GenericProgress,
+    GenericSkeleton,
+    TPipe,
+  ],
   template: `
     <generic-list-item
       [title]="name()"
@@ -30,7 +44,12 @@ import { AttendanceService } from '../../../courses/data-access/attendance/atten
       <span trailing class="reading">
         @if (current().isLoading()) {
           <generic-skeleton variant="text" [lines]="1" />
-        } @else if (current().error() || !current().value()) {
+        } @else if (current().error()) {
+          <span class="muted">{{ 'homeSummary.loadError' | t }}</span>
+          <generic-button variant="ghost" size="sm" (click)="current().reload()">
+            {{ 'homeSummary.retry' | t }}
+          </generic-button>
+        } @else if (!current().value()) {
           <span class="muted">{{ 'homeSummary.unavailable' | t }}</span>
         } @else if (isStudent()) {
           @if (mine.value()?.attendancePercent; as percent) {

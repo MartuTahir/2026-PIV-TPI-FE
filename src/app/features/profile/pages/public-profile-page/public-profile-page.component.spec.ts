@@ -1,6 +1,7 @@
 import { Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
 
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
@@ -56,6 +57,19 @@ describe('PublicProfilePageComponent', () => {
 
   let profileRequests = 0;
   let adminListings = 0;
+  /** How the mini profile fails when the test gives no mini profile. */
+  let miniFailure: () => unknown = () => new Error('404');
+  /** Answers of the mini profile after the first one, for the retry tests. */
+  let laterMini: MiniProfile | null = null;
+  let miniRequests = 0;
+  /** Options of the last full-profile request, to check it skips the global toast. */
+  let profileOptions: { quiet?: boolean } | undefined;
+
+  // Reset here, not at the end of a test: a failed expect would otherwise leak them to the next one.
+  afterEach(() => {
+    miniFailure = (): unknown => new Error('404');
+    laterMini = null;
+  });
 
   function miniOf(profile: PublicProfile): MiniProfile {
     return {
@@ -78,10 +92,12 @@ describe('PublicProfilePageComponent', () => {
   ): void {
     profileRequests = 0;
     adminListings = 0;
+    miniRequests = 0;
 
     class ProfileServiceStub {
-      getPublicProfile(_id: string): Observable<PublicProfile> {
+      getPublicProfile(_id: string, options?: { quiet?: boolean }): Observable<PublicProfile> {
         profileRequests += 1;
+        profileOptions = options;
         return viewerRole === 'STUDENT'
           ? throwError(() => new Error('403: closed to a STUDENT'))
           : of(profile);
@@ -90,7 +106,9 @@ describe('PublicProfilePageComponent', () => {
 
     class MiniProfileServiceStub {
       get(_id: string): Observable<MiniProfile> {
-        return mini ? of(mini) : throwError(() => new Error('404'));
+        miniRequests += 1;
+        const answer = miniRequests > 1 && laterMini ? laterMini : mini;
+        return answer ? of(answer) : throwError(miniFailure);
       }
     }
 
@@ -269,16 +287,43 @@ describe('PublicProfilePageComponent', () => {
     });
 
     it('says the profile was not found when the account does not exist', () => {
+      miniFailure = (): unknown => new HttpErrorResponse({ status: 404 });
       setUp(classmate, [], 'STUDENT', null);
 
       expect(compiled.textContent).toContain('No encontramos este perfil.');
+      expect(compiled.textContent).not.toContain('Reintentar');
     });
+
+    it('says the server could not be reached, not that the account is missing, and retries', () => {
+      miniFailure = (): unknown => new HttpErrorResponse({ status: 0 });
+      laterMini = miniOf(classmate);
+      setUp(classmate, [], 'STUDENT', null);
+
+      expect(compiled.textContent).toContain('No pudimos comunicarnos con el servidor');
+      expect(compiled.textContent).not.toContain('No encontramos este perfil.');
+
+      compiled.querySelector<HTMLElement>('generic-empty-state generic-button')?.click();
+      fixture.detectChanges();
+
+      expect(miniRequests).toBe(2);
+      expect(compiled.textContent).toContain('Bruno');
+    });
+  });
+
+  it('shows the full profile with a warning when the mini profile got no answer', () => {
+    miniFailure = (): unknown => new HttpErrorResponse({ status: 503 });
+    setUp(adminViewOfProfile, [], 'ADMIN', null);
+
+    expect(compiled.querySelector('generic-callout')?.textContent).toContain(
+      'No pudimos cargar toda la información de este perfil',
+    );
   });
 
   it('still asks staff for the full profile and the directory', () => {
     setUp(adminViewOfProfile, [], 'ADMIN');
 
     expect(profileRequests).toBe(1);
+    expect(profileOptions).toEqual({ quiet: true });
     expect(adminListings).toBe(1);
   });
 });

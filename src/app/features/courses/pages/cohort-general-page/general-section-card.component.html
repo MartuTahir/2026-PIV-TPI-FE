@@ -1,5 +1,7 @@
 <article
   class="section-card tpi-card tpi-studs"
+  [attr.data-section-title]="section().title"
+  tabindex="-1"
   [class.compact]="section().settings.presentation.displayStyle === 'COMPACT'"
   [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
   [style.--section-accent]="section().settings.presentation.accentColor | visionColor"
@@ -24,6 +26,7 @@
                 </span>
               </generic-badge>
             }
+            <app-help-hint [topic]="help.lockedSections" />
           </span>
           <app-rich-content
             class="section-description"
@@ -108,14 +111,19 @@
     >
       <summary
         class="section-summary"
+        [attr.aria-keyshortcuts]="
+          canWrite() && !section().parentSectionId ? 'Alt+ArrowUp Alt+ArrowDown' : null
+        "
         [class.can-drag]="canWrite()"
         [class.has-menu]="canWrite()"
         (pointerdown)="onSummaryPointerDown($event)"
         (pointermove)="onSummaryPointerMove($event)"
+        (pointerup)="onSummaryPointerUp()"
+        (pointercancel)="onSummaryPointerUp()"
         (click)="onSummaryClick($event)"
       >
         @if (canWrite()) {
-          <span class="drag-handle" aria-hidden="true">
+          <span class="drag-handle" cdkDragHandle aria-hidden="true">
             <!-- ui-review: decorative handle (aria-hidden); the kit has no grip/drag icon yet. -->
             <svg viewBox="0 0 24 24">
               <circle cx="9" cy="6" r="1.7" />
@@ -211,6 +219,11 @@
               part="rule"
               [sectionTitle]="section().title"
               [canWrite]="canWrite()"
+              (click)="$event.preventDefault(); $event.stopPropagation()"
+              (keydown)="$event.stopPropagation()"
+              (keyup)="$event.preventDefault(); $event.stopPropagation()"
+              (pointerdown)="$event.stopPropagation()"
+              (mousedown)="$event.stopPropagation()"
             />
           }
         </div>
@@ -229,6 +242,12 @@
                 <app-rich-content
                   class="section-content"
                   [html]="section().settings.content.html"
+                />
+              } @else if (section().settings.content.format.toUpperCase() === 'MARKDOWN') {
+                <app-section-markdown
+                  class="section-content"
+                  [markdown]="section().settings.content.html"
+                  [topHeadingLevel]="4"
                 />
               } @else {
                 <p class="section-content plain-text">

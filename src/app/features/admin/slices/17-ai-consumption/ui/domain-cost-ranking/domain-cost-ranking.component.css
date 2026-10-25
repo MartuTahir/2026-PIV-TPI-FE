@@ -1,0 +1,84 @@
+:host {
+  display: flex;
+}
+
+/* The chart card is the only surface of the block; the heading and the source sit on the page. The
+   block fills the height of the column beside it. */
+.ranking {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.empty-notice {
+  color: var(--tpi-text-secondary);
+  font-style: italic;
+  text-align: center;
+  margin: 0;
+}
+
+/* Where the figures come from, and the way to the full table; it stays at the foot of the block. */
+.source {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: auto 0 0;
+  color: var(--tpi-text-secondary);
+}
+
+/* The donut on the left, the legend beside it; a narrow block stacks them. */
+.chart {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-3) var(--space-4);
+}
+
+/* A ring: the gradient is the whole disc and the mask cuts the hole. */
+.donut {
+  flex: none;
+  inline-size: 9rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  mask: radial-gradient(circle, transparent 54%, currentcolor 55%);
+}
+
+.legend {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Swatch, name (wraps), share. */
+.legend li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+
+.swatch {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border-radius: 2px;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.share {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
