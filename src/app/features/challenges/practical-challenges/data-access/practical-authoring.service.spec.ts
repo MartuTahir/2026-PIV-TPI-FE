@@ -21,6 +21,7 @@ import {
   practicalAuthoringDecisionEndpoint,
   practicalAuthoringOperationEndpoint,
   practicalAuthoringOperationsEndpoint,
+  practicalAuthoringPendingProposalEndpoint,
   practicalAuthoringProposalEndpoint,
   toPracticalAuthoringError,
 } from './practical-authoring.service';
@@ -93,12 +94,99 @@ describe('PracticalAuthoringService', () => {
     expect(practicalAuthoringOperationEndpoint('challenge-1', 'operation 1')).toBe(
       '/practical-challenge/challenges/challenge-1/authoring/operations/operation%201',
     );
+    expect(practicalAuthoringPendingProposalEndpoint('challenge-1')).toBe(
+      '/practical-challenge/challenges/challenge-1/authoring/proposals/pending',
+    );
     expect(practicalAuthoringProposalEndpoint('challenge-1', 'proposal-1')).toBe(
       '/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1',
     );
     expect(practicalAuthoringDecisionEndpoint('challenge-1', 'proposal-1')).toBe(
       '/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1/decision',
     );
+  });
+
+  it('keys the recovery read as a resource without retrying or duplicating the base', async () => {
+    service.selectOperation('challenge-1', 'operation 1');
+    TestBed.tick();
+
+    const request = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/operations/operation%201',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)).toBe(true);
+    request.flush(operationWire({ status: 'GENERATING' }));
+    await settled();
+
+    expect(service.operation.value()?.status).toBe('GENERATING');
+  });
+
+  it('keeps a missing tracked operation in the resource and never creates one', async () => {
+    service.selectOperation('challenge-1', 'operation-1');
+    TestBed.tick();
+
+    http
+      .expectOne('/api/practical-challenge/challenges/challenge-1/authoring/operations/operation-1')
+      .flush(
+        {
+          status: 404,
+          code: 'authoring_operation_not_found',
+          detail: 'The operation does not exist',
+        },
+        { status: 404, statusText: 'Not Found' },
+      );
+    await settled();
+
+    expect(service.operation.error()).toBeTruthy();
+    http.expectNone('/api/practical-challenge/challenges/challenge-1/authoring/operations');
+  });
+
+  it('discovers the pending proposal without a local id and decodes its wire body', async () => {
+    service.selectPendingProposal('challenge-1');
+    TestBed.tick();
+
+    const request = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/proposals/pending',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)).toBe(true);
+    request.flush(proposalWire());
+    await settled();
+
+    const discovered = service.pendingProposal.value();
+    expect(discovered?.proposalId).toBe('proposal-1');
+    expect(discovered?.operations[0]?.beforeSha256).toBe('before-1');
+    expect(discovered?.operations[0]?.afterContent).toBe('línea con acentos\r\nsegunda línea');
+  });
+
+  it('keeps the 204 absence as a settled null instead of an error', async () => {
+    service.selectPendingProposal('challenge-1');
+    TestBed.tick();
+
+    http
+      .expectOne('/api/practical-challenge/challenges/challenge-1/authoring/proposals/pending')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await settled();
+
+    expect(service.pendingProposal.error()).toBeFalsy();
+    expect(service.pendingProposal.hasValue()).toBe(true);
+    expect(service.pendingProposal.value()).toBeNull();
+  });
+
+  it('never reads the pending route as a proposal id and never creates on absence', async () => {
+    service.selectPendingProposal('challenge-1');
+    TestBed.tick();
+    http
+      .expectOne('/api/practical-challenge/challenges/challenge-1/authoring/proposals/pending')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await settled();
+
+    http.expectNone(
+      '/api/practical-challenge/challenges/challenge-1/authoring/proposals/pending/decision',
+    );
+    http.expectNone('/api/practical-challenge/challenges/challenge-1/authoring/operations');
+    expect(service.pendingProposal.value()).toBeNull();
   });
 
   it('creates an operation with snake_case body and the Idempotency-Key header', async () => {

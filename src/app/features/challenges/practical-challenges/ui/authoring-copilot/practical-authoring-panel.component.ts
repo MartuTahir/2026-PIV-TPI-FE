@@ -14,7 +14,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
   GenericCheckbox,
   GenericIcon,
   GenericTextarea,
@@ -23,12 +22,7 @@ import {
 
 import { TPipe } from '../../../../../core/i18n';
 
-import { MonacoDiffEditorComponent } from '../monaco/monaco-diff-editor.component';
-import {
-  AuthoringDraftFile,
-  AuthoringFileChange,
-  AuthoringFileChangeKind,
-} from './practical-authoring-acceptance';
+import { AuthoringFileChange, AuthoringFileChangeKind } from './practical-authoring-acceptance';
 
 /** Lifecycle of the copilot as the panel renders it. */
 export type AuthoringCopilotPhase =
@@ -66,12 +60,10 @@ export interface AuthoringPanelProposal {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
     GenericCheckbox,
     GenericIcon,
     GenericTextarea,
     GenericTitle,
-    MonacoDiffEditorComponent,
     TPipe,
   ],
   templateUrl: './practical-authoring-panel.component.html',
@@ -86,13 +78,14 @@ export class PracticalAuthoringPanelComponent {
   readonly disabledReason = input('');
   readonly phase = input<AuthoringCopilotPhase>('idle');
   readonly proposal = input<AuthoringPanelProposal | null>(null);
-  readonly files = input<readonly AuthoringDraftFile[]>([]);
   readonly statusMessage = input('');
   readonly errorMessage = input('');
   readonly confirmed = input(false);
-  readonly languageForPath = input<(path: string) => string>(() => 'plaintext');
+  readonly recoveryFailed = input(false);
+  readonly previewPath = model<string | null>(null);
 
   readonly generate = output<string>();
+  readonly retryRecovery = output<void>();
   readonly accept = output<readonly string[]>();
   readonly reject = output<void>();
   readonly consultStatus = output<void>();
@@ -102,7 +95,6 @@ export class PracticalAuthoringPanelComponent {
 
   readonly instruction = signal('');
   readonly selected = signal<ReadonlySet<string>>(new Set());
-  readonly previewPath = signal<string | null>(null);
   private lastProposalId: string | null = null;
 
   readonly busy = computed(() => {
@@ -116,9 +108,6 @@ export class PracticalAuthoringPanelComponent {
     () => this.enabled() && !this.busy() && this.instruction().trim().length > 0,
   );
   readonly canAccept = computed(() => !this.busy() && this.selected().size > 0);
-  readonly previewChange = computed(() =>
-    this.proposal()?.operations.find(change => change.path === this.previewPath()),
-  );
   readonly phaseKey = computed(() => `practicalAuthoringCopilot.phase.${this.phase()}`);
   readonly phaseTone = computed<'neutral' | 'primary' | 'gold' | 'success' | 'danger'>(() => {
     switch (this.phase()) {
@@ -187,10 +176,6 @@ export class PracticalAuthoringPanelComponent {
 
   clearSelection(): void {
     this.selected.set(new Set());
-  }
-
-  currentContent(path: string): string {
-    return this.files().find(file => file.path === path)?.content ?? '';
   }
 
   kindTone(kind: AuthoringFileChangeKind): 'success' | 'primary' | 'danger' {

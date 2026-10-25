@@ -106,6 +106,11 @@ import {
   isPracticalAuthoringOperationActive,
 } from '../../data-access/practical-authoring.models';
 import {
+  clearPracticalAuthoringTracking,
+  readPracticalAuthoringTracking,
+  writePracticalAuthoringTracking,
+} from '../../data-access/practical-authoring-recovery.store';
+import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
   BugFixBaselineNotice,
@@ -141,6 +146,7 @@ import {
 } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RefactoringBaselinePanelComponent } from '../../ui/refactoring-baseline-panel/refactoring-baseline-panel.component';
+import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { ProvisioningBannersComponent } from '../../ui/provisioning-banners/provisioning-banners.component';
 import {
   AuthoringCopilotPhase,
@@ -151,6 +157,7 @@ import {
   AuthoringAcceptanceFailure,
   AuthoringContextSnapshot,
   AuthoringDraftFile,
+  AuthoringFileChangeKind,
   applyAcceptedDecision,
   validateAuthoringAcceptance,
 } from '../../ui/authoring-copilot/practical-authoring-acceptance';
@@ -220,6 +227,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     MonacoEditorComponent,
     RefactoringBaselinePanelComponent,
     MarkdownViewerComponent,
+    MonacoDiffEditorComponent,
     ProvisioningBannersComponent,
     PracticalAuthoringPanelComponent,
   ],
@@ -787,15 +795,54 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     {{ 'practicalAuthoringCopilot.activator' | t }}
                   </button>
                 </div>
-                <app-monaco-editor
-                  class="code-editor"
-                  [value]="selectedFile()?.content ?? ''"
-                  [language]="languageForPath(selectedPath() ?? '')"
-                  [readOnly]="!selectedFile() || saving()"
-                  [lineMarks]="bugFixTestMarks()"
-                  [tabFocusHint]="'practicalAuthoringV2.tabFocusHint' | t"
-                  (valueChange)="editContent($event)"
-                />
+                @if (copilotPreviewChange(); as change) {
+                  <div class="diff-review" data-testid="copilot-central-diff">
+                    <div class="diff-review-header">
+                      <div class="diff-review-title">
+                        <generic-badge
+                          size="sm"
+                          appearance="soft"
+                          [tone]="copilotKindTone(change.operation)"
+                        >
+                          {{ copilotKindKey(change.operation) | t }}
+                        </generic-badge>
+                        <span class="diff-review-path">
+                          {{ 'practicalAuthoringCopilot.previewTitle' | t: { path: change.path } }}
+                        </span>
+                      </div>
+                      <button
+                        genericButton
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        data-testid="copilot-back-to-editor"
+                        (click)="closeCopilotPreview()"
+                      >
+                        <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
+                        {{ 'practicalAuthoringCopilot.backToEditor' | t }}
+                      </button>
+                    </div>
+                    <p class="diff-review-hint">
+                      {{ 'practicalAuthoringCopilot.previewHint' | t }}
+                    </p>
+                    <app-monaco-diff-editor
+                      class="code-editor diff-review-editor"
+                      [original]="copilotPreviewOriginal()"
+                      [modified]="copilotPreviewModified()"
+                      [language]="languageForPath(change.path)"
+                    />
+                  </div>
+                } @else {
+                  <app-monaco-editor
+                    class="code-editor"
+                    [value]="selectedFile()?.content ?? ''"
+                    [language]="languageForPath(selectedPath() ?? '')"
+                    [readOnly]="!selectedFile() || saving()"
+                    [lineMarks]="bugFixTestMarks()"
+                    [tabFocusHint]="'practicalAuthoringV2.tabFocusHint' | t"
+                    (valueChange)="editContent($event)"
+                  />
+                }
               </section>
               <div
                 class="copilot-resizer"
@@ -824,12 +871,13 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   [disabledReason]="copilotGateReason() ?? ''"
                   [phase]="copilotPhase()"
                   [proposal]="copilotProposal()"
-                  [files]="draftFiles()"
+                  [(previewPath)]="copilotPreviewPath"
                   [statusMessage]="copilotStatus()"
                   [errorMessage]="copilotError()"
                   [confirmed]="copilotConfirmed()"
-                  [languageForPath]="copilotLanguageForPath"
+                  [recoveryFailed]="copilotRecoveryFailed()"
                   (generate)="startCopilotGeneration($event)"
+                  (retryRecovery)="retryCopilotRecovery()"
                   (accept)="acceptCopilotProposal($event)"
                   (reject)="rejectCopilotProposal()"
                   (consultStatus)="consultCopilotDecision()"
@@ -1200,7 +1248,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly auth = inject(AuthService);
   private readonly practicalAuthoring = inject(PracticalAuthoringService);
   private readonly practicalAuthoringPoller = inject(PracticalAuthoringPoller);
-  readonly copilotLanguageForPath = monacoLanguageForPath;
   readonly copilotOpen = signal(false);
   readonly copilotPhase = signal<AuthoringCopilotPhase>('idle');
   readonly copilotProposal = signal<PracticalAuthoringProposal | null>(null);
@@ -1209,6 +1256,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly copilotConsulting = signal(false);
   readonly copilotConfirmed = signal(false);
   readonly copilotMetadataRefreshing = signal(false);
+  /** Proposal path shown in the central diff instead of the normal editor. */
+  readonly copilotPreviewPath = signal<string | null>(null);
+  /** File currently under review; only a live proposal can replace the editor. */
+  readonly copilotPreviewChange = computed(() => {
+    const phase = this.copilotPhase();
+    if (phase !== 'ready' && phase !== 'deciding' && phase !== 'uncertain') return undefined;
+    const path = this.copilotPreviewPath();
+    if (!path) return undefined;
+    return this.copilotProposal()?.operations.find(change => change.path === path);
+  });
+  /** Saved side of the central comparison: empty for a file the proposal creates. */
+  readonly copilotPreviewOriginal = computed(() => {
+    const change = this.copilotPreviewChange();
+    if (!change || change.operation === 'CREATE') return '';
+    return this.draftFiles().find(file => file.path === change.path)?.content ?? '';
+  });
+  /** Proposed side of the central comparison: empty for a file the proposal deletes. */
+  readonly copilotPreviewModified = computed(() => this.copilotPreviewChange()?.afterContent ?? '');
   /**
    * Challenge whose provisioning was seen in progress. When it turns READY the detail read before
    * that transition still carries no revision, so its metadata is refreshed once for that challenge.
@@ -1216,6 +1281,26 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private copilotRevisionRefreshChallenge: string | undefined;
   private copilotAttempt = 0;
   private copilotUserId: string | null = null;
+  private copilotRecoveryStarted = false;
+  /** True while a pending proposal must be discovered or a tracked operation revalidated. */
+  readonly copilotRecoveryPending = signal(false);
+  /** True when the last recovery read failed transiently and can be retried. */
+  readonly copilotRecoveryFailed = signal(false);
+  /** Step of the reload recovery that is still unresolved. */
+  private readonly copilotRecoveryStep = signal<'discovery' | 'operation' | null>(null);
+  /** Context of the authoritative pending-proposal discovery. */
+  private readonly copilotDiscoveryTarget = signal<{
+    readonly challengeId: string;
+    readonly attempt: number;
+    readonly userId: string | null;
+  } | null>(null);
+  /** Ids of the tracked operation the fallback recovery resource is reading. */
+  private readonly copilotRecoveryTarget = signal<{
+    readonly challengeId: string;
+    readonly operationId: string;
+    readonly attempt: number;
+    readonly userId: string | null;
+  } | null>(null);
   private copilotPendingStart: {
     readonly key: string;
     readonly instruction: string;
@@ -1286,6 +1371,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.i18n.lang();
     if (!this.permissions.can('authorChallenges')) {
       return this.i18n.t('practicalAuthoringCopilot.gate.forbidden');
+    }
+    // A pending tracked operation must be resolved before a new generation can
+    // start; a transient failure keeps the gate closed until the retry answers.
+    if (this.copilotRecoveryPending()) {
+      return this.i18n.t(
+        this.copilotRecoveryFailed()
+          ? 'practicalAuthoringCopilot.recovery.failedGate'
+          : 'practicalAuthoringCopilot.recovery.checking',
+      );
     }
     const challenge = this.service.challenge;
     if (this.copilotMetadataRefreshing() || challenge.isLoading() || !challenge.hasValue()) {
@@ -2400,15 +2494,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (proposal.status === 'REJECTED') {
         this.copilotPhase.set('rejected');
         this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.rejected'));
+        this.clearCopilotTracking(proposal.challengeId, this.auth.currentUser()?.id ?? null);
         return;
       }
       if (proposal.status === 'STALE') {
         this.copilotPhase.set('stale');
         this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.stale'));
+        this.clearCopilotTracking(proposal.challengeId, this.auth.currentUser()?.id ?? null);
         return;
       }
       this.copilotPhase.set('expired');
       this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.expired'));
+      this.clearCopilotTracking(proposal.challengeId, this.auth.currentUser()?.id ?? null);
     });
     effect(() => {
       const resource = this.practicalAuthoring.proposal;
@@ -2424,6 +2521,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.expired'));
           this.copilotProposal.set(null);
           this.copilotDecisionContext = null;
+          this.clearCopilotTracking(this.challengeId(), this.auth.currentUser()?.id ?? null);
           return;
         }
         if (error.code === 'stale_authoring_proposal') {
@@ -2431,6 +2529,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.stale'));
           this.copilotProposal.set(null);
           this.copilotDecisionContext = null;
+          this.clearCopilotTracking(this.challengeId(), this.auth.currentUser()?.id ?? null);
           return;
         }
         this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.uncertain.consultFailed'));
@@ -2440,12 +2539,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (error.code === 'authoring_proposal_expired' || error.status === 410) {
         this.copilotPhase.set('expired');
         this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.expired'));
+        this.clearCopilotTracking(this.challengeId(), this.auth.currentUser()?.id ?? null);
         return;
       }
       if (error.code === 'stale_authoring_proposal') {
         this.copilotPhase.set('stale');
         this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.stale'));
+        this.clearCopilotTracking(this.challengeId(), this.auth.currentUser()?.id ?? null);
         return;
+      }
+      if (error.status === 403 || error.status === 404) {
+        this.clearCopilotTracking(this.challengeId(), this.auth.currentUser()?.id ?? null);
       }
       this.copilotPhase.set('failed');
       this.copilotError.set(this.copilotErrorKey(error));
@@ -2456,11 +2560,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (error.status === 410) {
         this.copilotPhase.set('expired');
         this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.expired'));
+        this.clearCopilotTracking(this.challengeId(), this.auth.currentUser()?.id ?? null);
         return;
       }
       if (error.status === 403 || error.status === 404) {
         this.copilotPhase.set('failed');
         this.copilotError.set(this.copilotErrorKey(error));
+        this.clearCopilotTracking(this.challengeId(), this.auth.currentUser()?.id ?? null);
         return;
       }
       if (this.copilotPhase() === 'active') {
@@ -2503,6 +2609,226 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.copilotUserId = userId;
       untracked(() => this.resetCopilot());
     });
+    effect(() => {
+      if (!this.copilotOpen()) this.copilotPreviewPath.set(null);
+    });
+    // Authoritative discovery: entering or reloading the challenge shows the
+    // current pending proposal even when this browser kept no tracking. The gate
+    // stays closed while it resolves, so no generation can race the discovery.
+    effect(() => {
+      const challengeId = this.challengeId();
+      const userId = this.auth.currentUser()?.id ?? null;
+      if (!challengeId || this.copilotRecoveryStarted) return;
+      if (!this.permissions.can('authorChallenges')) return;
+      this.copilotRecoveryStarted = true;
+      this.copilotRecoveryStep.set('discovery');
+      this.copilotRecoveryPending.set(true);
+      this.copilotRecoveryFailed.set(false);
+      this.copilotDiscoveryTarget.set({ challengeId, attempt: this.copilotAttempt, userId });
+      this.practicalAuthoring.selectPendingProposal(challengeId);
+    });
+    effect(() => {
+      const target = this.copilotDiscoveryTarget();
+      if (!target || this.copilotRecoveryStep() !== 'discovery') return;
+      if (!this.isCopilotContextCurrent(target.challengeId, target.attempt, target.userId)) return;
+      const resource = this.practicalAuthoring.pendingProposal;
+      if (resource.isLoading()) return;
+      const failure = resource.error();
+      if (failure) {
+        const error = toPracticalAuthoringError(
+          failure,
+          'GET practical authoring pending proposal',
+        );
+        // A deployment without the discovery route answers 404 and an unknown
+        // challenge answers the same: fall back to this browser's tracking.
+        if (error.status === 404) {
+          this.beginTrackedOperationRecovery(target);
+          return;
+        }
+        // No access or no challenge to recover: settle the check instead of
+        // keeping the gate closed forever.
+        if (error.status === 403 || error.status === 410) {
+          this.finishCopilotRecovery();
+          this.clearCopilotTracking(target.challengeId, target.userId);
+          return;
+        }
+        // Transient: keep the gate closed until the retry answers. The panel
+        // offers the retry action, so no generation can slip in between.
+        this.copilotRecoveryFailed.set(true);
+        this.copilotRecoveryPending.set(true);
+        this.copilotOpen.set(true);
+        return;
+      }
+      if (!resource.hasValue()) return;
+      const proposal = resource.value();
+      if (!proposal) {
+        this.beginTrackedOperationRecovery(target);
+        return;
+      }
+      if (proposal.challengeId !== target.challengeId) return;
+      // The central comparison needs the seeded draft as its saved side.
+      if (this.seededFor() !== target.challengeId) return;
+      this.finishCopilotRecovery();
+      this.presentRecoveredProposal(proposal, target.userId);
+    });
+    effect(() => {
+      const target = this.copilotRecoveryTarget();
+      if (!target || this.copilotRecoveryStep() !== 'operation') return;
+      if (!this.isCopilotContextCurrent(target.challengeId, target.attempt, target.userId)) return;
+      const resource = this.practicalAuthoring.operation;
+      if (resource.isLoading()) return;
+      const failure = resource.error();
+      if (failure) {
+        const error = toPracticalAuthoringError(failure, 'GET practical authoring operation');
+        if (error.status === 403 || error.status === 404 || error.status === 410) {
+          this.finishCopilotRecovery();
+          this.clearCopilotTracking(target.challengeId, target.userId);
+          return;
+        }
+        // Transient: keep the id and keep generation blocked until the retry
+        // answers. The panel offers the retry action.
+        this.copilotRecoveryFailed.set(true);
+        this.copilotRecoveryPending.set(true);
+        this.copilotOpen.set(true);
+        return;
+      }
+      if (!resource.hasValue()) return;
+      const operation = resource.value();
+      if (
+        operation?.challengeId !== target.challengeId ||
+        operation?.operationId !== target.operationId
+      ) {
+        return;
+      }
+      this.finishCopilotRecovery();
+      if (isPracticalAuthoringOperationActive(operation.status)) {
+        this.copilotOpen.set(true);
+        this.observeCopilotOperation(operation);
+        return;
+      }
+      if (operation.status === 'READY' && operation.proposalId) {
+        this.copilotOpen.set(true);
+        this.applyCopilotOperation(operation);
+        return;
+      }
+      this.clearCopilotTracking(target.challengeId, target.userId);
+      this.applyCopilotOperation(operation);
+    });
+  }
+
+  /** Reads the tracked operation only when discovery found no pending proposal. */
+  private beginTrackedOperationRecovery(target: {
+    readonly challengeId: string;
+    readonly attempt: number;
+    readonly userId: string | null;
+  }): void {
+    this.practicalAuthoring.clearPendingProposal();
+    const tracking = readPracticalAuthoringTracking(
+      this.storage,
+      target.userId,
+      target.challengeId,
+    );
+    if (!tracking) {
+      this.finishCopilotRecovery();
+      return;
+    }
+    this.copilotRecoveryStep.set('operation');
+    this.copilotRecoveryTarget.set({
+      challengeId: target.challengeId,
+      operationId: tracking.operationId,
+      attempt: target.attempt,
+      userId: target.userId,
+    });
+    this.copilotRecoveryPending.set(true);
+    this.practicalAuthoring.selectOperation(target.challengeId, tracking.operationId);
+  }
+
+  /**
+   * Shows the pending proposal found without a local id, directly in the
+   * central diff. It is already the authoritative ChangeSet, so no extra read
+   * is needed and the local tracking of an older attempt is forgotten.
+   * @param proposal discovered pending proposal
+   * @param userId user that owns the recovered session
+   */
+  private presentRecoveredProposal(
+    proposal: PracticalAuthoringProposal,
+    userId: string | null,
+  ): void {
+    if (proposal.challengeId !== this.challengeId()) return;
+    this.clearCopilotTracking(proposal.challengeId, userId);
+    if (proposal.status !== 'PENDING_REVIEW') return;
+    this.practicalAuthoringPoller.stop();
+    this.practicalAuthoring.clearProposal();
+    this.copilotAttempt += 1;
+    this.copilotConfirmed.set(false);
+    this.copilotConsulting.set(false);
+    this.copilotError.set('');
+    this.copilotStatus.set('');
+    this.copilotDecisionContext = null;
+    this.copilotProposal.set(proposal);
+    this.copilotPreviewPath.set(proposal.operations[0]?.path ?? null);
+    this.copilotPhase.set('ready');
+    this.copilotOpen.set(true);
+  }
+
+  /** Stops the recovery reads once they resolved or their context is gone. */
+  private finishCopilotRecovery(): void {
+    this.copilotDiscoveryTarget.set(null);
+    this.copilotRecoveryTarget.set(null);
+    this.copilotRecoveryStep.set(null);
+    this.copilotRecoveryPending.set(false);
+    this.copilotRecoveryFailed.set(false);
+    this.practicalAuthoring.clearPendingProposal();
+    this.practicalAuthoring.clearOperation();
+  }
+
+  /** Cancels an unresolved recovery before an explicit generation starts. */
+  private cancelCopilotRecovery(): void {
+    if (!this.copilotRecoveryStep()) return;
+    this.finishCopilotRecovery();
+  }
+
+  /**
+   * Retries the recovery read that failed transiently. The gate stays closed
+   * until it resolves, so no generation can be started in between.
+   */
+  retryCopilotRecovery(): void {
+    const step = this.copilotRecoveryStep();
+    this.copilotRecoveryFailed.set(false);
+    this.copilotRecoveryPending.set(true);
+    if (step === 'discovery') {
+      const target = this.copilotDiscoveryTarget();
+      if (!target) return;
+      this.practicalAuthoring.selectPendingProposal(target.challengeId);
+      this.practicalAuthoring.reloadPendingProposal();
+      return;
+    }
+    const target = this.copilotRecoveryTarget();
+    if (!target) return;
+    this.practicalAuthoring.selectOperation(target.challengeId, target.operationId);
+    this.practicalAuthoring.reloadOperation();
+  }
+
+  /**
+   * Remembers the operation started by this user on this challenge.
+   * @param operation operation returned by the create call
+   */
+  private trackCopilotOperation(operation: PracticalAuthoringOperation): void {
+    writePracticalAuthoringTracking(
+      this.storage,
+      this.auth.currentUser()?.id ?? null,
+      operation.challengeId,
+      operation.operationId,
+    );
+  }
+
+  /**
+   * Forgets the tracked operation once it is decided or terminal.
+   * @param challengeId challenge of the operation
+   * @param userId user that owns it
+   */
+  private clearCopilotTracking(challengeId: string, userId: string | null): void {
+    clearPracticalAuthoringTracking(this.storage, userId, challengeId);
   }
 
   /** Whether the challenge repository was reported as not ready by any source but the header. */
@@ -2740,6 +3066,32 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.selectedPath.set(path);
     this.selectedFolder.set(path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
     this.openPaths.update(paths => (paths.includes(path) ? paths : [...paths, path]));
+    this.copilotPreviewPath.set(null);
+  }
+
+  /** Returns the central workspace from the proposal diff to the draft editor. */
+  closeCopilotPreview(): void {
+    this.copilotPreviewPath.set(null);
+  }
+
+  /**
+   * Translation key of a proposed file change kind.
+   * @param kind CREATE, MODIFY or DELETE
+   * @returns the i18n key
+   */
+  copilotKindKey(kind: AuthoringFileChangeKind): string {
+    return `practicalAuthoringCopilot.kind.${kind.toLowerCase()}`;
+  }
+
+  /**
+   * Badge tone of a proposed file change kind.
+   * @param kind CREATE, MODIFY or DELETE
+   * @returns the kit tone
+   */
+  copilotKindTone(kind: AuthoringFileChangeKind): 'success' | 'primary' | 'danger' {
+    if (kind === 'CREATE') return 'success';
+    if (kind === 'DELETE') return 'danger';
+    return 'primary';
   }
   editContent(content: string, path = this.selectedPath()): void {
     if (!path) return;
@@ -2962,6 +3314,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   startCopilotGeneration(instruction: string): void {
     if (!this.copilotEnabled()) return;
+    // An explicit generation replaces any unresolved reload recovery.
+    this.cancelCopilotRecovery();
     const challengeId = this.challengeId();
     const baseRevision = this.service.challenge.value()?.versionCommitSha;
     if (!baseRevision) {
@@ -2982,6 +3336,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.copilotError.set('');
     this.copilotStatus.set('');
     this.copilotDecisionContext = null;
+    this.copilotPreviewPath.set(null);
     this.practicalAuthoringPoller.stop();
     this.practicalAuthoring.clearProposal();
     this.practicalAuthoring
@@ -2990,6 +3345,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         next: operation => {
           if (!this.isCopilotContextCurrent(challengeId, attempt, userId)) return;
           this.copilotPendingStart = null;
+          this.trackCopilotOperation(operation);
           this.observeCopilotOperation(operation);
         },
         error: (failure: unknown) => {
@@ -3016,15 +3372,28 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   async acceptCopilotProposal(paths: readonly string[]): Promise<void> {
     const proposal = this.copilotProposal();
     if (!proposal || this.copilotPhase() !== 'ready') return;
-    if (!this.copilotEnabled()) {
-      this.copilotError.set(this.copilotAcceptBlockedReason());
+    // Reviewing a recovered proposal must not depend on the generation gate: a
+    // cohort that stops authoring or a metadata refresh does not cancel a
+    // decision the backend already holds. The pre-POST validation below is the
+    // authority on whether the selected bytes can be applied.
+    const blocked = this.copilotDecisionBlockedReason();
+    if (blocked) {
+      this.copilotError.set(blocked);
       return;
     }
     const challengeId = this.challengeId();
     const userId = this.auth.currentUser()?.id ?? null;
     const attempt = this.copilotAttempt;
     const draftBefore = this.draftFiles();
-    const validation = await validateAuthoringAcceptance(proposal.operations, paths, draftBefore);
+    let validation;
+    try {
+      validation = await validateAuthoringAcceptance(proposal.operations, paths, draftBefore);
+    } catch {
+      // Hashing must never leave the click without an answer. The safe SHA-256
+      // fallback covers insecure contexts; anything else is reported here.
+      this.copilotError.set(this.i18n.t('practicalAuthoringCopilot.failure.validationUnavailable'));
+      return;
+    }
     if (!this.isCopilotContextCurrent(challengeId, attempt, userId)) return;
     if (this.draftFiles() !== draftBefore || this.copilotProposal() !== proposal) {
       if (this.copilotProposal() === proposal) {
@@ -3036,8 +3405,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.copilotError.set(this.failureText(validation.failures));
       return;
     }
-    if (this.copilotPhase() !== 'ready' || !this.copilotEnabled()) {
-      this.copilotError.set(this.copilotAcceptBlockedReason());
+    if (this.copilotPhase() !== 'ready') return;
+    const stillBlocked = this.copilotDecisionBlockedReason();
+    if (stillBlocked) {
+      this.copilotError.set(stillBlocked);
       return;
     }
     const context = this.captureDecisionContext(proposal, paths);
@@ -3060,19 +3431,70 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Explains why accepting is blocked, naming the unsaved draft when that is the cause.
-   * @returns the translated reason shown in the panel
+   * Explains why recording a decision is not possible right now. It keeps the
+   * permission, both explicit course flags, repository source, conflicts and
+   * in-flight save guards binding for the mutation. The dirty-draft condition is
+   * deliberately excluded: it is a generation prerequisite, while acceptance
+   * protects the user's bytes by revalidating every selected path and by
+   * preserving the unselected files of the current draft.
+   * @returns the translated reason shown in the panel, or null when it may proceed
    */
-  private copilotAcceptBlockedReason(): string {
-    if (
-      this.isDirty() ||
-      this.saving() ||
-      this.rubricDirty() ||
-      (this.rubricTab()?.saving() ?? false)
-    ) {
-      return this.i18n.t('practicalAuthoringCopilot.failure.acceptDraftDirty');
+  private copilotDecisionBlockedReason(): string | null {
+    this.i18n.lang();
+    if (!this.permissions.can('authorChallenges')) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.forbidden');
     }
-    return this.copilotGateReason() ?? this.i18n.t('practicalAuthoringCopilot.gate.unavailable');
+    const challenge = this.service.challenge;
+    if (challenge.isLoading() || !challenge.hasValue()) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
+    }
+    const detail = challenge.value();
+    if (challenge.error() || detail?.id !== this.challengeId()) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
+    }
+    if (
+      this.provisioning.status() !== 'READY' ||
+      this.seededSource() !== 'REPOSITORY' ||
+      this.verifyingBaseline() ||
+      this.verifyFailed()
+    ) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
+    }
+    if (
+      !this.filesResource.hasValue() ||
+      this.filesResource.isLoading() ||
+      this.filesResource.error() ||
+      this.seededFor() !== this.challengeId()
+    ) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
+    }
+    const cohortId = this.calibrationCourseId();
+    if (!detail.courseCohortId || !cohortId || detail.courseCohortId !== cohortId) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.authoringDisabled');
+    }
+    if (this.calibrationMembership.isLoading() || this.calibrationCohort.isLoading()) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
+    }
+    if (this.calibrationMembership.error() || this.calibrationCohort.error()) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.authoringDisabled');
+    }
+    if (!this.calibrationMembership.hasValue() || !this.calibrationCohort.hasValue()) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
+    }
+    if (!this.calibrationCanWrite()) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.forbidden');
+    }
+    // Both `aiEnabled` and `authoringEnabled` must be the literal true.
+    if (!this.copilotAuthoringAvailable()) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.authoringDisabled');
+    }
+    if (this.conflictPaths().length) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.conflicts');
+    }
+    if (this.saving() || (this.rubricTab()?.saving() ?? false)) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.draftDirty');
+    }
+    return null;
   }
 
   /** Records a REJECT decision without touching the draft. */
@@ -3109,7 +3531,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.copilotPhase.set('rejected');
       this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.rejected'));
       this.copilotDecisionContext = null;
+      this.copilotPreviewPath.set(null);
       this.practicalAuthoring.clearProposal();
+      this.clearCopilotTracking(context.challengeId, context.userId);
     } catch (failure) {
       this.handleDecisionFailure(failure, context);
     }
@@ -3145,6 +3569,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.copilotConfirmed.set(false);
     this.copilotPendingStart = null;
     this.copilotDecisionContext = null;
+    this.copilotPreviewPath.set(null);
+    this.copilotRecoveryStarted = false;
+    this.copilotDiscoveryTarget.set(null);
+    this.copilotRecoveryTarget.set(null);
+    this.copilotRecoveryStep.set(null);
+    this.copilotRecoveryPending.set(false);
+    this.copilotRecoveryFailed.set(false);
+    this.practicalAuthoring.clearPendingProposal();
+    this.practicalAuthoring.clearOperation();
   }
 
   private observeCopilotOperation(operation: PracticalAuthoringOperation): void {
@@ -3165,6 +3598,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.practicalAuthoring.selectProposal(operation.challengeId, operation.proposalId);
       return;
     }
+    this.clearCopilotTracking(operation.challengeId, this.auth.currentUser()?.id ?? null);
     if (operation.status === 'FAILED') {
       this.copilotPhase.set('failed');
       this.copilotError.set(this.copilotErrorTextForCode(operation.errorCode));
@@ -3256,7 +3690,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.accepted'));
     this.copilotError.set('');
     this.copilotDecisionContext = null;
+    this.copilotPreviewPath.set(null);
     this.practicalAuthoring.clearProposal();
+    this.clearCopilotTracking(context.challengeId, context.userId);
   }
 
   /**
@@ -3291,6 +3727,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.expired'));
       this.copilotProposal.set(null);
       this.copilotDecisionContext = null;
+      this.clearCopilotTracking(context.challengeId, context.userId);
       return;
     }
     if (error.code === 'stale_authoring_proposal') {
@@ -3298,6 +3735,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.stale'));
       this.copilotProposal.set(null);
       this.copilotDecisionContext = null;
+      this.clearCopilotTracking(context.challengeId, context.userId);
       return;
     }
     this.copilotPhase.set('ready');
@@ -3334,15 +3772,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     }
     if (proposal.status === 'REJECTED') {
       this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.uncertain.consultedRejected'));
+      this.clearCopilotTracking(context.challengeId, context.userId);
       return;
     }
     if (proposal.status === 'STALE') {
       this.copilotPhase.set('stale');
       this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.stale'));
+      this.clearCopilotTracking(context.challengeId, context.userId);
       return;
     }
     this.copilotPhase.set('expired');
     this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.expired'));
+    this.clearCopilotTracking(context.challengeId, context.userId);
   }
 
   private captureDecisionContext(

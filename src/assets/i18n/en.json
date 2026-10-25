@@ -22042,6 +22042,14 @@
     "previewOf": "View the change to {{ path }}",
     "previewTitle": "Change to {{ path }}",
     "previewHint": "Read-only comparison between your draft and the proposed content.",
+    "backToEditor": "Back to editor",
+    "recovery": {
+      "checking": "Checking whether this challenge has a pending proposal…",
+      "failedGate": "We could not check whether a pending proposal exists. Try again before generating.",
+      "title": "Check pending",
+      "retry": "Check again",
+      "failed": "We could not check whether this challenge has a pending proposal. Retry the check or reload the page later."
+    },
     "accept": "Accept selected",
     "accepting": "Accepting…",
     "reject": "Reject",
@@ -22105,7 +22113,8 @@
       "mismatchedChange": "The response does not match the reviewed proposal.",
       "draftChanged": "Your draft changed while the decision was being confirmed. Nothing was applied; review the change and try again.",
       "confirmedDraftChanged": "Your draft changed during the acceptance, which the server already confirmed. Nothing was applied; review the confirmed content and apply it manually. Do not retry the acceptance.",
-      "acceptDraftDirty": "You cannot accept with unsaved changes: the draft no longer matches the proposal. Save or discard your changes and review the proposal again."
+      "acceptDraftDirty": "You cannot accept with unsaved changes: the draft no longer matches the proposal. Save or discard your changes and review the proposal again.",
+      "validationUnavailable": "We could not validate the selected files in this browser. Reload the page and try again."
     }
   },
   "practicalAuthoringV2": {

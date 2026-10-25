@@ -18,236 +18,239 @@
   }
 
   @if (open()) {
-    <generic-card class="panel" padding="md">
-      <section data-testid="copilot-panel" [id]="panelId" [attr.aria-labelledby]="titleId">
-        <header class="panel-header">
-          <generic-title [level]="2" [id]="titleId">
-            {{ 'practicalAuthoringCopilot.panelTitle' | t }}
-          </generic-title>
-          <generic-badge size="sm" appearance="soft" [tone]="phaseTone()">
-            {{ phaseKey() | t }}
-          </generic-badge>
-        </header>
+    <section
+      class="panel"
+      data-testid="copilot-panel"
+      [id]="panelId"
+      [attr.aria-labelledby]="titleId"
+    >
+      <header class="panel-header">
+        <generic-title [level]="2" [id]="titleId">
+          {{ 'practicalAuthoringCopilot.panelTitle' | t }}
+        </generic-title>
+        <generic-badge size="sm" appearance="soft" [tone]="phaseTone()">
+          {{ phaseKey() | t }}
+        </generic-badge>
+      </header>
 
-        <p class="hint">{{ 'practicalAuthoringCopilot.panelHint' | t }}</p>
+      <p class="hint">{{ 'practicalAuthoringCopilot.panelHint' | t }}</p>
 
-        <div class="status" role="status" aria-live="polite">
-          @if (statusMessage()) {
-            <span>{{ statusMessage() }}</span>
-          }
-        </div>
+      <div class="status" role="status" aria-live="polite">
+        @if (statusMessage()) {
+          <span>{{ statusMessage() }}</span>
+        }
+      </div>
 
-        @if (errorMessage()) {
-          <generic-callout tone="danger" [title]="'practicalAuthoringCopilot.errorTitle' | t">
-            <p>{{ errorMessage() }}</p>
+      @if (errorMessage()) {
+        <generic-callout tone="danger" [title]="'practicalAuthoringCopilot.errorTitle' | t">
+          <p>{{ errorMessage() }}</p>
+        </generic-callout>
+      }
+
+      @if (recoveryFailed()) {
+        <generic-callout tone="warning" [title]="'practicalAuthoringCopilot.recovery.title' | t">
+          <p>{{ 'practicalAuthoringCopilot.recovery.failed' | t }}</p>
+          <generic-button
+            data-testid="copilot-retry-recovery"
+            action
+            variant="secondary"
+            size="sm"
+            (click)="retryRecovery.emit()"
+          >
+            {{ 'practicalAuthoringCopilot.recovery.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+
+      @switch (phase()) {
+        @case ('starting') {
+          <p class="progress">{{ 'practicalAuthoringCopilot.pendingStatus' | t }}</p>
+        }
+        @case ('active') {
+          <p class="progress">{{ 'practicalAuthoringCopilot.generatingStatus' | t }}</p>
+        }
+        @case ('uncertain') {
+          <generic-callout
+            tone="warning"
+            [title]="
+              (confirmed()
+                ? 'practicalAuthoringCopilot.confirmed.title'
+                : 'practicalAuthoringCopilot.uncertain.title'
+              ) | t
+            "
+          >
+            <p>
+              {{
+                (confirmed()
+                  ? 'practicalAuthoringCopilot.confirmed.message'
+                  : 'practicalAuthoringCopilot.uncertain.message'
+                ) | t
+              }}
+            </p>
+            <generic-button
+              data-testid="copilot-consult"
+              action
+              variant="secondary"
+              size="sm"
+              [disabled]="busy()"
+              (click)="consultStatus.emit()"
+            >
+              {{ 'practicalAuthoringCopilot.uncertain.consult' | t }}
+            </generic-button>
           </generic-callout>
         }
+      }
 
-        @switch (phase()) {
-          @case ('starting') {
-            <p class="progress">{{ 'practicalAuthoringCopilot.pendingStatus' | t }}</p>
-          }
-          @case ('active') {
-            <p class="progress">{{ 'practicalAuthoringCopilot.generatingStatus' | t }}</p>
-          }
-          @case ('uncertain') {
-            <generic-callout
-              tone="warning"
-              [title]="
-                (confirmed()
-                  ? 'practicalAuthoringCopilot.confirmed.title'
-                  : 'practicalAuthoringCopilot.uncertain.title'
-                ) | t
-              "
-            >
-              <p>
+      @if (phase() === 'ready' || phase() === 'deciding' || (readOnly() && proposal())) {
+        @if (proposal(); as proposal) {
+          <div class="proposal">
+            <generic-title [level]="3">
+              {{ 'practicalAuthoringCopilot.summary' | t }}
+            </generic-title>
+            <p class="summary">{{ proposal.summary }}</p>
+
+            <div class="selection-header">
+              <generic-title [level]="3">
+                {{ 'practicalAuthoringCopilot.filesTitle' | t }}
+              </generic-title>
+              <div class="selection-actions">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  [disabled]="deciding() || readOnly()"
+                  (click)="selectAll()"
+                >
+                  {{ 'practicalAuthoringCopilot.selectAll' | t }}
+                </generic-button>
+                <generic-button
+                  data-testid="copilot-clear-selection"
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  [disabled]="deciding() || readOnly()"
+                  (click)="clearSelection()"
+                >
+                  {{ 'practicalAuthoringCopilot.clearSelection' | t }}
+                </generic-button>
+              </div>
+            </div>
+            <p class="hint">{{ 'practicalAuthoringCopilot.filesHint' | t }}</p>
+
+            <ul class="changes" data-testid="copilot-changes" role="list">
+              @for (change of proposal.operations; track change.path) {
+                <li class="change">
+                  <generic-checkbox
+                    [label]="change.path"
+                    [description]="kindKey(change.operation) | t"
+                    [checked]="isSelected(change.path)"
+                    [disabled]="deciding() || readOnly()"
+                    (checkedChange)="toggleSelection(change.path, $event)"
+                  />
+                  <generic-badge size="sm" appearance="soft" [tone]="kindTone(change.operation)">
+                    {{ kindKey(change.operation) | t }}
+                  </generic-badge>
+                  <button
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    [attr.aria-pressed]="previewPath() === change.path"
+                    [attr.aria-label]="
+                      'practicalAuthoringCopilot.previewOf' | t: { path: change.path }
+                    "
+                    (click)="previewPath.set(change.path)"
+                  >
+                    {{ 'practicalAuthoringCopilot.preview' | t }}
+                  </button>
+                </li>
+              }
+            </ul>
+
+            @if (readOnly()) {
+              <p class="hint">
                 {{
                   (confirmed()
-                    ? 'practicalAuthoringCopilot.confirmed.message'
-                    : 'practicalAuthoringCopilot.uncertain.message'
+                    ? 'practicalAuthoringCopilot.readOnlyHint'
+                    : 'practicalAuthoringCopilot.readOnlyUnconfirmedHint'
                   ) | t
                 }}
               </p>
-              <generic-button
-                data-testid="copilot-consult"
-                action
-                variant="secondary"
-                size="sm"
-                [disabled]="busy()"
-                (click)="consultStatus.emit()"
-              >
-                {{ 'practicalAuthoringCopilot.uncertain.consult' | t }}
-              </generic-button>
-            </generic-callout>
-          }
-        }
-
-        @if (phase() === 'ready' || phase() === 'deciding' || (readOnly() && proposal())) {
-          @if (proposal(); as proposal) {
-            <div class="proposal">
-              <generic-title [level]="3">
-                {{ 'practicalAuthoringCopilot.summary' | t }}
-              </generic-title>
-              <p class="summary">{{ proposal.summary }}</p>
-
-              <div class="selection-header">
-                <generic-title [level]="3">
-                  {{ 'practicalAuthoringCopilot.filesTitle' | t }}
-                </generic-title>
-                <div class="selection-actions">
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    [disabled]="deciding() || readOnly()"
-                    (click)="selectAll()"
-                  >
-                    {{ 'practicalAuthoringCopilot.selectAll' | t }}
-                  </generic-button>
-                  <generic-button
-                    data-testid="copilot-clear-selection"
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    [disabled]="deciding() || readOnly()"
-                    (click)="clearSelection()"
-                  >
-                    {{ 'practicalAuthoringCopilot.clearSelection' | t }}
-                  </generic-button>
-                </div>
-              </div>
-              <p class="hint">{{ 'practicalAuthoringCopilot.filesHint' | t }}</p>
-
-              <ul class="changes" data-testid="copilot-changes" role="list">
-                @for (change of proposal.operations; track change.path) {
-                  <li class="change">
-                    <generic-checkbox
-                      [label]="change.path"
-                      [description]="kindKey(change.operation) | t"
-                      [checked]="isSelected(change.path)"
-                      [disabled]="deciding() || readOnly()"
-                      (checkedChange)="toggleSelection(change.path, $event)"
-                    />
-                    <generic-badge size="sm" appearance="soft" [tone]="kindTone(change.operation)">
-                      {{ kindKey(change.operation) | t }}
-                    </generic-badge>
-                    <button
-                      genericButton
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      [attr.aria-pressed]="previewPath() === change.path"
-                      [attr.aria-label]="
-                        'practicalAuthoringCopilot.previewOf' | t: { path: change.path }
-                      "
-                      (click)="previewPath.set(change.path)"
-                    >
-                      {{ 'practicalAuthoringCopilot.preview' | t }}
-                    </button>
-                  </li>
-                }
-              </ul>
-
-              @if (previewChange(); as change) {
-                <div class="preview" data-testid="copilot-preview">
-                  <generic-title [level]="3">
-                    {{ 'practicalAuthoringCopilot.previewTitle' | t: { path: change.path } }}
-                  </generic-title>
-                  <p class="hint">{{ 'practicalAuthoringCopilot.previewHint' | t }}</p>
-                  <app-monaco-diff-editor
-                    class="diff"
-                    [original]="currentContent(change.path)"
-                    [modified]="change.afterContent ?? ''"
-                    [language]="languageForPath()(change.path)"
-                  />
-                </div>
-              }
-
-              @if (readOnly()) {
-                <p class="hint">
+            } @else {
+              <div class="actions">
+                <generic-button
+                  data-testid="copilot-reject"
+                  variant="ghost"
+                  size="md"
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="reject.emit()"
+                >
                   {{
-                    (confirmed()
-                      ? 'practicalAuthoringCopilot.readOnlyHint'
-                      : 'practicalAuthoringCopilot.readOnlyUnconfirmedHint'
+                    (deciding()
+                      ? 'practicalAuthoringCopilot.rejecting'
+                      : 'practicalAuthoringCopilot.reject'
                     ) | t
                   }}
-                </p>
-              } @else {
-                <div class="actions">
-                  <generic-button
-                    data-testid="copilot-reject"
-                    variant="ghost"
-                    size="md"
-                    type="button"
-                    [disabled]="busy()"
-                    (click)="reject.emit()"
-                  >
-                    {{
-                      (deciding()
-                        ? 'practicalAuthoringCopilot.rejecting'
-                        : 'practicalAuthoringCopilot.reject'
-                      ) | t
-                    }}
-                  </generic-button>
-                  <generic-button
-                    data-testid="copilot-accept"
-                    variant="primary"
-                    size="md"
-                    type="button"
-                    [disabled]="!canAccept()"
-                    (click)="acceptSelected()"
-                  >
-                    {{
-                      (deciding()
-                        ? 'practicalAuthoringCopilot.accepting'
-                        : 'practicalAuthoringCopilot.accept'
-                      ) | t
-                    }}
-                  </generic-button>
-                </div>
-              }
-              @if (!readOnly() && !selected().size) {
-                <p class="selection-warning" role="status">
-                  {{ 'practicalAuthoringCopilot.noSelection' | t }}
-                </p>
-              }
-            </div>
-          }
+                </generic-button>
+                <generic-button
+                  data-testid="copilot-accept"
+                  variant="primary"
+                  size="md"
+                  type="button"
+                  [disabled]="!canAccept()"
+                  (click)="acceptSelected()"
+                >
+                  {{
+                    (deciding()
+                      ? 'practicalAuthoringCopilot.accepting'
+                      : 'practicalAuthoringCopilot.accept'
+                    ) | t
+                  }}
+                </generic-button>
+              </div>
+            }
+            @if (!readOnly() && !selected().size) {
+              <p class="selection-warning" role="status">
+                {{ 'practicalAuthoringCopilot.noSelection' | t }}
+              </p>
+            }
+          </div>
         }
+      }
 
-        @if (
-          phase() === 'idle' ||
-          phase() === 'failed' ||
-          phase() === 'expired' ||
-          phase() === 'stale' ||
-          phase() === 'accepted' ||
-          phase() === 'rejected'
-        ) {
-          <form class="instruction" (submit)="submit($event)">
-            <generic-textarea
-              data-testid="copilot-instruction"
-              [label]="'practicalAuthoringCopilot.instruction.label' | t"
-              [hint]="'practicalAuthoringCopilot.instruction.hint' | t"
-              [placeholder]="'practicalAuthoringCopilot.instruction.placeholder' | t"
-              [required]="true"
-              [rows]="4"
-              [disabled]="!enabled() || busy()"
-              [value]="instruction()"
-              (valueChange)="instruction.set($event)"
-            />
-            <!-- ui-review: generate and accept are mutually exclusive phases; only one primary renders at a time -->
-            <generic-button
-              data-testid="copilot-generate"
-              type="submit"
-              variant="primary"
-              size="md"
-              [disabled]="!canGenerate()"
-            >
-              {{ 'practicalAuthoringCopilot.generate' | t }}
-            </generic-button>
-          </form>
-        }
-      </section>
-    </generic-card>
+      @if (
+        phase() === 'idle' ||
+        phase() === 'failed' ||
+        phase() === 'expired' ||
+        phase() === 'stale' ||
+        phase() === 'accepted' ||
+        phase() === 'rejected'
+      ) {
+        <form class="instruction" (submit)="submit($event)">
+          <generic-textarea
+            data-testid="copilot-instruction"
+            [label]="'practicalAuthoringCopilot.instruction.label' | t"
+            [hint]="'practicalAuthoringCopilot.instruction.hint' | t"
+            [placeholder]="'practicalAuthoringCopilot.instruction.placeholder' | t"
+            [required]="true"
+            [rows]="4"
+            [disabled]="!enabled() || busy()"
+            [value]="instruction()"
+            (valueChange)="instruction.set($event)"
+          />
+          <!-- ui-review: generate and accept are mutually exclusive phases; only one primary renders at a time -->
+          <generic-button
+            data-testid="copilot-generate"
+            type="submit"
+            variant="primary"
+            size="md"
+            [disabled]="!canGenerate()"
+          >
+            {{ 'practicalAuthoringCopilot.generate' | t }}
+          </generic-button>
+        </form>
+      }
+    </section>
   }
 </div>

@@ -51,6 +51,16 @@ export const practicalAuthoringOperationEndpoint = (
   `${practicalAuthoringOperationsEndpoint(challengeId)}/${encodeURIComponent(operationId)}`;
 
 /**
+ * Current pending proposal of the professor and challenge. It never takes an
+ * identifier, so the static `pending` segment cannot be confused with a
+ * proposal id.
+ * @param challengeId challenge identifier
+ * @returns the pending proposal discovery endpoint
+ */
+export const practicalAuthoringPendingProposalEndpoint = (challengeId: string): string =>
+  `${practicalAuthoringEndpoint(challengeId)}/proposals/pending`;
+
+/**
  * One reviewable proposal.
  * @param challengeId challenge identifier
  * @param proposalId proposal identifier
@@ -143,6 +153,67 @@ export class PracticalAuthoringService {
   private readonly httpService = inject(HttpGenericService);
   private readonly challengeId = signal<string | undefined>(undefined);
   private readonly proposalId = signal<string | undefined>(undefined);
+  private readonly operationChallengeId = signal<string | undefined>(undefined);
+  private readonly operationId = signal<string | undefined>(undefined);
+  private readonly pendingChallengeId = signal<string | undefined>(undefined);
+
+  /**
+   * One operation read by id. It is the fallback for an in-flight generation
+   * that has no proposal to discover yet: the page keys it with the non-secret
+   * id kept locally and the canonical GET revalidates ownership. Disabled until
+   * both ids are selected; errors stay in the resource for the page to map.
+   */
+  readonly operation: HttpResourceRef<PracticalAuthoringOperation | undefined> =
+    this.httpService.resource<PracticalAuthoringOperation>(() => {
+      const challengeId = this.operationChallengeId();
+      const operationId = this.operationId();
+      return challengeId && operationId
+        ? {
+            url: practicalAuthoringOperationEndpoint(challengeId, operationId),
+            context: silentContext().set(SKIP_SERVICE_UNAVAILABLE_RETRY, true),
+          }
+        : undefined;
+    });
+
+  /**
+   * Authoritative discovery of the current pending proposal of the selected
+   * challenge. It needs no local id, so entering or reloading the screen finds
+   * a proposal even when this browser kept no tracking. `null` is the settled
+   * 204 answer: there is no actionable pending proposal. Errors stay in the
+   * resource for the page to map without a global toast.
+   */
+  readonly pendingProposal: HttpResourceRef<PracticalAuthoringProposal | null | undefined> =
+    this.httpService.resource<PracticalAuthoringProposal | null>(() => {
+      const challengeId = this.pendingChallengeId();
+      return challengeId
+        ? {
+            url: practicalAuthoringPendingProposalEndpoint(challengeId),
+            context: silentContext().set(SKIP_SERVICE_UNAVAILABLE_RETRY, true),
+          }
+        : undefined;
+    });
+
+  /**
+   * Selects the challenge whose current pending proposal is discovered.
+   * @param challengeId challenge identifier
+   */
+  selectPendingProposal(challengeId: string): void {
+    this.pendingChallengeId.set(challengeId);
+  }
+
+  /**
+   * Clears the discovery read, disabling it.
+   */
+  clearPendingProposal(): void {
+    this.pendingChallengeId.set(undefined);
+  }
+
+  /**
+   * Repeats the discovery after a transient failure.
+   */
+  reloadPendingProposal(): void {
+    this.pendingProposal.reload();
+  }
 
   /**
    * Reviewable proposal of the selected challenge. Disabled until both ids are
@@ -184,6 +255,30 @@ export class PracticalAuthoringService {
    */
   reloadProposal(): void {
     this.proposal.reload();
+  }
+
+  /**
+   * Selects the operation to read for reload recovery.
+   * @param challengeId challenge identifier
+   * @param operationId operation identifier
+   */
+  selectOperation(challengeId: string, operationId: string): void {
+    this.operationChallengeId.set(challengeId);
+    this.operationId.set(operationId);
+  }
+
+  /**
+   * Clears the operation read, disabling it.
+   */
+  clearOperation(): void {
+    this.operationId.set(undefined);
+  }
+
+  /**
+   * Reloads the selected operation after a transient recovery failure.
+   */
+  reloadOperation(): void {
+    this.operation.reload();
   }
 
   /**

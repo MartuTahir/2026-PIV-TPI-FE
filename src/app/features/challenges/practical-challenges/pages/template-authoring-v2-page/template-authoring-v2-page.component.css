@@ -235,8 +235,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  overflow: auto;
-  padding: var(--space-3);
+  overflow: hidden;
   border-inline-start: 1px solid var(--tpi-border);
   background: var(--tpi-bg);
 }
@@ -246,7 +245,9 @@
 }
 
 .copilot-panel app-practical-authoring-panel {
+  display: flex;
   flex: 1 1 auto;
+  width: 100%;
   min-height: 0;
 }
 
@@ -344,6 +345,49 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+
+.diff-review {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.diff-review-header {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.diff-review-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.diff-review-path {
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+}
+
+.diff-review-hint {
+  flex: none;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.diff-review-editor {
+  border-top: 1px solid var(--tpi-border);
 }
 
 @media (width <= 64rem) {

@@ -2,6 +2,7 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  width: 100%;
   min-width: 0;
   min-height: 0;
 }
@@ -11,7 +12,12 @@
   flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
   min-height: 0;
+}
+
+.disabled-reason {
+  margin: var(--space-2) var(--space-3) 0;
 }
 
 .disabled-reason,
@@ -21,18 +27,15 @@
   font-size: var(--fs-small);
 }
 
-generic-card.panel {
-  display: grid;
+.panel {
+  display: flex;
   flex: 1 1 auto;
-  grid-template-rows: minmax(0, 1fr);
-  min-height: 0;
-  margin-top: var(--space-2);
-}
-
-generic-card.panel section {
-  height: 100%;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
+  padding: var(--space-3);
 }
 
 .panel-header,
@@ -56,8 +59,7 @@ generic-card.panel section {
   margin-block: var(--space-2);
 }
 
-.proposal,
-.preview {
+.proposal {
   display: grid;
   gap: var(--space-2);
   margin-block-start: var(--space-3);
@@ -95,12 +97,6 @@ generic-card.panel section {
   gap: var(--space-2);
   justify-content: flex-end;
   margin-block-start: var(--space-3);
-}
-
-.diff {
-  display: block;
-  height: min(60vh, 24rem);
-  border: 1px solid var(--tpi-border);
 }
 
 .instruction {

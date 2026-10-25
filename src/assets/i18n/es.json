@@ -22042,6 +22042,14 @@
     "previewOf": "Ver el cambio de {{ path }}",
     "previewTitle": "Cambio en {{ path }}",
     "previewHint": "Comparación de solo lectura entre tu borrador y el contenido propuesto.",
+    "backToEditor": "Volver al editor",
+    "recovery": {
+      "checking": "Comprobando si este desafío tiene una propuesta pendiente…",
+      "failedGate": "No pudimos comprobar si hay una propuesta pendiente. Volvé a intentarlo antes de generar.",
+      "title": "Comprobación pendiente",
+      "retry": "Volver a comprobar",
+      "failed": "No pudimos comprobar si este desafío tiene una propuesta pendiente. Reintentá la comprobación o recargá la página más tarde."
+    },
     "accept": "Aceptar seleccionados",
     "accepting": "Aceptando…",
     "reject": "Rechazar",
@@ -22105,7 +22113,8 @@
       "mismatchedChange": "La respuesta no coincide con la propuesta revisada.",
       "draftChanged": "Tu borrador cambió mientras se confirmaba la decisión. No se aplicó nada; revisá el cambio y volvé a intentar.",
       "confirmedDraftChanged": "Tu borrador cambió durante la aceptación, que ya quedó confirmada en el servidor. No se aplicó nada; revisá el contenido confirmado y aplicalo manualmente. No repitas la aceptación.",
-      "acceptDraftDirty": "No se puede aceptar con cambios sin guardar: el borrador ya no coincide con la propuesta. Guardá o descartá tus cambios y volvé a revisar la propuesta."
+      "acceptDraftDirty": "No se puede aceptar con cambios sin guardar: el borrador ya no coincide con la propuesta. Guardá o descartá tus cambios y volvé a revisar la propuesta.",
+      "validationUnavailable": "No pudimos validar los archivos seleccionados en este navegador. Recargá la página y volvé a intentarlo."
     }
   },
   "practicalAuthoringV2": {

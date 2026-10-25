@@ -1,4 +1,3 @@
-import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -8,27 +7,12 @@ import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { MonacoDiffEditorComponent } from '../monaco/monaco-diff-editor.component';
-import { AuthoringDraftFile, AuthoringFileChange } from './practical-authoring-acceptance';
+import { AuthoringFileChange } from './practical-authoring-acceptance';
 import {
   AuthoringCopilotPhase,
   AuthoringPanelProposal,
   PracticalAuthoringPanelComponent,
 } from './practical-authoring-panel.component';
-
-/** Monaco needs a real browser; the panel spec only checks the comparison inputs. */
-@Component({ selector: 'app-monaco-diff-editor', standalone: true, template: '' })
-class MonacoDiffEditorStubComponent {
-  readonly original = input('');
-  readonly modified = input('');
-  readonly language = input('');
-  readonly theme = input('');
-}
-
-const FILES: readonly AuthoringDraftFile[] = [
-  { path: 'src/main/Main.java', content: 'class Main {}' },
-  { path: 'src/old.txt', content: 'old' },
-];
 
 const CHANGES: readonly AuthoringFileChange[] = [
   {
@@ -69,15 +53,10 @@ describe('PracticalAuthoringPanelComponent', () => {
       imports: [PracticalAuthoringPanelComponent],
       providers: [overrides.english ? provideEnglishI18n() : provideSpanishI18n()],
     });
-    TestBed.overrideComponent(PracticalAuthoringPanelComponent, {
-      remove: { imports: [MonacoDiffEditorComponent] },
-      add: { imports: [MonacoDiffEditorStubComponent] },
-    });
     fixture = TestBed.createComponent(PracticalAuthoringPanelComponent);
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('enabled', overrides.enabled ?? true);
     fixture.componentRef.setInput('phase', phase);
-    fixture.componentRef.setInput('files', FILES);
     fixture.componentRef.setInput('proposal', overrides.proposal ?? null);
     fixture.detectChanges();
   }
@@ -142,7 +121,7 @@ describe('PracticalAuthoringPanelComponent', () => {
     const levels = Array.from(host().querySelectorAll<HTMLElement>('[role="heading"]')).map(
       heading => heading.getAttribute('aria-level'),
     );
-    expect(levels).toEqual(['2', '3', '3', '3']);
+    expect(levels).toEqual(['2', '3', '3']);
   });
 
   it('requires an instruction and emits it trimmed', () => {
@@ -242,13 +221,25 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(fixture.componentInstance.proposal()).toBe(PROPOSAL);
   });
 
-  it('shows the read-only diff of the previewed proposal file', () => {
+  it('previews a file without coupling the preview to the acceptance subset', () => {
     setup('ready', { proposal: PROPOSAL });
-    const diff = fixture.debugElement.query(By.directive(MonacoDiffEditorStubComponent))
-      .componentInstance as MonacoDiffEditorStubComponent;
+    const accepted: (readonly string[])[] = [];
+    fixture.componentInstance.accept.subscribe(paths => accepted.push(paths));
 
-    expect(diff.original()).toBe('class Main {}');
-    expect(diff.modified()).toBe('class Main { int value; }');
+    expect(fixture.componentInstance.previewPath()).toBe('src/main/Main.java');
+    const previews = Array.from(
+      host().querySelectorAll<HTMLButtonElement>('[data-testid="copilot-changes"] button'),
+    ).filter(button => button.textContent?.includes('Vista previa'));
+    previews[1].click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.previewPath()).toBe('src/main/a_B.java');
+
+    checkboxes()[1].click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.previewPath()).toBe('src/main/a_B.java');
+    control('copilot-accept').click();
+
+    expect(accepted).toEqual([['src/main/Main.java']]);
   });
 
   it('styles the preview action with the installed kit button directive', () => {
@@ -268,6 +259,20 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(control('copilot-accept').disabled).toBe(true);
     expect(control('copilot-reject').disabled).toBe(true);
     expect(host().textContent).toContain('Aceptando…');
+  });
+
+  it('offers a retry when the reload recovery check failed', () => {
+    setup('idle');
+    let retries = 0;
+    fixture.componentInstance.retryRecovery.subscribe(() => (retries += 1));
+    fixture.componentRef.setInput('recoveryFailed', true);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('Comprobación pendiente');
+    expect(control('copilot-retry-recovery').textContent).toContain('Volver a comprobar');
+    control('copilot-retry-recovery').click();
+
+    expect(retries).toBe(1);
   });
 
   it('offers a manual status check after an uncertain decision', () => {
