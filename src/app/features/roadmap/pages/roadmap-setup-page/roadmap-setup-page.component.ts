@@ -16,6 +16,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import type { CourseRoadmap } from '../../data-access/course-roadmaps/course-roadmaps.models';
@@ -45,6 +46,7 @@ interface Draft {
     GenericInput,
     GenericSegmented,
     GenericSpinner,
+    ErrorStateComponent,
     TPipe,
   ],
   templateUrl: './roadmap-setup-page.component.html',
@@ -74,6 +76,14 @@ export class RoadmapSetupPageComponent {
   private readonly multipleAllowedAfterSave = signal(false);
   readonly existing = computed(() => (this.list.hasValue() ? this.list.value() : []));
   readonly groupList = computed(() => (this.groups.hasValue() ? this.groups.value() : []));
+  /** A failed first read is an error with a retry, never an endless spinner. */
+  readonly loadFailed = computed(() => !!this.list.error() || !!this.groups.error());
+
+  /** Retries only the reads that failed. */
+  retryLoad(): void {
+    if (this.list.error()) this.list.reload();
+    if (this.groups.error()) this.groups.reload();
+  }
   readonly uncovered = computed(() =>
     this.groupList().filter(
       group =>

@@ -106,6 +106,39 @@ describe('RoadmapSetupPageComponent', () => {
     return { create, updateSettings, assignGroups };
   }
 
+  for (const failing of [roadmapsUrl, groupsUrl]) {
+    it(`shows an error with a retry, not a spinner, when ${failing} fails at first`, async () => {
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/teacher/course/c-1/roadmaps/setup');
+      const fail = { status: 500, statusText: 'Server Error' };
+      const roadmaps = http.expectOne(roadmapsUrl);
+      if (failing === roadmapsUrl) roadmaps.flush(null, fail);
+      else roadmaps.flush(envelope([]));
+      http
+        .expectOne(settingsUrl)
+        .flush(envelope({ courseId: 'c-1', multipleRoadmapsAllowed: false }));
+      const groupsRequest = http.expectOne(groupsUrl);
+      if (failing === groupsUrl) groupsRequest.flush(null, fail);
+      else groupsRequest.flush(groups);
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      const root = harness.routeNativeElement!;
+
+      expect(root.querySelector('app-error-state')).toBeTruthy();
+      expect(root.querySelector('[aria-busy="true"]')).toBeNull();
+
+      root.querySelector<HTMLButtonElement>('app-error-state button')?.click();
+      harness.detectChanges();
+      http.expectOne(failing).flush(failing === roadmapsUrl ? envelope([]) : groups);
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(root.querySelector('app-error-state')).toBeNull();
+      expect(root.querySelector('[aria-busy="true"]')).toBeNull();
+      expect(root.textContent).toContain('Uno por grupo');
+    });
+  }
+
   it('creates one shared roadmap without changing settings', async () => {
     const page = await open([], []);
     const mutations = mockMutations();

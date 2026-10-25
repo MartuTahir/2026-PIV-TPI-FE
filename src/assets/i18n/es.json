@@ -24274,7 +24274,9 @@
     "saving": "Guardando…",
     "confirm": "Confirmar",
     "confirmTitle": "¿Configurar estos roadmaps?",
-    "confirmMessage": "Se crearán los roadmaps seleccionados para el curso."
+    "confirmMessage": "Se crearán los roadmaps seleccionados para el curso.",
+    "loadErrorTitle": "No pudimos cargar los roadmaps y los grupos",
+    "loadErrorBody": "Probá de nuevo en unos segundos."
   },
   "wellbeing": {
     "title": "Estado de Salud del Alumno",

@@ -6,7 +6,14 @@
   <a genericButton variant="secondary" [routerLink]="['/roadmap/teacher/course', id(), 'roadmaps']">
     {{ 'roadmapSetup.back' | t }}
   </a>
-  @if (!list.hasValue() || !groups.hasValue()) {
+  @if (loadFailed()) {
+    <app-error-state
+      [title]="'roadmapSetup.loadErrorTitle' | t"
+      [description]="'roadmapSetup.loadErrorBody' | t"
+      [retryLabel]="'common.actions.retry' | t"
+      (retry)="retryLoad()"
+    />
+  } @else if (!list.hasValue() || !groups.hasValue()) {
     <div aria-busy="true"><generic-spinner size="sm" [label]="'common.states.loading' | t" /></div>
   } @else {
     @if (groupList().length === 0) {
