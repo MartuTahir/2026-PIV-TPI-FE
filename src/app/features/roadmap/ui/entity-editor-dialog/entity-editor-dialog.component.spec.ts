@@ -842,7 +842,27 @@ describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-
     return found;
   }
 
-  /** A pointer click: a keyboard activation reaches the list with `detail` 0 and picks like Ctrl. */
+  /** The control that picks a row, inside its line; on a node the line is the control. */
+  function pickOf(name: string): HTMLElement {
+    const row = rowOf(name);
+    const found = row.matches('[data-prerequisite-row]')
+      ? row
+      : row.querySelector<HTMLElement>('[data-prerequisite-row]');
+    if (!found) throw new Error(`No pick for ${name}`);
+    return found;
+  }
+
+  /** The control that folds a header, which is never the control that picks it. */
+  function foldOf(name: string): HTMLElement {
+    const row = rowOf(name);
+    const found = row.matches('[data-prerequisite-fold]')
+      ? row
+      : row.querySelector<HTMLElement>('[data-prerequisite-fold]');
+    if (!found) throw new Error(`No fold for ${name}`);
+    return found;
+  }
+
+  /** A pointer click: a keyboard activation reaches the list with `detail` 0 and picks anyway. */
   function pointerClick(element: HTMLElement, modifiers: MouseEventInit = {}): void {
     element.dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...modifiers }),
@@ -871,29 +891,36 @@ describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-
     expect(component.selecting()).toBe(false);
   });
 
-  it('folds a section on a plain click while selecting, without picking it', async () => {
+  it('folds a section on its arrow while selecting, without picking it', async () => {
     await openNode();
     startSelection();
-    expect(rowOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
+    expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
 
-    pointerClick(rowOf('Unidad 1'));
+    pointerClick(foldOf('Unidad 1'));
     fixture.detectChanges();
 
-    expect(rowOf('Unidad 1').getAttribute('aria-expanded')).toBe('false');
+    expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('false');
     expect(component.ruleLeafIds()).toEqual(['a']);
   });
 
-  it('picks a node with a click and adds a whole section with Ctrl + click', async () => {
+  it('adds a whole section with a click on its line, never with its arrow', async () => {
     await openNode();
     startSelection();
 
-    pointerClick(rowOf('Nodo b'));
+    pointerClick(pickOf('Nodo b'));
     expect(component.ruleLeafIds()).toEqual(['a', 'b']);
 
-    pointerClick(rowOf('Unidad 1'), { ctrlKey: true });
+    pointerClick(foldOf('Unidad 1'));
+    fixture.detectChanges();
+    expect(component.ruleLeafIds()).toEqual(['a', 'b']);
+
+    // Open again: its line picks the unit, and its nodes are still reachable.
+    pointerClick(foldOf('Unidad 1'));
+    fixture.detectChanges();
+    pointerClick(pickOf('Unidad 1'));
     expect(component.ruleLeafIds()).toEqual(['a', 'b', 'u1']);
 
-    pointerClick(rowOf('Nodo a'));
+    pointerClick(pickOf('Nodo a'));
     expect(component.ruleLeafIds()).toEqual(['b', 'u1']);
   });
 
@@ -914,7 +941,7 @@ describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-
     await openNode();
     startSelection();
 
-    pointerClick(rowOf('Unidad 1'), { ctrlKey: true });
+    pointerClick(pickOf('Unidad 1'));
     fixture.detectChanges();
 
     expect(component.ruleLeafIds()).toEqual(['a', 'u1']);

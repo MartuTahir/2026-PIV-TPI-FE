@@ -14,6 +14,7 @@ import {
   GenericBadge,
   GenericButtonStyle,
   GenericIcon,
+  GenericIconButton,
   type GenericIconName,
 } from '@2026-p4-fe/ui';
 
@@ -33,6 +34,8 @@ export interface PrerequisiteRow {
   readonly blocked: boolean;
   /** Elements already in the rule inside a section, nested ones included; 0 on a node. */
   readonly inside: number;
+  /** Ids of the rows a header discloses: its nodes and its subsections; empty on a node. */
+  readonly childIds: readonly string[];
 }
 
 /**
@@ -40,16 +43,19 @@ export interface PrerequisiteRow {
  * graph is picked. Sections and subsections are elements of their own: the rule may require a whole
  * section instead of its nodes.
  *
- * The list only picks while the caller is selecting (`selecting`):
+ * Units and subsections fold in both modes, and the state of a fold survives a change of mode:
+ * everything starts open.
  *
- * - a plain click on a section folds or unfolds it and never picks it;
- * - Ctrl / Cmd + click, or Enter / Space on the focused row, adds any element (node, section or
- *   subsection) to the rule or takes it out;
- * - a plain click on a node does the same, since a node has nothing to fold;
+ * While the caller is selecting (`selecting`):
+ *
+ * - the arrow of a section is a control of its own: it only folds or unfolds the section, and it is
+ *   never part of the pick;
+ * - a click on the rest of a section, or on a node, adds the element to the rule or takes it out;
+ *   Ctrl / Cmd + click and Enter / Space on the focused row do the same;
  * - the arrows walk the rows, Left / Right fold a section and Esc leaves the pick.
  *
- * Outside that mode the list is read-only: every section is open, the chosen elements keep their
- * place in the rule and nothing changes on a click. What is picked always carries the accent
+ * Outside that mode the list is read-only: every header still folds on a click, the chosen elements
+ * keep their place in the rule and nothing is picked. What is picked always carries the accent
  * outline, its 1-based place and `aria-pressed`, so the pick never depends on colour. The list only
  * paints and reports: the rule belongs to the caller.
  */
@@ -57,43 +63,123 @@ export interface PrerequisiteRow {
   selector: 'app-prerequisite-picker',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericBadge, GenericButtonStyle, GenericIcon, NgTemplateOutlet, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericIconButton,
+    NgTemplateOutlet,
+    TPipe,
+  ],
   template: `
     <div class="tree" role="group" [attr.aria-label]="label()" (keydown)="onKeydown($event)">
       @if (selecting()) {
         <p class="mode-hint" role="status">{{ 'requirementsPicker.tree.selectingHint' | t }}</p>
       }
       @for (row of rows(); track row.id) {
-        @if (selecting()) {
-          <button
-            type="button"
-            genericButton
-            variant="quiet"
-            size="sm"
-            class="row"
-            [class.section-row]="row.kind === 'section'"
+        @if (row.kind === 'section') {
+          <div
+            class="row section-row"
+            [class.subsection-row]="row.depth > 0"
+            [class.nested]="row.depth > 0"
             [class.picked]="isPicked(row.id)"
             [style.--row-depth]="row.depth"
-            data-prerequisite-row
             [attr.data-prerequisite-id]="row.id"
-            [attr.aria-pressed]="isPicked(row.id)"
-            [attr.aria-expanded]="row.kind === 'section' ? isOpen(row.id) : null"
-            [attr.aria-label]="rowLabel(row)"
-            [disabled]="row.blocked"
-            (click)="onRowClick($event, row)"
+            [attr.id]="rowId(row.id)"
           >
-            <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
-          </button>
+            @if (selecting()) {
+              <!--
+                The arrow is a control of its own: folding a section never picks it, and picking it
+                never folds it.
+              -->
+              <button
+                type="button"
+                genericIconButton
+                class="fold"
+                data-prerequisite-fold
+                [attr.data-prerequisite-id]="row.id"
+                [attr.aria-expanded]="isOpen(row.id)"
+                [attr.aria-controls]="controlsOf(row)"
+                [attr.aria-label]="foldLabel(row)"
+                (click)="toggleOpen(row.id)"
+              >
+                <generic-icon [name]="foldIcon(row)" [size]="16" />
+              </button>
+              <button
+                type="button"
+                genericButton
+                variant="quiet"
+                size="sm"
+                class="row-body"
+                data-prerequisite-row
+                [attr.data-prerequisite-id]="row.id"
+                [attr.aria-pressed]="isPicked(row.id)"
+                [attr.aria-label]="rowLabel(row)"
+                [disabled]="row.blocked"
+                (click)="pick(row)"
+              >
+                <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+              </button>
+            } @else {
+              <!-- Reading, nothing is picked: the whole header folds, and its text names it. -->
+              <button
+                type="button"
+                genericButton
+                variant="quiet"
+                size="sm"
+                class="row-body fold-body"
+                data-prerequisite-fold
+                [attr.data-prerequisite-id]="row.id"
+                [attr.aria-expanded]="isOpen(row.id)"
+                [attr.aria-controls]="controlsOf(row)"
+                (click)="toggleOpen(row.id)"
+              >
+                <span class="fold-icon" aria-hidden="true">
+                  <generic-icon [name]="foldIcon(row)" [size]="16" />
+                </span>
+                <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+              </button>
+            }
+            @if (!isOpen(row.id) && row.childIds.length > 0) {
+              <!-- How much a fold hides, so a closed section never looks empty. -->
+              <generic-badge size="sm" class="row-count">
+                {{ 'requirementsPicker.tree.collapsedCount' | t: { n: row.childIds.length } }}
+              </generic-badge>
+            }
+          </div>
         } @else {
-          <!-- Read-only: the rule is read, not picked, until the mode starts. -->
-          <span
-            class="row static"
-            [class.section-row]="row.kind === 'section'"
-            [class.picked]="isPicked(row.id)"
-            [style.--row-depth]="row.depth"
-          >
-            <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
-          </span>
+          @if (selecting()) {
+            <button
+              type="button"
+              genericButton
+              variant="quiet"
+              size="sm"
+              class="row node-row"
+              [class.nested]="row.depth > 0"
+              [class.picked]="isPicked(row.id)"
+              [style.--row-depth]="row.depth"
+              data-prerequisite-row
+              [attr.data-prerequisite-id]="row.id"
+              [attr.id]="rowId(row.id)"
+              [attr.aria-pressed]="isPicked(row.id)"
+              [attr.aria-label]="rowLabel(row)"
+              [disabled]="row.blocked"
+              (click)="pick(row)"
+            >
+              <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+            </button>
+          } @else {
+            <!-- Read-only: the rule is read, not picked, until the mode starts. -->
+            <span
+              class="row static"
+              [class.nested]="row.depth > 0"
+              [class.picked]="isPicked(row.id)"
+              [style.--row-depth]="row.depth"
+              [attr.id]="rowId(row.id)"
+            >
+              <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+            </span>
+          }
         }
       }
     </div>
@@ -103,9 +189,6 @@ export interface PrerequisiteRow {
         <!-- The place in the rule and a tick: the pick is never colour only. -->
         <span class="order" aria-hidden="true">{{ orderOf(row.id) }}</span>
         <generic-icon name="check" [size]="14" />
-      }
-      @if (row.kind === 'section' && selecting()) {
-        <generic-icon [name]="foldIcon(row)" [size]="16" />
       }
       <span class="row-name">{{ row.name }}</span>
       @if (row.kind === 'section') {
@@ -134,6 +217,9 @@ export interface PrerequisiteRow {
   styles: `
     :host {
       display: block;
+      /* Height of one line, so a header and the nodes under it line up and every row is a
+         comfortable target. */
+      --picker-row-height: calc(var(--space-6) + var(--space-1));
     }
     .tree {
       display: grid;
@@ -149,32 +235,112 @@ export interface PrerequisiteRow {
       color: var(--tpi-text-secondary);
       font-size: var(--fs-micro);
     }
-    /* One row per element, indented by its nesting: a subsection hangs from its unit. */
-    .row,
-    .row.static {
+    /* One line of the tree, indented by its nesting: a node or a subsection hangs from its unit. */
+    .row {
+      --row-indent: calc(var(--space-2) + var(--space-4) * var(--row-depth, 0));
+      position: relative;
       display: flex;
       align-items: center;
-      gap: var(--space-2);
+      justify-content: flex-start;
+      gap: var(--space-1);
       width: 100%;
       min-width: 0;
-      margin-inline-start: calc(var(--space-3) * var(--row-depth, 0));
-      /* The ring is drawn with the border, so the kit keeps the shadow and the outline it uses
-         for hover and focus. */
-      border: 2px solid transparent;
-      border-radius: var(--radius-control);
+      padding-inline-start: var(--row-indent);
       text-align: start;
       white-space: normal;
     }
-    .row.static {
-      padding: var(--space-1) var(--space-2);
+    /* The guide of the level a nested row hangs from: the hierarchy is read, not guessed. It runs
+       across the gap between rows, so it reads as one line per level. */
+    .row.nested::before {
+      content: '';
+      position: absolute;
+      inset-block: calc(-1 * var(--space-1));
+      inset-inline-start: calc(
+        var(--space-2) + var(--space-4) * (var(--row-depth, 1) - 1) + var(--space-1)
+      );
+      border-inline-start: 1px solid var(--tpi-border);
+      pointer-events: none;
     }
+    /* A unit or a subsection reads as a header: heavier text, its own surface and the line that
+       closes it, so it never looks like one more node. */
     .section-row {
-      font-weight: 600;
+      border-block-end: 1px solid var(--tpi-border);
+      border-radius: var(--radius-control);
+      background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-surface));
+      font-weight: 700;
     }
-    /* The pick reads like the graph's: the accent ring, the number and the tick, never colour only. */
+    .subsection-row {
+      background: color-mix(in srgb, var(--tpi-primary) 5%, var(--tpi-surface));
+      font-size: var(--fs-small);
+    }
+    /* The fold control of a header while selecting: a square target of its own, next to the row
+       that picks. */
+    .fold {
+      flex: 0 0 auto;
+      border-color: transparent;
+      color: var(--tpi-text-secondary);
+    }
+    .fold:hover {
+      border-color: var(--tpi-border);
+      color: var(--tpi-text);
+    }
+    /* The text of a row: all of it is one control, either the pick or the fold, and its ring is
+       drawn with the border so the kit keeps the outline it uses for focus. */
+    .row-body {
+      flex: 1 1 auto;
+      justify-content: flex-start;
+      gap: var(--space-2);
+      min-width: 0;
+      height: auto;
+      min-height: var(--picker-row-height);
+      padding: var(--space-1) var(--space-2);
+      border: 2px solid transparent;
+      border-radius: var(--radius-control);
+      font-weight: inherit;
+      font-size: inherit;
+      text-align: start;
+      white-space: normal;
+    }
+    /* Reading, the whole header folds, so its arrow is part of the same control. The slot keeps it
+       where the arrow of the same section sits while selecting, when it is a control of its own. */
+    .fold-body {
+      padding-inline-start: 0;
+    }
+    .fold-icon {
+      display: inline-grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: var(--picker-row-height);
+      color: var(--tpi-text-secondary);
+    }
+    /* A node picks on the whole row, and reading it is plain text. */
+    .node-row,
+    .row.static {
+      min-height: var(--picker-row-height);
+      padding-inline-start: calc(var(--row-indent) + var(--space-2));
+      padding-inline-end: var(--space-2);
+      padding-block: var(--space-1);
+      font-weight: 500;
+    }
+    .node-row {
+      border: 2px solid transparent;
+      border-radius: var(--radius-control);
+      height: auto;
+    }
+    .row-body:hover,
+    .node-row:hover {
+      background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+    }
+    /* The pick reads like the graph's: the accent ring, the number and the tick, never colour
+       only. */
     .row.picked {
+      background: color-mix(in srgb, var(--tpi-warning) 14%, transparent);
+    }
+    .node-row.picked {
       border-color: var(--tpi-warning);
-      background: color-mix(in srgb, var(--tpi-warning) 12%, transparent);
+    }
+    .section-row.picked {
+      box-shadow: inset 0 0 0 2px var(--tpi-warning);
     }
     .order {
       display: inline-grid;
@@ -193,17 +359,24 @@ export interface PrerequisiteRow {
       min-width: 0;
       overflow-wrap: anywhere;
     }
+    /* The tag and the note say what a row is and why it cannot be picked: smaller, still at the
+       contrast of the secondary text. */
     .row-tag {
       flex: 0 0 auto;
       color: var(--tpi-text-secondary);
       font-size: var(--fs-micro);
-      font-weight: 400;
+      font-weight: 500;
+      white-space: nowrap;
     }
     .row-note {
       color: var(--tpi-text-secondary);
       font-size: var(--fs-micro);
       font-weight: 400;
       overflow-wrap: anywhere;
+    }
+    .row-count {
+      flex: 0 0 auto;
+      margin-inline-end: var(--space-2);
     }
   `,
 })
@@ -215,14 +388,14 @@ export class PrerequisitePickerComponent {
   readonly sections = input.required<readonly PrerequisiteSection[]>();
   /** Ids of the elements the rule already requires, in the order they will be saved. */
   readonly selected = input<readonly string[]>([]);
-  /** Whether the teacher is choosing: outside it the list is read-only and every section is open. */
+  /** Whether the teacher is choosing: outside it nothing is picked, but every header still folds. */
   readonly selecting = input(false);
   /** Accessible name of the whole list. */
   readonly label = input('');
 
-  /** Ctrl / Cmd + click, Enter or Space, or a plain click on a node: the element joins or leaves. */
+  /** A click, Enter or Space on a row while selecting: the element joins or leaves. */
   readonly toggled = output<string>();
-  /** Esc: the caller drops the pick it owns. */
+  /** Esc while selecting: the caller drops the pick it owns. */
   readonly cleared = output<void>();
 
   /** Sections the teacher closed; one starts open, so its content is read without a step. */
@@ -237,9 +410,14 @@ export class PrerequisitePickerComponent {
     const rows: PrerequisiteRow[] = [];
     const visit = (sections: readonly PrerequisiteSection[], depth: number): void => {
       for (const section of sections) {
+        const childIds = [
+          ...section.nodes.map(node => node.id),
+          ...section.sections.map(child => child.element.id),
+        ];
         rows.push({
           ...this.rowOf(section.element, 'section', depth),
           inside: this.insideCount(section),
+          childIds,
         });
         if (!this.isOpen(section.element.id)) continue;
         for (const node of section.nodes) rows.push(this.rowOf(node, 'node', depth + 1));
@@ -251,7 +429,7 @@ export class PrerequisitePickerComponent {
   });
 
   isOpen(sectionId: string): boolean {
-    return !this.selecting() || !this.closed().has(sectionId);
+    return !this.closed().has(sectionId);
   }
 
   isPicked(id: string): boolean {
@@ -263,14 +441,38 @@ export class PrerequisitePickerComponent {
     return this.orders().get(id) ?? 0;
   }
 
+  /** Id of a row, so a header can point at the rows it discloses. */
+  rowId(id: string): string {
+    return `prerequisite-row-${id}`;
+  }
+
+  /** Rows a header discloses right now, or nothing when there is no rendered row to point at. */
+  controlsOf(row: PrerequisiteRow): string | null {
+    if (!this.isOpen(row.id) || row.childIds.length === 0) return null;
+    return row.childIds.map(id => this.rowId(id)).join(' ');
+  }
+
   /** Arrow of the fold: it points at the state the click gives the section. */
   protected foldIcon(row: PrerequisiteRow): GenericIconName {
     return this.isOpen(row.id) ? 'arrow-down' : 'arrow-right';
   }
 
   /**
-   * Accessible name of a row: what it is, where it lives, its place in the rule, whether it can be
-   * picked and what a click does with it.
+   * Accessible name of the arrow while selecting, when it is a control of its own and carries no
+   * visible text.
+   */
+  protected foldLabel(row: PrerequisiteRow): string {
+    return this.i18n.t(
+      this.isOpen(row.id)
+        ? 'requirementsPicker.tree.collapseAria'
+        : 'requirementsPicker.tree.expandAria',
+      { name: row.name },
+    );
+  }
+
+  /**
+   * Accessible name of a node or a section as a pickable element: what it is, where it lives, its
+   * place in the rule, whether it can be picked and what a click does with it.
    */
   rowLabel(row: PrerequisiteRow): string {
     const parts = [row.name];
@@ -291,33 +493,21 @@ export class PrerequisitePickerComponent {
     return parts.join(' · ');
   }
 
-  /**
-   * A click on a row. Without a modifier a section folds and a node is picked; with Ctrl / Cmd any
-   * element is picked, and so is a section activated with the keyboard (`detail === 0`), which has
-   * no way to send the modifier.
-   */
-  onRowClick(event: MouseEvent, row: PrerequisiteRow): void {
+  /** A click on the text of a row, or Enter / Space on it: the element joins or leaves the rule. */
+  pick(row: PrerequisiteRow): void {
     if (row.blocked) return;
-    const picks = row.kind === 'node' || event.ctrlKey || event.metaKey || event.detail === 0;
-    if (picks) {
-      this.toggled.emit(row.id);
-      return;
-    }
-    this.toggleOpen(row.id);
+    this.toggled.emit(row.id);
   }
 
   /** Arrows walk the rows, Left / Right fold a section, Home / End go to the ends and Esc leaves. */
   onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
+      if (!this.selecting()) return;
       event.preventDefault();
       this.cleared.emit();
       return;
     }
-    const rows = Array.from(
-      this.host.nativeElement.querySelectorAll<HTMLElement>(
-        '[data-prerequisite-row]:not([disabled])',
-      ),
-    );
+    const rows = this.focusables();
     if (rows.length === 0) return;
     const current = rows.indexOf(document.activeElement as HTMLElement);
     let next: number;
@@ -358,6 +548,7 @@ export class PrerequisitePickerComponent {
       path: option.path,
       blocked: option.blocked,
       inside: 0,
+      childIds: [],
     };
   }
 
@@ -369,9 +560,20 @@ export class PrerequisitePickerComponent {
     return own + section.sections.reduce((total, child) => total + this.insideCount(child), 0);
   }
 
+  /** Every control the arrows walk, in the order they are drawn: the folds and the pickable rows. */
+  private focusables(): HTMLElement[] {
+    return Array.from(
+      this.host.nativeElement.querySelectorAll<HTMLElement>(
+        '[data-prerequisite-row]:not([disabled]), [data-prerequisite-fold]',
+      ),
+    );
+  }
+
   /** Left folds what is open, Right unfolds what is closed; on a node it only walks. */
   private foldFromKey(event: KeyboardEvent, focused: HTMLElement | undefined): void {
-    const id = focused?.getAttribute('data-prerequisite-id');
+    const id = focused
+      ?.closest<HTMLElement>('[data-prerequisite-id]')
+      ?.getAttribute('data-prerequisite-id');
     if (!id) return;
     const row = this.rows().find(candidate => candidate.id === id);
     if (row?.kind !== 'section') return;
@@ -381,8 +583,8 @@ export class PrerequisitePickerComponent {
     this.toggleOpen(id);
   }
 
-  private toggleOpen(sectionId: string): void {
-    if (!this.selecting()) return;
+  /** Folding is the same in both modes, so a section keeps its state when the mode changes. */
+  toggleOpen(sectionId: string): void {
     const closed = new Set(this.closed());
     if (closed.has(sectionId)) closed.delete(sectionId);
     else closed.add(sectionId);

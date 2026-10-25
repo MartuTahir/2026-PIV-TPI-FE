@@ -18970,11 +18970,14 @@
       "unitTag": "Unit",
       "subsectionTag": "Subsection",
       "nodeTag": "Node",
-      "pickHint": "Ctrl + click or Space to choose",
-      "selectingHint": "Selection mode: Ctrl + click (or Space) adds or removes an element; a click on a unit or subsection opens or closes it. Esc leaves the mode.",
+      "pickHint": "Click or Space to choose or remove",
+      "selectingHint": "Selection mode: a click on any element adds it to the rule or takes it out; the arrow of a unit or subsection only opens or closes it. Esc leaves the mode.",
       "unitPicked": "{{ n }} in the rule",
       "leafOrder": "prerequisite {{ n }} of the rule",
-      "blocked": "It cannot be chosen: it would close a prerequisite cycle."
+      "blocked": "It cannot be chosen: it would close a prerequisite cycle.",
+      "expandAria": "Show the content of “{{ name }}”",
+      "collapseAria": "Hide the content of “{{ name }}”",
+      "collapsedCount": "{{ n }} items"
     },
     "announce": {
       "picked": "“{{ name }}” picked as a prerequisite.",

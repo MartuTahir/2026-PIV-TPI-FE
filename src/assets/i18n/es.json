@@ -18970,11 +18970,14 @@
       "unitTag": "Unidad",
       "subsectionTag": "Subsección",
       "nodeTag": "Nodo",
-      "pickHint": "Ctrl + clic o Espacio para elegir",
-      "selectingHint": "Modo selección: Ctrl + clic (o Espacio) suma o quita un elemento; clic en una unidad o subsección la abre o cierra. Esc sale del modo.",
+      "pickHint": "Clic o Espacio para elegir o quitar",
+      "selectingHint": "Modo selección: un clic en cualquier elemento lo suma o lo quita de la regla; la flecha de una unidad o subsección solo la abre o cierra. Esc sale del modo.",
       "unitPicked": "{{ n }} en la regla",
       "leafOrder": "prerrequisito {{ n }} de la regla",
-      "blocked": "No se puede elegir: cerraría un ciclo de prerrequisitos."
+      "blocked": "No se puede elegir: cerraría un ciclo de prerrequisitos.",
+      "expandAria": "Mostrar el contenido de «{{ name }}»",
+      "collapseAria": "Ocultar el contenido de «{{ name }}»",
+      "collapsedCount": "{{ n }} elementos"
     },
     "announce": {
       "picked": "«{{ name }}» marcado como prerrequisito.",
