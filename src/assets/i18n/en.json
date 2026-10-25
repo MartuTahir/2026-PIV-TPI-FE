@@ -20660,7 +20660,7 @@
       "limits": {
         "title": "Execution limits",
         "step1": "They are the maximum time and memory each run of the tests gets.",
-        "step2": "You can choose up to the cap the profile allows."
+        "step2": "Pick one of the preset values or type your own, up to the maximum the profile allows."
       },
       "dryRun": {
         "title": "Try with the model solution",

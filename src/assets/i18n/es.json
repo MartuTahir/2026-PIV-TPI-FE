@@ -20660,7 +20660,7 @@
       "limits": {
         "title": "Límites de ejecución",
         "step1": "Son el tiempo y la memoria máximos que tiene cada corrida de las pruebas.",
-        "step2": "Podés elegir hasta el tope que permite el perfil."
+        "step2": "Elegí uno de los valores predefinidos o escribí el tuyo, hasta el tope que permite el perfil."
       },
       "dryRun": {
         "title": "Probar con la solución modelo",
