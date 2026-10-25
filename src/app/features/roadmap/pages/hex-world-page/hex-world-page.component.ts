@@ -1061,7 +1061,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // opens its panel. When it cannot go there, a message says why.
     effect(() => {
       const node = this.node();
-      if (node && !this.loading()) untracked(() => this.goToNode(node));
+      if (this.loading()) return;
+      untracked(() => {
+        this.world3d.setSelectedNode(node ?? null);
+        if (node) this.goToNode(node);
+      });
     });
     // The backend progress arrives after the world is drawn (and changes after each read): open
     // the fog segments and towers it unlocks without reloading the island.
@@ -1696,6 +1700,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * walk short with the keyboard) and repeats the fog message.
    */
   protected pickNode(nodeId: string): void {
+    this.world3d.setSelectedNode(nodeId);
     if (nodeId === this.node() && !this.loading()) this.goToNode(nodeId);
   }
 

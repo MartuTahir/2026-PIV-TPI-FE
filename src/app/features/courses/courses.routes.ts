@@ -158,6 +158,18 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       {
+        // A professor, manager or admin of the course reads the progress of one student. The id is
+        // the user id of the student, the one Roadmap, Accounting and Motor call `studentId`.
+        path: 'students/:studentId/progress',
+        title: titleOf('dashboard.studentProgress.staff.routeTitle'),
+        canActivate: [cohortProfessorGuard],
+        providers: RANKING_PROVIDERS,
+        loadComponent: () =>
+          import('./pages/staff-student-progress-page/staff-student-progress-page.component').then(
+            m => m.StaffStudentProgressPageComponent,
+          ),
+      },
+      {
         path: 'sections/:sectionId',
         loadComponent: () =>
           import('./pages/cohort-section-detail-page/cohort-section-detail-page.component').then(

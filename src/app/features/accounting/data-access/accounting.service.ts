@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject, resource } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { LoggerService } from '../../../core/logger/logger.service';
@@ -14,7 +15,8 @@ import {
 
 /**
  * Balances of the signed-in student across all of their courses, shared with Mercado
- * (`courseBalance`). The economy page reads one course at a time through
+ * (`courseBalance`) and with the readers that need every course at once (course stats, student
+ * progress, harbor, cohort layout, shop). The economy page reads one course at a time through
  * `CourseAccountingService` instead.
  *
  * The courses come from Course (`/enrollments/me`) and each balance from Accounting `/me`.
@@ -22,8 +24,9 @@ import {
  * account cannot be read is left out, so its balance reads as unavailable. Idle while
  * nobody is signed in; fetched again when the signed-in user changes.
  *
- * ponytail: one `resource` over N `/me` calls, since a single `httpResource` cannot span
- * them; every reader works with one course, so they could use `myAccountResource` instead.
+ * ponytail: one `rxResource` over N `/me` calls, since a single `httpResource` cannot span
+ * them. `myAccountResource` reads one course, so it cannot replace this for the readers that
+ * need all the courses together.
  */
 @Injectable({ providedIn: 'root' })
 export class AccountingService {
@@ -33,23 +36,23 @@ export class AccountingService {
   private readonly logger = inject(LoggerService);
 
   /** Balances of the current user across all of their courses. */
-  readonly userAccounting = resource<UserAccounting, string | undefined>({
+  readonly userAccounting = rxResource<UserAccounting, string | undefined>({
     params: () => {
       const user = this.auth.currentUser();
       return user && (user.role ?? '').toLowerCase() === 'student' ? user.id : undefined;
     },
-    loader: ({ params }) => this.loadUserAccounting(params),
+    stream: ({ params: userId }) => this.loadUserAccounting(userId),
   });
 
-  private async loadUserAccounting(userId: string): Promise<UserAccounting> {
-    const enrollments = await firstValueFrom(this.enrollments.getMyEnrollments());
-    if (enrollments.length === 0) {
-      return { userId, courses: [] };
-    }
-    const balances = await firstValueFrom(
-      forkJoin(enrollments.map(enrollment => this.loadBalance(enrollment))),
+  private loadUserAccounting(userId: string): Observable<UserAccounting> {
+    return this.enrollments.getMyEnrollments().pipe(
+      switchMap(enrollments =>
+        enrollments.length === 0
+          ? of<(CourseBalance | null)[]>([])
+          : forkJoin(enrollments.map(enrollment => this.loadBalance(enrollment))),
+      ),
+      map(balances => ({ userId, courses: balances.filter(b => b !== null) })),
     );
-    return { userId, courses: balances.filter(b => b !== null) };
   }
 
   /** Balance of one enrolled course; `null`, leaving the course out, when it fails. */

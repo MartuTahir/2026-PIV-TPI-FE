@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SELECTION_RING_COLOR } from './unlock-ring';
 import type { Biome } from '../domain/world-gen/world-gen';
 import { buildPortal, type PortalState } from './zone-portal';
 
@@ -135,7 +136,7 @@ export function buildZoneIsland(
   const halo = new THREE.Mesh(
     new THREE.RingGeometry(r * 1.2, r * 1.45, 36),
     new THREE.MeshBasicMaterial({
-      color: 0xf59e0b,
+      color: SELECTION_RING_COLOR,
       transparent: true,
       opacity: 0.9,
       side: THREE.DoubleSide,

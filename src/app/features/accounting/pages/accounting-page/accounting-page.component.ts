@@ -82,9 +82,10 @@ import {
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
- * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
- * is a 400). The list filters, groups and pages them locally, so it pages only these: when a
- * ledger holds more, `truncatedAt` tells the list to say that the totals and pages are partial.
+ * Movements requested per page, the maximum both history endpoints accept (a larger size is a
+ * 400). The API service reads every page of the period up to `MAX_PAGES_PER_READ`, and the list
+ * filters, groups and pages them locally: only when a ledger holds more than the cap does
+ * `truncatedAt` tell the list to say that the totals and pages are partial.
  */
 const MOVEMENTS_PAGE_SIZE = 100;
 

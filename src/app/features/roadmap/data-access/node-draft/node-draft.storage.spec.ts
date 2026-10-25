@@ -1,3 +1,4 @@
+import { it, vi } from 'vitest';
 import { NODE_DRAFT_KEY, NodeDraftStorage, type NodeDraft } from './node-draft.storage';
 
 const DRAFT: NodeDraft = {
@@ -31,6 +32,55 @@ describe('NodeDraftStorage', () => {
   });
 
   afterEach(() => sessionStorage.clear());
+
+  it('preserves availability, limits, item effects and prerequisites on the authoring roundtrip', () => {
+    const draft: NodeDraft = {
+      ...DRAFT,
+      nodeId: 'existing-node',
+      form: {
+        ...DRAFT.form,
+        availableFrom: '2026-10-24T13:00:00Z',
+        availableUntil: '2026-10-25T13:00:00Z',
+        allowedRetries: 0,
+        timeLimitMinutes: 30,
+        allowedItemEffects: ['ABSORB_FAILURE'],
+        ruleIds: ['previous-node'],
+        ruleMode: 'OR',
+      },
+    };
+    expect(storage.save(draft)).toBe(true);
+    expect(storage.take(draft.unitId)).toEqual(draft);
+  });
+
+  it('reports a storage refusal so the caller can keep the editor mounted', () => {
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage unavailable');
+    });
+    expect(storage.save(DRAFT)).toBe(false);
+    set.mockRestore();
+  });
+
+  it.each([
+    { allowedRetries: -1 },
+    { timeLimitMinutes: '30' },
+    { allowedItemEffects: ['unknown'] },
+    { ruleIds: [4] },
+  ])('rejects malformed restored fields: %s', fields => {
+    sessionStorage.setItem(
+      NODE_DRAFT_KEY,
+      JSON.stringify({ ...DRAFT, form: { ...DRAFT.form, ...fields } }),
+    );
+    expect(storage.take(DRAFT.unitId)).toBeNull();
+  });
+
+  it('can restore a challenge draft repeatedly until the editor explicitly clears it', () => {
+    storage.save(DRAFT);
+    expect(storage.peek(DRAFT.unitId)).toEqual(DRAFT);
+    expect(storage.peek('another-unit')).toBeNull();
+    expect(storage.peek(DRAFT.unitId)).toEqual(DRAFT);
+    storage.clear();
+    expect(storage.peek(DRAFT.unitId)).toBeNull();
+  });
 
   it('hands over the draft of its unit once', () => {
     storage.save(DRAFT);
