@@ -84,7 +84,7 @@ export interface ParameterRejection {
 
 export interface MicroserviceCapabilitiesResponse {
   owner_microservice: string;
-  catalog_version?: number;
+  catalog_version: number | null;
   parameters: ParameterCapability[];
   rejected?: ParameterRejection[];
 }

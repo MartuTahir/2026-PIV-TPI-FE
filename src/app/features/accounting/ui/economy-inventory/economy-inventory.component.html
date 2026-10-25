@@ -55,9 +55,8 @@
     >
       @for (entry of pageEntries(); track entry.item.id) {
         <div
-          #pickTile
           class="drag"
-          [attr.data-pick]="'pool:' + entry.item.id"
+          [appPickTile]="'pool:' + entry.item.id"
           [class.off-target]="isOffTarget(entry.item.scope)"
           [class.glow]="glows(entry.item.scope)"
           [attr.data-glow]="glowScope(entry.item.scope)"
@@ -129,7 +128,7 @@
     cdkConnectedOverlay
     [cdkConnectedOverlayOrigin]="popupAnchor() ?? host"
     [cdkConnectedOverlayOpen]="popupOpen()"
-    [cdkConnectedOverlayPositions]="popupPositions"
+    [cdkConnectedOverlayPositions]="popupPositions()"
     (positionChange)="onPopupPosition($event)"
     (overlayOutsideClick)="closePopupOutside($event)"
     (overlayKeydown)="onPopupKeydown($event)"
@@ -140,14 +139,13 @@
         [item]="current.item"
         [from]="current.from"
         [free]="current.free"
-        [scopeKey]="sectionOf(current.item).labelKey"
+        [section]="sectionOf(current.item)"
         [description]="descriptionOf(current.item)"
         [uses]="usesOf(current.item)"
         [noSlotReason]="
           current.from === 'pool' && !current.slot ? noSlotReason(current.item) : null
         "
         [saving]="saving()"
-        [spare]="pickedIsSpare()"
         [mood]="mascotMood()"
         [above]="popupPlacement().above"
         [align]="popupPlacement().align"

@@ -1,4 +1,4 @@
-import { CorrectionAnswer } from './manual-correction.models';
+import { CorrectionAnswer, CorrectionSuggestion } from './manual-correction.models';
 
 /** Respuesta anónima ya calificada; conserva el orden del servicio. */
 export interface SettledCorrectionAnswer extends CorrectionAnswer {
@@ -10,23 +10,8 @@ export interface SettledCorrectionAnswer extends CorrectionAnswer {
   readonly suggestion: CorrectionSuggestion | null;
 }
 
-/** Forma de CorrectionSuggestionResponse; suggestedPoints ya está sobre 100. */
-export interface CorrectionSuggestion {
-  readonly status: 'REQUESTED' | 'SUGGESTED' | 'UNAVAILABLE' | 'NO_ORIGIN';
-  readonly correct: boolean | null;
-  readonly suggestedPoints: number | null;
-  readonly reviewReason: string | null;
-  readonly source: string | null;
-  readonly suspectAnswer: boolean | null;
-  readonly coverage: number | null;
-  readonly matchedTerms: readonly string[] | null;
-  readonly missingTerms: readonly string[] | null;
-  readonly needsReview: boolean | null;
-  readonly correctionPath: string | null;
-  readonly aiOutcome: string | null;
-  readonly score: number | null;
-  readonly justification: string | null;
-}
+// La sugerencia es la misma que ve la cola de corrección (HU91, HU123): un solo tipo.
+export type { CorrectionSuggestion };
 
 /** Modalidad de asignación de nota en la rectificación masiva. */
 export type BulkRectifyMode = 'FULL_SCORE' | 'ZERO' | 'POINTS';

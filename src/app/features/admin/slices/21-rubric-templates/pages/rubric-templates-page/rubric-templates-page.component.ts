@@ -28,6 +28,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { errorStatus, userErrorMessage } from '../../../../../../core/http/user-error-message';
 import {
   failureAnswer,
   RubricVersion,
@@ -235,12 +236,13 @@ export class RubricTemplatesPageComponent {
       },
       error: (failure: unknown) => {
         this.busy.set(false);
-        const status = failureAnswer(failure)?.status;
+        const status = errorStatus(failure) ?? failureAnswer(failure)?.status;
         if (status === 409 && conflict?.action) {
           conflict.action();
           return;
         }
-        this.error.set(this.i18n.t(this.failureKey(status, conflict?.message, invalid)));
+        const fallback = this.i18n.t(this.failureKey(status, conflict?.message, invalid));
+        this.error.set(userErrorMessage(failure, this.i18n, fallback));
       },
     });
   }

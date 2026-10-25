@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   input,
   output,
@@ -28,6 +27,7 @@ import type { ItemModelBuilder, StashMove } from '../item-viewer-3d/item-viewer-
 import { TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
+import { PickTileDirective } from '../economy-inventory/pick-tile.directive';
 
 /** A slot of the backpack as the suitcase draws it. */
 export interface SuitcaseCell {
@@ -42,8 +42,6 @@ export interface SuitcaseCell {
   chosen: boolean;
   /** The unit in the slot is the picked one. */
   picked: boolean;
-  /** No challenge would use the unit: another one of its effect goes first (see `spareUnits`). */
-  spare: boolean;
 }
 
 /** A row of the backpack: one kind of challenge and its slots. */
@@ -76,6 +74,7 @@ export type SuitcaseDragData =
     AccountingItemSlotComponent,
     ItemViewer3dComponent,
     HelpHintComponent,
+    PickTileDirective,
   ],
   templateUrl: './inventory-suitcase.component.html',
   styleUrl: './inventory-suitcase.component.css',
@@ -114,7 +113,7 @@ export class InventorySuitcaseComponent {
   readonly dragEnded = output<void>();
 
   /** Tiles of the units in the slots, each marked `slot:<instance id>`, for the popup to hang from. */
-  readonly tiles = viewChildren('pickTile', { read: ElementRef<HTMLElement> });
+  readonly tiles = viewChildren(PickTileDirective);
 
   protected readonly help = ACCOUNTING_HELP_TOPICS;
 

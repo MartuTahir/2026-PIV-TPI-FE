@@ -16,6 +16,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { CriterionDraft, CriterionSupport, criterionSupport } from '../../data-access/rubric-draft';
 import {
@@ -42,19 +43,30 @@ export interface CriterionChange {
  */
 @Component({
   selector: 'app-rubric-criteria-panel',
-  imports: [GenericCallout, GenericDisclosure, GenericSelect, RubricCriterionRowComponent, TPipe],
+  imports: [
+    GenericCallout,
+    GenericDisclosure,
+    GenericSelect,
+    HelpHintComponent,
+    RubricCriterionRowComponent,
+    TPipe,
+  ],
   template: `
     <section class="criteria" aria-labelledby="rubric-criteria-title">
       <header class="criteria-head">
-        <h3 id="rubric-criteria-title">{{ 'rubricAuthoring.criteria.title' | t }}</h3>
+        <div class="criteria-title">
+          <h3 id="rubric-criteria-title">{{ 'rubricAuthoring.criteria.title' | t }}</h3>
+          <app-help-hint
+            [title]="'rubricAuthoring.criteria.title' | t"
+            [steps]="['rubricAuthoring.criteria.intro' | t]"
+          />
+        </div>
         <span class="criteria-counter">
           {{
             'rubricAuthoring.criteria.counter' | t: { active: activeCount(), total: totalCount() }
           }}
         </span>
       </header>
-      <p class="criteria-intro">{{ 'rubricAuthoring.criteria.intro' | t }}</p>
-
       @if (blockPercent() === 0 && activeCount() > 0) {
         <generic-callout tone="info" density="compact" [live]="false">
           {{ 'rubricAuthoring.criteria.blockOff' | t }}
@@ -97,7 +109,7 @@ export interface CriterionChange {
             </ul>
           </generic-disclosure>
         } @empty {
-          <p class="criteria-intro">{{ 'rubricAuthoring.criteria.empty' | t }}</p>
+          <p class="criteria-empty">{{ 'rubricAuthoring.criteria.empty' | t }}</p>
         }
       </div>
     </section>

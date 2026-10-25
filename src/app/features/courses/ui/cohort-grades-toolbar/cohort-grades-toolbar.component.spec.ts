@@ -76,7 +76,7 @@ describe('CohortGradesToolbarComponent', () => {
 
     const link = host.querySelector('a[href]');
     expect(link?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
-    expect(link?.textContent).toContain('Corregir pendientes');
+    expect(link?.textContent).toContain('Corregir preguntas abiertas');
     expect(host.querySelector('.dropdown-trigger-btn')?.textContent).toContain('Ver entregas');
   });
 

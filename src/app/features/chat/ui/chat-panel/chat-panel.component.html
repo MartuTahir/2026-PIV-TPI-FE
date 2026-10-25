@@ -19,7 +19,7 @@
     type="button"
     size="sm"
     class="panel-expand"
-    aria-label="Expandir chat"
+    [attr.aria-label]="'chat.panel.expand' | t"
     (click)="expand.emit()"
   >
     <svg

@@ -5,6 +5,7 @@ import {
   ItemType,
 } from './catalog-manage.models';
 import { PageMetadata } from './course-goals-manage.models';
+import type { StoredItemIcon } from './item-icon';
 
 /*
  * Professor side of the tpi-market auctions (`/api/market/courses/{courseId}/auctions`), as in
@@ -50,7 +51,7 @@ export interface AuctionLotConfiguration {
 }
 
 /** Swagger `Lot`: the unit lot auctioned, frozen from a base template. */
-export interface AuctionLot {
+export interface AuctionLot extends StoredItemIcon {
   readonly templateId?: string;
   readonly itemType?: ItemType;
   readonly name?: string | null;
