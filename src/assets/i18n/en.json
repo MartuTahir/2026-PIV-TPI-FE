@@ -514,6 +514,14 @@
     }
   },
   "core": {
+    "accentPresets": {
+      "cyber": "Cyber Clan",
+      "neon": "Neon",
+      "hacker": "Hacker",
+      "gold": "Epic Gold",
+      "violet": "Violet",
+      "crimson": "Crimson"
+    },
     "helpHint": {
       "trigger": "Help: {{ topic }}",
       "close": "Close the help",
@@ -3504,6 +3512,11 @@
       }
     },
     "changePassword": {
+      "title": "Change password",
+      "subtitle": "Update your sign-in password",
+      "subtitleForced": "You must change your password before continuing",
+      "forcedTitle": "Change required",
+      "forcedBody": "Your account requires a password change before you can continue.",
       "sessionNoticeTitle": "Your session will be closed",
       "sessionNoticeText": "Changing your password will close your current session. You will need to log in again.",
       "currentPassword": "Current password",
@@ -3640,6 +3653,13 @@
       "action": "Request access"
     },
     "whitelistRequest": {
+      "title": "Request whitelist access",
+      "lead": "Ask for an email to be enabled so a teacher can sign up.",
+      "emailLabel": "Email to enable",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "e.g. course assignment",
+      "sending": "Sending…",
+      "submit": "Send request",
       "sent": "We sent the request. An administrator or manager will review it.",
       "sentTitle": "Request sent",
       "errorTitle": "The request could not be sent",
@@ -4192,6 +4212,9 @@
       "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
     },
     "publicProfile": {
+      "detailsSubtitle": "Profile information of the user.",
+      "activitySubtitle": "Activity and sign-in log of the user.",
+      "noActivity": "No activity recorded",
       "hint": "This is the public profile: it only shows name, last name, GitHub username and photo.",
       "adminDataFailed": "We could not load all the data of this user. Some may be missing; reload the page to try again."
     }
@@ -4880,7 +4903,8 @@
         "overCutoff": "The duration exceeds the time left in the cohort. Review days, hours and minutes; the server confirms the limit when saving.",
         "reviewTitle": "Review duration",
         "unavailableTitle": "The cohort is about to end",
-        "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured."
+        "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured.",
+        "hint": "Optional. Leave it blank and the offer lasts until the cohort ends."
       },
       "icon": {
         "label": "Icon",
@@ -6203,7 +6227,13 @@
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
             "start": "Choose an opening in the future."
           },
-          "requiredNote": "Fields marked with * are required."
+          "requiredNote": "Fields marked with * are required.",
+          "timingGroup": "Duration and closing",
+          "amountsGroup": "Bid amounts",
+          "startDate": "Date",
+          "startTime": "Time (24 h)",
+          "hourLabel": "Hour",
+          "minuteLabel": "Minutes"
         },
         "viewLabel": "Auctions view"
       },
@@ -9866,6 +9896,7 @@
         "challengesSection": "Challenges",
         "totalAttempts": "total attempts",
         "livesExhaustedPrefix": "Ran out of lives ",
+        "livesUnavailable": "Lives balance not reported.",
         "riskSection": "Risk and evolution",
         "movedTo": "moved to",
         "comparedPrefix": "Compared to previous measurement. Calculated on ",
@@ -12906,7 +12937,9 @@
       "externalVideo": "External video",
       "file": "File · {{ size }}",
       "sizeUnavailable": "Size not available",
-      "openVideoAria": "Watch the video {{ title }}"
+      "openVideoAria": "Watch the video {{ title }}",
+      "read": "Read",
+      "blocked": "Blocked"
     },
     "content": {
       "types": {
@@ -17984,8 +18017,17 @@
     "dragHint": "Drag a node to change its order in the unit, or use Move up and Move down in its actions menu (or Alt + ↑ / Alt + ↓ from the node).",
     "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
     "moveMenuAria": "Move the node {{ name }}",
+    "studentStatus": {
+      "resolved": "Resolved",
+      "blocked": "Blocked"
+    },
     "dependency": {
       "title": "Depends on",
+      "goTo": "Go to node {{ name }}",
+      "goToStatus": "Go to node {{ name }}. Status: {{ status }}",
+      "pending": "Pending",
+      "showMore": "Show {{ count }} more",
+      "showLess": "Show less",
       "modeAll": "all",
       "modeAny": "any one",
       "modeCombined": "combined rule",
@@ -19792,6 +19834,14 @@
     },
     "clipboard": {
       "copyFailed": "We couldn't copy to the clipboard. Check your browser permissions or copy the text manually."
+    },
+    "dateField": {
+      "placeholder": "dd/mm/yyyy",
+      "picker": "Open calendar",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "invalid": "Type a real date in the dd/mm/yyyy format.",
+      "outOfRange": "Pick a date inside the allowed range."
     }
   },
   "groupProgress": {

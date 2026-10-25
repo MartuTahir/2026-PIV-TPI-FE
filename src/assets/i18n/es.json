@@ -514,6 +514,14 @@
     }
   },
   "core": {
+    "accentPresets": {
+      "cyber": "Cyber Clan",
+      "neon": "Neón",
+      "hacker": "Hacker",
+      "gold": "Oro Épico",
+      "violet": "Violeta",
+      "crimson": "Carmesí"
+    },
     "helpHint": {
       "trigger": "Ayuda: {{ topic }}",
       "close": "Cerrar la ayuda",
@@ -3504,6 +3512,11 @@
       }
     },
     "changePassword": {
+      "title": "Cambiar contraseña",
+      "subtitle": "Actualizá tu contraseña de acceso",
+      "subtitleForced": "Tenés que cambiar tu contraseña antes de continuar",
+      "forcedTitle": "Cambio obligatorio",
+      "forcedBody": "Tu cuenta requiere un cambio de contraseña obligatorio antes de seguir.",
       "sessionNoticeTitle": "Tu sesión se cerrará",
       "sessionNoticeText": "Al cambiar la contraseña se cierra tu sesión actual. Vas a tener que volver a iniciar sesión.",
       "currentPassword": "Contraseña actual",
@@ -3640,6 +3653,13 @@
       "action": "Solicitar habilitación"
     },
     "whitelistRequest": {
+      "title": "Solicitar lista blanca",
+      "lead": "Pedí que se habilite un email para que un profesor pueda registrarse.",
+      "emailLabel": "Email a habilitar",
+      "reasonLabel": "Motivo",
+      "reasonPlaceholder": "ej. designación de cátedra",
+      "sending": "Enviando…",
+      "submit": "Enviar solicitud",
       "sent": "Enviamos la solicitud. Un administrador o gestor la va a revisar.",
       "sentTitle": "Solicitud enviada",
       "errorTitle": "No se pudo enviar la solicitud",
@@ -4192,6 +4212,9 @@
       "intro": "Tus keys de API personales. Solo vos las ves. Se usan únicamente en los cursos donde las actives, para lo que generás vos y para el tutor de tus alumnos."
     },
     "publicProfile": {
+      "detailsSubtitle": "Información de perfil del usuario.",
+      "activitySubtitle": "Registro de actividad e inicios de sesión del usuario.",
+      "noActivity": "Sin actividad registrada",
       "hint": "Este es el perfil público: solo muestra nombre, apellido, usuario de GitHub y foto.",
       "adminDataFailed": "No pudimos cargar todos los datos de este usuario. Puede que falten algunos; recargá la página para volver a intentarlo."
     }
@@ -4880,7 +4903,8 @@
         "overCutoff": "El plazo supera el tiempo restante de la cohorte. Revisá los días, las horas y los minutos; el servidor confirma el límite al guardar.",
         "reviewTitle": "Revisá la duración",
         "unavailableTitle": "La cohorte está por finalizar",
-        "unavailable": "Queda menos de un minuto de cohorte. Ya no se puede configurar una publicación."
+        "unavailable": "Queda menos de un minuto de cohorte. Ya no se puede configurar una publicación.",
+        "hint": "Opcional. Si lo dejás en blanco, la publicación dura hasta el fin de la cohorte."
       },
       "icon": {
         "label": "Ícono",
@@ -6203,7 +6227,13 @@
             "finalPhase": "Ingresá los minutos de la fase final; tiene que ser menor que la duración.",
             "start": "Elegí una apertura en el futuro."
           },
-          "requiredNote": "Los campos con * son obligatorios."
+          "requiredNote": "Los campos con * son obligatorios.",
+          "timingGroup": "Duración y cierre",
+          "amountsGroup": "Montos de la puja",
+          "startDate": "Fecha",
+          "startTime": "Hora (24 h)",
+          "hourLabel": "Hora",
+          "minuteLabel": "Minutos"
         },
         "viewLabel": "Vista de las subastas"
       },
@@ -9866,6 +9896,7 @@
         "challengesSection": "Desafíos",
         "totalAttempts": "intentos en total",
         "livesExhaustedPrefix": "Se quedó sin vidas ",
+        "livesUnavailable": "Saldo de vidas no informado.",
         "riskSection": "Riesgo y evolución",
         "movedTo": "pasó a",
         "comparedPrefix": "Comparado con la medición anterior. Calculado el ",
@@ -12906,7 +12937,9 @@
       "externalVideo": "Video externo",
       "file": "Archivo · {{ size }}",
       "sizeUnavailable": "Tamaño no disponible",
-      "openVideoAria": "Ver el video {{ title }}"
+      "openVideoAria": "Ver el video {{ title }}",
+      "read": "Leído",
+      "blocked": "Bloqueado"
     },
     "content": {
       "types": {
@@ -17984,8 +18017,17 @@
     "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad, o usá Subir y Bajar en su menú de acciones (o Alt + ↑ / Alt + ↓ desde el nodo).",
     "movedTo": "«{{ name }}» quedó en la posición {{ position }} de {{ total }}.",
     "moveMenuAria": "Mover el nodo {{ name }}",
+    "studentStatus": {
+      "resolved": "Resuelto",
+      "blocked": "Bloqueado"
+    },
     "dependency": {
       "title": "Depende de",
+      "goTo": "Ir al nodo {{ name }}",
+      "goToStatus": "Ir al nodo {{ name }}. Estado: {{ status }}",
+      "pending": "Pendiente",
+      "showMore": "Ver {{ count }} más",
+      "showLess": "Ver menos",
       "modeAll": "todos",
       "modeAny": "alguno",
       "modeCombined": "regla combinada",
@@ -19792,6 +19834,14 @@
     },
     "clipboard": {
       "copyFailed": "No pudimos copiar al portapapeles. Revisá los permisos de tu navegador o copiá el texto manualmente."
+    },
+    "dateField": {
+      "placeholder": "dd/mm/aaaa",
+      "picker": "Abrir calendario",
+      "previousMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
+      "invalid": "Escribí una fecha real con el formato dd/mm/aaaa.",
+      "outOfRange": "Elegí una fecha dentro del rango permitido."
     }
   },
   "groupProgress": {

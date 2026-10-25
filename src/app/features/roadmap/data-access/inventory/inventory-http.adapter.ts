@@ -1,8 +1,9 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
+import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { InventoryDataPort } from './inventory-data.port';
@@ -38,7 +39,7 @@ function isApiResponse(value: unknown): value is ApiResponse<unknown> {
  */
 @Injectable()
 export class HttpInventoryAdapter extends InventoryDataPort {
-  private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpGenericService);
 
   getInventory(courseId: string): Observable<InventoryView> {
     const url = `/api/roadmap/courses/${encodeURIComponent(courseId)}/inventory`;

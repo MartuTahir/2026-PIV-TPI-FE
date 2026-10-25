@@ -104,6 +104,10 @@ const SCOPE_VALUES = ['active', 'all'] as const;
                 : 'marketplace.misc.list.viewCourses'
               ) | t
             "
+            [cardsLabel]="'marketplace.catalog.store.viewCards' | t"
+            [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
+            [listLabel]="'marketplace.catalog.store.viewList' | t"
+            [listTitle]="'marketplace.catalog.store.viewListTitle' | t"
             [(mode)]="view"
           />
         </div>

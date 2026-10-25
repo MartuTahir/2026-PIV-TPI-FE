@@ -29,7 +29,7 @@ import {
   formFromAuction,
   toAuctionPatch,
   toLaunchRequest,
-  withSeconds,
+  toAuctionStart,
 } from '../../data-access/auction-form';
 import { AuctionResponse } from '../../data-access/auction-manage.models';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
@@ -322,7 +322,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
             return versionOf(auction).pipe(
               switchMap(version =>
                 this.service.schedule(course, auction.id, {
-                  scheduledStartAt: withSeconds(value.start),
+                  scheduledStartAt: toAuctionStart(value.start),
                   version,
                 }),
               ),
@@ -360,7 +360,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
         return this.i18n.t('marketplace.professor.auctions.toasts.opened');
       case 'SCHEDULED':
         return this.i18n.t('marketplace.professor.auctions.toasts.scheduled', {
-          date: formatAuctionDateTime(withSeconds(value.start)),
+          date: formatAuctionDateTime(toAuctionStart(value.start)),
         });
       default:
         return this.i18n.t(
