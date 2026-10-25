@@ -25,8 +25,8 @@ export type RoadmapsViewMode = 'cards' | 'list';
 /**
  * Roadmaps of a course with their actions (HU-57, T-57.3), as a `generic-table` or as cards.
  * Presentational: it only emits what the teacher asked for. Each row renders only the actions
- * that apply to it (the primary roadmap is neither made primary nor archived), and a read-only
- * course renders none but "Open map". New row actions (clone, groups) go in `rowActions`.
+ * that apply to it (only non-primary roadmaps can be made primary), and a read-only course
+ * renders no edit or primary action. Keep the action order in `rowActions` consistent in both views.
  */
 @Component({
   selector: 'app-course-roadmaps-list',
@@ -62,7 +62,6 @@ export class CourseRoadmapsListComponent {
 
   readonly edit = output<CourseRoadmap>();
   readonly makePrimary = output<CourseRoadmap>();
-  readonly archive = output<CourseRoadmap>();
   /** Clone it into another course; allowed even when this course is archived. */
   readonly clone = output<CourseRoadmap>();
 
