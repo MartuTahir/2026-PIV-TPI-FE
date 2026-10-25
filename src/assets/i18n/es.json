@@ -21159,46 +21159,13 @@
     "startTag": "Inicio"
   },
   "sqlAuthoring": {
-    "title": "Consulta SQL: respuesta y datos",
-    "intro": "El servidor corre y corrige el script del alumno contra estos datos. Se corrige en dialecto SQL Server (T-SQL).",
-    "kind": "Tipo de ejercicio",
-    "kindHint": "Qué le pedís al alumno: leer datos, modificarlos o definir tablas.",
-    "kinds": {
-      "QUERY": "Consulta (SELECT)",
-      "DML": "Datos (INSERT, UPDATE, DELETE)",
-      "DDL": "Definición (CREATE TABLE…)"
-    },
     "scoring": "Cómo se puntúa",
-    "scoringHint": "Se evalúa un conjunto de datos por vez.",
     "scoringModes": {
       "ALL_OR_NOTHING": "Todo o nada: acierta todos los conjuntos",
       "PROPORTIONAL": "Proporcional: según los conjuntos acertados"
     },
-    "schema": "Esquema (tablas)",
-    "schemaHint": "Solo CREATE TABLE, CREATE INDEX y ALTER TABLE. El alumno lo ve junto al editor.",
-    "datasetsTitle": "Conjuntos de datos",
-    "datasetsHint": "El primero lo ve el alumno al probar su script. Los demás quedan ocultos y sirven para que no pueda acertar con valores fijos. Hasta 5.",
-    "visibleDataset": "Identificador del conjunto visible",
-    "hiddenDataset": "Identificador del conjunto oculto",
-    "seed": "Datos de «{{ id }}» (INSERT)",
-    "addDataset": "Agregar conjunto oculto",
-    "removeDataset": "Quitar conjunto",
-    "reference": "Solución de referencia",
-    "referenceHint": "El script que resuelve el ejercicio. La plataforma lo corre en cada conjunto y compara.",
-    "verifyQuery": "Consulta de verificación",
-    "verifyQueryHint": "Un SELECT del estado final de las tablas: se compara lo que dejan la solución y el script del alumno.",
-    "compareTitle": "Comparación del resultado",
-    "ordered": "El orden de las filas importa",
-    "orderedHint": "Si está apagado, se comparan como conjunto.",
-    "columnNames": "Nombres de columnas",
-    "columnNameModes": {
-      "MATCH": "Deben coincidir",
-      "IGNORE": "Se ignoran"
-    },
     "tolerance": "Tolerancia numérica",
     "toleranceHint": "Diferencia máxima aceptada entre números. 0 pide igualdad exacta.",
-    "starter": "Texto inicial del editor (opcional)",
-    "starterHint": "Lo que el alumno ve al abrir el desafío, por ejemplo un comentario y un SELECT.",
     "problems": {
       "schema": "Escribí el esquema de las tablas.",
       "reference": "Escribí la solución de referencia.",
@@ -21206,6 +21173,169 @@
       "datasetCount": "Tiene que haber entre 1 y 5 conjuntos de datos.",
       "datasetId": "Los identificadores de los conjuntos son únicos y solo llevan letras, números, guion y guion bajo.",
       "tolerance": "La tolerancia numérica es un número mayor o igual a 0."
+    }
+  },
+  "sqlSetup": {
+    "eyebrow": "Desafío práctico · SQL Server",
+    "title": "Diseñá el ejercicio, paso a paso.",
+    "lead": "Definí qué debe resolver el alumno y cómo se evaluará su respuesta.",
+    "required": "obligatorio",
+    "optional": "Opcional",
+    "loadingEditor": "Cargando el editor…",
+    "position": "Paso {{ current }} de {{ total }}",
+    "footer": "Paso {{ current }} de {{ total }} · {{ name }}",
+    "back": "Anterior",
+    "next": {
+      "data": "Tablas y datos",
+      "grading": "Configurar corrección"
+    },
+    "save": "Guardar y subir",
+    "saving": "Guardando…",
+    "savedToast": "Ejercicio guardado",
+    "steps": {
+      "label": "Secciones de configuración",
+      "statement": {
+        "label": "Consigna",
+        "hint": "Qué debe resolver"
+      },
+      "data": {
+        "label": "Tablas y datos",
+        "hint": "Con qué va a trabajar"
+      },
+      "grading": {
+        "label": "Corrección",
+        "hint": "Cómo se evalúa"
+      }
+    },
+    "badges": {
+      "student": "Visible para el alumno",
+      "teacher": "Solo docente",
+      "hidden": "No se muestra al alumno"
+    },
+    "statement": {
+      "title": "¿Qué debe resolver el alumno?",
+      "description": "Una consigna clara define el objetivo y el resultado esperado."
+    },
+    "data": {
+      "title": "Prepará las tablas y los datos",
+      "description": "Primero definí la estructura. Después, los datos con los que se probará."
+    },
+    "grading": {
+      "title": "Definí cómo se corrige",
+      "description": "La solución de referencia determina el resultado esperado."
+    },
+    "fields": {
+      "title": "Nombre del ejercicio",
+      "titleHint": "Un nombre breve que ayude a reconocer el desafío en el curso.",
+      "statement": "Consigna",
+      "statementHint": "Indicá las columnas esperadas, las condiciones y el orden, si es relevante.",
+      "statementPlaceholder": "Obtené los clientes que realizaron más de una compra. Mostrá las columnas nombre y cantidad_compras…",
+      "schema": "Esquema de la base",
+      "schemaFile": "esquema.sql",
+      "schemaNote": "CREATE TABLE · CREATE INDEX · ALTER TABLE",
+      "schemaHint": "El alumno ve este esquema junto al editor. Cargá los registros en los conjuntos de datos de abajo.",
+      "reference": "Solución de referencia",
+      "referenceFile": "solucion.sql",
+      "referenceNote": "T-SQL",
+      "referenceHint": "La plataforma ejecuta esta solución con los datos cargados. El resultado del profesor se usa como referencia para corregir la consulta del alumno.",
+      "verify": "Consulta de verificación",
+      "verifyFile": "verificacion.sql",
+      "verifyHint": "Un SELECT del estado en que quedan las tablas: se compara lo que dejan la solución y el script del alumno."
+    },
+    "kind": {
+      "label": "¿Qué tipo de tarea va a resolver?",
+      "engine": "Motor de evaluación: SQL Server (T-SQL).",
+      "QUERY": {
+        "title": "Consultar datos",
+        "description": "SELECT · obtener un resultado"
+      },
+      "DML": {
+        "title": "Modificar datos",
+        "description": "INSERT, UPDATE o DELETE"
+      },
+      "DDL": {
+        "title": "Definir tablas",
+        "description": "CREATE o ALTER"
+      }
+    },
+    "starter": {
+      "title": "Texto inicial del editor",
+      "body": "El alumno comienza con este texto. Podés incluir una pista o la estructura de la consulta.",
+      "file": "editor-inicial.sql"
+    },
+    "datasets": {
+      "title": "Conjuntos de datos",
+      "hint": "Cargá los registros que se usarán para ejecutar la consulta del alumno y la solución del profesor.",
+      "visible": "Datos del conjunto · INSERT",
+      "file": "datos.sql",
+      "hidden": {
+        "title": "Conjuntos ocultos",
+        "body": "Se corrigen al entregar y el alumno no los ve: evitan que acierte con una respuesta armada para los datos visibles.",
+        "id": "Identificador del conjunto",
+        "seed": "Datos de «{{ id }}» · INSERT",
+        "file": "{{ id }}.sql",
+        "add": "Agregar conjunto oculto",
+        "remove": "Quitar",
+        "removeLabel": "Quitar el conjunto «{{ id }}»",
+        "confirmTitle": "¿Quitás este conjunto oculto?",
+        "confirmBody": "Se borran su identificador y sus datos. El cambio se aplica cuando guardes.",
+        "confirmAction": "Quitar conjunto"
+      }
+    },
+    "reference": {
+      "title": "Datos de referencia",
+      "hint": "Resultado esperado de la consulta del profesor con los datos del ejemplo.",
+      "unsaved": "Guardá el ejercicio: el servidor ejecuta la solución con los datos cargados y te avisa si falla.",
+      "checking": "Verificando la solución en el servidor…",
+      "ok": "El servidor ejecutó la solución de referencia con los datos cargados y no encontró errores.",
+      "failedTitle": "La solución de referencia no se pudo ejecutar",
+      "failedBody": "Revisá la solución, el esquema y los datos, y volvé a guardar.",
+      "stale": "Cambiaste la consulta o los datos. El resultado se recalcula en el servidor cuando guardes.",
+      "unknown": "No pudimos consultar si la solución de referencia se ejecuta bien.",
+      "retry": "Volver a verificar"
+    },
+    "compare": {
+      "title": "Comparación del resultado",
+      "ordered": "El orden de las filas importa",
+      "orderedHint": "Activado: las filas deben aparecer en el mismo orden.",
+      "columns": "Nombres de las columnas",
+      "columnsHint": "Definí si los nombres y alias deben coincidir.",
+      "columnModes": {
+        "MATCH": "Deben coincidir",
+        "IGNORE": "Ignorar los nombres"
+      },
+      "more": "Más opciones de corrección",
+      "scoringHint": "Cuenta cuando hay conjuntos ocultos: se evalúa un conjunto por vez."
+    },
+    "history": {
+      "label": "Historial de cambios de {{ field }}",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "undoLabel": "Deshacer en {{ field }}",
+      "redoLabel": "Rehacer en {{ field }}"
+    },
+    "review": {
+      "errorsTitle": "Falta completar algunos datos",
+      "item": "Paso {{ step }} · {{ message }}",
+      "saveFailed": "No se pudo guardar el ejercicio"
+    },
+    "errors": {
+      "title": "Completá el nombre del ejercicio.",
+      "titleTooLong": "El nombre admite hasta {{ max }} caracteres.",
+      "statement": "Completá la consigna.",
+      "titleUnavailable": "No pudimos leer los datos del desafío para cambiarle el nombre. Recargá la página y volvé a intentar."
+    },
+    "preview": {
+      "open": "Vista del alumno",
+      "eyebrow": "Así lo ve el alumno",
+      "untitled": "Ejercicio sin nombre",
+      "close": "Cerrar vista previa",
+      "noStatement": "Todavía no escribiste la consigna.",
+      "schema": "Esquema de la base",
+      "noSchema": "Todavía no definiste el esquema.",
+      "starter": "Tu editor al comenzar",
+      "emptyStarter": "Editor vacío.",
+      "solutionHidden": "La solución del profesor no se muestra en esta vista."
     }
   },
   "inlineAuthoring": {
@@ -21336,42 +21466,41 @@
     "unsupportedBody": "Este entorno todavía no tiene activados los desafíos de SQL. Avisale a tu docente.",
     "retry": "Reintentar",
     "reload": "Recargar",
-    "kind": {
-      "QUERY": "Desafío SQL · Consulta",
-      "DML": "Desafío SQL · Modificación de datos",
-      "DDL": "Desafío SQL · Definición de tablas"
-    },
-    "timeLeft": "Tiempo restante:",
-    "statement": "Consigna",
+    "timeLeft": "Tiempo para entregar",
     "schema": {
       "title": "Esquema",
-      "hint": "Las tablas con las que trabajás. Es solo para leer.",
       "file": "esquema.sql"
     },
     "data": {
       "title": "Datos de ejemplo",
-      "hint": "Los datos sobre los que corre \"Probar\". La entrega también se corrige con otros datos que no ves.",
       "file": "datos-de-ejemplo.sql"
     },
     "editor": {
-      "title": "Tu script",
+      "title": "Tu consulta",
       "label": "Editor de SQL. Escribí tu script de SQL Server.",
       "keyboardHint": "En el editor, Tab inserta una tabulación. Presioná Esc para salir del editor con el teclado y Ctrl+Enter para probar el script.",
-      "dialect": "SQL Server"
+      "dialect": "SQL Server",
+      "file": "consulta.sql",
+      "historyLabel": "Historial de cambios de tu consulta",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "resetStarter": "Volver al texto inicial"
     },
     "toolbar": {
       "label": "Acciones del script",
-      "run": "Probar",
+      "run": "Probar consulta",
       "running": "Probando…",
-      "submit": "Entregar"
+      "submit": "Entregar",
+      "shortcut": "Ctrl + Enter",
+      "notSubmission": "No cuenta como entrega."
     },
     "chars": "{{ count }} / {{ max }} caracteres",
     "charsOver": "te pasaste del máximo",
     "save": {
-      "idle": "Tu script se guarda solo mientras trabajás.",
+      "idle": "Tu consulta se guarda sola mientras trabajás.",
       "pending": "Cambios sin guardar…",
       "saving": "Guardando…",
-      "saved": "Script guardado.",
+      "saved": "Consulta guardada.",
       "error": "No se pudo guardar. Vamos a reintentar con tu próximo cambio.",
       "conflict": "Tu script cambió en otra pestaña.",
       "closed": "El intento ya no acepta cambios."
@@ -21384,9 +21513,7 @@
       "resultTitle": "Resultado de tu consulta",
       "stateTitle": "Estado que deja tu script",
       "stateHint": "Muestra cómo quedan los datos después de ejecutar tu script, no lo que devuelve cada instrucción.",
-      "idle": "Todavía no probaste tu script. Usá \"Probar\": corre sobre los datos de ejemplo y no cuenta como entrega.",
       "running": "Ejecutando tu script…",
-      "meta": "{{ count }} filas · {{ ms }} ms",
       "truncatedTitle": "Resultado recortado",
       "truncatedBody": "Hay más resultados de los que se muestran (hasta {{ max }} filas). Agregá un filtro o un TOP para ver menos.",
       "serverMessage": "Mensaje del servidor:",
@@ -21420,19 +21547,25 @@
         }
       },
       "hint": {
-        "empty": "Escribí tu script para poder probarlo.",
         "closed": "El intento ya no acepta cambios, así que no se puede probar.",
         "cooldown": "Podés volver a probar en {{ seconds }} segundos.",
         "tooLong": "Tu script supera los {{ max }} caracteres: acortalo para probarlo o entregarlo."
       },
-      "success": "Ejecución exitosa",
-      "technicalDetail": "Detalle técnico"
+      "technicalDetail": "Detalle técnico",
+      "status": {
+        "ok": "Prueba · {{ count }} filas · {{ ms }} ms",
+        "error": "Revisá tu consulta",
+        "modified": "Consulta modificada · volvé a probar"
+      },
+      "idleTitle": "Tu primer resultado empieza acá.",
+      "idleBody": "Escribí tu consulta y elegí «Probar consulta». Podés probar las veces que necesites antes de entregar.",
+      "noRowsTitle": "La consulta no devolvió filas.",
+      "noRowsBody": "Revisá tus condiciones y los datos de prueba.",
+      "okHint": "La consulta se pudo ejecutar. Compará las columnas, los filtros y el orden con la consigna antes de entregar."
     },
     "submit": {
-      "confirmTitle": "¿Entregar tu script?",
-      "confirmMessage": "Se corrige con el último script guardado y después no vas a poder cambiarlo.",
-      "confirmEmpty": "Tu script está vacío o solo tiene comentarios, así que se va a corregir como incorrecto. Después no vas a poder cambiarlo.",
-      "confirmAction": "Sí, entregar",
+      "confirmTitle": "¿Entregás esta consulta?",
+      "confirmAction": "Confirmar entrega",
       "cancel": "Seguir editando",
       "failedTitle": "No se pudo entregar",
       "failure": {
@@ -21441,7 +21574,9 @@
         "stale": "Tu script cambió en otra pestaña. Recargá para seguir con la última versión.",
         "unsupported": "Los desafíos SQL no están habilitados en este entorno.",
         "other": "Probá de nuevo en unos segundos. Conservamos tu script."
-      }
+      },
+      "confirmTested": "Se enviará la versión actual de tu consulta para su evaluación. Después no vas a poder cambiarla.",
+      "confirmUntested": "Todavía no probaste esta versión. Podés volver al editor para probarla o confirmar la entrega."
     },
     "result": {
       "title": "Resultado",
@@ -21525,26 +21660,17 @@
       "title": "Datos de referencia",
       "tabs": {
         "data": "Datos de prueba",
-        "structure": "Estructura de tablas"
+        "structure": "Tablas disponibles"
       },
       "tablesLabel": "Tabla a mostrar",
       "rowCount": "{{ count }} filas",
       "truncated": "Se muestran {{ shown }} de {{ total }} filas.",
       "gridCaption": "Filas de la tabla {{ table }}",
-      "structureCaption": "Columnas de la tabla {{ table }}",
-      "structure": {
-        "column": "Columna",
-        "type": "Tipo",
-        "constraints": "Restricciones",
-        "fk": "FK → {{ table }}.{{ column }}"
-      },
-      "note": "Probar usa estos datos. Entregar también evalúa casos ocultos.",
-      "viewSql": "Ver SQL",
-      "sqlTitle": "SQL de referencia",
-      "close": "Cerrar"
+      "note": "Probá tu consulta sobre estos datos. Al entregar también se corrige con otros datos que no ves.",
+      "viewSql": "Ver estructura como SQL",
+      "tableCount": "{{ count }} tablas"
     },
     "diagram": {
-      "title": "Tablas disponibles",
       "label": "Diagrama de las tablas del ejercicio",
       "intro": "Diagrama con {{ count }} tablas.",
       "textTitle": "Ver como texto",
@@ -21650,6 +21776,42 @@
         "title": "Algo salió mal",
         "body": "El servidor no pudo ejecutar el script y no sabemos más. Revisá el script y probá de nuevo. Pista: abrí el «Detalle técnico» por si ayuda."
       }
+    },
+    "eyebrow": "{{ kind }} · Práctica",
+    "kindShort": {
+      "QUERY": "Consulta SQL",
+      "DML": "Modificación de datos SQL",
+      "DDL": "Definición de tablas SQL"
+    },
+    "objective": {
+      "title": "Tu objetivo",
+      "badge": "Consigna"
+    },
+    "toast": {
+      "emptyRun": "Escribí una consulta para probarla.",
+      "emptySubmit": "Escribí tu consulta antes de entregar.",
+      "submitted": "Entrega completada"
+    },
+    "submitted": {
+      "title": "Entregaste tu consulta",
+      "body": "Se envió la versión actual para su evaluación. El resultado aparece abajo apenas esté listo."
+    },
+    "reset": {
+      "title": "¿Volvés al texto inicial?",
+      "body": "Tu consulta actual se reemplaza por el texto con el que empieza el ejercicio.",
+      "confirm": "Volver al texto inicial",
+      "cancel": "Seguir editando"
+    },
+    "explorer": {
+      "intro": "Explorá las tablas",
+      "zoomGroup": "Zoom de las tablas",
+      "zoomOut": "Alejar",
+      "zoomIn": "Acercar",
+      "zoomReset": "Restablecer el zoom al 100 %. Zoom actual: {{ percent }} %",
+      "percent": "{{ percent }} %",
+      "fit": "Ajustar",
+      "viewport": "Diagrama de las tablas. Arrastrá para moverlo; con el foco acá, + y − cambian el zoom, 0 lo ajusta y las flechas lo mueven.",
+      "hint": "Arrastrá para mover · + / − para acercar o alejar"
     }
   },
   "notifications": {

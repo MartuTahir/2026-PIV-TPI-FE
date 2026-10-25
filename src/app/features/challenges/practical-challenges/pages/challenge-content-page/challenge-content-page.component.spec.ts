@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
@@ -10,7 +11,7 @@ import {
 } from '@angular/router';
 
 import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
-import { it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { GenericSelect } from '@2026-p4-fe/ui';
 
@@ -37,9 +38,10 @@ import {
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
-import { toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
+import { emptySqlAnswerKey, toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
+import { ChallengesService } from '../../../data-access/challenges.service';
 
 describe('ChallengeContentPageComponent', () => {
   const DEFAULT_HAND_OFF_TYPE = ChallengeType.AlgorithmsWithAutomaticTests;
@@ -88,6 +90,33 @@ describe('ChallengeContentPageComponent', () => {
 
   let fixture: ComponentFixture<ChallengeContentPageComponent>;
   let storage: MemoryDraftStorage;
+
+  /** The engine keeps the name of the challenge; the SQL setup reads and renames it there. */
+  const engineVersion = {
+    id: 'version-1',
+    versionNumber: 3,
+    title: 'Clientes',
+    description: 'Ejercicio de SQL',
+    difficulty: 'BASIC',
+    mandatory: false,
+    retries: 2,
+    approvalThreshold: 60,
+    dueDate: '2026-11-30T23:59:00',
+    changedFields: [],
+    createdBy: 'professor-1',
+    createdAt: '2026-10-01T00:00:00',
+  };
+  const engineResource = (value: unknown): typeof resourceStub => ({
+    ...resourceStub,
+    hasValue: (): boolean => true,
+    value: (): unknown => value,
+  });
+  const engineStub = {
+    getChallengeResource: vi.fn(() => engineResource({ id: 'challenge-1', currentVersion: 4 })),
+    getChallengeVersionsResource: vi.fn(() => engineResource([engineVersion])),
+    getChallengeOpeningResource: vi.fn(() => engineResource({ opensAt: null })),
+    updateChallenge: vi.fn(),
+  };
   const teachingStub = {
     enabled: signal(false),
     loading: signal(false),
@@ -172,6 +201,7 @@ describe('ChallengeContentPageComponent', () => {
     serviceStub.syncTemplate.mockImplementation(() =>
       of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
     );
+    engineStub.updateChallenge.mockImplementation(() => of({ id: 'challenge-1' }));
     TestBed.configureTestingModule({
       imports: [ChallengeContentPageComponent],
       providers: [
@@ -179,6 +209,7 @@ describe('ChallengeContentPageComponent', () => {
         { provide: ChallengeAuthoringService, useValue: serviceStub },
         { provide: DRAFT_STORAGE, useValue: storage },
         { provide: TeachingOptionsService, useValue: teachingStub },
+        { provide: ChallengesService, useValue: engineStub },
         provideSpanishI18n(),
         provideRouter([]),
         {
@@ -1924,7 +1955,7 @@ describe('ChallengeContentPageComponent', () => {
 
       expect(navigate).not.toHaveBeenCalled();
       expect(serviceStub.select).toHaveBeenCalledTimes(1);
-      expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
+      expect(nativeText()).toContain('Diseñá el ejercicio, paso a paso.');
     });
 
     it('does not gate SQL authoring on Git provisioning or start Git polling', () => {
@@ -1945,7 +1976,7 @@ describe('ChallengeContentPageComponent', () => {
         fixture.detectChanges();
 
         expect(fixture.componentInstance.repositoryPending()).toBe(false);
-        expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
+        expect(nativeText()).toContain('Diseñá el ejercicio, paso a paso.');
         expect(serviceStub.provisioningStatus).not.toHaveBeenCalled();
         fixture.destroy();
       } finally {
@@ -1957,7 +1988,8 @@ describe('ChallengeContentPageComponent', () => {
       const page = fixture.componentInstance;
       expect(page.isSql()).toBe(true);
       expect(page.isInline()).toBe(false);
-      expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
+      expect(nativeText()).toContain('Diseñá el ejercicio, paso a paso.');
+      expect(nativeText()).toContain('¿Qué debe resolver el alumno?');
       expect(nativeText()).not.toContain('Agregar archivo');
     });
 
@@ -2106,7 +2138,107 @@ describe('ChallengeContentPageComponent', () => {
     it('leaves a key written by hand untouched and says so', () => {
       seedSql([{ path: 'tests/answer-key.yml', content: 'schema_version: 1\nkind: QUERY\n' }]);
       expect(fixture.componentInstance.sqlKeyEditable()).toBe(false);
-      expect(nativeText()).not.toContain('Consulta SQL: respuesta y datos');
+      expect(nativeText()).not.toContain('Diseñá el ejercicio, paso a paso.');
+    });
+
+    it('starts the name from the engine and renames the challenge there before the content', () => {
+      const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+      seedSql([]);
+      const page = fixture.componentInstance;
+      expect(page.sqlTitle()).toBe('Clientes');
+
+      page.onSqlTitle('Clientes con más de una compra');
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        reference: 'SELECT id FROM a',
+      });
+      page.saveSqlSetup();
+
+      expect(engineStub.updateChallenge).toHaveBeenCalledWith(
+        'challenge-1',
+        {
+          title: 'Clientes con más de una compra',
+          description: 'Ejercicio de SQL',
+          difficulty: 'BASIC',
+          retries: 2,
+          approvalThreshold: 60,
+          dueDate: '2026-11-30T23:59:00',
+          opensAt: null,
+          settings: expect.any(Object) as object,
+          baseVersion: 4,
+        },
+        expect.anything(),
+      );
+      expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
+      expect(success).toHaveBeenCalledWith('Ejercicio guardado');
+    });
+
+    it('does not touch the engine when the name did not change', () => {
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        reference: 'SELECT id FROM a',
+      });
+      page.saveSqlSetup();
+
+      expect(engineStub.updateChallenge).not.toHaveBeenCalled();
+      expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the content unsaved and says why when the engine refuses the name', () => {
+      engineStub.updateChallenge.mockImplementation(() =>
+        throwError(() => new HttpErrorResponse({ status: 409, statusText: 'Conflict' })),
+      );
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlTitle('Otro nombre');
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        reference: 'SELECT id FROM a',
+      });
+      page.saveSqlSetup();
+
+      expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+      expect(page.contentError()).toContain('El desafío cambió mientras lo editabas');
+    });
+
+    it('reports the reference run from the content check of the saved key', () => {
+      const saved = toSqlAnswerKeyFile({
+        ...emptySqlAnswerKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        reference: 'SELECT nope FROM a',
+      });
+      serviceStub.contentStatus.hasValue = (): boolean => true;
+      serviceStub.contentStatus.value = (): unknown => ({
+        complete: false,
+        missing: ['tests/answer-key.yml: Invalid column name nope'],
+      });
+      seedSql([{ path: 'tests/answer-key.yml', content: saved }]);
+      const page = fixture.componentInstance;
+
+      expect(page.sqlReference()).toEqual({
+        status: 'failed',
+        detail: 'Invalid column name nope',
+      });
+      page.onSqlKey({ ...page.sqlKey(), reference: 'SELECT id FROM a' });
+      expect(page.sqlReference().status).toBe('stale');
+    });
+
+    it('says the reference ran when the content check finds nothing wrong with the key', () => {
+      const saved = toSqlAnswerKeyFile({
+        ...emptySqlAnswerKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        reference: 'SELECT id FROM a',
+      });
+      serviceStub.contentStatus.hasValue = (): boolean => true;
+      serviceStub.contentStatus.value = (): unknown => ({ complete: true, missing: [] });
+      seedSql([{ path: 'tests/answer-key.yml', content: saved }]);
+
+      expect(fixture.componentInstance.sqlReference()).toEqual({ status: 'ok' });
     });
 
     it('hands the challenge over in SQL whatever language the form held', () => {

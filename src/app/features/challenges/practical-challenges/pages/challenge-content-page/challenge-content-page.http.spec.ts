@@ -17,6 +17,7 @@ describe('SQL setup HTTP lifecycle', () => {
   const ID = 'b90bf3db-a786-42e8-ac0e-d23c8c0a3881';
   const NEXT_ID = 'b90bf3db-a786-42e8-ac0e-d23c8c0a3882';
   const endpoint = (id: string): string => '/api/practical-challenge/challenges/' + id;
+  const engine = (id: string): string => '/api/engine-challenge/challenges/' + id;
   let fixture: ComponentFixture<ChallengeContentPageComponent>;
   let http: HttpTestingController;
 
@@ -91,12 +92,36 @@ describe('SQL setup HTTP lifecycle', () => {
     await tick();
   };
 
+  /** The SQL setup edits the name, which the engine keeps: it reads the definition once. */
+  const respondEngine = async (): Promise<void> => {
+    await tick();
+    http.expectOne(engine(ID)).flush({ id: ID, status: 'DRAFT', currentVersion: 1 });
+    http.expectOne(engine(ID) + '/versiones').flush([
+      {
+        id: 'version-1',
+        versionNumber: 1,
+        title: 'SQL example',
+        description: null,
+        difficulty: 'BASIC',
+        mandatory: false,
+        retries: 1,
+        approvalThreshold: 60,
+        changedFields: [],
+        createdBy: 'professor-1',
+        createdAt: '2026-10-01T00:00:00',
+      },
+    ]);
+    http.expectOne(engine(ID) + '/opening').flush({ opensAt: null });
+    await tick();
+  };
+
   it('loads detail, files and readiness once and renders SQL without navigating or polling Git', async () => {
     await respondSql();
+    await respondEngine();
     for (let index = 0; index < 20; index++) await tick();
 
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-sql-key-editor'),
+      (fixture.nativeElement as HTMLElement).querySelector('app-sql-setup-wizard'),
     ).not.toBeNull();
     expect(fixture.componentInstance.pageLoading()).toBe(false);
     expect(fixture.componentInstance.repositoryPending()).toBe(false);
@@ -138,7 +163,7 @@ describe('SQL setup HTTP lifecycle', () => {
     );
     await tick();
     http.expectOne(endpoint(ID) + '/content/status').flush({ complete: false, missing: [] });
-    await tick();
+    await respondEngine();
 
     expect(fixture.componentInstance.pageLoading()).toBe(false);
     expect(fixture.componentInstance.loadFailed()).toBe(true);

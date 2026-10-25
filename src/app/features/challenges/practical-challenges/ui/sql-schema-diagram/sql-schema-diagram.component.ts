@@ -44,6 +44,9 @@ let nextId = 0;
         class="picture"
         role="img"
         preserveAspectRatio="xMinYMin meet"
+        [class.natural]="naturalSize()"
+        [attr.width]="naturalSize() ? diagram().width : null"
+        [attr.height]="naturalSize() ? diagram().height : null"
         [attr.viewBox]="'0 0 ' + diagram().width + ' ' + diagram().height"
         [attr.aria-label]="'sqlAttempt.diagram.label' | t"
         [attr.aria-describedby]="descriptionId"
@@ -114,36 +117,44 @@ let nextId = 0;
       </svg>
     </div>
     <p class="visually-hidden" [id]="descriptionId">{{ summary() }}</p>
-    <generic-disclosure [title]="'sqlAttempt.diagram.textTitle' | t" [(open)]="textOpen">
-      <ul class="text-tables">
-        @for (table of textTables(); track table.name) {
-          <li>
-            <strong>{{ table.name }}</strong>
-            <ul>
-              @for (column of table.columns; track $index) {
-                <li>{{ column }}</li>
-              }
-            </ul>
-          </li>
-        }
-      </ul>
-      <p class="relations-title">{{ 'sqlAttempt.diagram.relationsTitle' | t }}</p>
-      @if (relations().length === 0) {
-        <p>{{ 'sqlAttempt.diagram.noRelations' | t }}</p>
-      } @else {
-        <ul>
-          @for (relation of relations(); track $index) {
-            <li>{{ relation }}</li>
+    @if (textVersion()) {
+      <generic-disclosure [title]="'sqlAttempt.diagram.textTitle' | t" [(open)]="textOpen">
+        <ul class="text-tables">
+          @for (table of textTables(); track table.name) {
+            <li>
+              <strong>{{ table.name }}</strong>
+              <ul>
+                @for (column of table.columns; track $index) {
+                  <li>{{ column }}</li>
+                }
+              </ul>
+            </li>
           }
         </ul>
-      }
-    </generic-disclosure>
+        <p class="relations-title">{{ 'sqlAttempt.diagram.relationsTitle' | t }}</p>
+        @if (relations().length === 0) {
+          <p>{{ 'sqlAttempt.diagram.noRelations' | t }}</p>
+        } @else {
+          <ul>
+            @for (relation of relations(); track $index) {
+              <li>{{ relation }}</li>
+            }
+          </ul>
+        }
+      </generic-disclosure>
+    }
   `,
   styleUrl: './sql-schema-diagram.component.css',
 })
 export class SqlSchemaDiagramComponent {
   /** Tables of the visible dataset. */
   readonly tables = input.required<readonly SqlTable[]>();
+
+  /** Draws the picture at its own size instead of the width of its box, to zoom and pan it. */
+  readonly naturalSize = input(false);
+
+  /** Whether the list of tables and relations follows the picture; off when the host has one. */
+  readonly textVersion = input(true);
 
   protected readonly headerHeight = BOX_HEADER;
 

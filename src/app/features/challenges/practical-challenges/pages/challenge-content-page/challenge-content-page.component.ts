@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -98,7 +99,17 @@ import {
   toSqlAnswerKeyFile,
 } from '../../data-access/sql-answer-key';
 import { InlineKeyEditorComponent } from '../../ui/inline-key-editor/inline-key-editor.component';
-import { SqlKeyEditorComponent } from '../../ui/sql-key-editor/sql-key-editor.component';
+import {
+  SqlReferenceCheck,
+  answerKeyProblemOf,
+  sqlRunInputsDiffer,
+} from '../../data-access/sql-setup';
+import {
+  ChallengeTitleUnavailableError,
+  injectChallengeTitleEditor,
+} from '../../data-access/challenge-title-editor';
+import { challengeMutationErrorKey } from '../../../data-access/challenge-page-errors';
+import { SqlSetupWizardComponent } from '../../ui/sql-setup-wizard/sql-setup-wizard.component';
 import {
   nodeHandBackState,
   readChallengeAuthoringContext,
@@ -264,7 +275,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     GenericEmptyState,
     GenericTextarea,
     InlineKeyEditorComponent,
-    SqlKeyEditorComponent,
+    SqlSetupWizardComponent,
     GenericPageLoading,
     GenericSpinner,
     MarkdownViewerComponent,
@@ -429,6 +440,22 @@ const writeEditorHeight = (key: string, height: number): void => {
             {{ 'contentPage.retry' | t }}
           </generic-button>
         </generic-callout>
+      } @else if (sqlWizard()) {
+        <app-sql-setup-wizard
+          [title]="sqlTitle()"
+          [statement]="statement()"
+          [keyDraft]="sqlKey()"
+          [starter]="sqlStarter()"
+          [saving]="savingContent()"
+          [saveError]="contentError() ?? ''"
+          [reference]="sqlReference()"
+          (titleChange)="onSqlTitle($event)"
+          (statementChange)="onStatementChange($event)"
+          (keyChange)="onSqlKey($event)"
+          (starterChange)="onSqlStarter($event)"
+          (save)="saveSqlSetup()"
+          (checkReference)="contentStatus.reload()"
+        />
       } @else if (challengeDetail(); as detail) {
         <header class="content__header">
           <h1>{{ detail.title }}</h1>
@@ -467,14 +494,7 @@ const writeEditorHeight = (key: string, height: number): void => {
 
         @if (isInline() || isSql()) {
           <section class="card">
-            @if (isSql() && sqlKeyEditable()) {
-              <app-sql-key-editor
-                [keyDraft]="sqlKey()"
-                [starter]="sqlStarter()"
-                (keyChange)="onSqlKey($event)"
-                (starterChange)="onSqlStarter($event)"
-              />
-            } @else if (isInline() && inlineKeyEditable()) {
+            @if (isInline() && inlineKeyEditable()) {
               <app-inline-key-editor
                 [source]="inlineSource()"
                 [keyDraft]="inlineKey()"
@@ -1182,6 +1202,66 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   onSqlStarter(content: string): void {
     if (content.trim()) this.upsertDraftFile(SQL_STARTER_PATH, content);
     else this.removeFile(SQL_STARTER_PATH);
+  }
+
+  /** Whether the SQL setup wizard takes the page: an SQL challenge whose key the form can edit. */
+  readonly sqlWizard = computed(() => this.isSql() && this.sqlKeyEditable());
+
+  /** Reads and saves the name of the SQL challenge, which lives in the engine definition. */
+  private readonly titleEditor = injectChallengeTitleEditor(() =>
+    this.isSql() ? this.challengeId() : undefined,
+  );
+
+  /** Name the SQL challenge has: the engine's once it answered, the detail's until then. */
+  private readonly loadedSqlTitle = computed(
+    () => this.titleEditor.title() ?? this.challengeDetail()?.title ?? '',
+  );
+
+  /** Name of the SQL challenge as the professor edits it; a saved name starts it again. */
+  readonly sqlTitle = linkedSignal(() => this.loadedSqlTitle());
+
+  /** Whether the edited name differs from the saved one. */
+  readonly sqlTitleDirty = computed(() => this.sqlTitle().trim() !== this.loadedSqlTitle().trim());
+
+  /**
+   * Replaces the name of the SQL challenge. It is saved with the rest of the setup.
+   * @param title the name typed in the wizard
+   */
+  onSqlTitle(title: string): void {
+    this.sqlTitle.set(title);
+    this.contentSaved.set(false);
+  }
+
+  /** The SQL key as it was last loaded or saved, to tell whether the reference has to run again. */
+  private readonly savedSqlKey = computed(() => {
+    const file = this.originalFiles().find(entry => entry.path === ANSWER_KEY_PATH)?.content;
+    return file?.trim() ? fromSqlAnswerKeyFile(file) : undefined;
+  });
+
+  /**
+   * State of the run of the reference solution. The content check of the server runs it with the
+   * saved data; a change to what it runs on waits for the next save.
+   */
+  readonly sqlReference = computed<SqlReferenceCheck>(() => {
+    const saved = this.savedSqlKey();
+    if (!saved) return { status: 'unsaved' };
+    if (sqlRunInputsDiffer(this.sqlKey(), saved)) return { status: 'stale' };
+    if (this.contentStatus.isLoading()) return { status: 'checking' };
+    if (this.contentStatus.error()) return { status: 'unknown' };
+    const status = this.status();
+    if (!status) return { status: 'checking' };
+    const problem = answerKeyProblemOf(status.missing);
+    if (problem === undefined) return { status: 'ok' };
+    return problem ? { status: 'failed', detail: problem } : { status: 'failed' };
+  });
+
+  /** Saves the whole SQL setup (name, statement, key and starter) and returns to the origin. */
+  saveSqlSetup(): void {
+    this.savingContent.set(true);
+    this.commitContent(() => {
+      this.toast.success(this.i18n.t('sqlSetup.savedToast'));
+      this.returnToOrigin();
+    });
   }
 
   /**
@@ -2140,7 +2220,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   private hasUnsavedWork(): boolean {
     const statementEdited = this.seededStatementId === this.challengeId() && this.statementDirty();
-    return this.savingContent() || statementEdited;
+    return this.savingContent() || statementEdited || (this.isSql() && this.sqlTitleDirty());
   }
 
   /**
@@ -2202,18 +2282,23 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   saveAndReturnToCatalog(): void {
     this.savingContent.set(true);
-    // Everything was just saved, but the statement only reads as clean once the detail reloads,
-    // so the return skips the leave guard.
-    this.commitContent(() => {
-      const returnUrl = this.authoringContext().returnUrl;
-      if (returnUrl) {
-        void this.leave.runUnguarded(() =>
-          this.router.navigateByUrl(returnUrl, { state: this.backState() }),
-        );
-      } else {
-        void this.leave.runUnguarded(() => this.router.navigate(['/challenges']));
-      }
-    });
+    this.commitContent(() => this.returnToOrigin());
+  }
+
+  /**
+   * Goes back to the course the flow came from, or to the catalog when standalone. Everything was
+   * just saved, but the statement only reads as clean once the detail reloads, so the return skips
+   * the leave guard.
+   */
+  private returnToOrigin(): void {
+    const returnUrl = this.authoringContext().returnUrl;
+    if (returnUrl) {
+      void this.leave.runUnguarded(() =>
+        this.router.navigateByUrl(returnUrl, { state: this.backState() }),
+      );
+    } else {
+      void this.leave.runUnguarded(() => this.router.navigate(['/challenges']));
+    }
   }
 
   /**
@@ -2276,11 +2361,20 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       .filter(path => !isStatementFile(path))
       .filter(path => !currentPaths.has(path));
     // Names the step that failed, so the message says what could not be saved.
-    let step: 'saveStatement' | 'saveContent' = 'saveStatement';
+    let step: 'saveTitle' | 'saveStatement' | 'saveContent' = 'saveTitle';
+    // The name of an SQL challenge lives in the engine, so it goes first and on its own.
+    const titleSaved: Observable<unknown> =
+      this.isSql() && this.sqlTitleDirty()
+        ? this.titleEditor.rename(this.sqlTitle().trim())
+        : of(undefined);
     const statementSaved: Observable<unknown> = this.statementDirty()
       ? this.service.updateStatement(statement).pipe(tap(() => this.challenge.reload()))
       : of(undefined);
-    const saved = statementSaved.pipe(
+    const saved = titleSaved.pipe(
+      switchMap(() => {
+        step = 'saveStatement';
+        return statementSaved;
+      }),
       switchMap(() => {
         step = 'saveContent';
         return this.service.syncTemplate(files, deletedPaths);
@@ -2305,9 +2399,25 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       },
       error: (error: unknown) => {
         this.savingContent.set(false);
-        this.failContent(this.describeWriteError(error, step));
+        this.failContent(
+          step === 'saveTitle'
+            ? this.describeTitleError(error)
+            : this.describeWriteError(error, step),
+        );
       },
     });
+  }
+
+  /**
+   * Builds the message of a name the engine did not save.
+   * @param error the caught error
+   * @returns the message shown to the professor
+   */
+  private describeTitleError(error: unknown): string {
+    if (error instanceof ChallengeTitleUnavailableError) {
+      return this.i18n.t('sqlSetup.errors.titleUnavailable');
+    }
+    return this.i18n.t(challengeMutationErrorKey(error, 'challengeForm.errors.update'));
   }
 
   /**

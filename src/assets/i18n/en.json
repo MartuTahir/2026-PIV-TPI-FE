@@ -21159,46 +21159,13 @@
     "startTag": "Start"
   },
   "sqlAuthoring": {
-    "title": "SQL query: answer and data",
-    "intro": "The server runs and grades the student script against this data, in the SQL Server (T-SQL) dialect.",
-    "kind": "Exercise kind",
-    "kindHint": "What the student does: read data, change it or define tables.",
-    "kinds": {
-      "QUERY": "Query (SELECT)",
-      "DML": "Data change (INSERT, UPDATE, DELETE)",
-      "DDL": "Definition (CREATE TABLE…)"
-    },
     "scoring": "Scoring",
-    "scoringHint": "One dataset is graded at a time.",
     "scoringModes": {
       "ALL_OR_NOTHING": "All or nothing: every dataset must match",
       "PROPORTIONAL": "Proportional: share of datasets that match"
     },
-    "schema": "Schema (tables)",
-    "schemaHint": "Only CREATE TABLE, CREATE INDEX and ALTER TABLE. The student sees it next to the editor.",
-    "datasetsTitle": "Datasets",
-    "datasetsHint": "The first one is shown to the student when trying a script. The others stay hidden so hard-coded values cannot pass. Up to 5.",
-    "visibleDataset": "Visible dataset identifier",
-    "hiddenDataset": "Hidden dataset identifier",
-    "seed": "Data of \"{{ id }}\" (INSERT)",
-    "addDataset": "Add hidden dataset",
-    "removeDataset": "Remove dataset",
-    "reference": "Reference solution",
-    "referenceHint": "The script that solves the exercise. The platform runs it on every dataset and compares.",
-    "verifyQuery": "Verification query",
-    "verifyQueryHint": "A SELECT of the final state of the tables: what the solution and the student script leave is compared.",
-    "compareTitle": "Result comparison",
-    "ordered": "Row order matters",
-    "orderedHint": "When off, rows are compared as a set.",
-    "columnNames": "Column names",
-    "columnNameModes": {
-      "MATCH": "Must match",
-      "IGNORE": "Ignored"
-    },
     "tolerance": "Numeric tolerance",
     "toleranceHint": "Largest accepted difference between numbers. 0 asks for an exact match.",
-    "starter": "Editor starter text (optional)",
-    "starterHint": "What the student sees on opening the challenge, for example a comment and a SELECT.",
     "problems": {
       "schema": "Write the schema of the tables.",
       "reference": "Write the reference solution.",
@@ -21206,6 +21173,169 @@
       "datasetCount": "There must be between 1 and 5 datasets.",
       "datasetId": "Dataset identifiers are unique and only hold letters, digits, hyphen and underscore.",
       "tolerance": "The numeric tolerance is a number greater than or equal to 0."
+    }
+  },
+  "sqlSetup": {
+    "eyebrow": "Practical challenge · SQL Server",
+    "title": "Design the exercise, step by step.",
+    "lead": "Define what the student has to solve and how their answer will be graded.",
+    "required": "required",
+    "optional": "Optional",
+    "loadingEditor": "Loading the editor…",
+    "position": "Step {{ current }} of {{ total }}",
+    "footer": "Step {{ current }} of {{ total }} · {{ name }}",
+    "back": "Back",
+    "next": {
+      "data": "Tables and data",
+      "grading": "Set up grading"
+    },
+    "save": "Save and upload",
+    "saving": "Saving…",
+    "savedToast": "Exercise saved",
+    "steps": {
+      "label": "Setup sections",
+      "statement": {
+        "label": "Statement",
+        "hint": "What to solve"
+      },
+      "data": {
+        "label": "Tables and data",
+        "hint": "What it works with"
+      },
+      "grading": {
+        "label": "Grading",
+        "hint": "How it is graded"
+      }
+    },
+    "badges": {
+      "student": "Visible to the student",
+      "teacher": "Teacher only",
+      "hidden": "Not shown to the student"
+    },
+    "statement": {
+      "title": "What does the student have to solve?",
+      "description": "A clear statement defines the goal and the expected result."
+    },
+    "data": {
+      "title": "Prepare the tables and the data",
+      "description": "First define the structure. Then, the data it will be tried on."
+    },
+    "grading": {
+      "title": "Define how it is graded",
+      "description": "The reference solution sets the expected result."
+    },
+    "fields": {
+      "title": "Exercise name",
+      "titleHint": "A short name that helps recognize the challenge in the course.",
+      "statement": "Statement",
+      "statementHint": "State the expected columns, the conditions and the order, if it matters.",
+      "statementPlaceholder": "Get the customers who made more than one purchase. Show the columns name and purchase_count…",
+      "schema": "Database schema",
+      "schemaFile": "schema.sql",
+      "schemaNote": "CREATE TABLE · CREATE INDEX · ALTER TABLE",
+      "schemaHint": "The student sees this schema next to the editor. Load the rows in the datasets below.",
+      "reference": "Reference solution",
+      "referenceFile": "solution.sql",
+      "referenceNote": "T-SQL",
+      "referenceHint": "The platform runs this solution on the loaded data. The teacher's result is the reference the student's query is graded against.",
+      "verify": "Verification query",
+      "verifyFile": "verification.sql",
+      "verifyHint": "A SELECT of the state the tables are left in: what the solution and the student's script leave is compared."
+    },
+    "kind": {
+      "label": "What kind of task will they solve?",
+      "engine": "Grading engine: SQL Server (T-SQL).",
+      "QUERY": {
+        "title": "Query data",
+        "description": "SELECT · get a result"
+      },
+      "DML": {
+        "title": "Change data",
+        "description": "INSERT, UPDATE or DELETE"
+      },
+      "DDL": {
+        "title": "Define tables",
+        "description": "CREATE or ALTER"
+      }
+    },
+    "starter": {
+      "title": "Starting text of the editor",
+      "body": "The student starts with this text. You can include a hint or the outline of the query.",
+      "file": "starter.sql"
+    },
+    "datasets": {
+      "title": "Datasets",
+      "hint": "Load the rows used to run the student's query and the teacher's solution.",
+      "visible": "Dataset rows · INSERT",
+      "file": "data.sql",
+      "hidden": {
+        "title": "Hidden datasets",
+        "body": "They are graded on submission and the student does not see them: they keep an answer tailored to the visible data from passing.",
+        "id": "Dataset identifier",
+        "seed": "Rows of “{{ id }}” · INSERT",
+        "file": "{{ id }}.sql",
+        "add": "Add hidden dataset",
+        "remove": "Remove",
+        "removeLabel": "Remove the dataset “{{ id }}”",
+        "confirmTitle": "Remove this hidden dataset?",
+        "confirmBody": "Its identifier and rows are deleted. The change applies when you save.",
+        "confirmAction": "Remove dataset"
+      }
+    },
+    "reference": {
+      "title": "Reference data",
+      "hint": "Expected result of the teacher's query on the example data.",
+      "unsaved": "Save the exercise: the server runs the solution on the loaded data and tells you if it fails.",
+      "checking": "Checking the solution on the server…",
+      "ok": "The server ran the reference solution on the loaded data and found no errors.",
+      "failedTitle": "The reference solution could not run",
+      "failedBody": "Check the solution, the schema and the data, and save again.",
+      "stale": "You changed the query or the data. The result is computed again on the server when you save.",
+      "unknown": "We could not check whether the reference solution runs.",
+      "retry": "Check again"
+    },
+    "compare": {
+      "title": "Result comparison",
+      "ordered": "Row order matters",
+      "orderedHint": "On: the rows must come in the same order.",
+      "columns": "Column names",
+      "columnsHint": "Choose whether the names and aliases must match.",
+      "columnModes": {
+        "MATCH": "Must match",
+        "IGNORE": "Ignore the names"
+      },
+      "more": "More grading options",
+      "scoringHint": "It matters with hidden datasets: one dataset is graded at a time."
+    },
+    "history": {
+      "label": "Change history of {{ field }}",
+      "undo": "Undo",
+      "redo": "Redo",
+      "undoLabel": "Undo in {{ field }}",
+      "redoLabel": "Redo in {{ field }}"
+    },
+    "review": {
+      "errorsTitle": "Some details are missing",
+      "item": "Step {{ step }} · {{ message }}",
+      "saveFailed": "The exercise could not be saved"
+    },
+    "errors": {
+      "title": "Enter the exercise name.",
+      "titleTooLong": "The name takes up to {{ max }} characters.",
+      "statement": "Write the statement.",
+      "titleUnavailable": "We could not read the challenge details to rename it. Reload the page and try again."
+    },
+    "preview": {
+      "open": "Student view",
+      "eyebrow": "What the student sees",
+      "untitled": "Untitled exercise",
+      "close": "Close preview",
+      "noStatement": "You have not written the statement yet.",
+      "schema": "Database schema",
+      "noSchema": "You have not defined the schema yet.",
+      "starter": "Your editor at the start",
+      "emptyStarter": "Empty editor.",
+      "solutionHidden": "The teacher's solution is not shown in this view."
     }
   },
   "inlineAuthoring": {
@@ -21336,42 +21466,41 @@
     "unsupportedBody": "SQL challenges are not switched on in this environment yet. Tell your teacher.",
     "retry": "Retry",
     "reload": "Reload",
-    "kind": {
-      "QUERY": "SQL challenge · Query",
-      "DML": "SQL challenge · Data change",
-      "DDL": "SQL challenge · Table definition"
-    },
-    "timeLeft": "Time left:",
-    "statement": "Statement",
+    "timeLeft": "Time to submit",
     "schema": {
       "title": "Schema",
-      "hint": "The tables you work with. Read only.",
       "file": "schema.sql"
     },
     "data": {
       "title": "Sample data",
-      "hint": "The data \"Run\" works on. Your submission is also graded with other data you do not see.",
       "file": "sample-data.sql"
     },
     "editor": {
-      "title": "Your script",
+      "title": "Your query",
       "label": "SQL editor. Write your SQL Server script.",
       "keyboardHint": "In the editor, Tab inserts a tab. Press Esc to leave the editor with the keyboard and Ctrl+Enter to run the script.",
-      "dialect": "SQL Server"
+      "dialect": "SQL Server",
+      "file": "query.sql",
+      "historyLabel": "Change history of your query",
+      "undo": "Undo",
+      "redo": "Redo",
+      "resetStarter": "Back to the starting text"
     },
     "toolbar": {
       "label": "Script actions",
-      "run": "Run",
+      "run": "Try query",
       "running": "Running…",
-      "submit": "Submit"
+      "submit": "Submit",
+      "shortcut": "Ctrl + Enter",
+      "notSubmission": "It does not count as a submission."
     },
     "chars": "{{ count }} / {{ max }} characters",
     "charsOver": "over the maximum",
     "save": {
-      "idle": "Your script saves itself while you work.",
+      "idle": "Your query saves itself while you work.",
       "pending": "Unsaved changes…",
       "saving": "Saving…",
-      "saved": "Script saved.",
+      "saved": "Query saved.",
       "error": "It could not be saved. We will retry with your next change.",
       "conflict": "Your script changed in another tab.",
       "closed": "The attempt no longer accepts changes."
@@ -21384,9 +21513,7 @@
       "resultTitle": "Result of your query",
       "stateTitle": "State your script leaves",
       "stateHint": "It shows how the data looks after your script runs, not what each statement returns.",
-      "idle": "You have not run your script yet. Use \"Run\": it works on the sample data and is not a submission.",
       "running": "Running your script…",
-      "meta": "{{ count }} rows · {{ ms }} ms",
       "truncatedTitle": "Result cut",
       "truncatedBody": "There are more results than the ones shown (up to {{ max }} rows). Add a filter or a TOP to see fewer.",
       "serverMessage": "Server message:",
@@ -21420,19 +21547,25 @@
         }
       },
       "hint": {
-        "empty": "Write your script to be able to run it.",
         "closed": "The attempt no longer accepts changes, so it cannot be run.",
         "cooldown": "You can run again in {{ seconds }} seconds.",
         "tooLong": "Your script is over {{ max }} characters: shorten it to run or submit it."
       },
-      "success": "Run succeeded",
-      "technicalDetail": "Technical detail"
+      "technicalDetail": "Technical detail",
+      "status": {
+        "ok": "Trial · {{ count }} rows · {{ ms }} ms",
+        "error": "Check your query",
+        "modified": "Query changed · try it again"
+      },
+      "idleTitle": "Your first result starts here.",
+      "idleBody": "Write your query and choose “Try query”. You can try it as many times as you need before submitting.",
+      "noRowsTitle": "The query returned no rows.",
+      "noRowsBody": "Check your conditions and the test data.",
+      "okHint": "The query ran. Compare the columns, the filters and the order with the statement before submitting."
     },
     "submit": {
-      "confirmTitle": "Submit your script?",
-      "confirmMessage": "It is graded with the last saved script and you will not be able to change it afterwards.",
-      "confirmEmpty": "Your script is empty or only has comments, so it will be graded as wrong. You will not be able to change it afterwards.",
-      "confirmAction": "Yes, submit",
+      "confirmTitle": "Submit this query?",
+      "confirmAction": "Confirm submission",
       "cancel": "Keep editing",
       "failedTitle": "It could not be submitted",
       "failure": {
@@ -21441,7 +21574,9 @@
         "stale": "Your script changed in another tab. Reload to continue with the latest version.",
         "unsupported": "SQL challenges are not enabled in this environment.",
         "other": "Try again in a few seconds. Your script is kept."
-      }
+      },
+      "confirmTested": "The current version of your query will be sent for grading. You will not be able to change it afterwards.",
+      "confirmUntested": "You have not tried this version yet. You can go back to the editor to try it or confirm the submission."
     },
     "result": {
       "title": "Result",
@@ -21525,26 +21660,17 @@
       "title": "Reference data",
       "tabs": {
         "data": "Test data",
-        "structure": "Table structure"
+        "structure": "Available tables"
       },
       "tablesLabel": "Table to show",
       "rowCount": "{{ count }} rows",
       "truncated": "Showing {{ shown }} of {{ total }} rows.",
       "gridCaption": "Rows of the table {{ table }}",
-      "structureCaption": "Columns of the table {{ table }}",
-      "structure": {
-        "column": "Column",
-        "type": "Type",
-        "constraints": "Constraints",
-        "fk": "FK → {{ table }}.{{ column }}"
-      },
-      "note": "Run uses this data. Submitting also grades hidden cases.",
-      "viewSql": "View SQL",
-      "sqlTitle": "Reference SQL",
-      "close": "Close"
+      "note": "Try your query on this data. On submission it is also graded with other data you do not see.",
+      "viewSql": "View structure as SQL",
+      "tableCount": "{{ count }} tables"
     },
     "diagram": {
-      "title": "Available tables",
       "label": "Diagram of the tables of the exercise",
       "intro": "Diagram with {{ count }} tables.",
       "textTitle": "View as text",
@@ -21650,6 +21776,42 @@
         "title": "Something went wrong",
         "body": "The server could not run the script and we know nothing more. Check the script and try again. Hint: open the \"Technical detail\" in case it helps."
       }
+    },
+    "eyebrow": "{{ kind }} · Practice",
+    "kindShort": {
+      "QUERY": "SQL query",
+      "DML": "SQL data change",
+      "DDL": "SQL table definition"
+    },
+    "objective": {
+      "title": "Your goal",
+      "badge": "Statement"
+    },
+    "toast": {
+      "emptyRun": "Write a query to try it.",
+      "emptySubmit": "Write your query before submitting.",
+      "submitted": "Submission done"
+    },
+    "submitted": {
+      "title": "You submitted your query",
+      "body": "The current version was sent for grading. The result shows below as soon as it is ready."
+    },
+    "reset": {
+      "title": "Go back to the starting text?",
+      "body": "Your current query is replaced by the text the exercise starts with.",
+      "confirm": "Back to the starting text",
+      "cancel": "Keep editing"
+    },
+    "explorer": {
+      "intro": "Explore the tables",
+      "zoomGroup": "Table zoom",
+      "zoomOut": "Zoom out",
+      "zoomIn": "Zoom in",
+      "zoomReset": "Reset the zoom to 100 %. Current zoom: {{ percent }} %",
+      "percent": "{{ percent }} %",
+      "fit": "Fit",
+      "viewport": "Table diagram. Drag to move it; with the focus here, + and − change the zoom, 0 fits it and the arrows move it.",
+      "hint": "Drag to move · + / − to zoom in or out"
     }
   },
   "notifications": {

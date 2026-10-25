@@ -13,6 +13,11 @@
   height: auto;
 }
 
+/* At its own size the picture can be zoomed and panned by its host. */
+.picture.natural {
+  width: auto;
+}
+
 .box {
   fill: var(--tpi-surface);
   stroke: var(--tpi-border);

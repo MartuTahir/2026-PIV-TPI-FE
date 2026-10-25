@@ -1,0 +1,230 @@
+import { Component, input, model, output } from '@angular/core';
+import {
+  ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { elementOf, textOf } from '../../../../../testing/dom.testing';
+import { SqlAnswerKeyDraft, emptySqlAnswerKey } from '../../data-access/sql-answer-key';
+import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
+import { SqlCodeFieldComponent } from '../sql-code-field/sql-code-field.component';
+
+import { SqlSetupWizardComponent } from './sql-setup-wizard.component';
+
+/** Monaco does not run in the test DOM: a textarea stands in for it with the same bindings. */
+@Component({
+  selector: 'app-monaco-editor',
+  template: `
+    <textarea [attr.aria-label]="ariaLabel()" [value]="value()"></textarea>
+  `,
+})
+class EditorStub {
+  readonly value = model('');
+  readonly language = input('');
+  readonly ariaLabel = input('');
+  readonly autoHeight = input<unknown>(null);
+  readonly historyChange = output<{ canUndo: boolean; canRedo: boolean }>();
+  readonly undo = vi.fn();
+  readonly redo = vi.fn();
+}
+
+const complete: SqlAnswerKeyDraft = {
+  ...emptySqlAnswerKey(),
+  schema: 'CREATE TABLE Clientes (id INT PRIMARY KEY);',
+  datasets: [{ id: 'visible', seed: 'INSERT INTO Clientes VALUES (1);' }],
+  reference: 'SELECT id FROM Clientes',
+};
+
+describe('SqlSetupWizardComponent', () => {
+  let fixture: ComponentFixture<SqlSetupWizardComponent>;
+  let keys: SqlAnswerKeyDraft[];
+  let saves: number;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [SqlSetupWizardComponent],
+      providers: [provideSpanishI18n()],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
+    });
+    TestBed.overrideComponent(SqlCodeFieldComponent, {
+      remove: { imports: [MonacoEditorComponent] },
+      add: { imports: [EditorStub] },
+    });
+    fixture = TestBed.createComponent(SqlSetupWizardComponent);
+    keys = [];
+    saves = 0;
+    fixture.componentInstance.keyChange.subscribe(key => {
+      keys.push(key);
+      fixture.componentRef.setInput('keyDraft', key);
+    });
+    fixture.componentInstance.save.subscribe(() => saves++);
+    setUp('Clientes con más de una compra', 'Obtené los clientes', complete);
+    await settle();
+  });
+
+  const setUp = (title: string, statement: string, key: SqlAnswerKeyDraft): void => {
+    fixture.componentRef.setInput('title', title);
+    fixture.componentRef.setInput('statement', statement);
+    fixture.componentRef.setInput('keyDraft', key);
+  };
+
+  /** Renders the screen with every deferred editor loaded. */
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    for (const block of await fixture.getDeferBlocks()) {
+      await block.render(DeferBlockState.Complete);
+    }
+    fixture.detectChanges();
+  };
+
+  const buttonWithText = (text: string, scope = 'generic-button button'): HTMLButtonElement => {
+    const button = Array.from(elementOf(fixture).querySelectorAll<HTMLButtonElement>(scope)).find(
+      element => element.textContent?.includes(text),
+    );
+    if (!button) throw new Error(`No button with text ${text}`);
+    return button;
+  };
+
+  it('opens on the statement step with the name, the statement, the kind and the starter', () => {
+    const text = textOf(fixture);
+    expect(text).toContain('Desafío práctico · SQL Server');
+    expect(text).toContain('Diseñá el ejercicio, paso a paso.');
+    expect(text).toContain('Paso 1 de 3');
+    expect(text).toContain('¿Qué debe resolver el alumno?');
+    expect(text).toContain('Nombre del ejercicio');
+    expect(text).toContain('Consultar datos');
+    expect(text).toContain('Modificar datos');
+    expect(text).toContain('Definir tablas');
+    expect(text).toContain('Motor de evaluación: SQL Server (T-SQL).');
+    expect(text).toContain('Texto inicial del editor');
+    expect(text).toContain('Paso 1 de 3 · Consigna');
+    expect(text).not.toContain('Anterior');
+  });
+
+  it('walks the three steps forward and back from the footer', async () => {
+    buttonWithText('Tablas y datos').click();
+    await settle();
+    expect(textOf(fixture)).toContain('Prepará las tablas y los datos');
+    expect(textOf(fixture)).toContain('Esquema de la base');
+    expect(textOf(fixture)).toContain('Datos del conjunto · INSERT');
+
+    buttonWithText('Configurar corrección').click();
+    await settle();
+    expect(textOf(fixture)).toContain('Definí cómo se corrige');
+    expect(textOf(fixture)).toContain('Solución de referencia');
+    expect(textOf(fixture)).toContain('El orden de las filas importa');
+    expect(buttonWithText('Guardar y subir')).toBeTruthy();
+
+    buttonWithText('Anterior').click();
+    await settle();
+    expect(textOf(fixture)).toContain('Paso 2 de 3 · Tablas y datos');
+  });
+
+  it('jumps to a step from the list of steps', async () => {
+    buttonWithText('Corrección', 'generic-stepper button').click();
+    await settle();
+
+    expect(textOf(fixture)).toContain('Paso 3 de 3');
+  });
+
+  it('saves a complete setup from the last step', async () => {
+    buttonWithText('Corrección', 'generic-stepper button').click();
+    await settle();
+    buttonWithText('Guardar y subir').click();
+    await settle();
+
+    expect(saves).toBe(1);
+  });
+
+  it('does not save what is missing: it opens the step of the first problem and lists them all', async () => {
+    setUp('', 'Obtené los clientes', { ...complete, schema: '' });
+    buttonWithText('Corrección', 'generic-stepper button').click();
+    await settle();
+    buttonWithText('Guardar y subir').click();
+    await settle();
+
+    expect(saves).toBe(0);
+    const text = textOf(fixture);
+    expect(text).toContain('Paso 1 de 3');
+    expect(text).toContain('Falta completar algunos datos');
+    expect(text).toContain('Paso 1 · Completá el nombre del ejercicio.');
+    expect(text).toContain('Paso 2 · Escribí el esquema de las tablas.');
+  });
+
+  it('asks for the verification query only for the kinds that change data or tables', async () => {
+    elementOf(fixture)
+      .querySelector<HTMLInputElement>('generic-option-cards input[value="DML"]')
+      ?.click();
+    await settle();
+    expect(keys.at(-1)?.kind).toBe('DML');
+
+    buttonWithText('Corrección', 'generic-stepper button').click();
+    await settle();
+    expect(textOf(fixture)).toContain('Consulta de verificación');
+  });
+
+  it('shows what the student will see, without the solution', async () => {
+    fixture.componentRef.setInput('starter', '-- Escribí tu consulta\nSELECT');
+    buttonWithText('Vista del alumno').click();
+    await settle();
+
+    const text = textOf(fixture);
+    expect(text).toContain('Así lo ve el alumno');
+    expect(text).toContain('Obtené los clientes');
+    expect(text).toContain('CREATE TABLE Clientes (id INT PRIMARY KEY);');
+    expect(text).toContain('-- Escribí tu consulta');
+    expect(text).toContain('La solución del profesor no se muestra en esta vista.');
+    expect(text).not.toContain('SELECT id FROM Clientes');
+  });
+
+  it('reports the run of the reference that the server did', async () => {
+    fixture.componentRef.setInput('reference', { status: 'failed', detail: 'Invalid column' });
+    buttonWithText('Corrección', 'generic-stepper button').click();
+    await settle();
+    expect(textOf(fixture)).toContain('La solución de referencia no se pudo ejecutar');
+    expect(textOf(fixture)).toContain('Invalid column');
+
+    fixture.componentRef.setInput('reference', { status: 'stale' });
+    await settle();
+    expect(textOf(fixture)).toContain('Cambiaste la consulta o los datos.');
+  });
+
+  it('adds a hidden dataset and removes it only after the confirmation', async () => {
+    buttonWithText('Tablas y datos').click();
+    await settle();
+    buttonWithText('Agregar conjunto oculto').click();
+    await settle();
+    expect(keys.at(-1)?.datasets.map(dataset => dataset.id)).toEqual(['visible', 'hidden-1']);
+
+    buttonWithText('Quitar').click();
+    await settle();
+    expect(keys.at(-1)?.datasets).toHaveLength(2);
+    buttonWithText('Quitar conjunto', 'generic-confirm-modal button').click();
+    await settle();
+    expect(keys.at(-1)?.datasets.map(dataset => dataset.id)).toEqual(['visible']);
+  });
+
+  it('turns the undo and redo of a field on with the history of its editor', async () => {
+    buttonWithText('Tablas y datos').click();
+    await settle();
+    const field = fixture.debugElement.query(By.directive(SqlCodeFieldComponent));
+    const editor = field.query(By.directive(EditorStub)).componentInstance as EditorStub;
+    const undo = (): HTMLButtonElement =>
+      (field.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.history generic-button button',
+      )!;
+
+    expect(undo().disabled).toBe(true);
+    editor.historyChange.emit({ canUndo: true, canRedo: false });
+    fixture.detectChanges();
+    expect(undo().disabled).toBe(false);
+    undo().click();
+    expect(editor.undo).toHaveBeenCalledTimes(1);
+  });
+});
