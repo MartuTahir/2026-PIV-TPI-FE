@@ -7,7 +7,9 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { RubricRef } from '../../data-access/open-answer-rubric.models';
 import { shuffledCopy } from '../../data-access/shuffled-copy';
+import { OpenAnswerCriterionComponent } from '../open-answer-criterion/open-answer-criterion.component';
 import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 import { TheoryOrderingEditorComponent } from './theory-ordering-editor.component';
 import { TheoryMatchingEditorComponent } from './theory-matching-editor.component';
@@ -466,6 +468,7 @@ interface FormSeed {
   numTolerance: string;
   openInstructions: string;
   openRubric: string;
+  openRubricRef: RubricRef | null;
   clozeText: string;
   clozeBlanks: ClozeBlankDraft[];
   calcVariables: CalculatedVariableDraft[];
@@ -499,6 +502,7 @@ const BLANK_SEED: FormSeed = {
   numTolerance: '0',
   openInstructions: '',
   openRubric: '',
+  openRubricRef: null,
   clozeText: '',
   clozeBlanks: [],
   calcVariables: [newCalculatedVariable()],
@@ -621,7 +625,9 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       const payload = item.payload as Partial<OpenAnswerPayload> | null;
       const criterion = item.criterion as OpenAnswerCriterion | null;
       seed.openInstructions = payload?.instructions ?? '';
-      seed.openRubric = criterion?.rubric ?? '';
+      // The AI text and the professor's one are the same here; an old question only has `rubric`.
+      seed.openRubric = criterion?.gradingInstructions ?? criterion?.rubric ?? '';
+      seed.openRubricRef = criterion?.gradingInstructions ? (criterion.rubricRef ?? null) : null;
       break;
     }
     case 'CLOZE': {
@@ -666,6 +672,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
 @Component({
   selector: 'app-theory-item-form',
   imports: [
+    OpenAnswerCriterionComponent,
     TheoryClozeEditorComponent,
     TheoryChoiceEditorComponent,
     TheoryMatchingEditorComponent,
@@ -835,6 +842,7 @@ export class TheoryItemFormComponent {
   readonly openInstructions = linkedSignal(() => this.seed().openInstructions);
   /** The professor's grading guide. Optional, and the student never sees it. */
   readonly openRubric = linkedSignal(() => this.seed().openRubric);
+  readonly openRubricRef = linkedSignal(() => this.seed().openRubricRef);
 
   // 6. CLOZE (HU40): one text with a `___` per blank, each blank with its own subtype and points
   /** The text, with one `___` per blank. */
@@ -992,6 +1000,7 @@ export class TheoryItemFormComponent {
       numTolerance: this.numTolerance(),
       openInstructions: this.openInstructions(),
       openRubric: this.openRubric(),
+      openRubricRef: this.openRubricRef(),
       clozeText: this.clozeText(),
       clozeBlanks: this.clozeBlanks(),
       calcVariables: this.calcVariables(),
@@ -1748,7 +1757,14 @@ export class TheoryItemFormComponent {
       case 'OPEN_ANSWER': {
         const rubric = this.openRubric().trim();
         payload = { instructions: this.openInstructions().trim() } satisfies OpenAnswerPayload;
-        criterion = rubric ? ({ rubric } satisfies OpenAnswerCriterion) : undefined;
+        const rubricRef = this.openRubricRef();
+        criterion = rubric
+          ? ({
+              rubric,
+              gradingInstructions: rubric,
+              ...(rubricRef ? { rubricRef } : {}),
+            } satisfies OpenAnswerCriterion)
+          : undefined;
         break;
       }
       case 'CALCULATED':

@@ -1,0 +1,52 @@
+:host {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.assistant {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+h4,
+p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--tpi-text-secondary);
+}
+
+.proposal {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-sm);
+  background: var(--tpi-surface-alt);
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.75rem;
+}
+
+.compare-label {
+  font-size: var(--fs-small);
+  text-transform: uppercase;
+  color: var(--tpi-text-secondary);
+}
+
+.compare-text {
+  margin-top: 0.25rem;
+  white-space: pre-wrap;
+}
+
+.proposal-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}

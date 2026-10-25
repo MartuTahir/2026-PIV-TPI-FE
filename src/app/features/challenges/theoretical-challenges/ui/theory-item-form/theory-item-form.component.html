@@ -441,18 +441,12 @@
           (valueChange)="openInstructions.set($event)"
           [error]="getFieldError('payload.instructions') || getFieldError('payload')"
         />
-        <div class="section-legend">
-          <span class="legend-icon tone-gold" aria-hidden="true">
-            <generic-icon name="eye" [size]="16" />
-          </span>
-          <span class="legend-text">{{ 'theoryForm.rubricLabel' | t }}</span>
-        </div>
-        <generic-textarea
+        <app-open-answer-criterion
           class="open-field"
-          [placeholder]="'theoryForm.rubricPlaceholder' | t"
-          [rows]="3"
-          [value]="openRubric()"
-          (valueChange)="openRubric.set($event)"
+          [statement]="statement()"
+          [applyDefault]="item() === null"
+          [(text)]="openRubric"
+          [(rubricRef)]="openRubricRef"
           [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
         />
       </fieldset>

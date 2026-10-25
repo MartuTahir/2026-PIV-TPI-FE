@@ -649,6 +649,9 @@ const localizeViolations = (violations: readonly string[], t: TheoryTranslate): 
   return [...new Set(keys)].map(key => t(key));
 };
 
+/** The i18n branch with the text of each failure of the generator. */
+export const GENERATOR_ERRORS_KEY = 'theoretical.generator.errors';
+
 /** A failed call to llm-service or to the bank: its status, its body and, when known, its headers. */
 export interface HttpFailure {
   status: number;
@@ -689,17 +692,23 @@ const retryAfterSeconds = (failure: HttpFailure): number | undefined => {
 /**
  * Explains a failed call to the generator, deciding by `status` and `error`
  * (contract with Tema 07, section 6), never by `detail`.
+ * The same contract answers the rubric assistant of the open questions (400, 409 `ai_disabled`,
+ * 429 and 503), so `errorsKey` picks the dictionary branch that words the failure for the
+ * caller: the generator's by default.
  * @param error what the call failed with
+ * @param t translation function, read in the active language
+ * @param errorsKey i18n branch with a text per failure
  * @returns the message, the field violations and whether it can be retried
  */
 export const describeGeneratorError = (
   error: unknown,
   t: TheoryTranslate = key => key,
+  errorsKey = GENERATOR_ERRORS_KEY,
 ): GeneratorErrorView => {
   const failure = httpFailureOf(error);
   if (!failure) {
     return {
-      message: t('theoretical.generator.errors.unexpected'),
+      message: t(`${errorsKey}.unexpected`),
       violations: [],
       retryable: true,
     };
@@ -712,38 +721,38 @@ export const describeGeneratorError = (
   });
   switch (failure.status) {
     case 0:
-      return view(t('theoretical.generator.errors.offline'), true);
+      return view(t(`${errorsKey}.offline`), true);
     case 400:
-      return view(t('theoretical.generator.errors.validation'));
+      return view(t(`${errorsKey}.validation`));
     case 401:
-      return view(t('theoretical.generator.errors.session'));
+      return view(t(`${errorsKey}.session`));
     case 403:
-      return view(t('theoretical.generator.errors.forbidden'));
+      return view(t(`${errorsKey}.forbidden`));
     case 404:
-      return view(t('theoretical.generator.errors.notFound'));
+      return view(t(`${errorsKey}.notFound`));
     case 409:
       // The course does not use AI: sending it again gets the same 409.
       return problem.error === 'ai_disabled'
-        ? view(t('theoretical.generator.errors.aiDisabled'))
-        : view(t('theoretical.generator.errors.generic'), true);
+        ? view(t(`${errorsKey}.aiDisabled`))
+        : view(t(`${errorsKey}.generic`), true);
     case 422:
-      return view(t('theoretical.generator.errors.reused'), true);
+      return view(t(`${errorsKey}.reused`), true);
     case 429: {
       if (problem.error === 'budget_exceeded') {
-        return view(t('theoretical.generator.errors.budget'));
+        return view(t(`${errorsKey}.budget`));
       }
       const wait = retryAfterSeconds(failure);
       return view(
         wait === undefined
-          ? t('theoretical.generator.errors.limit')
-          : t('theoretical.generator.errors.limitWait', { wait: formatWait(wait, t) }),
+          ? t(`${errorsKey}.limit`)
+          : t(`${errorsKey}.limitWait`, { wait: formatWait(wait, t) }),
       );
     }
     case 503:
-      return view(t('theoretical.generator.errors.unavailable'), true);
+      return view(t(`${errorsKey}.unavailable`), true);
     case 504:
-      return view(t('theoretical.generator.errors.timeout'), true);
+      return view(t(`${errorsKey}.timeout`), true);
     default:
-      return view(t('theoretical.generator.errors.generic'), true);
+      return view(t(`${errorsKey}.generic`), true);
   }
 };

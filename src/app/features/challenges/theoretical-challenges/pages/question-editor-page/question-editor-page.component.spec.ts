@@ -26,6 +26,7 @@ import { I18nPort } from '../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 
 import { QuestionEditorPageComponent } from './question-editor-page.component';
@@ -222,6 +223,7 @@ describe('QuestionEditorPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        ...provideOpenAnswerRubricStub(),
         { provide: TheoryBankService, useValue: serviceStub },
         { provide: ItemCategoryService, useValue: categoryStub },
         { provide: ToastService, useValue: toastStub },
@@ -1804,7 +1806,7 @@ describe('QuestionEditorPageComponent', () => {
   });
   describe('open answer (HU13)', () => {
     const INSTRUCTIONS = 'Ej.: «Explicalo con un ejemplo propio»';
-    const RUBRIC = 'Qué vas a mirar al corregir. El alumno no la ve.';
+    const RUBRIC = 'Qué tiene que decir una buena respuesta y cómo se reparte la nota';
 
     const OPEN_ITEM: TheoryItem = {
       ...EXISTING_ITEM,
@@ -1838,7 +1840,11 @@ describe('QuestionEditorPageComponent', () => {
         statement: 'Explain dependency inversion',
         type: 'OPEN_ANSWER',
         payload: { instructions: 'Use an example of your own' },
-        criterion: { rubric: 'Mentions abstractions' },
+        // One text for the professor who grades and for the AI that suggests (D19).
+        criterion: {
+          rubric: 'Mentions abstractions',
+          gradingInstructions: 'Mentions abstractions',
+        },
       });
     });
 
