@@ -1278,13 +1278,19 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     () => !this.courseChosen() && !this.alreadyPrepared() && !this.checkingPrepared(),
   );
 
-  /** Whether the prepared challenge is still waiting for its repository. */
-  readonly repositoryPending = computed(
-    () =>
+  /**
+   * Whether the prepared challenge is still waiting for its repository. A `null` status is not an
+   * answer yet: the poller reports it until an authoring source provides one, so the page shows
+   * the content instead of a repository that nobody said is being created.
+   */
+  readonly repositoryPending = computed(() => {
+    const status = this.provisioning.status();
+    return (
       this.alreadyPrepared() &&
-      (this.provisioning.status() !== 'READY' ||
-        isChallengeProvisioningConflict(this.filesResource.error())),
-  );
+      ((status !== null && status !== 'READY') ||
+        isChallengeProvisioningConflict(this.filesResource.error()))
+    );
+  });
 
   /**
    * Whether the challenge or its template could not be read. A repository still being created
