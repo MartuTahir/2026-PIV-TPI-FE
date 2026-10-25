@@ -6346,7 +6346,8 @@
           "discard": "Discard draft",
           "detail": "View details",
           "cancel": "Cancel auction",
-          "cancelShort": "Cancel"
+          "cancelShort": "Cancel",
+          "close": "Close auction"
         },
         "modals": {
           "openTitle": "Open the auction now?",
@@ -6366,13 +6367,19 @@
           "discardTitle": "Discard the draft?",
           "discardBody": "The draft is cancelled and leaves your drafts. This cannot be undone.",
           "discardConfirm": "Discard draft",
-          "keepDraft": "Keep draft"
+          "keepDraft": "Keep draft",
+          "closeTitle": "Close the auction now?",
+          "closeBody": "Bidding stops right now. The highest bid wins the lot and is charged; the coins held for the other bidders are released. If there were no bids, the auction ends deserted. This cannot be undone.",
+          "closeConfirm": "Close auction"
         },
         "toasts": {
           "opened": "Auction open. Students can bid now.",
           "scheduled": "Auction scheduled for {{ date }}.",
           "cancelled": "Auction cancelled. The reserved coins were released.",
           "discarded": "Draft discarded.",
+          "closed": "Auction closed: the winner is being settled.",
+          "closedDeserted": "Auction closed with no bids (deserted).",
+          "closeConflict": "The auction already changed (it was closed or cancelled). Showing its current state.",
           "draftSaved": "Auction draft saved.",
           "saved": "You saved the auction changes.",
           "error": "We could not complete the auction action."

@@ -30,7 +30,11 @@ import {
   toAuctionCardView,
 } from '../../data-access/auction-manage-view';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import {
+  isMarketForbidden,
+  marketErrorMessage,
+  marketProblemOf,
+} from '../../data-access/market-api-error';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
@@ -57,7 +61,7 @@ function minutesBefore(iso: string, minutes: number): string {
 /**
  * Detail of one auction for the professor: state and bidding badges with the time left, the lot,
  * best bid, base, raise and final phase, the timeline and the result. A draft or a scheduled
- * auction can be edited; a draft, scheduled or open one can be cancelled after a confirmation.
+ * auction can be edited; a draft, scheduled or open one can be cancelled and an open one closed now, each after a confirmation.
  */
 @Component({
   selector: 'app-auction-detail-manage-page',
@@ -126,6 +130,11 @@ function minutesBefore(iso: string, minutes: number): string {
                     <a genericButton variant="secondary" [routerLink]="editLink()">
                       {{ 'marketplace.professor.auctions.actions.edit' | t }}
                     </a>
+                  }
+                  @if (auction.canClose) {
+                    <generic-button variant="primary" [disabled]="busy()" (click)="askClose()">
+                      {{ 'marketplace.professor.auctions.actions.close' | t }}
+                    </generic-button>
                   }
                   @if (auction.canDiscard) {
                     <generic-button variant="danger" [disabled]="busy()" (click)="askCancel()">
@@ -255,6 +264,15 @@ function minutesBefore(iso: string, minutes: number): string {
         [confirmLabel]="cancelCopy().confirm | t"
         [cancelLabel]="cancelCopy().keep | t"
         (confirmed)="confirmCancel()"
+      />
+      <!-- Closing is not destructive: it awards the lot to the highest bid right now. -->
+      <generic-confirm-modal
+        [(open)]="closeOpen"
+        [title]="'marketplace.professor.auctions.modals.closeTitle' | t"
+        [message]="'marketplace.professor.auctions.modals.closeBody' | t"
+        [confirmLabel]="'marketplace.professor.auctions.modals.closeConfirm' | t"
+        [cancelLabel]="'marketplace.professor.auctions.modals.back' | t"
+        (confirmed)="confirmClose()"
       />
     }
   `,
@@ -419,6 +437,51 @@ export class AuctionDetailManagePageComponent {
         },
   );
   readonly busy = signal(false);
+
+  readonly closeOpen = signal(false);
+
+  askClose(): void {
+    if (this.readOnly() || this.busy() || this.auction()?.status !== 'OPEN') return;
+    this.closeOpen.set(true);
+  }
+
+  confirmClose(): void {
+    const auction = this.auction();
+    if (auction?.status !== 'OPEN' || this.readOnly() || this.busy()) return;
+    this.busy.set(true);
+    const course = this.courseId();
+    this.service
+      .versionOf(course, auction.id, auction.version)
+      .pipe(switchMap(version => this.service.close(course, auction.id, { version })))
+      .subscribe({
+        next: closed => {
+          this.busy.set(false);
+          this.toast.success(
+            this.i18n.t(
+              closed.status === 'MARKED_DESERTED'
+                ? 'marketplace.professor.auctions.toasts.closedDeserted'
+                : 'marketplace.professor.auctions.toasts.closed',
+            ),
+          );
+          this.detail.reload();
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          if (marketProblemOf(error)?.status === 409) {
+            this.toast.error(this.i18n.t('marketplace.professor.auctions.toasts.closeConflict'));
+            this.detail.reload();
+            return;
+          }
+          this.toast.error(
+            marketErrorMessage(
+              this.i18n,
+              error,
+              this.i18n.t('marketplace.professor.auctions.toasts.error'),
+            ),
+          );
+        },
+      });
+  }
 
   askCancel(): void {
     if (this.readOnly() || this.busy()) return;
