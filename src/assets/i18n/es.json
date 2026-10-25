@@ -12091,6 +12091,25 @@
       "restore": "Restaurar default",
       "invalidTitle": "Revisá el valor",
       "invalidJson": "El valor debe ser un JSON válido.",
+      "dynamicValue": {
+        "errors": {
+          "required": "El valor es obligatorio.",
+          "numberType": "El valor debe ser numérico.",
+          "integerType": "El valor debe ser un número entero.",
+          "numberRange": "El valor debe respetar los límites declarados.",
+          "booleanType": "El valor debe ser verdadero o falso.",
+          "stringType": "El valor debe ser texto.",
+          "stringBlank": "El texto no puede quedar vacío.",
+          "stringLength": "La cantidad de caracteres no respeta los límites declarados.",
+          "stringPattern": "El texto no cumple el patrón declarado.",
+          "arrayType": "El valor debe ser una lista JSON.",
+          "arrayRange": "La cantidad de elementos no respeta los límites declarados.",
+          "objectType": "El valor debe ser un objeto JSON.",
+          "objectRequiredKeys": "Completá las propiedades obligatorias declaradas.",
+          "objectProperties": "La cantidad de propiedades no respeta los límites declarados.",
+          "objectValueRange": "Los valores numéricos deben respetar los límites declarados."
+        }
+      },
       "errors": {
         "generic": "No pudimos guardar los parámetros. Probá de nuevo.",
         "invalid": "El backend rechazó uno de los valores.",

@@ -12091,6 +12091,25 @@
       "restore": "Restore default",
       "invalidTitle": "Check the value",
       "invalidJson": "The value must be valid JSON.",
+      "dynamicValue": {
+        "errors": {
+          "required": "A value is required.",
+          "numberType": "The value must be numeric.",
+          "integerType": "The value must be an integer.",
+          "numberRange": "The value must respect the declared bounds.",
+          "booleanType": "The value must be true or false.",
+          "stringType": "The value must be text.",
+          "stringBlank": "The text cannot be blank.",
+          "stringLength": "The character count does not respect the declared bounds.",
+          "stringPattern": "The text does not match the declared pattern.",
+          "arrayType": "The value must be a JSON list.",
+          "arrayRange": "The item count does not respect the declared bounds.",
+          "objectType": "The value must be a JSON object.",
+          "objectRequiredKeys": "Complete the required properties declared for this value.",
+          "objectProperties": "The property count does not respect the declared bounds.",
+          "objectValueRange": "Numeric values must respect the declared bounds."
+        }
+      },
       "errors": {
         "generic": "We couldn't save the parameters. Try again.",
         "invalid": "The backend rejected one of the values.",
