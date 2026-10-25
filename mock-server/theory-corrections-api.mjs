@@ -23,8 +23,8 @@ const ATTEMPT_QUESTIONS = [
     item_version_id: 101,
     statement: 'Explique qué es la herencia.',
     type: 'OPEN_ANSWER',
-    points: 25,
-    points_obtained: 20,
+    points: 40,
+    points_obtained: 32,
     payload: { instructions: 'Máximo 10 líneas.' },
     answer: 'Permite reutilizar comportamiento en una subclase.',
     teacher_feedback: 'Bien planteado; agregá un ejemplo.',
@@ -34,8 +34,8 @@ const ATTEMPT_QUESTIONS = [
     item_version_id: 102,
     statement: 'Defina interfaz.',
     type: 'OPEN_ANSWER',
-    points: 25,
-    points_obtained: 10,
+    points: 30,
+    points_obtained: 12,
     payload: { instructions: 'Una oración.' },
     answer: 'Es un contrato.',
     teacher_feedback: 'Falta nombrar las firmas de los métodos.',
@@ -45,8 +45,8 @@ const ATTEMPT_QUESTIONS = [
     item_version_id: 103,
     statement: 'Qué es el encapsulamiento.',
     type: 'OPEN_ANSWER',
-    points: 25,
-    points_obtained: 5,
+    points: 30,
+    points_obtained: 6,
     payload: { instructions: 'Con tus palabras.' },
     answer: 'Ocultar el estado interno.',
     teacher_feedback: null,
@@ -92,7 +92,7 @@ export function registerTheoryCorrectionsMock(app, { requireSession }) {
       status: 'GRADED',
       submitted: true,
       correction: 'DEFERRED',
-      grade: 62.5,
+      grade: 50,
       grade_scale: 10,
       submitted_at: '2026-10-20T10:01:00Z',
       items: ATTEMPT_QUESTIONS.map(q => ({
@@ -109,7 +109,7 @@ export function registerTheoryCorrectionsMock(app, { requireSession }) {
     res.json({
       attempt_id: req.params.attemptId,
       status: 'GRADED',
-      grade: 62.5,
+      grade: 50,
       grade_scale: 10,
       answers_revealed: true,
       questions: ATTEMPT_QUESTIONS.map(q => ({
@@ -211,7 +211,8 @@ Reparto: 60 % concepto, 40 % ejemplo.`.trim(),
     return statement.includes('lento') ? setTimeout(answer, 4000) : answer();
   });
 
-  app.post(`${BASE}/__reset`, (_req, res) => {
+  app.post(`${BASE}/__reset`, (req, res) => {
+    if (!requireSession(req, res)) return;
     appeals.length = 0;
     res.status(204).end();
   });
