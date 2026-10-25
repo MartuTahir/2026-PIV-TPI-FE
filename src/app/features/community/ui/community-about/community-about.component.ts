@@ -67,7 +67,7 @@ export class CommunityAboutComponent {
     if (!stats) return [];
     return [
       { key: 'posts', icon: 'chat', value: String(stats.posts) },
-      { key: 'unanswered', icon: 'scroll', value: String(stats.questionsUnanswered) },
+      { key: 'unanswered', icon: 'inbox', value: String(stats.questionsUnanswered) },
       { key: 'active', icon: 'users', value: String(stats.activeParticipants) },
     ];
   });

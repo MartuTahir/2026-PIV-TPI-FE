@@ -36,7 +36,7 @@ export class CommunityViewsNavComponent {
   protected readonly headingId = `community-views-nav-${nextInstanceId++}`;
   protected readonly views = FEED_VIEWS;
   protected readonly icons: Record<FeedView, GenericIconName> = {
-    all: 'scroll',
+    all: 'inbox',
     featured: 'star',
     answered: 'quiz',
     unanswered: 'chat',
