@@ -1781,7 +1781,6 @@
         "factOne": "{{ count }} cited fact",
         "factMany": "{{ count }} cited facts",
         "confirm": "Affirm",
-        "appeal": "Mark as appealed",
         "discard": "Discard",
         "viewEvidence": "See the evidence"
       },
