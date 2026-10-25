@@ -479,26 +479,47 @@ describe('ModerationPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/courses/cohort-1/community/posts/post-1');
   });
 
-  it('falls back to the feed for a report whose parent question the wire does not carry', () => {
-    grant();
-    pageResource.set({
-      items: [report({ targetType: 'COMMENT', targetId: 'comment-3' })],
-      page: 0,
-      size: 10,
-      total: 1,
+  describe('«Ver hilo» of an answer or a comment', () => {
+    /** Opens the row menu of the only report and picks «Ver hilo»; returns where it navigated. */
+    function viewThreadOf(item: ReportItem): unknown {
+      grant();
+      pageResource.set({ items: [item], page: 0, size: 10, total: 1 });
+      fixture.detectChanges();
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      host
+        .querySelector<HTMLButtonElement>('app-community-moderation-table generic-dropdown button')
+        ?.click();
+      fixture.detectChanges();
+      Array.from(document.querySelectorAll<HTMLButtonElement>('.tpi-action-dropdown-item'))
+        .find(entry => entry.textContent?.trim() === 'Ver hilo')
+        ?.click();
+      return navigate.mock.calls[0]?.[0];
+    }
+
+    it('opens the thread of the question at the reported answer', () => {
+      const target = viewThreadOf(
+        report({ targetType: 'ANSWER', targetId: 'answer-9', targetPostId: 'post-7' }),
+      );
+
+      expect(target).toBe('/courses/cohort-1/community/posts/post-7#answer-answer-9');
     });
-    fixture.detectChanges();
-    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
-    host
-      .querySelector<HTMLButtonElement>('app-community-moderation-table generic-dropdown button')
-      ?.click();
-    fixture.detectChanges();
-    Array.from(document.querySelectorAll<HTMLButtonElement>('.tpi-action-dropdown-item'))
-      .find(item => item.textContent?.trim() === 'Ver hilo')
-      ?.click();
+    it('opens the thread of the question at the reported comment', () => {
+      const target = viewThreadOf(
+        report({ targetType: 'COMMENT', targetId: 'comment-3', targetPostId: 'post-7' }),
+      );
 
-    expect(navigate).toHaveBeenCalledWith('/courses/cohort-1/community');
+      expect(target).toBe('/courses/cohort-1/community/posts/post-7#comment-comment-3');
+    });
+
+    it('falls back to the feed when the question of the content is gone', () => {
+      const target = viewThreadOf(
+        report({ targetType: 'COMMENT', targetId: 'comment-3', targetPostId: null }),
+      );
+
+      expect(target).toBe('/courses/cohort-1/community');
+    });
   });
 
   it('filters by status through the paginated list of the backend, never in memory', () => {
