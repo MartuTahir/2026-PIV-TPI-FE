@@ -1,5 +1,7 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { vi } from 'vitest';
 import { ChallengeRichTextFieldComponent } from './challenge-rich-text-field.component';
 
 describe('ChallengeRichTextFieldComponent', () => {
@@ -271,12 +273,16 @@ describe('ChallengeRichTextFieldComponent', () => {
   });
 
   describe('preview', () => {
+    /** The popover renders its panel in the overlay container, outside the host. */
+    const overlay = (): HTMLElement => TestBed.inject(OverlayContainer).getContainerElement();
+    const previewPanel = (): HTMLElement | null =>
+      overlay().querySelector<HTMLElement>('.rt-preview-panel');
+
     async function openPreview(): Promise<HTMLIFrameElement> {
       component().togglePreview();
       fixture.detectChanges();
       await fixture.whenStable();
-      // The popover renders its panel in the overlay container, outside the host.
-      return document.querySelector<HTMLIFrameElement>('iframe.rt-preview-frame')!;
+      return overlay().querySelector<HTMLIFrameElement>('iframe.rt-preview-frame')!;
     }
 
     it('renders the title and the description as a page in a sandboxed iframe', async () => {
@@ -305,16 +311,70 @@ describe('ChallengeRichTextFieldComponent', () => {
       expect(frame.srcdoc).not.toContain('bad()');
     });
 
-    it('closes with Escape and stays open through mode changes', async () => {
+    it('keeps the content when it is closed and opened again without editing', async () => {
+      typeTitle('Mi título');
+      await openPreview();
+      component().togglePreview();
+      fixture.detectChanges();
+      expect(previewPanel()).toBeNull();
+      const frame = await openPreview();
+      expect(frame.srcdoc).toContain('Mi título');
+    });
+
+    it('closes with Escape, hands the focus back to the eye and stays open through mode changes', async () => {
       await openPreview();
       component().setMode('manual');
       expect(component().previewOpen()).toBe(true);
-      document
-        .querySelector<HTMLElement>('.rt-preview-panel')!
-        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      previewPanel()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(component().previewOpen()).toBe(false);
+      expect(previewPanel()).toBeNull();
+      expect(document.activeElement?.closest('.rt-preview-toggle')).not.toBeNull();
+    });
+
+    it('closes from its own close button', async () => {
+      await openPreview();
+      previewPanel()!.querySelector<HTMLButtonElement>('.rt-preview-head button')!.click();
       fixture.detectChanges();
       expect(component().previewOpen()).toBe(false);
-      expect(document.querySelector('.rt-preview-panel')).toBeNull();
+      expect(previewPanel()).toBeNull();
+    });
+
+    describe('when its button scrolls out of sight', () => {
+      type Callback = (entries: { isIntersecting: boolean }[]) => void;
+      let callbacks: Callback[];
+
+      beforeEach(() => {
+        callbacks = [];
+        vi.stubGlobal(
+          'IntersectionObserver',
+          class {
+            constructor(callback: Callback) {
+              callbacks.push(callback);
+            }
+            observe = vi.fn();
+            disconnect = vi.fn();
+          },
+        );
+      });
+      afterEach(() => vi.unstubAllGlobals());
+
+      it('closes the popover instead of leaving it floating', async () => {
+        await openPreview();
+        callbacks.at(-1)!([{ isIntersecting: false }]);
+        fixture.detectChanges();
+        expect(component().previewOpen()).toBe(false);
+        expect(previewPanel()).toBeNull();
+      });
+
+      it('keeps it open while the button is still visible', async () => {
+        await openPreview();
+        callbacks.at(-1)!([{ isIntersecting: true }]);
+        fixture.detectChanges();
+        expect(component().previewOpen()).toBe(true);
+        expect(previewPanel()).not.toBeNull();
+      });
     });
   });
 });

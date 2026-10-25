@@ -55,7 +55,8 @@
       </button>
     </header>
     <div class="e">
-      <div class="main cards-grid board">
+      <!-- cdkScrollable: the kit popover of the rich text preview follows (and closes with) this scroll. -->
+      <div class="main cards-grid board" cdkScrollable>
         <app-challenge-definition-card
           [(title)]="title"
           [(description)]="description"

@@ -47,6 +47,15 @@ const WRAP_TAGS: Record<'bold' | 'italic' | 'code', [string, string]> = {
  * GenericTextarea code box. The preview renders it as the challenges screens will show it. The
  * stored description is the sanitized HTML. Manual mode swaps the code box for plain text via GenericTextarea.
  */
+/** Nearest ancestor that scrolls, or null when only the page does. */
+function scrollParent(element: HTMLElement): HTMLElement | null {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const overflowY = getComputedStyle(node).overflowY;
+    if (overflowY === 'auto' || overflowY === 'scroll') return node;
+  }
+  return null;
+}
+
 @Component({
   selector: 'app-challenge-rich-text-field',
   standalone: true,
@@ -109,6 +118,24 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
 
   // The iframe is set through the DOM: Angular's template binding would strip the page's styles.
   // The content is already sanitized and the iframe has no permissions (sandbox with no tokens).
+  // The popover floats over the page: when its button scrolls out of sight inside the form, the
+  // panel would stay pinned to the edge, away from the button that opened it. Close it instead.
+  private readonly closePreviewWhenButtonLeaves = effect(onCleanup => {
+    if (!this.previewOpen() || typeof IntersectionObserver === 'undefined') return;
+    const button = this.element.nativeElement.querySelector<HTMLElement>(
+      '.rt-preview-toggle button',
+    );
+    if (!button) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) this.previewOpen.set(false);
+      },
+      { root: scrollParent(button) },
+    );
+    observer.observe(button);
+    onCleanup(() => observer.disconnect());
+  });
+
   private readonly previewFrame = viewChild<ElementRef<HTMLIFrameElement>>('previewFrame');
   private readonly showPreview = afterRenderEffect(() => {
     const doc = this.previewDoc();
