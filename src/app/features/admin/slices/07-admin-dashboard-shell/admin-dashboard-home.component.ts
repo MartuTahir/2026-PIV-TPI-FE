@@ -574,18 +574,19 @@ export class AdminDashboardHomeComponent {
   );
 
   /** One row per source: how long it has been silent against how long it may be. */
-  readonly freshnessRows = computed(() =>
-    this.status.sources().map(source => {
+  readonly freshnessRows = computed(() => {
+    this.i18n.lang();
+    return this.status.sources().map(source => {
       const max = Math.max(source.thresholdMinutes * 2, source.minutesSinceLastEvent ?? 0, 1);
       return {
-        name: teamName(source.sourceTeam),
+        name: teamName(source.sourceTeam, key => this.i18n.t(key)),
         minutes: source.minutesSinceLastEvent,
         stale: source.stale,
         max,
         value: Math.min(source.minutesSinceLastEvent ?? max, max),
       };
-    }),
-  );
+    });
+  });
 
   /** Latest audit changes, each named as the audit screen names it (the code when it has no name). */
   readonly recentChanges = computed<RecentChange[]>(() => {

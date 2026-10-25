@@ -20,6 +20,7 @@
 <div class="finish-actions">
   <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
   <button
+    genericButton
     type="button"
     class="pixel-button finish-detail"
     (keydown)="$event.stopPropagation()"
@@ -27,15 +28,16 @@
   >
     {{ 'arcadeWalkway.seeDetail' | t }}
   </button>
-  @if (canGoBack()) {
-    <generic-button
-      class="finish-back"
-      variant="secondary"
-      size="sm"
-      (keydown)="$event.stopPropagation()"
-      (click)="back.emit()"
-    >
-      {{ 'theoretical.attempt.header.backToRoadmap' | t }}
-    </generic-button>
-  }
+  <!-- The way out is always there: the roadmap it started from, or the home when there is none. -->
+  <button
+    genericButton
+    type="button"
+    class="pixel-button finish-detail finish-back"
+    (keydown)="$event.stopPropagation()"
+    (click)="back.emit()"
+  >
+    {{
+      (hasRoadmap() ? 'theoretical.attempt.header.backToRoadmap' : 'arcadeWalkway.finishHome') | t
+    }}
+  </button>
 </div>
