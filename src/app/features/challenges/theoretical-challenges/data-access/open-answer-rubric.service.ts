@@ -21,7 +21,7 @@ export const OPEN_ANSWER_RUBRICS_PATH = `${LLM_API_PATH}/open-answer-rubrics`;
  * @returns the `POST /llm/v1/courses/{courseCohortId}/open-answer-rubric-suggestions` endpoint
  */
 export const rubricSuggestionsEndpoint = (courseCohortId: string): string =>
-  `${LLM_API_PATH}/courses/${courseCohortId}/open-answer-rubric-suggestions`;
+  `${LLM_API_PATH}/courses/${encodeURIComponent(courseCohortId)}/open-answer-rubric-suggestions`;
 
 /**
  * The rubrics of open questions in llm-service (L5): the predefined ones and the assistant that

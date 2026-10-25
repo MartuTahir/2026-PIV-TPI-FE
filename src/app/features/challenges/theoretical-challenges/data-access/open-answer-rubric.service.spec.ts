@@ -38,6 +38,18 @@ describe('OpenAnswerRubricService (D19, L5)', () => {
     );
   });
 
+  it('encodes the course in the path of the assistant', () => {
+    expect(rubricSuggestionsEndpoint('a/b?c')).toBe(
+      '/llm/v1/courses/a%2Fb%3Fc/open-answer-rubric-suggestions',
+    );
+  });
+
+  it('encodes the course in the path of the assistant', () => {
+    expect(rubricSuggestionsEndpoint('a/b?c')).toBe(
+      '/llm/v1/courses/a%2Fb%3Fc/open-answer-rubric-suggestions',
+    );
+  });
+
   it('reads the catalog without raising the global toast', () => {
     const { service, get } = setup();
 
