@@ -307,6 +307,34 @@ describe('withTestCards (without TestBed)', () => {
     expect(store.retiredIds()).toEqual(['prueba-nueva']);
   });
 
+  it('retiresTheSentIdOfACardRenamedWhileTheSaveWasInFlight', () => {
+    store.addCard('class', 'Prueba nueva');
+    const sent = store.cards().map(card => card.id);
+
+    store.updateCard('uid-1', { id: 'renamed-tests' });
+    store.markSaved(sent);
+
+    expect(store.retiredIds()).toEqual(['prueba-nueva']);
+  });
+
+  it('retiresTheSentIdOfACardRemovedWhileTheSaveWasInFlight', () => {
+    store.addCard('class', 'Prueba nueva');
+    const sent = store.cards().map(card => card.id);
+
+    store.removeCard(store.cards()[0].uid);
+    store.markSaved(sent);
+
+    expect(store.retiredIds()).toEqual(['prueba-nueva']);
+  });
+
+  it('doesNotRetireASentIdThatACardStillUsesOrThatIsAlreadyRetired', () => {
+    store.loadCards([LOADED_DRAFT], ['old-one']);
+
+    store.markSaved(['base-tests', 'old-one']);
+
+    expect(store.retiredIds()).toEqual(['old-one']);
+  });
+
   it('marksAsSavedTheIdsItIsGivenNotTheOnesOfTheMoment', () => {
     store.addCard('class', 'Enviada');
     const sent = store.cards().map(card => card.id);

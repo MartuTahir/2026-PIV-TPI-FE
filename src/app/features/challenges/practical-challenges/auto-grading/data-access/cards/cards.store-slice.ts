@@ -141,8 +141,17 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
          * @param cardIds ids of the cards in the version that was saved
          */
         markSaved(cardIds: readonly string[]): void {
+          const sent = cardIds.filter(id => id.length > 0);
+          const inUse = store.cards().map(card => card.id);
+          const retired = store.retiredIds();
+          // The form stays editable while the save is in flight: a sent id that no card uses now was
+          // renamed or removed on the way, and nothing retired it because it was not saved yet.
+          const orphaned = sent.filter(
+            id => !inUse.some(used => sameId(used, id)) && !retired.some(r => sameId(r, id)),
+          );
           patchState(store, {
-            savedCardIds: cardIds.filter(id => id.length > 0),
+            savedCardIds: sent,
+            retiredIds: orphaned.length > 0 ? [...retired, ...orphaned] : retired,
             revision: store.revision() + 1,
           });
         },

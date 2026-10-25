@@ -499,6 +499,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
     effect(() => {
       const cards = this.store.cards();
+      // Also when only the retired ids change: a save can retire the id of a card edited meanwhile.
+      this.store.retiredIds();
       untracked(() => this.emitCards(cards));
     });
 

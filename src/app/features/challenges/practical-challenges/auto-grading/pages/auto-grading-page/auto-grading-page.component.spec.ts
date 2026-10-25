@@ -954,6 +954,17 @@ suites: []
       expect(emitted).toEqual([`${FILE_YAML}retiredIds:\n  - base-tests\n`]);
     });
 
+    it('writesTheRetiredIdsWhenOnlyTheyChangeAfterASave', () => {
+      open([LOADED_CARD]);
+
+      emitted.length = 0;
+      retiredIdsSignal.set(['base-tests']);
+      fixture.detectChanges();
+
+      expect(emitted).toHaveLength(1);
+      expect(emitted[0]).toContain('retiredIds:\n  - base-tests\n');
+    });
+
     it('writesTheRetiredIdsWhenCompilingAWholeNewFile', () => {
       open();
       fixture.componentRef.setInput('gradingYaml', null);
