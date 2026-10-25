@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { API } from '../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   AdminUser,
@@ -221,6 +222,13 @@ describe('AdminUsersService whitelist pagination', () => {
     service.listWhitelist(0, 10, '   ').subscribe();
     const request = http.expectOne(`${API.whitelist}?page=0&size=10`);
     expect(request.request.params.has('email')).toBe(false);
+    request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+  });
+
+  it('lists the whitelist without the global error toast, because the page explains the failure', () => {
+    service.listWhitelist().subscribe();
+    const request = http.expectOne(`${API.whitelist}?page=0&size=10`);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
   });
 

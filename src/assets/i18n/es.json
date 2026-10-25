@@ -8442,7 +8442,9 @@
         "alreadyRegistered": "Ese correo ya está registrado.",
         "alreadyRegisteredOtherRole": "Ese correo ya está registrado como {{ role }}. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.",
         "validation": "Revisá el correo ingresado.",
-        "resend": "No pudimos reenviar la invitación."
+        "resend": "No pudimos reenviar la invitación.",
+        "loadEntries": "Revisá tu conexión y volvé a intentar en unos segundos.",
+        "listChanged": "La lista cambió mientras la recorrías. Volvé a cargarla."
       },
       "invitationStates": {
         "ISSUED": "Enviada",
@@ -9904,7 +9906,7 @@
         "errors": {
           "duplicatedName": "Ya hay un proveedor con ese nombre.",
           "duplicatedUrl": "Ya hay un proveedor con esa URL.",
-          "rejectedTitle": "La clave no es válida (422)",
+          "rejectedTitle": "La clave no es válida",
           "rejectedBody": "No se guardó nada. Revisá la clave e intentá de nuevo.",
           "rejectedShort": "Rechazada por el proveedor",
           "rateLimitedShort": "Demasiadas pruebas, esperá un momento",
@@ -9913,9 +9915,13 @@
           "providerNotFound": "El proveedor ya no está disponible. Actualizá la lista e intentá de nuevo.",
           "rotateRejectedTitle": "El proveedor rechazó la clave nueva",
           "rotateRejectedBody": "La clave actual sigue activa. Revisá la clave e intentá de nuevo.",
-          "vaultDownTitle": "El vault no responde (503)",
+          "vaultDownTitle": "El vault no responde",
           "vaultDownBody": "No se guardó nada. Probá de nuevo en unos minutos.",
-          "vaultDownRotate": "La clave actual sigue activa. Probá de nuevo en unos minutos."
+          "vaultDownRotate": "La clave actual sigue activa. Probá de nuevo en unos minutos.",
+          "saveFailed": "No pudimos guardar el proveedor. Revisá los datos ingresados y volvé a intentar.",
+          "rotateFailed": "No pudimos cambiar la clave. La clave actual sigue activa; volvé a intentar en unos minutos.",
+          "removeFailed": "No pudimos quitar el proveedor. Actualizá la lista y volvé a intentar.",
+          "testFailed": "No pudimos probar la conexión con el proveedor. Revisá la URL y la clave, y volvé a intentar."
         },
         "toast": {
           "added": "{{ name }} agregado",
