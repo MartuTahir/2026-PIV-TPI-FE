@@ -19412,7 +19412,7 @@
     "import": {
       "open": "Importar desde archivo",
       "title": "Importar preguntas desde un archivo",
-      "intro": "Cargá varias preguntas de una vez en el banco de este curso desde una planilla de Excel o un CSV. Las filas con errores se informan y las demás se importan; una pregunta que ya importaste antes no se repite.",
+      "intro": "Cargá varias preguntas de una vez en el banco de este curso desde una planilla de Excel, un CSV o una exportación de Moodle (Moodle XML o GIFT). Las preguntas con errores se informan y las demás se importan; una pregunta que ya importaste antes no se repite.",
       "template": {
         "title": "Descargá la plantilla",
         "body": "Tiene una columna por dato y un ejemplo de cada tipo: opción múltiple, verdadero/falso, respuesta corta, numérica y abierta.",
@@ -19423,12 +19423,13 @@
         "excel": "Completala en Excel y subila tal cual. Si preferís el CSV, guardalo como «CSV UTF-8 (delimitado por comas)»: el CSV común rompe las tildes y el archivo se rechaza.",
         "downloading": "Descargando…",
         "failedTitle": "No se descargó la plantilla",
-        "failed": "No pudimos descargar la plantilla. Volvé a intentar en unos minutos."
+        "failed": "No pudimos descargar la plantilla. Volvé a intentar en unos minutos.",
+        "moodle": "¿Tus preguntas están en Moodle? No necesitás la plantilla: exportalas desde el banco de preguntas de Moodle en formato «Moodle XML» o «GIFT» y subí ese archivo."
       },
       "file": {
         "title": "Elegí el archivo completado",
         "choose": "Elegir archivo",
-        "hint": "Un archivo .xlsx o .csv de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
+        "hint": "Una planilla .xlsx o .csv, o una exportación de Moodle .xml o .gift (.txt), de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
         "selected": "Archivo elegido:",
         "remove": "Quitar",
         "send": "Importar",
@@ -19436,7 +19437,7 @@
       },
       "invalidFile": {
         "title": "No se puede importar ese archivo",
-        "extension": "Tiene que ser un archivo .xlsx o .csv.",
+        "extension": "Tiene que ser una planilla .xlsx o .csv, o una exportación de Moodle .xml, .gift o .txt.",
         "empty": "El archivo está vacío.",
         "size": "El archivo pasa el máximo de {{ maxSize }}."
       },
@@ -19445,8 +19446,8 @@
         "empty": "El archivo está vacío.",
         "format": "Ese formato no se puede importar. Formatos admitidos: {{ allowed }}.",
         "tooLarge": "El archivo pasa el máximo de {{ max }}.",
-        "encoding": "El archivo no está en UTF-8. En Excel, guardalo como «CSV UTF-8 (delimitado por comas)» y volvé a subirlo.",
-        "malformed": "No se puede leer el archivo. Si es un CSV, revisá que no haya comillas sin cerrar ni columnas repetidas; si es de Excel, que esté guardado como .xlsx (el .xls de Excel 97-2003 no se admite).",
+        "encoding": "El archivo no está en UTF-8. Si es un CSV, en Excel guardalo como «CSV UTF-8 (delimitado por comas)»; si es un GIFT, guardalo con la codificación UTF-8. Después volvé a subirlo.",
+        "malformed": "No se puede leer el archivo. Si es un CSV, revisá que no haya comillas sin cerrar ni columnas repetidas; si es de Excel, que esté guardado como .xlsx (el .xls de Excel 97-2003 no se admite); si es de Moodle, que sea la exportación en Moodle XML o GIFT, sin cambios.",
         "headerMissing": "Faltan columnas obligatorias: {{ columns }}.",
         "headerUnknown": "El archivo tiene columnas que no reconocemos: {{ columns }}. Usá los nombres de la plantilla.",
         "tooManyRows": "El archivo tiene más de {{ max }} preguntas. Dividilo en varios archivos.",

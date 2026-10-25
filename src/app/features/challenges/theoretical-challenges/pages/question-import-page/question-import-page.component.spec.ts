@@ -41,6 +41,10 @@ describe('QuestionImportPageComponent (HU108)', () => {
 
   const csv = (name = 'preguntas.csv'): File => new File(['type,statement\n'], name);
 
+  /** What the page says about a file of another format. */
+  const EXTENSION_TEXT =
+    'Tiene que ser una planilla .xlsx o .csv, o una exportación de Moodle .xml, .gift o .txt.';
+
   const result = (overrides: Partial<QuestionImportResult> = {}): QuestionImportResult => ({
     processedCount: 4,
     addedCount: 2,
@@ -167,6 +171,26 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(page.fileProblem()).toBeUndefined();
   });
 
+  it.each(['banco.xml', 'banco.gift', 'banco.txt'])(
+    'HU109 - accepts the Moodle export %s',
+    name => {
+      const page = render();
+      const file = csv(name);
+
+      page.onFilesSelected([file]);
+
+      expect(page.selectedFile()).toBe(file);
+      expect(page.fileProblem()).toBeUndefined();
+    },
+  );
+
+  it('HU109 - tells a professor with the questions in Moodle that the template is not needed', () => {
+    render();
+
+    expect(pageText()).toContain('¿Tus preguntas están en Moodle? No necesitás la plantilla');
+    expect(pageText()).toContain('o una exportación de Moodle .xml o .gift (.txt)');
+  });
+
   it('rejects a file that is neither Excel nor CSV before sending it, and says why', () => {
     const page = render();
 
@@ -174,7 +198,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
     refresh();
 
     expect(page.selectedFile()).toBeUndefined();
-    expect(pageText()).toContain('Tiene que ser un archivo .xlsx o .csv.');
+    expect(pageText()).toContain(EXTENSION_TEXT);
     expect(importFile).not.toHaveBeenCalled();
   });
 
@@ -191,7 +215,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
 
     expect(page.result()).toBeUndefined();
     expect(pageText()).not.toContain('Importación terminada');
-    expect(pageText()).toContain('Tiene que ser un archivo .xlsx o .csv.');
+    expect(pageText()).toContain(EXTENSION_TEXT);
   });
 
   it('rejects a file larger than 1 MB before sending it', () => {

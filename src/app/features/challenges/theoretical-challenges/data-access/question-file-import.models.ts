@@ -3,7 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 /**
- * HU108: importing questions into the bank of a course from a file.
+ * HU108: importing questions into the bank of a course from a file. HU109 adds the Moodle exports
+ * (Moodle XML and GIFT) to the same import: same endpoint, same response.
  *
  * The backend (`POST /items/imports?cohortId=`) imports row by row: a row with an error is
  * reported with its row, column and rule, and the other rows are still imported. A question
@@ -11,12 +12,44 @@ import { ApiError } from '../../../../core/models/problem-details.model';
  * the whole file from being read answers 400 (`file: item_import.<rule>; ...`).
  */
 
-/** Extensions the import accepts: the backend readers of HU108 (#8207, #8208). */
-export const QUESTION_IMPORT_EXTENSIONS: readonly string[] = ['.xlsx', '.csv'];
+/**
+ * Extensions of a Moodle export (HU109, #8218): Moodle XML, and GIFT, which Moodle saves as `.txt`.
+ * Their errors name the question in the file instead of a row and a column.
+ */
+export const MOODLE_IMPORT_EXTENSIONS: readonly string[] = ['.xml', '.gift', '.txt'];
+
+/** Extensions the import accepts: the spreadsheets of HU108 (#8207, #8208) and the Moodle exports. */
+export const QUESTION_IMPORT_EXTENSIONS: readonly string[] = [
+  '.xlsx',
+  '.csv',
+  ...MOODLE_IMPORT_EXTENSIONS,
+];
 
 /** `accept` of the file picker: the extensions plus the MIME types browsers report for them. */
-export const QUESTION_IMPORT_ACCEPT =
-  '.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
+export const QUESTION_IMPORT_ACCEPT = [
+  ...QUESTION_IMPORT_EXTENSIONS,
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/csv',
+  'application/xml',
+  'text/xml',
+  'text/plain',
+].join(',');
+
+/** What the professor imported: a spreadsheet talks of rows and columns, a Moodle export of questions. */
+export type QuestionImportSource = 'sheet' | 'moodle';
+
+const hasExtension = (fileName: string, extensions: readonly string[]): boolean => {
+  const name = fileName.trim().toLowerCase();
+  return extensions.some(extension => name.endsWith(extension));
+};
+
+/**
+ * Tells a spreadsheet from a Moodle export by the name of the file, as the backend picks its reader.
+ * @param fileName the name of the imported file
+ * @returns where the questions come from
+ */
+export const questionImportSource = (fileName: string): QuestionImportSource =>
+  hasExtension(fileName, MOODLE_IMPORT_EXTENSIONS) ? 'moodle' : 'sheet';
 
 /**
  * Largest file the backend takes (`app.import.max-bytes`, 1 MiB). Checked before sending so
@@ -58,14 +91,25 @@ export interface ImportedQuestionRow {
 
 /** A problem of one row. */
 export interface QuestionImportRowError {
-  /** Row in the professor's spreadsheet, counting the header as 1. */
+  /**
+   * Row in the professor's spreadsheet, counting the header as 1. In a Moodle export, the position of the
+   * question in the file, categories excluded.
+   */
   rowNumber: number;
-  /** Column of the file (`correct_option`), or {@link WHOLE_ROW_FIELD}. */
+  /**
+   * Column of the file (`correct_option`), or {@link WHOLE_ROW_FIELD}. In a Moodle export, the field of the
+   * question (`criterion.correct_index`), since the file has no columns.
+   */
   field: string;
   /** Shared error code (`VALIDATION_REQUIRED`). */
   code: string;
   /** Dotted rule (`item.criterion.multiple_choice.correct_index_required`), the i18n key. */
   rule: string;
+  /**
+   * HU109 (CA7): the name of the question in Moodle, so the professor finds it in the file. In GIFT
+   * without a title, the start of the statement. Absent in a spreadsheet, where the row is enough.
+   */
+  questionName?: string;
 }
 
 /** What happened with every row of an imported file. */
@@ -97,7 +141,13 @@ export interface RawQuestionImportResult {
   rejectedCount?: number;
   added?: { rowNumber?: number; itemId?: number }[];
   duplicates?: { rowNumber?: number; itemId?: number }[];
-  errors?: { rowNumber?: number; field?: string; code?: string; params?: { rule?: unknown } }[];
+  errors?: {
+    rowNumber?: number;
+    field?: string;
+    code?: string;
+    params?: { rule?: unknown };
+    questionName?: string | null;
+  }[];
 }
 
 /**
@@ -134,6 +184,9 @@ export function normalizeImportResult(raw: RawQuestionImportResult | null): Ques
       field: error.field ?? WHOLE_ROW_FIELD,
       code: error.code ?? '',
       rule: typeof error.params?.rule === 'string' ? error.params.rule : '',
+      ...(typeof error.questionName === 'string' && error.questionName.trim()
+        ? { questionName: error.questionName }
+        : {}),
     })),
   };
 }
@@ -148,8 +201,7 @@ export type ImportFileProblem = 'empty' | 'extension' | 'size';
  * @returns the problem, or undefined when it can be sent
  */
 export function importFileProblem(file: File): ImportFileProblem | undefined {
-  const name = file.name.trim().toLowerCase();
-  if (!QUESTION_IMPORT_EXTENSIONS.some(extension => name.endsWith(extension))) {
+  if (!hasExtension(file.name, QUESTION_IMPORT_EXTENSIONS)) {
     return 'extension';
   }
   if (file.size === 0) {
