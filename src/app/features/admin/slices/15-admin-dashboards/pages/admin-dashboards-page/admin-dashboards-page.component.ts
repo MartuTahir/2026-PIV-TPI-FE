@@ -10,7 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { DashboardAccessibleChartComponent } from '../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
+import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
 import {
   AccountingMetricsData,

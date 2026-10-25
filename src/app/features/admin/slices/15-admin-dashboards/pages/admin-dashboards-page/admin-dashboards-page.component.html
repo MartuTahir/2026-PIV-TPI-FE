@@ -1,16 +1,17 @@
 <main class="dashboards-page">
   <header>
-    <generic-title
-      [title]="'admin.dashboards.title' | t"
-      [subtitle]="'admin.dashboards.subtitle' | t"
-    />
+    <generic-title [level]="1">
+      {{ 'admin.dashboards.title' | t }}
+    </generic-title>
+    <p class="dashboards-subtitle">{{ 'admin.dashboards.subtitle' | t }}</p>
   </header>
 
   <div class="tabs-container">
     <generic-tabs
-      [items]="tabs()"
+      idPrefix="admin-dashboards"
+      [tabs]="tabs()"
       [activeId]="selectedTab()"
-      (itemSelected)="onTabSelected($event)"
+      (activeIdChange)="onTabSelected($event)"
     />
   </div>
 
