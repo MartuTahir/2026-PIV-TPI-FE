@@ -2,9 +2,8 @@
   [title]="'admin.teacherPanel.page.title' | t"
   [subtitle]="'admin.teacherPanel.page.context' | t"
 >
-  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+  <app-help-hint help [topic]="help.teacherPanel" />
   <div actions>
-    <app-help-hint [topic]="help.teacherPanel" />
     @if (panel()) {
       <div class="header-actions">
         @if (hasFreshness()) {

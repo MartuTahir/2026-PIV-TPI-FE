@@ -1,6 +1,5 @@
 <app-page [title]="'admin.backoffice.parameters.catalog.title' | t">
-  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <div actions><app-help-hint [topic]="help.catalog" /></div>
+  <app-help-hint help [topic]="help.catalog" />
 
   <header class="page-head">
     <div class="param-filters">

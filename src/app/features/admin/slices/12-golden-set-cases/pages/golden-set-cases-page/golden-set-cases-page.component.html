@@ -2,8 +2,7 @@
   [title]="'admin.goldenSetCases.title' | t"
   [subtitle]="'admin.goldenSetCases.subtitle' | t"
 >
-  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <div actions><app-help-hint [topic]="help.institutionalGoldenSet" /></div>
+  <app-help-hint help [topic]="help.institutionalGoldenSet" />
 
   <generic-disclosure
     [title]="'admin.goldenSetCases.create.title' | t"

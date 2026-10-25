@@ -63,7 +63,7 @@ export const FRESHNESS_REFRESH_MS = 5_000;
       [title]="'admin.backoffice.ingestion.pageTitle' | t"
       [subtitle]="'admin.backoffice.ingestion.pageDescription' | t"
     >
-      <div actions><app-help-hint [topic]="help.dataMonitor" /></div>
+      <app-help-hint help [topic]="help.dataMonitor" />
 
       @if (refreshFailed()) {
         <generic-callout tone="warning" [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t">

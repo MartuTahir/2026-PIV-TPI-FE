@@ -269,7 +269,7 @@ describe('KpiDashboardPageComponent', () => {
     // THEN: the help beside the h1 replaces the line that used to describe the screen
     expect(host().querySelector('.page-subtitle')).toBeNull();
     expect(host().textContent).not.toContain('Métricas CSAT consolidadas y agregadas por curso.');
-    expect(host().querySelector('app-page [actions] app-help-hint')).not.toBeNull();
+    expect(host().querySelector('app-page [help]')).not.toBeNull();
   });
 
   it('writes the star in the singular only for the first row of the distribution', () => {

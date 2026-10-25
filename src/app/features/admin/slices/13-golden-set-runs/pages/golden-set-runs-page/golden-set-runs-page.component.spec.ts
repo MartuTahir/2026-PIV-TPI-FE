@@ -218,7 +218,7 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
       'Ayuda: Corridas de calibración',
     ]);
-    expect(host(fixture).querySelector('app-page [actions] app-help-hint')).not.toBeNull();
+    expect(host(fixture).querySelector('app-page [help]')).not.toBeNull();
     expect(buttons[0].closest('h1, h2, legend, label, [role="heading"]')).toBeNull();
   });
 

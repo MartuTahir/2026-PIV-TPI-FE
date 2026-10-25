@@ -1,6 +1,5 @@
 <app-page [title]="key() + ' · ' + ('admin.backoffice.parameters.history.pageTitle' | t)">
-  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <div actions><app-help-hint [topic]="help.versionHistory" /></div>
+  <app-help-hint help [topic]="help.versionHistory" />
 
   @if (historyResource.isLoading() && !historyResource.hasValue()) {
     <div class="loading-state" role="status" aria-busy="true">

@@ -47,7 +47,7 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
   ],
   template: `
     <app-page [title]="'admin.aiConsumption.domainsRanking.title' | t">
-      <div actions><app-help-hint [topic]="help.domainUsage" /></div>
+      <app-help-hint help [topic]="help.domainUsage" />
 
       <div
         class="toolbar-row"

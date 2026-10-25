@@ -1,6 +1,5 @@
 <app-page [title]="'admin.kpiDashboard.title' | t">
-  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <div actions><app-help-hint [topic]="help.satisfactionKpis" /></div>
+  <app-help-hint help [topic]="help.satisfactionKpis" />
 
   <generic-callout tone="info" [title]="'admin.kpiDashboard.anonymity.title' | t">
     <p>{{ 'admin.kpiDashboard.anonymity.body' | t }}</p>

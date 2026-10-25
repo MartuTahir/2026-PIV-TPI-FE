@@ -1,7 +1,6 @@
 <app-page [title]="'admin.settings.title' | t">
-  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+  <app-help-hint help [topic]="help.overview" />
   <div actions>
-    <app-help-hint [topic]="help.overview" />
     @if (!isReadOnly()) {
       <generic-button variant="primary" (click)="openCreateDrawer()">
         + {{ 'admin.backoffice.parameters.create.button' | t }}

@@ -79,7 +79,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
     <app-page [title]="'admin.aiConsumption.users.title' | t">
       <!-- What the screen shows and that its amounts are estimated live in the help beside the
          title, not in text under it. -->
-      <div actions><app-help-hint [topic]="help.courseUsage" /></div>
+      <app-help-hint help [topic]="help.courseUsage" />
 
       <div class="toolbar">
         <div class="role-tabs">

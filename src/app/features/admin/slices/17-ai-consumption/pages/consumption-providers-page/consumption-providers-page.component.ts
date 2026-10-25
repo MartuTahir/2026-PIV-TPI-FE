@@ -153,8 +153,8 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
   ],
   template: `
     <app-page [title]="'admin.aiConsumption.providers.title' | t">
+      <app-help-hint help [topic]="help.balanceByProvider" />
       <div actions>
-        <app-help-hint [topic]="help.balanceByProvider" />
         <generic-view-toggle
           [mode]="viewMode()"
           (modeChange)="onViewModeChange($event)"

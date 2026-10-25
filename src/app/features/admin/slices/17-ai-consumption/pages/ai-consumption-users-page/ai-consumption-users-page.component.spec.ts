@@ -206,9 +206,7 @@ describe('AiConsumptionUsersPageComponent', () => {
   it('help_open_explainsTheScreenAndThatTheAmountsAreEstimated', async () => {
     // GIVEN
     await render(answer());
-    const button = host().querySelector<HTMLButtonElement>(
-      'app-page [actions] app-help-hint button',
-    )!;
+    const button = host().querySelector<HTMLButtonElement>('app-page [help] button')!;
 
     // WHEN
     button.click();

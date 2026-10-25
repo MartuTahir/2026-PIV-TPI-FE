@@ -473,7 +473,7 @@ describe('IngestionMonitorPageComponent', () => {
 
       // THEN
       expect(labels()).toEqual(['Ayuda: Monitor de datos', 'Ayuda: Estado de cada tema']);
-      expect(element().querySelector('app-page [actions] app-help-hint')).not.toBeNull();
+      expect(element().querySelector('app-page [help]')).not.toBeNull();
       expect(element().querySelector('.view-head .title-row app-help-hint')).not.toBeNull();
     });
 

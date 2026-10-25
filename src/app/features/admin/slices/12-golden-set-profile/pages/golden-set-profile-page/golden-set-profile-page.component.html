@@ -3,8 +3,7 @@
   [subtitle]="'admin.calibration.profile.subtitle' | t"
   [attr.aria-busy]="profile.isLoading()"
 >
-  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <div actions><app-help-hint [topic]="help.institutionalProfile" /></div>
+  <app-help-hint help [topic]="help.institutionalProfile" />
 
   <generic-page-loading
     [level]="2"

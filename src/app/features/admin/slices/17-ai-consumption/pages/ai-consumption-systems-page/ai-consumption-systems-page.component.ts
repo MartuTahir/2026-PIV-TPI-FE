@@ -50,7 +50,7 @@ import { ProviderTokensComponent } from '../../ui/provider-tokens/provider-token
   ],
   template: `
     <app-page [title]="'admin.aiConsumption.systems.title' | t">
-      <div actions><app-help-hint [topic]="help.systems" /></div>
+      <app-help-hint help [topic]="help.systems" />
 
       <div
         class="toolbar-row"

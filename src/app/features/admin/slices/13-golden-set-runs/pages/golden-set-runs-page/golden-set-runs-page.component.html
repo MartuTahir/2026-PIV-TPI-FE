@@ -1,6 +1,6 @@
 <app-page [title]="'admin.calibration.runs.title' | t">
+  <app-help-hint help [topic]="help.calibrationRuns" />
   <div actions>
-    <app-help-hint [topic]="help.calibrationRuns" />
     <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
       {{ (isStarting() ? 'admin.calibration.runs.starting' : 'admin.calibration.runs.start') | t }}
     </generic-button>

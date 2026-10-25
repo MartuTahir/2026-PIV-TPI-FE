@@ -298,9 +298,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(element().querySelector('.visually-hidden')).toBeNull();
 
     const triggers = Array.from(
-      element().querySelectorAll<HTMLButtonElement>(
-        'app-page [actions] app-help-hint button[aria-haspopup]',
-      ),
+      element().querySelectorAll<HTMLButtonElement>('app-page [help] button[aria-haspopup]'),
     );
     expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
       'Ayuda: Parámetros globales',

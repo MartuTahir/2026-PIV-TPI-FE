@@ -201,9 +201,7 @@ describe('AlertsPageComponent', () => {
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const triggers = (): HTMLButtonElement[] =>
       Array.from(
-        host().querySelectorAll<HTMLButtonElement>(
-          'app-page [actions] app-help-hint button[aria-haspopup]',
-        ),
+        host().querySelectorAll<HTMLButtonElement>('app-page [help] button[aria-haspopup]'),
       );
 
     it('render_pageHeading_hasTheHelpBesideItNotInside', () => {
@@ -213,7 +211,7 @@ describe('AlertsPageComponent', () => {
       expect(triggers().map(button => button.getAttribute('aria-label'))).toEqual([
         'Ayuda: Alertas y umbrales de monitoreo',
       ]);
-      expect(host().querySelector('app-page [actions] app-help-hint')).not.toBeNull();
+      expect(host().querySelector('app-page [help]')).not.toBeNull();
       expect(triggers()[0].closest('h1, h2, legend, label, [role="heading"]')).toBeNull();
     });
 

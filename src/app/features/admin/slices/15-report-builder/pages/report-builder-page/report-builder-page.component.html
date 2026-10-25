@@ -8,7 +8,7 @@
 >
   <!-- The help explains the builder; the export tab has its own heading and no help yet. -->
   @if (activeView() === 'builder') {
-    <div actions><app-help-hint [topic]="help.reportBuilder" /></div>
+    <app-help-hint help [topic]="help.reportBuilder" />
   }
 
   @if (canExportReports) {

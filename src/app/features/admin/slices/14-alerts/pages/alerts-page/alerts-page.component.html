@@ -1,6 +1,6 @@
 <app-page [title]="'admin.alerts.title' | t">
+  <app-help-hint help [topic]="help.alertsAndThresholds" />
   <div actions>
-    <app-help-hint [topic]="help.alertsAndThresholds" />
     <!-- Secondary: one primary per zone, and the thresholds stay the main task of the page. -->
     <generic-button variant="secondary" size="md" (click)="openManualAlert()">
       {{ 'admin.alerts.manual.create' | t }}

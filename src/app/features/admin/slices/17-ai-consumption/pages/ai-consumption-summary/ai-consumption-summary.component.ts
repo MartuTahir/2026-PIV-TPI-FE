@@ -69,9 +69,8 @@ import { SetCeilingDrawerComponent } from '../../ui/set-ceiling-drawer/set-ceili
       [title]="'admin.aiConsumption.summary.title' | t"
       [attr.aria-busy]="summary.isLoading()"
     >
+      <app-help-hint help [topic]="help.monthSummary" />
       <div actions>
-        <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-        <app-help-hint [topic]="help.monthSummary" />
         <fieldset class="filters">
           <legend class="tpi-sr-only">
             {{ 'admin.aiConsumption.summary.filters.label' | t }}

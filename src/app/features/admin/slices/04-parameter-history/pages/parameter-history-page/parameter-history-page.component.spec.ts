@@ -298,9 +298,7 @@ describe('ParameterHistoryPageComponent', () => {
 
     // AND the help replaces the line that described the screen
     const triggers = Array.from(
-      element().querySelectorAll<HTMLButtonElement>(
-        'app-page [actions] app-help-hint button[aria-haspopup]',
-      ),
+      element().querySelectorAll<HTMLButtonElement>('app-page [help] button[aria-haspopup]'),
     );
     expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
       'Ayuda: Historial de versiones',

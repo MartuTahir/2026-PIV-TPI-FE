@@ -1,6 +1,5 @@
 <app-page [title]="'admin.backoffice.audit.page.title' | t">
-  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <div actions><app-help-hint [topic]="help.overview" /></div>
+  <app-help-hint help [topic]="help.overview" />
 
   <app-admin-audit-filters (filtersApplied)="applyFilters($event)">
     <!-- Export of the filtered history (FX-02): at the top, as on the parameter catalog -->
