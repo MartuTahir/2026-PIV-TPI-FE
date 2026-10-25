@@ -509,6 +509,51 @@ describe('LlmGradingRubricTabComponent', () => {
       expect(host().querySelector('app-plan-total')?.textContent).not.toContain('Faltan');
     });
 
+    describe('removing the open criterion', () => {
+      const removeAt = (index: number): void => {
+        document.body.appendChild(host());
+        rubricResource = mutableResource({
+          ...stored,
+          criteria: [
+            ...stored.criteria,
+            { criterionId: 'tests', label: 'Tests', description: 'd', weight: 10 },
+          ],
+        });
+        render();
+        document.body.appendChild(host());
+        rows()[index].click();
+        fixture.detectChanges();
+        fixture.componentInstance.removeCriterion(index);
+        fixture.detectChanges();
+      };
+
+      it('opens the next criterion and focuses its sidebar button', () => {
+        removeAt(1);
+
+        expect(rows()[1].getAttribute('aria-current')).toBe('true');
+        expect(rows()[1].textContent).toContain('Tests');
+        expect(document.activeElement).toBe(rows()[1]);
+      });
+
+      it('opens the previous one when the last criterion goes', () => {
+        removeAt(2);
+
+        expect(rows()[1].getAttribute('aria-current')).toBe('true');
+        expect(document.activeElement).toBe(rows()[1]);
+      });
+
+      it('falls back to the instructions row when no criterion is left', () => {
+        removeAt(0);
+        fixture.componentInstance.removeCriterion(0);
+        fixture.componentInstance.removeCriterion(0);
+        fixture.detectChanges();
+
+        const last = rows()[rows().length - 1];
+        expect(rows().length).toBe(1);
+        expect(last.getAttribute('aria-current')).toBe('true');
+      });
+    });
+
     it('selects a criterion right after it is added', () => {
       rubricResource = mutableResource(stored);
       render();

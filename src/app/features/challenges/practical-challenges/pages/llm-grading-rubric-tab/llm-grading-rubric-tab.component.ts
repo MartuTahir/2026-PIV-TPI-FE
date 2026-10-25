@@ -2,12 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -301,6 +304,8 @@ export class LlmGradingRubricTabComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly nav = viewChild(PlanNavComponent);
 
   readonly rubric = this.service.rubric(() => this.challengeId());
   /** Only a challenge without a stored rubric (a 204) needs the template to start from. */
@@ -475,10 +480,19 @@ export class LlmGradingRubricTabComponent {
     this.patch({ criteria: adjustLlmWeights(draft.criteria) });
   }
 
+  /** Removes a criterion; if it was the open one, its nearest neighbour opens and takes the focus. */
   removeCriterion(index: number): void {
     const draft = this.draft();
     if (!draft || this.saving()) return;
-    this.patch({ criteria: draft.criteria.filter((_, position) => position !== index) });
+    const wasOpen = this.activeKey() === `llm:${draft.criteria[index]?.criterionId}`;
+    const remaining = draft.criteria.filter((_, position) => position !== index);
+    this.patch({ criteria: remaining });
+    if (!wasOpen) return;
+    const neighbour = remaining[index] ?? remaining[index - 1];
+    const key = neighbour ? `llm:${neighbour.criterionId}` : 'instructions';
+    this.selectedKey.set(key);
+    // The button that had the focus is gone with its row: hand the focus to the new open row.
+    afterNextRender(() => this.nav()?.focusItem(key), { injector: this.injector });
   }
 
   changeLabel(index: number, label: string): void {

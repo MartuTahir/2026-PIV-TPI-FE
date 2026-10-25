@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   inject,
   input,
   output,
   signal,
+  viewChildren,
 } from '@angular/core';
 
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
@@ -72,7 +74,9 @@ const NARROW_QUERY = '(width <= 1000px)';
                 genericButton
                 variant="quiet"
                 type="button"
+                #row
                 class="row"
+                [attr.data-key]="item.key"
                 [attr.aria-current]="item.key === selected() ? 'true' : null"
                 [attr.data-applicable]="item.applicable"
                 (click)="selectItem.emit(item.key)"
@@ -156,6 +160,15 @@ export class PlanNavComponent {
     () =>
       Math.round(this.items().reduce((total, item) => total + (item.share ?? 0), 0) * 100) / 100,
   );
+
+  private readonly rowButtons = viewChildren<ElementRef<HTMLElement>>('row');
+
+  /** Moves the keyboard focus to the row of `key`, e.g. after the row that had it went away. */
+  focusItem(key: string): void {
+    this.rowButtons()
+      .find(row => row.nativeElement.dataset['key'] === key)
+      ?.nativeElement.focus();
+  }
 
   /** System areas and the instructions row carry a translation key; AI criteria carry free text. */
   isKey(item: PlanItem): boolean {
