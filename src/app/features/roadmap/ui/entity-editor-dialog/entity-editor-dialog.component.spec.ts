@@ -1,10 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericDateTimeField } from '@2026-p4-fe/ui';
+
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
+import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { EntityEditorDialogComponent, type EditorResult } from './entity-editor-dialog.component';
+import { isoToLocalDateTime, todayFieldValue } from './editor-mappers';
 
 const READY: MaterialChoices = {
   status: 'ready',
@@ -1110,14 +1116,21 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     expect(saved().usesAi).toBe(true);
   });
 
-  it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {
+  it('shows the retries the chosen challenge brings in the field, and nothing without one', async () => {
     await openChallenge({ retriesFromMotor: 2 });
 
-    expect(component.retriesHint()).toBe('Vacío = usa el del desafío (2)');
+    expect(component.retriesPlaceholder()).toBe('2');
+    component.activeTab.set('availability');
+    fixture.detectChanges();
+    const retries = fixture.debugElement
+      .queryAll(By.css('generic-input'))
+      .map(field => field.componentInstance as { label: () => string; placeholder: () => string })
+      .find(field => field.label() === es.entityEditor.allowedRetries);
+    expect(retries?.placeholder()).toBe('2');
 
     component.challengeId.set('');
 
-    expect(component.retriesHint()).toBe('');
+    expect(component.retriesPlaceholder()).toBe('');
   });
 
   it('lets the teacher author the challenge before naming the node', async () => {
@@ -1134,5 +1147,170 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
 
     // The node name is only required when the node is saved, not to open the challenge form.
     expect(handed?.title).toBe('');
+  });
+});
+
+describe('EntityEditorDialogComponent — node panel (PR5)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  const OFFERS: CourseCatalogManageOffer[] = [
+    {
+      id: 1,
+      courseId: 'c-1',
+      templateId: 'shield-1',
+      itemType: 'SHIELD',
+      customName: 'Escudo',
+      coinPrice: 100,
+      unitsSold: 0,
+      active: true,
+      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+    },
+    {
+      id: 2,
+      courseId: 'c-1',
+      templateId: 'life-1',
+      itemType: 'LIFE',
+      customName: 'Vida extra',
+      coinPrice: 50,
+      unitsSold: 0,
+      active: true,
+      configuration: { itemType: 'LIFE', livesGranted: 1 },
+    },
+  ];
+
+  async function openNode(
+    inputs: {
+      kind?: 'node' | 'section';
+      isNew?: boolean;
+      nodeType?: 'theory' | 'practical-challenge';
+      challengeId?: string;
+      initialAvailableFrom?: string;
+      retriesFromMotor?: number | null;
+      itemOffers?: CourseCatalogManageOffer[];
+    } = {},
+  ): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', inputs.kind ?? 'node');
+    fixture.componentRef.setInput('isNew', inputs.isNew ?? true);
+    fixture.componentRef.setInput('initialTitle', 'Parcial');
+    fixture.componentRef.setInput('initialNodeType', inputs.nodeType ?? 'theory');
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      inputs.challengeId ?? '11111111-1111-1111-1111-111111111111',
+    );
+    fixture.componentRef.setInput('initialAvailableFrom', inputs.initialAvailableFrom);
+    fixture.componentRef.setInput('retriesFromMotor', inputs.retriesFromMotor ?? null);
+    fixture.componentRef.setInput('itemOffers', inputs.itemOffers ?? []);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function root(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('explains at the top of the panel that the changes apply only to this node', async () => {
+    await openNode();
+
+    expect(root().querySelector('generic-callout.scope-callout')?.textContent).toContain(
+      es.entityEditor.scopeBody,
+    );
+  });
+
+  it('does not show the node scope notice on a section', async () => {
+    await openNode({ kind: 'section' });
+
+    expect(root().textContent).not.toContain(es.entityEditor.scopeBody);
+  });
+
+  it('starts a new node available from today', async () => {
+    await openNode();
+
+    expect(component.availableFromField()).toBe(todayFieldValue());
+  });
+
+  it('keeps the saved window when the node is edited', async () => {
+    await openNode({
+      isNew: false,
+      initialAvailableFrom: '2026-10-23T10:00:00Z',
+    });
+
+    expect(component.availableFromField()).toBe(isoToLocalDateTime('2026-10-23T10:00:00Z'));
+    expect(component.availableUntilField()).toBe('');
+  });
+
+  it('says the window is invalid in the field once the end is not after the start', async () => {
+    await openNode();
+
+    component.availableFromField.set('2026-10-25T10:00');
+    component.availableUntilField.set('2026-10-24T10:00');
+
+    expect(component.windowError()).toBe(es.entityEditor.windowOrder);
+    expect(component.blockingError()).toBe(es.entityEditor.windowOrder);
+
+    // An empty end means no bound: there is nothing to compare and nothing to reject.
+    component.availableUntilField.set('');
+    expect(component.windowError()).toBe('');
+  });
+
+  it('never caps the start date with the end date, so the window can be fixed', async () => {
+    await openNode();
+
+    component.availableUntilField.set('2026-10-24T10:00');
+    fixture.detectChanges();
+
+    const fields = fixture.debugElement.queryAll(By.directive(GenericDateTimeField));
+    expect((fields[0].componentInstance as GenericDateTimeField).max()).toBeFalsy();
+    expect((fields[1].componentInstance as GenericDateTimeField).min()).toBe(
+      component.availableFromField(),
+    );
+  });
+
+  it('draws the market items with their own art and keeps the name on the checkbox', async () => {
+    await openNode({ nodeType: 'practical-challenge', itemOffers: OFFERS });
+    component.activeTab.set('availability');
+    fixture.detectChanges();
+
+    expect(root().querySelectorAll('.item-offer').length).toBe(2);
+    const first = root().querySelector('.item-offer');
+    expect(first?.querySelector('generic-item-icon')).not.toBeNull();
+    expect(first?.querySelector('generic-checkbox')?.textContent).toContain('Escudo');
+  });
+
+  it('gives the lives policy the whole row, not half a column', async () => {
+    await openNode({ nodeType: 'practical-challenge' });
+    component.activeTab.set('availability');
+    fixture.detectChanges();
+
+    expect(root().querySelector('.lives-field generic-segmented')).not.toBeNull();
+  });
+
+  it('shows neither lives nor challenge limits on a reading node', async () => {
+    await openNode({ nodeType: 'theory' });
+    component.activeTab.set('availability');
+    fixture.detectChanges();
+
+    expect(root().querySelector('.lives-field')).toBeNull();
+    expect(root().textContent).not.toContain(es.entityEditor.sections.challengeLimits);
+    expect(root().textContent).not.toContain(es.entityEditor.allowedRetries);
+  });
+
+  it('keeps the long explanations out of the flow: they live in a tooltip', async () => {
+    await openNode({ nodeType: 'practical-challenge' });
+    component.activeTab.set('availability');
+    fixture.detectChanges();
+
+    const help = Array.from(root().querySelectorAll('generic-tooltip')).map(tip => tip.textContent);
+    expect(help.join(' ')).toContain(es.entityEditor.help);
+    expect(root().textContent).not.toContain(es.entityEditor.windowHint);
   });
 });

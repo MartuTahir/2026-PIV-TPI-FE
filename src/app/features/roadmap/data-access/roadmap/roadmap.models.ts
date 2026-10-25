@@ -360,6 +360,13 @@ export interface NewActivity {
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`). Absent means none.
   timeLimitMinutes?: number | null;
+  /**
+   * Edit only, never sent on the wire: this save edits the availability window and the challenge
+   * limits as a whole, so the port has to replace the node (PUT) instead of patching it (PATCH).
+   * A partial update cannot empty a bound or a limit, and omitting one under the full contract is
+   * exactly what clearing it means. The dialog sets it when the teacher changed or emptied them.
+   */
+  replaceBoundaries?: boolean;
   // Whether the node uses the platform AI (backend `uses_ai`). Absent keeps it off.
   usesAi?: boolean;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.

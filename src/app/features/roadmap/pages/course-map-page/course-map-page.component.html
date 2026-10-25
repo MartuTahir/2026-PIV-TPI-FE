@@ -1079,6 +1079,7 @@
     <app-entity-editor-dialog
       kind="node"
       [heading]="d.heading | t"
+      [isNew]="d.isNew"
       [initialTitle]="d.title"
       [initialDescription]="d.description"
       [initialBiome]="d.biome"
@@ -1106,25 +1107,6 @@
       (retryChallengePool)="challengePoolStore.reload()"
       (cancelled)="dlg.set(null)"
       (saveResult)="onSave($event)"
-    />
-  }
-  @if (assistantOpen()) {
-    <app-node-creation-wizard
-      [sections]="store.sections()"
-      [challengePool]="challengePoolStore.catalog()"
-      [materialsOf]="materialsOf"
-      [aiEnabled]="aiEnabled()"
-      [courseCohortId]="store.courseCohortId() ?? ''"
-      [contentUploading]="contentUploadPending()"
-      [contentUploadError]="contentUploadError()"
-      [uploadedContent]="uploadedContent()"
-      [saving]="assistantSaving()"
-      (cancelled)="closeAssistant()"
-      (contentUploadRequested)="onAssistantContentUpload($event)"
-      (retryChallengePool)="challengePoolStore.reload()"
-      (retryMaterials)="store.loadMaterials()"
-      (completed)="onAssistantSave($event)"
-      (sectionCompleted)="onAssistantSectionSave($event)"
     />
   }
   @if (shortcutsModalOpen()) {

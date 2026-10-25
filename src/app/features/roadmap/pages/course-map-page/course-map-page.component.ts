@@ -136,7 +136,6 @@ import {
 } from '../../ui/entity-editor-dialog/editor-mappers';
 import { ENTITY_KIND_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
-  NodeCreationWizardComponent,
   type NodeWizardResult,
   type SectionWizardResult,
 } from '../../ui/node-creation-wizard/node-creation-wizard.component';
@@ -530,7 +529,6 @@ function operandRowId(operand: RequirementDraftNode): string {
     RouterLink,
     EntityEditorDialogComponent,
     RulesWizardComponent,
-    NodeCreationWizardComponent,
     RequirementsRulePanelComponent,
     GenericBadge,
     GenericButton,
@@ -3190,20 +3188,16 @@ export class CourseMapPageComponent {
     });
   }
 
-  readonly assistantOpen = signal(false);
   readonly assistantSaving = signal(false);
   readonly contentUploadPending = signal(false);
   readonly contentUploadError = signal<string | null>(null);
   readonly uploadedContent = signal<CourseContent | null>(null);
 
-  openAssistant(): void {
-    this.contentUploadError.set(null);
-    this.uploadedContent.set(null);
-    this.assistantOpen.set(true);
-  }
-
+  /**
+   * Closes the node assistant without saving. The wizard itself is mounted only from
+   * «Añadir contenido» in the courses workspace; the map keeps no assistant of its own.
+   */
   closeAssistant(): void {
-    this.assistantOpen.set(false);
     this.assistantSaving.set(false);
     this.contentUploadError.set(null);
     this.uploadedContent.set(null);

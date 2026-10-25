@@ -20,6 +20,8 @@ import {
   GenericIcon,
   GenericInput,
   type GenericIconName,
+  GenericItemIcon,
+  type ItemKind,
   GenericSearchField,
   GenericSegmented,
   type GenericSegmentedOption,
@@ -30,10 +32,14 @@ import {
   type GenericTabItem,
   GenericTabs,
   GenericTextarea,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import type {
+  CourseCatalogManageOffer,
+  ItemType,
+} from '../../../marketplace/data-access/catalog-manage.models';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import {
   challengePoolTypeOf,
@@ -64,6 +70,7 @@ import {
   isChallengeType,
   isoToLocalDateTime,
   localDateTimeToIso,
+  todayFieldValue,
   windowClosesBeforeItOpens,
 } from './editor-mappers';
 
@@ -93,6 +100,22 @@ const BIOME_VALUES: readonly Biome[] = [
 /** Unknown biome value -> meadow, so an unrecognized option never leaks into the model. */
 function normalizeBiome(value: string): Biome {
   return (BIOME_VALUES as readonly string[]).includes(value) ? (value as Biome) : 'meadow';
+}
+
+/** Market item type -> the kit's pixel-art item kind (the market list is not all text). */
+function itemKindOfOffer(itemType: ItemType): ItemKind | undefined {
+  switch (itemType) {
+    case 'SHIELD':
+      return 'shield';
+    case 'BOOST_XP':
+      return 'xp-boost';
+    case 'BOOST_COINS':
+      return 'coins-boost';
+    case 'LIFE':
+      return 'heart';
+    default:
+      return undefined;
+  }
 }
 
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
@@ -191,6 +214,7 @@ interface MaterialSourceOption {
     GenericDrawer,
     GenericIcon,
     GenericInput,
+    GenericItemIcon,
     GenericSearchField,
     GenericSegmented,
     GenericSelect,
@@ -198,6 +222,7 @@ interface MaterialSourceOption {
     GenericSwitch,
     GenericTabs,
     GenericTextarea,
+    GenericTooltip,
     Icon3dComponent,
     TPipe,
   ],
@@ -647,7 +672,11 @@ export class EntityEditorDialogComponent {
       this.ruleMode.set(this.initialRuleMode());
 
       this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
-      this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
+      // A new node is available from today; an existing one keeps the window it was saved with.
+      const savedFrom = isoToLocalDateTime(this.initialAvailableFrom());
+      this.availableFromField.set(
+        savedFrom || (this.isNew() && this.kind() === 'node' ? todayFieldValue() : ''),
+      );
       this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
       this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
       this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
@@ -908,14 +937,21 @@ export class EntityEditorDialogComponent {
   });
 
   /**
-   * Retries of the challenge the node has chosen right now, with the precedence the teacher needs:
-   * leaving the node's attempts empty uses the challenge's own. Hidden without a challenge.
+   * Retries the chosen challenge allows, shown as the placeholder of the field: what an empty
+   * field inherits. Never a zero invented by the dialog, and never a value typed by it.
    */
-  readonly retriesHint = computed(() => {
-    this.i18n.lang();
+  readonly retriesPlaceholder = computed(() => {
     const retries = this.retriesFromMotor();
     if (!this.isChallengeType() || !this.challengeId() || retries === null) return '';
-    return this.i18n.t('entityEditor.retries', { n: retries });
+    return String(retries);
+  });
+
+  /** Explanation of the challenge limits section: what an empty field inherits, and the time limit. */
+  readonly limitsHelp = computed(() => {
+    this.i18n.lang();
+    const retries = this.i18n.t('entityEditor.allowedRetriesHint');
+    const timeLimit = this.i18n.t('entityEditor.timeLimitHint');
+    return `${retries} ${timeLimit}`;
   });
 
   setLivesPolicy(policy: string): void {
@@ -974,6 +1010,25 @@ export class EntityEditorDialogComponent {
     if (offer.itemType === 'BOOST_XP') return 'XP_MULTIPLIER';
     if (offer.itemType === 'BOOST_COINS') return 'COIN_MULTIPLIER';
     return undefined;
+  }
+
+  /** Market item art of an offer (`GenericItemIcon`), so the list is not all text. */
+  itemIconKind(offer: CourseCatalogManageOffer): ItemKind | undefined {
+    return itemKindOfOffer(offer.itemType);
+  }
+
+  /** Art of an effect, for the fallback list shown when the course has no offers yet. */
+  itemEffectIconKind(effect: ItemEffect): ItemKind | undefined {
+    switch (effect) {
+      case 'ABSORB_FAILURE':
+        return 'shield';
+      case 'XP_MULTIPLIER':
+        return 'xp-boost';
+      case 'COIN_MULTIPLIER':
+        return 'coins-boost';
+      default:
+        return undefined;
+    }
   }
 
   hasItemOfferEffect(offer: CourseCatalogManageOffer): boolean {

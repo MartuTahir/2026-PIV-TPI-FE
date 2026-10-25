@@ -8,6 +8,18 @@
   <!-- Always present, so a notice that appears later is announced; the callouts are not live. -->
   <p class="tpi-sr-only" aria-live="polite">{{ liveNotice() }}</p>
 
+  <!-- Scope of every change saved from here: the node of this course, not the Motor's challenge. -->
+  @if (kind() === 'node') {
+    <generic-callout
+      class="scope-callout"
+      tone="info"
+      [live]="false"
+      [title]="'entityEditor.scopeTitle' | t"
+    >
+      {{ 'entityEditor.scopeBody' | t }}
+    </generic-callout>
+  }
+
   <!-- Only the node is long enough to need tabs; a unit or an attachment fits in one panel -->
   @if (showTabs()) {
     <generic-tabs [idPrefix]="tabPrefix" [tabs]="tabs()" [(activeId)]="activeTab" />
@@ -350,13 +362,18 @@
       [attr.aria-labelledby]="tabTabId('availability')"
     >
       <fieldset class="editor-section">
-        <legend>{{ 'entityEditor.sections.availability' | t }}</legend>
+        <legend>
+          {{ 'entityEditor.sections.availability' | t }}
+          <generic-tooltip [text]="'entityEditor.windowHint' | t">
+            <button type="button" genericButton variant="quiet" size="sm">
+              {{ 'entityEditor.help' | t }}
+            </button>
+          </generic-tooltip>
+        </legend>
         <div class="window-grid">
           <generic-date-time-field
             [label]="'entityEditor.availableFrom' | t"
-            [hint]="'entityEditor.windowHint' | t"
             [dateLabel]="'entityEditor.date' | t"
-            [max]="availableUntilField()"
             [(value)]="availableFromField"
           />
           <generic-date-time-field
@@ -371,13 +388,20 @@
 
       @if (isChallengeType()) {
         <fieldset class="editor-section">
-          <legend>{{ 'entityEditor.sections.challengeLimits' | t }}</legend>
+          <legend>
+            {{ 'entityEditor.sections.challengeLimits' | t }}
+            <generic-tooltip [text]="limitsHelp()">
+              <button type="button" genericButton variant="quiet" size="sm">
+                {{ 'entityEditor.help' | t }}
+              </button>
+            </generic-tooltip>
+          </legend>
           <div class="window-grid">
             <generic-input
               type="number"
               inputmode="numeric"
               [label]="'entityEditor.allowedRetries' | t"
-              [hint]="'entityEditor.allowedRetriesHint' | t"
+              [placeholder]="retriesPlaceholder()"
               [error]="retriesError()"
               [(value)]="allowedRetriesField"
             />
@@ -385,15 +409,10 @@
               type="number"
               inputmode="numeric"
               [label]="'entityEditor.timeLimit' | t"
-              [hint]="'entityEditor.timeLimitHint' | t"
               [error]="timeLimitError()"
               [(value)]="timeLimitField"
             />
           </div>
-          <!-- What an empty field inherits, with the challenge chosen right now. -->
-          @if (retriesHint()) {
-            <p class="field-hint" role="status">{{ retriesHint() }}</p>
-          }
         </fieldset>
       }
 
@@ -411,15 +430,24 @@
 
       @if (kind() === 'node') {
         <fieldset class="editor-section">
-          <legend>{{ 'entityEditor.sections.livesAndAi' | t }}</legend>
+          <legend>
+            {{ 'entityEditor.sections.livesAndAi' | t }}
+            <generic-tooltip [text]="'entityEditor.livesHint' | t">
+              <button type="button" genericButton variant="quiet" size="sm">
+                {{ 'entityEditor.help' | t }}
+              </button>
+            </generic-tooltip>
+          </legend>
           @if (isChallengeType()) {
-            <generic-segmented
-              [label]="'entityEditor.livesPolicy' | t"
-              [options]="livesOptions()"
-              [value]="livesPolicy()"
-              (valueChange)="setLivesPolicy($event)"
-            />
-            <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
+            <!-- The lives policy takes the whole row: it is a decision of its own, not half a field. -->
+            <div class="field-full lives-field">
+              <generic-segmented
+                [label]="'entityEditor.livesPolicy' | t"
+                [options]="livesOptions()"
+                [value]="livesPolicy()"
+                (valueChange)="setLivesPolicy($event)"
+              />
+            </div>
           }
           <generic-switch
             [label]="'entityEditor.usesAi' | t"
@@ -462,32 +490,48 @@
 
       @if (isChallengeType()) {
         <fieldset class="editor-section">
-          <legend>{{ 'entityEditor.allowedItems' | t }}</legend>
-          <p class="field-hint">{{ 'entityEditor.allowedItemsHint' | t }}</p>
+          <legend>
+            {{ 'entityEditor.allowedItems' | t }}
+            <generic-tooltip [text]="'entityEditor.allowedItemsHint' | t">
+              <button type="button" genericButton variant="quiet" size="sm">
+                {{ 'entityEditor.help' | t }}
+              </button>
+            </generic-tooltip>
+          </legend>
           @if (itemOffers().length) {
             <div class="item-offers">
               @for (offer of itemOffers(); track offer.id) {
-                <generic-checkbox
-                  [label]="offer.customName"
-                  [description]="
-                    itemEffectOf(offer)
-                      ? (offer.effectSummary ??
-                        ('entityEditor.itemEffects.' + itemEffectOf(offer) | t))
-                      : ('entityEditor.itemLifeNotAllowed' | t)
-                  "
-                  [checked]="hasItemOfferEffect(offer)"
-                  [disabled]="!itemEffectOf(offer)"
-                  (checkedChange)="toggleItemOffer(offer)"
-                />
+                <div class="item-offer">
+                  @if (itemIconKind(offer); as kind) {
+                    <generic-item-icon [kind]="kind" [size]="28" />
+                  }
+                  <generic-checkbox
+                    [label]="offer.customName"
+                    [description]="
+                      itemEffectOf(offer)
+                        ? (offer.effectSummary ??
+                          ('entityEditor.itemEffects.' + itemEffectOf(offer) | t))
+                        : ('entityEditor.itemLifeNotAllowed' | t)
+                    "
+                    [checked]="hasItemOfferEffect(offer)"
+                    [disabled]="!itemEffectOf(offer)"
+                    (checkedChange)="toggleItemOffer(offer)"
+                  />
+                </div>
               }
             </div>
           } @else {
             @for (option of itemEffectOptions(); track option.effect) {
-              <generic-checkbox
-                [label]="option.labelKey | t"
-                [checked]="hasItemEffect(option.effect)"
-                (checkedChange)="toggleItemEffect(option.effect)"
-              />
+              <div class="item-offer">
+                @if (itemEffectIconKind(option.effect); as kind) {
+                  <generic-item-icon [kind]="kind" [size]="28" />
+                }
+                <generic-checkbox
+                  [label]="option.labelKey | t"
+                  [checked]="hasItemEffect(option.effect)"
+                  (checkedChange)="toggleItemEffect(option.effect)"
+                />
+              </div>
             }
           }
         </fieldset>

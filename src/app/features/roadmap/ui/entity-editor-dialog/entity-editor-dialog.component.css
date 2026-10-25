@@ -70,11 +70,19 @@
   margin-top: var(--space-3);
 }
 
+/* Zoomed text wraps inside its column instead of pushing the field off the drawer. */
 .field-hint {
   margin: var(--space-1) 0 0;
   font-size: var(--fs-micro);
   font-weight: 400;
   opacity: 0.7;
+  overflow-wrap: anywhere;
+}
+
+/* Scope of the panel: one notice at the top, above the tabs. */
+.scope-callout {
+  display: block;
+  margin-bottom: var(--space-3);
 }
 
 .create-challenge {
@@ -143,6 +151,10 @@
 }
 
 .editor-section legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
   padding: 0 var(--space-1);
   font-size: var(--fs-small);
   font-weight: 700;
@@ -222,16 +234,17 @@
 
 .challenge-option:hover,
 .challenge-option.selected {
-  background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
+  /* Neutral surface: the row is a list item, not an action painted in the accent colour. */
+  background: var(--bg-surface);
 }
 
 .challenge-option.selected {
-  border-color: var(--tpi-primary);
-  box-shadow: inset 3px 0 0 var(--tpi-primary);
+  border-color: var(--border-subtle);
+  box-shadow: inset 3px 0 0 var(--accent-primary-fill);
 }
 
 .challenge-option:focus-visible {
-  outline: 2px solid var(--tpi-primary);
+  outline: 2px solid var(--accent-primary-fill);
   outline-offset: -2px;
 }
 
@@ -328,4 +341,37 @@
 .material-source-tip {
   display: block;
   flex: 1 1 auto;
+}
+
+/* The lives policy is a decision of its own: it takes the whole row, never half a column. */
+.lives-field {
+  display: block;
+  min-width: 0;
+}
+
+.lives-field > generic-segmented {
+  display: block;
+  width: 100%;
+}
+
+/* Market item and its checkbox: the art is decorative, the checkbox carries the name. */
+.item-offers {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.item-offer {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.item-offer > generic-item-icon {
+  flex: 0 0 auto;
+  margin-top: var(--space-1);
+}
+
+.item-offer > generic-checkbox {
+  min-width: 0;
 }

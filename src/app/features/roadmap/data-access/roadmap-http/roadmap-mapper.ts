@@ -462,6 +462,43 @@ export function toBackendNodePatchBody(changes: {
   return body;
 }
 
+/** Fields a partial node update can carry, with only the ones that differ from the saved node. */
+export type NodePatchChanges = Parameters<typeof toBackendNodePatchBody>[0];
+
+/**
+ * What a PATCH /nodes/{id} has to change, computed against the saved node: an edit that only
+ * renames it or changes its difficulty travels alone, and an empty result means there is nothing
+ * to write. The window and the limits are absent on purpose — a partial update cannot empty them,
+ * so a change there goes through the full PUT (`replaceBoundaries`).
+ */
+export function nodePatchFor(dto: NewActivity, current: Activity): NodePatchChanges {
+  const patch: NodePatchChanges = {};
+  if (dto.name !== current.name) patch.name = dto.name;
+  if (dto.type !== current.type) patch.type = dto.type;
+  if (dto.isMandatory !== current.isMandatory) patch.mandatory = dto.isMandatory;
+  if (dto.description !== undefined && dto.description !== current.description) {
+    patch.description = dto.description;
+  }
+  if (dto.challengeId !== undefined && dto.challengeId !== current.challengeId) {
+    patch.challengeId = dto.challengeId;
+  }
+  if (dto.livesPolicy !== undefined && dto.livesPolicy !== current.livesPolicy) {
+    patch.livesPolicy = dto.livesPolicy;
+  }
+  if (dto.iconKey !== undefined && dto.iconKey !== current.iconKey) patch.iconKey = dto.iconKey;
+  if (dto.difficulty !== undefined && dto.difficulty !== current.difficulty) {
+    patch.difficulty = dto.difficulty;
+  }
+  if (dto.resourceUrl !== undefined && dto.resourceUrl !== current.resourceUrl) {
+    patch.resourceUrl = dto.resourceUrl;
+  }
+  if (dto.resourceType !== undefined && dto.resourceType !== current.resourceType) {
+    patch.resourceType = dto.resourceType;
+  }
+  if (dto.biome !== undefined && dto.biome !== current.biome) patch.biome = dto.biome;
+  return patch;
+}
+
 /** Rules editor state -> backend `PATCH /rules` body. */
 export function toBackendRulesBody(
   mode: PrerequisiteMode,
