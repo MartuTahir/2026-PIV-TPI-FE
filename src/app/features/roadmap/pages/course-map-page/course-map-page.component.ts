@@ -53,7 +53,7 @@ import {
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { combinedRuleOf, flatRule, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
-import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
+import { draftFromRule, draftLeafIds, draftToRule, removeDraftLeaf, requirementSummary, setDraftOp, type RequirementDraft } from '../../domain/requirement-picker';
 import {
   nodeRuleCandidates,
   prerequisitesOf,
@@ -103,6 +103,7 @@ import {
   type DropUnit,
   type NodeRuleState,
 } from './map-drag';
+import { readMapViewMode, storeMapViewMode } from './map-view-mode';
 import {
   EntityEditorDialogComponent,
   type EditorResult,
@@ -121,6 +122,15 @@ import {
   type RulesChoice,
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
+import {
+  RequirementsRulePanelComponent,
+  type RequirementsRuleRow,
+} from '../../ui/requirements-rule-panel/requirements-rule-panel.component';
+import {
+  MapUnitListComponent,
+  type MapListNode,
+  type MapListUnit,
+} from '../../ui/map-unit-list/map-unit-list.component';
 
 import {
   GenericBadge,
@@ -128,6 +138,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
+  GenericDataList,
   GenericDisclosure,
   GenericDropdown,
   GenericEmptyState,
@@ -138,8 +149,10 @@ import {
   GenericSelect,
   GenericSwitch,
   GenericTitle,
+  GenericViewToggle,
   type GenericMenuItem,
   type GenericSelectOption,
+  type ViewMode,
 } from '@2026-p4-fe/ui';
 
 /** Positions the teacher placed by hand, kept per roadmap on this browser. */
@@ -180,6 +193,21 @@ export interface N {
   nodeCount?: number;
 }
 
+/** One label–value pair the side panel lists, handed to `generic-data-list`. */
+export interface SideFact {
+  label: string;
+  value: string | number | null;
+  wide?: boolean;
+}
+
+/** One entry of the element legend of the toolbar: the glyph and the word that names it. */
+interface KindLegendItem {
+  key: string;
+  glyph: string;
+  tone: 'neutral' | 'gold';
+  label: string;
+}
+
 export interface E {
   id: string;
   source: string;
@@ -214,6 +242,8 @@ export interface E {
 export interface SectionGroupBounds {
   id: string;
   name: string;
+  /** Roman numeral that identifies the unit in its circle and in the legend, never colour alone. */
+  code: string;
   /** Bounding box of the circle, which is what the minimap draws. */
   x: number;
   y: number;
@@ -333,6 +363,54 @@ function boundaryEmoji(boundary: 'start' | 'end' | undefined): string {
   return boundary === 'end' ? '🏁' : '🚩';
 }
 
+/**
+ * Roman numeral of a unit: the identifier its circle carries, so two units never differ by colour
+ * alone and the legend can name the one the teacher is looking at. Numbers a roman numeral cannot
+ * write (0 or beyond 3999) fall back to the plain number.
+ */
+function romanNumeralOf(value: number): string {
+  if (!Number.isInteger(value) || value < 1 || value > 3999) return String(value);
+  const steps: readonly (readonly [number, string])[] = [
+    [1000, 'M'],
+    [900, 'CM'],
+    [500, 'D'],
+    [400, 'CD'],
+    [100, 'C'],
+    [90, 'XC'],
+    [50, 'L'],
+    [40, 'XL'],
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I'],
+  ];
+  let rest = value;
+  let numeral = '';
+  for (const [amount, glyph] of steps) {
+    while (rest >= amount) {
+      numeral += glyph;
+      rest -= amount;
+    }
+  }
+  return numeral;
+}
+
+/** Canvas the drawing falls back to before the browser reports its size (desktop map column). */
+const NOMINAL_CANVAS = { width: 1200, height: 760 };
+
+/**
+ * Text is only readable while it has enough screen pixels. A 13 px label keeps one readable line
+ * down to 75 % of its size; under 40 % (5 px) no line is readable, so the map writes no title at
+ * all. The map therefore writes less as it shrinks instead of writing it smaller, and the names
+ * stay in the `<title>` and in the accessible name of the node.
+ */
+const WRAPPED_LABEL_SCALE = 0.75;
+const MIN_LABEL_SCALE = 0.4;
+
+/** How much text the graph writes at the size it is being looked at. */
+type LabelLevel = 'full' | 'compact' | 'names-only';
+
 function linesFor(s: string, untitled: string): string[] {
   const t = s.trim() || untitled;
   // The circle is narrow: the title is broken into at most two lines, never a card.
@@ -376,10 +454,12 @@ function linesFor(s: string, untitled: string): string[] {
     EntityEditorDialogComponent,
     RulesWizardComponent,
     NodeCreationWizardComponent,
+    RequirementsRulePanelComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
+    GenericDataList,
     GenericDisclosure,
     GenericDropdown,
     GenericEmptyState,
@@ -389,6 +469,8 @@ function linesFor(s: string, untitled: string): string[] {
     GenericPageLoading,
     GenericSelect,
     GenericSwitch,
+    GenericViewToggle,
+    MapUnitListComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -444,6 +526,14 @@ export class CourseMapPageComponent {
   private static readonly MIN_ZOOM = 1.0;
   private static readonly MAX_ZOOM = 14;
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
+  /** The box the canvas draws into: its size decides how big a canvas unit is on screen. */
+  private readonly wrapRef = viewChild<ElementRef<HTMLElement>>('wrap');
+  private readonly canvasSize = signal<{ width: number; height: number } | null>(null);
+  /**
+   * Graph or editable list. The graph is the default, because the map is what the screen is about;
+   * the list is the accessible route to the same nodes and the choice is remembered per browser.
+   */
+  readonly viewMode = signal<ViewMode>(readMapViewMode());
   readonly selId = signal('');
   readonly selectedEdgeId = signal<string | null>(null);
   /** Node waiting for the user's confirmation to be removed; kept apart from the selection. */
@@ -486,6 +576,22 @@ export class CourseMapPageComponent {
         this.freePoints.set(this.readLayout(key));
         this.relocatedNodes.set(this.readRelocated(key));
       });
+    });
+    // The canvas decides how big a canvas unit is on screen, so its size is read and kept: a
+    // narrower window, the side panel or the list view changes how much text fits in the drawing.
+    effect(onCleanup => {
+      const canvas = this.wrapRef()?.nativeElement;
+      if (!canvas || typeof ResizeObserver === 'undefined') return;
+      const measure = (): void => {
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        // A hidden canvas (the list view) reports zero: the last real size stays in place.
+        if (width > 0 && height > 0) this.canvasSize.set({ width, height });
+      };
+      const observer = new ResizeObserver(measure);
+      observer.observe(canvas);
+      measure();
+      onCleanup(() => observer.disconnect());
     });
   }
 
@@ -853,6 +959,7 @@ export class CourseMapPageComponent {
           nodeCount: members.length,
           biome: this.store.sectionById(unit.id)?.biome,
           hidden: !unit.visible,
+          code: romanNumeralOf(unitIndex + 1),
         });
         return;
       }
@@ -943,6 +1050,7 @@ export class CourseMapPageComponent {
         nodeCount: members.length,
         biome: this.store.sectionById(unit.id)?.biome,
         hidden: !unit.visible,
+        code: romanNumeralOf(unitIndex + 1),
       });
     });
 
@@ -1612,8 +1720,8 @@ export class CourseMapPageComponent {
   readonly locationSectionOpen = signal(false);
 
   /**
-   * The less frequent action of the selected node, behind one menu. The map actions themselves
-   * (edit, connect, delete) stay visible in the panel, so the menu only holds the material.
+   * The less frequent actions of the selected node, behind one menu so the panel keeps a single
+   * primary action. The destructive one goes last (M-11).
    */
   readonly nodeMenuItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
@@ -1621,11 +1729,23 @@ export class CourseMapPageComponent {
     if (this.hasMaterial()) {
       items.push({ id: 'material', label: this.i18n.t('courseMap.viewMaterial') });
     }
+    items.push({ id: 'connect', label: `${this.i18n.t('courseMap.connect')} (C)` });
+    items.push({ id: 'delete', label: this.i18n.t('courseMap.delete'), danger: true });
     return items;
   });
 
   onNodeMenuSelect(item: GenericMenuItem): void {
-    if (item.id === 'material') this.openMaterial();
+    switch (item.id) {
+      case 'material':
+        this.openMaterial();
+        break;
+      case 'connect':
+        this.startConnectMode();
+        break;
+      case 'delete':
+        this.requestRemoveSelected();
+        break;
+    }
   }
 
   /** Name of the unit the selected node lives in, shown while the location section is folded. */
@@ -1660,17 +1780,6 @@ export class CourseMapPageComponent {
     void this.router.navigate(this.courseLink(), { queryParams: { contentId } });
   }
 
-  /** Requirement screen of a node; the screen itself is owned by the requirements module. */
-  readonly requirementLink = computed(() => [
-    '/roadmap/teacher/course',
-    this.store.courseCohortId() ?? '',
-    'requirements',
-  ]);
-  readonly requirementQuery = computed(() => ({
-    owner: 'node',
-    id: this.selected()?.id ?? '',
-  }));
-
   /** Options of the type selector: the closed catalog of DEC-018, `requires` first. */
   readonly relationTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -1694,6 +1803,115 @@ export class CourseMapPageComponent {
       cssClass: `legend-${type.toLowerCase().replace(/_/g, '-')}`,
     }));
   });
+
+  /**
+   * The units the map draws, with the roman numeral each circle carries: the legend names the unit
+   * and its identifier, so a unit is never just a colour in the toolbar either.
+   */
+  readonly unitLegend = computed(() =>
+    this.groupBounds().map(unit => ({
+      id: unit.id,
+      code: unit.code,
+      name: unit.name,
+      color: unit.color,
+      hidden: unit.hidden === true,
+    })),
+  );
+
+  /**
+   * What the teacher is looking at on a drawing that only shows circles and glyphs: a node of
+   * content or the circle of a unit. Each one is written, never left to its glyph alone.
+   */
+  readonly kindLegend = computed<KindLegendItem[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        key: 'content',
+        glyph: '📄',
+        tone: 'neutral',
+        label: this.i18n.t('courseMap.legendContent'),
+      },
+      {
+        key: 'section',
+        glyph: '🌍',
+        tone: 'gold',
+        label: this.i18n.t('courseMap.legendSection'),
+      },
+    ];
+  });
+
+  /** Name of a unit as its circle writes it: identifier, name, size and, when hidden, that too. */
+  unitTitleText(unit: SectionGroupBounds): string {
+    const parts = [
+      `${unit.code} · ${unit.name}`,
+      this.i18n.t('courseMap.nodesBadgeLabel', { n: unit.nodeCount }),
+    ];
+    if (unit.hidden) parts.push(this.i18n.t('courseMap.hiddenUnit'));
+    return parts.join(' · ');
+  }
+
+  /** Whether the teacher may leave the graph for the list: the list is the accessible route. */
+  readonly canUseListView = computed(() => this.roadmapRole.role() === 'TEACHER');
+
+  /** Whether the list replaced the canvas right now. */
+  readonly showListView = computed(() => this.canUseListView() && this.viewMode() === 'list');
+
+  /** Switch between the graph and the list. A presentation change, so nothing is reset. */
+  setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    storeMapViewMode(mode);
+  }
+
+  /**
+   * Units and nodes of the list view, in the order the map draws them. It ignores which units are
+   * collapsed: the list exists to reach every node without hunting for it on the canvas.
+   */
+  readonly listUnits = computed<MapListUnit[]>(() => {
+    this.i18n.lang();
+    const codes = new Map(this.groupBounds().map(unit => [unit.id, unit.code] as const));
+    const drafts = this.nodeDrafts();
+    const activities = new Map(this.allActivities().map(activity => [activity.id, activity]));
+    return this.unitDrafts().map((unit, index) => {
+      const members = drafts
+        .filter(draft => draft.sectionId === unit.id)
+        .map((draft, position) => ({ draft, order: draft.sortOrder ?? position + 1 }))
+        .sort((a, b) => a.order - b.order)
+        .map(entry => entry.draft);
+      return {
+        id: unit.id,
+        code: codes.get(unit.id) ?? romanNumeralOf(index + 1),
+        name: unit.name,
+        hidden: !unit.visible,
+        nodes: members.map((member, position) => this.listNodeOf(member, position, activities)),
+      };
+    });
+  });
+
+  /** One row of the list: what the circle writes and what the side panel can edit. */
+  private listNodeOf(
+    draft: NodeDraft,
+    position: number,
+    activities: ReadonlyMap<string, Activity>,
+  ): MapListNode {
+    const type = draft.type ?? activities.get(draft.id)?.type ?? 'theory';
+    return {
+      id: draft.id,
+      name: draft.label || this.i18n.t('courseMap.untitled'),
+      position: position + 1,
+      // A boundary is created by the system: it has its own name and no requirement to edit.
+      typeLabel: draft.boundary
+        ? this.i18n.t(
+            draft.boundary === 'end' ? 'courseMap.unitEndNode' : 'courseMap.unitStartNode',
+          )
+        : this.i18n.t(NODE_TYPE_LABEL[type]),
+      requirementLabel: draft.boundary
+        ? ''
+        : this.i18n.t(
+            draft.mandatory === false ? 'courseMap.optionalNode' : 'courseMap.mandatoryNode',
+          ),
+      selected: this.selected()?.id === draft.id,
+    };
+  }
 
   readonly rulesNodeId = signal<string | null>(null);
   readonly allCollapsed = computed(() => {
@@ -1741,6 +1959,31 @@ export class CourseMapPageComponent {
     const curY = f.minY - p.y / z;
     return { x: curX, y: curY, width: curW, height: curH };
   });
+
+  /**
+   * Screen pixels one canvas unit takes: the canvas fits the whole viewBox and the group is then
+   * scaled by the zoom. It is what decides whether a written label can be read, so a label is never
+   * drawn at a size its reader cannot read.
+   */
+  private readonly screenScale = computed(() => {
+    const f = this.frame();
+    const canvas = this.canvasSize() ?? NOMINAL_CANVAS;
+    const fit = Math.min(canvas.width / f.w, canvas.height / f.h);
+    return Number.isFinite(fit) && fit > 0 ? fit * this.zoom() : 1;
+  });
+
+  /** How much text the graph writes at the current scale: full, one line, or only in `<title>`. */
+  readonly labelsLevel = computed<LabelLevel>(() => {
+    const scale = this.screenScale();
+    if (scale >= WRAPPED_LABEL_SCALE) return 'full';
+    return scale >= MIN_LABEL_SCALE ? 'compact' : 'names-only';
+  });
+
+  /** Whether the map writes the node titles at all; below that the name lives in `<title>`. */
+  readonly labelsReadable = computed(() => this.labelsLevel() !== 'names-only');
+
+  /** Whether a node title may take its second line, which is the first thing to become noise. */
+  readonly labelsWrapped = computed(() => this.labelsLevel() === 'full');
 
   emojiFor(n: Pick<N, 'kind' | 'nodeType' | 'boundary'>): string {
     if (n.kind === 'course') return '🏰';
@@ -1959,6 +2202,57 @@ export class CourseMapPageComponent {
     );
   }
 
+  /** What the panel lists about the selected relation, before the actions it offers. */
+  edgeFacts(edge: E): SideFact[] {
+    const facts: SideFact[] = [
+      { label: this.i18n.t('courseMap.edgeSource'), value: this.nodeNameOf(edge.source) },
+      { label: this.i18n.t('courseMap.edgeTarget'), value: this.nodeNameOf(edge.target) },
+      { label: this.i18n.t('courseMap.edgeType'), value: edge.typeLabel },
+    ];
+    if (edge.ownLabel) {
+      facts.push({ label: this.i18n.t('courseMap.edgeLabel'), value: edge.ownLabel });
+    }
+    return facts;
+  }
+
+  /** What the panel lists about the selected unit: its size and the rule that opens it. */
+  unitFacts(s: N): SideFact[] {
+    const counts = this.countsFor(s.id);
+    return [
+      { label: this.i18n.t('courseMap.factNodes'), value: counts.nodes },
+      { label: this.i18n.t('courseMap.factVisited'), value: counts.done },
+      {
+        label: this.i18n.t('courseMap.ruleSummaryTitle'),
+        value: this.requirementsSummary('section', s.id),
+        wide: true,
+      },
+    ];
+  }
+
+  /** Keyboard shortcuts of the map, as the help modal lists them. */
+  readonly shortcutRows = computed<{ keys: string[]; label: string }[]>(() => {
+    this.i18n.lang();
+    return [
+      { keys: ['Tab'], label: this.i18n.t('courseMap.shortcutTab') },
+      {
+        keys: [this.i18n.t('courseMap.shortcutKeyArrows')],
+        label: this.i18n.t('courseMap.shortcutArrows'),
+      },
+      {
+        keys: [this.i18n.t('courseMap.shortcutKeySpace')],
+        label: this.i18n.t('courseMap.shortcutSelect'),
+      },
+      { keys: ['Enter'], label: this.i18n.t('courseMap.shortcutOpenPanel') },
+      { keys: ['C'], label: this.i18n.t('courseMap.shortcutConnect') },
+      { keys: ['E'], label: this.i18n.t('courseMap.shortcutEdges') },
+      {
+        keys: [this.i18n.t('courseMap.shortcutKeyDelete')],
+        label: this.i18n.t('courseMap.shortcutDelete'),
+      },
+      { keys: ['+', '-', '0'], label: this.i18n.t('courseMap.shortcutZoom') },
+    ];
+  });
+
   /** Unit a drawn node belongs to; an empty id tells the edge it has nothing to separate. */
   nodeSectionOf(nodeId: string): string {
     return this.nodes().find(node => node.id === nodeId)?.sectionId ?? '';
@@ -1986,6 +2280,65 @@ export class CourseMapPageComponent {
   savedModeOf(nodeId: string): PrerequisiteMode {
     const node = this.allActivities().find(candidate => candidate.id === nodeId);
     return node ? prerequisiteModeOf(node) : 'AND';
+  }
+
+  /**
+   * The rule of the selected node as the side panel paints it: every element the student has to
+   * complete, in the order the rule keeps. The picker and the map show the same list.
+   */
+  readonly requirementRows = computed<RequirementsRuleRow[]>(() => {
+    const node = this.selected();
+    if (node?.kind !== 'node' || node.boundary) return [];
+    const rule = this.savedRuleOf(node.id);
+    const ids = rule ? ruleLeaves(rule) : this.savedPrerequisitesOf(node.id);
+    return ids.map(id => this.requirementRowOf(id));
+  });
+
+  /** All / any of the selected node's rule; a flat list starts with `AND`. */
+  readonly requirementMode = computed<PrerequisiteMode>(() => {
+    const node = this.selected();
+    return node?.kind === 'node' ? this.savedModeOf(node.id) : 'AND';
+  });
+
+  private requirementRowOf(id: string): RequirementsRuleRow {
+    const unit = this.store.sectionById(id);
+    if (unit) return { id, name: unit.name, kind: 'unit' };
+    const activity = this.allActivities().find(candidate => candidate.id === id);
+    const parent = withSubsections(this.sections()).find(section =>
+      section.activities.some(item => item.id === id),
+    );
+    return { id, name: activity?.name ?? id, kind: 'node', unitName: parent?.name ?? '' };
+  }
+
+  removeRequirement(itemId: string): void {
+    this.changeRequirements(draft => removeDraftLeaf(draft, itemId));
+  }
+
+  setRequirementMode(mode: PrerequisiteMode): void {
+    this.changeRequirements(draft => setDraftOp(draft, 0, mode));
+  }
+
+  /**
+   * Rewrites the rule of the selected node and saves it: the panel keeps no draft, so what the
+   * teacher removes or switches is what the next read shows.
+   */
+  private changeRequirements(change: (draft: RequirementDraft) => RequirementDraft): void {
+    const node = this.selected();
+    if (node?.kind !== 'node' || node.boundary) return;
+    const rule =
+      this.savedRuleOf(node.id) ??
+      flatRule(this.savedModeOf(node.id), this.savedPrerequisitesOf(node.id));
+    const order = new Map(ruleLeaves(rule).map((id, index) => [id, index]));
+    const { draft } = draftFromRule(rule, new Set(order.keys()));
+    const next = change(draft);
+    const ids = draftLeafIds(next);
+    // An empty list with no tree clears the rule; a tree with no operands is not a rule.
+    const tree = ids.length === 0 ? undefined : draftToRule(next, id => order.get(id) ?? ids.length);
+    this.store.saveRules(
+      node.id,
+      tree ? { mode: next.op, prerequisiteIds: ids, rule: tree } : { mode: next.op, prerequisiteIds: [] },
+      () => undefined,
+    );
   }
 
   private allActivities(): Activity[] {

@@ -56,24 +56,33 @@
   border-top: 2px solid var(--tpi-text-secondary);
 }
 
+/* The legend repeats the weight and the dash pattern of the drawing, never colour alone. */
 .legend-requires {
-  border-top: 2.5px solid var(--tpi-primary);
+  border-top: 3px solid var(--tpi-primary);
 }
 
 .legend-recommends {
   border-top: 2px dashed var(--accent-gold-fill);
 }
 
-.legend-belongs-to {
+/*
+ * The catalog draws `belongs_to`, `part_of` and `related_to` dotted and in the same stroke, so the
+ * legend shows the same three lines: their name on the item is what separates them, not a colour
+ * the drawing never uses.
+ */
+.legend-belongs-to,
+.legend-part-of,
+.legend-related-to {
   border-top: 2px dotted var(--accent-secondary);
 }
 
-.legend-part-of {
-  border-top: 2px dashed var(--accent-secondary);
-}
-
-.legend-related-to {
-  border-top: 2px dotted var(--tpi-text-secondary);
+/* Wash of the unit in the legend: the numeral and the name next to it identify it, not this. */
+.legend-unit-swatch {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  opacity: 0.55;
 }
 
 /* A type the student does not see: the teacher still reads it in the legend, marked as hidden. */
@@ -105,6 +114,11 @@
 
 .spacer {
   flex: 1;
+}
+
+/* The view switch sits where the other tools end, so the toolbar keeps one reading order. */
+.view-toggle {
+  margin-left: auto;
 }
 
 /* Roadmap and commission the map is drawn for */
@@ -158,6 +172,31 @@
   background: var(--bg-surface-alt);
   touch-action: none;
   user-select: none;
+}
+
+/* The list took the place of the drawing: the canvas is out of the way and out of the tab order. */
+.map-canvas-hidden {
+  display: none;
+}
+
+/* The accessible view: the same units and nodes as text, scrollable next to the editing panel. */
+.map-list {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: var(--space-4);
+  overflow: auto;
+  background: var(--bg-surface-alt);
+}
+
+.map-list-title {
+  display: block;
+}
+
+.map-list-hint {
+  margin: var(--space-1) 0 var(--space-3);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .map-canvas:focus-visible {
@@ -240,6 +279,30 @@
   stroke-width: 4px;
 }
 
+/* Identifier of the unit, on its rim: the numeral the legend and the list repeat. */
+.group-code-bg {
+  fill: var(--bg-surface);
+  stroke: var(--tpi-border);
+  stroke-width: 1.5;
+}
+
+.group-code-text {
+  fill: var(--tpi-text);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* A drawing too small for the size the names were written at: they grow, and the count folds into
+   the title of the circle, so nothing is left written under a readable size. */
+.map-group-box.group-labels-compact .group-title {
+  font-size: var(--fs-h3);
+}
+
+.map-group-box.group-labels-compact .group-badge {
+  display: none;
+}
+
 .edge-marker-head {
   fill: var(--tpi-primary);
 
@@ -260,7 +323,7 @@
 .map-edge-line {
   fill: none;
   stroke: var(--tpi-text-secondary);
-  stroke-width: 1.5;
+  stroke-width: 1.75;
   stroke-linecap: round;
 
   /* Keep the same on-screen weight when the teacher zooms out. */
@@ -274,25 +337,27 @@
   stroke-dasharray: none;
 }
 
+/* A dashed relation is heavier than before: the pattern alone was too weak next to a solid path. */
 .map-edge-line.edge-dashed {
   stroke: var(--accent-gold-fill);
-  stroke-dasharray: 6 4;
+  stroke-dasharray: 9 5;
 }
 
 .map-edge-line.edge-dotted {
   stroke: var(--accent-secondary);
-  stroke-dasharray: 2 4;
+  stroke-dasharray: 3 5;
 }
 
-/* Only `requires` blocks, so only it is drawn as the primary path. */
+/* Only `requires` blocks, so only it is the thickest path: weight and a solid trace, not colour. */
 .map-edge-group.edge-prereq .map-edge-line {
   stroke: var(--tpi-primary);
-  stroke-width: 1.6;
+  stroke-width: 3;
+  stroke-dasharray: none;
 }
 
-/* Informative relations sit behind the paths the student has to follow. */
+/* Informative relations keep their pattern and stay lighter than a requirement. */
 .map-edge-group.edge-relation .map-edge-line {
-  stroke-width: 1.6;
+  stroke-width: 2;
   opacity: 1;
 }
 
@@ -323,13 +388,28 @@
 
 .map-edge-group:focus-visible .map-edge-line {
   stroke: var(--accent-gold-fill);
-  stroke-width: 2;
+  stroke-width: 3;
   stroke-dasharray: none;
 }
 
 .map-edge-group.edge-selected .map-edge-line {
   stroke: var(--accent-gold-fill);
-  stroke-width: 2;
+  stroke-width: 3;
+}
+
+/*
+ * Labels of the relations are dropped when their text would render under a readable size: the
+ * type is still in the `<title>` of the edge and in its accessible name, and it comes back on the
+ * edge the teacher selects or focuses.
+ */
+.map-edge-group.edge-labels-hidden .edge-label {
+  display: none;
+}
+
+.map-edge-group.edge-labels-hidden.edge-selected .edge-label,
+.map-edge-group.edge-labels-hidden.edge-highlighted .edge-label,
+.map-edge-group.edge-labels-hidden:focus-visible .edge-label {
+  display: inline;
 }
 
 .edge-label-bg {
@@ -396,6 +476,19 @@
   font-weight: 700;
   text-anchor: middle;
   pointer-events: none;
+}
+
+/*
+ * What the map writes as the drawing shrinks. The second line goes first, then the whole title: a
+ * name under a readable size is noise, and it still lives in the `<title>` of the node and in its
+ * accessible name, which is what a screen reader and a hover read.
+ */
+.map-node.node-labels-compact .node-title-second {
+  display: none;
+}
+
+.map-node.node-labels-hidden .node-title {
+  display: none;
 }
 
 /* State badges above the circle: each one carries its own glyph, so no state is colour only. */
@@ -541,6 +634,20 @@
   opacity: 0.7;
 }
 
+/* A named group inside the panel, such as the zones of the selected unit. */
+.side-section {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.side-section-title {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
 .side-box {
   margin-top: var(--space-3);
   padding: var(--space-2);
@@ -642,7 +749,20 @@
   grid-column: span 2;
 }
 
-/* The selected node's panel: the map actions stay visible and the details fold away (M-11). */
+/* The rule of the selected node paints as one block, with the way into the picker under it. */
+.side-rule-panel {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.side-rule-panel app-requirements-rule-panel {
+  display: block;
+  width: 100%;
+}
+
+/* The selected node's panel: one primary action, one secondary and a menu with the rest (M-11). */
 .side-primary {
   display: flex;
   flex-wrap: wrap;
@@ -726,52 +846,6 @@
   opacity: 0.6;
 }
 
-/* Nodes of one unit in the side panel: a compact list that opens the node it names. */
-.side-node-list {
-  margin-top: var(--space-3);
-}
-
-.side-node-list-title {
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
-.node-list {
-  display: grid;
-  gap: var(--space-1);
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.node-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
-  color: inherit;
-  text-align: left;
-}
-
-.node-item:hover {
-  background: var(--bg-surface-alt);
-}
-
-.node-item-glyph {
-  flex-shrink: 0;
-}
-
-.node-item-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--fs-small);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 @media (width >= 768px) {
   .map-body {
     flex-direction: row;
@@ -806,10 +880,21 @@
 
 .shortcut-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--fs-small);
   color: var(--tpi-text);
+}
+
+.shortcut-keys {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.shortcut-label {
+  margin: 0;
 }
 
 kbd {

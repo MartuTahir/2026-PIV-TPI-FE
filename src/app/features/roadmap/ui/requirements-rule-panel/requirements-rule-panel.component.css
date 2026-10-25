@@ -1,0 +1,64 @@
+/* The rule as one block, inside whatever surface holds it (the picker or the map panel). */
+.block {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.block-title {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.picked-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A chosen element reads as chosen: tinted, with the accent on its start edge. */
+.picked-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--tpi-primary) 40%, var(--tpi-border));
+  border-inline-start: 4px solid var(--tpi-primary);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
+}
+
+.picked-text {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.picked-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.picked-unit {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.advanced-toggle {
+  justify-self: start;
+  margin-top: var(--space-3);
+}
