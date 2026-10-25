@@ -322,7 +322,7 @@ describe('ReportBuilderPageComponent', () => {
   describe('help', () => {
     const titleHelp = (): HTMLButtonElement | null =>
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-        '.title-row app-help-hint button[aria-haspopup]',
+        'app-page [actions] app-help-hint button[aria-haspopup]',
       );
 
     it('builderView_putsTheHelpBesideThePageHeading_outOfTheHeadingItself', async () => {

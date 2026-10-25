@@ -1,19 +1,17 @@
-<section class="page" aria-labelledby="template-editor-title">
-  <header class="header">
-    <app-back-link [to]="backHref" [label]="'admin.rubricTemplates.editor.back' | t" />
-    <div class="title-row">
-      <generic-title [level]="2" id="template-editor-title">
-        {{ 'admin.rubricTemplates.editor.title' | t }}
-      </generic-title>
-      @if (template.value(); as version) {
-        <generic-badge [tone]="state() === 'DRAFT' ? 'secondary' : 'success'">
-          {{ 'admin.rubricTemplates.states.' + state() | t }} ·
-          {{ 'admin.rubricTemplates.version' | t: { version: version.version } }}
-        </generic-badge>
-      }
+<app-page
+  [title]="'admin.rubricTemplates.editor.title' | t"
+  [subtitle]="'admin.rubricTemplates.editor.intro' | t"
+  [backLink]="backHref"
+  [backLabel]="'admin.rubricTemplates.title' | t"
+>
+  @if (template.value(); as version) {
+    <div actions>
+      <generic-badge [tone]="state() === 'DRAFT' ? 'secondary' : 'success'">
+        {{ 'admin.rubricTemplates.states.' + state() | t }} ·
+        {{ 'admin.rubricTemplates.version' | t: { version: version.version } }}
+      </generic-badge>
     </div>
-    <p class="intro">{{ 'admin.rubricTemplates.editor.intro' | t }}</p>
-  </header>
+  }
 
   @if (template.isLoading() && !template.value()) {
     <div class="loading" aria-busy="true">
@@ -136,4 +134,4 @@
       }
     </div>
   }
-</section>
+</app-page>

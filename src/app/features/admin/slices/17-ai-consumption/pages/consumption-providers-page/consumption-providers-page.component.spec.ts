@@ -159,7 +159,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     await createComponent();
 
     const button = host().querySelector<HTMLElement>('app-help-hint button');
-    const title = host().querySelector('#providers-page-title')!;
+    const title = host().querySelector('app-page [role="heading"][aria-level="1"]')!;
 
     expect(button).not.toBeNull();
     expect(button!.getAttribute('aria-label')).toBe('Ayuda: Saldo por proveedor');

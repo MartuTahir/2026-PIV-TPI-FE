@@ -3,18 +3,6 @@
   gap: var(--page-gap);
 }
 
-.page-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* The help sits beside the heading, never inside it, as on "Dominios". */
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
 .toolbar {
   display: flex;
   flex-wrap: wrap;

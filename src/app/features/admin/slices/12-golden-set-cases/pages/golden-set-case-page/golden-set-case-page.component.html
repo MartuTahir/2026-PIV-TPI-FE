@@ -1,21 +1,19 @@
-<section class="page" aria-labelledby="case-editor-title">
+<app-page
+  [title]="
+    (isNew()
+      ? 'courses.calibration.caseEditor.newTitle'
+      : 'courses.calibration.caseEditor.editTitle'
+    ) | t: { order: (loaded()?.order ?? 0) + 1 }
+  "
+  [subtitle]="'admin.goldenSetCases.case.intro' | t"
+  [backLink]="goldenSetHref()"
+  [backLabel]="'admin.goldenSetCases.version.title' | t"
+>
   <span class="tpi-sr-only" role="status">
     @if (detail.isLoading() && !detail.value()) {
       {{ 'courses.calibration.loading' | t }}
     }
   </span>
-  <header class="header">
-    <app-back-link [to]="goldenSetHref()" [label]="'admin.goldenSetCases.case.back' | t" />
-    <h1 id="case-editor-title">
-      {{
-        (isNew()
-          ? 'courses.calibration.caseEditor.newTitle'
-          : 'courses.calibration.caseEditor.editTitle'
-        ) | t: { order: (loaded()?.order ?? 0) + 1 }
-      }}
-    </h1>
-    <p class="intro">{{ 'admin.goldenSetCases.case.intro' | t }}</p>
-  </header>
 
   @if (detail.isLoading() && !detail.value()) {
     <div class="loading" aria-busy="true">
@@ -214,4 +212,4 @@
       </div>
     }
   }
-</section>
+</app-page>

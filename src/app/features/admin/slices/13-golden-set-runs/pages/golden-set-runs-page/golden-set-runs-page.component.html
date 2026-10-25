@@ -1,13 +1,10 @@
-<section class="page golden-set-runs-page">
-  <header class="head">
-    <div class="title-row">
-      <generic-title [level]="1">{{ 'admin.calibration.runs.title' | t }}</generic-title>
-      <app-help-hint [topic]="help.calibrationRuns" />
-    </div>
+<app-page [title]="'admin.calibration.runs.title' | t">
+  <div actions>
+    <app-help-hint [topic]="help.calibrationRuns" />
     <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
       {{ (isStarting() ? 'admin.calibration.runs.starting' : 'admin.calibration.runs.start') | t }}
     </generic-button>
-  </header>
+  </div>
 
   @if (errorMessage(); as message) {
     <generic-callout [tone]="errorTone()" [title]="'admin.calibration.runs.operationFailed' | t">
@@ -166,7 +163,7 @@
       </generic-table>
     }
   </section>
-</section>
+</app-page>
 
 @if (selectedRun(); as run) {
   <generic-drawer

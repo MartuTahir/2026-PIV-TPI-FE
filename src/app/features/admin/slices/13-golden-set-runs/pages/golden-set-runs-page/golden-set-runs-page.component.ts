@@ -31,6 +31,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { describeCalibrationError } from '../../../../data-access/calibration-facade';
@@ -92,6 +93,7 @@ const DISABLED_CANDIDATE = 'DISABLED';
 @Component({
   selector: 'app-golden-set-runs-page',
   imports: [
+    PageComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,

@@ -15,9 +15,9 @@ import { Router } from '@angular/router';
 import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
-import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import {
@@ -46,11 +46,11 @@ export const FRESHNESS_REFRESH_MS = 5_000;
   selector: 'app-ingestion-monitor-page',
   standalone: true,
   imports: [
-    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericSkeleton,
     GenericTitle,
+    PageComponent,
     HelpHintComponent,
     TPipe,
     IngestionSummaryPanelComponent,
@@ -59,16 +59,11 @@ export const FRESHNESS_REFRESH_MS = 5_000;
   ],
   providers: [CourseLookupService],
   template: `
-    <section class="ingestion-monitor-page">
-      <header class="page-head">
-        <div class="title-row">
-          <generic-title [level]="1">
-            {{ 'admin.backoffice.ingestion.pageTitle' | t }}
-          </generic-title>
-          <app-help-hint [topic]="help.dataMonitor" />
-        </div>
-        <p class="page-description">{{ 'admin.backoffice.ingestion.pageDescription' | t }}</p>
-      </header>
+    <app-page
+      [title]="'admin.backoffice.ingestion.pageTitle' | t"
+      [subtitle]="'admin.backoffice.ingestion.pageDescription' | t"
+    >
+      <div actions><app-help-hint [topic]="help.dataMonitor" /></div>
 
       @if (refreshFailed()) {
         <generic-callout tone="warning" [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t">
@@ -82,11 +77,6 @@ export const FRESHNESS_REFRESH_MS = 5_000;
       @if (team(); as team) {
         <!-- Detail view: the events of one source, with its state repeated as context. -->
         <div class="view-head">
-          <app-back-link
-            class="back-to-sources"
-            [to]="['/admin/ingestion']"
-            [label]="'admin.backoffice.ingestion.topics' | t"
-          />
           <generic-title [level]="2">{{ sourceName(team) }}</generic-title>
           @if (selectedStats(); as stats) {
             <app-source-health-badge [stats]="stats" />
@@ -165,7 +155,7 @@ export const FRESHNESS_REFRESH_MS = 5_000;
           />
         }
       }
-    </section>
+    </app-page>
   `,
   styleUrl: './ingestion-monitor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -2,27 +2,6 @@
   display: block;
 }
 
-.page {
-  display: grid;
-  gap: var(--page-gap);
-  max-width: 75rem;
-  margin-inline: auto;
-}
-
-.page-head {
-  display: grid;
-  gap: var(--space-1);
-}
-
-/* A heading and its help button side by side. */
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.page-subtitle,
 .muted {
   max-width: 80ch;
   margin: 0;

@@ -15,10 +15,10 @@ import {
   GenericSkeleton,
   GenericTabItem,
   GenericTabs,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -53,12 +53,12 @@ import { ALERTS_HELP_TOPICS } from '../../help-topics';
   selector: 'app-alerts-page',
   standalone: true,
   imports: [
+    PageComponent,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
     GenericSkeleton,
     GenericTabs,
-    GenericTitle,
     HelpHintComponent,
     ActiveAlertsListComponent,
     AlertNotifyModalComponent,

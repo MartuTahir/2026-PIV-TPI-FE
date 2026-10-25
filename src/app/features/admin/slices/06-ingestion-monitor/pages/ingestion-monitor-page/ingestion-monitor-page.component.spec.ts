@@ -450,9 +450,11 @@ describe('IngestionMonitorPageComponent', () => {
     await createFixture({ value: [stats] }, { value: [event] });
 
     // THEN: the heading includes a short description and the contextual help
-    const title = element().querySelector('.page-head generic-title')?.textContent?.trim();
+    const title = element()
+      .querySelector('app-page [role="heading"][aria-level="1"]')
+      ?.textContent?.trim();
     expect(title).toBe('Monitor de datos');
-    expect(element().querySelector('.page-description')?.textContent?.trim()).toBe(
+    expect(element().querySelector('app-page generic-subtitle')?.textContent?.trim()).toBe(
       'Consultá la actividad reciente, el estado y los errores de cada fuente de eventos.',
     );
   });
@@ -471,7 +473,7 @@ describe('IngestionMonitorPageComponent', () => {
 
       // THEN
       expect(labels()).toEqual(['Ayuda: Monitor de datos', 'Ayuda: Estado de cada tema']);
-      expect(element().querySelector('.page-head .title-row app-help-hint')).not.toBeNull();
+      expect(element().querySelector('app-page [actions] app-help-hint')).not.toBeNull();
       expect(element().querySelector('.view-head .title-row app-help-hint')).not.toBeNull();
     });
 
@@ -564,19 +566,16 @@ describe('IngestionMonitorPageComponent', () => {
     expect(element().querySelector('.view-updated')).toBeNull();
   });
 
-  it('detailView_rendersAppBackLink_pointingAtTheOverview', async () => {
+  it('detailView_hasNoBackLinkOfItsOwn_theParentCrumbOfAppPageIsTheWayBack', async () => {
     // GIVEN
     await createFixture({ value: [stats] }, { value: [event] });
 
     // WHEN
     openSource();
 
-    // THEN: a real link to the overview, not the kit one whose href reloaded the whole app
+    // THEN: the "Ingestión" crumb links back to the overview; the view draws no link of its own
     expect(element().querySelector('generic-back-link')).toBeNull();
-    const link = element().querySelector('app-back-link a');
-    expect(link).not.toBeNull();
-    expect(link?.textContent).toContain('Temas');
-    expect(link?.getAttribute('href')).toBe('/admin/ingestion');
+    expect(element().querySelector('.view-head app-back-link')).toBeNull();
   });
 
   it('tabHidden_refreshIntervalElapses_skipsTheReloadUntilItIsVisibleAgain', async () => {

@@ -1,13 +1,10 @@
-<section class="teacher-panel-page">
-  <header class="page-header">
-    <div>
-      <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-      <div class="title-row">
-        <generic-title [level]="1">{{ 'admin.teacherPanel.page.title' | t }}</generic-title>
-        <app-help-hint [topic]="help.teacherPanel" />
-      </div>
-      <p class="context">{{ 'admin.teacherPanel.page.context' | t }}</p>
-    </div>
+<app-page
+  [title]="'admin.teacherPanel.page.title' | t"
+  [subtitle]="'admin.teacherPanel.page.context' | t"
+>
+  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+  <div actions>
+    <app-help-hint [topic]="help.teacherPanel" />
     @if (panel()) {
       <div class="header-actions">
         @if (hasFreshness()) {
@@ -21,7 +18,7 @@
         }
       </div>
     }
-  </header>
+  </div>
 
   <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109) -->
   <div class="course-selection-bar">
@@ -268,4 +265,4 @@
   />
 
   <p class="tpi-sr-only" aria-live="polite">{{ status() }}</p>
-</section>
+</app-page>

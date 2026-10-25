@@ -1,24 +1,22 @@
-<section class="page" aria-labelledby="golden-set-version-title">
+<app-page
+  [title]="detail.value()?.name ?? ('admin.goldenSetCases.version.title' | t)"
+  [subtitle]="'admin.goldenSetCases.version.intro' | t"
+  [backLink]="backHref"
+  [backLabel]="'admin.backoffice.screens.goldenSetCases' | t"
+>
+  @if (detail.value(); as version) {
+    <div actions>
+      <generic-badge [tone]="tone()">
+        {{ 'courses.calibration.states.' + state() | t }} ·
+        {{ 'courses.calibration.goldenSetEditor.version' | t: { version: version.version } }}
+      </generic-badge>
+    </div>
+  }
   <span class="tpi-sr-only" role="status">
     @if (detail.isLoading() && !detail.value()) {
       {{ 'admin.goldenSetCases.loading' | t }}
     }
   </span>
-  <header class="header">
-    <app-back-link [to]="backHref" [label]="'admin.goldenSetCases.version.back' | t" />
-    @if (detail.value(); as version) {
-      <div class="title-row">
-        <h1 id="golden-set-version-title">{{ version.name }}</h1>
-        <generic-badge [tone]="tone()">
-          {{ 'courses.calibration.states.' + state() | t }} ·
-          {{ 'courses.calibration.goldenSetEditor.version' | t: { version: version.version } }}
-        </generic-badge>
-      </div>
-    } @else {
-      <h1 id="golden-set-version-title">{{ 'admin.goldenSetCases.version.title' | t }}</h1>
-    }
-    <p class="intro">{{ 'admin.goldenSetCases.version.intro' | t }}</p>
-  </header>
 
   @if (detail.isLoading() && !detail.value()) {
     <div class="loading" aria-busy="true">
@@ -220,4 +218,4 @@
     (confirmed)="confirmPending()"
     (cancelled)="cancelPending()"
   />
-</section>
+</app-page>

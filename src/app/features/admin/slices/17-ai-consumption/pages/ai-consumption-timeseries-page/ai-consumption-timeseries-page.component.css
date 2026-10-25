@@ -1,6 +1,6 @@
 :host {
-  /* Height of the sticky top bar of the admin shell: the focused chart heading must clear it. */
-  --sticky-bar-clearance: 5rem;
+  /* Height of the sticky top bar of the shell plus the sticky page header: the focused chart heading must clear them. */
+  --sticky-bar-clearance: 9rem;
 
   /* Short enough not to delay reading the answer, long enough not to flash. */
   --stale-transition: 160ms;
@@ -8,19 +8,7 @@
 
 /* minmax(0, 1fr) on every grid: a long period label or amount wraps inside its row instead of
    widening the page past a phone screen. */
-.timeseries-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--page-gap);
-}
 
-.page-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-}
-
-.page-subtitle,
 .range-pending {
   margin: 0;
   color: var(--tpi-text-secondary);

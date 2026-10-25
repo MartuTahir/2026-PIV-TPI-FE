@@ -23,13 +23,13 @@ import {
   GenericMenuItem,
   GenericPagination,
   GenericSkeleton,
-  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   failureAnswer,
@@ -92,7 +92,7 @@ function savedView(): ViewMode {
     GenericInput,
     GenericPagination,
     GenericSkeleton,
-    GenericTitle,
+    PageComponent,
     GenericViewToggle,
     HelpHintComponent,
     TPipe,

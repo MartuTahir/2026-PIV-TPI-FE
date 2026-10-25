@@ -8,9 +8,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { GenericSelect, GenericSelectOption, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
@@ -52,41 +53,39 @@ import { SetCeilingDrawerComponent } from '../../ui/set-ceiling-drawer/set-ceili
   selector: 'app-ai-consumption-summary',
   standalone: true,
   imports: [
+    PageComponent,
     CeilingUsageComponent,
     SetCeilingDrawerComponent,
     ConsumptionStateComponent,
     DomainCostRankingComponent,
     FundsBalanceComponent,
     GenericSelect,
-    GenericTitle,
     HelpHintComponent,
     MonthMetricsComponent,
     TPipe,
   ],
   template: `
-    <section class="summary" [attr.aria-busy]="summary.isLoading()">
-      <header>
-        <div class="head-row">
-          <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-          <div class="title-row">
-            <generic-title [level]="1">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
-            <app-help-hint [topic]="help.monthSummary" />
-          </div>
-          <fieldset class="filters">
-            <legend class="tpi-sr-only">
-              {{ 'admin.aiConsumption.summary.filters.label' | t }}
-            </legend>
-            <span class="filter-label" aria-hidden="true">
-              {{ 'admin.aiConsumption.summary.filters.month' | t }}
-            </span>
-            <generic-select
-              [ariaLabel]="'admin.aiConsumption.summary.filters.month' | t"
-              [options]="monthOptions()"
-              [(value)]="selectedMonth"
-            />
-          </fieldset>
-        </div>
-      </header>
+    <app-page
+      [title]="'admin.aiConsumption.summary.title' | t"
+      [attr.aria-busy]="summary.isLoading()"
+    >
+      <div actions>
+        <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+        <app-help-hint [topic]="help.monthSummary" />
+        <fieldset class="filters">
+          <legend class="tpi-sr-only">
+            {{ 'admin.aiConsumption.summary.filters.label' | t }}
+          </legend>
+          <span class="filter-label" aria-hidden="true">
+            {{ 'admin.aiConsumption.summary.filters.month' | t }}
+          </span>
+          <generic-select
+            [ariaLabel]="'admin.aiConsumption.summary.filters.month' | t"
+            [options]="monthOptions()"
+            [(value)]="selectedMonth"
+          />
+        </fieldset>
+      </div>
 
       <app-consumption-state
         [loading]="summary.isLoading()"
@@ -125,7 +124,7 @@ import { SetCeilingDrawerComponent } from '../../ui/set-ceiling-drawer/set-ceili
         (closed)="ceilingOpen.set(false)"
         (submitted)="saveCeiling($event)"
       />
-    </section>
+    </app-page>
   `,
   styleUrl: './ai-consumption-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

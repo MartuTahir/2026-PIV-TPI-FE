@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -67,6 +68,7 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
 @Component({
   selector: 'app-kpi-dashboard-page',
   imports: [
+    PageComponent,
     CourseKpiCardComponent,
     CoursePickerComponent,
     GenericButton,

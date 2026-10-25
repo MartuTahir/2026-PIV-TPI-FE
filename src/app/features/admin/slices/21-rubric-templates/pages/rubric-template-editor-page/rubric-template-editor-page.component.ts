@@ -20,10 +20,10 @@ import {
   GenericEmptyState,
   GenericInput,
   GenericSkeleton,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   Dimension,
@@ -49,7 +49,6 @@ import {
   RUBRIC_TEMPLATES_PATH,
   TEMPLATE_NAME_MAX,
 } from '../rubric-templates-page/rubric-templates-page.component';
-import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 /**
  * Editor of an institutional rubric template (`/admin/llm/golden-set/rubric-templates/:id`).
@@ -63,14 +62,13 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
 @Component({
   selector: 'app-rubric-template-editor-page',
   imports: [
-    BackLinkComponent,
+    PageComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericInput,
     GenericSkeleton,
-    GenericTitle,
     RubricDimensionFieldsComponent,
     TPipe,
   ],

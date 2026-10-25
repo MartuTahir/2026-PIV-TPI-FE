@@ -13,7 +13,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
-import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { GoldenSetCaseInput } from '../../../../../course-calibration/data-access/calibration.models';
 import { GoldenSetCaseEditor } from '../../../../../course-calibration/pages/golden-set-case-page/golden-set-case-editor';
 import { InstitutionalGoldenSetsService } from '../../data-access/institutional-golden-sets.service';
@@ -29,7 +29,7 @@ export { NEW_CASE } from '../../../../../course-calibration/pages/golden-set-cas
 @Component({
   selector: 'app-golden-set-case-page',
   imports: [
-    BackLinkComponent,
+    PageComponent,
     GenericButton,
     GenericCallout,
     GenericDisclosure,

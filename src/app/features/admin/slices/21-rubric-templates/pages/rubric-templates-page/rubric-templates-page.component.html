@@ -1,11 +1,7 @@
-<section class="page" aria-labelledby="rubric-templates-title">
-  <header class="page-head">
-    <generic-title [level]="2" id="rubric-templates-title">
-      {{ 'admin.rubricTemplates.title' | t }}
-    </generic-title>
-    <p class="page-subtitle">{{ 'admin.rubricTemplates.subtitle' | t }}</p>
-  </header>
-
+<app-page
+  [title]="'admin.rubricTemplates.title' | t"
+  [subtitle]="'admin.rubricTemplates.subtitle' | t"
+>
   <generic-disclosure
     [title]="'admin.rubricTemplates.create.title' | t"
     [summary]="'admin.rubricTemplates.create.summary' | t"
@@ -119,4 +115,4 @@
       </div>
     }
   }
-</section>
+</app-page>

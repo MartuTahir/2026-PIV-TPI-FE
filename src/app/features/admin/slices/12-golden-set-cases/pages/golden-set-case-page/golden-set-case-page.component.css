@@ -2,12 +2,6 @@
   display: block;
 }
 
-.page {
-  display: grid;
-  gap: var(--page-gap);
-}
-
-.header,
 .loading,
 .section,
 .feedback {
@@ -15,14 +9,8 @@
   gap: var(--space-3);
 }
 
-.header h1,
-.intro,
 .hint {
   margin: 0;
-}
-
-.intro,
-.hint {
   color: var(--tpi-text-secondary);
 }
 

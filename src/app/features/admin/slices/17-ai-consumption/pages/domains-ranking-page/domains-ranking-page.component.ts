@@ -2,15 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import {
-  GenericInput,
-  GenericSearchField,
-  GenericTitle,
-  GenericViewToggle,
-  ViewMode,
-} from '@2026-p4-fe/ui';
+import { GenericInput, GenericSearchField, GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 
@@ -40,9 +35,9 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
   selector: 'app-domains-ranking-page',
   standalone: true,
   imports: [
+    PageComponent,
     GenericInput,
     GenericSearchField,
-    GenericTitle,
     GenericViewToggle,
     HelpHintComponent,
     TPipe,
@@ -51,17 +46,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
     DomainsRankingTableComponent,
   ],
   template: `
-    <section class="domains-ranking-page" aria-labelledby="domains-page-title">
-      <header class="page-header">
-        <div>
-          <div class="title-row">
-            <generic-title id="domains-page-title" [level]="1">
-              {{ 'admin.aiConsumption.domainsRanking.title' | t }}
-            </generic-title>
-            <app-help-hint [topic]="help.domainUsage" />
-          </div>
-        </div>
-      </header>
+    <app-page [title]="'admin.aiConsumption.domainsRanking.title' | t">
+      <div actions><app-help-hint [topic]="help.domainUsage" /></div>
 
       <div
         class="toolbar-row"
@@ -131,7 +117,7 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
           />
         }
       </app-consumption-state>
-    </section>
+    </app-page>
   `,
   styleUrl: './domains-ranking-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   CalibrationNotice,
@@ -65,6 +66,7 @@ function initialPick(saved: string, options: readonly GenericSelectOption[]): st
   selector: 'app-golden-set-profile-page',
   standalone: true,
   imports: [
+    PageComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,

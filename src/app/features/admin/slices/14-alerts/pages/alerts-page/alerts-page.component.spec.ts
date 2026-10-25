@@ -202,7 +202,7 @@ describe('AlertsPageComponent', () => {
     const triggers = (): HTMLButtonElement[] =>
       Array.from(
         host().querySelectorAll<HTMLButtonElement>(
-          '.page-head app-help-hint button[aria-haspopup]',
+          'app-page [actions] app-help-hint button[aria-haspopup]',
         ),
       );
 
@@ -213,7 +213,7 @@ describe('AlertsPageComponent', () => {
       expect(triggers().map(button => button.getAttribute('aria-label'))).toEqual([
         'Ayuda: Alertas y umbrales de monitoreo',
       ]);
-      expect(host().querySelector('.page-head .title-row app-help-hint')).not.toBeNull();
+      expect(host().querySelector('app-page [actions] app-help-hint')).not.toBeNull();
       expect(triggers()[0].closest('h1, h2, legend, label, [role="heading"]')).toBeNull();
     });
 
@@ -352,7 +352,7 @@ describe('AlertsPageComponent', () => {
 
     it('has no evaluation button: the backend evaluates the thresholds on its own', () => {
       const root = fixture.nativeElement as HTMLElement;
-      const labels = Array.from(root.querySelectorAll('.header-actions generic-button')).map(
+      const labels = Array.from(root.querySelectorAll('app-page [actions] generic-button')).map(
         button => button.textContent?.trim(),
       );
 
@@ -660,7 +660,7 @@ describe('AlertsPageComponent', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const findNuevoUmbral = (): Element | undefined =>
-      Array.from(root.querySelectorAll('.header-actions generic-button')).find(btn =>
+      Array.from(root.querySelectorAll('app-page [actions] generic-button')).find(btn =>
         btn.textContent?.includes('Nuevo umbral'),
       );
     expect(findNuevoUmbral()).toBeDefined();
@@ -880,8 +880,8 @@ describe('AlertsPageComponent in English', () => {
 
   it('names the page with its level-1 heading, which labels the section', () => {
     const root = fixture.nativeElement as HTMLElement;
-    const section = root.querySelector('section[aria-labelledby="alerts-page-title"]');
-    const heading = root.querySelector('#alerts-page-title');
+    const section = root.querySelector('app-page section[aria-labelledby]');
+    const heading = root.querySelector(`#${section?.getAttribute('aria-labelledby')}`);
 
     // The kit title draws a role=heading element with its level, not an h1 tag.
     const level = heading?.querySelector('[role="heading"]');

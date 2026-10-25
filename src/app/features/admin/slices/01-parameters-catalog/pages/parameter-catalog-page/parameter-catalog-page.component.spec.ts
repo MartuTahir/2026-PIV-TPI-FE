@@ -299,7 +299,7 @@ describe('ParameterCatalogPageComponent', () => {
 
     const triggers = Array.from(
       element().querySelectorAll<HTMLButtonElement>(
-        '.title-row app-help-hint button[aria-haspopup]',
+        'app-page [actions] app-help-hint button[aria-haspopup]',
       ),
     );
     expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([

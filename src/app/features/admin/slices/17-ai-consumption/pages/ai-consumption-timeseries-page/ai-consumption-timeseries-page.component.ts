@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 
 import {
   AI_DOMAINS,
@@ -185,6 +186,7 @@ function incompleteReason(
   selector: 'app-ai-consumption-timeseries-page',
   standalone: true,
   imports: [
+    PageComponent,
     AnnouncePaginationDirective,
     ConsumptionStateComponent,
     EstimatedAmountsNoteComponent,

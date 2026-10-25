@@ -1,12 +1,6 @@
-<section class="history-page">
+<app-page [title]="key() + ' · ' + ('admin.backoffice.parameters.history.pageTitle' | t)">
   <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <header class="title-row">
-    <generic-title [level]="1">
-      <generic-badge tone="secondary" size="sm">{{ key() }}</generic-badge>
-      {{ 'admin.backoffice.parameters.history.pageTitle' | t }}
-    </generic-title>
-    <app-help-hint [topic]="help.versionHistory" />
-  </header>
+  <div actions><app-help-hint [topic]="help.versionHistory" /></div>
 
   @if (historyResource.isLoading() && !historyResource.hasValue()) {
     <div class="loading-state" role="status" aria-busy="true">
@@ -29,4 +23,4 @@
       <app-parameter-history-list [versions]="versions()" [parameterKey]="key()" />
     </div>
   }
-</section>
+</app-page>

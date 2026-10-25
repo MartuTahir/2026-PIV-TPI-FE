@@ -1,14 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericCallout,
-  GenericSkeleton,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -28,11 +23,10 @@ import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/p
   selector: 'app-parameter-history-page',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericSkeleton,
-    GenericTitle,
+    PageComponent,
     HelpHintComponent,
     ParameterHistoryListComponent,
     TPipe,

@@ -27,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { formatPercent, formatUsd, percentOf } from '../../data-access/decimal-usd';
@@ -134,6 +135,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
   selector: 'app-consumption-providers-page',
   standalone: true,
   imports: [
+    PageComponent,
     AnnouncePaginationDirective,
     GenericBadge,
     GenericCard,
@@ -150,27 +152,17 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
     KeyFundsTableComponent,
   ],
   template: `
-    <section class="providers-page" aria-labelledby="providers-page-title">
-      <header class="page-header">
-        <div class="header-intro">
-          <div class="title-row">
-            <h1 id="providers-page-title" class="page-title">
-              {{ 'admin.aiConsumption.providers.title' | t }}
-            </h1>
-            <app-help-hint [topic]="help.balanceByProvider" />
-          </div>
-        </div>
-
-        <div class="header-actions">
-          <generic-view-toggle
-            [mode]="viewMode()"
-            (modeChange)="onViewModeChange($event)"
-            [groupLabel]="'admin.aiConsumption.providers.viewMode' | t"
-            [cardsLabel]="'admin.aiConsumption.providers.viewCards' | t"
-            [listLabel]="'admin.aiConsumption.providers.viewList' | t"
-          />
-        </div>
-      </header>
+    <app-page [title]="'admin.aiConsumption.providers.title' | t">
+      <div actions>
+        <app-help-hint [topic]="help.balanceByProvider" />
+        <generic-view-toggle
+          [mode]="viewMode()"
+          (modeChange)="onViewModeChange($event)"
+          [groupLabel]="'admin.aiConsumption.providers.viewMode' | t"
+          [cardsLabel]="'admin.aiConsumption.providers.viewCards' | t"
+          [listLabel]="'admin.aiConsumption.providers.viewList' | t"
+        />
+      </div>
 
       <div
         class="filters-bar"
@@ -425,7 +417,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
       </section>
 
       <app-key-funds-drawer (fundsUpdated)="onFundsUpdated()" />
-    </section>
+    </app-page>
   `,
   styleUrl: './consumption-providers-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

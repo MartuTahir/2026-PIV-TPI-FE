@@ -1,14 +1,9 @@
-<section class="page" aria-labelledby="golden-set-cases-title">
-  <header class="page-head">
-    <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-    <div class="title-row">
-      <generic-title [level]="1" id="golden-set-cases-title">
-        {{ 'admin.goldenSetCases.title' | t }}
-      </generic-title>
-      <app-help-hint [topic]="help.institutionalGoldenSet" />
-    </div>
-    <p class="page-subtitle">{{ 'admin.goldenSetCases.subtitle' | t }}</p>
-  </header>
+<app-page
+  [title]="'admin.goldenSetCases.title' | t"
+  [subtitle]="'admin.goldenSetCases.subtitle' | t"
+>
+  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+  <div actions><app-help-hint [topic]="help.institutionalGoldenSet" /></div>
 
   <generic-disclosure
     [title]="'admin.goldenSetCases.create.title' | t"
@@ -137,4 +132,4 @@
     (confirmed)="confirmDelete()"
     (cancelled)="cancelDelete()"
   />
-</section>
+</app-page>

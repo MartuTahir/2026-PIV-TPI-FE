@@ -102,6 +102,8 @@ function readable(
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmFunctionsPanelComponent {
+  /** The screen around the panel already shows its title and help in the page header. */
+  readonly hideIntro = input(false);
   readonly introHelpOpen = signal(false);
 
   private readonly providers = inject(LlmProvidersService);

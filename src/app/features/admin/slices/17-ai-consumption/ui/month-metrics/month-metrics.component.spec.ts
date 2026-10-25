@@ -80,7 +80,7 @@ describe('MonthMetricsComponent', () => {
     render();
 
     // THEN
-    expect(element().textContent).toContain('Mes en curso (parcial)');
+    expect(element().textContent).toContain('En curso');
     expect(statNamed('Proyección de cierre')?.value()).toBe('US$ 33,10');
     expect(statNamed('Proyección de cierre')?.hint()).toBe(
       'Estimación lineal hasta el fin de mes.',
@@ -96,8 +96,8 @@ describe('MonthMetricsComponent', () => {
     render({ ...MONTH, isPartial: false, projectedCloseUsd: MONTH.costUsd });
 
     // THEN
-    expect(element().textContent).toContain('Mes cerrado');
-    expect(element().textContent).not.toContain('Mes en curso');
+    expect(element().textContent).toContain('Cerrado');
+    expect(element().textContent).not.toContain('En curso');
     expect(statNamed('Proyección de cierre')).toBeUndefined();
     expect(stats().length).toBe(3);
   });

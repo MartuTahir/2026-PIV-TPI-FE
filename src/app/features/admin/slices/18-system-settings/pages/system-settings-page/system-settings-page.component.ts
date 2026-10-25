@@ -19,7 +19,6 @@ import {
   GenericEmptyState,
   GenericSelectOption,
   GenericSkeleton,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -28,6 +27,7 @@ import {
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
@@ -146,11 +146,11 @@ function gitLinkErrorKey(error: unknown): string {
   selector: 'app-system-settings-page',
   standalone: true,
   imports: [
+    PageComponent,
     GenericButton,
     GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
-    GenericTitle,
     HelpHintComponent,
     ParameterCreateDrawerComponent,
     SystemSettingsFormComponent,

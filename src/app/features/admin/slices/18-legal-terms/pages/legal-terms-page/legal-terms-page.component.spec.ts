@@ -210,8 +210,10 @@ function versionCodes(fixture: ComponentFixture<unknown>): string[] {
 describe('LegalTermsPageComponent', () => {
   it('puts the schedule and creation actions in the page header, not loose above the lists', async () => {
     const { fixture } = await createFixture([ACTIVE]);
-    const header = elementOf(fixture).querySelector('.page-head');
-    expect(header?.querySelector('h1')).toBeTruthy();
+    const header = elementOf(fixture).querySelector('app-page [actions]');
+    expect(
+      elementOf(fixture).querySelector('app-page [role="heading"][aria-level="1"]'),
+    ).toBeTruthy();
     expect(
       Array.from(header?.querySelectorAll('button') ?? []).map(button =>
         button.textContent?.trim(),
@@ -222,7 +224,7 @@ describe('LegalTermsPageComponent', () => {
 
   it('leaves the header schedule button off while there is no draft to schedule', async () => {
     const { fixture } = await createFixture([ACTIVE]);
-    const header = elementOf(fixture).querySelector('.page-head');
+    const header = elementOf(fixture).querySelector('app-page [actions]');
     const schedule = Array.from(header?.querySelectorAll('button') ?? []).find(
       button => button.textContent?.trim() === 'admin.legalTerms.schedule',
     );
@@ -231,7 +233,7 @@ describe('LegalTermsPageComponent', () => {
 
   it('opens the schedule drawer from the header, with the draft, the code and the dates', async () => {
     const { fixture } = await createFixture([CODELESS, ACTIVE]);
-    const header = elementOf(fixture).querySelector('.page-head');
+    const header = elementOf(fixture).querySelector('app-page [actions]');
     Array.from(header?.querySelectorAll('button') ?? [])
       .find(button => button.textContent?.trim() === 'admin.legalTerms.schedule')
       ?.click();

@@ -48,6 +48,7 @@ import {
   SUPPORTED_LANGS,
   TPipe,
 } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { PAGE_SIZE } from '../../../../../../core/pagination';
 import { Role } from '../../../../../../core/models/auth.model';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
@@ -255,6 +256,7 @@ function semVerOf(code: string | null | undefined): SemVer {
   selector: 'app-legal-terms-page',
   standalone: true,
   imports: [
+    PageComponent,
     AnnouncePaginationDirective,
     DatePipe,
     OverlayFocusDirective,

@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
 
@@ -10,7 +12,7 @@ import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions
  */
 @Component({
   selector: 'app-llm-models-page',
-  imports: [LlmFunctionsPanelComponent],
+  imports: [LlmFunctionsPanelComponent, PageComponent, TPipe],
   templateUrl: './llm-models-page.component.html',
   styleUrl: './llm-models-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

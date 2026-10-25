@@ -1,24 +1,16 @@
-<section class="alerts-page" aria-labelledby="alerts-page-title">
-  <header class="page-head">
-    <div class="title-row">
-      <generic-title id="alerts-page-title" [level]="1">
-        {{ 'admin.alerts.title' | t }}
-      </generic-title>
-      <app-help-hint [topic]="help.alertsAndThresholds" />
-    </div>
-
-    <div class="header-actions">
-      <!-- Secondary: one primary per zone, and the thresholds stay the main task of the page. -->
-      <generic-button variant="secondary" size="md" (click)="openManualAlert()">
-        {{ 'admin.alerts.manual.create' | t }}
+<app-page [title]="'admin.alerts.title' | t">
+  <div actions>
+    <app-help-hint [topic]="help.alertsAndThresholds" />
+    <!-- Secondary: one primary per zone, and the thresholds stay the main task of the page. -->
+    <generic-button variant="secondary" size="md" (click)="openManualAlert()">
+      {{ 'admin.alerts.manual.create' | t }}
+    </generic-button>
+    @if (activeTab() === 'thresholds') {
+      <generic-button variant="primary" size="md" (click)="openCreateModal()">
+        {{ 'admin.alerts.createThreshold' | t }}
       </generic-button>
-      @if (activeTab() === 'thresholds') {
-        <generic-button variant="primary" size="md" (click)="openCreateModal()">
-          {{ 'admin.alerts.createThreshold' | t }}
-        </generic-button>
-      }
-    </div>
-  </header>
+    }
+  </div>
 
   @if (feedbackSuccess(); as success) {
     <generic-callout tone="success">
@@ -138,4 +130,4 @@
     (confirmed)="confirmNotification($event)"
     (closed)="closeNotifyModal()"
   />
-</section>
+</app-page>

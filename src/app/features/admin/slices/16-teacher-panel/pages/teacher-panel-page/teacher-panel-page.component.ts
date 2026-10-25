@@ -33,6 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -114,6 +115,7 @@ export const SEARCH_MIN_LENGTH = 2;
 @Component({
   selector: 'app-teacher-panel-page',
   imports: [
+    PageComponent,
     FreshnessHeaderBadgeComponent,
     GenericBadge,
     GenericCoinCounter,

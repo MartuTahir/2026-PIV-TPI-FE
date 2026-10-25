@@ -108,7 +108,7 @@ describe('AiConsumptionSummaryComponent', () => {
   const select = (): GenericSelect =>
     fixture.debugElement.query(By.directive(GenericSelect)).componentInstance as GenericSelect;
   const busy = (): string | null =>
-    element().querySelector('section.summary')?.getAttribute('aria-busy') ?? null;
+    element().querySelector('app-page')?.getAttribute('aria-busy') ?? null;
 
   it('asks for the month in course without dates, so the service measures up to today', () => {
     // GIVEN

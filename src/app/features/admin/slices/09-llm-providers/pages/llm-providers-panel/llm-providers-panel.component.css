@@ -16,6 +16,10 @@
   justify-content: space-between;
 }
 
+.head > generic-button {
+  margin-inline-start: auto;
+}
+
 .intro {
   display: grid;
   gap: var(--space-1);

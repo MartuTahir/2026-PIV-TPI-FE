@@ -1,14 +1,20 @@
-<section class="panel" [attr.aria-labelledby]="'providers-title-' + scope().kind">
+<section
+  class="panel"
+  [attr.aria-labelledby]="hideIntro() ? null : 'providers-title-' + scope().kind"
+  [attr.aria-label]="hideIntro() ? (copy().title | t) : null"
+>
   <div class="head">
-    <div class="intro">
-      <div class="title-row">
-        <h2 class="title" [id]="'providers-title-' + scope().kind">
-          {{ copy().title | t }}
-        </h2>
-        <app-help-hint [topic]="introHelp()" />
+    @if (!hideIntro()) {
+      <div class="intro">
+        <div class="title-row">
+          <h2 class="title" [id]="'providers-title-' + scope().kind">
+            {{ copy().title | t }}
+          </h2>
+          <app-help-hint [topic]="introHelp()" />
+        </div>
+        <p class="note">{{ copy().note | t }}</p>
       </div>
-      <p class="note">{{ copy().note | t }}</p>
-    </div>
+    }
     <generic-button
       variant="primary"
       [disabled]="vaultDown() || protocols.isLoading() || protocols.error()"

@@ -293,13 +293,13 @@ describe('ParameterHistoryPageComponent', () => {
     // THEN: the page owns the only h1 under the Backoffice tabs (AD-07)
     const title = element().querySelector('generic-title [role="heading"]');
     expect(title?.getAttribute('aria-level')).toBe('1');
-    expect(title?.textContent?.replace(/\s+/g, ' ').trim()).toBe('PAR-13 Historial');
+    expect(title?.textContent?.replace(/\s+/g, ' ').trim()).toBe('PAR-13 · Historial');
     expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
 
     // AND the help replaces the line that described the screen
     const triggers = Array.from(
       element().querySelectorAll<HTMLButtonElement>(
-        '.title-row app-help-hint button[aria-haspopup]',
+        'app-page [actions] app-help-hint button[aria-haspopup]',
       ),
     );
     expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
@@ -324,7 +324,7 @@ describe('ParameterHistoryPageComponent', () => {
 
     // THEN the words the help quotes are the ones on screen
     const text = element().textContent?.replace(/\s+/g, ' ') ?? '';
-    expect(text).toContain('PAR-13 History');
+    expect(text).toContain('PAR-13 · History');
     expect(text).toContain('Current');
     expect(text).toContain('Initial value');
     expect(text).toContain('Loaded by');

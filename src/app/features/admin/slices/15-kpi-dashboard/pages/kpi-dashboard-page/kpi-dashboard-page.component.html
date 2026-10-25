@@ -1,13 +1,6 @@
-<section class="kpi-dashboard-page">
-  <header class="page-head">
-    <div class="head-titles">
-      <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-      <div class="title-row">
-        <generic-title [level]="1">{{ 'admin.kpiDashboard.title' | t }}</generic-title>
-        <app-help-hint [topic]="help.satisfactionKpis" />
-      </div>
-    </div>
-  </header>
+<app-page [title]="'admin.kpiDashboard.title' | t">
+  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+  <div actions><app-help-hint [topic]="help.satisfactionKpis" /></div>
 
   <generic-callout tone="info" [title]="'admin.kpiDashboard.anonymity.title' | t">
     <p>{{ 'admin.kpiDashboard.anonymity.body' | t }}</p>
@@ -204,4 +197,4 @@
       }
     }
   </section>
-</section>
+</app-page>

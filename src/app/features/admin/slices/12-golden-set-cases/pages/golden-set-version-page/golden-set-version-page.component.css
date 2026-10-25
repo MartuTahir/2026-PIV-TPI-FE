@@ -2,19 +2,12 @@
   display: block;
 }
 
-.page {
-  display: grid;
-  gap: var(--page-gap);
-}
-
-.header,
 .loading,
 .feedback {
   display: grid;
   gap: var(--space-2);
 }
 
-.title-row,
 .case-head,
 .case-actions,
 .actions {
@@ -24,7 +17,6 @@
   align-items: center;
 }
 
-.title-row h1,
 .case-head h2,
 .rule p,
 .excerpt {
@@ -35,7 +27,6 @@
   font-size: var(--fs-ui);
 }
 
-.intro,
 .excerpt,
 .limit {
   color: var(--tpi-text-secondary);

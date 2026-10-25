@@ -28,6 +28,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -169,6 +170,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
   imports: [
     DatePipe,
     NgTemplateOutlet,
+    PageComponent,
     RouterLink,
     GenericButton,
     GenericButtonStyle,

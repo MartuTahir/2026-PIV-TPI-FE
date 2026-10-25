@@ -267,7 +267,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   it('names the page with a level 1 heading and the chart with a level 2 one', async () => {
     await settle();
 
-    const page = host().querySelector('#h-timeseries [role="heading"]');
+    const page = host().querySelector('app-page [role="heading"][aria-level="1"]');
     expect(page?.getAttribute('aria-level')).toBe('1');
     expect(host().querySelectorAll('[aria-level="1"]').length).toBe(1);
   });

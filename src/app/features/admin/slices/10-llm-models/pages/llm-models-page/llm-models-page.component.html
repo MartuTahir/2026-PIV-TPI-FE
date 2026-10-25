@@ -1,3 +1,10 @@
-<div class="page">
-  <app-llm-functions-panel [scope]="scope" (goToCalibration)="goToCalibration()" />
-</div>
+<app-page
+  [title]="'admin.llm.functions.title' | t"
+  [subtitle]="('admin.llm.functions.lede' | t) + ' ' + ('admin.llm.functions.globalScopeBody' | t)"
+>
+  <app-llm-functions-panel
+    [scope]="scope"
+    [hideIntro]="true"
+    (goToCalibration)="goToCalibration()"
+  />
+</app-page>

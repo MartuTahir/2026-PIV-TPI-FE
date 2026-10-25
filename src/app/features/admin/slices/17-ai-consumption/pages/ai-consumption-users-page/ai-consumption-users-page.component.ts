@@ -10,9 +10,10 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericPagination, GenericTabs, GenericTabItem, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericPagination, GenericTabs, GenericTabItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -62,125 +63,122 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
   selector: 'app-ai-consumption-users-page',
   standalone: true,
   imports: [
+    PageComponent,
     AnnouncePaginationDirective,
     CoursePickerComponent,
     ConsumptionStateComponent,
     CoursesTableComponent,
     GenericPagination,
     GenericTabs,
-    GenericTitle,
     HelpHintComponent,
     ProfessorDetailDrawerComponent,
     ProfessorsTableComponent,
     TPipe,
   ],
   template: `
-    <!-- What the screen shows and that its amounts are estimated live in the help beside the
+    <app-page [title]="'admin.aiConsumption.users.title' | t">
+      <!-- What the screen shows and that its amounts are estimated live in the help beside the
          title, not in text under it. -->
-    <header class="page-head">
-      <div class="title-row">
-        <generic-title [level]="1">{{ 'admin.aiConsumption.users.title' | t }}</generic-title>
-        <app-help-hint [topic]="help.courseUsage" />
-      </div>
-    </header>
+      <div actions><app-help-hint [topic]="help.courseUsage" /></div>
 
-    <div class="toolbar">
-      <div class="role-tabs">
-        <generic-tabs
-          [idPrefix]="roleTabsPrefix"
-          [tabs]="roleTabs()"
-          [activeId]="role()"
-          (tabChange)="selectRole($event.id)"
-        />
-      </div>
-
-      <div class="course-filter">
-        <app-course-picker
-          [label]="'admin.aiConsumption.users.courseFilter.label' | t"
-          [allowAll]="true"
-          [allLabel]="'admin.courseCatalog.allCourses' | t"
-          [value]="courseCohortId() ?? ''"
-          (valueChange)="onCourseChange($event)"
-        />
-      </div>
-    </div>
-
-    <app-consumption-state
-      [loading]="loading()"
-      [problem]="viewDisabled() ? null : problem()"
-      [empty]="viewDisabled() || isEmpty()"
-      [emptyTitleKey]="
-        viewDisabled()
-          ? 'admin.aiConsumption.users.disabledTitle'
-          : 'admin.aiConsumption.users.emptyTitle'
-      "
-      [emptyDescriptionKey]="
-        viewDisabled()
-          ? 'admin.aiConsumption.users.disabledDescription'
-          : 'admin.aiConsumption.users.emptyDescription'
-      "
-      (retry)="reload()"
-    >
-      @if (result()) {
-        <div
-          #listTop
-          class="list"
-          role="tabpanel"
-          tabindex="-1"
-          [id]="roleTabsPrefix + '-panel-' + role()"
-          [attr.aria-labelledby]="roleTabsPrefix + '-tab-' + role()"
-        >
-          @if (role() === 'PROFESSOR') {
-            <app-professors-table
-              [professors]="pageItems()"
-              [pageSize]="pageSize()"
-              [courseNames]="courses.names()"
-              [userNames]="userNames()"
-              (detailRequested)="openDetail($event)"
-              (sortChange)="setSort($event)"
-            />
-          } @else {
-            <app-courses-table
-              [courses]="coursePageItems()"
-              [pageSize]="pageSize()"
-              [courseNames]="courses.names()"
-              (sortChange)="setSort($event)"
-            />
-          }
+      <div class="toolbar">
+        <div class="role-tabs">
+          <generic-tabs
+            [idPrefix]="roleTabsPrefix"
+            [tabs]="roleTabs()"
+            [activeId]="role()"
+            (tabChange)="selectRole($event.id)"
+          />
         </div>
 
-        @if (totalPages() > 1) {
-          <div class="pager-row">
-            <generic-pagination
-              appAnnouncePagination
-              [noun]="pagerNounKey() | t"
-              [page]="page()"
-              [pageSize]="pageSize()"
-              [pageSizeOptions]="[]"
-              [total]="pageTotal()"
-              [navLabel]="'admin.aiConsumption.users.pager.nav' | t"
-              [previousLabel]="'admin.aiConsumption.users.pager.previous' | t"
-              [nextLabel]="'admin.aiConsumption.users.pager.next' | t"
-              [pageLabel]="'admin.aiConsumption.users.pager.pageButton' | t"
-              [showingLabel]="'admin.aiConsumption.users.pager.showing' | t"
-              [ofLabel]="'admin.aiConsumption.users.pager.of' | t"
-              (pageChange)="setPage($event)"
-            />
-          </div>
-        }
-      }
-    </app-consumption-state>
+        <div class="course-filter">
+          <app-course-picker
+            [label]="'admin.aiConsumption.users.courseFilter.label' | t"
+            [allowAll]="true"
+            [allLabel]="'admin.courseCatalog.allCourses' | t"
+            [value]="courseCohortId() ?? ''"
+            (valueChange)="onCourseChange($event)"
+          />
+        </div>
+      </div>
 
-    <app-professor-detail-drawer
-      [open]="detailUserId() !== null"
-      [professorName]="detailName()"
-      [detail]="detail()"
-      [loading]="detailLoading()"
-      [problem]="detailProblem()"
-      [courseNames]="courses.names()"
-      (closed)="closeDetail()"
-      (retry)="reload()"
-    />
+      <app-consumption-state
+        [loading]="loading()"
+        [problem]="viewDisabled() ? null : problem()"
+        [empty]="viewDisabled() || isEmpty()"
+        [emptyTitleKey]="
+          viewDisabled()
+            ? 'admin.aiConsumption.users.disabledTitle'
+            : 'admin.aiConsumption.users.emptyTitle'
+        "
+        [emptyDescriptionKey]="
+          viewDisabled()
+            ? 'admin.aiConsumption.users.disabledDescription'
+            : 'admin.aiConsumption.users.emptyDescription'
+        "
+        (retry)="reload()"
+      >
+        @if (result()) {
+          <div
+            #listTop
+            class="list"
+            role="tabpanel"
+            tabindex="-1"
+            [id]="roleTabsPrefix + '-panel-' + role()"
+            [attr.aria-labelledby]="roleTabsPrefix + '-tab-' + role()"
+          >
+            @if (role() === 'PROFESSOR') {
+              <app-professors-table
+                [professors]="pageItems()"
+                [pageSize]="pageSize()"
+                [courseNames]="courses.names()"
+                [userNames]="userNames()"
+                (detailRequested)="openDetail($event)"
+                (sortChange)="setSort($event)"
+              />
+            } @else {
+              <app-courses-table
+                [courses]="coursePageItems()"
+                [pageSize]="pageSize()"
+                [courseNames]="courses.names()"
+                (sortChange)="setSort($event)"
+              />
+            }
+          </div>
+
+          @if (totalPages() > 1) {
+            <div class="pager-row">
+              <generic-pagination
+                appAnnouncePagination
+                [noun]="pagerNounKey() | t"
+                [page]="page()"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="[]"
+                [total]="pageTotal()"
+                [navLabel]="'admin.aiConsumption.users.pager.nav' | t"
+                [previousLabel]="'admin.aiConsumption.users.pager.previous' | t"
+                [nextLabel]="'admin.aiConsumption.users.pager.next' | t"
+                [pageLabel]="'admin.aiConsumption.users.pager.pageButton' | t"
+                [showingLabel]="'admin.aiConsumption.users.pager.showing' | t"
+                [ofLabel]="'admin.aiConsumption.users.pager.of' | t"
+                (pageChange)="setPage($event)"
+              />
+            </div>
+          }
+        }
+      </app-consumption-state>
+
+      <app-professor-detail-drawer
+        [open]="detailUserId() !== null"
+        [professorName]="detailName()"
+        [detail]="detail()"
+        [loading]="detailLoading()"
+        [problem]="detailProblem()"
+        [courseNames]="courses.names()"
+        (closed)="closeDetail()"
+        (retry)="reload()"
+      />
+    </app-page>
   `,
   styleUrl: './ai-consumption-users-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

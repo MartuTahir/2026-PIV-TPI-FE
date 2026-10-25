@@ -19,10 +19,10 @@ import {
   GenericSkeleton,
   GenericTabItem,
   GenericTabs,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -68,11 +68,11 @@ const SAFE_STATUS_MESSAGE_KEYS: Readonly<Record<number, string>> = {
 @Component({
   selector: 'app-report-builder-page',
   imports: [
+    PageComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericTabs,
-    GenericTitle,
     GenericEmptyState,
     GenericSpinner,
     GenericSkeleton,

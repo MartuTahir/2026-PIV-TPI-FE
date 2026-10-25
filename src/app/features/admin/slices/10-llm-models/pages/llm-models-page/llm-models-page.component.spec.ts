@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -16,8 +16,7 @@ describe('LlmModelsPageComponent', () => {
   it('usesThePlatformScopeAndSendsTheCandidateToCalibration', () => {
     const resource = (): FakeResource<readonly never[]> => fakeResource<readonly never[]>([]);
     const single = (): FakeResource<undefined> => fakeResource(undefined);
-    const navigate = vi.fn((..._args: unknown[]) => Promise.resolve(true));
-    const route = {};
+    const route = {} as ActivatedRoute;
     TestBed.configureTestingModule({
       imports: [LlmModelsPageComponent],
       providers: [
@@ -40,10 +39,11 @@ describe('LlmModelsPageComponent', () => {
           },
         },
         { provide: ToastService, useValue: {} },
-        { provide: Router, useValue: { navigate } },
+        provideRouter([]),
         { provide: ActivatedRoute, useValue: route },
       ],
     });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(LlmModelsPageComponent);
     fixture.detectChanges();
 

@@ -2,29 +2,6 @@
   display: block;
 }
 
-.golden-set-profile-page {
-  display: grid;
-  gap: var(--page-gap);
-}
-
-.page-head {
-  display: grid;
-  gap: var(--space-1);
-}
-
-/* A heading and its help button side by side. */
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.page-subtitle {
-  max-width: 70ch;
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
 .page-links {
   display: flex;
   flex-wrap: wrap;

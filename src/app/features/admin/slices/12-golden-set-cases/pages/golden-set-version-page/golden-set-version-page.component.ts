@@ -23,8 +23,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 import {
   GoldenSetCase,
   isNotFound,
@@ -49,7 +49,7 @@ type Pending = { kind: 'publish' } | { kind: 'remove'; item: GoldenSetCase };
 @Component({
   selector: 'app-golden-set-version-page',
   imports: [
-    BackLinkComponent,
+    PageComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,

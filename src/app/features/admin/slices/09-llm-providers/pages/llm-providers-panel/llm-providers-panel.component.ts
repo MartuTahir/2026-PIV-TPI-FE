@@ -171,6 +171,8 @@ export class LlmProvidersPanelComponent {
   private scopePath: string | undefined;
 
   readonly scope = input.required<LlmScope>();
+  /** The screen around the panel already shows its title and note in the page header. */
+  readonly hideIntro = input(false);
   /** "Ir a Modelos LLM" from the remove confirmation. */
   readonly goToModels = output<void>();
   /** A key was added, edited, rotated or removed: whoever shows the same keys refreshes them. */

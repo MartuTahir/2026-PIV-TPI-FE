@@ -1,3 +1,7 @@
-<div class="page">
-  <app-llm-providers-panel [scope]="scope" (goToModels)="goToModels()" />
-</div>
+<app-page
+  [title]="'admin.llm.providers.title' | t"
+  [subtitle]="'admin.llm.providers.globalNote' | t"
+>
+  <div actions><app-help-hint [topic]="help" /></div>
+  <app-llm-providers-panel [scope]="scope" [hideIntro]="true" (goToModels)="goToModels()" />
+</app-page>

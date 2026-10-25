@@ -10,11 +10,11 @@
 
 /* On a desktop screen the overview fills the viewport: the panel grid takes the height left
    under the stat band, so a page with little data has no empty strip below the panels.
-   ponytail: 9.5rem is the shell around this page (topbar + content padding); the layout chain
+   ponytail: 13.5rem is the shell (topbar + content padding) plus the page header; the layout chain
    has no definite height to inherit. Revisit if the topbar or the content padding change. */
 @media (width >= 1100px) and (height >= 700px) {
   .overview:not(.manager) {
-    min-height: calc(100dvh - 9.5rem);
+    min-height: calc(100dvh - 13.5rem);
   }
 
   .overview:not(.manager) > .grid {
@@ -22,29 +22,10 @@
   }
 }
 
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-}
-
-h2 {
-  margin: 0;
-  font-size: var(--fs-h1);
-  font-weight: 600;
-}
-
 h3 {
   margin: 0;
   font-size: var(--fs-body);
   font-weight: 600;
-}
-
-.lede {
-  margin: var(--space-1) 0 0;
-  color: var(--tpi-text-secondary);
 }
 
 .controls {

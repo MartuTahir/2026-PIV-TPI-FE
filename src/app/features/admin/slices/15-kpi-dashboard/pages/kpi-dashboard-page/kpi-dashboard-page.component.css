@@ -2,24 +2,6 @@
   display: block;
 }
 
-.kpi-dashboard-page {
-  display: grid;
-  gap: var(--page-gap);
-}
-
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-}
-
-.head-titles {
-  display: grid;
-  gap: var(--space-1);
-}
-
 /* A heading and its help button side by side; the row never shrinks under the button. */
 .title-row {
   display: flex;

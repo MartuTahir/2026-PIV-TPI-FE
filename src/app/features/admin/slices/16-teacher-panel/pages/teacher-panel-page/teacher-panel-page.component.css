@@ -2,32 +2,6 @@
   display: block;
 }
 
-.teacher-panel-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--page-gap);
-}
-
-.page-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-/* A heading and its help button side by side. */
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.context {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
 .course-selection-bar {
   display: flex;
   flex-wrap: wrap;

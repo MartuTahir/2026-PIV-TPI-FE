@@ -2,15 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericEmptyState,
-  GenericInput,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericEmptyState, GenericInput } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 
@@ -40,11 +35,11 @@ import { ProviderTokensComponent } from '../../ui/provider-tokens/provider-token
   selector: 'app-ai-consumption-systems-page',
   standalone: true,
   imports: [
+    PageComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericInput,
-    GenericTitle,
     HelpHintComponent,
     TPipe,
     ConsumptionStateComponent,
@@ -54,13 +49,8 @@ import { ProviderTokensComponent } from '../../ui/provider-tokens/provider-token
     ProviderTokensComponent,
   ],
   template: `
-    <section class="systems-page" aria-labelledby="systems-page-title">
-      <div class="title-row">
-        <generic-title id="systems-page-title" [level]="1">
-          {{ 'admin.aiConsumption.systems.title' | t }}
-        </generic-title>
-        <app-help-hint [topic]="help.systems" />
-      </div>
+    <app-page [title]="'admin.aiConsumption.systems.title' | t">
+      <div actions><app-help-hint [topic]="help.systems" /></div>
 
       <div
         class="toolbar-row"
@@ -116,7 +106,7 @@ import { ProviderTokensComponent } from '../../ui/provider-tokens/provider-token
           }
         }
       </app-consumption-state>
-    </section>
+    </app-page>
   `,
   styleUrl: './ai-consumption-systems-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,20 +1,13 @@
-<section class="settings-page" aria-labelledby="h-system-settings">
+<app-page [title]="'admin.settings.title' | t">
   <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <header class="page-head">
-    <div class="head-title-wrap">
-      <generic-title id="h-system-settings" [level]="1">
-        {{ 'admin.settings.title' | t }}
-      </generic-title>
-      <app-help-hint [topic]="help.overview" />
-    </div>
+  <div actions>
+    <app-help-hint [topic]="help.overview" />
     @if (!isReadOnly()) {
-      <div class="head-actions">
-        <generic-button variant="primary" (click)="openCreateDrawer()">
-          + {{ 'admin.backoffice.parameters.create.button' | t }}
-        </generic-button>
-      </div>
+      <generic-button variant="primary" (click)="openCreateDrawer()">
+        + {{ 'admin.backoffice.parameters.create.button' | t }}
+      </generic-button>
     }
-  </header>
+  </div>
 
   @if (isLoaded()) {
     <app-system-settings-form
@@ -118,4 +111,4 @@
     (created)="onCreateParameter($event)"
     (cancelled)="closeCreateDrawer()"
   />
-</section>
+</app-page>
