@@ -23138,9 +23138,9 @@
       "theoreticalGradingHint": "In theoretical challenges, the teacher grades open answers.",
       "roundingLabel": "Score rounding",
       "rounding": {
-        "HALF_UP": "To the nearest integer: 59.5 rounds up to 60",
-        "DOWN": "Down: 59.9 stays at 59",
-        "NONE": "No rounding: 59.9 does not reach 60"
+        "HALF_UP": "Nearest",
+        "DOWN": "Round down",
+        "NONE": "No rounding"
       },
       "approvalThresholdLabel": "Passing score",
       "scoreOutOf": "out of {{max}}",
@@ -23165,9 +23165,9 @@
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluator",
       "roundingOption": {
-        "HALF_UP": "To the nearest integer: 59.5 rounds up to 60",
-        "DOWN": "Down: 59.9 stays at 59",
-        "NONE": "No rounding: 59.9 does not reach 60"
+        "HALF_UP": "Nearest",
+        "DOWN": "Round down",
+        "NONE": "No rounding"
       },
       "gradingHelp": {
         "AUTOMATIC": "Tests grade every submission, and that grade is final.",

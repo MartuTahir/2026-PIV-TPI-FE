@@ -1483,10 +1483,22 @@
   display: flex;
 }
 
-/* visible focus everywhere, for keyboard users only */
-.create-page :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+/* visible focus everywhere, for keyboard users only. The kit controls draw their own ring. */
+.create-page
+  :where(button, a, input, select, textarea, [tabindex]):not(.tpi-control):focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
+}
+
+/* the number inputs show their unit on the right: the native spinner would sit on top of it */
+.create-page input.tpi-control[type='number'] {
+  appearance: textfield;
+}
+
+.create-page input.tpi-control[type='number']::-webkit-inner-spin-button,
+.create-page input.tpi-control[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 .create-page .seg[role='radiogroup'] button:focus-visible {

@@ -23138,9 +23138,9 @@
       "theoreticalGradingHint": "En los desafíos teóricos, las respuestas abiertas las corrige el docente.",
       "roundingLabel": "Redondeo de la nota",
       "rounding": {
-        "HALF_UP": "Al entero más cercano: 59,5 sube a 60",
-        "DOWN": "Hacia abajo: 59,9 queda en 59",
-        "NONE": "Sin redondear: 59,9 no llega a 60"
+        "HALF_UP": "Al más cercano",
+        "DOWN": "Hacia abajo",
+        "NONE": "Sin redondear"
       },
       "approvalThresholdLabel": "Nota para aprobar",
       "scoreOutOf": "de {{max}}",
@@ -23165,9 +23165,9 @@
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluador",
       "roundingOption": {
-        "HALF_UP": "Al entero más cercano: 59,5 sube a 60",
-        "DOWN": "Hacia abajo: 59,9 queda en 59",
-        "NONE": "Sin redondear: 59,9 no llega a 60"
+        "HALF_UP": "Al más cercano",
+        "DOWN": "Hacia abajo",
+        "NONE": "Sin redondear"
       },
       "gradingHelp": {
         "AUTOMATIC": "Las pruebas corrigen cada entrega y esa nota queda como definitiva.",
