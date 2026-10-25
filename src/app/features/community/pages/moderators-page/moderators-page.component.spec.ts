@@ -41,6 +41,7 @@ describe('ModeratorsPageComponent', () => {
   let loadError: ReturnType<typeof signal<string | null>>;
   let fieldErrors: ReturnType<typeof signal<ModeratorFieldErrors>>;
   let actionError: ReturnType<typeof signal<string | null>>;
+  let studentsError: ReturnType<typeof signal<string | null>>;
   let store: {
     canAssign: typeof canAssign;
     loading: typeof loading;
@@ -50,7 +51,9 @@ describe('ModeratorsPageComponent', () => {
     studentOptions: ReturnType<typeof signal<{ value: string; label: string }[]>>;
     fieldErrors: typeof fieldErrors;
     actionError: typeof actionError;
+    studentsError: typeof studentsError;
     load: ReturnType<typeof vi.fn>;
+    searchStudents: ReturnType<typeof vi.fn>;
     assign: ReturnType<typeof vi.fn>;
     revoke: ReturnType<typeof vi.fn>;
     clearFieldErrors: ReturnType<typeof vi.fn>;
@@ -63,6 +66,7 @@ describe('ModeratorsPageComponent', () => {
     loadError = signal<string | null>(null);
     fieldErrors = signal<ModeratorFieldErrors>({});
     actionError = signal<string | null>(null);
+    studentsError = signal<string | null>(null);
     store = {
       canAssign,
       loading,
@@ -72,7 +76,9 @@ describe('ModeratorsPageComponent', () => {
       studentOptions: signal([{ value: 's-1', label: 'Ana Perez' }]),
       fieldErrors,
       actionError,
+      studentsError,
       load: vi.fn(),
+      searchStudents: vi.fn(),
       assign: vi.fn(() => Promise.resolve(true)),
       revoke: vi.fn(() => Promise.resolve(true)),
       clearFieldErrors: vi.fn(),
@@ -277,6 +283,29 @@ describe('ModeratorsPageComponent', () => {
       expect(drawer().studentOptions()).toEqual([{ value: 's-1', label: 'Ana Perez' }]);
       expect(drawer().serverErrors()).toEqual({ student: 'community.errors.field.student' });
       expect(drawer().actionError()).toBe('community.errors.assign.server');
+    });
+
+    it('shows a failed student search in the drawer when there is no other error', () => {
+      studentsError.set('community.errors.load.unavailable');
+      render();
+
+      expect(drawer().actionError()).toBe('community.errors.load.unavailable');
+    });
+
+    it('keeps the action error over the student search error', () => {
+      actionError.set('community.errors.assign.server');
+      studentsError.set('community.errors.load.unavailable');
+      render();
+
+      expect(drawer().actionError()).toBe('community.errors.assign.server');
+    });
+
+    it('forwards what the drawer searches to the store', () => {
+      render();
+
+      drawer().studentSearch.emit('ana');
+
+      expect(store.searchStudents).toHaveBeenCalledWith('ana');
     });
 
     it('closes the drawer and toasts when the assignment succeeds', async () => {

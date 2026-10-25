@@ -8,6 +8,7 @@ export interface GradingFormModel {
   readonly timeoutSec: number | null;
   readonly memoryMb: number | null;
   readonly cards: readonly TestCard[];
+  readonly retiredIds?: readonly string[];
 }
 
 /**
@@ -40,7 +41,20 @@ export function compileGradingYaml(model: GradingFormModel): string {
     }
   }
 
-  return `${lines.join('\n')}\n${compileSuitesYaml(model.cards)}`;
+  return `${lines.join('\n')}\n${compileSuitesYaml(model.cards)}${compileRetiredIdsYaml(model.retiredIds ?? [])}`;
+}
+
+/**
+ * Compiles the retired ids to the `retiredIds` block of `grading.yml`, the same text
+ * `compileGradingYaml` writes. The form writes it into an existing file with `patchGradingRetiredIds`.
+ * @param retiredIds ids that earlier saves had and that cannot be reused
+ * @returns the `retiredIds` key and its list with a trailing newline, or '' when there are none
+ */
+export function compileRetiredIdsYaml(retiredIds: readonly string[]): string {
+  if (retiredIds.length === 0) {
+    return '';
+  }
+  return `${['retiredIds:', ...retiredIds.map(id => `  - ${plainOrQuoted(id)}`)].join('\n')}\n`;
 }
 
 /**

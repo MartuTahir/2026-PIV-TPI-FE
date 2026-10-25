@@ -1,0 +1,19 @@
+:host {
+  display: block;
+  min-width: 0;
+
+  --control-height: 40px;
+}
+
+.type-seg,
+.difficulty-seg {
+  display: inline-flex;
+  width: 100%;
+  height: 40px;
+}
+
+.field-select {
+  display: block;
+  width: 100%;
+  height: 40px;
+}

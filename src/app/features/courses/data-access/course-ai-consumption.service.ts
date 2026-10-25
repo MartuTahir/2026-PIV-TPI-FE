@@ -1,19 +1,20 @@
 import { HttpContext, HttpErrorResponse, type HttpResourceRef } from '@angular/common/http';
-import { Injectable, type ResourceRef, inject, resource } from '@angular/core';
+import { Injectable, type ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import {
   type Observable,
   catchError,
-  firstValueFrom,
   from,
-  fromEvent,
   map,
   mergeMap,
   of,
-  takeUntil,
+  scan,
+  startWith,
+  switchMap,
   toArray,
 } from 'rxjs';
 
-import type { CohortParticipantPageResponse } from './cohort-participant.models';
+import type { CohortParticipant, CohortParticipantPageResponse } from './cohort-participant.models';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -21,9 +22,20 @@ import type {
   CourseAiBudget,
   CourseAiDomains,
   CourseAiQuery,
+  CourseAiRoster,
   CourseAiSummary,
   CourseStudentBudgets,
 } from './course-ai-consumption.models';
+
+/** Limit fan-out after the first Courses page establishes the roster size. */
+const ROSTER_CONCURRENCY = 4;
+const ROSTER_PAGE_SIZE = 100;
+
+interface RosterProgress {
+  pages: ReadonlyMap<number, CohortParticipantPageResponse>;
+  pendingPages: number;
+  failedPages: readonly number[];
+}
 
 export interface CourseTopUpCommand {
   studentId: string;
@@ -90,50 +102,62 @@ export class CourseAiConsumptionService {
   }
 
   /**
-   * Aggregate the paginated Courses roster before client-side search, sorting or an all-students command.
-   * Angular resource owns cancellation; a single httpResource cannot combine multiple HTTP pages.
+   * Courses and LLM do not expose a joined, paginated budget roster. Use rxResource for this
+   * multi-request fallback: cancellation unsubscribes active reads and queued pages never start.
+   * Emit valid pages progressively; an incomplete snapshot is consultable but cannot be written.
    */
   studentsRosterResource(
     cohortId: () => string | undefined,
-  ): ResourceRef<CohortParticipantPageResponse | undefined> {
-    return resource({
-      params: () => cohortId(),
-      loader: async ({ params: cohort, abortSignal }): Promise<CohortParticipantPageResponse> => {
-        const fetchPage = (page: number): Promise<CohortParticipantPageResponse> =>
-          firstValueFrom(
-            this.http
-              .get<CohortParticipantPageResponse>(
-                `/course/course-cohorts/${encodeURIComponent(cohort)}/participants`,
-                {
-                  params: { page, size: 100, role: 'STUDENT' },
-                  context: quiet(),
-                },
-              )
-              .pipe(takeUntil(fromEvent(abortSignal, 'abort'))),
-          );
-        const first = await fetchPage(0);
-        const students = [...first.content];
-        for (let page = 1; page < first.totalPages; page++) {
-          if (abortSignal.aborted) throw new Error('Cohort request cancelled');
-          const next = await fetchPage(page);
-          students.push(...next.content);
-        }
-        // Completeness is about the records received: pending invitations have no account
-        // (`userId` null), so counting unique accounts would wrongly report a partial roster.
-        if (students.length < first.totalElements) throw new Error('Incomplete cohort roster');
-        const unique = new Map(
-          students.filter(student => student.userId).map(student => [student.userId, student]),
-        );
-        return {
-          ...first,
-          content: [...unique.values()],
-          page: 0,
-          size: unique.size,
-          totalPages: unique.size ? 1 : 0,
-          totalElements: unique.size,
-        };
-      },
+  ): ResourceRef<CourseAiRoster | undefined> {
+    return rxResource({
+      params: cohortId,
+      stream: ({ params: cohort }) =>
+        this.rosterPage(cohort, 0).pipe(
+          switchMap(first => {
+            validateRosterPage(first, 0);
+            const initial: RosterProgress = {
+              pages: new Map([[0, first]]),
+              pendingPages: Math.max(0, first.totalPages - 1),
+              failedPages: [],
+            };
+            const remaining = Array.from({ length: initial.pendingPages }, (_, index) => index + 1);
+            return from(remaining).pipe(
+              mergeMap(
+                page =>
+                  this.rosterPage(cohort, page).pipe(
+                    map(response => {
+                      validateRosterPage(response, page, first);
+                      return { page, response };
+                    }),
+                    catchError(() => of({ page, response: null })),
+                  ),
+                ROSTER_CONCURRENCY,
+              ),
+              scan(
+                (progress, result): RosterProgress => ({
+                  pages: result.response
+                    ? new Map(progress.pages).set(result.page, result.response)
+                    : progress.pages,
+                  pendingPages: progress.pendingPages - 1,
+                  failedPages: result.response
+                    ? progress.failedPages
+                    : [...progress.failedPages, result.page],
+                }),
+                initial,
+              ),
+              map(progress => rosterSnapshot(first, progress)),
+              startWith(rosterSnapshot(first, initial)),
+            );
+          }),
+        ),
     });
+  }
+
+  private rosterPage(cohort: string, page: number): Observable<CohortParticipantPageResponse> {
+    return this.http.get<CohortParticipantPageResponse>(
+      `/course/course-cohorts/${encodeURIComponent(cohort)}/participants`,
+      { params: { page, size: ROSTER_PAGE_SIZE, role: 'STUDENT' }, context: quiet() },
+    );
   }
 
   /** True increments use the financial top-up command, never a guessed absolute replacement. */
@@ -223,4 +247,65 @@ export class CourseAiConsumptionService {
 
 function quiet(): HttpContext {
   return new HttpContext().set(SKIP_ERROR_TOAST, true);
+}
+
+/**
+ * A pending invitation is a valid roster record without an account: Courses sends it with
+ * `userId` null. Any other non-text `userId` is malformed.
+ */
+function isRosterRecord(student: CohortParticipant): boolean {
+  const userId: unknown = student.userId;
+  return userId === null || userId === undefined || typeof userId === 'string';
+}
+
+/** Only records with an account are students who can use AI or receive a budget. */
+function hasAccount(student: CohortParticipant): boolean {
+  const userId: unknown = student.userId;
+  return typeof userId === 'string' && userId.trim() !== '';
+}
+
+/** Reject malformed pagination rather than issuing an unbounded or incorrectly scoped scan. */
+function validateRosterPage(
+  page: CohortParticipantPageResponse,
+  index: number,
+  first?: CohortParticipantPageResponse,
+): void {
+  if (
+    !Array.isArray(page.content) ||
+    page.content.some(student => !isRosterRecord(student)) ||
+    page.page !== index ||
+    !Number.isSafeInteger(page.totalPages) ||
+    page.totalPages < 0 ||
+    !Number.isSafeInteger(page.totalElements) ||
+    page.totalElements < 0 ||
+    page.totalPages > page.totalElements + 1 ||
+    (page.totalPages === 0 && page.totalElements !== 0) ||
+    (first && (page.totalPages !== first.totalPages || page.totalElements !== first.totalElements))
+  ) {
+    throw new Error('Invalid or changed cohort roster pagination');
+  }
+}
+
+/** Preserve backend page order even when concurrent requests complete out of order. */
+function rosterSnapshot(
+  first: CohortParticipantPageResponse,
+  progress: RosterProgress,
+): CourseAiRoster {
+  const collected = [...progress.pages.entries()]
+    .sort(([left], [right]) => left - right)
+    .flatMap(([, page]) => page.content);
+  // Completeness counts every record received; pending invitations are not listed as students.
+  const accounts = collected.filter(hasAccount);
+  const students = [...new Map(accounts.map(student => [student.userId, student])).values()];
+  return {
+    students,
+    expectedCount: first.totalElements,
+    pendingPages: progress.pendingPages,
+    failedPages: [...progress.failedPages].sort((left, right) => left - right),
+    complete:
+      progress.pendingPages === 0 &&
+      progress.failedPages.length === 0 &&
+      students.length === accounts.length &&
+      collected.length === first.totalElements,
+  };
 }

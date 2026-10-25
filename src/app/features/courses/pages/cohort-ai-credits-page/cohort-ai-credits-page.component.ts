@@ -129,8 +129,7 @@ export class CohortAiCreditsPageComponent {
   /** Course roster with display names; empty when the Courses read failed. */
   private readonly rosterStudents = computed(() => {
     if (this.roster.error()) return [];
-    return (this.roster.value()?.content ?? [])
-      .filter(student => Boolean(student.userId))
+    return (this.roster.value()?.students ?? [])
       .map(student => ({ id: student.userId, name: getParticipantDisplayName(student) }))
       .filter(student => student.name !== '—');
   });

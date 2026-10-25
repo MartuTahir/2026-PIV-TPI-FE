@@ -407,6 +407,33 @@ export class CommunityService {
   deleteAttachment(attachmentId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/attachments/${attachmentId}`);
   }
+  /**
+   * Officially validates a post (challenge resolution) as teacher/docente.
+   */
+  validatePost(postId: string): Observable<void> {
+    return this.http.post<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`, null);
+  }
+
+  /**
+   * Removes official teacher validation from a post.
+   */
+  invalidatePost(postId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`);
+  }
+
+  /**
+   * Officially validates an answer as teacher/docente.
+   */
+  validateAnswer(answerId: string): Observable<void> {
+    return this.http.post<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`, null);
+  }
+
+  /**
+   * Removes official teacher validation from an answer.
+   */
+  invalidateAnswer(answerId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`);
+  }
 
   /**
    * Requests a one-minute Garage URL for a supported attachment. This authenticated request is

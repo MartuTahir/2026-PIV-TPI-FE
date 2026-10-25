@@ -1,4 +1,5 @@
-﻿import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -41,7 +42,7 @@ describe('RefactoringEvidenceComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [RefactoringEvidenceComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(RefactoringEvidenceComponent);
   });

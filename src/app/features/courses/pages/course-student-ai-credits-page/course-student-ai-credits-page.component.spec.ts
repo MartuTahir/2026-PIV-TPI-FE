@@ -13,7 +13,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
-import type { CohortParticipantPageResponse } from '../../data-access/cohort-participant.models';
+import type { CourseAiRoster } from '../../data-access/course-ai-consumption.models';
 import student from '../../testing/credits/professor-student.json';
 import history from '../../testing/credits/professor-history.json';
 import reservations from '../../testing/credits/professor-reservations.json';
@@ -36,8 +36,8 @@ describe('CourseStudentAiCreditsPageComponent', () => {
         }),
       },
     };
-    const roster = fakeResource<CohortParticipantPageResponse | undefined>({
-      content: [
+    const roster = fakeResource<CourseAiRoster | undefined>({
+      students: [
         {
           id: 'membership',
           userId: student.student_id,
@@ -47,10 +47,10 @@ describe('CourseStudentAiCreditsPageComponent', () => {
           status: 'VALIDATED',
         },
       ],
-      page: 0,
-      size: 1,
-      totalElements: 1,
-      totalPages: 1,
+      expectedCount: 1,
+      pendingPages: 0,
+      failedPages: [],
+      complete: true,
     });
     const rosterResource = { ...roster, set: roster.value.set };
     await TestBed.configureTestingModule({

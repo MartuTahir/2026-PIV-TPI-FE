@@ -80,7 +80,7 @@ describe('professor credit query context', () => {
     expect(courseCreditDomain('authoring', i18n)).toBe('Copiloto de autoría');
     expect(courseCreditDomain('practical_grader', i18n)).toBe('Corrector de desafíos prácticos');
     expect(courseCreditDomain(null, i18n)).toBe('Sin funcionalidad informada');
-    expect(courseCreditDomain('future', i18n)).toBe('future');
+    expect(courseCreditDomain('future', i18n)).toBe('Otro dominio');
     expect(canRetryCourseCredits(new HttpErrorResponse({ status: 403 }))).toBe(false);
     expect(canRetryCourseCredits(new HttpErrorResponse({ status: 503 }))).toBe(true);
   });

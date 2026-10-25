@@ -32,6 +32,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { describeCalibrationError } from '../../../../data-access/calibration-facade';
 import {
   CalibrationRun,
@@ -65,6 +66,15 @@ const SCORE_FORMAT = '1.0-2';
  * did judge the model: it is "Desaprobado", not "Con error".
  */
 export const NOT_PASSED_CODE = 'PAR14_NOT_MET';
+
+/** Time between refreshes of the runs list while a run has not finished yet. */
+export const RUNS_REFRESH_MS = 5000;
+
+/** Refreshes to wait for a started run to be listed before giving up on it (one minute). */
+export const STARTED_RUN_MAX_WAITS = 12;
+
+/** States llm-service gives a run that has not finished: QUEUED until a worker takes it, then RUNNING. */
+const UNFINISHED_STATES: ReadonlySet<string> = new Set(['QUEUED', 'RUNNING']);
 
 /** Promotion states with their own text; any other one is shown as it came, never as a key. */
 const PROMOTION_STATES: ReadonlySet<string> = new Set(['PROMOTED', 'ACTIVATED', 'FAILED', 'NONE']);
@@ -107,9 +117,6 @@ export class GoldenSetRunsPageComponent {
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
-
-  /** Sequence of the last detail request, to drop out-of-order responses. */
-  private detailRequestId = 0;
 
   protected readonly help = GOLDEN_SET_RUNS_HELP_TOPICS;
 
@@ -205,20 +212,102 @@ export class GoldenSetRunsPageComponent {
     return error ? this.messageOf(error) : null;
   });
 
-  /** Run selected for the per-dimension detail. */
-  readonly selectedRun = signal<CalibrationRun | null>(null);
+  /** Id of the run whose per-dimension detail is open; null when the drawer is closed. */
+  readonly selectedRunId = signal<string | null>(null);
 
-  /** Last operation error, shown as a callout. */
+  /** Detail of the selected run. The resource drops responses for a previous id on its own. */
+  readonly runDetail = this.service.runResource(this.selectedRunId);
+
+  /** Run selected for the per-dimension detail, once its detail has loaded. */
+  readonly selectedRun = computed<CalibrationRun | null>(() => {
+    if (!this.selectedRunId() || this.runDetail.isLoading() || this.runDetail.error()) {
+      return null;
+    }
+    return (this.runDetail.value() as CalibrationRun | undefined) ?? null;
+  });
+
+  /** Mapped error of the detail read, when it failed. */
+  readonly detailError = computed<string | null>(() => {
+    const error = this.runDetail.error();
+    return this.selectedRunId() && error ? this.messageOf(error) : null;
+  });
+
+  /** Last operation error. */
   readonly errorMessage = signal<string | null>(null);
 
   /** Expected evaluator unavailability is a warning; other failures remain errors. */
   readonly errorTone = signal<'warning' | 'danger'>('danger');
+
+  /** Error shown as a callout: the last operation one, or else the detail read one. */
+  readonly calloutMessage = computed<string | null>(
+    () => this.errorMessage() ?? this.detailError(),
+  );
+
+  /** Tone of the callout; a failed detail read is always an error. */
+  readonly calloutTone = computed<'warning' | 'danger'>(() =>
+    this.errorMessage() ? this.errorTone() : 'danger',
+  );
 
   /** Confirmation shown after starting a run. */
   readonly successMessage = signal<string | null>(null);
 
   /** Whether a start request is in flight. */
   readonly isStarting = signal(false);
+
+  /** Id of the last run started from this page, as the start answer reported it. */
+  private readonly startedRunId = signal<string | null>(null);
+
+  /**
+   * Whether the list is still behind llm-service: a run is queued or running, or the run just
+   * started is not listed yet. The start answers 202 and the run advances in the background, so
+   * one reload after it left the table frozen in QUEUED while the detail showed the progress.
+   */
+  readonly hasUnfinishedRuns = computed<boolean>(() => {
+    const rows = this.runRows();
+    const started = this.startedRunId();
+    return (
+      rows.some(run => UNFINISHED_STATES.has(readRunVerdict(run) ?? '')) ||
+      (started !== null && !rows.some(run => readRunId(run) === started))
+    );
+  });
+
+  /** Refreshes that found the started run still missing from the list. */
+  private startedRunWaits = 0;
+
+  constructor() {
+    // Refreshes the list until every run finished. pollEvery skips the ticks while the tab is
+    // hidden or a load is in flight, and stops when the page is destroyed.
+    // ponytail: fixed interval; switch to backoff or server push if many admins watch long runs.
+    pollEvery(() => this.refreshUnfinishedRuns(), {
+      intervalMs: RUNS_REFRESH_MS,
+      isBusy: () => this.runs.isLoading(),
+    });
+  }
+
+  /**
+   * One tick of the refresh: reads the list again while it is behind llm-service. A failed load
+   * stops it (the retry callout takes over). The started run is forgotten once it is listed, or
+   * after {@link STARTED_RUN_MAX_WAITS} refreshes without it, so a run the list never shows does
+   * not keep the page asking forever.
+   */
+  private refreshUnfinishedRuns(): void {
+    // `error()` first: `value()` throws while the query is in error.
+    if (this.runs.error()) {
+      return;
+    }
+    const started = this.startedRunId();
+    if (started !== null) {
+      const listed = this.runRows().some(run => readRunId(run) === started);
+      if (listed || this.startedRunWaits >= STARTED_RUN_MAX_WAITS) {
+        this.startedRunId.set(null);
+      } else {
+        this.startedRunWaits++;
+      }
+    }
+    if (this.hasUnfinishedRuns()) {
+      this.runs.reload();
+    }
+  }
 
   /** Per-dimension errors of the selected run. */
   readonly selectedDimensionErrors = computed<DimensionError[]>(() => {
@@ -284,8 +373,10 @@ export class GoldenSetRunsPageComponent {
       .startRun()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: started => {
           this.isStarting.set(false);
+          this.startedRunWaits = 0;
+          this.startedRunId.set(started ? (readRunId(started) ?? null) : null);
           this.runs.reload();
           this.successMessage.set(this.i18n.t('admin.calibration.runs.started'));
         },
@@ -437,8 +528,9 @@ export class GoldenSetRunsPageComponent {
   }
 
   /**
-   * Loads the per-dimension detail of a run. A newer call wins: responses that
-   * arrive after a later click are dropped.
+   * Opens the per-dimension detail of a run. The detail resource is keyed by
+   * the selected id, so a newer click wins over a response still in flight.
+   * Selecting the same run again retries its read.
    *
    * @param run the run to inspect.
    */
@@ -449,32 +541,18 @@ export class GoldenSetRunsPageComponent {
       this.errorMessage.set(this.i18n.t('admin.calibration.errors.noRunId'));
       return;
     }
-    const requestId = ++this.detailRequestId;
     this.errorMessage.set(null);
     this.errorTone.set('danger');
-    this.selectedRun.set(null);
-    this.service
-      .getRun(runId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: detail => {
-          if (requestId === this.detailRequestId) {
-            this.selectedRun.set(detail as CalibrationRun);
-          }
-        },
-        error: error => {
-          if (requestId === this.detailRequestId) {
-            this.errorMessage.set(this.messageOf(error));
-            this.errorTone.set('danger');
-          }
-        },
-      });
+    if (this.selectedRunId() === runId) {
+      this.runDetail.reload();
+      return;
+    }
+    this.selectedRunId.set(runId);
   }
 
   /** Closes the detail drawer; a response still in flight is dropped. */
   closeDetail(): void {
-    this.detailRequestId++;
-    this.selectedRun.set(null);
+    this.selectedRunId.set(null);
   }
 
   /**

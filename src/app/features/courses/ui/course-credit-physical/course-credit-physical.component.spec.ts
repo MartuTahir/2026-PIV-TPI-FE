@@ -49,8 +49,8 @@ describe('CourseCreditPhysicalComponent', () => {
     data.physical.domains[1].key = null;
     fixture.componentRef.setInput('report', { ...data.physical });
     fixture.detectChanges();
-    // Same labels as AI consumption: a new domain stays traceable by its code, none is unattributed.
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('future-domain');
+    // Same labels as AI consumption: a new domain is "Otro dominio", none is unattributed.
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Otro dominio');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Sin funcionalidad informada',
     );

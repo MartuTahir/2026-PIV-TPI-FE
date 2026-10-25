@@ -23,7 +23,7 @@
 .integration-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
+  align-items: start;
   gap: var(--space-4);
   padding: var(--space-5);
   border: 1px solid var(--border-subtle);
@@ -44,6 +44,11 @@
 .integration-icon-discord {
   background: color-mix(in srgb, var(--accent-secondary) 14%, transparent);
   color: var(--accent-secondary);
+}
+
+.integration-icon-sound {
+  background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
+  color: var(--tpi-primary);
 }
 
 .integration-info {
@@ -68,8 +73,39 @@
 }
 
 .integration-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   font-size: var(--fs-h3);
   overflow-wrap: anywhere;
+}
+
+.help-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tpi-text-secondary);
+  font: inherit;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.help-mark:hover,
+.help-mark:focus-visible {
+  color: var(--tpi-text);
+  border-color: var(--tpi-primary);
+}
+
+.help-mark:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
 
 .integration-status {
@@ -227,6 +263,9 @@
 }
 
 .category-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   font-weight: 600;
 }
 

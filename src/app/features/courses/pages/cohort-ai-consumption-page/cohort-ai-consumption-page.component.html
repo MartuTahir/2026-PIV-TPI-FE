@@ -111,7 +111,7 @@
         </div>
       }
     </section>
-    <section aria-labelledby="students" [attr.aria-busy]="studentLoading()">
+    <section aria-labelledby="students" [attr.aria-busy]="studentLoading() || rosterPending()">
       <div class="section-head">
         <div>
           <h2 #studentHeading tabindex="-1" id="students">{{ t('students') }}</h2>
@@ -151,6 +151,24 @@
         }
       </div>
       <p class="muted">{{ t('sortHint') }}</p>
+      @if (!studentError() && !studentLoading() && !rosterComplete()) {
+        <generic-callout
+          [tone]="rosterPending() ? 'info' : 'danger'"
+          [title]="t(rosterPending() ? 'rosterLoadingTitle' : 'rosterIncompleteTitle')"
+        >
+          {{
+            t('rosterProgress', {
+              loaded: roster.value()?.students?.length ?? 0,
+              total: roster.value()?.expectedCount ?? 0,
+            })
+          }}
+          @if (!rosterPending()) {
+            <generic-button variant="ghost" size="sm" (click)="retryStudents()">
+              {{ t('retry') }}
+            </generic-button>
+          }
+        </generic-callout>
+      }
       @if (historicalCount()) {
         <generic-callout tone="info">
           {{ t('historicalAllocations', { count: historicalCount() }) }}
@@ -179,7 +197,7 @@
           [searchable]="false"
           [pageSize]="pageSize"
           [caption]="t('students')"
-          [emptyMessage]="t('emptyStudents')"
+          [emptyMessage]="t(rosterComplete() ? 'emptyStudents' : 'rosterLoadingTitle')"
           (sortChange)="onSort($event)"
         >
           <ng-template genericTableCell="allocatedRank" let-row>
@@ -228,7 +246,7 @@
           </div>
         }
       }
-      @if (!studentError() && !studentLoading()) {
+      @if (!studentError() && !studentLoading() && rosterComplete()) {
         <p class="muted">{{ t('allHint', { count: activeRows().length }) }}</p>
       }
     </section>

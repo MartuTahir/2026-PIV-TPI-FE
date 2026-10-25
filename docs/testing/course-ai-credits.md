@@ -127,7 +127,7 @@ There is no period filter: balances are current and do not depend on dates. No U
 - **Physical tokens and cost (USD)** describe model usage and appear only in Consumption and in the student detail; institutional features (moderation, evaluation) can have tokens and cost without any student charge.
 - **Credits** are the student budget charged by the backend; they appear only in Credits. Nothing converts USD to credits or adds physical and financial amounts.
 - USD uses one format everywhere (`formatUsd`, every significant decimal, never rounded to zero). An unknown total shows its known subtotal marked incomplete; null is never zero.
-- Feature names come from the AI consumption labels (`domainLabel`) on both sections; an unknown key is shown by its code.
+- Feature names come from the AI consumption labels (`domainLabel`) on both sections; an unknown key is shown as "Otro dominio" (Other domain), as in AI consumption.
 
 ### Errors and stale data
 

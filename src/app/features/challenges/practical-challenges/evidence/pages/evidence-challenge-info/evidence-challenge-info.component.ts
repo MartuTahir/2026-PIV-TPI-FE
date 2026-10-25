@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericCard,
   GenericEmptyState,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
@@ -16,6 +17,7 @@ import {
   readFailure,
   technicalState,
 } from '../../../../practical-review/data-access/attempt-feedback.rules';
+import { CommunityMarkdownComponent } from '../../../../../community/ui/community-markdown/community-markdown.component';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dimension-breakdown/dimension-breakdown.component';
 
@@ -26,9 +28,11 @@ import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dim
     RouterLink,
     GenericButton,
     GenericButtonStyle,
+    GenericCard,
     GenericEmptyState,
     GenericSkeleton,
     TPipe,
+    CommunityMarkdownComponent,
     DimensionBreakdownComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -87,9 +91,26 @@ import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dim
         } @else if (attempt(); as data) {
           <strong>{{ data.challengeTitle }}</strong>
           <p>{{ 'evidencePanel.tabs.info.statementScope' | t }}</p>
-          <p class="statement">
-            {{ data.statement || ('evidencePanel.tabs.info.noStatement' | t) }}
-          </p>
+          @if (data.statement) {
+            <generic-card padding="md">
+              <!-- A long statement scrolls inside its card, so the delivery and the grade stay in reach. -->
+              <div
+                class="statement-scroll"
+                role="region"
+                tabindex="0"
+                [attr.aria-label]="'evidencePanel.tabs.info.statementRegion' | t"
+              >
+                <app-community-markdown
+                  class="statement"
+                  [source]="data.statement"
+                  [topHeadingLevel]="4"
+                  [asDocument]="true"
+                />
+              </div>
+            </generic-card>
+          } @else {
+            <p>{{ 'evidencePanel.tabs.info.noStatement' | t }}</p>
+          }
         }
       </section>
       <section
@@ -217,10 +238,17 @@ import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dim
       color: var(--tpi-text-secondary);
       overflow-wrap: anywhere;
     }
+    .statement-scroll {
+      max-height: min(60vh, 36rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-inline-end: var(--space-2);
+    }
     .statement {
-      white-space: pre-wrap;
+      display: block;
+      min-width: 0;
+      max-width: 80ch;
       color: var(--tpi-text);
-      line-height: 1.7;
     }
   `,
 })

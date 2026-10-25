@@ -1,90 +1,80 @@
-<generic-drawer
-  [open]="open()"
+<generic-modal
+  [(open)]="open"
   (closed)="handleClose()"
-  [title]="'notifications.guide.title' | t"
-  [subtitle]="'notifications.guide.subtitle' | t"
+  [title]="titleText()"
+  [subtitle]="subtitleText()"
   [closeLabel]="'notifications.guide.closeLabel' | t"
-  size="lg"
-  side="right"
+  size="xl"
 >
-  <div class="guide-container">
-    <generic-tabs [tabs]="tabs()" [activeId]="activeTab()" (activeIdChange)="onTabChange($event)" />
+  <div class="guide">
+    <p class="guide-audience">
+      <span class="guide-audience-icon" aria-hidden="true">
+        <generic-icon [name]="forProfessor() ? 'book' : 'user'" [size]="18" />
+      </span>
+      <span>{{ audienceKey() | t }}</span>
+    </p>
 
-    <div class="guide-content" role="region" [attr.aria-label]="activeTabLabel()">
-      @switch (activeTab()) {
-        @case ('telegram') {
-          <section class="guide-section">
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.telegram.step1Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.telegram.step1Desc' | t }}</p>
-            </article>
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.telegram.step2Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.telegram.step2Desc' | t }}</p>
-            </article>
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.telegram.step3Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.telegram.step3Desc' | t }}</p>
-            </article>
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.telegram.step4Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.telegram.step4Desc' | t }}</p>
-            </article>
-          </section>
-        }
-        @case ('discord') {
-          <section class="guide-section">
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.discord.step1Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.discord.step1Desc' | t }}</p>
-            </article>
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.discord.step2Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.discord.step2Desc' | t }}</p>
-            </article>
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.discord.step3Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.discord.step3Desc' | t }}</p>
-            </article>
-          </section>
-        }
-        @case ('personal') {
-          <section class="guide-section">
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.personal.step1Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.personal.step1Desc' | t }}</p>
-            </article>
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.personal.step2Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.personal.step2Desc' | t }}</p>
-            </article>
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.personal.step3Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.personal.step3Desc' | t }}</p>
-            </article>
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.personal.step4Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.personal.step4Desc' | t }}</p>
-            </article>
-          </section>
-        }
-        @case ('alerts') {
-          <section class="guide-section">
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.alerts.step1Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.alerts.step1Desc' | t }}</p>
-            </article>
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.alerts.step2Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.alerts.step2Desc' | t }}</p>
-            </article>
-            <article class="guide-step">
-              <h4 class="step-title">{{ 'notifications.guide.alerts.step3Title' | t }}</h4>
-              <p class="step-desc">{{ 'notifications.guide.alerts.step3Desc' | t }}</p>
-            </article>
-          </section>
-        }
+    <div class="guide-tabs" role="tablist" [attr.aria-label]="titleText()">
+      @for (tab of tabs(); track tab.id) {
+        <button
+          genericButton
+          variant="quiet"
+          type="button"
+          role="tab"
+          class="guide-tab"
+          [class.is-active]="tab.id === activeTab()"
+          [attr.aria-selected]="tab.id === activeTab()"
+          [id]="'guide-tab-' + tab.id"
+          (click)="onTabChange(tab.id)"
+        >
+          @switch (tab.id) {
+            @case ('telegram') {
+              <app-telegram-mark />
+            }
+            @case ('discord') {
+              <app-discord-mark />
+            }
+            @default {
+              <generic-icon [name]="tabIcon(tab.id)" [size]="16" />
+            }
+          }
+          {{ tab.label }}
+        </button>
       }
     </div>
+
+    <div
+      class="guide-content"
+      role="tabpanel"
+      [attr.aria-label]="activeTabLabel()"
+      [attr.aria-labelledby]="'guide-tab-' + activeTab()"
+    >
+      <ol class="guide-steps">
+        @for (step of steps(); track step.titleKey; let index = $index) {
+          <li class="guide-step" [class.guide-step-current]="index === 0">
+            <span class="guide-index" aria-hidden="true">{{ index + 1 }}</span>
+            <article class="guide-card">
+              <span class="guide-step-icon" aria-hidden="true">
+                @switch (step.mark) {
+                  @case ('telegram') {
+                    <app-telegram-mark />
+                  }
+                  @case ('discord') {
+                    <app-discord-mark />
+                  }
+                  @default {
+                    <generic-icon [name]="step.icon" [size]="18" />
+                  }
+                }
+              </span>
+              <div>
+                <h3 class="step-title">{{ heading(step.titleKey) }}</h3>
+                <p class="step-desc">{{ step.descKey | t }}</p>
+              </div>
+            </article>
+          </li>
+        }
+      </ol>
+    </div>
   </div>
-</generic-drawer>
+</generic-modal>

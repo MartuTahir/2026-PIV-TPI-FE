@@ -30,7 +30,6 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { creditErrorKey } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import type { CreditHistoryView } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { CreditAvailabilityComponent } from '../../../../shared/ai-credits/ui/credit-availability/credit-availability.component';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   canRetryCourseCredits,
@@ -51,7 +50,6 @@ import { CourseCreditHistoryComponent } from '../../ui/course-credit-history/cou
   imports: [
     DatePipe,
     TPipe,
-    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericDisclosure,
@@ -103,7 +101,7 @@ export class CourseStudentAiCreditsPageComponent {
   readonly names = computed<Record<string, string>>(() => {
     if (this.roster.error()) return {};
     return Object.fromEntries(
-      (this.roster.value()?.content ?? [])
+      (this.roster.value()?.students ?? [])
         .map((student): [string, string] => [student.userId, getParticipantDisplayName(student)])
         .filter(([, name]) => name !== '—'),
     );

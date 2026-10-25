@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import type { Observable } from 'rxjs';
@@ -19,10 +20,12 @@ import {
   GenericButton,
   GenericEmptyState,
   GenericIcon,
+  GenericIconButton,
   GenericPagination,
   GenericSkeleton,
   GenericTabs,
   GenericTitle,
+  GenericTooltip,
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
@@ -35,7 +38,7 @@ import { joinedPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
 import type { UserNotification } from '../../data-access/models/notification.model';
-import { categoryLabel } from '../../data-access/notification-category-label';
+import { filterTabLabel } from '../../data-access/notification-category-label';
 import {
   EMPTY_NOTIFICATION_FILTERS,
   filtersFromQuery,
@@ -55,6 +58,7 @@ import { NotificationChannelsComponent } from '../../ui/notification-channels/no
 import { NotificationFiltersComponent } from '../../ui/notification-filters/notification-filters.component';
 import { InvitationListComponent } from '../../ui/invitation-list/invitation-list.component';
 import { InvitationManagerComponent } from '../../ui/invitation-manager/invitation-manager.component';
+import { NotificationGuideDrawerComponent } from '../../ui/notification-guide-drawer/notification-guide-drawer.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Items per page, as agreed for this screen. */
@@ -87,15 +91,18 @@ const TABS_ID_PREFIX = 'notifications';
     GenericButton,
     GenericEmptyState,
     GenericIcon,
+    GenericIconButton,
     GenericPagination,
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    GenericTooltip,
     NotificationCardComponent,
     NotificationChannelsComponent,
     NotificationFiltersComponent,
     InvitationListComponent,
     InvitationManagerComponent,
+    NotificationGuideDrawerComponent,
     TPipe,
   ],
   templateUrl: './notifications-page.component.html',
@@ -108,6 +115,7 @@ export class NotificationsPageComponent {
   private readonly names = inject(UserLookupService);
   private readonly chatPanel = inject(ChatPanelStateService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
@@ -117,6 +125,7 @@ export class NotificationsPageComponent {
 
   /** Professors manage the invites of their courses; students answer them. */
   protected readonly isProfessor = computed(() => this.tokens.roles().includes('PROFESSOR'));
+  protected readonly invitationGuideOpen = signal(false);
   protected readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
   protected readonly hasInvitations = computed(() => this.isProfessor() || this.isStudent());
 
@@ -191,18 +200,6 @@ export class NotificationsPageComponent {
     groupByDay(this.visibleItems(), this.now(), this.i18n.locale()),
   );
 
-  private readonly categoryNames = computed(
-    () =>
-      new Map(
-        this.service
-          .categories()
-          .map(category => [
-            category.code,
-            categoryLabel(this.i18n, category.code, category.defaultLabel),
-          ]),
-      ),
-  );
-
   constructor() {
     effect(() => {
       const { filters, page } = this.state();
@@ -233,6 +230,10 @@ export class NotificationsPageComponent {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  back(): void {
+    this.location.back();
   }
 
   clearFilters(): void {
@@ -291,7 +292,7 @@ export class NotificationsPageComponent {
   }
 
   itemCategory(item: UserNotification): string | null {
-    return this.categoryNames().get(item.category ?? 'OTHER') ?? null;
+    return item.category ? filterTabLabel(this.i18n, item.category) : null;
   }
 
   onNotificationSelected(item: UserNotification): void {
