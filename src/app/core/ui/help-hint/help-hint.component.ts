@@ -215,11 +215,12 @@ export class HelpHintComponent {
         if (!target || !panel) return;
         if (panel.contains(target) || this.host.nativeElement.contains(target)) return;
 
-        // A click on the mascot makes it jump instead of closing the help. Only while it is on
-        // stage: with no mascot, that column is just page and a click there closes as usual. The
+        // A click on the mascot makes it jump instead of closing the help. Only while it is really
+        // on stage (`stage.active`): with no WebGL, a model that did not load or a lost context
+        // there is no mascot, and that column is just page, so a click there closes as usual. The
         // canvas lets pointer events through, so the click is stopped here (this listener runs
         // first, in the capture phase): what is under the mascot must not be activated too.
-        if (this.mascotShown && this.isOnMascot(event)) {
+        if (this.mascotShown && this.stage.active && this.isOnMascot(event)) {
           event.preventDefault();
           event.stopPropagation();
           this.stage.poke();
@@ -372,7 +373,7 @@ export class HelpHintComponent {
 
   /** The mascot reacts to a step change: a hop, or a cheer on the last one, and talks. */
   private react(): void {
-    if (!this.mascotShown) return;
+    if (!this.mascotShown || !this.stage.active) return;
     if (this.isLast()) this.stage.cheer();
     else this.stage.hop();
     this.stage.speak(this.readingTime());

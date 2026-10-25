@@ -52,12 +52,15 @@ describe('HelpHintComponent', () => {
     cheer: vi.fn<HelpMascotStage['cheer']>(),
     speak: vi.fn<HelpMascotStage['speak']>(),
     poke: vi.fn<HelpMascotStage['poke']>(),
+    /** True while a mascot is on stage; a real stage stays inactive when it could not draw one. */
+    active: true,
   };
   let loadSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     loadSpy = vi.fn();
+    stage.active = true;
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -728,6 +731,20 @@ describe('HelpHintComponent', () => {
       expect(stage.hide).toHaveBeenCalledTimes(1);
     });
 
+    it('asks nothing of the stage when no mascot could be drawn', async () => {
+      create({ mascot: { kind: 'fox' } });
+      await open();
+      stage.active = false;
+      stage.speak.mockClear();
+
+      await press('Enter');
+      await press('Enter');
+
+      expect(stage.hop).not.toHaveBeenCalled();
+      expect(stage.cheer).not.toHaveBeenCalled();
+      expect(stage.speak).not.toHaveBeenCalled();
+    });
+
     it('hops when the step changes and cheers on the last one', async () => {
       create({ mascot: { kind: 'fox' } });
       await open();
@@ -839,6 +856,26 @@ describe('HelpHintComponent', () => {
         expect(reached).not.toHaveBeenCalled();
         expect(click.defaultPrevented).toBe(true);
         expect(stage.poke).toHaveBeenCalledTimes(1);
+        under.remove();
+      });
+
+      it('with no mascot drawn (no WebGL, a model that did not load, a lost context), that column is page: the click closes the help and reaches what is under it', async () => {
+        await openBesideTheButton({ kind: 'fox' });
+        stage.active = false;
+        const under = document.createElement('a');
+        under.href = '#under-the-mascot';
+        const reached = vi.fn((event: Event) => event.preventDefault());
+        under.addEventListener('click', reached);
+        document.body.appendChild(under);
+
+        under.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 180, clientY: 250 }),
+        );
+        await settle();
+
+        expect(reached).toHaveBeenCalledTimes(1);
+        expect(stage.poke).not.toHaveBeenCalled();
+        expect(panel()).toBeNull();
         under.remove();
       });
 
