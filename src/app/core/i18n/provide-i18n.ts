@@ -1,5 +1,6 @@
 import { DOCUMENT, registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
+import localePt from '@angular/common/locales/pt';
 import {
   EnvironmentProviders,
   effect,
@@ -25,6 +26,7 @@ export function provideI18n(): EnvironmentProviders {
   // Angular ships `en` built in; `es-AR` must be registered so its pipes and
   // `formatNumber` / `formatDate` can format with `I18nPort.locale`.
   registerLocaleData(localeEsAr, 'es-AR');
+  registerLocaleData(localePt, 'pt-BR');
   return makeEnvironmentProviders([
     provideTransloco({
       config: {

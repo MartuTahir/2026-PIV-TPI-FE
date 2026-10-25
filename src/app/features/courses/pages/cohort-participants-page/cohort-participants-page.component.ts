@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
 import { of } from 'rxjs';
 
@@ -31,7 +31,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -50,6 +50,7 @@ import {
   ParticipantCsvColumn,
   participantsCsv,
 } from '../../data-access/participants-csv';
+import { studentProgressLink } from '../../data-access/student-progress-link';
 import { ParticipantsExportModalComponent } from '../../ui/participants-export-modal/participants-export-modal.component';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
@@ -150,11 +151,13 @@ function safeResourceContent<T>(
 })
 export class CohortParticipantsPageComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly contextFacade = inject(CohortContextFacade);
   private readonly participantsService = inject(CohortParticipantsService);
   private readonly coursesService = inject(CoursesService);
   private readonly cohortGroupsService = inject(CohortGroupsService);
-  private readonly blobSaver = inject(BLOB_SAVER);
+  /** Saves the generated files: the shared download of core (audit #1314, B-02). */
+  private readonly exportService = inject(ExportService);
   private readonly toast = inject(ToastService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly i18n = inject(I18nPort);
@@ -758,6 +761,16 @@ export class CohortParticipantsPageComponent {
     this.page.set(0);
   }
 
+  /** Opens the progress of a student; the route is addressed by the user id, not the membership. */
+  openProgress(participant: CohortParticipant): void {
+    const cohortId = this.effectiveCohortId();
+    if (!cohortId || !participant.userId) {
+      return;
+    }
+    const link = studentProgressLink(cohortId, participant.userId);
+    void this.router.navigate([...link.commands], { queryParams: link.queryParams });
+  }
+
   openStatusModal(participant: CohortParticipant): void {
     this.statusModalParticipant.set(participant);
     this.statusWithdrawReason.set('');
@@ -1200,7 +1213,10 @@ export class CohortParticipantsPageComponent {
       },
       this.i18n.locale(),
     );
-    this.blobSaver(new Blob([csv], { type: 'text/csv;charset=utf-8' }), this.exportFileName());
+    this.exportService.saveBlob(
+      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+      this.exportFileName(),
+    );
     this.isExportModalOpen.set(false);
     this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
   }

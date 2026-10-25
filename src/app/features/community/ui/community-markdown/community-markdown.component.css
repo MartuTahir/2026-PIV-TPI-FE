@@ -49,6 +49,40 @@ app-community-markdown .markdown-html h3 {
 }
 
 /*
+ * A document keeps its headings in order but, deep in the page, h4 and h5 would read as body text:
+ * each level gets its own size and the sections breathe.
+ */
+app-community-markdown .markdown-html.is-document {
+  line-height: 1.7;
+}
+
+app-community-markdown .markdown-html.is-document :is(h2, h3, h4, h5, h6) {
+  margin-top: var(--space-4);
+}
+
+app-community-markdown .markdown-html.is-document > :first-child {
+  margin-top: 0;
+}
+
+app-community-markdown .markdown-html.is-document h4 {
+  padding-block-end: var(--space-2);
+  border-block-end: var(--border-width) solid var(--border-subtle);
+  font-size: var(--fs-h3);
+}
+
+/* A section of the document: set apart by its accent bar and colour, not only by its size. */
+app-community-markdown .markdown-html.is-document h5 {
+  padding-inline-start: var(--space-2);
+  border-inline-start: 3px solid var(--accent-primary-text);
+  color: var(--accent-primary-text);
+  font-size: var(--fs-lead);
+}
+
+app-community-markdown .markdown-html.is-document li + li {
+  margin-top: var(--space-2);
+}
+
+/*
  * --accent-primary-text is the kit accent meant for text: at least 4.5:1 (WCAG AA) on
  * --bg-surface and --bg-app in the four modes. --accent-primary gave 4.10:1 in light/arcade.
  */
@@ -61,6 +95,13 @@ app-community-markdown .markdown-html a {
 app-community-markdown .markdown-html code {
   font-family: var(--font-mono);
   font-size: var(--fs-small);
+}
+
+/* In a document, inline code reads as a term, not as a stray monospace word. */
+app-community-markdown .markdown-html.is-document :not(pre) > code {
+  padding: 0.1em var(--space-1);
+  background: var(--bg-surface-alt);
+  border-radius: var(--radius-control);
 }
 
 /* A code block inside a list or a quote: the top-level ones are generic-code-block. */

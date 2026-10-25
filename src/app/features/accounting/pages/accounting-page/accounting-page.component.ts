@@ -82,9 +82,10 @@ import {
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
- * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
- * is a 400). The list filters, groups and pages them locally, so it pages only these: when a
- * ledger holds more, `truncatedAt` tells the list to say that the totals and pages are partial.
+ * Movements requested per page, the maximum both history endpoints accept (a larger size is a
+ * 400). The API service reads every page of the period up to `MAX_PAGES_PER_READ`, and the list
+ * filters, groups and pages them locally: only when a ledger holds more than the cap does
+ * `truncatedAt` tell the list to say that the totals and pages are partial.
  */
 const MOVEMENTS_PAGE_SIZE = 100;
 
@@ -234,6 +235,17 @@ export class AccountingPageComponent {
     // The effects run after construction, once the errors below are defined.
     effect(() => this.logLoadError('courses', this.coursesError()));
     effect(() => this.logLoadError('course', this.courseError()));
+
+    // One page draws the three views, so the window keeps the scroll of the view left behind
+    // (e.g. "Ver más" at the bottom of the wallet): each new view starts at its top.
+    let shownView: AccountingView | null = null;
+    effect(() => {
+      const view = this.view();
+      if (shownView !== null && shownView !== view && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0 });
+      }
+      shownView = view;
+    });
 
     // The second row of the wallet is still below the screen until the top of its first card
     // comes in (a little over the bottom edge, where the hint sits). Once the student reaches it,

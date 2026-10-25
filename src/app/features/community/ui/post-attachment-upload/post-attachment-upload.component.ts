@@ -93,6 +93,8 @@ export class PostAttachmentUploadComponent {
   );
   readonly maxSizeHint = (maxSizeMb: number): string =>
     this.i18n.t('community.attachments.maxSizeHint', { maxSizeMb });
+  readonly rejectionMessage = (name: string, maxSizeMb: number): string =>
+    this.i18n.t('community.attachments.rejectionMessage', { name, maxSizeMb });
 
   constructor() {
     effect(() => this.syncPreviews(this.items()));
