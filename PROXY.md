@@ -134,6 +134,19 @@ npm run dev:sql                                # front con proxy.conf.practical-
 
 Qué probar: elegir un nivel, mover pesos, abrir los criterios de estilo, prender criterios y poner un parámetro fuera de rango (por ejemplo 999 sentencias) para ver la marca "Revisar". En LLM, revisá y guardá la rúbrica: el mock solo acepta el evaluador LLM cuando ya hay una rúbrica guardada.
 
+### Plan híbrido (`/grading-plan`) detrás del flag `gradingPlanEnabled`
+
+Con el flag **apagado** (`gradingPlanEnabled: false` en todos los `src/environments/environment*.ts`, el valor commiteado) la pestaña usa la rúbrica de arriba. Con el flag **prendido** edita el plan híbrido del backend: un solo plan con lo que corrige el sistema y lo que corrige la IA, pesos absolutos que suman 100 %, nota para aprobar, mínimo por evaluación, versión candidata/activa y aprobación del prompt de cada evaluación de IA.
+
+```bash
+PRACTICAL_AUTHORING_MOCK=1 npm run mock:auth   # el mock sirve también las rutas del plan (en memoria)
+npm run dev:grading-plan                       # front en :4201 con environment.ts reemplazado por src/environments/grading-plan.preview.ts (flag en true)
+```
+
+`dev:grading-plan` usa la configuración `grading-plan` de `angular.json` (proxy `proxy.conf.practical-mock.cjs`, /api -> :8001). Si el mock corre en otro puerto, pasá `MOCK_SERVER_PORT`. Para la misma pantalla con el flag apagado seguí usando `npm run dev:sql`.
+
+Qué probar: agregar una dimensión, un criterio del catálogo o un criterio de IA; "Ajustar a 100 %"; elegir un nivel como punto de partida; guardar un plan con un criterio de IA (queda como candidato) y aprobar su prompt (se activa). El mock responde 409 si el candidato cambió, 400 `VALIDATION_ERROR` con el campo si un peso está fuera de rango y un 400 genérico si los pesos no suman 100.
+
 ## 🧪 Probar contra una variante de un backend
 
 Una **variante** es tu propia versión de un micro, levantada al lado de la estable. Sin header ni cookie, todo va a la estable.
