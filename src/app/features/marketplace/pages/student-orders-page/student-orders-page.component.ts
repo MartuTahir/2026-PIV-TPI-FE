@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 import type { ItemKind } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -63,14 +64,6 @@ const PAGER_SPACE = 56;
 /** Rows per page while the area is not measured (small screens, no layout yet). */
 const FALLBACK_PAGE_SIZE = 10;
 
-/**
- * Market caps a history page at 100 purchases and has no status filter, search or totals, so the
- * newest 100 are loaded once and filtered, searched and paged here.
- * ponytail: students with more than 100 purchases in one course only see the newest 100 and no
- * counts or spent total; add server-side filters (and totals) to Market to lift it.
- */
-const HISTORY_FETCH_SIZE = 100;
-
 const ORDER_ITEM_KINDS: Record<MarketplaceItemType, ItemKind> = {
   SHIELD: 'shield',
   BOOST_XP: 'xp-boost',
@@ -96,7 +89,7 @@ interface OrderRow {
   imports: [
     AnnouncePaginationDirective,
     TPipe,
-    DatePipe,
+    AppDateTimePipe,
     DecimalPipe,
     RouterLink,
     GenericButton,
@@ -209,9 +202,9 @@ interface OrderRow {
                   </a>
                 </generic-empty-state>
               } @else {
-                @if (pageRows().length) {
+                @if (shown().length) {
                   <ol class="rows" [attr.aria-label]="'marketplace.purchases.listLabel' | t">
-                    @for (row of pageRows(); track row.order.orderId) {
+                    @for (row of shown(); track row.order.orderId) {
                       <li class="tpi-card row">
                         <div class="item">
                           <generic-item-icon [kind]="itemKind(row.order)" [size]="40" />
@@ -220,7 +213,7 @@ interface OrderRow {
                               {{ row.order.customName || ('marketplace.purchases.reward' | t) }}
                             </span>
                             <span class="muted">
-                              {{ row.order.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                              {{ row.order.createdAt | appDateTime }}
                             </span>
                           </div>
                         </div>
@@ -259,13 +252,13 @@ interface OrderRow {
                     [description]="'marketplace.orders.noResultsHint' | t"
                   />
                 }
-                @if (shown().length > pageSize()) {
+                @if (total() > pageSize()) {
                   <generic-pagination
                     appAnnouncePagination
-                    [page]="currentPage()"
+                    [page]="page()"
                     [pageSize]="pageSize()"
                     [pageSizeOptions]="noPageSizeChoices"
-                    [total]="shown().length"
+                    [total]="total()"
                     [noun]="'marketplace.orders.noun' | t"
                     [showingLabel]="'common.pagination.showing' | t"
                     [ofLabel]="'common.pagination.of' | t"
@@ -306,10 +299,23 @@ export class StudentOrdersPageComponent {
   readonly courseName = this.context.courseName(() => this.courseId());
   readonly query = linkedSignal({ source: this.courseId, computation: () => '' });
   readonly status = linkedSignal({ source: this.courseId, computation: () => 'ALL' });
-  /** Zero-based page of the filtered list. */
-  readonly page = linkedSignal({ source: this.courseId, computation: () => 0 });
+  readonly pageSize = computed(() => {
+    const height = this.areaHeight();
+    return height > 0
+      ? Math.max(1, Math.floor((height - PAGER_SPACE + GAP) / (ROW_HEIGHT + GAP)))
+      : FALLBACK_PAGE_SIZE;
+  });
+  /** Zero-based page asked to Market; a new course or page size starts over at the first one. */
+  readonly page = linkedSignal({
+    source: () => ({ courseId: this.courseId(), pageSize: this.pageSize() }),
+    computation: () => 0,
+  });
   readonly queryCourseId = computed(() => (this.showHistory() ? this.courseId() : undefined));
-  readonly history = this.queries.history(this.queryCourseId, signal(1), HISTORY_FETCH_SIZE);
+  readonly history = this.queries.history(
+    this.queryCourseId,
+    computed(() => this.page() + 1),
+    this.pageSize,
+  );
   readonly rows = computed((): readonly OrderRow[] => {
     if (this.history.error()) return [];
     return (this.history.value()?.content ?? []).map(order => {
@@ -353,6 +359,10 @@ export class StudentOrdersPageComponent {
       : null,
   );
 
+  /**
+   * Market has no status filter or search, so these only narrow the page on screen.
+   * ponytail: the filters do not look at other pages; add them to the Market query to lift it.
+   */
   readonly shown = computed(() => {
     const query = this.query().trim().toLowerCase();
     return this.rows().filter(
@@ -360,20 +370,6 @@ export class StudentOrdersPageComponent {
         (this.status() === 'ALL' || bucket === this.status()) &&
         (query === '' || (order.customName ?? '').toLowerCase().includes(query)),
     );
-  });
-
-  readonly pageSize = computed(() => {
-    const height = this.areaHeight();
-    return height > 0
-      ? Math.max(1, Math.floor((height - PAGER_SPACE + GAP) / (ROW_HEIGHT + GAP)))
-      : FALLBACK_PAGE_SIZE;
-  });
-  readonly currentPage = computed(() =>
-    Math.min(this.page(), Math.max(0, Math.ceil(this.shown().length / this.pageSize()) - 1)),
-  );
-  readonly pageRows = computed(() => {
-    const start = this.currentPage() * this.pageSize();
-    return this.shown().slice(start, start + this.pageSize());
   });
 
   /** The item type is part of the order summary; keep the neutral icon for legacy rows. */
@@ -436,12 +432,10 @@ export class StudentOrdersPageComponent {
 
   setQuery(query: string): void {
     this.query.set(query);
-    this.page.set(0);
   }
 
   setStatus(status: string | undefined): void {
     this.status.set((status as StatusFilter | undefined) ?? 'ALL');
-    this.page.set(0);
   }
 
   isCancellable(status: OrderStatus): boolean {

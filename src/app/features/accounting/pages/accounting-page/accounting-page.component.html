@@ -117,6 +117,9 @@
                 </generic-button>
               </generic-empty-state>
             } @else if (rows.length === 0) {
+              <!-- ui-kit#208: in 0.10.0 the empty state does not fill its card ("fill" and
+                   appearance="plain" come with 0.11.x); ui-kit#209: "folder" stands in for the
+                   "inbox" icon, also from 0.11.x. -->
               <generic-empty-state
                 class="recent-empty"
                 [title]="emptyTitleKey | t"

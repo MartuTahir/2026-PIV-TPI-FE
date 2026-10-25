@@ -870,12 +870,13 @@ describe('KpiDashboardPageComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        // WHEN it goes forward to the third step
+        // WHEN it goes forward to the third step with the right arrow
         for (let step = 0; step < 2; step++) {
-          const buttons = document.querySelectorAll<HTMLButtonElement>(
-            '[role="dialog"] .nav button',
+          const next = document.querySelector<HTMLButtonElement>(
+            '[role="dialog"] button[aria-label="Next"]',
           );
-          buttons[buttons.length - 1].click();
+          expect(next?.disabled).toBe(false);
+          next?.click();
           fixture.detectChanges();
           await fixture.whenStable();
           fixture.detectChanges();

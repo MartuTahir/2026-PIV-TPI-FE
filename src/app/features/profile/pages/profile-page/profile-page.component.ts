@@ -187,8 +187,19 @@ export class ProfilePageComponent {
   /** Student enrollments: `undefined` until loaded, `null` if the request failed. */
   protected readonly enrollments = signal<StudentEnrollment[] | null | undefined>(undefined);
   protected readonly enrollmentsLoading = signal(false);
-  /** Pending whitelist requests for admins; `null` while unknown. */
-  protected readonly pendingRequests = signal<number | null>(null);
+  /**
+   * Per-status counts of the whitelist review queue, read only by whoever may manage it.
+   * Asking for the counts keeps the page from downloading the whole queue just to count it.
+   */
+  protected readonly pendingSummary = this.permissions.can('manageWhitelist')
+    ? this.profileService.whitelistRequestsSummaryResource()
+    : null;
+  /** Pending whitelist requests for admins; `null` while loading or after a failure. */
+  protected readonly pendingRequests = computed(() =>
+    this.pendingSummary?.hasValue() ? this.pendingSummary.value().pending : null,
+  );
+  /** The count could not be read: the notice says so and offers a retry instead of vanishing. */
+  protected readonly pendingRequestsFailed = computed(() => !!this.pendingSummary?.error());
 
   /** The extended profile. A failed load leaves it without a value: its parts are then left out. */
   private readonly detailsResource = this.profileService.profileDetailsResource();
@@ -409,20 +420,10 @@ export class ProfilePageComponent {
     this.destroyRef.onDestroy(() => this.accentService.discardPreview());
 
     this.loadMe();
+  }
 
-    if (this.permissions.can('manageWhitelist')) {
-      this.profileService
-        .whitelistRequests()
-        .pipe(
-          catchError(() => of(null)),
-          takeUntilDestroyed(this.destroyRef),
-        )
-        .subscribe(requests =>
-          this.pendingRequests.set(
-            requests ? requests.filter(request => request.status === 'PENDING').length : null,
-          ),
-        );
-    }
+  protected retryPendingRequests(): void {
+    this.pendingSummary?.reload();
   }
 
   protected setTheme(theme: string): void {

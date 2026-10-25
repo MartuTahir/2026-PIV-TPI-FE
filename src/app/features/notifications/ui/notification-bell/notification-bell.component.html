@@ -132,7 +132,7 @@
                   (click)="onExecuteAction($event, item)"
                 >
                   @if (executingActionId() === item.id) {
-                    <generic-spinner size="sm" />
+                    <generic-spinner [label]="'kit.loading' | t" size="sm" />
                   }
                   {{ getActionLabel(item) }}
                 </generic-button>

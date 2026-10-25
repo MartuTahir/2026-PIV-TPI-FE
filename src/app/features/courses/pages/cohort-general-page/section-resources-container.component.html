@@ -115,6 +115,7 @@
     [completionDescription]="completionDescription()"
     [completionChecked]="completionChecked()"
     [completionDisabled]="completionDisabled()"
+    [extraDetails]="resourceRequirements()"
     (openFileRequested)="openFile($event)"
     (prerequisiteChosen)="goToPrerequisite($event)"
     (completionRequested)="completionRequested.emit()"

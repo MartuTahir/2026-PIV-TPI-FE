@@ -212,9 +212,10 @@ describe('AiConsumptionUsersPageComponent', () => {
     button.click();
     fixture.detectChanges();
     const first = document.body.textContent ?? '';
-    const next = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(
-      candidate => candidate.textContent?.trim() === 'Siguiente',
+    const next = document.querySelector<HTMLButtonElement>(
+      '[role="dialog"] button[aria-label="Siguiente"]',
     );
+    expect(next).not.toBeNull();
     next?.click();
     fixture.detectChanges();
 

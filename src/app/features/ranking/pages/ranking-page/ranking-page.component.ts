@@ -98,6 +98,7 @@ import type { StreakInput } from '../../ui/ranking-detail/ranking-detail.compone
 import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { compareText } from '../../../../core/format';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
 import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
@@ -186,7 +187,13 @@ interface Line {
   row: RankingRow | RankingAnonRow;
 }
 
-function compareLines(a: Line, b: Line, field: RankingSortField, dir: SortDirection): number {
+function compareLines(
+  a: Line,
+  b: Line,
+  field: RankingSortField,
+  dir: SortDirection,
+  locale?: string,
+): number {
   let cmp = 0;
   switch (field) {
     case 'pos':
@@ -195,7 +202,7 @@ function compareLines(a: Line, b: Line, field: RankingSortField, dir: SortDirect
     case 'name': {
       const nameA = a.isMe ? '' : a.label;
       const nameB = b.isMe ? '' : b.label;
-      cmp = nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+      cmp = compareText(nameA, nameB, locale, { sensitivity: 'base' });
       break;
     }
     case 'fileNumber': {
@@ -745,7 +752,7 @@ export class RankingPageComponent {
     if (v.role !== 'TEACHER') return v.availableGroups;
     return (v.groupMembers ?? [])
       .map(({ id, name }) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+      .sort((a, b) => compareText(a.name, b.name, this.i18n.locale(), { sensitivity: 'base' }));
   });
 
   /**
@@ -913,7 +920,7 @@ export class RankingPageComponent {
     const placed = this.inViewOrder(
       v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false)),
     ).map(line => line.row as RankingRow);
-    const all = rankGroups(placed, v.groupMembers ?? [], this.currentOrder());
+    const all = rankGroups(placed, v.groupMembers ?? [], this.currentOrder(), this.i18n.locale());
     const query = this.searchQuery().trim().toLowerCase();
     return query ? all.filter(group => group.name.toLowerCase().includes(query)) : all;
   });
@@ -1149,13 +1156,14 @@ export class RankingPageComponent {
 
     const field = this.sortField();
     const dir = this.sortDirection();
+    const locale = this.i18n.locale();
 
     // Cards view does not support custom column sorting; keeps natural ranking order
     if (this.viewMode() === 'cards' || (field === 'pos' && dir === 'asc')) {
       return [...list].sort((a, b) => a.position - b.position);
     }
 
-    return [...list].sort((a, b) => compareLines(a, b, field, dir));
+    return [...list].sort((a, b) => compareLines(a, b, field, dir, locale));
   });
 
   /**

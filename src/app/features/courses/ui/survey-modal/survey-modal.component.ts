@@ -257,10 +257,12 @@ export class SurveyModalComponent {
   });
 
   readonly modalTitle = computed(() => {
+    this.i18n.lang();
+    const fallback = this.i18n.t('surveys.respond.title');
     const f = this.form();
-    let raw = f?.title ?? this.survey()?.title ?? 'Encuesta de Satisfacción';
+    let raw = f?.title ?? this.survey()?.title ?? fallback;
     raw = raw.replace(/\s+y\s+NPS/gi, '').trim();
-    return raw || 'Encuesta de Satisfacción';
+    return raw || fallback;
   });
 
   readonly modalSubtitle = computed(() => {
@@ -271,11 +273,12 @@ export class SurveyModalComponent {
   });
 
   readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
     const f = this.form();
     if (!f?.sections) return [];
     return f.sections.map((s, idx) => ({
       id: s.sectionId,
-      label: s.title || `Sección ${idx + 1}`,
+      label: s.title || this.i18n.t('surveys.respond.sectionLabel', { n: idx + 1 }),
     }));
   });
 
@@ -451,8 +454,8 @@ export class SurveyModalComponent {
         this.submitting.set(false);
         this.open.set(false);
         this.toast.success(
-          '¡Encuesta enviada con éxito!',
-          'Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.',
+          this.i18n.t('surveys.respond.successToastTitle'),
+          this.i18n.t('surveys.respond.successToastBody'),
         );
         this.submitted.emit();
       },

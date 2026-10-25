@@ -2,26 +2,28 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 /**
  * Guided tour wrapper page for new users.
  */
 @Component({
   selector: 'app-guided-tour-page',
   standalone: true,
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   template: `
     <div class="tour-container">
-      <h2>¡Bienvenido/a a la plataforma!</h2>
-      <p>Hagamos un recorrido rápido para que sepas dónde está todo.</p>
+      <h2>{{ 'onboarding.tour.title' | t }}</h2>
+      <p>{{ 'onboarding.tour.lead' | t }}</p>
 
       <div class="tour-card">
-        <h3>Inicio</h3>
-        <p>Acá vas a ver tus próximas entregas y tus calificaciones.</p>
+        <h3>{{ 'onboarding.tour.homeTitle' | t }}</h3>
+        <p>{{ 'onboarding.tour.homeBody' | t }}</p>
       </div>
 
       <div class="actions">
         <generic-button variant="primary" size="md" (click)="finishTour()">
-          Finalizar recorrido
+          {{ 'onboarding.tour.finish' | t }}
         </generic-button>
       </div>
     </div>
