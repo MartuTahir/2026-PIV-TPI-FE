@@ -15,6 +15,8 @@
 .page > app-back-link,
 .page > .head,
 .page > app-route-tabs {
+  /* The back link sits at the start on its own; as a strip of the band it spans the full width. */
+  justify-self: stretch;
   margin-inline: calc(-1 * var(--shell-pad-inline));
   padding-inline: var(--shell-pad-inline);
   background: var(--tpi-surface);
