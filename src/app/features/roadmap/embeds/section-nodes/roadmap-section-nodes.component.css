@@ -72,10 +72,6 @@ li.drop-after {
   position: relative;
 }
 
-.node-list > ul {
-  margin-inline-start: var(--space-5);
-}
-
 li.dep-focus {
   z-index: 1;
   outline: 2px solid var(--tpi-primary);
@@ -88,18 +84,6 @@ li.dep-prerequisite {
 
 li.dep-dimmed {
   opacity: 0.55;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  li {
-    transition: opacity var(--duration-fast) var(--ease-out);
-  }
-}
-
-.dependency-summary {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  white-space: normal;
 }
 
 li.empty {
@@ -215,4 +199,11 @@ li.empty {
   .modal-actions {
     flex-direction: column-reverse;
   }
+}
+
+/* A jump from a prerequisite chip marks only its destination, not what it needs. */
+li[data-jump='true'] {
+  z-index: 1;
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }

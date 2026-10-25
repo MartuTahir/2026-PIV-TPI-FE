@@ -74,11 +74,15 @@ app-content-preview .markdown-html :is(h2, h3, h4, h5, h6) {
 }
 
 app-content-preview .markdown-html h2 {
-  font-size: var(--fs-h3);
+  font-size: var(--fs-h1);
 }
 
 app-content-preview .markdown-html h3 {
-  font-size: var(--fs-lead);
+  font-size: var(--fs-h2);
+}
+
+app-content-preview .markdown-html h4 {
+  font-size: var(--fs-h3);
 }
 
 app-content-preview .markdown-html a {

@@ -1,22 +1,25 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
+import { TPipe } from '../../../../core/i18n';
+
 /** Student-facing join links. Renders only the networks that have a URL. */
 @Component({
   selector: 'app-external-group-links',
   standalone: true,
+  imports: [TPipe],
   template: `
     @if (telegramUrl() || discordUrl()) {
-      <section class="links" aria-label="Grupos externos del curso">
-        <h3 class="links__title">Grupos del curso</h3>
+      <section class="links" [attr.aria-label]="'notifications.externalGroupLinks.label' | t">
+        <h3 class="links__title">{{ 'notifications.externalGroupLinks.title' | t }}</h3>
         <div class="links__actions">
           @if (telegramUrl(); as telegram) {
             <a class="links__join" [href]="telegram" target="_blank" rel="noopener noreferrer">
-              Unirme a Telegram
+              {{ 'notifications.externalGroupLinks.telegram' | t }}
             </a>
           }
           @if (discordUrl(); as discord) {
             <a class="links__join" [href]="discord" target="_blank" rel="noopener noreferrer">
-              Unirme a Discord
+              {{ 'notifications.externalGroupLinks.discord' | t }}
             </a>
           }
         </div>

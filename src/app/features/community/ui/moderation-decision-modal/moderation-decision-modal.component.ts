@@ -42,6 +42,7 @@ import type { ModerationDecision } from '../../data-access/community.view';
   ],
   template: `
     <generic-modal
+      [closeLabel]="'common.actions.close' | t"
       [open]="open()"
       (openChange)="open.set($event)"
       (closed)="reset()"

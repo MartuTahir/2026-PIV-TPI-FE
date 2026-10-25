@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import {
@@ -31,7 +32,7 @@ const PROVIDER_LABELS: Record<GitLinkProvider, string> = {
 @Component({
   selector: 'app-git-link-callback-page',
   standalone: true,
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './git-link-callback-page.component.html',
   styleUrl: './git-link-callback-page.component.css',
@@ -42,6 +43,7 @@ export class GitLinkCallbackPageComponent {
   private readonly authService = inject(AuthService);
   private readonly gitLinks = inject(GitLinkService);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly i18n = inject(I18nPort);
 
   private readonly params = this.route.snapshot.queryParamMap;
   /** Set in the constructor from the echoed state, before the first render. */
@@ -63,7 +65,7 @@ export class GitLinkCallbackPageComponent {
     this.provider = this.resolveProvider(state);
     this.providerLabel = PROVIDER_LABELS[this.provider];
     if (providerError) {
-      this.fail('Cancelaste la autorización. Podés volver a intentar.');
+      this.fail(this.i18n.t('onboarding.gitLink.cancelled'));
     } else if (!code || !state) {
       this.fail(this.copy()['invalid-link-state']);
     } else {
@@ -85,15 +87,17 @@ export class GitLinkCallbackPageComponent {
   }
 
   private copy(): Record<string, string> {
-    const name = this.providerLabel;
+    const provider = this.providerLabel;
+    const t = (key: string): string =>
+      this.i18n.t(`onboarding.gitLink.errors.${key}`, { provider });
     return {
-      'invalid-link-state': 'La vinculación venció o ya se usó. Volvé a intentar.',
-      'link-user-mismatch': 'Esta vinculación la empezó otra sesión. Volvé a iniciar el proceso.',
-      'provider-already-linked': providerAlreadyLinkedMessage(name),
-      'provider-account-taken': providerAccountTakenMessage(name),
-      'provider-not-linked': `No hay una cuenta de ${name} para desvincular.`,
-      'provider-not-supported': `${name} no está disponible ahora.`,
-      'provider-unavailable': `${name} no respondió. Probá de nuevo en unos minutos.`,
+      'invalid-link-state': t('invalidState'),
+      'link-user-mismatch': t('userMismatch'),
+      'provider-already-linked': providerAlreadyLinkedMessage(this.i18n, provider),
+      'provider-account-taken': providerAccountTakenMessage(this.i18n, provider),
+      'provider-not-linked': t('notLinked'),
+      'provider-not-supported': t('notSupported'),
+      'provider-unavailable': t('unavailable'),
     };
   }
 
@@ -110,7 +114,7 @@ export class GitLinkCallbackPageComponent {
         }
         this.gitLinks.rememberNotice({
           kind: 'success',
-          message: `Listo, vinculamos tu cuenta de ${this.providerLabel}.`,
+          message: this.i18n.t('onboarding.gitLink.success', { provider: this.providerLabel }),
         });
         void this.router.navigateByUrl('/profile');
       },
@@ -118,18 +122,19 @@ export class GitLinkCallbackPageComponent {
         if (error instanceof ApiError && error.slug && SESSION_ENDED.has(error.slug)) return;
         if (error instanceof ApiError && error.slug === GITHUB_EMAIL_MISMATCH_SLUG) {
           this.mismatchMessage.set(
-            githubEmailMismatchMessage(githubEmailMismatchOf(error.problem), this.providerLabel),
+            githubEmailMismatchMessage(
+              this.i18n,
+              githubEmailMismatchOf(error.problem),
+              this.providerLabel,
+            ),
           );
           return;
         }
         if (error instanceof ApiError) {
-          this.fail(
-            error.slug && this.copy()[error.slug]
-              ? this.copy()[error.slug]
-              : 'No pudimos completar la vinculación. Probá de nuevo.',
-          );
+          const message = error.slug ? this.copy()[error.slug] : undefined;
+          this.fail(message ?? this.i18n.t('onboarding.gitLink.errors.generic'));
         } else {
-          this.fail('No pudimos completar la vinculación. Probá de nuevo.');
+          this.fail(this.i18n.t('onboarding.gitLink.errors.generic'));
         }
       },
     });
@@ -148,7 +153,7 @@ export class GitLinkCallbackPageComponent {
       },
       error: () => {
         this.retrying.set(false);
-        this.fail('No pudimos reiniciar la vinculación. Probá de nuevo.');
+        this.fail(this.i18n.t('onboarding.gitLink.errors.restart'));
       },
     });
   }

@@ -1,4 +1,5 @@
 import type { AccountingItem, ItemScope } from './accounting.models';
+import { compareText } from '../../../core/format';
 
 /**
  * Filters of the available items of the inventory. Everything here works on what Accounting
@@ -122,13 +123,15 @@ function usesLeft(item: AccountingItem): number {
  * @param sort `name` (A to Z), `units` (most free units first), `usesLeft` (fewest uses left
  *   first, to spend the items already started) or `scope` (practical, theoretical, then
  *   accessories and general items)
+ * @param locale locale that orders the names; the default language when omitted
  * @returns a new ordered list
  */
 export function sortInventory<T extends InventoryEntry>(
   entries: readonly T[],
   sort: InventorySort,
+  locale?: string,
 ): T[] {
-  const byName = (a: T, b: T): number => a.item.name.localeCompare(b.item.name);
+  const byName = (a: T, b: T): number => compareText(a.item.name, b.item.name, locale);
   const compare: Record<InventorySort, (a: T, b: T) => number> = {
     name: byName,
     units: (a, b) => b.free.length - a.free.length || byName(a, b),

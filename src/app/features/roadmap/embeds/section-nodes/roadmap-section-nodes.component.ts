@@ -1,4 +1,4 @@
-import { DOCUMENT, Location } from '@angular/common';
+﻿import { DOCUMENT, Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -46,6 +46,8 @@ import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
 } from '../../../challenges/utils/challenge-authoring-context.util';
+import { challengeDefaultsOf } from '../../data-access/challenge-pool/challenge-defaults';
+import type { MotorChallengeDefaults } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import { type NodeDraft, NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
@@ -78,6 +80,7 @@ import {
   type RuleCandidate,
   unitRuleCandidates,
 } from '../../domain/unlock-rules';
+import { requirementPickerPath } from '../../domain/requirement-picker';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import {
@@ -134,12 +137,14 @@ interface Editing extends Pick<
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
+  /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
+  usesAi?: boolean;
+  /** Opens the rich-content workspace immediately for a saved HTML or Markdown resource. */
+  richContentFormat?: 'html' | 'markdown';
   availableFrom?: string;
   availableUntil?: string;
   allowedRetries?: number;
   timeLimitMinutes?: number;
-  /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
-  usesAi?: boolean;
   /** Coming back from creating the challenge or resource: the dialog links it once listed. */
   pendingLink?: PendingLink;
 }
@@ -217,6 +222,15 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
 /** What the teacher leaves to make for a new reading: a file, or an HTML page. */
 export type ResourceTarget = 'file' | 'html';
 
+/**
+ * A Courses section above the one being rendered, root first. Used to pair a nested subsection
+ * with its roadmap zone, and to create the missing zones under the closest one that exists.
+ */
+export interface CourseSectionAncestor {
+  readonly courseSectionId: string;
+  readonly title: string;
+}
+
 @Component({
   selector: 'app-roadmap-section-nodes',
   standalone: true,
@@ -240,9 +254,6 @@ export type ResourceTarget = 'file' | 'html';
   // `mouseover` is added by hand in the constructor (see `onPointerOver`).
   host: {
     '(keydown)': 'onKeydown($event)',
-    '(document:keydown)': 'onShortcutKeydown($event)',
-    '(document:focusin)': 'onDocumentFocusChange($event)',
-    '(document:pointerdown)': 'onDocumentFocusChange($event)',
     '(mouseleave)': 'onPointerLeave()',
     '(focusin)': 'onFocusIn($event)',
     '(focusout)': 'scheduleFocusClear()',
@@ -285,10 +296,18 @@ export class RoadmapSectionNodesComponent {
 
   /** Title of the Courses section: the roadmap unit is the one named after it. */
   readonly sectionTitle = input.required<string>();
+  /**
+   * Courses sections above this one, root first. A subsection has no unit of its own: the sync
+   * only mirrors root sections, so its challenge lives in a zone named after it, created under the
+   * closest ancestor that already is one when the teacher adds the first challenge.
+   */
+  readonly ancestors = input<readonly CourseSectionAncestor[]>([]);
   /** Files and links of the section: each one is a reading node of the unit. */
   readonly resources = input<readonly SectionResource[]>([]);
   /** A file was clicked: the page opens it through Courses. Carries the resource id. */
   readonly openResource = output<string>();
+  /** A resource was published from the inline node editor; the host refreshes its resource list. */
+  readonly resourceUploaded = output<void>();
 
   /** Files and links of a unit, read from Courses: a reading node links to one of them. */
   readonly materialsOf = (sectionId: string): ReturnType<RoadmapStore['materialChoicesOf']> =>
@@ -296,16 +315,13 @@ export class RoadmapSectionNodesComponent {
 
   /** A material of the section that is not a node yet is removed from Courses (not the roadmap). */
   readonly removeResource = output<string>();
-  /** The code of an HTML page of the section is edited in its own page: emits its content id. */
-  readonly editHtmlPage = output<string>();
-
-  /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
-  readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
+  /** Roadmap unit or zone of the section; undefined until it exists, or if the name is ambiguous. */
+  readonly unit = computed(() =>
+    this.store.unitOfCourseSection(this.sectionTitle(), this.courseSectionId()),
+  );
 
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
-  private pendingNodeMoves = 0;
-  private shortcutNodeId: string | null = null;
 
   /**
    * Nodes of the unit in their order, each with the resource it reads, followed by the resources
@@ -314,8 +330,7 @@ export class RoadmapSectionNodesComponent {
    */
   readonly rows = computed<NodeRow[]>(() => {
     const resources = this.resources();
-    const unit = this.unit();
-    const nodes = (unit?.activities ?? []).filter(isEditableActivity);
+    const nodes = (this.unit()?.activities ?? []).filter(isEditableActivity);
     const used = new Set<string>();
     const rows: NodeRow[] = nodes.map(node => {
       const resource = resources.find(r => readsResource(node, r));
@@ -333,8 +348,8 @@ export class RoadmapSectionNodesComponent {
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly wizardSaving = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
-  /** Retries reported by the Motor for the node being edited (P-23): read-only, never saved. */
-  readonly retriesFromMotor = signal<number | null>(null);
+  /** Configuration the chosen challenge already has in the Motor (E-03), shown in the editor. */
+  readonly challengeDefaults = signal<MotorChallengeDefaults | null>(null);
 
   /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
   readonly pendingRemoval = signal<NodeRow | null>(null);
@@ -444,10 +459,8 @@ export class RoadmapSectionNodesComponent {
   }
 
   /** Rows that are nodes, in order: the keyboard moves a node only among these. */
-  private nodeRows(): Extract<NodeRow, { kind: 'node' }>[] {
-    return this.rows().filter(
-      (row): row is Extract<NodeRow, { kind: 'node' }> => row.kind === 'node',
-    );
+  private nodeRows(): NodeRow[] {
+    return this.rows().filter(r => r.kind === 'node');
   }
 
   /** Position of a node row among the node rows (-1 when it is not a node). */
@@ -462,20 +475,15 @@ export class RoadmapSectionNodesComponent {
   readonly dropKey = signal<string | null>(null);
   readonly dropBefore = signal(true);
   readonly isDropping = signal(false);
-  readonly isCreatingNode = signal(false);
 
   onRowDragStart(event: DragEvent, row: NodeRow): void {
     this.focusedNodeId.set(null);
     // The row is draggable, so a press that starts on the action buttons (edit, remove) would begin a drag and swallow the click. Cancel that drag: the buttons keep working.
-    if (this.pressedOnActions || this.isCreatingNode()) {
+    if (this.pressedOnActions || this.isDropping()) {
       event.preventDefault();
       return;
     }
     this.dragRow.set(row);
-    if (event.dataTransfer) {
-      event.dataTransfer.setData('text/plain', this.rowKey(row));
-      event.dataTransfer.effectAllowed = 'move';
-    }
   }
 
   /** Whether the press that may start a drag began on the row's action buttons. */
@@ -489,13 +497,8 @@ export class RoadmapSectionNodesComponent {
     const dragged = this.dragRow();
     if (!dragged || this.rowKey(dragged) === this.rowKey(row)) return;
     event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     const el = event.currentTarget as HTMLElement | null;
-    if (dragged.kind === 'node' && row.kind === 'node') {
-      // A drop onto a sibling takes its position. Using the pointer's half can make an
-      // adjacent move a no-op (e.g. dropping the first node before the second).
-      this.dropBefore.set(this.nodePosition(dragged) > this.nodePosition(row));
-    } else if (el) {
+    if (el) {
       const rect = el.getBoundingClientRect();
       this.dropBefore.set(event.clientY < rect.top + rect.height / 2);
     }
@@ -512,16 +515,17 @@ export class RoadmapSectionNodesComponent {
    * order; a material without a node yet creates its reading node at that position, so a reading
    * can sit between two challenges instead of always landing at the end of the unit.
    */
-  onRowDrop(sectionId: string, target: NodeRow, event?: DragEvent): void {
-    event?.preventDefault();
-    event?.stopPropagation();
+  onRowDrop(sectionId: string, target: NodeRow): void {
     const dragged = this.dragRow();
     const before = this.dropBefore();
     this.onRowDragEnd();
     const unit = this.unit();
     if (!dragged || unit?.id !== sectionId) return;
     if (this.rowKey(dragged) === this.rowKey(target)) return;
-    if (this.isCreatingNode()) return;
+    if (this.isDropping()) return;
+
+    this.isDropping.set(true);
+    const reset = (): void => this.isDropping.set(false);
 
     // Node ids in order, to resolve where a material lands.
     const nodeIds: string[] = [];
@@ -530,24 +534,20 @@ export class RoadmapSectionNodesComponent {
     if (dragged.kind === 'node') {
       if (target.kind === 'node') {
         // Before/after the target node, by its own order (works with sort_order gaps).
-        this.moveNodeTo(sectionId, dragged.node.id, target.node.id, before);
+        this.store.moveActivityTo(sectionId, dragged.node.id, target.node.id, before, reset, reset);
       } else {
         // Dropped onto a material row: send it to the end of the unit.
         const last = nodeIds[nodeIds.length - 1];
         if (last) {
-          this.moveNodeTo(sectionId, dragged.node.id, last, false);
+          this.store.moveActivityTo(sectionId, dragged.node.id, last, false, reset, reset);
+        } else {
+          reset();
         }
       }
       return;
     }
 
     // A material without a node yet: create its reading node next to the target node.
-    this.isDropping.set(true);
-    this.isCreatingNode.set(true);
-    const reset = (): void => {
-      this.isCreatingNode.set(false);
-      this.isDropping.set(this.pendingNodeMoves > 0);
-    };
     if (target.kind === 'node') {
       const index = nodeIds.indexOf(target.node.id);
       const afterId = before ? nodeIds[index - 1] : target.node.id;
@@ -583,40 +583,22 @@ export class RoadmapSectionNodesComponent {
       this.focusedNodeId.set(null);
       return;
     }
+    const row = this.rowFromEvent(event);
+    if (row) this.onRowKeydown(event, row);
   }
 
   /**
-   * A document listener keeps rapid shortcuts working if a reorder briefly drops DOM focus.
+   * Keyboard alternative to dragging (WCAG 2.1.1): Alt+ArrowUp / Alt+ArrowDown, from any control
+   * of a node row, moves the node one place among the nodes of the unit. The new position is
+   * announced and the focus stays on the control that had it.
    */
-  onShortcutKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented) return;
+  onRowKeydown(event: KeyboardEvent, row: NodeRow): void {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
-    if (!this.canWrite() || !this.unit()) return;
-    const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest('.move-menu, [role="menu"]')) return;
-    const activeRow = this.rowOf(this.document.activeElement);
-    // Reordering can leave focus on <body> for a frame, including after the request has already
-    // completed. Keep using the last focused node during that gap instead of requiring a request
-    // to still be in flight; an actual focus target elsewhere never uses this fallback.
-    const focusWasDropped =
-      this.document.activeElement === this.document.body &&
-      (target === this.document.body || target === null);
-    const queuedRow = focusWasDropped
-      ? this.nodeRows().find(
-          (row): row is Extract<NodeRow, { kind: 'node' }> =>
-            row.kind === 'node' && row.node.id === this.shortcutNodeId,
-        )
-      : undefined;
-    const row = this.rowFromEvent(event) ?? activeRow ?? queuedRow;
-    if (row?.kind !== 'node') return;
+    if (!this.canWrite() || !this.unit() || row.kind !== 'node') return;
+    // The actions menu trigger handles its own arrows, and the menu already holds the moves.
+    if (event.target instanceof Element && event.target.closest('.move-menu')) return;
     event.preventDefault();
-    this.shortcutNodeId = row.node.id;
-    const focused =
-      target instanceof HTMLElement && this.host.nativeElement.contains(target)
-        ? target
-        : this.host.nativeElement.querySelector<HTMLElement>(
-            `li[data-row-key="${CSS.escape(this.rowKey(row))}"]`,
-          );
+    const focused = event.target instanceof HTMLElement ? event.target : null;
     this.moveRow(row, event.key === 'ArrowUp' ? 'up' : 'down', () => focused);
   }
 
@@ -668,47 +650,24 @@ export class RoadmapSectionNodesComponent {
   ): void {
     const unit = this.unit();
     if (!this.canWrite() || !unit || row.kind !== 'node') return;
-    const focused = focusTarget();
     const position = this.nodePosition(row);
     const total = this.nodeRows().length;
     const target = direction === 'up' ? position - 1 : position + 1;
     if (position < 0 || target < 0 || target >= total) return;
-    if (focused) {
-      this.pendingFocus = { nodeId: row.node.id, position: target, element: focused };
-    }
-    const neighbor = this.nodeRows()[target];
-    this.moveNodeTo(unit.id, row.node.id, neighbor.node.id, direction === 'up', () => {
-      this.pendingFocus = null;
-      focused?.focus({ preventScroll: true });
+    this.moveNode(unit.id, row.node.id, direction, () => {
+      this.moveAnnouncement.set(
+        this.i18n.t('roadmapNodes.movedTo', {
+          name: row.node.name,
+          position: target + 1,
+          total,
+        }),
+      );
+      const focused = focusTarget();
+      if (focused) {
+        this.pendingFocus = { element: focused, nodeId: row.node.id, position: target };
+        this.restoreFocus();
+      }
     });
-    this.moveAnnouncement.set(
-      this.i18n.t('roadmapNodes.movedTo', {
-        name: row.node.name,
-        position: target + 1,
-        total,
-      }),
-    );
-    // The list changes immediately; restore focus after that render without waiting for a save.
-    this.restoreFocus();
-  }
-
-  /** Only the last focused list may recover a shortcut when DOM reordering drops focus. */
-  onDocumentFocusChange(event: Event): void {
-    if (!(event.target instanceof Node) || !this.host.nativeElement.contains(event.target)) {
-      this.shortcutNodeId = null;
-    }
-  }
-
-  private focusTargetForNode(nodeId: string): HTMLElement | null {
-    const row = this.nodeRows().find(
-      (candidate): candidate is Extract<NodeRow, { kind: 'node' }> =>
-        candidate.kind === 'node' && candidate.node.id === nodeId,
-    );
-    return row
-      ? this.host.nativeElement.querySelector<HTMLElement>(
-          `li[data-row-key="${CSS.escape(this.rowKey(row))}"]`,
-        )
-      : null;
   }
 
   /** Node whose prerequisites are shown (pointer over or focus inside its row); null at rest. */
@@ -742,12 +701,8 @@ export class RoadmapSectionNodesComponent {
 
   onFocusIn(event: FocusEvent): void {
     const row = this.rowFromEvent(event);
-    if (row?.kind === 'node') {
-      this.shortcutNodeId = row.node.id;
-      this.focusNode(row.node.id);
-    } else {
-      this.scheduleFocusClear();
-    }
+    if (row?.kind === 'node') this.focusNode(row.node.id);
+    else this.scheduleFocusClear();
   }
 
   private focusNode(nodeId: string): void {
@@ -884,7 +839,7 @@ export class RoadmapSectionNodesComponent {
       const names = new Map(prerequisites.map(p => [p.id, p.name]));
       rule = describeRuleTree(
         combined,
-        id => names.get(id) ?? id,
+        id => names.get(id) ?? this.i18n.t('common.unnamedElement'),
         (key, params) => this.i18n.t(key, params),
       );
     } else {
@@ -968,12 +923,12 @@ export class RoadmapSectionNodesComponent {
   readonly moveAnnouncement = signal('');
 
   /** Control to focus again once its node row shows at its new position after a keyboard move. */
-  private pendingFocus: { nodeId: string; position: number; element: HTMLElement } | null = null;
+  private pendingFocus: { element: HTMLElement; nodeId: string; position: number } | null = null;
 
   /**
    * Gives the focus back to the control once its row has been redrawn in its new place: moving a
-   * row in the DOM drops the focus of what is inside it. Resolve the node by ID if its control
-   * was replaced, and prevent automatic scrolling from undoing the visible movement.
+   * row in the DOM drops the focus of what is inside it. Runs again whenever the rows change,
+   * since the store reloads the order after confirming the move.
    */
   private restoreFocus(): void {
     const pending = this.pendingFocus;
@@ -985,42 +940,31 @@ export class RoadmapSectionNodesComponent {
     this.pendingFocus = null;
     afterNextRender(
       () => {
-        const element = pending.element.isConnected
-          ? pending.element
-          : this.focusTargetForNode(pending.nodeId);
-        if (element && this.document.activeElement !== element) {
-          element.focus({ preventScroll: true });
-        }
+        const { element } = pending;
+        if (element.isConnected && this.document.activeElement !== element) element.focus();
       },
       { injector: this.injector },
     );
   }
 
-  private moveNodeTo(
+  private moveNode(
     sectionId: string,
     nodeId: string,
-    targetId: string,
-    before: boolean,
-    onError: () => void = (): void => undefined,
+    direction: 'up' | 'down',
+    onOk: () => void,
   ): void {
-    this.pendingNodeMoves++;
+    if (this.isDropping()) return;
     this.isDropping.set(true);
-    const reset = (): void => {
-      this.pendingNodeMoves = Math.max(0, this.pendingNodeMoves - 1);
-      this.isDropping.set(this.pendingNodeMoves > 0);
-    };
-    this.store.moveActivityTo(
+    const reset = (): void => this.isDropping.set(false);
+    this.store.moveActivity(
       sectionId,
       nodeId,
-      targetId,
-      before,
+      direction,
       () => {
         reset();
+        onOk();
       },
-      () => {
-        reset();
-        onError();
-      },
+      reset,
     );
   }
 
@@ -1059,7 +1003,7 @@ export class RoadmapSectionNodesComponent {
       parts.push(
         describeRuleTree(
           combined,
-          id => names.get(id) ?? id,
+          id => names.get(id) ?? this.i18n.t('common.unnamedElement'),
           (key, params) => this.i18n.t(key, params),
         ),
       );
@@ -1163,7 +1107,7 @@ export class RoadmapSectionNodesComponent {
       this.editNode(unit.id, row.node);
       return;
     }
-    this.retriesFromMotor.set(null);
+    this.challengeDefaults.set(null);
     const resource = row.resource;
     this.editing.set({
       isNew: true,
@@ -1175,8 +1119,14 @@ export class RoadmapSectionNodesComponent {
       nodeType: 'theory',
       url: resource.url ?? '',
       isMandatory: true,
-      contentId: resource.kind === 'FILE' ? resource.id : undefined,
+      contentId: resource.id,
     });
+  }
+
+  /** Opens a saved HTML or Markdown resource straight in the inline source workspace. */
+  editRichContent(row: NodeRow, format: 'html' | 'markdown'): void {
+    this.edit(row);
+    this.editing.update(editing => (editing ? { ...editing, richContentFormat: format } : null));
   }
 
   /** Rules of the node of the row; a resource without node becomes its reading node first. */
@@ -1196,13 +1146,15 @@ export class RoadmapSectionNodesComponent {
     });
   }
 
-  /** A click is waiting for the Courses sync: further clicks are dropped instead of queued. */
+  /** A click is waiting for the unit: further clicks are dropped instead of queued. */
   private readonly ensuringUnit = signal(false);
 
   /**
-   * Runs `onReady` with the unit of the section. A section that is not a unit yet waits for the
-   * Courses sync to mirror it: units only come from Courses, never from here, so a subsection or a
-   * name shared by two units never gets a unit of its own. Still missing after the sync, an error.
+   * Runs `onReady` with the unit or zone of the section. A root section that is not a unit yet
+   * waits for the Courses sync to mirror it, since units only come from Courses. A subsection is
+   * never mirrored by that sync (HU-58): its challenge lives in a zone named after it, so the
+   * missing zones are created under the closest ancestor that already is one. Still missing
+   * afterwards, an error that says why.
    */
   private ensureUnit(onReady: (unit: Section) => void): void {
     const unit = this.unit();
@@ -1212,6 +1164,24 @@ export class RoadmapSectionNodesComponent {
     }
     if (this.ensuringUnit()) return;
     this.ensuringUnit.set(true);
+    const chain = this.ancestors();
+    const anchor = this.closestAncestorUnit(chain);
+    if (anchor) {
+      const missing = [
+        ...chain.slice(anchor.index + 1).map(ancestor => ancestor.title),
+        this.sectionTitle(),
+      ];
+      this.store.ensureZonePath(
+        anchor.unit.id,
+        missing,
+        created => {
+          this.ensuringUnit.set(false);
+          onReady(created);
+        },
+        () => this.ensuringUnit.set(false),
+      );
+      return;
+    }
     this.store.syncSections({ quiet: true });
     // The sync is one HTTP call: it always settles, so the flag is always released.
     toObservable(this.store.sectionSync, { injector: this.injector })
@@ -1229,6 +1199,18 @@ export class RoadmapSectionNodesComponent {
             sync.status === 'error' ? sync.message : this.i18n.t('roadmapNodes.unitMissing'),
           );
       });
+  }
+
+  /** Closest Courses ancestor that already has its roadmap unit or zone, with its position. */
+  private closestAncestorUnit(
+    chain: readonly CourseSectionAncestor[],
+  ): { unit: Section; index: number } | null {
+    for (let index = chain.length - 1; index >= 0; index--) {
+      const ancestor = chain[index];
+      const unit = this.store.unitOfCourseSection(ancestor.title, ancestor.courseSectionId);
+      if (unit) return { unit, index };
+    }
+    return null;
   }
 
   /**
@@ -1295,18 +1277,16 @@ export class RoadmapSectionNodesComponent {
 
   /** The dialog picked another challenge: its Motor retries are what an empty field inherits. */
   onChallengeSelected(challengeId: string): void {
-    this.loadRetriesFromMotor(challengeId || undefined);
+    this.loadChallengeDefaults(challengeId || undefined);
   }
 
   /**
-   * «Añadir contenido → Actividad o recurso» of the section: the node dialog for a new reading of
-   * the unit. False until the section is a unit of the roadmap, so the page can do what it did
-   * before (its resources page).
+   * «Añadir contenido → Actividad o recurso» opens the node dialog in this section or subsection.
+   * A missing roadmap zone is created or synchronized first, so the page never falls back to the
+   * separate resources screen.
    */
   addContent(): boolean {
-    const unit = this.unit();
-    if (!unit) return false;
-    this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading');
+    this.ensureUnit(unit => this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading'));
     return true;
   }
 
@@ -1342,6 +1322,12 @@ export class RoadmapSectionNodesComponent {
     this.toast.show('success', this.i18n.t('entityEditor.linkedResourceToast'), undefined, 3000);
   }
 
+  /** Refreshes the unit's resource cache after an inline upload in the node drawer. */
+  onResourceUploaded(): void {
+    this.store.loadMaterials();
+    this.resourceUploaded.emit();
+  }
+
   /**
    * Opens the dialog again on the reading waiting for this unit, if any, and reads the unit's files
    * again so the resource uploaded meanwhile shows up and gets linked.
@@ -1350,7 +1336,7 @@ export class RoadmapSectionNodesComponent {
     const draft: NodeDraft | null = this.drafts.take(unitId);
     if (!draft) return;
     if (draft.intent === 'resource') this.store.loadMaterials();
-    this.retriesFromMotor.set(null);
+    this.challengeDefaults.set(null);
     this.editing.set({
       isNew: true,
       sectionId: unitId,
@@ -1376,7 +1362,7 @@ export class RoadmapSectionNodesComponent {
     nodeType: NodeType = 'theory',
     heading = 'courseBuilder.newNodeHeading',
   ): void {
-    this.retriesFromMotor.set(null);
+    this.challengeDefaults.set(null);
     this.editing.set({
       isNew: true,
       sectionId,
@@ -1417,34 +1403,38 @@ export class RoadmapSectionNodesComponent {
       allowedItemEffects: node.allowedItemEffects,
       usesAi: node.usesAi ?? false,
     });
-    this.loadRetriesFromMotor(node.challengeId);
+    this.loadChallengeDefaults(node.challengeId);
   }
 
-  /** Reads the retries from the Motor (P-23, owner of the data): shown read-only in the panel. */
-  private loadRetriesFromMotor(challengeId: string | undefined): void {
-    this.retriesFromMotor.set(null);
+  /**
+   * Reads the configuration the challenge already has in the Motor (E-03, the Motor owns the data):
+   * its current version carries the retries and the settings the node editor shows as the values
+   * the teacher can override for this node.
+   */
+  private loadChallengeDefaults(challengeId: string | undefined): void {
+    this.challengeDefaults.set(null);
     if (!challengeId) return;
-    // Retries live in the academic version, and only its author (or an admin) can read
-    // the history. A professor editing someone else's node falls back to the catalogue,
-    // so that refusal is not worth a toast.
+    // The version lives in the academic history, and only its author (or an admin) can read it.
+    // A professor editing someone else's node falls back to the catalogue, so that refusal is not
+    // worth a toast.
     this.challenges
       .getChallengeVersions(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .subscribe({
-        next: versions => this.retriesFromMotor.set(versions[0]?.retries ?? null),
-        error: () => this.loadRetriesFromCatalog(challengeId),
+        next: versions => this.challengeDefaults.set(challengeDefaultsOf(versions[0])),
+        error: () => this.loadDefaultsFromCatalog(challengeId),
       });
   }
 
-  /** Retries of a foreign challenge, read from the published catalogue instead of its history. */
-  private loadRetriesFromCatalog(challengeId: string): void {
+  /** Defaults of a foreign challenge, read from the published catalogue instead of its history. */
+  private loadDefaultsFromCatalog(challengeId: string): void {
     this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).subscribe({
       next: page =>
-        this.retriesFromMotor.set(
-          page.content.find(item => item.id === challengeId)?.retries ?? null,
+        this.challengeDefaults.set(
+          challengeDefaultsOf(page.content.find(item => item.id === challengeId)),
         ),
-      error: () => this.retriesFromMotor.set(null),
+      error: () => this.challengeDefaults.set(null),
     });
   }
 
@@ -1484,7 +1474,7 @@ export class RoadmapSectionNodesComponent {
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
         });
         // The new challenge decides the retries an empty field inherits.
-        this.loadRetriesFromMotor(challenge.id);
+        this.loadChallengeDefaults(challenge.id);
       },
       error: missing,
     });
@@ -1493,7 +1483,7 @@ export class RoadmapSectionNodesComponent {
   /** Closes the editor discarding the Motor retries preview. */
   cancelEditing(): void {
     this.editing.set(null);
-    this.retriesFromMotor.set(null);
+    this.challengeDefaults.set(null);
   }
 
   /** Opens the node assistant with the unit preselected. */
@@ -1548,14 +1538,23 @@ export class RoadmapSectionNodesComponent {
     this.store.saveRules(nodeId, choice, () => this.closeRules());
   }
 
-  /** Name of a node of the roadmap, for the title of its rules. */
+  /** Name of a node of the roadmap, for the title of its rules; never its id (K-05). */
   nodeNameOf(nodeId: string): string {
-    return activitiesOf(this.store.sections()).find(node => node.id === nodeId)?.name ?? '';
+    return (
+      activitiesOf(this.store.sections()).find(node => node.id === nodeId)?.name ??
+      this.i18n.t('common.unnamedElement')
+    );
   }
 
   /** What the rule of a node can require: the nodes above it in its unit. */
   nodeCandidates(nodeId: string): RuleCandidate[] {
     return nodeRuleCandidates(this.store.sections(), this.store.connections(), nodeId);
+  }
+
+  /** Where «Agregar regla» of a node goes: the requirements picker, back to this screen. */
+  requirementLink(nodeId: string): string | undefined {
+    const course = this.store.courseCohortId();
+    return course ? requirementPickerPath(course, 'node', nodeId, this.router.url) : undefined;
   }
 
   savedPrerequisitesOf(nodeId: string): string[] {
@@ -1654,7 +1653,7 @@ export class RoadmapSectionNodesComponent {
 /** Whether a node is the reading node of a resource: a file by its content id, a link by its URL. */
 function readsResource(node: Activity, resource: SectionResource): boolean {
   if (node.type !== 'theory') return false;
-  if (resource.kind === 'FILE') return node.contentId === resource.id;
+  if (node.contentId === resource.id) return true;
   return !!resource.url && node.resourceUrl === resource.url;
 }
 
@@ -1665,7 +1664,7 @@ function readingNodeOf(resource: SectionResource): NewActivity {
     type: 'theory',
     isMandatory: true,
     resourceUrl: resource.kind === 'FILE' ? undefined : (resource.url ?? undefined),
-    contentId: resource.kind === 'FILE' ? resource.id : undefined,
+    contentId: resource.id,
   };
 }
 

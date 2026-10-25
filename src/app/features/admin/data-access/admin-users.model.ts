@@ -38,6 +38,18 @@ export interface WhitelistRequest {
   expiresAt?: string;
 }
 
+/**
+ * Matches the backend `RequestSummaryResponse` (`GET /whitelist/requests/summary`): counts of the
+ * whole review queue by persisted status. Overdue requests stay `pending` until the expiration job runs.
+ */
+export interface WhitelistRequestsSummary {
+  totalElements: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+  expired: number;
+}
+
 export interface CreateWhitelistRequest {
   email: string;
   reason?: string;
@@ -76,6 +88,15 @@ export interface WhitelistEntry {
 /** One server-side page of active whitelist entries. */
 export interface WhitelistPageResponse {
   content: WhitelistEntry[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+/** One server-side page of the review queue (`GET /whitelist/requests/paged`). */
+export interface WhitelistRequestPageResponse {
+  content: WhitelistRequest[];
   page: number;
   size: number;
   totalElements: number;

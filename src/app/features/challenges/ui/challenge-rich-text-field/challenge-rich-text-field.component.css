@@ -1,0 +1,147 @@
+/* Styling for migrated UI kit components within ChallengeRichTextFieldComponent */
+:host {
+  display: block;
+}
+
+/* Title input with GenericInput */
+app-challenge-rich-text-field .rt-title {
+  display: block;
+  height: 66px;
+}
+
+app-challenge-rich-text-field .rt-title .tpi-field {
+  gap: 6px;
+}
+
+app-challenge-rich-text-field .rt-title label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  min-height: 20px;
+  line-height: 20px;
+}
+
+app-challenge-rich-text-field .rt-title .tpi-control {
+  height: 40px;
+  padding: 8px 12px;
+  font-size: var(--fs-body);
+}
+
+app-challenge-rich-text-field .rt-title .tpi-messages:empty {
+  display: none;
+}
+
+/* Toolbar buttons using generic-button */
+app-challenge-rich-text-field .rt-bar generic-button {
+  display: inline-flex;
+}
+
+app-challenge-rich-text-field .rt-bar generic-button button.tpi-btn {
+  min-width: 26px;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  font-size: var(--fs-small);
+  line-height: 1;
+}
+
+app-challenge-rich-text-field .rt-bar generic-button button.tpi-btn code {
+  font-size: var(--fs-micro);
+  font-family: var(--font-mono);
+}
+
+/* Link popover with GenericInput and generic-button */
+app-challenge-rich-text-field .rt-link generic-input {
+  width: 260px;
+}
+
+app-challenge-rich-text-field .rt-link generic-input .tpi-control {
+  height: 32px;
+  padding: 4px 10px;
+  font-size: var(--fs-ui);
+}
+
+app-challenge-rich-text-field .rt-link generic-button button.tpi-btn {
+  height: 32px;
+  padding: 0 12px;
+}
+
+app-challenge-rich-text-field .rt-doc generic-textarea .foot {
+  display: none;
+}
+
+/* Manual mode textarea using GenericTextarea */
+app-challenge-rich-text-field .rt-manual {
+  display: block;
+  height: 66px;
+}
+
+app-challenge-rich-text-field .rt-manual .tpi-field {
+  gap: 6px;
+}
+
+app-challenge-rich-text-field .rt-manual label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  min-height: 20px;
+  line-height: 20px;
+}
+
+app-challenge-rich-text-field .rt-manual textarea.tpi-control {
+  width: 100%;
+  min-height: 40px;
+  height: 40px;
+  padding: 8px 12px;
+  font-size: var(--fs-body);
+  resize: vertical;
+}
+
+app-challenge-rich-text-field .rt-manual .foot:not(:has(.tpi-err)) {
+  display: none;
+}
+
+/* HTML source editor using GenericTextarea inside .rt-doc */
+app-challenge-rich-text-field .rt-doc generic-textarea {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+app-challenge-rich-text-field .rt-doc generic-textarea .tpi-field {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  gap: 0;
+}
+
+app-challenge-rich-text-field .rt-doc generic-textarea textarea.tpi-control {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tpi-text);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--fs-small, 13px);
+  line-height: 1.55;
+  resize: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+  box-shadow: none;
+  outline: none;
+}
+
+/* Preview close button */
+app-challenge-rich-text-field .rt-preview-head generic-button button.tpi-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}

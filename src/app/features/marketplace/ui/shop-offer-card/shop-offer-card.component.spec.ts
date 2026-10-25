@@ -56,37 +56,53 @@ describe('ShopOfferCardComponent', () => {
     }).compileComponents(),
   );
 
-  describe('detail link', () => {
+  describe('offer name', () => {
     const DETAIL = ['/marketplace/course', 'COURSE_PROG4_2026', 'offers', 1];
 
     function detailLink(root: HTMLElement): HTMLAnchorElement | null {
       return root.querySelector<HTMLAnchorElement>('.tpi-offer-name a');
     }
 
-    it('links the offer name to its detail page, named by the offer name itself', () => {
-      const root = render({ compact: true, detailLink: DETAIL });
-      const link = detailLink(root);
+    function openBuy(root: HTMLElement): HTMLButtonElement | null {
+      return root.querySelector<HTMLButtonElement>('.tpi-offer-name button.open-buy');
+    }
 
-      expect(link?.getAttribute('href')).toBe('/marketplace/course/COURSE_PROG4_2026/offers/1');
-      expect(link?.textContent?.trim()).toBe('Escudo protector');
-      // No aria-label: the heading and the link keep the visible offer name as their name.
-      expect(link?.hasAttribute('aria-label')).toBe(false);
-      expect(root.querySelector('.tpi-offer-name')?.textContent?.trim()).toBe('Escudo protector');
-      expect(link?.classList).toContain('tpi-linkbtn');
+    it('opens the purchase from the name of an offer that can be bought', () => {
+      const root = render({ compact: true, detailLink: DETAIL });
+      const bought = vi.fn();
+      fixture.componentInstance.buy.subscribe(bought);
+
+      const name = openBuy(root);
+      expect(name?.textContent?.trim()).toBe('Escudo protector');
+      // The name of the control starts with what it does and keeps the visible offer name.
+      expect(name?.getAttribute('aria-label')).toContain('Escudo protector');
+      expect(detailLink(root)).toBeNull();
+      name?.click();
+      expect(bought).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the link in the list view and on an offer that cannot be bought', () => {
+    it('links the name to the detail page when the offer cannot be bought', () => {
       const root = render({ view: 'list', soldOut: true, detailLink: DETAIL });
 
+      expect(openBuy(root)).toBeNull();
       expect(detailLink(root)?.getAttribute('href')).toBe(
         '/marketplace/course/COURSE_PROG4_2026/offers/1',
       );
+      expect(detailLink(root)?.classList).toContain('tpi-linkbtn');
     });
 
-    it('shows the name as plain text when there is no detail page to go to', () => {
-      const root = render({ compact: true });
+    it('links the name to the detail page while the coins do not reach', () => {
+      const root = render({ compact: true, lack: 50, detailLink: DETAIL });
+
+      expect(openBuy(root)).toBeNull();
+      expect(detailLink(root)).not.toBeNull();
+    });
+
+    it('shows the name as plain text when it can neither be bought nor opened', () => {
+      const root = render({ compact: true, soldOut: true });
 
       expect(detailLink(root)).toBeNull();
+      expect(openBuy(root)).toBeNull();
       expect(root.querySelector('.tpi-offer-name')?.textContent?.trim()).toBe('Escudo protector');
     });
   });
@@ -255,10 +271,10 @@ describe('ShopOfferCardComponent', () => {
   });
 
   describe('views', () => {
-    it('reads the type as screen-reader text in the compact card, with no chip', () => {
+    it('shows the type as a small chip above the name in the compact card', () => {
       const root = render({ compact: true });
 
-      expect(root.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('Escudo');
+      expect(root.querySelector('generic-badge.type')?.textContent?.trim()).toBe('Escudo');
       expect(root.querySelector('.tpi-offer-meta')).toBeNull();
       expect(root.querySelector('.is-compact')).not.toBeNull();
     });

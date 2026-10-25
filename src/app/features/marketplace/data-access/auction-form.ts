@@ -12,6 +12,7 @@ import {
   AuctionResponse,
 } from './auction-manage.models';
 import { minutesFromParts, partsFromMinutes } from './auction-manage-view';
+import { toLocalDateTimeInput, toMarketDateTime } from './goal-closes-at';
 
 /** How the professor wants the auction to start. */
 export type AuctionLaunch = 'DRAFT' | 'SCHEDULED' | 'OPEN';
@@ -194,9 +195,14 @@ export function toLaunchRequest(value: AuctionFormValue): AuctionLaunchRequest {
   };
 }
 
-/** `yyyy-MM-ddTHH:mm` → the local date-time with seconds that tpi-market takes. */
-export function withSeconds(local: string): string {
-  return local.length === 16 ? `${local}:00` : local;
+/**
+ * The opening picked in the form (`yyyy-MM-ddTHH:mm`, browser local time) as tpi-market takes it:
+ * the same instant in UTC, with seconds and no offset. tpi-market compares it with its own UTC
+ * clock, so sending the local digits as they are made a start later today look like the past
+ * in Argentina (UTC-3) and the backend rejected it with MARKET_AUCTION_START_NOT_IN_FUTURE.
+ */
+export function toAuctionStart(local: string): string {
+  return toMarketDateTime(local) ?? local;
 }
 
 /**
@@ -223,7 +229,7 @@ export function toAuctionPatch(
       name: launch.lot.name ?? null,
       description: launch.lot.description ?? null,
     },
-    ...(scheduled && value.start ? { scheduledStartAt: withSeconds(value.start) } : {}),
+    ...(scheduled && value.start ? { scheduledStartAt: toAuctionStart(value.start) } : {}),
   };
 }
 
@@ -256,6 +262,6 @@ export function formFromAuction(auction: AuctionResponse): AuctionFormValue {
     increment: text(auction.minIncrement, ''),
     finalPhase: text(auction.finalPhaseMinutes, ''),
     launch: auction.status === 'SCHEDULED' ? 'SCHEDULED' : 'DRAFT',
-    start: auction.scheduledStartAt ? auction.scheduledStartAt.slice(0, 16) : '',
+    start: toLocalDateTimeInput(auction.scheduledStartAt),
   };
 }

@@ -116,9 +116,6 @@ const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
-import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
-import { inventoryErrorCopyOf } from '../../ui/inventory-hud/inventory-error-copy';
-import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
 import {
   NpcDialogueComponent,
   type NpcDialogueFrame,
@@ -168,6 +165,7 @@ import {
   GenericSkeleton,
   GenericProgress,
   GenericTitle,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 function firstMissingNodeId(missing?: MissingRule): string | undefined {
@@ -230,6 +228,7 @@ function isLookupFailure(err: unknown): boolean {
     GenericSkeleton,
     GenericProgress,
     GenericTitle,
+    GenericTooltip,
     GenericCallout,
     GenericEmptyState,
     ErrorStateComponent,
@@ -238,7 +237,6 @@ function isLookupFailure(err: unknown): boolean {
     MaterialAccessComponent,
     UnitNodeListComponent,
     Icon3dComponent,
-    InventoryHudComponent,
     UnlockBannerComponent,
   ],
   providers: [World3dService],
@@ -254,7 +252,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.store.refreshProgress();
   }
   private port = inject(RoadmapDataPort);
-  private inventoryPort = inject(InventoryDataPort);
   private visits = inject(VisitService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -646,43 +643,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
 
   /**
-   * T-40.3: the student's lives and items inside the hexagonal world, read once when the
-   * page knows its course and re-read only when the student asks for it.
-   *
-   * `auth.roles()` is the role of the session itself, not `RoadmapRoleService.role()`,
-   * which follows the teacher preview: a teacher previewing the student view still must not
-   * call an endpoint that answers 403 for them and would then read as "not enrolled".
+   * Whether the session itself is a student's. `auth.roles()` is the role of the session, not
+   * `RoadmapRoleService.role()`, which follows the teacher preview: a teacher previewing the
+   * student view still must not call an endpoint that answers 403 for them and would then read
+   * as "not enrolled". The inventory lives on its own page, not in the world.
    */
   protected readonly isStudentSession = computed(() => this.auth.roles() === 'student');
 
-  protected readonly inventory = rxResource({
-    params: () => (this.isStudentSession() && this.aid() ? { courseId: this.aid() } : undefined),
-    stream: ({ params }) => this.inventoryPort.getInventory(params.courseId),
-  });
-
-  /** Copy for the failure the HUD shows; the world keeps running either way. */
-  protected readonly inventoryError = computed(() => {
-    const error: unknown = this.inventory.error();
-    return error === undefined ? undefined : inventoryErrorCopyOf(error);
-  });
-
   /**
-   * Reading of the resource, or `undefined` while it failed. `value()` throws when the
-   * resource is in error state, so every template read goes through here instead.
+   * Refs used to move the focus back to the toggle of the unit's node list, without ever pulling
+   * it into the world: Enter or Esc closes the list (T-05.4).
    */
-  protected readonly inventoryView = computed(() =>
-    this.inventory.error() ? undefined : this.inventory.value(),
-  );
-
-  /** The panel is closed on entry so the world is not covered. */
-  protected readonly inventoryOpen = signal(false);
-
-  /** Refs used to move the focus back to the toggle without ever pulling it into the world. */
-  protected readonly inventoryPanel = viewChild<ElementRef<HTMLElement>>('inventoryPanel');
-  // `read` is required: a template ref on a component host resolves to the instance, not the node.
-  protected readonly inventoryToggle = viewChild('inventoryToggle', { read: ElementRef });
-  /** Same pair for the unit's node list: Enter or Esc closes it (T-05.4). */
   protected readonly contentsPanel = viewChild<ElementRef<HTMLElement>>('contentsPanel');
+  // `read` is required: a template ref on a component host resolves to the instance, not the node.
   private readonly contentsToggle = viewChild('contentsToggle', { read: ElementRef });
 
   private readonly unitNodes = computed(() =>
@@ -720,9 +693,26 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
   /** Prerequisite details for nodes still hidden by their own rule in the 3D world. */
   protected readonly foggedNodeInfo = computed(() => {
-    const result = new Map<string, { blockerId?: string; blockerName?: string }>();
+    const result = new Map<
+      string,
+      { blockerId?: string; blockerName?: string; blockerUnit?: string }
+    >();
     const done = this.completedNodeIds();
     const names = this.visibleNodeNames();
+    const sections = this.store.sections();
+    const unitEntryIds = new Set(this.unitEntries().map(entry => entry.id));
+    /** Path of the unit a node lives in, when it is not one of this unit's. */
+    const otherUnitOf = (nodeId: string): string | undefined => {
+      if (unitEntryIds.has(nodeId)) return undefined;
+      const owner = withSubsections(sections).find(section =>
+        section.activities.some(activity => activity.id === nodeId),
+      );
+      return owner
+        ? sectionPath(sections, owner.id)
+            .map(section => section.name)
+            .join(' › ')
+        : undefined;
+    };
     const missingByNode = new Map(
       (this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node.missing] as const),
     );
@@ -736,6 +726,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       result.set(entry.id, {
         blockerId,
         blockerName: blockerId ? names.get(blockerId) : undefined,
+        blockerUnit: blockerId ? otherUnitOf(blockerId) : undefined,
       });
     }
     return result;
@@ -872,26 +863,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!this.readingProgress.isLoading()) this.readingProgress.reload();
   }
 
-  /** Reading pill text: how many mandatory readings are done, or that there are none. */
-  protected readonly readingProgressLabel = computed(() => {
-    this.i18n.lang();
-    const p = this.readingProgress.hasValue() ? this.readingProgress.value() : undefined;
-    if (!p) return null;
-    return p.mandatoryTotal === 0
-      ? this.i18n.t('hexWorld.noMandatory')
-      : this.i18n.t('hexWorld.readCount', { read: p.readCount, total: p.mandatoryTotal });
-  });
-
   /** Unit completion includes every read content and completed challenge. */
   protected readonly unitProgress = computed(() => {
     const entries = this.unitEntries();
     return { done: entries.filter(isDone).length, total: entries.length };
-  });
-
-  /** Accessible progress label kept in sync with the current language. */
-  protected readonly unitProgressText = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('unitNodeList.summary', this.unitProgress());
   });
 
   readonly challenge = signal<ModulePlaced | null>(null);
@@ -992,25 +967,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.i18n.t(this.view() === 'third' ? 'hexWorld.hintThird' : 'hexWorld.hintOther');
   });
   readonly currentBiome = signal<Biome>('meadow');
-  readonly biomeEmoji = computed(() =>
-    this.currentBiome() === 'desert'
-      ? '🏜️'
-      : this.currentBiome() === 'snow'
-        ? '❄️'
-        : this.currentBiome() === 'lava'
-          ? '🌋'
-          : this.currentBiome() === 'space'
-            ? '🚀'
-            : this.currentBiome() === 'japan'
-              ? '⛩️'
-              : this.currentBiome() === 'zombie'
-                ? '🧟'
-                : this.currentBiome() === 'cyberpunk'
-                  ? '🌃'
-                  : this.currentBiome() === 'cemetery'
-                    ? '🪦'
-                    : '🌿',
-  );
   // From `layoutIds` (a signal), not `layout` (a plain field): the HUD reads this before the
   // island loads, and a computed over the field would stay at 0 for good.
   readonly total = computed(() => this.layoutIds().chests.size);
@@ -1346,17 +1302,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return;
     }
     // Escape closes the topmost layer first: talk, then the shop interior (it covers every other
-    // layer and the HUD), then the inventory panel, contents, challenge, reading. Guarded by state
-    // (not `return` unconditionally) so a closed layer falls through to the next one instead of
-    // swallowing the key.
+    // layer and the HUD), then contents, challenge, reading. Guarded by state (not `return`
+    // unconditionally) so a closed layer falls through to the next one instead of swallowing
+    // the key.
     if (e.key === 'Escape' && this.inShop()) {
       e.preventDefault();
       this.closeShop();
-      return;
-    }
-    if (e.key === 'Escape' && this.inventoryOpen()) {
-      this.closeInventory();
-      e.preventDefault();
       return;
     }
     if (e.key === 'Escape' && this.contentsOpen()) {
@@ -1460,13 +1411,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  /** Closes the inventory panel, returning the focus to its button only if the panel had it. */
-  protected closeInventory(): void {
-    const hadFocus = this.inventoryPanel()?.nativeElement.contains(document.activeElement) ?? false;
-    this.inventoryOpen.set(false);
-    if (hadFocus) this.focusInventoryToggle();
-  }
-
   /** Closes the unit's node list, returning the focus to its toggle only if the list had it. */
   protected closeContents(): void {
     const hadFocus = this.contentsPanel()?.nativeElement.contains(document.activeElement) ?? false;
@@ -1478,14 +1422,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * The toggle is a `generic-button`, so the element that can actually take the focus is the
    * native button it wraps. The world keeps the focus in every other case.
    */
-  private focusInventoryToggle(): void {
-    const host = this.inventoryToggle()?.nativeElement as HTMLElement | undefined;
-    if (!host) return;
-    if (host.tagName === 'BUTTON') host.focus();
-    else host.querySelector('button')?.focus();
-  }
-
-  /** Same, for the toggle of the unit's node list. */
   private focusContentsToggle(): void {
     const host = this.contentsToggle()?.nativeElement as HTMLElement | undefined;
     if (!host) return;
@@ -1690,6 +1626,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.foggedNodeInfo().get(nodeId)?.blockerName;
   }
 
+  /** Unit of that node when it is another one, so the message says where to go. */
+  private fogBlockerUnit(nodeId: string): string | undefined {
+    return this.foggedNodeInfo().get(nodeId)?.blockerUnit;
+  }
+
   /**
    * Nodes the student completed: the local visits and passes of this island plus the backend
    * progress, so a prerequisite completed in another unit also reveals the node that waits for it.
@@ -1746,9 +1687,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // The fog marks the blocked nodes on a road that is still walkable; the message names what
       // this node waits for, outside itself.
       const title = this.fogBlockerTitle(nodeId);
+      const unit = this.fogBlockerUnit(nodeId);
       this.showToast(
         title
-          ? this.i18n.t('hexWorld.toast.fogBlockedBy', { title })
+          ? unit
+            ? this.i18n.t('hexWorld.toast.fogBlockedByInUnit', { title, unit })
+            : this.i18n.t('hexWorld.toast.fogBlockedBy', { title })
           : this.i18n.t('hexWorld.toast.fogPrevious'),
       );
     } else if (trip === 'nowhere') {
@@ -2211,7 +2155,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   goToMarket(): void {
     this.audio.playClick();
     this.world3d.finishReading();
-    void this.router.navigate([MARKET_ROUTE]);
+    const courseId = this.aid();
+    // The world belongs to one course: its shop opens that course's market showcase, not the
+    // list of every course's showcase.
+    void this.router.navigate(courseId ? [MARKET_ROUTE, 'course', courseId] : [MARKET_ROUTE]);
   }
 
   /**
