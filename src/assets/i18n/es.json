@@ -16199,7 +16199,9 @@
           "invalid": "El servidor rechazó la rúbrica: {{ detail }}",
           "stale": "La rúbrica cambió en otro dispositivo o ya no es un borrador. Recargala antes de seguir.",
           "notPublishable": "La rúbrica ya no es un borrador que se pueda publicar. Recargala.",
-          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado."
+          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado.",
+          "createInvalid": "El servidor rechazó la rúbrica del desafío. Revisá los datos e intentá de nuevo.",
+          "createFailed": "No se pudo crear la rúbrica del desafío. Probá de nuevo en unos minutos."
         }
       }
     },
