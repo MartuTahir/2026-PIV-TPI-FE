@@ -19,7 +19,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericInput,
   GenericPageLoading,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -75,6 +74,7 @@ import {
   RequirementsCanvasComponent,
   type RequirementPick,
 } from '../../ui/requirements-canvas/requirements-canvas.component';
+import { RuleGroupEditorComponent } from '../../ui/rule-group-editor/rule-group-editor.component';
 
 /** Id of the root group: it is the rule itself, not one of its groups. */
 const ROOT_GROUP = 0;
@@ -106,11 +106,11 @@ const ROOT_GROUP = 0;
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericInput,
     GenericPageLoading,
     GenericTitle,
     RequirementsCanvasComponent,
     RouterLink,
+    RuleGroupEditorComponent,
     TPipe,
   ],
   templateUrl: './requirements-picker-page.component.html',
@@ -281,11 +281,7 @@ export class RequirementsPickerPageComponent {
         id,
         name: detail?.name ?? id,
         unitName: detail?.unitName ?? '',
-        invalidNote: invalid.has(id)
-          ? this.i18n.t('requirementsPicker.invalidNote', {
-              reason: this.reasonText(this.verdictOf()(id).reasons),
-            })
-          : '',
+        invalidNote: invalid.has(id) ? this.invalidNote(id) : '',
       };
     });
   });
@@ -339,21 +335,30 @@ export class RequirementsPickerPageComponent {
     computation: (): number[] => [],
   });
 
-  /** Root and groups, flattened with their depth for the group list. */
+  /** Root and groups, flattened with their depth for the group list; refused leaves say why. */
   readonly groupViews = computed(() => {
     const showRoot = this.draft().operands.length > 0 || this.owner() === 'section';
+    const invalid = new Set(this.invalidLeafIds());
     return requirementGroupViews(
       this.draft(),
       id => this.details().get(id)?.name ?? id,
       id => this.i18n.t('requirementsPicker.groupLabel', { n: id }),
-    ).filter(group => group.id !== ROOT_GROUP || showRoot);
+    )
+      .filter(group => group.id !== ROOT_GROUP || showRoot)
+      .map(group => ({
+        ...group,
+        leaves: group.leaves.map(leaf => ({
+          ...leaf,
+          invalidNote: invalid.has(leaf.id) ? this.invalidNote(leaf.id) : '',
+        })),
+      }));
   });
 
   /** Whether a group can be created: there is something marked to wrap. */
   readonly canGroup = computed(() => this.groupingRefs().length > 0);
 
   /** A group minimum the teacher typed wrong; saving waits until it is fixed. */
-  private readonly invalidGroup = linkedSignal({ source: this.ownerKey, computation: () => -1 });
+  protected readonly invalidGroup = linkedSignal({ source: this.ownerKey, computation: () => -1 });
   readonly saving = signal(false);
   readonly saveError = linkedSignal({ source: this.ownerKey, computation: () => '' });
 
@@ -384,21 +389,8 @@ export class RequirementsPickerPageComponent {
       : this.i18n.t('requirementsPicker.groupLabel', { n: groupId });
   }
 
-  protected xpLabel(groupId: number): string {
-    return this.i18n.t(
-      groupId === ROOT_GROUP ? 'requirementsPicker.xpLabelRoot' : 'requirementsPicker.xpLabel',
-      { n: groupId },
-    );
-  }
-
-  protected xpError(groupId: number): string {
-    return this.invalidGroup() === groupId ? this.i18n.t('requirementsPicker.xpInvalid') : '';
-  }
-
-  /** The minimum XP only makes sense where there is something to unlock: a unit or a real group. */
-  protected showsXp(groupId: number, members: number): boolean {
-    return this.owner() === 'section' || groupId !== ROOT_GROUP || members > 0;
-  }
+  /** `groupTitle` as a value, for the group editor. */
+  protected readonly groupTitleOf = (groupId: number): string => this.groupTitle(groupId);
 
   protected isMarked(groupId: number): boolean {
     return this.markedGroups().includes(groupId);
@@ -450,10 +442,6 @@ export class RequirementsPickerPageComponent {
     );
   }
 
-  protected isActiveGroup(groupId: number): boolean {
-    return this.activeGroup() === groupId;
-  }
-
   protected activeGroupTitle(): string {
     return this.groupTitle(this.activeGroup());
   }
@@ -494,6 +482,13 @@ export class RequirementsPickerPageComponent {
         group: this.groupTitle(result.groupId ?? target),
       }),
     );
+  }
+
+  /** Why the policy now refuses a saved leaf, for the picked list and the groups. */
+  private invalidNote(id: string): string {
+    return this.i18n.t('requirementsPicker.invalidNote', {
+      reason: this.reasonText(this.verdictOf()(id).reasons),
+    });
   }
 
   /** The policy's reasons in words, for notes and refusals. */

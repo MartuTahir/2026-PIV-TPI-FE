@@ -101,57 +101,9 @@
   color: var(--tpi-danger);
 }
 
-.group-active {
-  font-weight: 400;
-  color: var(--tpi-text-secondary);
-}
-
 .group-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.group-card {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-3);
-  padding-inline-start: calc(var(--space-3) + var(--group-depth, 0) * var(--space-4));
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-  background: var(--tpi-bg);
-}
-
-.group-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.group-title {
-  margin: 0;
-  font-size: var(--fs-ui);
-}
-
-.op-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.op-label {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.members {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-2);
 }
 

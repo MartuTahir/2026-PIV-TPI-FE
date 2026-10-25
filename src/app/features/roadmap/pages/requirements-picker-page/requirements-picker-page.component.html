@@ -202,122 +202,21 @@
         </div>
         <p class="hint">{{ 'requirementsPicker.groupHint' | t }}</p>
 
-        @for (group of groupViews(); track group.id) {
-          <article
-            class="group-card"
-            [attr.data-group]="group.id"
-            [style.--group-depth]="group.depth"
-            [attr.aria-labelledby]="'requirements-group-' + group.id"
-          >
-            <header class="group-head">
-              <h4 class="group-title" [id]="'requirements-group-' + group.id">
-                {{ groupTitle(group.id) }}
-                @if (isActiveGroup(group.id)) {
-                  <span class="group-active">· {{ 'requirementsPicker.activeGroup' | t }}</span>
-                }
-              </h4>
-              <button
-                type="button"
-                genericButton
-                size="sm"
-                [variant]="isActiveGroup(group.id) ? 'primary' : 'quiet'"
-                [attr.aria-pressed]="isActiveGroup(group.id)"
-                [attr.aria-label]="
-                  'requirementsPicker.useAsActiveAria' | t: { group: groupTitle(group.id) }
-                "
-                (click)="setActiveGroup(group.id)"
-              >
-                {{ 'requirementsPicker.useAsActive' | t }}
-              </button>
-              @if (group.id !== 0) {
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [ariaLabel]="'requirementsPicker.removeGroupAria' | t: { n: group.id }"
-                  (click)="removeGroup(group.id)"
-                >
-                  {{ 'requirementsPicker.removeGroup' | t }}
-                </generic-button>
-              }
-            </header>
-
-            <div class="op-row">
-              <span class="op-label">{{ 'requirementsPicker.opLabel' | t }}</span>
-              <button
-                type="button"
-                genericButton
-                size="sm"
-                [variant]="group.op === 'AND' ? 'primary' : 'quiet'"
-                [attr.aria-pressed]="group.op === 'AND'"
-                (click)="setOp(group.id, 'AND')"
-              >
-                {{ 'requirementsPicker.opAnd' | t }}
-              </button>
-              <button
-                type="button"
-                genericButton
-                size="sm"
-                [variant]="group.op === 'OR' ? 'primary' : 'quiet'"
-                [attr.aria-pressed]="group.op === 'OR'"
-                (click)="setOp(group.id, 'OR')"
-              >
-                {{ 'requirementsPicker.opOr' | t }}
-              </button>
-            </div>
-
-            @if (showsXp(group.id, group.leaves.length + group.groups.length)) {
-              <generic-input
-                type="text"
-                inputmode="numeric"
-                autocomplete="off"
-                [label]="xpLabel(group.id)"
-                [hint]="'requirementsPicker.xpHint' | t"
-                [error]="xpError(group.id)"
-                [value]="group.minXpText"
-                (valueChange)="setXp(group.id, $event)"
-              />
-            }
-
-            <div class="members">
-              @for (leaf of group.leaves; track leaf.id) {
-                <button
-                  type="button"
-                  genericButton
-                  variant="quiet"
-                  size="sm"
-                  [ariaLabel]="'requirementsPicker.removeAria' | t: { name: leaf.name }"
-                  (click)="removeLeaf(leaf.id)"
-                >
-                  {{ leaf.name }} ✕
-                </button>
-              }
-              @for (child of group.groups; track child.id) {
-                <button
-                  type="button"
-                  genericButton
-                  size="sm"
-                  [variant]="isMarked(child.id) ? 'primary' : 'secondary'"
-                  [attr.aria-pressed]="isMarked(child.id)"
-                  [ariaLabel]="
-                    (isMarked(child.id)
-                      ? 'requirementsPicker.unmarkGroupAria'
-                      : 'requirementsPicker.markGroupAria'
-                    ) | t: { n: child.id }
-                  "
-                  (click)="toggleMark(child.id)"
-                >
-                  {{ child.label }}
-                  @if (isMarked(child.id)) {
-                    <span aria-hidden="true">✓</span>
-                  }
-                </button>
-              }
-              @if (group.leaves.length === 0 && group.groups.length === 0) {
-                <p class="hint">{{ 'requirementsPicker.groupEmpty' | t }}</p>
-              }
-            </div>
-          </article>
-        }
+        <app-rule-group-editor
+          [groups]="groupViews()"
+          [titleOf]="groupTitleOf"
+          [activeGroupId]="activeGroup()"
+          [invalidXpGroupId]="invalidGroup()"
+          [hideEmptyRootXp]="owner() !== 'section'"
+          [markable]="true"
+          [markedGroupIds]="markedGroups()"
+          (activeGroupChange)="setActiveGroup($event)"
+          (opChange)="setOp($event.groupId, $event.op)"
+          (xpChange)="setXp($event.groupId, $event.text)"
+          (removeLeaf)="removeLeaf($event)"
+          (removeGroup)="removeGroup($event)"
+          (markToggle)="toggleMark($event)"
+        />
 
         @if (markedGroups().length > 0) {
           <p class="hint" aria-live="polite">
