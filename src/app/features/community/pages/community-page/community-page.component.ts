@@ -339,11 +339,11 @@ export class CommunityPageComponent {
 
   /**
    * «Gestión» links, each with the permission its page checks: the moderation tray needs
-   * `canManageReports`, the moderators panel `canAssignModerators`.
+   * `canManageReports`, the moderators panel `canAssignModerators`. Only the permissions
+   * decide, not the role: a student moderator gets the tray but never the moderators panel.
    */
   readonly managementLinks = computed(() => {
     const permissions = this.store.me()?.permissions;
-    if (!this.store.isStaff()) return [];
     const base = ['/courses', this.cohortId(), 'community'];
     return [
       { key: 'moderation', icon: 'alert' as const, allowed: permissions?.canManageReports },

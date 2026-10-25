@@ -395,8 +395,6 @@ export class ChallengeAuthoringService {
     if (!id) {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
-    this.refactoringPreviewId.set(undefined);
-    this.refactoringPreviewSignatureState.set(null);
     return this.writeJson<RefactoringPreview>(
       'POST',
       `${refactoringBaselineEndpoint(id)}/previews`,
@@ -406,6 +404,8 @@ export class ChallengeAuthoringService {
       tap(preview => {
         // A response from a challenge that is no longer selected must not open its preview here.
         if (this.challengeId() !== id) return;
+        // The previous preview stays visible until the new one exists: a failed request must not
+        // discard a result that still describes the draft.
         this.refactoringPreviewId.set(preview.previewId);
         this.refactoringPreviewSignatureState.set(signature);
         this.refactoringPreview.reload();
@@ -437,6 +437,8 @@ export class ChallengeAuthoringService {
    * @param type practical challenge type chosen by the professor
    * @param courseCohortId optional course cohort (comisión) that resolves the
    *        Git configuration; absent it falls back to the course id
+   * @param language optional programming language when the challenge type supports more than one
+   * @param frontendKind optional frontend catalog value, sent as the current backend enum
    * @returns the challenge as the service knows it
    */
   ensureFromMotor(
@@ -445,13 +447,18 @@ export class ChallengeAuthoringService {
     type: ChallengeType,
     courseCohortId?: string,
     language?: string,
+    frontendKind?: string,
   ): Observable<PracticalChallengeResponse> {
+    const selectedFrontend = frontendKind?.toUpperCase();
     return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
       challengeId,
       courseId,
       type,
       ...(courseCohortId ? { courseCohortId } : {}),
       ...(language ? { language } : {}),
+      ...(selectedFrontend && selectedFrontend !== 'NONE'
+        ? { frontendKind: selectedFrontend }
+        : {}),
     }).pipe(
       tap(created => {
         this.provisioningHintState.set(
