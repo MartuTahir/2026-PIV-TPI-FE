@@ -83,13 +83,17 @@
                     [userId]="participant.userId"
                     [name]="getDisplayName(participant)"
                   >
-                    <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                    <span class="user-fullname" [title]="getDisplayName(participant)">
+                      {{ getDisplayName(participant) }}
+                    </span>
                   </app-user-mini-profile>
                 } @else {
-                  <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                  <span class="user-fullname" [title]="getDisplayName(participant)">
+                    {{ getDisplayName(participant) }}
+                  </span>
                 }
                 <!-- Name and email identify the person together: one column. -->
-                <span class="email-text">{{ participant.email }}</span>
+                <span class="email-text" [title]="participant.email">{{ participant.email }}</span>
               </td>
               <td class="role-cell">
                 @if (activeEditId() === participant.id && !isInactive(participant)) {
@@ -225,7 +229,7 @@
                     @if (getParticipantGroups(participant).length > 0) {
                       <div class="groups-tag-list">
                         @for (grp of getParticipantGroups(participant); track grp.id) {
-                          <span class="group-tag">{{ grp.name }}</span>
+                          <span class="group-tag" [title]="grp.name">{{ grp.name }}</span>
                         }
                       </div>
                     } @else {

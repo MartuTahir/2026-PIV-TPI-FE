@@ -144,6 +144,45 @@ export function isParticipantInactive(status: string | null | undefined): boolea
   );
 }
 
+/**
+ * Checks if a participant status denotes an active enrollment or assignment.
+ */
+export function isParticipantActive(status: string | null | undefined): boolean {
+  const norm = (status ?? '').trim().toUpperCase();
+  return norm === 'ACTIVE' || norm === 'VALIDATED' || norm === 'CONFIRMED' || norm === 'ENROLLED';
+}
+
+/**
+ * Checks if a participant status is still waiting for a decision (validation of the enrollment).
+ */
+export function isParticipantPending(status: string | null | undefined): boolean {
+  const norm = (status ?? '').trim().toUpperCase();
+  return norm === 'PENDING' || norm === 'PENDING_REVIEW';
+}
+
+/**
+ * Whether a participant passes the status filter of the participants list. Without a filter only
+ * the active and pending participants are listed: the inactive ones show up only when asked for.
+ *
+ * @param status status of the participant
+ * @param filter '' (active and pending), 'ACTIVE', 'PENDING' or 'INACTIVE'
+ */
+export function matchesParticipantStatusFilter(
+  status: string | null | undefined,
+  filter: string,
+): boolean {
+  switch (filter) {
+    case 'ACTIVE':
+      return isParticipantActive(status);
+    case 'PENDING':
+      return isParticipantPending(status);
+    case 'INACTIVE':
+      return isParticipantInactive(status);
+    default:
+      return isParticipantActive(status) || isParticipantPending(status);
+  }
+}
+
 function resolveDateCandidate(candidate: unknown): string | null {
   if (!candidate) {
     return null;

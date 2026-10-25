@@ -5,7 +5,10 @@ import {
   getParticipantLastConnection,
   getParticipantRoleBadge,
   getParticipantStatusBadge,
+  isParticipantActive,
   isParticipantInactive,
+  isParticipantPending,
+  matchesParticipantStatusFilter,
   toCohortParticipantsPaginatedResponse,
   CohortParticipant,
   CohortParticipantPageResponse,
@@ -324,5 +327,40 @@ describe('Cohort Participant Models & Helpers', () => {
       expect(getParticipantLastConnection(null)).toBeNull();
       expect(getParticipantLastConnection(undefined)).toBeNull();
     });
+  });
+});
+
+describe('participant status filter', () => {
+  it('recognizes the active statuses of students and teaching staff', () => {
+    for (const status of ['ACTIVE', 'VALIDATED', 'CONFIRMED', 'ENROLLED', ' validated ']) {
+      expect(isParticipantActive(status)).toBe(true);
+    }
+    for (const status of ['PENDING', 'WITHDRAWN', 'REJECTED', '', null, undefined]) {
+      expect(isParticipantActive(status)).toBe(false);
+    }
+  });
+
+  it('recognizes the statuses still waiting for a decision', () => {
+    expect(isParticipantPending('PENDING')).toBe(true);
+    expect(isParticipantPending('pending_review')).toBe(true);
+    expect(isParticipantPending('VALIDATED')).toBe(false);
+    expect(isParticipantPending(null)).toBe(false);
+  });
+
+  it('keeps the inactive and rejected participants out when there is no filter', () => {
+    expect(matchesParticipantStatusFilter('VALIDATED', '')).toBe(true);
+    expect(matchesParticipantStatusFilter('PENDING', '')).toBe(true);
+    expect(matchesParticipantStatusFilter('WITHDRAWN', '')).toBe(false);
+    expect(matchesParticipantStatusFilter('INACTIVE', '')).toBe(false);
+    expect(matchesParticipantStatusFilter('REJECTED', '')).toBe(false);
+  });
+
+  it('matches each status only with its own filter', () => {
+    expect(matchesParticipantStatusFilter('ACTIVE', 'ACTIVE')).toBe(true);
+    expect(matchesParticipantStatusFilter('PENDING', 'ACTIVE')).toBe(false);
+    expect(matchesParticipantStatusFilter('PENDING', 'PENDING')).toBe(true);
+    expect(matchesParticipantStatusFilter('VALIDATED', 'PENDING')).toBe(false);
+    expect(matchesParticipantStatusFilter('WITHDRAWN', 'INACTIVE')).toBe(true);
+    expect(matchesParticipantStatusFilter('VALIDATED', 'INACTIVE')).toBe(false);
   });
 });

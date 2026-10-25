@@ -17,13 +17,36 @@
 
 .participants-table {
   width: 100%;
+  min-width: 720px;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.875rem;
   color: var(--tpi-text);
   text-align: left;
 }
 
+.name-col {
+  width: 32%;
+}
+
+.role-col {
+  width: 16%;
+}
+
+.group-col {
+  width: 18%;
+}
+
+.status-col {
+  width: 16%;
+}
+
+.connection-col {
+  width: 18%;
+}
+
 .participants-table th {
+  box-sizing: border-box;
   background: var(--tpi-bg);
   color: var(--tpi-text-secondary);
   font-weight: 600;
@@ -82,9 +105,14 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 }
 
 .participants-table td {
-  padding: 0.85rem 1rem;
+  box-sizing: border-box;
+  padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--tpi-border);
   vertical-align: middle;
+}
+
+.participant-row {
+  height: 4rem;
 }
 
 .participant-row:last-child td {
@@ -95,9 +123,17 @@ th[aria-sort='ascending'] .tpi-sort-icon {
   background-color: rgb(255 255 255 / 3%);
 }
 
+.name-cell {
+  overflow: hidden;
+}
+
 .user-fullname {
+  display: block;
   font-weight: 600;
   color: var(--tpi-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The email sits under the name, in the same "Participante" cell. */
@@ -105,15 +141,35 @@ th[aria-sort='ascending'] .tpi-sort-icon {
   display: block;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connection-cell {
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .connection-time {
+  display: block;
   color: var(--tpi-text-secondary);
   font-size: 0.8125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-cell {
+  overflow: hidden;
 }
 
 .group-tag {
   display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0.2rem 0.5rem;
   font-size: 0.75rem;
   font-weight: 500;
@@ -129,8 +185,8 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 
 .actions-col,
 .actions-cell {
+  width: 60px;
   text-align: center;
-  width: 90px;
   white-space: nowrap;
 }
 
