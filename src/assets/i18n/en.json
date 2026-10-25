@@ -6855,6 +6855,7 @@
       }
     },
     "appeal": {
+      "closedTitle": "Appeals are closed",
       "loadFailed": {
         "title": "We could not load your appeals",
         "text": "We cannot tell which questions you already appealed, so appealing is off for now. Try again.",

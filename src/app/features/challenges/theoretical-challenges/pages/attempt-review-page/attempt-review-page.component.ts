@@ -243,6 +243,12 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
             </generic-callout>
           }
 
+          @if (appealsClosedNotice(); as closed) {
+            <generic-callout tone="warning" [title]="'theoretical.appeal.closedTitle' | t">
+              <p>{{ closed }}</p>
+            </generic-callout>
+          }
+
           <ol class="questions" [attr.aria-label]="'theoretical.attempt.review.listLabel' | t">
             @for (question of current.questions; track question.itemVersionId) {
               <li class="question" [attr.data-outcome]="question.outcome">
@@ -472,8 +478,11 @@ export class AttemptReviewPageComponent {
   /** HU122: why the last appeal of each question failed, already translated. */
   readonly appealErrors = signal<Record<number, string>>({});
 
-  /** HU122: the back said the attempt cannot be appealed any more (not graded, or the deadline passed). */
-  private readonly appealsClosed = signal(false);
+  /**
+   * HU122: the back said the attempt cannot be appealed any more (not graded, or the deadline
+   * passed). It is the message the whole page shows, already translated; null while appealing is open.
+   */
+  protected readonly appealsClosedNotice = signal<string | null>(null);
 
   /** The review in the language of the interface; it is built again when the language changes. */
   readonly review = computed(() => {
@@ -551,7 +560,7 @@ export class AttemptReviewPageComponent {
   canAppeal(question: ReviewQuestion): boolean {
     return (
       this.review()?.status === 'GRADED' &&
-      !this.appealsClosed() &&
+      this.appealsClosedNotice() === null &&
       !this.appealsFailed() &&
       this.appealOf(question) === null
     );
@@ -584,9 +593,12 @@ export class AttemptReviewPageComponent {
           }
           this.setAppealing(id, false);
           const failure = appealFailureOf(error, iso => this.formatDate(iso));
-          this.setAppealError(id, this.i18n.t(failure.key, failure.params));
+          const message = this.i18n.t(failure.key, failure.params);
           if (failure.closes) {
-            this.appealsClosed.set(true);
+            // It applies to every question, so the page says it once instead of one question only.
+            this.appealsClosedNotice.set(message);
+          } else {
+            this.setAppealError(id, message);
           }
           if (failure.reload) {
             this.loadAppeals(this.attemptId());
@@ -595,14 +607,21 @@ export class AttemptReviewPageComponent {
       });
   }
 
+  /**
+   * Writes the deadline the back sent. A date without a time (`2026-10-30`) is a calendar day, not
+   * an instant: it is read as UTC midnight, so it is written in UTC too or a browser behind UTC
+   * would show the day before. A moment with a time is written in the student's own time zone.
+   */
   private formatDate(iso: string): string {
     const date = new Date(iso);
+    const calendarDay = /^\d{4}-\d{2}-\d{2}$/.test(iso);
     return Number.isNaN(date.getTime())
       ? ''
       : date.toLocaleDateString(this.i18n.locale(), {
           day: '2-digit',
           month: '2-digit',
           year: 'numeric',
+          ...(calendarDay ? { timeZone: 'UTC' } : {}),
         });
   }
 
@@ -621,6 +640,16 @@ export class AttemptReviewPageComponent {
   private setAppealError(itemVersionId: number, message: string | null): void {
     this.appealErrors.update(({ [itemVersionId]: _old, ...rest }) =>
       message ? { ...rest, [itemVersionId]: message } : rest,
+    );
+  }
+
+  /** The attempt is graded and has an open answer a professor already graded. */
+  private hasAppealableQuestion(): boolean {
+    const review = this.review();
+    return (
+      review !== null &&
+      review.status === 'GRADED' &&
+      review.questions.some(question => this.isAppealable(question))
     );
   }
 
@@ -665,7 +694,7 @@ export class AttemptReviewPageComponent {
     this.appealErrors.set({});
     this.appealing.set(new Set());
     this.appealsFailed.set(false);
-    this.appealsClosed.set(false);
+    this.appealsClosedNotice.set(null);
     this.loadRequest = this.reviews
       .load(attemptId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -673,7 +702,10 @@ export class AttemptReviewPageComponent {
         next: source => {
           this.source.set(source);
           this.loading.set(false);
-          this.loadAppeals(attemptId);
+          // Without a graded open answer there is nothing to appeal, so the list is not needed.
+          if (this.hasAppealableQuestion()) {
+            this.loadAppeals(attemptId);
+          }
         },
         error: (error: unknown) => {
           this.errorKey.set(reviewErrorKey(error));

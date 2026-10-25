@@ -490,6 +490,71 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
     expect(text()).not.toContain('Apelar esta nota');
   });
 
+  it('writes a deadline without a time as that same calendar day, in any time zone', () => {
+    appeals.appeal.mockReturnValue(
+      failure(422, 'THEORY_APPEAL_DEADLINE_PASSED', { deadline: '2026-10-30' }),
+    );
+    render();
+
+    sendAppeal('Mencioné la JVM');
+
+    expect(text()).toContain('El plazo para apelar venció el 30/10/2026.');
+  });
+
+  it('says once for the whole page that appeals are closed, not only on the question that failed', () => {
+    const second = {
+      itemVersionId: 5,
+      statement: 'Explica el GC',
+      type: 'OPEN_ANSWER' as const,
+      points: 50,
+      payload: {},
+    };
+    const twoOpen: StudentContent = {
+      ...view,
+      questions: [...view.questions, second],
+      draft: {
+        savedAt: 'x',
+        answers: [...(view.draft?.answers ?? []), { itemVersionId: 5, response: { answer: 'x' } }],
+      },
+    };
+    const twoGraded: AttemptResult = {
+      ...graded,
+      items: [...graded.items, { itemVersionId: 5, pointsObtained: 30, pointsPossible: 50 }],
+    };
+    appeals.appeal.mockReturnValue(failure(422, 'THEORY_APPEAL_DEADLINE_PASSED'));
+    service.load.mockReturnValue(of({ view: twoOpen, result: twoGraded, feedback: null }));
+    fixture = TestBed.createComponent(AttemptReviewPageComponent);
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    sendAppeal('Mencioné la JVM');
+
+    expect((text().match(/El plazo para apelar venció/g) ?? []).length).toBe(1);
+    expect(text()).toContain('Ya no se puede apelar');
+    expect(text()).not.toContain('Apelar esta nota');
+  });
+
+  it('does not read the appeals of an attempt that cannot be appealed', () => {
+    render(null, { ...graded, status: 'UNDER_REVIEW', grade: null });
+
+    expect(appeals.list).not.toHaveBeenCalled();
+    expect(text()).not.toContain('No pudimos cargar tus apelaciones');
+  });
+
+  it('does not read the appeals when no open question was graded', () => {
+    render(null, {
+      ...graded,
+      items: [
+        { itemVersionId: 1, pointsObtained: 50, pointsPossible: 50 },
+        { itemVersionId: 4, pointsObtained: null, pointsPossible: 50 },
+      ],
+    });
+
+    expect(appeals.list).not.toHaveBeenCalled();
+  });
+
   it('says the deadline passed without a date when the back sent none', () => {
     appeals.appeal.mockReturnValue(failure(422, 'THEORY_APPEAL_DEADLINE_PASSED'));
     render();

@@ -6855,6 +6855,7 @@
       }
     },
     "appeal": {
+      "closedTitle": "Ya no se puede apelar",
       "loadFailed": {
         "title": "No pudimos cargar tus apelaciones",
         "text": "No podemos saber qué preguntas ya apelaste, así que por ahora no se puede apelar. Probá de nuevo.",

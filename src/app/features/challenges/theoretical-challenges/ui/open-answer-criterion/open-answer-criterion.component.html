@@ -27,7 +27,7 @@
 
 <div class="assistant">
   @if (suggesting()) {
-    <generic-spinner [label]="'theoretical.rubric.suggesting' | t" />
+    <generic-spinner size="sm" [label]="'theoretical.rubric.suggesting' | t" />
     <p class="muted">{{ 'theoretical.rubric.suggestingWait' | t }}</p>
     <generic-button variant="ghost" size="sm" (click)="cancelSuggest()">
       {{ 'theoretical.rubric.cancel' | t }}

@@ -1,12 +1,12 @@
 :host {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .assistant {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
@@ -21,8 +21,8 @@ p {
 
 .proposal {
   display: grid;
-  gap: 0.75rem;
-  padding: 0.75rem;
+  gap: var(--space-3);
+  padding: var(--space-3);
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-sm);
   background: var(--tpi-surface-alt);
@@ -31,7 +31,7 @@ p {
 .compare {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .compare-label {
@@ -41,12 +41,12 @@ p {
 }
 
 .compare-text {
-  margin-top: 0.25rem;
+  margin-top: var(--space-1);
   white-space: pre-wrap;
 }
 
 .proposal-actions {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
