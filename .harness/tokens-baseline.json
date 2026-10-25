@@ -145,7 +145,6 @@
     "color": 18
   },
   "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.css": {
-    "font-size": 5,
     "color": 11
   },
   "src/app/features/onboarding/pages/git-link-callback-page/git-link-callback-page.component.css": {

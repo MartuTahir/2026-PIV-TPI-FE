@@ -14,7 +14,10 @@ describe('ItemIconPickerComponent', () => {
   const panel = (): HTMLElement | null =>
     document.querySelector<HTMLElement>('.cdk-overlay-container [role="dialog"]');
   const groups = (): HTMLElement[] =>
-    Array.from(panel()?.querySelectorAll<HTMLElement>('[role="group"]') ?? []);
+    Array.from(panel()?.querySelectorAll<HTMLElement>('[role="radiogroup"]') ?? []);
+  /** Text of the element a group's `aria-labelledby` points to. */
+  const groupName = (group: HTMLElement): string | undefined =>
+    document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent?.trim();
   const options = (row: 0 | 1): HTMLButtonElement[] =>
     Array.from(groups()[row]?.querySelectorAll<HTMLButtonElement>('.icon-choice') ?? []);
   const art = (element: Element | null | undefined): string =>
@@ -63,12 +66,7 @@ describe('ItemIconPickerComponent', () => {
 
     expect(panel()?.getAttribute('aria-label')).toBe('Elegí el ícono');
     expect(panel()?.textContent).toContain('Se guarda con la oferta');
-    expect(groups().map(group => group.getAttribute('aria-labelledby'))).toEqual([
-      'icon-shape-title',
-      'icon-color-title',
-    ]);
-    expect(panel()?.querySelector('#icon-shape-title')?.textContent?.trim()).toBe('Forma');
-    expect(panel()?.querySelector('#icon-color-title')?.textContent?.trim()).toBe('Color');
+    expect(groups().map(groupName)).toEqual(['Forma', 'Color']);
     expect(options(0).map(button => button.textContent?.trim())).toEqual([
       'Forma 1',
       'Forma 2',
@@ -96,16 +94,67 @@ describe('ItemIconPickerComponent', () => {
     expect(art(options(0)[0])).not.toBe(art(slot()));
   });
 
-  it('marks one pressed option per row', async () => {
+  it('makes each row a radio group with one checked option and one tab stop', async () => {
     fixture.componentRef.setInput('variant', 'azure');
     await openPanel();
-    const pressed = (row: 0 | 1): string[] =>
+    const labels = (row: 0 | 1, test: (button: HTMLButtonElement) => boolean): string[] =>
       options(row)
-        .filter(button => button.getAttribute('aria-pressed') === 'true')
+        .filter(test)
         .map(button => button.textContent?.trim() ?? '');
 
-    expect(pressed(0)).toEqual(['Forma 2']);
-    expect(pressed(1)).toEqual(['Azul']);
+    expect([...options(0), ...options(1)].every(b => b.getAttribute('role') === 'radio')).toBe(
+      true,
+    );
+    expect(labels(0, b => b.getAttribute('aria-checked') === 'true')).toEqual(['Forma 2']);
+    expect(labels(1, b => b.getAttribute('aria-checked') === 'true')).toEqual(['Azul']);
+    expect(labels(0, b => b.tabIndex === 0)).toEqual(['Forma 2']);
+    expect(labels(1, b => b.tabIndex === 0)).toEqual(['Azul']);
+  });
+
+  it('gives each picker its own row title ids', async () => {
+    await openPanel();
+    const first = groups().map(group => group.getAttribute('aria-labelledby'));
+    document.querySelector('.cdk-overlay-container')?.replaceChildren();
+    fixture = TestBed.createComponent(ItemIconPickerComponent);
+    fixture.componentRef.setInput('kind', 'shield');
+    fixture.detectChanges();
+    await openPanel();
+    const second = groups().map(group => group.getAttribute('aria-labelledby'));
+
+    expect(second.every(id => !!id && !first.includes(id))).toBe(true);
+  });
+
+  it('puts the tab stop on the first colour when the picked one is not offered', async () => {
+    fixture.componentRef.setInput('variant', 'crimson');
+    await openPanel();
+
+    expect(
+      options(1)
+        .filter(b => b.tabIndex === 0)
+        .map(b => b.textContent?.trim()),
+    ).toEqual(['Clásico']);
+  });
+
+  it('moves and picks with the arrow keys, wrapping, and with Home and End', async () => {
+    const shapes: number[] = [];
+    const variants: string[] = [];
+    fixture.componentInstance.shapeSelect.subscribe(shape => shapes.push(shape));
+    fixture.componentInstance.variantSelect.subscribe(variant => variants.push(variant));
+    await openPanel();
+    const press = (button: HTMLButtonElement | undefined, key: string): void => {
+      button?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    };
+
+    press(options(0)[1], 'ArrowRight');
+    press(options(0)[2], 'ArrowDown');
+    press(options(0)[0], 'ArrowLeft');
+    press(options(1)[0], 'End');
+    press(options(1)[4], 'Home');
+    press(options(1)[0], 'a');
+
+    expect(shapes).toEqual([3, 1, 3]);
+    expect(variants).toEqual(['emerald', 'default']);
+    expect(document.activeElement).toBe(options(1)[0]);
   });
 
   it('emits the picked shape and colour and keeps the popover open', async () => {

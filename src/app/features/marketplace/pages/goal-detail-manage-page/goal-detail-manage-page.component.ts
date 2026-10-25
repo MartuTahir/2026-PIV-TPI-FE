@@ -36,7 +36,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
-import { GoalProfessorView, GoalRewardItem } from '../../data-access/course-goals-manage.models';
+import { GoalProfessorView } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
@@ -204,11 +204,10 @@ const CLOCK_TICK_MS = 30_000;
               <h2 class="section-title">{{ 'marketplace.goals.manage.benefit' | t }}</h2>
               @if (g.benefitType === 'ITEM' && g.rewardItem) {
                 <div class="reward-item-row">
-                  @let rewardIcon = rewardItemIcon(g.rewardItem);
                   <generic-item-icon
                     [kind]="rewardItemKind(g.rewardItem.itemType)"
-                    [tier]="rewardIcon.shape"
-                    [variant]="rewardIcon.variant"
+                    [tier]="rewardItemIcon().shape"
+                    [variant]="rewardItemIcon().variant"
                     [size]="28"
                   />
                   <div class="reward-info">
@@ -587,9 +586,10 @@ export class GoalDetailManagePageComponent {
   }
 
   /** The icon copied from the source offer when the goal was created. */
-  rewardItemIcon(item: GoalRewardItem): ItemIcon {
-    return itemIconOf(item.itemType, item, item.configuration);
-  }
+  readonly rewardItemIcon = computed<ItemIcon>(() => {
+    const item = this.goal()?.rewardItem;
+    return itemIconOf(item?.itemType, item, item?.configuration);
+  });
 
   /** The goal form; Editar navigates, so it is a link styled as a button. */
   readonly editLink = computed(() => this.link(this.courseId(), 'goals', this.goalId(), 'edit'));

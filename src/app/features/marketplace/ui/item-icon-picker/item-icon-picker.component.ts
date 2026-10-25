@@ -11,11 +11,21 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 
+const ARROW_STEPS: Readonly<Record<string, number>> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
+let nextPickerId = 0;
+
 /**
  * Icon choice of an item: a slot tile showing the current icon opens a popover anchored to it with
  * a "Forma" row (every shape the kit draws for the kind) and a "Color" row (the given variants).
- * Each option is drawn with the other choice applied. Picking keeps the popover open so both can
- * be tried; Escape or a click outside closes it and the kit returns the focus to the slot.
+ * Each option is drawn with the other choice applied. Each row is a radio group: one tab stop, the
+ * arrow keys move and pick. Picking keeps the popover open so both can be tried; Escape or a click
+ * outside closes it and the kit returns the focus to the slot.
  * Presentational: emits the picked shape and variant.
  */
 @Component({
@@ -58,19 +68,22 @@ import { TPipe } from '../../../../core/i18n';
         </p>
         <p class="panel-note">{{ 'marketplace.offerForm.icon.panelNote' | t }}</p>
 
-        <p id="icon-shape-title" class="row-title">
+        <p [id]="idBase + '-shape-title'" class="row-title">
           {{ 'marketplace.offerForm.icon.shapeTitle' | t }}
         </p>
-        <div class="icon-grid" role="group" aria-labelledby="icon-shape-title">
-          @for (option of shapes(); track option) {
+        <div class="icon-grid" role="radiogroup" [attr.aria-labelledby]="idBase + '-shape-title'">
+          @for (option of shapes(); track option; let index = $index) {
             <button
               type="button"
               genericButton
               variant="quiet"
               class="icon-choice"
+              role="radio"
               [class.is-selected]="option === shape()"
-              [attr.aria-pressed]="option === shape()"
+              [attr.aria-checked]="option === shape()"
+              [tabindex]="option === shapeTabStop() ? 0 : -1"
               (click)="shapeSelect.emit(option)"
+              (keydown)="onShapeKeydown($event, index)"
             >
               <span class="choice-art">
                 <generic-item-icon
@@ -92,19 +105,22 @@ import { TPipe } from '../../../../core/i18n';
           }
         </div>
 
-        <p id="icon-color-title" class="row-title">
+        <p [id]="idBase + '-color-title'" class="row-title">
           {{ 'marketplace.offerForm.icon.colorTitle' | t }}
         </p>
-        <div class="icon-grid" role="group" aria-labelledby="icon-color-title">
-          @for (option of variants(); track option) {
+        <div class="icon-grid" role="radiogroup" [attr.aria-labelledby]="idBase + '-color-title'">
+          @for (option of variants(); track option; let index = $index) {
             <button
               type="button"
               genericButton
               variant="quiet"
               class="icon-choice"
+              role="radio"
               [class.is-selected]="option === variant()"
-              [attr.aria-pressed]="option === variant()"
+              [attr.aria-checked]="option === variant()"
+              [tabindex]="option === variantTabStop() ? 0 : -1"
               (click)="variantSelect.emit(option)"
+              (keydown)="onVariantKeydown($event, index)"
             >
               <span class="choice-art">
                 <generic-item-icon
@@ -144,9 +160,60 @@ export class ItemIconPickerComponent {
   readonly shapeSelect = output<number>();
   readonly variantSelect = output<ItemIconVariant>();
 
+  /** Prefix of the row title ids, unique per picker so each row names its own group. */
+  protected readonly idBase = `item-icon-picker-${++nextPickerId}`;
   protected readonly shapes = computed(() =>
     Array.from({ length: Math.max(1, this.maxShape()) }, (_, index) => index + 1),
   );
+  /** Option of each row that takes the Tab key: the picked one, else the first. */
+  protected readonly shapeTabStop = computed(() =>
+    this.shapes().includes(this.shape()) ? this.shape() : this.shapes()[0],
+  );
+  protected readonly variantTabStop = computed(() =>
+    this.variants().includes(this.variant()) ? this.variant() : this.variants()[0],
+  );
   /** Whether the popover with the options is showing. */
   protected readonly open = signal(false);
+
+  protected onShapeKeydown(event: KeyboardEvent, index: number): void {
+    const next = arrowTarget(event, index, this.shapes().length);
+    if (next === null) return;
+    this.shapeSelect.emit(this.shapes()[next]);
+    focusRadio(event, next);
+  }
+
+  protected onVariantKeydown(event: KeyboardEvent, index: number): void {
+    const next = arrowTarget(event, index, this.variants().length);
+    if (next === null) return;
+    this.variantSelect.emit(this.variants()[next]);
+    focusRadio(event, next);
+  }
+}
+
+/**
+ * Index a radio group moves to, as native radios do: arrows step and wrap, Home and End jump to the
+ * ends. Selection follows the focus.
+ * @param event the key pressed on an option
+ * @param index the option it was pressed on
+ * @param count options in the group
+ * @returns the index to select, or null when the key does not move
+ */
+function arrowTarget(event: KeyboardEvent, index: number, count: number): number | null {
+  const step = ARROW_STEPS[event.key];
+  const target =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? count - 1
+        : step === undefined
+          ? null
+          : (index + step + count) % count;
+  if (target === null || count === 0) return null;
+  event.preventDefault();
+  return target;
+}
+
+function focusRadio(event: KeyboardEvent, index: number): void {
+  const group = (event.currentTarget as HTMLElement).closest('[role="radiogroup"]');
+  group?.querySelectorAll<HTMLElement>('[role="radio"]')[index]?.focus();
 }

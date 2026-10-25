@@ -77,6 +77,8 @@ interface OrderRow {
   readonly order: StudentOrder;
   readonly event: OrderStatusEvent;
   readonly bucket: OrderBucket;
+  /** The icon copied from the offer when buying; shape 1 and `default` when the order has none. */
+  readonly icon: ItemIcon;
   /** A failed purchase can be tried again, except one charged without delivery (never repeat it). */
   readonly canBuyAgain: boolean;
 }
@@ -208,11 +210,10 @@ interface OrderRow {
                     @for (row of shown(); track row.order.orderId) {
                       <li class="tpi-card row">
                         <div class="item">
-                          @let icon = itemIcon(row.order);
                           <generic-item-icon
                             [kind]="itemKind(row.order)"
-                            [tier]="icon.shape"
-                            [variant]="icon.variant"
+                            [tier]="row.icon.shape"
+                            [variant]="row.icon.variant"
                             [size]="40"
                           />
                           <div class="item-text">
@@ -332,6 +333,7 @@ export class StudentOrdersPageComponent {
         order,
         event,
         bucket,
+        icon: itemIconOf(order.itemType, order),
         canBuyAgain: bucket === 'FAILED' && event.status !== 'SETTLED_UNCREDITED',
       };
     });
@@ -385,11 +387,6 @@ export class StudentOrdersPageComponent {
     return itemType
       ? ORDER_ITEM_KINDS[itemType]
       : (this.offerKindsById().get(order.offerId) ?? 'trophy');
-  }
-
-  /** The icon copied from the offer when buying; shape 1 and `default` when the order has none. */
-  itemIcon(order: StudentOrder): ItemIcon {
-    return itemIconOf(order.itemType, order);
   }
 
   readonly statusOptions = computed((): GenericRadioOption[] => {
