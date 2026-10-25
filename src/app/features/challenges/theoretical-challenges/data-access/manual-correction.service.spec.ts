@@ -7,6 +7,7 @@ import {
   ManualCorrectionService,
   PENDING_BY_CONTENT_PATH,
   PENDING_CORRECTIONS_PATH,
+  QUEUE_WITH_GRADED_PATH,
   acceptSuggestionEndpoint,
   correctionHistoryEndpoint,
   settleCorrectionEndpoint,
@@ -33,6 +34,12 @@ describe('manual correction endpoints (HU36)', () => {
   it('reads the queue and the counts from the professor-only paths', () => {
     expect(PENDING_CORRECTIONS_PATH).toBe('/theoretical-challenge/corrections/pending');
     expect(PENDING_BY_CONTENT_PATH).toBe('/theoretical-challenge/corrections/pending/count');
+  });
+
+  it('asks the queue with the graded answers, so each keeps its place after a reload (HU123)', () => {
+    expect(QUEUE_WITH_GRADED_PATH).toBe(
+      '/theoretical-challenge/corrections/pending?include_graded=true',
+    );
   });
 
   it('settles an answer by its correctionId alone, with nothing about the student (HU56 CA2)', () => {

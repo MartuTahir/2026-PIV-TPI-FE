@@ -1,8 +1,10 @@
-import { Injectable, InjectionToken, inject } from '@angular/core';
+import { Injectable, InjectionToken, computed, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { ChallengeResponse } from '../../types/challenge-response';
 
+import { OWN_THEORETICAL_CHALLENGES_PATH } from './integrity-review.service';
 import {
   AcceptSuggestionRequest,
   CorrectionHistoryEntry,
@@ -17,6 +19,12 @@ export const CORRECTIONS_PATH = '/theoretical-challenge/corrections';
 
 /** The professor's pending open answers, oldest first (HU36 CA1). */
 export const PENDING_CORRECTIONS_PATH = `${CORRECTIONS_PATH}/pending`;
+
+/**
+ * HU123: the queue with the answers already graded, each in its place, so the
+ * professor sees the progress and every answer keeps its number after a reload.
+ */
+export const QUEUE_WITH_GRADED_PATH = `${PENDING_CORRECTIONS_PATH}?include_graded=true`;
 
 /** How many answers wait in each of the professor's contents (HU36 extra). */
 export const PENDING_BY_CONTENT_PATH = `${PENDING_CORRECTIONS_PATH}/count`;
@@ -74,11 +82,31 @@ export class ManualCorrectionService {
   private readonly httpService = inject(HttpGenericService);
 
   /** The pending open answers of the professor's contents, oldest first. */
-  readonly pending = this.httpService.resource<PendingCorrection[]>(() => PENDING_CORRECTIONS_PATH);
+  readonly pending = this.httpService.resource<PendingCorrection[]>(() => QUEUE_WITH_GRADED_PATH);
 
   /** How many answers wait in each content. */
   readonly pendingByContent = this.httpService.resource<PendingByContent[]>(
     () => PENDING_BY_CONTENT_PATH,
+  );
+
+  /**
+   * HU123: the professor's theoretical challenges, to name each group of the
+   * queue. Our service only knows the challenge id, so the name comes from the
+   * engine; it is asked only once some answer carries one.
+   */
+  private readonly challenges = this.httpService.resource<ChallengeResponse>(() =>
+    (this.pending.value() ?? []).some(item => item.challengeId)
+      ? OWN_THEORETICAL_CHALLENGES_PATH
+      : undefined,
+  );
+
+  /**
+   * HU123: each challenge by id, with its title and the period it was open to take; empty
+   * while the engine has not answered.
+   */
+  readonly challengesById = computed(
+    () =>
+      new Map((this.challenges.value()?.content ?? []).map(challenge => [challenge.id, challenge])),
   );
 
   /**

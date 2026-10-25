@@ -12320,7 +12320,7 @@
         "description": "Gradebook and course assessments."
       },
       "gradesCorrections": {
-        "title": "Pending corrections",
+        "title": "Open answer grading",
         "description": "Open answers of theoretical challenges waiting for a grade."
       },
       "groups": {
@@ -14371,7 +14371,7 @@
         "allGroups": "All groups",
         "status": "Status",
         "allStatuses": "All statuses",
-        "corrections": "Grade pending answers",
+        "corrections": "Grade open answers",
         "submissions": "View submissions",
         "section": "Section",
         "allSections": "All sections",
@@ -16643,11 +16643,12 @@
     }
   },
   "manualCorrection": {
-    "title": "Pending grading",
-    "subtitle": "The open answers of your quizzes, from the oldest to the newest. Who wrote them is not shown.",
-    "deadlineBefore": "The next grading is due {{ timeLeft }} (",
-    "deadlineAfter": "). After that the grade can no longer be settled.",
-    "settledTitle": "Grade settled",
+    "help": {
+      "title": "Open answer grading",
+      "step1": "Here are the open answers of your quizzes, grouped by challenge. Who wrote them is not shown, so the grading stays fair.",
+      "step2": "Only you see the AI suggestions: the student only sees the grade and the feedback you write."
+    },
+    "title": "Open answer grading",
     "expiredTitle": "The grading deadline passed",
     "expiredBody": "The attempt was already closed without a grade, so that answer left your queue and the grade was not saved.",
     "staleTitle": "That answer is no longer in your queue",
@@ -16660,11 +16661,9 @@
     "emptyDescription": "When a student submits a quiz with open questions, their answers appear here.",
     "dueSoon": "Due soon",
     "previousScore": "Previous grade: {{ score }}",
-    "worth": "Worth {{ max }} / {{ scale }}",
+    "worth": "Up to {{ max }} points",
     "history": "History",
     "instructions": "Prompt:",
-    "rubric": "Rubric:",
-    "answer": "Answer",
     "noAnswer": "No answer.",
     "reasonLabel": "Reason for the change",
     "reasonPlaceholder": "Explain why you are changing the settled grade (at least 10 characters)",
@@ -16692,6 +16691,76 @@
       "lessThanHour": "in less than 1 h",
       "hours": "in {{ hours }} h",
       "days": "in {{ days }} days"
+    },
+    "group": {
+      "untitled": "Challenge {{ position }}",
+      "due": "Grading due {{ timeLeft }}",
+      "dueWithDate": "Grading due {{ timeLeft }} ({{ when }})",
+      "progressLabel": "Grading progress",
+      "progress": "{{ done }} of {{ total }} graded"
+    },
+    "card": {
+      "pending": "{{ count }} to grade",
+      "period": "Taken from {{ from }} to {{ to }}",
+      "until": "Submissions until {{ to }}",
+      "since": "Open since {{ from }}",
+      "done": "All graded",
+      "start": "Grade",
+      "review": "See graded"
+    },
+    "focus": {
+      "back": "Back",
+      "answerColumn": "Student's answer",
+      "criteriaColumn": "How to grade it",
+      "rubric": "Your rubric",
+      "position": "Answer {{ position }} of {{ total }}",
+      "navLabel": "Move between the answers",
+      "previous": "Previous",
+      "next": "Next",
+      "number": "Answer {{ position }}",
+      "stateGraded": "graded",
+      "statePending": "to grade",
+      "stateCurrent": "the one you are viewing",
+      "gradedBadge": "Graded",
+      "doneTitle": "Done! You graded every answer of this challenge",
+      "doneDescription": "The grades are settled. Tap a number to see how you graded each one."
+    },
+    "row": {
+      "suspect": "Suspicious",
+      "graded": "Graded · {{ points }} / {{ scale }}",
+      "challengeGraded": "It was the last one of that submission: the challenge grade is now calculated."
+    },
+    "suggestion": {
+      "rubricSource": "The AI, with your rubric:",
+      "termsSource": "By key terms:",
+      "rubricMet": "Meets the rubric",
+      "rubricNotMet": "Does not meet the rubric",
+      "correct": "Correct",
+      "incorrect": "Incorrect",
+      "points": "suggests {{ points }} / {{ scale }}",
+      "matched": "Found:",
+      "missing": "Missing:",
+      "private": "Only you see it: the student does not see this suggestion.",
+      "requested": "The AI suggestion is still being prepared.",
+      "unavailable": "The AI could not grade this answer. Grade it by hand.",
+      "noMaterial": "No material to suggest from: grade it by hand.",
+      "review": "The AI could not decide: review it yourself.",
+      "suspectTitle": "Suspicious answer",
+      "suspectBody": "It seems to carry instructions aimed at an AI. Read it carefully before grading it.",
+      "handedToAi": "If you do not grade it, the suggestion is settled at closing"
+    },
+    "feedback": {
+      "sent": "What you wrote to the student",
+      "none": "No feedback: the student only sees the grade.",
+      "label": "Feedback for the student (optional)",
+      "hint": "It is the only part of the correction the student sees.",
+      "useAsBase": "Use the AI justification as a starting point",
+      "replaceTitle": "Replace the feedback?",
+      "replaceMessage": "What you wrote is deleted and the AI justification is put in its place for you to edit.",
+      "replaceConfirm": "Replace",
+      "replaceCancel": "Cancel",
+      "accept": "Accept suggestion",
+      "acceptLabel": "Accept the AI suggestion: {{ points }}"
     },
     "validation": {
       "reasonRequired": "Write the reason for the change.",

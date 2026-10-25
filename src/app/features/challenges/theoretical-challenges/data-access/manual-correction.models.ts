@@ -64,6 +64,8 @@ export interface CorrectionSuggestion {
 export interface PendingCorrection {
   readonly correctionId: string;
   readonly contentId: string;
+  /** HU123: the engine challenge of the content, to name it; absent before the service sends it. */
+  readonly challengeId?: string | null;
   readonly statement: string;
   readonly instructions: string | null;
   readonly rubric: string | null;
@@ -72,8 +74,13 @@ export interface PendingCorrection {
   readonly answer: string | null;
   /** HU71: the scale the professor reads and enters grades in, 10 or 100. */
   readonly gradeScale: GradeScale;
-  /** HU34: The currently settled score out of 100, if this answer was already graded. */
+  /**
+   * HU34 / HU123: the settled score out of 100, for an answer already graded.
+   * The queue brings graded answers only with `include_graded` (HU123).
+   */
   readonly currentScore?: number | null;
+  /** HU123 / HU121: what the professor wrote for the student of a graded answer, if anything. */
+  readonly teacherFeedback?: string | null;
   /**
    * HU82: whether its correction deadline is close (12 h by default). The
    * instant itself is not sent: it would tell answers of the same submission
@@ -94,6 +101,8 @@ export interface PendingCorrection {
 /** How many answers wait for a grade in one content (HU36 extra). */
 export interface PendingByContent {
   readonly contentId: string;
+  /** HU123: the engine challenge of the content; absent before the service sends it. */
+  readonly challengeId?: string | null;
   readonly pending: number;
   /** HU82: when the closest correction of this content expires (ISO-8601 UTC), or null. */
   readonly nextDueAt: string | null;

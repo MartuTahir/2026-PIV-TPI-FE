@@ -215,7 +215,7 @@ describe('COURSES_ROUTES', () => {
     expect((await corrections.loadComponent()) as Type<unknown>).toBe(
       ManualCorrectionPageComponent,
     );
-    expect(es.t(String(corrections.data?.['title']))).toBe('Corrección pendiente');
+    expect(es.t(String(corrections.data?.['title']))).toBe('Corrección de preguntas abiertas');
     expect(corrections.data?.['showTheoryNav']).toBe(false);
   });
 
