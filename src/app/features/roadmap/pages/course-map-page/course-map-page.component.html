@@ -799,19 +799,16 @@
             />
           </div>
 
-          @if (removeOrphans().length > 0) {
+          @if (removeDependents().length > 0) {
             <generic-callout
-              tone="warning"
+              tone="info"
               density="compact"
               class="side-note"
-              [title]="'courseMap.deleteBlockedTitle' | t"
+              [title]="'courseMap.deleteConnectedTitle' | t"
             >
               <p class="side-text">
-                {{ 'courseMap.deleteBlockedBody' | t: { names: removeOrphans().join(', ') } }}
+                {{ 'courseMap.deleteConnectedBody' | t: { names: removeDependents().join(', ') } }}
               </p>
-              <generic-button variant="secondary" size="sm" (click)="removeOrphans.set([])">
-                {{ 'common.actions.close' | t }}
-              </generic-button>
             </generic-callout>
           }
 

@@ -18093,6 +18093,8 @@
     "deleteConfirmTitle": "¿Borrar este nodo?",
     "deleteBlockedTitle": "No se puede borrar este nodo",
     "deleteBlockedBody": "Dejaría sin camino desde el inicio a: {{ names }}. Conectá ese contenido con el resto del recorrido y volvé a intentar.",
+    "deleteConnectedTitle": "Este nodo está conectado",
+    "deleteConnectedBody": "Es prerrequisito de: {{ names }}. Si lo borrás, ese contenido se queda sin camino desde el inicio.",
     "deleteConfirmMessage": "Vas a borrar «{{ name }}» del roadmap. Esta acción no se puede deshacer.",
     "moveUp": "↑ Subir",
     "moveDown": "↓ Bajar",
