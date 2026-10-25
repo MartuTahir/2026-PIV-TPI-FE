@@ -155,7 +155,7 @@
       "ROADMAP_GROUP_RESTRICTED": "This content is restricted to another group. Check the selected group or contact the teacher.",
       "ROADMAP_AVAILABILITY_WINDOW_INVALID": "The opening date must be before the closing date. Correct the dates and save again.",
       "ROADMAP_NODE_BOUNDARY_REQUIRED": "Start and end nodes are required and cannot be deleted. Select another node to remove.",
-      "ROADMAP_NODE_LEAVES_WITHOUT_PATH": "Deleting this would leave content without a path from the start. Connect it to the remaining path before deleting again.",
+      "ROADMAP_NODE_LEAVES_WITHOUT_PATH": "It cannot be deleted: {{ nodes }} requires it and would be left with no path from the start. Change its requirements first.",
       "ROADMAP_NODE_PREREQUISITE_DUPLICATE": "A condition is repeated. Remove the duplicate and save the rules again.",
       "ROADMAP_SECTION_PREREQUISITE_INVALID": "A prerequisite unit is invalid: it cannot be the same unit or belong to another roadmap. Correct the selection and save.",
       "ROADMAP_RULE_TOO_DEEP": "The rules contain too many nested groups. Simplify the groups and save again.",

@@ -155,7 +155,7 @@
       "ROADMAP_GROUP_RESTRICTED": "Este contenido está reservado para otra comisión. Revisá la comisión seleccionada o consultá al profesor.",
       "ROADMAP_AVAILABILITY_WINDOW_INVALID": "La fecha de apertura debe ser anterior a la de cierre. Corregí las fechas y guardá de nuevo.",
       "ROADMAP_NODE_BOUNDARY_REQUIRED": "Los nodos de inicio y fin son necesarios y no se pueden eliminar. Elegí otro nodo para quitar.",
-      "ROADMAP_NODE_LEAVES_WITHOUT_PATH": "La eliminación dejaría contenidos sin un camino desde el inicio. Conectalos con el resto del recorrido antes de volver a eliminar.",
+      "ROADMAP_NODE_LEAVES_WITHOUT_PATH": "No se puede borrar: {{ nodes }} lo exige y quedaría sin camino desde el inicio. Cambiá primero sus requisitos.",
       "ROADMAP_NODE_PREREQUISITE_DUPLICATE": "Hay una condición repetida. Quitá la repetición y guardá las reglas de nuevo.",
       "ROADMAP_SECTION_PREREQUISITE_INVALID": "Una unidad requisito no es válida: no puede ser la misma unidad ni pertenecer a otro roadmap. Corregí la selección y guardá.",
       "ROADMAP_RULE_TOO_DEEP": "Las reglas tienen demasiados grupos dentro de otros. Simplificá los grupos y guardá de nuevo.",
