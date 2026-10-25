@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  signal,
   input,
   model,
   output,
@@ -21,6 +22,7 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseAiPermission } from '../../utils/course-ai-permission';
+import { xpRangeOrProductDefault } from '../../utils/challenge-authoring.util';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
@@ -30,14 +32,16 @@ import {
   ChallengeTimeLimitAction,
   EMPTY_SETTINGS_CONTEXT,
   SettingsContext,
-  exceedsXpDecimals,
+  XpRange,
+  parseXpInput,
+  trackLoadedXpRange,
+  xpValidationBounds,
+  withXp,
 } from '../../types/challenge-settings';
 
 type ChallengeType = 'PRACTICAL' | 'THEORETICAL';
 type IntegerField = 'timeLimitMinutes' | 'coins';
 
-const MAX_XP_MULTIPLIER = 10;
-const XP_MULTIPLIER_DECIMALS = 2;
 const INTEGER_RANGES: Record<IntegerField, { min: number; max: number }> = {
   timeLimitMinutes: { min: 1, max: 10080 },
   coins: { min: 0, max: 100000 },
@@ -68,6 +72,10 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
 export class ChallengeRulesCardComponent {
   private readonly i18n = inject(I18nPort);
 
+  private readonly xpEdited = signal(false);
+  private readonly loadedXpRange = signal<XpRange | null>(null);
+  private readonly xpDraft = signal<string | null>(null);
+
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly approvalThreshold = model('60');
   /** `retries` is stored by the page as a string; the stepper displays attempts. */
@@ -84,6 +92,7 @@ export class ChallengeRulesCardComponent {
   readonly aiRetry = output<void>();
 
   constructor() {
+    trackLoadedXpRange(this.settings, this.context, this.xpEdited, this.loadedXpRange);
     let wasSingle: boolean | null = null;
     effect(() => {
       const single = Number(this.retries()) <= 0;
@@ -104,9 +113,15 @@ export class ChallengeRulesCardComponent {
 
   readonly gradingLocked = computed(() => this.type() === 'THEORETICAL');
   readonly approvalMax = computed(() => this.settings().maxScore);
-  readonly xpMaximum = computed(() => {
-    const baseXp = this.context().baseXp;
-    return baseXp === null ? undefined : baseXp * MAX_XP_MULTIPLIER;
+  /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
+  readonly xpRange = computed<XpRange>(() => xpRangeOrProductDefault(this.context().xpRange));
+  readonly xpLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.settings().xpSemantics === 'MAX_PROPORTIONAL'
+        ? 'challengeCreate.rules.xpLabel'
+        : 'challengeCreate.rules.xpFlatLabel',
+    );
   });
   readonly attempts = computed(() => {
     const retries = Number(this.retries());
@@ -125,10 +140,14 @@ export class ChallengeRulesCardComponent {
     this.i18n.lang();
     const baseXp = this.context().baseXp;
     if (baseXp === null) return '';
-    const standard = this.xpPoints() === String(baseXp);
+    const settings = this.settings();
+    const xp = settings.xp;
+    const { min, max } = this.xpRange();
+    if (xp !== null && settings.xpSemantics !== 'MAX_PROPORTIONAL')
+      return this.i18n.t('challengeCreate.rules.xpFlatHint', { value: xp, min, max });
     return this.i18n.t(
-      standard ? 'challengeCreate.rules.xpStandardHint' : 'challengeCreate.rules.xpChangedHint',
-      { baseXp },
+      xp === null ? 'challengeCreate.rules.xpStandardHint' : 'challengeCreate.rules.xpChangedHint',
+      { baseXp, min, max },
     );
   });
   readonly options = computed(() => {
@@ -148,9 +167,17 @@ export class ChallengeRulesCardComponent {
       ),
     };
   });
+  /** Experience typed; empty while the challenge keeps the base of its difficulty. */
   readonly xpPoints = computed(() => {
+    const draft = this.xpDraft();
+    if (draft !== null) return draft;
+    const xp = this.settings().xp;
+    return xp === null ? '' : String(xp);
+  });
+  /** The base of the difficulty, shown while the field is empty because that is what it gives. */
+  readonly xpPlaceholder = computed(() => {
     const baseXp = this.context().baseXp;
-    return baseXp === null ? '' : String(Math.round((this.settings().xpMultiplier ?? 1) * baseXp));
+    return baseXp === null ? '' : String(baseXp);
   });
   readonly coinsValue = computed(() => {
     const coins = this.settings().coins;
@@ -172,24 +199,22 @@ export class ChallengeRulesCardComponent {
       }
     }
 
-    const xpMultiplier = settings.xpMultiplier;
-    if (
-      xpMultiplier !== null &&
-      (!Number.isFinite(xpMultiplier) ||
-        xpMultiplier < 0 ||
-        xpMultiplier > MAX_XP_MULTIPLIER ||
-        exceedsXpDecimals(xpMultiplier))
-    ) {
-      const baseXp = this.context().baseXp;
-      const maxPoints = baseXp === null ? null : baseXp * MAX_XP_MULTIPLIER;
-      errors['xpMultiplier'] =
-        maxPoints === null
-          ? t('challengeSettings.validation.xpMultiplier', {
-              maximum: MAX_XP_MULTIPLIER,
-              decimals: XP_MULTIPLIER_DECIMALS,
-            })
-          : t('challengeSettings.validation.xpPoints', { maximum: maxPoints });
-    }
+    const draft = this.xpDraft();
+    const invalidDraft = draft !== null && parseXpInput(draft) === undefined;
+    const xpBounds = invalidDraft
+      ? this.xpRange()
+      : xpValidationBounds(
+          settings.xp,
+          this.context().xpRange,
+          this.loadedXpRange(),
+          this.xpEdited(),
+          xpRangeOrProductDefault(null),
+        );
+    if (invalidDraft || xpBounds !== null)
+      errors['xp'] = t('challengeSettings.validation.xpPoints', {
+        min: xpBounds?.min ?? this.xpRange().min,
+        maximum: xpBounds?.max ?? this.xpRange().max,
+      });
 
     return errors;
   });
@@ -215,13 +240,20 @@ export class ChallengeRulesCardComponent {
     if (parsed === null || Number.isFinite(parsed)) this.updateSettings({ coins: parsed });
   }
 
-  updateXp(value: string): void {
-    const baseXp = this.context().baseXp;
-    if (baseXp === null) return;
-    const points = value.trim() === '' ? baseXp : Number(value);
-    if (!Number.isFinite(points)) return;
-    const multiplier = points === baseXp ? null : Math.round((points / baseXp) * 100) / 100;
-    this.updateSettings({ xpMultiplier: multiplier });
+  /** Stores the typed experience as is; empty goes back to the base of the difficulty. */
+  updateXp(value: unknown): void {
+    const text =
+      value === null
+        ? ''
+        : typeof value === 'string' || typeof value === 'number'
+          ? String(value)
+          : null;
+    if (text === null) return;
+    this.xpDraft.set(text);
+    const xp = parseXpInput(value);
+    this.xpEdited.set(true);
+    if (xp === undefined) return;
+    this.settings.update(current => withXp(current, xp));
   }
 
   updateAttempts(value: number | null): void {
