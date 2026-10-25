@@ -25,6 +25,7 @@ import {
   StudentAuctionItem,
   StudentBidState,
 } from '../../data-access/course-auctions-student.models';
+import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
 
 const MY_TONES: Record<StudentBidState, Tone> = {
@@ -58,7 +59,12 @@ const MY_TONES: Record<StudentBidState, Tone> = {
     >
       <article [class]="'auction' + (layout() === 'row' ? ' is-row' : '')">
         <header class="art">
-          <generic-item-icon [kind]="itemKind()" [size]="layout() === 'row' ? 36 : 40" />
+          <generic-item-icon
+            [kind]="itemKind()"
+            [tier]="itemIcon().shape"
+            [variant]="itemIcon().variant"
+            [size]="layout() === 'row' ? 36 : 40"
+          />
           <div class="title">
             <div class="title-row">
               <h3 [title]="lotName()">{{ lotName() }}</h3>
@@ -250,6 +256,12 @@ export class StudentAuctionCardComponent {
   protected readonly itemKind = computed((): ItemKind => {
     const itemType = this.auction().lot?.itemType;
     return itemType ? TYPE_KINDS[itemType] : 'shield';
+  });
+
+  /** Icon frozen in the lot: its shape (the kit `tier`) and colour. */
+  protected readonly itemIcon = computed((): ItemIcon => {
+    const lot = this.auction().lot;
+    return itemIconOf(lot?.itemType, lot, lot?.configuration);
   });
 
   protected readonly isFinalPhase = computed(() => {

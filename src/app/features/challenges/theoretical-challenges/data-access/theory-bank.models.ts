@@ -1,4 +1,5 @@
 import { I18nPort } from '../../../../core/i18n';
+import { RubricRef } from './open-answer-rubric.models';
 import {
   ApiError,
   errorCodeMessageKey,
@@ -222,11 +223,17 @@ export interface OpenAnswerPayload {
 }
 
 /**
- * `OPEN_ANSWER` (HU13): the optional rubric. It guides the professor who
- * grades the answer and never reaches the student.
+ * `OPEN_ANSWER` (HU13, D19): how the answer is graded. None of it reaches the student.
+ *
+ * `rubric` is what the professor reads on the correction queue (HU13) and `gradingInstructions`
+ * is what the AI corrector applies (D19): two separate texts, so saving one never overwrites the
+ * other. `rubricRef` says which predefined rubric `gradingInstructions` still is; the back needs
+ * it complete and it only travels with that text.
  */
 export interface OpenAnswerCriterion {
   rubric?: string;
+  gradingInstructions?: string;
+  rubricRef?: RubricRef;
 }
 
 /** The subtypes a blank of a `CLOZE` question can have in this front (the service accepts more). */

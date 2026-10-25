@@ -3,6 +3,7 @@ import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import {
   ManualCorrectionService,
   PENDING_BY_CONTENT_PATH,
@@ -44,7 +45,11 @@ describe('ManualCorrectionService.settle (HU34)', () => {
     const service = TestBed.inject(ManualCorrectionService);
     service.settle('c-1', 80).subscribe();
 
-    expect(postSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1', { points: 80 });
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1',
+      { points: 80 },
+      expect.anything(),
+    );
   });
 
   it('posts points and trimmed reason when modifying an already settled grade', () => {
@@ -60,10 +65,29 @@ describe('ManualCorrectionService.settle (HU34)', () => {
     const service = TestBed.inject(ManualCorrectionService);
     service.settle('c-1', 75, '   se contempló el punto 3   ').subscribe();
 
-    expect(postSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1', {
-      points: 75,
-      reason: 'se contempló el punto 3',
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1',
+      { points: 75, reason: 'se contempló el punto 3' },
+      expect.anything(),
+    );
+  });
+
+  it('keeps the global toast quiet on a failed grade: the page shows its own error', () => {
+    const postSpy = vi
+      .fn()
+      .mockReturnValue(of({ correctionId: 'c-1', pointsObtained: 80, challengeGraded: false }));
+    TestBed.configureTestingModule({
+      providers: [
+        ManualCorrectionService,
+        { provide: HttpGenericService, useValue: { post: postSpy, resource: vi.fn() } },
+      ],
     });
+
+    TestBed.inject(ManualCorrectionService).settle('c-1', 80).subscribe();
+
+    const options = postSpy.mock.calls[0][2] as
+      { context: import('@angular/common/http').HttpContext } | undefined;
+    expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
 

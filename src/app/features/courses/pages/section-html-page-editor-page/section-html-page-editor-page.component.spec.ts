@@ -154,6 +154,16 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       expect(page.canSave()).toBe(false);
     });
 
+    it('names only the section above the title, since the course layout already names the course', () => {
+      const cohort = TestBed.inject(CohortContextFacade).cohort as ReturnType<
+        typeof signal<unknown>
+      >;
+      cohort.set({ id: 'c1', name: 'Base de Datos I' });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.eyebrow')?.textContent?.trim()).toBe('Unidad 1');
+    });
+
     it('loads a page from the kit file picker and names it after the document', async () => {
       host().querySelector<HTMLElement>('.file-button button')?.click();
       expect(page.filePickerOpen()).toBe(true);

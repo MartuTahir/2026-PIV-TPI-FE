@@ -18,6 +18,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -58,6 +59,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { HttpGenericService } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
+  ComposeContentRequest,
   ComposeQuestionRequest,
   LevelKind,
   NavigationMode,
@@ -70,6 +72,7 @@ import {
   GradeScale,
   formatCents,
   fullScoreCents,
+  gradeScaleOf,
   toScaleCents,
   toStoredCents,
 } from '../../data-access/grade-scale';
@@ -110,6 +113,7 @@ import {
   QuizSelection,
   ReviewDetail,
 } from '../../ui/quiz-composer/quiz-composer.models';
+import { QuizEditSeed, quizEditSeed } from '../../ui/quiz-composer/quiz-edit-seed';
 import { QuizQuestionRowComponent } from '../../ui/quiz-composer/quiz-question-row.component';
 import { QuizReviewStepComponent } from '../../ui/quiz-composer/quiz-review-step.component';
 import { QuizScoreFooterComponent } from '../../ui/quiz-composer/quiz-score-footer.component';
@@ -137,6 +141,19 @@ type BankWrite =
 
 /** An edit of a bank question: the only writes that ask for their impact first (HU51). */
 type BankUpdate = Extract<BankWrite, { kind: 'update' }>;
+
+/**
+ * The edits of the questions the quiz being edited already had: they belong to its copies, not to the bank.
+ * @param writes every bank write of the save
+ * @param edit the quiz as it was loaded
+ * @returns the edits that go with the replace of the quiz
+ */
+function savedCopyEdits(writes: readonly BankWrite[], edit: QuizEditSeed): BankUpdate[] {
+  const copies = new Set(edit.selections.map(selection => selection.item.itemId));
+  return writes.filter(
+    (write): write is BankUpdate => write.kind === 'update' && copies.has(write.itemId),
+  );
+}
 
 /** HU51: a composition save held until the professor confirms the recalculation of its bank edits. */
 interface PendingSave {
@@ -191,6 +208,18 @@ const COMPOSE_STEPS: readonly ComposeStep[] = ['compose', 'review'];
  * student chooses classic or arcade when the attempt opens (HU97).
  */
 const CLASSIC_PRESENTATION: PresentationMode = 'CLASSIC';
+
+/**
+ * A quiz opened to be edited: loading its questions, ready to edit, or failed to load. `idle` is the
+ * composer creating a quiz. Attempts do not close it: saving creates a new version.
+ */
+type EditLoad = 'idle' | 'loading' | 'ready' | 'failed';
+
+/** The attempts of the quiz being edited, which keep their version when it is saved. */
+interface EditAttempts {
+  open: number;
+  submitted: number;
+}
 
 type PreviewErrorMap = Readonly<Record<number, boolean>>;
 type PointsProblem = 'empty' | 'invalid' | 'notPositive' | null;
@@ -296,6 +325,24 @@ export class ComposeQuizPageComponent {
 
   /** Engine challenge UUID bound by `/authoring/:challengeId`. */
   readonly challengeId = input<string>();
+  /**
+   * The query parameter edit=1 opens the quiz the challenge already has instead of an empty one. The
+   * router binds it here; anything else composes a new quiz as always.
+   */
+  readonly edit = input<string | undefined>();
+  readonly isEditing = computed(() => this.edit() === '1');
+  /** Where the quiz being edited is: asked for, ready, or failed to load. */
+  readonly editLoad = signal<EditLoad>('idle');
+  /**
+   * The attempts of the quiz being edited, shown above the composer: they keep the version they
+   * answered, and the attempts opened after saving get the new one. Null when it has none.
+   */
+  readonly editAttempts = signal<EditAttempts | null>(null);
+  /** Whether the composer shows its workspace: always when creating, once loaded when editing. */
+  readonly showComposer = computed(() => !this.isEditing() || this.editLoad() === 'ready');
+  /** The quiz as it was loaded to edit; null when composing a new one. */
+  private editSeed: QuizEditSeed | null = null;
+  private editSubscription: Subscription | undefined;
   readonly selected = signal<QuizSelection[]>([]);
   readonly draftErrors = signal<Readonly<Record<string, FieldErrors>>>({});
   readonly pendingNavigation = signal<PendingNavigation>(null);
@@ -322,10 +369,11 @@ export class ComposeQuizPageComponent {
   /** The save waiting for the confirmation; resumed as is once confirmed. */
   private pendingSave: PendingSave | null = null;
   /**
-   * The scale the professor reads the points in. The composer works on 100: it neither lets the
-   * professor pick a scale nor sends one, so the backend keeps 100 (HU71).
+   * The scale the professor reads the points in. A new quiz is composed on 100: the composer neither
+   * lets the professor pick a scale nor sends one, so the backend keeps 100 (HU71). A saved quiz is
+   * edited in its own scale, so its points read and save as the professor loaded them.
    */
-  readonly gradeScale = computed<GradeScale>(() => DEFAULT_GRADE_SCALE);
+  readonly gradeScale = signal<GradeScale>(DEFAULT_GRADE_SCALE);
   readonly previewItems = signal<ReadonlyMap<number, TheoryItem>>(new Map());
   readonly previewLoading = signal<ReadonlySet<number>>(new Set());
   readonly previewErrors = signal<PreviewErrorMap>({});
@@ -672,10 +720,13 @@ export class ComposeQuizPageComponent {
     this.i18n.lang();
     const key = this.editor()?.key;
     const selection = key ? this.selected().find(candidate => candidate.key === key) : undefined;
+    if (selection?.kind !== 'bank') return this.i18n.t('myQuiz.composer.newSubtitle');
+    // A saved question of the quiz being edited is the quiz's own copy, not a bank question.
+    const saved = this.editSeed?.selections.some(
+      seed => seed.item.itemId === selection.item.itemId,
+    );
     return this.i18n.t(
-      selection?.kind === 'bank'
-        ? 'myQuiz.composer.editBankSubtitle'
-        : 'myQuiz.composer.newSubtitle',
+      saved ? 'myQuiz.composer.editSavedSubtitle' : 'myQuiz.composer.editBankSubtitle',
     );
   });
 
@@ -742,12 +793,71 @@ export class ComposeQuizPageComponent {
       this.resetComposition();
       this.loadExistingQuiz(id);
     });
+    effect(() => {
+      const id = this.challengeId()?.trim();
+      const editing = this.isEditing();
+      untracked(() => this.openForEdit(editing ? id : undefined));
+    });
     this.destroyRef.onDestroy(() => {
+      this.editSubscription?.unsubscribe();
       this.cancelSave();
       this.cancelAddAll();
       this.loadSubscription?.unsubscribe();
       if (this.searchTimer) clearTimeout(this.searchTimer);
     });
+  }
+
+  // ── Edit an existing quiz ───────────────────────────────────────────
+
+  /**
+   * Loads the quiz the challenge already has into the composer, or does nothing when composing a new
+   * one. A challenge without a quiz yet answers 404 and is composed as new. A quiz that already has an
+   * attempt closes the composer, with the reason, instead of letting the professor work on it in vain.
+   * @param challengeId the challenge to edit, or undefined when the page is not editing
+   */
+  openForEdit(challengeId: string | undefined): void {
+    this.editSubscription?.unsubscribe();
+    this.editSeed = null;
+    this.editAttempts.set(null);
+    this.gradeScale.set(DEFAULT_GRADE_SCALE);
+    if (!challengeId || !UUID_PATTERN.test(challengeId)) {
+      this.editLoad.set('idle');
+      return;
+    }
+    this.editLoad.set('loading');
+    this.editSubscription = this.contentCatalog.loadForEdit(challengeId).subscribe({
+      next: quiz => {
+        let seed: QuizEditSeed;
+        try {
+          seed = quizEditSeed(quiz.content);
+        } catch {
+          // A saved question the read did not name could not be edited: better not to open the quiz at all.
+          this.editLoad.set('failed');
+          return;
+        }
+        this.editSeed = seed;
+        this.gradeScale.set(gradeScaleOf(seed.preserved.gradeScale));
+        const { openAttempts: open, submittedAttempts: submitted } = quiz;
+        this.editAttempts.set(open + submitted > 0 ? { open, submitted } : null);
+        this.selected.set(seed.selections);
+        this.navigation.set(seed.navigation);
+        this.randomOrder.set(seed.randomOrder);
+        this.editLoad.set('ready');
+      },
+      error: (error: unknown) =>
+        this.editLoad.set(challengeErrorStatus(error) === 404 ? 'ready' : 'failed'),
+    });
+  }
+
+  /** Tries again to load the quiz being edited. */
+  retryEdit(): void {
+    this.openForEdit(this.challengeId()?.trim());
+  }
+
+  /** Goes back to where the professor came from: the catalog, or the link that opened the composer. */
+  leaveEdit(): void {
+    const context = readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null);
+    void this.router.navigateByUrl(context.returnUrl ?? '/challenges');
   }
 
   // ── Bank ────────────────────────────────────────────────────────────
@@ -1076,6 +1186,16 @@ export class ComposeQuizPageComponent {
    */
   canLeave(targetUrl: string): boolean {
     if (this.leaveConfirmed || this.selected().length === 0) return true;
+    // The quiz just as it was loaded to edit has nothing to lose: every change of a question makes a new
+    // list, and the navigation and the random order are compared with what was loaded.
+    const seed = this.editSeed;
+    if (
+      this.selected() === seed?.selections &&
+      this.navigation() === seed.navigation &&
+      this.randomOrder() === seed.randomOrder
+    ) {
+      return true;
+    }
     this.closeEditor();
     this.abandonImpactConfirmation();
     this.pendingNavigation.set({ kind: 'route', url: targetUrl });
@@ -1262,44 +1382,74 @@ export class ComposeQuizPageComponent {
       writes,
       confirmedKeys,
     } = save;
-    this.saveSubscription = from(writes)
+    const withConfirmation = (write: BankWrite): TheoryItemRequest =>
+      confirmedKeys.has(write.key)
+        ? { ...write.request, recalculationConfirmed: true, ...(reason ? { reason } : {}) }
+        : write.request;
+    // Editing a saved quiz replaces the version that was loaded, never whichever is current now: if
+    // another save replaced it in the meantime, the backend answers 409 and nothing is overwritten.
+    const edit = this.editSeed;
+    this.saveSubscription = of(edit?.contentId ?? null)
       .pipe(
-        concatMap(write => {
-          const request: TheoryItemRequest = confirmedKeys.has(write.key)
-            ? { ...write.request, recalculationConfirmed: true, ...(reason ? { reason } : {}) }
-            : write.request;
-          const api$ =
-            write.kind === 'create'
-              ? this.bankService.createItem(request, write.cohortId)
-              : this.bankService.updateItem(write.itemId, request);
-          return api$.pipe(
-            tap(item => this.replaceWithSaved(write.key, item)),
-            catchError((error: unknown) =>
-              throwError((): DraftSaveError => ({ draftKey: write.key, error })),
-            ),
+        switchMap(targetContentId => {
+          // The saved questions of a quiz being replaced are its own copies, and a copy follows its latest
+          // version: editing one through the bank would change the current quiz before the replace is
+          // saved. Their edits go with the replace instead, which applies everything or nothing.
+          const copyEdits = edit && targetContentId ? savedCopyEdits(writes, edit) : [];
+          const withReplace = new Set<BankWrite>(copyEdits);
+          const bankWrites = writes.filter(write => !withReplace.has(write));
+          return from(bankWrites).pipe(
+            concatMap(write => {
+              const request = withConfirmation(write);
+              const api$ =
+                write.kind === 'create'
+                  ? this.bankService.createItem(request, write.cohortId)
+                  : this.bankService.updateItem(write.itemId, request);
+              return api$.pipe(
+                tap(item => this.replaceWithSaved(write.key, item)),
+                catchError((error: unknown) =>
+                  throwError((): DraftSaveError => ({ draftKey: write.key, error })),
+                ),
+              );
+            }),
+            toArray(),
+            switchMap(savedItems => {
+              const savedByKey = new Map(
+                bankWrites.map((write, index) => [write.key, savedItems[index]]),
+              );
+              const items = this.composeRequest(selections, gradeScale, savedByKey);
+              const save$ =
+                edit && targetContentId
+                  ? this.contentCatalog.update(targetContentId, {
+                      content: this.editRequest(id, items, edit, {
+                        navigation,
+                        randomOrder,
+                        courseCohortId: context.courseCohortId,
+                      }),
+                      questionEdits: copyEdits.map(write => ({
+                        itemId: write.itemId,
+                        question: withConfirmation(write),
+                      })),
+                    })
+                  : this.contentCatalog.compose(
+                      id,
+                      items,
+                      CLASSIC_PRESENTATION,
+                      navigation,
+                      levelKind,
+                      randomOrder,
+                      // HU51: the course of the authoring context, only when the page was opened from one.
+                      context.courseCohortId,
+                    );
+              return save$.pipe(
+                switchMap(composed =>
+                  composed?.contentId
+                    ? this.contentCatalog.syncChallenge(id, composed.contentId)
+                    : of(undefined),
+                ),
+              );
+            }),
           );
-        }),
-        toArray(),
-        switchMap(savedItems => {
-          const savedByKey = new Map(writes.map((write, index) => [write.key, savedItems[index]]));
-          return this.contentCatalog
-            .compose(
-              id,
-              this.composeRequest(selections, gradeScale, savedByKey),
-              CLASSIC_PRESENTATION,
-              navigation,
-              levelKind,
-              randomOrder,
-              // HU51: the course of the authoring context, only when the page was opened from one.
-              context.courseCohortId,
-            )
-            .pipe(
-              switchMap(composed =>
-                composed?.contentId
-                  ? this.contentCatalog.syncChallenge(id, composed.contentId)
-                  : of(undefined),
-              ),
-            );
         }),
       )
       .subscribe({
@@ -1310,6 +1460,11 @@ export class ComposeQuizPageComponent {
           if (this.challengeId()?.trim() !== id) return;
           // Opened from a roadmap node editor: back to the course, which links it to the node.
           const handBack = nodeHandBackState(context, id);
+          if (edit && context.returnUrl && !handBack) {
+            // An edited quiz goes back to where the professor asked to edit it from.
+            this.leaveWith(this.router.navigateByUrl(context.returnUrl));
+            return;
+          }
           this.leaveWith(
             handBack && context.returnUrl
               ? this.router.navigateByUrl(context.returnUrl, { state: handBack })
@@ -1340,6 +1495,7 @@ export class ComposeQuizPageComponent {
     this.submitError.set(
       this.totalMismatchMessage(error) ??
         this.wizardArcadeMessage(error) ??
+        this.replacedMeanwhileMessage(error) ??
         parsed.generalError ??
         this.i18n.t('myQuiz.save.genericError'),
     );
@@ -1471,6 +1627,30 @@ export class ComposeQuizPageComponent {
     });
   }
 
+  /**
+   * The body that replaces the quiz: the questions on screen plus what the composer cannot change,
+   * sent back as it was read so the quiz keeps its mode, its scale and its view.
+   */
+  private editRequest(
+    challengeId: string,
+    items: ComposeQuestionRequest[],
+    edit: QuizEditSeed,
+    options: { navigation: NavigationMode; randomOrder: boolean; courseCohortId?: string },
+  ): ComposeContentRequest {
+    const { presentationMode, levelKind, gradeScale, quizMode } = edit.preserved;
+    return {
+      challengeId,
+      items,
+      presentationMode,
+      navigation: options.navigation,
+      levelKind,
+      shuffleQuestions: options.randomOrder,
+      ...(gradeScale === undefined ? {} : { gradeScale }),
+      ...(quizMode === undefined ? {} : { quizMode }),
+      ...(options.courseCohortId ? { courseCohortId: options.courseCohortId } : {}),
+    };
+  }
+
   /** Drops the save in flight, so its result no longer touches the page nor navigates. */
   private cancelSave(): void {
     this.previewSubscription?.unsubscribe();
@@ -1500,6 +1680,9 @@ export class ComposeQuizPageComponent {
     this.addAllFailed.set(false);
     this.step.set('compose');
     this.selected.set([]);
+    this.editSeed = null;
+    this.editAttempts.set(null);
+    this.gradeScale.set(DEFAULT_GRADE_SCALE);
     this.submitting.set(false);
     this.submitError.set(null);
     this.navigation.set('FREE');
@@ -1521,6 +1704,7 @@ export class ComposeQuizPageComponent {
    * questions, points, and navigation settings are restored instead of showing an empty quiz.
    */
   private loadExistingQuiz(rawId: string | undefined): void {
+    if (this.isEditing()) return;
     this.loadSubscription?.unsubscribe();
     this.loadSubscription = undefined;
     const id = rawId?.trim();
@@ -1582,6 +1766,13 @@ export class ComposeQuizPageComponent {
    * @param error the error of the composition
    * @returns the message, or null when the error is another one
    */
+  /** Another save replaced the quiz being edited after it was loaded: the backend kept the newer one. */
+  private replacedMeanwhileMessage(error: unknown): string | null {
+    return this.editSeed && challengeErrorStatus(error) === 409
+      ? this.i18n.t('myQuiz.save.replacedMeanwhile')
+      : null;
+  }
+
   private wizardArcadeMessage(error: unknown): string | null {
     return hasBackendProblem(error, 'presentation_mode', WIZARD_ARCADE_KEY)
       ? this.i18n.t('myQuiz.save.wizardArcade')

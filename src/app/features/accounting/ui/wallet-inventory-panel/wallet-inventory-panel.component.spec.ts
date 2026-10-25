@@ -87,7 +87,19 @@ describe('WalletInventoryPanelComponent', () => {
     expect(slots.every(slot => slot.getAttribute('aria-label'))).toBe(true);
   });
 
-  it('greys out a spare unit and names it as one, as the inventory does', () => {
+  it('makes every equipped unit glow in the colour of its scope', () => {
+    const filled = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot.tpi-filled'));
+    const free = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot:not(.tpi-filled)'));
+
+    expect(filled.length).toBeGreaterThan(0);
+    expect(filled.every(slot => slot.classList.contains('glow'))).toBe(true);
+    expect(
+      filled.every(slot => ['general', 'practice', 'theory'].includes(slot.dataset['glow'] ?? '')),
+    ).toBe(true);
+    expect(free.some(slot => slot.classList.contains('glow'))).toBe(false);
+  });
+
+  it('marks no unit as a spare, even with two of the same effect', () => {
     showCourse({
       ...first,
       reservedItems: [],
@@ -107,12 +119,10 @@ describe('WalletInventoryPanelComponent', () => {
     });
     const filled = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot.tpi-filled'));
 
-    expect(filled.map(slot => slot.getAttribute('aria-label'))).toEqual([
-      'Escudo, de repuesto',
-      'Escudo',
-    ]);
-    expect(filled[0].querySelector('generic-item-icon')?.classList.contains('spare')).toBe(true);
-    expect(filled[1].querySelector('generic-item-icon')?.classList.contains('spare')).toBe(false);
+    expect(filled.map(slot => slot.getAttribute('aria-label'))).toEqual(['Escudo', 'Escudo']);
+    expect(filled.some(slot => slot.classList.contains('spare'))).toBe(false);
+    expect(filled.some(slot => slot.hasAttribute('title'))).toBe(false);
+    expect(filled.map(slot => slot.dataset['glow'])).toEqual(['practice', 'practice']);
   });
 
   it('counts every owned unit, in any state', () => {

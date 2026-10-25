@@ -203,6 +203,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         route: '/admin/audit',
         capability: 'editGlobalConfig',
       },
+      {
+        id: 'dashboards',
+        labelKey: `${NAV}.dashboards`,
+        route: '/admin/dashboards',
+        capability: 'editGlobalConfig',
+      },
     ],
   },
 ];
@@ -260,11 +266,6 @@ export const SUB_SCREENS: readonly {
     segments: ['admin', 'llm', 'golden-set', 'rubric-templates', ':id'],
     sectionId: 'calibration',
     labelKey: 'admin.rubricTemplates.editor.title',
-  },
-  {
-    segments: ['admin', 'llm', 'golden-set', 'governance'],
-    sectionId: 'calibration',
-    labelKey: 'admin.backoffice.screens.goldenSetGovernance',
   },
   {
     segments: ['admin', 'ai-consumption', 'domains', ':domain'],

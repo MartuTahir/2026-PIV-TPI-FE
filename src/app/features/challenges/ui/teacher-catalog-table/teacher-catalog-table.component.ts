@@ -22,6 +22,7 @@ import {
   challengeStatusTone,
   formatChallengeDate,
 } from '../../utils/challenge-authoring.util';
+import { offersQuizEdit } from '../../utils/quiz-edit-availability.util';
 
 /** Id of the details region the row triggers disclose; the catalog page owns the element. */
 export const CATALOG_PANEL_ID = 'challenge-side-panel';
@@ -72,6 +73,8 @@ export class TeacherCatalogTableComponent {
   /** Opens the attempt tracking entry of the chosen challenge. */
   readonly tracking = output<Challenge>();
   readonly edit = output<Challenge>();
+  /** Opens the composer of the challenge's quiz to edit its questions. */
+  readonly editQuestions = output<Challenge>();
   readonly publish = output<Challenge>();
   readonly remove = output<Challenge>();
   readonly content = output<Challenge>();
@@ -136,6 +139,10 @@ export class TeacherCatalogTableComponent {
     ];
     if (editable) {
       actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
+      if (offersQuizEdit(item, manage)) {
+        // Only an archived challenge closes its questions, and an archived one never gets here.
+        actions.push({ id: 'editQuestions', label: this.i18n.t('teacherCatalog.editQuestions') });
+      }
       if (item.type === 'PRACTICAL' && item.incomplete) {
         actions.push({ id: 'content', label: this.i18n.t('teacherCatalog.loadContent') });
       } else if (item.type === 'THEORETICAL') {
@@ -206,6 +213,9 @@ export class TeacherCatalogTableComponent {
         break;
       case 'edit':
         this.edit.emit(item);
+        break;
+      case 'editQuestions':
+        this.editQuestions.emit(item);
         break;
       case 'remove':
         this.remove.emit(item);
