@@ -21,7 +21,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import { RosterFacade } from '../../data-access/roster.facade';
@@ -297,7 +297,8 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 export class CohortRosterPageComponent {
   readonly facade = inject(RosterFacade);
   private readonly coursesService = inject(CoursesService);
-  private readonly persistBlob = inject(BLOB_SAVER);
+  /** Saves the generated files: the shared download of core (audit #1314, B-02). */
+  private readonly exportService = inject(ExportService);
   private readonly cohortFacade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -396,7 +397,7 @@ export class CohortRosterPageComponent {
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: blob => {
-          this.persistBlob(blob, `padron-${cohortId}.csv`);
+          this.exportService.saveBlob(blob, `padron-${cohortId}.csv`);
         },
         error: (err: unknown) => {
           if (err instanceof ApiError) {
