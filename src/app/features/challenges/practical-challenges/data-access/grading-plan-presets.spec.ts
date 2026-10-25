@@ -1,0 +1,79 @@
+import { planFromPreset } from './grading-plan-presets';
+import { planWeightsTotal } from './grading-plan.models';
+import { CriteriaPreset } from './rubric-document.models';
+
+const preset = (): CriteriaPreset => ({
+  id: 'introductory',
+  name: 'Introductory',
+  description: '',
+  rubric: {
+    valid: true,
+    warnings: [],
+    rubric: {
+      schemaVersion: 1,
+      language: 'JAVA',
+      base: {
+        weights: { correctness: 70, performance: 0, complexity: 0, style: 10 },
+        correctnessThreshold: 50,
+        styleChecks: ['NAMING'],
+      },
+    },
+    effectiveWeights: {
+      dimensions: { correctness: 70, performance: 0, complexity: 0, style: 10, customCriteria: 20 },
+      items: [
+        {
+          criterionId: 'short_functions',
+          enabled: true,
+          applicability: 'APPLICABLE',
+          weightInBlock: 100,
+          weightOfTotal: 20,
+        },
+        {
+          criterionId: 'encapsulation',
+          enabled: false,
+          applicability: 'APPLICABLE',
+          weightInBlock: 0,
+          weightOfTotal: 0,
+        },
+      ],
+    },
+  },
+});
+
+const catalog = [
+  { id: 'short_functions', name: 'Short functions', description: 'd' },
+  { id: 'encapsulation', name: 'Encapsulation', description: 'd' },
+];
+
+describe('planFromPreset', () => {
+  it('turns a preset into plan items that add up to exactly 100', () => {
+    const plan = planFromPreset(
+      preset(),
+      'JAVA',
+      ['correctness', 'complexity', 'style'],
+      catalog,
+      [],
+    );
+    expect(plan.items.map(entry => [entry.itemId, entry.weight])).toEqual([
+      ['correctness', 70],
+      ['style', 10],
+      ['short_functions', 20],
+    ]);
+    expect(planWeightsTotal(plan.items)).toBe(100);
+    expect(plan.items[0].minimum).toBe(50);
+    expect(plan.items[1].configuration.params).toEqual({ styleChecks: ['NAMING'] });
+    expect(plan.items[2].refType).toBe('CATALOG_CRITERION');
+  });
+
+  it('drops what the language does not weigh and scales the rest to 100', () => {
+    const plan = planFromPreset(preset(), 'JAVASCRIPT', ['correctness'], [catalog[1]], []);
+    expect(plan.items.map(entry => [entry.itemId, entry.weight])).toEqual([['correctness', 100]]);
+  });
+
+  it('keeps the instruction sections it is given', () => {
+    const sections = [{ sectionId: 's', title: 'T', content: 'C' }];
+    expect(
+      planFromPreset(preset(), 'JAVA', ['correctness'], catalog, sections).instructionSections,
+    ).toEqual(sections);
+  });
+});
