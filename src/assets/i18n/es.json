@@ -23616,7 +23616,11 @@
   },
   "iaGovernance": {
     "alerts": {
-      "noun": "alertas"
+      "noun": "alertas",
+      "errors": {
+        "markAsReadTitle": "No pudimos actualizar la alerta",
+        "markAsRead": "No pudimos marcar la alerta como leída. Volvé a presionar «Marcar como leída»; si sigue fallando, recargá la página."
+      }
     }
   },
   "grading": {
