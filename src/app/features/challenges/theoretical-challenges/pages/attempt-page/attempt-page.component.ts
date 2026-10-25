@@ -192,6 +192,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
   imports: [
     OverlayFocusDirective,
     ArcadeWalkwayComponent,
+    OverlayFocusDirective,
     AttemptResultComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
