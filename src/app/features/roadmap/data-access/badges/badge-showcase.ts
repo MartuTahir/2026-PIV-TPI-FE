@@ -2,7 +2,6 @@ import type { GenericAchievementBadge } from '@2026-p4-fe/ui';
 
 import type { I18nPort } from '../../../../core/i18n';
 import { insigniaArtOf, insigniaColorOf } from '../../ui/badge-icons/insignia-art';
-import { insignia3dImageOf } from '../../ui/badge-icons/insignia-3d';
 import { CRITERIA_WITH_VALUE, type StudentBadge } from './badges.models';
 
 /**
@@ -50,6 +49,7 @@ export function badgeShowcaseItem(
   i18n: I18nPort,
   badge: StudentBadge,
   earned: boolean,
+  imageUrl?: string,
 ): GenericAchievementBadge {
   const reason = badgeReason(i18n, badge);
   const date = earned ? badgeDate(i18n, badge.grantedIn) : '';
@@ -58,7 +58,7 @@ export function badgeShowcaseItem(
   return {
     id: badge.badgeId,
     label: badge.name,
-    imageUrl: insignia3dImageOf(badge.code),
+    imageUrl,
     imageAlt: '',
     art: insigniaArtOf(badge.code),
     // Badges sharing an art (bronze, silver and gold milestones) differ by their own color

@@ -13,6 +13,8 @@ export interface InsigniaTheme {
 }
 
 const IMAGE_CACHE = new Map<string, string>();
+const COLOR_CACHE = new Map<string, { colors: Record<number, string>; theme: InsigniaTheme }>();
+let activeThemeKey: string | undefined;
 const TOKEN_FALLBACKS: Record<string, string> = {
   'var(--color-primary)': 'var(--accent-primary)',
   'var(--color-secondary)': 'var(--accent-secondary)',
@@ -23,29 +25,48 @@ const TOKEN_FALLBACKS: Record<string, string> = {
 };
 
 /** Renders a badge-specific sculpted emblem as an enamel medallion. */
-export function insignia3dImageOf(code: string | undefined): string | undefined {
+export function insignia3dImageOf(
+  code: string | undefined,
+  themeKey = 'default',
+): string | undefined {
   const icon = iconOf(code);
   if (!icon || typeof document === 'undefined') return undefined;
 
   try {
-    const scope = document.querySelector('.rm-scope') ?? document.body;
-    const colors = Object.fromEntries(
-      Object.entries(icon.colors).map(([key, value]) => [key, resolveColor(value, scope)]),
-    ) as Record<number, string>;
-    const theme: InsigniaTheme = {
-      gold: resolveColor('var(--accent-gold)', scope),
-      surface: resolveColor('var(--bg-surface)', scope),
-      outline: resolveColor('var(--text-primary)', scope),
-    };
-    if (Object.values(colors).some(isUnresolved) || Object.values(theme).some(isUnresolved)) {
-      return undefined;
+    if (activeThemeKey !== themeKey) {
+      // The catalog can ask for an image on every change-detection pass. Keep only the current
+      // theme's generated assets so a search keystroke does not repeatedly read computed styles.
+      activeThemeKey = themeKey;
+      IMAGE_CACHE.clear();
+      COLOR_CACHE.clear();
     }
-
-    const cacheKey = JSON.stringify([code?.toLowerCase(), colors, theme]);
+    const cacheKey = code?.toLowerCase() ?? '';
     const cached = IMAGE_CACHE.get(cacheKey);
     if (cached) return cached;
 
-    const image = svgDataUrl(insignia3dSvg(code, icon, colors, theme));
+    const scope = document.querySelector('.rm-scope') ?? document.body;
+    let resolved = COLOR_CACHE.get(cacheKey);
+    if (!resolved) {
+      const colors = Object.fromEntries(
+        Object.entries(icon.colors).map(([key, value]) => [key, resolveColor(value, scope)]),
+      ) as Record<number, string>;
+      const theme: InsigniaTheme = {
+        gold: resolveColor('var(--accent-gold)', scope),
+        surface: resolveColor('var(--bg-surface)', scope),
+        outline: resolveColor('var(--text-primary)', scope),
+      };
+      resolved = { colors, theme };
+      COLOR_CACHE.set(cacheKey, resolved);
+    }
+    if (
+      Object.values(resolved.colors).some(isUnresolved) ||
+      Object.values(resolved.theme).some(isUnresolved)
+    ) {
+      COLOR_CACHE.delete(cacheKey);
+      return undefined;
+    }
+
+    const image = svgDataUrl(insignia3dSvg(code, icon, resolved.colors, resolved.theme));
     IMAGE_CACHE.set(cacheKey, image);
     return image;
   } catch {
@@ -177,7 +198,8 @@ function iconOf(code: string | undefined): PixelInsignia | undefined {
 }
 
 function resolveColor(value: string, scope: Element): string {
-  const normalized = TOKEN_FALLBACKS[value] ?? value;
+  const normalized = resolveToken(value, scope, new Set());
+  if (!normalized) return '';
   const probe = document.createElement('span');
   probe.style.position = 'fixed';
   probe.style.visibility = 'hidden';
@@ -186,6 +208,21 @@ function resolveColor(value: string, scope: Element): string {
   const color = getComputedStyle(probe).color;
   probe.remove();
   return color;
+}
+
+function resolveToken(value: string, scope: Element, visited: Set<string>): string {
+  const token = /^var\((--[^,)]+)(?:,\s*(.+))?\)$/.exec(value.trim());
+  if (!token) return value;
+  const [, name, inlineFallback] = token;
+  if (visited.has(name)) return '';
+  visited.add(name);
+
+  // Computed color alone is insufficient: an invalid var() inherits the probe's color and looks
+  // valid. Check the custom property itself before asking the browser to parse the color.
+  const declared = getComputedStyle(scope).getPropertyValue(name).trim();
+  const fallback = inlineFallback?.trim() ?? TOKEN_FALLBACKS[value];
+  const next = declared || fallback;
+  return next ? resolveToken(next, scope, visited) : '';
 }
 
 function isUnresolved(color: string): boolean {

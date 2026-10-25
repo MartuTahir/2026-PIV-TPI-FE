@@ -30,8 +30,11 @@ import {
   GenericText,
   GenericTextarea,
   GenericTitle,
+  ThemeService as UiThemeService,
 } from '@2026-p4-fe/ui';
 
+import { VisionService } from '../../../../core/a11y/vision.service';
+import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
@@ -50,6 +53,7 @@ import {
 } from '../../data-access/badges/badges.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
+import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
@@ -131,6 +135,10 @@ function createErrorKey(err: unknown, editing = false): string {
 })
 export class BadgesCatalogPageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly uiTheme = inject(UiThemeService);
+  private readonly accent = inject(AccentService);
+  private readonly vision = inject(VisionService);
+  private readonly roadmapTheme = inject(RoadmapThemeService);
   private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);
   /** A student sees «Mis insignias» instead of the catalog. */
@@ -489,7 +497,13 @@ export class BadgesCatalogPageComponent {
   }
 
   protected insigniaImage(code: string): string | undefined {
-    return insignia3dImageOf(code);
+    const themeKey = [
+      this.uiTheme.theme(),
+      this.accent.active(),
+      this.vision.mode(),
+      this.roadmapTheme.environment(),
+    ].join('|');
+    return insignia3dImageOf(code, themeKey);
   }
 
   protected criterionLabel(c: BadgeCriterion): string {
