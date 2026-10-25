@@ -31,7 +31,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -162,7 +162,8 @@ export class CohortParticipantsPageComponent {
   private readonly coursesService = inject(CoursesService);
   private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly rosterUploadService = inject(RosterUploadService);
-  private readonly blobSaver = inject(BLOB_SAVER);
+  /** Saves the generated files: the shared download of core (audit #1314, B-02). */
+  private readonly exportService = inject(ExportService);
   private readonly toast = inject(ToastService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly i18n = inject(I18nPort);
@@ -1228,7 +1229,10 @@ export class CohortParticipantsPageComponent {
       },
       this.i18n.locale(),
     );
-    this.blobSaver(new Blob([csv], { type: 'text/csv;charset=utf-8' }), this.exportFileName());
+    this.exportService.saveBlob(
+      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+      this.exportFileName(),
+    );
     this.isExportModalOpen.set(false);
     this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
   }
@@ -1270,7 +1274,7 @@ export class CohortParticipantsPageComponent {
   downloadTemplate(): void {
     try {
       const blob = buildRosterTemplateCsv();
-      this.blobSaver(blob, CSV_TEMPLATE_FILE_NAME);
+      this.exportService.saveBlob(blob, CSV_TEMPLATE_FILE_NAME);
       this.toast.show(this.i18n.t('courses.participants.toasts.templateDownloaded'), {
         tone: 'green',
       });
