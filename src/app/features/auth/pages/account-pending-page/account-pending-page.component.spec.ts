@@ -1,12 +1,30 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AccountPendingPageComponent } from './account-pending-page.component';
+
+const accountStatus = signal<{ accountStatus: string } | undefined>(undefined);
+const isLoading = signal(false);
+const statusError = signal<unknown>(undefined);
+const reload = vi.fn();
+
+function statusResourceStub(): object {
+  return {
+    value: (): { accountStatus: string } | undefined => {
+      if (statusError()) throw statusError();
+      return accountStatus();
+    },
+    isLoading: (): boolean => isLoading(),
+    error: (): unknown => statusError(),
+    reload,
+  };
+}
 
 @Component({ standalone: true, template: '' })
 class LoginRouteStub {}
@@ -18,6 +36,10 @@ describe('AccountPendingPageComponent logout confirmation', () => {
 
   beforeEach(() => {
     logoutCalls = 0;
+    accountStatus.set(undefined);
+    isLoading.set(false);
+    statusError.set(undefined);
+    reload.mockReset();
 
     TestBed.configureTestingModule({
       imports: [AccountPendingPageComponent],
@@ -31,6 +53,7 @@ describe('AccountPendingPageComponent logout confirmation', () => {
         {
           provide: AuthService,
           useValue: {
+            meResource: (): object => statusResourceStub(),
             logout: (): Observable<void> => {
               logoutCalls += 1;
               return of(undefined);
@@ -80,6 +103,48 @@ describe('AccountPendingPageComponent logout confirmation', () => {
 
     expect(logoutCalls).toBe(1);
   });
+
+  it('shows a retryable error when the account-status query fails', () => {
+    clickButton('Verificar estado');
+    statusError.set(new Error('service unavailable'));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No pudimos consultar el estado');
+    expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    clickButton('Reintentar');
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('starts the query on the first check and shows that the account is still pending', () => {
+    accountStatus.set({ accountStatus: 'PENDING_EMAIL' });
+    clickButton('Verificar estado');
+
+    expect(host.textContent).toContain('Tu email todavía no fue verificado.');
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('reloads the resource when the person checks again after the first request', () => {
+    clickButton('Verificar estado');
+    clickButton('Verificar estado');
+
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('shows the active state when the server reports that the account was activated', () => {
+    accountStatus.set({ accountStatus: 'ACTIVE' });
+    clickButton('Verificar estado');
+
+    expect(host.textContent).toContain('¡Tu cuenta ya está activa!');
+    expect(findButton('Iniciar sesión de nuevo')).toBeDefined();
+  });
+
+  it('shows the loading state while checking account status', () => {
+    clickButton('Verificar estado');
+    isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Verificando…');
+  });
 });
 
 describe('AccountPendingPageComponent language', () => {
@@ -90,7 +155,7 @@ describe('AccountPendingPageComponent language', () => {
         provideRouter([]),
         english ? provideEnglishI18n() : provideSpanishI18n(),
         { provide: TokenStoreService, useValue: { accountStatus: (): string => status } },
-        { provide: AuthService, useValue: {} },
+        { provide: AuthService, useValue: { meResource: (): object => statusResourceStub() } },
       ],
     });
     const fixture = TestBed.createComponent(AccountPendingPageComponent);

@@ -38,6 +38,12 @@
   gap: var(--space-1);
 }
 
+/* A grid item stretches to the column: the entry link would span the whole page. */
+.moderation-head > a[genericButton] {
+  justify-self: start;
+  margin-top: var(--space-2);
+}
+
 .load-error {
   margin: 0;
 }

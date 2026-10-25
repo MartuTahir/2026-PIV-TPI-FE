@@ -82,6 +82,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
                     <generic-item-icon
                       [kind]="current.view.kind"
                       [tier]="current.view.tier"
+                      [variant]="current.view.variant"
                       [size]="44"
                     />
                   </div>

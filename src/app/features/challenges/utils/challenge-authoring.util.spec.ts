@@ -7,6 +7,8 @@ import {
   baseXpFor,
   settingsContext,
   wholeNumberOrNull,
+  xpRangeFor,
+  xpRangeOrProductDefault,
 } from './challenge-authoring.util';
 
 describe('canManageChallenge', () => {
@@ -130,12 +132,48 @@ describe('baseXpFor', () => {
   });
 });
 
+describe('xpRangeFor', () => {
+  const table = { easy: 80, medium: 202, hard: 500 };
+
+  it('ends each difficulty where the next one starts', () => {
+    expect(xpRangeFor(table, 'BASIC')).toEqual({ min: 0, max: 202 });
+    expect(xpRangeFor(table, 'MEDIUM')).toEqual({ min: 202, max: 500 });
+    expect(xpRangeFor(table, 'ADVANCED')).toEqual({ min: 500, max: 50000 });
+  });
+
+  it('is null while the table lacks a base the range needs', () => {
+    expect(xpRangeFor(null, 'BASIC')).toBeNull();
+    expect(xpRangeFor({ easy: 80, medium: 202 }, 'MEDIUM')).toBeNull();
+    expect(xpRangeFor({ easy: 80, hard: 500 }, 'BASIC')).toBeNull();
+  });
+
+  it('is null when the medium base is above the advanced base', () => {
+    const inverted = { medium: 500, hard: 202 };
+    expect(xpRangeFor(inverted, 'BASIC')).toBeNull();
+    expect(xpRangeFor(inverted, 'MEDIUM')).toBeNull();
+    expect(xpRangeFor(inverted, 'ADVANCED')).toBeNull();
+  });
+
+  it('is null when the hardest difficulty base exceeds the product ceiling', () => {
+    expect(xpRangeFor({ medium: 202, hard: 50001 }, 'BASIC')).toBeNull();
+    expect(xpRangeFor({ medium: 202, hard: 50001 }, 'MEDIUM')).toBeNull();
+    expect(xpRangeFor({ medium: 202, hard: 50001 }, 'ADVANCED')).toBeNull();
+    expect(xpRangeFor({ hard: 50001 }, 'ADVANCED')).toBeNull();
+  });
+
+  it('rejects fractional and above-ceiling difficulty bases', () => {
+    expect(baseXpFor({ easy: 80.5 }, 'BASIC')).toBeNull();
+    expect(baseXpFor({ hard: 50001 }, 'ADVANCED')).toBeNull();
+  });
+});
+
 describe('settingsContext', () => {
   it('turns the basic fields into the context the settings need', () => {
-    expect(settingsContext('0', '70', 250)).toEqual({
+    expect(settingsContext('0', '70', 250, { min: 250, max: 500 })).toEqual({
       retries: 0,
       approvalThreshold: 70,
       baseXp: 250,
+      xpRange: { min: 250, max: 500 },
     });
   });
 
@@ -144,6 +182,15 @@ describe('settingsContext', () => {
       retries: null,
       approvalThreshold: null,
       baseXp: null,
+      xpRange: null,
     });
+  });
+});
+
+describe('xpRangeOrProductDefault', () => {
+  it('uses the product ceiling when Backoffice has no range', () => {
+    expect(xpRangeOrProductDefault(null)).toEqual({ min: 0, max: 50000 });
+    expect(xpRangeOrProductDefault({ min: 500, max: 202 })).toEqual({ min: 0, max: 50000 });
+    expect(xpRangeOrProductDefault({ min: 0, max: 50001 })).toEqual({ min: 0, max: 50000 });
   });
 });

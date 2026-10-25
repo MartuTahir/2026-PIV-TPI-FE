@@ -3,7 +3,7 @@ import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRouteSnapshot, Router, UrlTree } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -101,6 +101,10 @@ describe('communityAccessGuard', () => {
     },
   ];
 
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
   beforeEach(() => {
     communityServiceMock = {
       loadCohortData: vi.fn(),
@@ -157,7 +161,7 @@ describe('communityAccessGuard', () => {
     expect(communityStore.community()).toEqual(mockCommunity);
     expect(communityStore.me()).toEqual(mockMe);
     expect(communityStore.forums()).toEqual(mockForums);
-    expect(communityStore.selectedForumId()).toBe('f-1');
+    expect(communityStore.selectedForumId()).toBeNull();
   });
 
   it('reads ?foro= query param on entry and selects that forum if active', () => {
@@ -200,7 +204,7 @@ describe('communityAccessGuard', () => {
     expect(communityStore.selectedForumId()).toBe('f-archived');
   });
 
-  it('falls back to the first active forum when ?foro= does not exist', () => {
+  it('defaults to all forums (null) when ?foro= does not exist', () => {
     communityServiceMock.loadCohortData.mockReturnValue(
       of({ me: mockMe, community: mockCommunity, forums: mockForums }),
     );
@@ -217,7 +221,7 @@ describe('communityAccessGuard', () => {
 
     executeGuard(routeInvalid).subscribe();
 
-    expect(communityStore.selectedForumId()).toBe('f-1');
+    expect(communityStore.selectedForumId()).toBeNull();
   });
 
   it('redirects to access-denied when backend returns 403 Forbidden', () => {
