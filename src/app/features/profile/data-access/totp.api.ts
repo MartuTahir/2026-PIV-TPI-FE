@@ -1,8 +1,10 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 
 /** Where the signed-in person stands with the authenticator app. */
 export interface TotpStatus {
@@ -29,8 +31,13 @@ export interface RecoveryCodes {
 export class TotpApi {
   private readonly http = inject(HttpGenericService);
 
-  status(): Observable<TotpStatus> {
-    return this.http.get<TotpStatus>(API.totp);
+  /**
+   * The status as a resource, read when created and again on `reload()`. Must be called in an
+   * injection context. The panel shows a failed read itself (a retry, or what it already knows),
+   * so the global error toast is skipped.
+   */
+  statusResource(): HttpResourceRef<TotpStatus | undefined> {
+    return this.http.resource<TotpStatus>(() => ({ url: API.totp, context: skipErrorToast() }));
   }
 
   /** Starts (or restarts) the enrolment. The password proves it is the owner at the keyboard. */

@@ -132,6 +132,11 @@ export interface AccountingItem {
   maxCharges?: number;
   /** Accounting item instances grouped into this item, one per unit. */
   instanceIds?: string[];
+  /**
+   * When each unit was bought (Accounting `created_datetime`), by instance id. A challenge
+   * reserves the oldest unit of each effect first, so the backpack can tell which ones wait.
+   */
+  instanceCreated?: Record<string, string>;
 }
 
 /**

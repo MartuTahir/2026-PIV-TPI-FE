@@ -90,15 +90,8 @@
                   : 'No pudimos cargar la lista blanca.'
               "
             >
-              @if (!searching()) {
-                {{ entriesError() }}
-              }
-              <generic-button
-                action
-                variant="ghost"
-                size="sm"
-                (click)="searching() ? retryPool() : retryEntries()"
-              >
+              {{ entriesError() }}
+              <generic-button action variant="ghost" size="sm" (click)="retryEntries()">
                 Reintentar
               </generic-button>
             </generic-callout>
@@ -155,9 +148,6 @@
               }
             } @else {
               <generic-empty-state [title]="'Todavía no hay emails habilitados.'" />
-            }
-            @if (searching() && poolTotal() > poolSize) {
-              <p class="note">Se buscó entre los primeros {{ poolSize }} emails.</p>
             }
           }
         }

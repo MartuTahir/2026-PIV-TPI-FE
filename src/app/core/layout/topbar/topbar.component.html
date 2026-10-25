@@ -1,12 +1,4 @@
-<generic-topbar
-  [notificationsLabel]="'kit.topbar.notifications' | t"
-  [messagesLabel]="'kit.topbar.messages' | t"
-  [unreadLabel]="'kit.topbar.unread' | t"
-  class="topbar"
->
-  @if (logoEnabled) {
-    <app-organization-brand class="tpi-brand brand" [homePath]="homePath()" />
-  }
+<generic-topbar class="topbar">
   <!-- On the role's home the trail is empty: the bar shows only the home shortcut. -->
   <generic-breadcrumb
     [items]="breadcrumb.items()"

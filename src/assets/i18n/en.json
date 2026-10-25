@@ -3717,7 +3717,9 @@
       "access": "Manage access",
       "pendingOne": "pending request",
       "pendingMany": "pending requests",
-      "noPending": "There are no pending requests."
+      "noPending": "There are no pending requests.",
+      "pendingError": "We could not count the pending requests. Try again or review them from Manage access.",
+      "pendingRetry": "Try again"
     },
     "github": {
       "title": "GitHub and submissions",
@@ -9120,6 +9122,38 @@
         }
       },
       "home": {
+        "help": {
+          "academicRisk": {
+            "title": "Academic risk",
+            "step1": "Evaluation of student performance and engagement for the selected course.",
+            "step2": "Students are grouped into high, medium, or low risk based on inactivity and failed challenges.",
+            "step3": "The button opens the teacher panel to follow up with individual students."
+          },
+          "attentionQueue": {
+            "title": "Action items",
+            "step1": "Priority incidents and events that require immediate administrator intervention.",
+            "step2": "Each row describes the triggered indicator, affected course, and severity level.",
+            "step3": "The action button beside the badge navigates directly to the screen to resolve it."
+          },
+          "recentChanges": {
+            "title": "Recent changes",
+            "step1": "Chronological log of recent configuration and platform events.",
+            "step2": "Displays the timestamp and type of action or parameter modified.",
+            "step3": "The 'View audit' button opens the full audit log with filters and detailed diffs."
+          },
+          "courseSatisfaction": {
+            "title": "Course satisfaction",
+            "step1": "Measures the share of positive responses (4 and 5 stars) from student feedback surveys.",
+            "step2": "Helps track student perception regarding classes and learning materials.",
+            "step3": "The 'View surveys' button links to the complete CSAT and detractor reports."
+          },
+          "dataFreshness": {
+            "title": "Data freshness",
+            "step1": "Tracks the time elapsed since the last event received from each microservice.",
+            "step2": "Progress bars highlight in gold when a source exceeds its expected interval without events.",
+            "step3": "Ensures real-time visibility into platform synchronization status."
+          }
+        },
         "title": "Overview",
         "greeting": "Welcome, {{ name }}!",
         "lede": {
@@ -10421,6 +10455,14 @@
           "remove": "Remove logo",
           "previewAlt": "Current organization logo"
         },
+        "organizationFavicon": {
+          "label": "Organization favicon",
+          "hint": "ICO, SVG, PNG or WebP, up to 512 KB. Shown in the browser tab.",
+          "upload": "Upload favicon",
+          "change": "Change favicon",
+          "remove": "Remove favicon",
+          "previewAlt": "Current organization favicon"
+        },
         "institutionalDomain": {
           "label": "Institutional domains",
           "hint": "You can configure one or more allowed domains (for example institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
@@ -10537,6 +10579,10 @@
         "logoTooLarge": "The file is larger than the 512 KB limit.",
         "logoEmpty": "The file is empty.",
         "logoReadFailed": "The file could not be read. Try again.",
+        "faviconFormat": "The file must be ICO, SVG, PNG or WebP.",
+        "faviconTooLarge": "The file exceeds the maximum size of 512 KB.",
+        "faviconEmpty": "The file is empty.",
+        "faviconReadFailed": "Could not read the file. Please try again.",
         "domainRequired": "You must configure at least one institutional domain.",
         "domainInvalid": "Enter a valid domain name (for example, institucion.edu or gmail.com).",
         "domainAlreadyAdded": "That domain is already in the list.",
@@ -11518,9 +11564,11 @@
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
-      "slotsUsed": "{{ count }} of {{ total }} slots used · 3 per row",
-      "rowHint": "{{ scope }} or any-challenge items",
+      "slotsUsed": "{{ count }} of {{ total }} slots used · {{ perRow }} per row",
+      "rowHint": "{{ scope }} items or general items",
       "slotWith": "{{ item }} in {{ scope }}",
+      "spareSlot": "{{ slot }}, spare",
+      "spareNote": "Spare: challenges use another item with the same effect first, the one you bought earlier.",
       "remove": "Remove",
       "equip": "Equip",
       "freeUnits": "{{ count }} free",
@@ -11719,7 +11767,7 @@
       "available": {
         "title": "Available items",
         "step1": "The border colour shows the challenge type of the item: red for practical, blue for theoretical and yellow for accessories or all challenges.",
-        "step2": "Each item goes in the row of its type. Items for all challenges fit in any row.",
+        "step2": "Each item goes in the row of its type. General items, which work in every challenge, fit in any row.",
         "step3": "Uses are how many times an item can be spent. When they run out, it leaves your inventory."
       },
       "equip": {
@@ -11727,6 +11775,11 @@
         "step1": "Drag an item to a free slot of its row, or tap it and use Equip.",
         "step2": "You can also pick a free slot and double-click an item to equip it there.",
         "step3": "To take it out, double-click it, drag it back to the item list or use Remove."
+      },
+      "itemUse": {
+        "title": "Which ones a challenge uses",
+        "step1": "Each challenge sets how many of your equipped items it can use: the professor allows up to {{ max }}, or none.",
+        "step2": "One item of each effect is used, starting with the one you have had the longest. The greyed-out ones are spares."
       }
     },
     "carousel": {}
@@ -22558,13 +22611,16 @@
         "locked": "This post is locked.",
         "readOnly": "The community is in read-only mode.",
         "accessDenied": "You do not have permission to perform this action.",
-        "notAuthor": "Only the question author or a teacher can accept a solution."
+        "notAuthor": "Only the question author or a teacher can accept a solution.",
+        "validateFailed": "Could not update teacher validation. Please try again later."
       },
       "report": "Report",
       "reportSent": "Report sent for moderation.",
       "loadMore": "Load more answers",
       "loadingMore": "Loading more answers...",
       "tagsAria": "Post tags",
+      "validateOfficially": "Validate",
+      "unvalidateOfficially": "Remove validation",
       "actions": {
         "postLabel": "Post actions",
         "answerLabel": "Answer actions",

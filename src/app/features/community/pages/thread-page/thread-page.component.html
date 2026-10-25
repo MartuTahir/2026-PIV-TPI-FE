@@ -88,6 +88,13 @@
                       <span>{{ 'community.thread.badgeFeatured' | t }}</span>
                     </generic-badge>
                   }
+
+                  @if (p.isTeacherValidated) {
+                    <generic-badge tone="primary" size="sm">
+                      <generic-icon name="medal" [size]="12" />
+                      <span>{{ 'community.thread.teacherValidatedBadge' | t }}</span>
+                    </generic-badge>
+                  }
                 </div>
               </div>
 
@@ -326,6 +333,28 @@
             <span>{{ p.viewsCount }}</span>
           </div>
         </div>
+
+        @if (canValidatePost()) {
+          <div class="actions-right">
+            <button
+              genericButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              [disabled]="isValidatingPost()"
+              (click)="onToggleValidatePost()"
+            >
+              <generic-icon [name]="p.isTeacherValidated ? 'close' : 'medal'" [size]="14" />
+              <span>
+                {{
+                  p.isTeacherValidated
+                    ? ('community.thread.unvalidateOfficially' | t)
+                    : ('community.thread.validateOfficially' | t)
+                }}
+              </span>
+            </button>
+          </div>
+        }
       </footer>
 
       @if (!p.isDeleted) {
@@ -506,7 +535,7 @@
                           </generic-badge>
                         }
                         @if (answer.isTeacherValidated) {
-                          <generic-badge tone="gold" size="sm">
+                          <generic-badge tone="primary" size="sm">
                             <generic-icon name="medal" [size]="12" />
                             <span>{{ 'community.thread.teacherValidatedBadge' | t }}</span>
                           </generic-badge>
@@ -645,6 +674,28 @@
                               answer.isAccepted
                                 ? ('community.thread.unacceptSolution' | t)
                                 : ('community.thread.acceptAsSolution' | t)
+                            }}
+                          </span>
+                        </button>
+                      }
+                      @if (canValidateOfficially() && p.status !== 'LOCKED' && !isReadOnly()) {
+                        <button
+                          genericButton
+                          variant="secondary"
+                          size="sm"
+                          type="button"
+                          [disabled]="isValidatingAnswer(answer.id)"
+                          (click)="onToggleValidateAnswer(answer)"
+                        >
+                          <generic-icon
+                            [name]="answer.isTeacherValidated ? 'close' : 'medal'"
+                            [size]="14"
+                          />
+                          <span>
+                            {{
+                              answer.isTeacherValidated
+                                ? ('community.thread.unvalidateOfficially' | t)
+                                : ('community.thread.validateOfficially' | t)
                             }}
                           </span>
                         </button>
