@@ -45,6 +45,7 @@ import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
 import { registerSqlAttemptMock } from './sql-attempt-api.mjs';
 import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
+import { registerCommunityMock } from './community-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -759,10 +760,21 @@ await loadDb();
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
+registerCommunityMock(app);
 // Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
   registerPracticalAuthoringMock(app, { requireSession });
 }
+
+const COMMUNITY_PORT = 8102;
+try {
+  const commServer = app.listen(COMMUNITY_PORT, () => {
+    console.log(`💬 Community mock running at http://localhost:${COMMUNITY_PORT}`);
+  });
+  commServer.on('error', err => {
+    if (err.code !== 'EADDRINUSE') console.warn('Community server warning:', err.message);
+  });
+} catch {}
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);
