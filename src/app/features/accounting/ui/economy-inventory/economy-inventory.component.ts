@@ -15,7 +15,11 @@ import {
 } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { CdkConnectedOverlay } from '@angular/cdk/overlay';
-import type { ConnectedOverlayPositionChange, ConnectedPosition } from '@angular/cdk/overlay';
+import type {
+  ConnectedOverlayPositionChange,
+  ConnectedPosition,
+  HorizontalConnectionPos,
+} from '@angular/cdk/overlay';
 
 import {
   GenericButton,
@@ -110,9 +114,6 @@ interface StockEntry {
   units: string[];
   free: string[];
 }
-
-/** What the student is dragging: a free unit of the stock or the unit of a slot. */
-type DragData = SuitcaseDragData;
 
 /** What the student picked to read about it and equip or remove it. */
 type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: string };
@@ -217,7 +218,7 @@ export class EconomyInventoryComponent {
   );
 
   /** Where the popup opened, so its arrow points at the tile. */
-  protected readonly popupPlacement = signal<{ above: boolean; align: string }>({
+  protected readonly popupPlacement = signal<{ above: boolean; align: HorizontalConnectionPos }>({
     above: false,
     align: 'center',
   });
@@ -694,7 +695,7 @@ export class EconomyInventoryComponent {
 
   /** Only free slots of a row the dragged item fits take it. */
   protected readonly canEnterSlot = (
-    drag: CdkDrag<DragData>,
+    drag: CdkDrag<SuitcaseDragData>,
     drop: CdkDropList<BagSlot>,
   ): boolean => {
     const { row, index } = drop.data;
@@ -707,9 +708,10 @@ export class EconomyInventoryComponent {
   };
 
   /** The stock only takes units that come from a slot. */
-  protected readonly canEnterPool = (drag: CdkDrag<DragData>): boolean => drag.data.from === 'slot';
+  protected readonly canEnterPool = (drag: CdkDrag<SuitcaseDragData>): boolean =>
+    drag.data.from === 'slot';
 
-  protected dropOnSlot(event: CdkDragDrop<BagSlot, unknown, DragData>): void {
+  protected dropOnSlot(event: CdkDragDrop<BagSlot, unknown, SuitcaseDragData>): void {
     const data = event.item.data;
     const slot = event.container.data;
     if (data.from === 'pool') {
@@ -720,7 +722,7 @@ export class EconomyInventoryComponent {
     if (next) this.commit(next);
   }
 
-  protected dropOnPool(event: CdkDragDrop<unknown, unknown, DragData>): void {
+  protected dropOnPool(event: CdkDragDrop<unknown, unknown, SuitcaseDragData>): void {
     const data = event.item.data;
     if (data.from === 'slot') this.remove(data.instanceId);
   }

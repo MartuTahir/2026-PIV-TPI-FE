@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import type { HorizontalConnectionPos } from '@angular/cdk/overlay';
 
 import { GenericButton, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
@@ -44,7 +45,7 @@ export class InventoryItemPopupComponent {
   /** The popup opened above the tile, so its arrow points down. */
   readonly above = input(false);
   /** How the popup lines up with the tile: centred, or with its start or end edge. */
-  readonly align = input('center');
+  readonly align = input<HorizontalConnectionPos>('center');
 
   readonly equip = output<void>();
   readonly remove = output<void>();

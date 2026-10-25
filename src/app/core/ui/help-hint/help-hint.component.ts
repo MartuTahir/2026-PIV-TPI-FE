@@ -21,8 +21,7 @@ import {
   PopoverPlacement,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../i18n';
-import type { I18nParams } from '../../i18n';
+import { I18nPort, TPipe, type I18nParams } from '../../i18n';
 import { HelpTopic } from './help-hint.models';
 
 /**

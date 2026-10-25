@@ -10,7 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 import type { GenericRadioOption } from '@2026-p4-fe/ui';
 
-import type { InventoryFilters } from '../../data-access/inventory-filters';
+import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
 import { TPipe } from '../../../../core/i18n';
 
 /** One checkbox of a filter menu, with the free units it matches in its label. */
@@ -52,7 +52,7 @@ export class InventoryFiltersComponent {
   readonly filters = input.required<InventoryFilters>();
   readonly menus = input.required<FilterMenu[]>();
   readonly sortOptions = input.required<GenericRadioOption[]>();
-  readonly sort = input.required<string>();
+  readonly sort = input.required<InventorySort>();
   /** What the trigger of the menu says: how many filters are on and the order in use. */
   readonly summary = input.required<string>();
   readonly hasFilters = input(false);
