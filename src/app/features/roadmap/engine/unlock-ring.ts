@@ -5,11 +5,11 @@ export const UNLOCK_PULSE_SECONDS = 2.6;
 /** How long the camera takes to reach the target of an unlock. */
 export const UNLOCK_TRAVEL_SECONDS = 0.9;
 
-/** Unlock and selection have separate lifetimes and colors; text also names their meaning. */
-const RING_COLOR = 0x22c55e;
+/** Unlock, selection and navigation guide use distinct colors so their roles stay clear. */
+export const UNLOCK_RING_COLOR = 0xfacc15;
 export const SELECTION_RING_COLOR = 0x38bdf8;
 
-/** Green ring on the base of an unlocked target, pulsing while the sign is on screen. */
+/** Gold ring on the base of an unlocked target, pulsing while the sign is on screen. */
 export interface UnlockRing {
   readonly mesh: THREE.Mesh;
   /** Seconds it has been pulsing. */
@@ -34,7 +34,7 @@ export function createUnlockRing(point: THREE.Vector3, radius: number): UnlockRi
   const geometry = new THREE.RingGeometry(radius * 0.86, radius, 48);
   geometry.rotateX(-Math.PI / 2);
   const material = new THREE.MeshBasicMaterial({
-    color: RING_COLOR,
+    color: UNLOCK_RING_COLOR,
     transparent: true,
     opacity: 0.9,
     side: THREE.DoubleSide,
