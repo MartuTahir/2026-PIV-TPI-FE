@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { forkJoin } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -50,7 +51,7 @@ import { DashboardService } from '../../data-access/dashboard.service';
       <generic-stat
         icon="clock"
         [label]="'homeSummary.manager.pendingAccounts' | t"
-        [value]="accountsLoading() || accountsFailed() ? '—' : pendingAccounts()"
+        [value]="accountsLoading() || accountsFailed() ? '—' : (pendingAccounts() ?? '—')"
       />
       <generic-stat
         icon="book"
@@ -129,7 +130,7 @@ import { DashboardService } from '../../data-access/dashboard.service';
                     [link]="['/admin/users']"
                   >
                     <generic-badge trailing tone="gold" size="sm">
-                      {{ pendingEmail() }}
+                      {{ pendingEmail() ?? '—' }}
                     </generic-badge>
                   </generic-list-item>
                 </li>
@@ -139,7 +140,7 @@ import { DashboardService } from '../../data-access/dashboard.service';
                     [link]="['/admin/users']"
                   >
                     <generic-badge trailing tone="gold" size="sm">
-                      {{ pendingCourse() }}
+                      {{ pendingCourse() ?? '—' }}
                     </generic-badge>
                   </generic-list-item>
                 </li>
@@ -201,12 +202,14 @@ export class ManagerHomeComponent {
   private readonly admin = inject(AdminUsersService);
   private readonly router = inject(Router);
   protected readonly currentUser = inject(AuthService).currentUser;
-  // The card shows its own dash and retry when a count fails, so the interceptor must not toast it too.
-  private readonly emailCount = rxResource({
-    stream: () => this.admin.countUsersByStatus('PENDING_EMAIL', { quiet: true }),
-  });
-  private readonly courseCount = rxResource({
-    stream: () => this.admin.countUsersByStatus('PENDING_COURSE', { quiet: true }),
+  // Both counts load, fail and reload together. The card shows its own dash and retry when they fail,
+  // so the interceptor must not toast it too.
+  private readonly accountCounts = rxResource({
+    stream: () =>
+      forkJoin({
+        email: this.admin.countUsersByStatus('PENDING_EMAIL', { quiet: true }),
+        course: this.admin.countUsersByStatus('PENDING_COURSE', { quiet: true }),
+      }),
   });
   protected readonly requests = rxResource({ stream: () => this.admin.listWhitelistRequests() });
   protected readonly cohorts = inject(DashboardService).activeCohorts(() => true);
@@ -215,26 +218,24 @@ export class ManagerHomeComponent {
       request => request.status === 'PENDING',
     ),
   );
-  protected readonly pendingEmail = computed(() =>
-    this.emailCount.hasValue() ? this.emailCount.value() : 0,
+  /** The counts once both arrived, or `null`: a missing count is never shown as zero or summed. */
+  private readonly counts = computed(() =>
+    this.accountCounts.hasValue() ? this.accountCounts.value() : null,
   );
-  protected readonly pendingCourse = computed(() =>
-    this.courseCount.hasValue() ? this.courseCount.value() : 0,
-  );
-  protected readonly pendingAccounts = computed(() => this.pendingEmail() + this.pendingCourse());
-  protected readonly accountsLoading = computed(
-    () => this.emailCount.isLoading() || this.courseCount.isLoading(),
-  );
-  protected readonly accountsFailed = computed(
-    () => !!this.emailCount.error() || !!this.courseCount.error(),
-  );
+  protected readonly pendingEmail = computed(() => this.counts()?.email ?? null);
+  protected readonly pendingCourse = computed(() => this.counts()?.course ?? null);
+  protected readonly pendingAccounts = computed(() => {
+    const counts = this.counts();
+    return counts ? counts.email + counts.course : null;
+  });
+  protected readonly accountsLoading = computed(() => this.accountCounts.isLoading());
+  protected readonly accountsFailed = computed(() => !!this.accountCounts.error());
   protected readonly activeCourses = computed(() =>
     this.cohorts.hasValue() ? this.cohorts.value().content : [],
   );
 
   protected reloadAccounts(): void {
-    this.emailCount.reload();
-    this.courseCount.reload();
+    this.accountCounts.reload();
   }
 
   protected openCourse(cohortId: string): void {

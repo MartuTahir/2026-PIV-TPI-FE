@@ -62,6 +62,11 @@ function accountBadges(host: HTMLElement): (string | undefined)[] {
   ).map(badge => badge.textContent?.trim());
 }
 
+/** What the pending accounts tile shows: it is the second stat of the summary strip. */
+function pendingAccountsTile(host: HTMLElement): string | undefined {
+  return host.querySelectorAll('generic-stat')[1]?.querySelector('.tpi-v')?.textContent?.trim();
+}
+
 async function settle(fixture: { detectChanges(): void }): Promise<void> {
   fixture.detectChanges();
   await new Promise<void>(resolve => setTimeout(resolve));
@@ -86,7 +91,7 @@ describe('ManagerHomeComponent', () => {
 
     expect(accountBadges(host)).toEqual(['3', '2']);
     // The summary tile is the sum of both states.
-    expect(host.textContent).toContain('5');
+    expect(pendingAccountsTile(host)).toBe('5');
     expect(listUsers).not.toHaveBeenCalled();
   });
 
@@ -105,16 +110,43 @@ describe('ManagerHomeComponent', () => {
       failing ? throwError(() => new Error('down')) : of(COUNTS[status]),
     );
     await settle(fixture);
-    expect(host.textContent).toContain('—');
+    expect(pendingAccountsTile(host)).toBe('—');
     expect(accountBadges(host)).toEqual([]);
 
     failing = false;
     const retry = Array.from(host.querySelectorAll('button')).find(b =>
       b.textContent?.includes('Reintentar'),
     );
+    expect(retry).toBeDefined();
     retry?.click();
     await settle(fixture);
 
     expect(accountBadges(host)).toEqual(['3', '2']);
+    expect(pendingAccountsTile(host)).toBe('5');
+  });
+
+  it('shows no partial total when only one of the counts fails', async () => {
+    let courseFails = true;
+    const { host, fixture } = setUp(status =>
+      status === 'PENDING_COURSE' && courseFails
+        ? throwError(() => new Error('down'))
+        : of(COUNTS[status]),
+    );
+    await settle(fixture);
+
+    // The count that did load is not shown on its own or summed as if the other were zero.
+    expect(pendingAccountsTile(host)).toBe('—');
+    expect(accountBadges(host)).toEqual([]);
+
+    courseFails = false;
+    const retry = Array.from(host.querySelectorAll('button')).find(b =>
+      b.textContent?.includes('Reintentar'),
+    );
+    expect(retry).toBeDefined();
+    retry?.click();
+    await settle(fixture);
+
+    expect(accountBadges(host)).toEqual(['3', '2']);
+    expect(pendingAccountsTile(host)).toBe('5');
   });
 });
