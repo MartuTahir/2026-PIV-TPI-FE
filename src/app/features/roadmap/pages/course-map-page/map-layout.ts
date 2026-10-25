@@ -267,6 +267,32 @@ export function unitRadiusOf(spread: number): number {
 }
 
 /**
+ * Places a unit's nodes as a grid in course order: columns fill first, so branches between
+ * consecutive nodes stay short and cross less than in a force layout. The spacing is the node
+ * slot, so two nodes can never overlap.
+ */
+export function layoutOrderedGrid(
+  ids: readonly string[],
+  center: Point = { x: 0, y: 0 },
+): Map<string, Point> {
+  const result = new Map<string, Point>();
+  if (ids.length === 0) return result;
+  const columns = Math.max(1, Math.ceil(Math.sqrt(ids.length)));
+  const rows = Math.ceil(ids.length / columns);
+  const dx = NODE_SLOT_WIDTH + NODE_MIN_GAP;
+  const dy = NODE_SLOT_HEIGHT + NODE_MIN_GAP;
+  ids.forEach((id, index) => {
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+    result.set(id, {
+      x: center.x + (column - (columns - 1) / 2) * dx,
+      y: center.y + (row - (rows - 1) / 2) * dy,
+    });
+  });
+  return result;
+}
+
+/**
  * Radius a unit of `count` nodes needs when they sit in a compact block: half the side of the
  * smallest square grid that fits them. It never depends on the simulation, so a unit cannot start
  * larger than its own nodes justify.

@@ -97,6 +97,7 @@ import { RoadmapRoleService } from '../../data-access/session/roadmap-role.servi
 import {
   COLLAPSED_UNIT_RADIUS,
   compactSpread,
+  layoutOrderedGrid,
   separateNodeSlots,
   edgeGeometry,
   layoutChildCircles,
@@ -1058,27 +1059,33 @@ export class CourseMapPageComponent {
         .sort((a, b) => a.order - b.order)
         .map(entry => entry.draft);
 
-    /** Nodes of one unit where they are drawn: the saved position wins, the rest follows the forces. */
+    /**
+     * Nodes of one unit where they are drawn. A position the teacher saved wins; otherwise the
+     * unit is drawn as an ordered grid, so the branches cross as little as the order allows and
+     * the circle never grows around an outlier. Once the teacher moves a node by hand the grid
+     * steps back: the unit keeps exactly where everything was put.
+     */
     const pointsOf = (
       unitId: string,
       members: readonly NodeDraft[],
       center: Point,
     ): Map<string, Point> => {
       const saved = this.savedPointsOf(members);
-      const placed = layoutForceNodes(
-        members.map(member => member.id),
-        prerequisites,
-        { seed: seedOf(unitId), center, saved },
-      );
+      const moved = members.some(member => free.has(member.id));
+      const ids = members.map(member => member.id);
+      const placed =
+        saved.size > 0 || moved
+          ? layoutForceNodes(ids, prerequisites, { seed: seedOf(unitId), center, saved })
+          : layoutOrderedGrid(ids, center);
       const points = new Map<string, Point>();
       for (const member of members) {
         const point = placed.get(member.id) ?? center;
         const offset = free.get(member.id);
         points.set(member.id, offset ? { x: point.x + offset.x, y: point.y + offset.y } : point);
       }
-      // A unit with nothing saved starts compact: a couple of outliers from the simulation must not
-      // stretch the circle over an empty ring. Saved positions stay where the teacher left them.
-      if (saved.size === 0 && points.size > 1) {
+      // A unit nobody moved starts compact. Dragging a node near the edge widens the circle instead
+      // of pulling the rest back: a moved unit is never rescaled.
+      if (!moved && saved.size === 0 && points.size > 1) {
         const list = [...points.values()];
         const cx = list.reduce((sum, point) => sum + point.x, 0) / list.length;
         const cy = list.reduce((sum, point) => sum + point.y, 0) / list.length;
