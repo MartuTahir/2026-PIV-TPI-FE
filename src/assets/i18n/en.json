@@ -3245,6 +3245,20 @@
     }
   },
   "auth": {
+    "activate": {
+      "title": "Activate account",
+      "success": "Your account was activated. You can sign in now.",
+      "login": "Sign in",
+      "requestLink": "Ask for a new link",
+      "prompt": "Press the button to activate your account. For security, we do not activate it automatically when the link is opened.",
+      "activating": "Activating...",
+      "activate": "Activate my account",
+      "errors": {
+        "noToken": "The link has no valid token.",
+        "invalidLink": "The activation link is invalid or has expired.",
+        "failed": "We couldn't activate the account. Try again."
+      }
+    },
     "gates": {
       "accountPending": "Your account is not active yet. You cannot open that section until it is.",
       "passwordChange": "You need to change your password before you continue.",
@@ -3479,6 +3493,19 @@
       "login": "Sign in"
     },
     "accountPending": {
+      "emailTitle": "Verify your email",
+      "validatingTitle": "Account under validation",
+      "emailSubtitle": "Your account is registered",
+      "validatingSubtitle": "You activated your account, but one more step is left",
+      "emailCopy": "Open the link we sent to your email and press the activation button. If you are a teacher and your email is on the enabled list, your account will be active once you verify it, without going through the roster.",
+      "validatingCopy": "The Courses system still has to validate your roster entry. This happens automatically and there is nothing you can do to speed it up — but you can check again at any time.",
+      "stillPendingEmail": "Your email has not been verified yet.",
+      "stillPending": "It is still pending. Try again later.",
+      "nowActive": "Your account is now active! Sign in again so it refreshes.",
+      "reLogin": "Sign in again",
+      "checking": "Checking…",
+      "check": "Check status",
+      "logout": "Sign out",
       "logoutConfirm": {
         "title": "Sign out?",
         "text": "You're about to leave your account. You can sign in again whenever you want.",
@@ -3486,6 +3513,9 @@
       }
     },
     "resendActivation": {
+      "errors": {
+        "generic": "We couldn't process the request. Try again in a moment."
+      },
       "title": "Resend activation",
       "subtitle": "We will send a new link to your email",
       "email": "Email",
