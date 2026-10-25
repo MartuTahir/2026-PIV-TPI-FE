@@ -3,7 +3,10 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
+  Injector,
+  afterNextRender,
   input,
   signal,
 } from '@angular/core';
@@ -25,6 +28,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
@@ -40,7 +45,7 @@ import {
   validateGithubToken,
 } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
-import { courseCodeMessage, errorStatus } from '../../data-access/http-error.utils';
+import { courseCodeMessage, errorCode, errorStatus } from '../../data-access/http-error.utils';
 import {
   RepositoryPreview,
   RepositorySelectionRules,
@@ -54,6 +59,13 @@ import {
 } from '../../data-access/repository-selection.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { RepositoryTreePickerComponent } from '../../ui/repository-tree-picker/repository-tree-picker.component';
+
+/** Backend codes that mean the repository is private (or its token is missing or wrong). */
+const PRIVATE_REPOSITORY_CODES: readonly string[] = [
+  'COURSE_REPOSITORY_NOT_FOUND',
+  'COURSE_REPOSITORY_TOKEN_REQUIRED',
+  'COURSE_REPOSITORY_TOKEN_REJECTED',
+];
 
 type BoardTab = 'chosen' | 'student';
 
@@ -76,6 +88,7 @@ type BoardTab = 'chosen' | 'student';
     GenericPageLoading,
     GenericTabs,
     GenericTitle,
+    HelpHintComponent,
     RepositoryTreePickerComponent,
     TPipe,
   ],
@@ -91,6 +104,8 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly sectionId = input<string>();
   /** The published repository to change; absent to publish a new one. */
@@ -98,6 +113,18 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   /** The page the professor came from, to go back to it. */
   readonly returnUrl = input<string>();
 
+  /** Help button beside the page title: what the page does and that nothing changes until confirmed. */
+  protected readonly helpTopic: HelpTopic = {
+    id: 'repositorySelection',
+    titleKey: 'courses.repositorySelection.title',
+    stepKeys: ['courses.repositorySelection.helpStep1', 'courses.repositorySelection.helpStep2'],
+  };
+  /** Help button beside the repository link: an example of the link and which commit is published. */
+  protected readonly urlHelpTopic: HelpTopic = {
+    id: 'repositoryUrl',
+    titleKey: 'courses.repositorySelection.urlLabel',
+    stepKeys: ['courses.repositorySelection.urlHint'],
+  };
   protected readonly titleMaxLength = CONTENT_TITLE_MAX_LENGTH;
 
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
@@ -144,13 +171,21 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     const edited = this.edited();
     return edited ? isPrivateRepository(edited) : false;
   });
+  /**
+   * A new repository is tried without a token first. The token field appears only once the
+   * backend says the repository is private: GitHub answers «not found» for a private repository
+   * read without a token, or asks for / rejects the token.
+   */
+  readonly requiresToken = signal(false);
+  /** The token field, its hint and the link to create one are shown only for a private repository. */
+  readonly showsToken = computed(() => this.needsToken() || this.requiresToken());
   readonly urlError = computed(() => {
     if (this.editing() || !this.triedToLoad()) return '';
     const key = validateGithubRepositoryUrl(this.url());
     return key ? this.i18n.t(key, { maxLength: CONTENT_URL_MAX_LENGTH }) : '';
   });
   readonly tokenError = computed(() => {
-    if (!this.triedToLoad()) return '';
+    if (!this.triedToLoad() || !this.showsToken()) return '';
     const value = this.token().trim();
     if (this.needsToken() && !value) {
       return this.i18n.t('courses.repositorySelection.tokenRequired');
@@ -235,7 +270,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     const section = this.section();
     const externalUrl = this.editing() ? this.edited()?.externalUrl : this.url().trim();
     if (!section || !externalUrl || this.urlError() || this.tokenError()) return;
-    const token = this.token().trim() || undefined;
+    const token = (this.showsToken() ? this.token().trim() : '') || undefined;
     this.loadingPreview.set(true);
     this.previewError.set('');
     this.contents
@@ -243,10 +278,12 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
       .pipe(finalize(() => this.loadingPreview.set(false)))
       .subscribe({
         next: preview => this.showPreview(preview),
-        error: (error: unknown) =>
+        error: (error: unknown) => {
           this.previewError.set(
             this.errorMessage(error, 'courses.repositorySelection.previewError'),
-          ),
+          );
+          this.revealTokenIfPrivate(error);
+        },
       });
   }
 
@@ -337,6 +374,20 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   /** Asks the browser to confirm closing or reloading the tab with unsaved work. */
   onBeforeUnload(event: BeforeUnloadEvent): void {
     if (!this.leaveAllowed && this.hasUnsavedChanges()) event.preventDefault();
+  }
+
+  /** Shows the token field when the failure means «private» and moves focus to it. */
+  private revealTokenIfPrivate(error: unknown): void {
+    const code = errorCode(error);
+    if (code === null || !PRIVATE_REPOSITORY_CODES.includes(code)) return;
+    const wasHidden = !this.showsToken();
+    this.requiresToken.set(true);
+    if (!wasHidden) return;
+    afterNextRender(
+      () =>
+        this.host.nativeElement.querySelector<HTMLInputElement>('input[type="password"]')?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /** A new repository starts with everything chosen; a published one with what it publishes. */

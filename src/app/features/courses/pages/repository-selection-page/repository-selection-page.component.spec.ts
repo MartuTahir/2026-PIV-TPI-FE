@@ -177,6 +177,7 @@ describe('RepositorySelectionPageComponent', () => {
     it('sends the token of a private repository and never publishes without a title', () => {
       host();
       page.url.set('https://github.com/utn/tp');
+      page.requiresToken.set(true);
       page.token.set(` ${TOKEN} `);
       page.loadPreview();
       expect(service.previewRepository).toHaveBeenCalledWith(
@@ -217,6 +218,52 @@ describe('RepositorySelectionPageComponent', () => {
       page.loadPreview();
 
       expect(host().textContent).toContain('GitHub rechazó el token');
+    });
+
+    it('hides the token field until the repository turns out to be private', () => {
+      host();
+      expect(host().querySelector('input[type="password"]')).toBeNull();
+      expect(host().querySelector('.token-link')).toBeNull();
+
+      page.url.set('https://github.com/utn/tp');
+      page.token.set('ignored');
+      service.preview = (): Observable<RepositoryPreview> =>
+        throwError(
+          () =>
+            new HttpErrorResponse({ status: 404, error: { code: 'COURSE_REPOSITORY_NOT_FOUND' } }),
+        );
+      page.loadPreview();
+      expect(service.previewRepository).toHaveBeenLastCalledWith(
+        'c1',
+        'https://github.com/utn/tp',
+        undefined,
+      );
+
+      expect(page.requiresToken()).toBe(true);
+      expect(host().querySelector('input[type="password"]')).not.toBeNull();
+      expect(host().querySelector('.token-link')).not.toBeNull();
+
+      page.token.set(TOKEN);
+      service.preview = (): Observable<RepositoryPreview> => of(PREVIEW);
+      page.loadPreview();
+      expect(service.previewRepository).toHaveBeenLastCalledWith(
+        'c1',
+        'https://github.com/utn/tp',
+        TOKEN,
+      );
+    });
+
+    it('keeps the token field hidden for other failures', () => {
+      service.preview = (): Observable<RepositoryPreview> =>
+        throwError(
+          () => new HttpErrorResponse({ status: 503, error: { code: 'SERVICE_UNAVAILABLE' } }),
+        );
+      host();
+      page.url.set('https://github.com/utn/tp');
+      page.loadPreview();
+
+      expect(page.requiresToken()).toBe(false);
+      expect(host().querySelector('input[type="password"]')).toBeNull();
     });
 
     it('blames the service, not the link, when the gateway gives up', () => {

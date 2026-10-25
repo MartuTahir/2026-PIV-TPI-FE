@@ -4,17 +4,19 @@
     @if (context(); as where) {
       <p class="eyebrow">{{ where }}</p>
     }
-    <generic-title [level]="2">
-      <span id="repository-selection-title">
-        {{
-          (editing()
-            ? 'courses.repositorySelection.editTitle'
-            : 'courses.repositorySelection.title'
-          ) | t
-        }}
-      </span>
-    </generic-title>
-    <p class="lead">{{ 'courses.repositorySelection.lead' | t }}</p>
+    <div class="title-row">
+      <generic-title [level]="2">
+        <span id="repository-selection-title">
+          {{
+            (editing()
+              ? 'courses.repositorySelection.editTitle'
+              : 'courses.repositorySelection.title'
+            ) | t
+          }}
+        </span>
+      </generic-title>
+      <app-help-hint [topic]="helpTopic" />
+    </div>
   </header>
 
   @if (resource.isLoading() || loadingEdited()) {
@@ -62,20 +64,28 @@
               [maxlength]="titleMaxLength"
               (valueChange)="title.set($event)"
             />
-            <generic-input
-              class="field"
-              type="url"
-              [label]="'courses.repositorySelection.urlLabel' | t"
-              placeholder="https://github.com/..."
-              [hint]="'courses.repositorySelection.urlHint' | t"
-              [value]="url()"
-              [error]="urlError()"
-              [disabled]="saving() || loadingPreview()"
-              (valueChange)="url.set($event)"
-            />
+            <div class="field url-field">
+              <div class="label-row">
+                <label class="field-label" [attr.for]="urlInput.inputId">
+                  {{ 'courses.repositorySelection.urlLabel' | t }}
+                </label>
+                <app-help-hint [topic]="urlHelpTopic" />
+              </div>
+              <generic-input
+                #urlInput
+                type="url"
+                [label]="'courses.repositorySelection.urlLabel' | t"
+                [labelHidden]="true"
+                placeholder="https://github.com/..."
+                [value]="url()"
+                [error]="urlError()"
+                [disabled]="saving() || loadingPreview()"
+                (valueChange)="url.set($event)"
+              />
+            </div>
           </div>
         }
-        @if (!editing() || needsToken()) {
+        @if (showsToken()) {
           <generic-input
             type="password"
             autocomplete="off"
@@ -194,6 +204,7 @@
               role="tabpanel"
               id="repository-board-panel-chosen"
               aria-labelledby="repository-board-tab-chosen"
+              tabindex="0"
               [hidden]="activeTab() !== 'chosen'"
             >
               <p class="summary" role="status">
@@ -225,6 +236,7 @@
               role="tabpanel"
               id="repository-board-panel-student"
               aria-labelledby="repository-board-tab-student"
+              tabindex="0"
               [hidden]="activeTab() !== 'student'"
             >
               <p class="rules-lead">{{ 'courses.repositorySelection.studentLead' | t }}</p>
