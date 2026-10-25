@@ -2,7 +2,17 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  forkJoin,
+  from,
+  map,
+  mergeMap,
+  of,
+  switchMap,
+  toArray,
+} from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -39,6 +49,9 @@ export const AI_CONSUMPTION_API_BASE = '/llm/admin/consumption';
 
 /** Base of the course budget endpoints the admin may call. */
 export const AI_COURSES_API_BASE = '/llm/admin/courses';
+
+/** Users pages requested at the same time once the first one says how many there are. */
+export const USERS_PAGE_CONCURRENCY = 2;
 
 /** Header the service requires on every money mutation that is not idempotent by itself. */
 export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
@@ -212,9 +225,10 @@ export class AiConsumptionService {
 
   /**
    * Every row of a role [3.7.0]: the first page of the largest size the service accepts and, when
-   * there are more, the rest in parallel, joined in the order of the service. The contract has no
-   * sort, so the screen asks for all the rows to sort them by any column (and pages them itself).
-   * Each page is a query the service audits, so a role with more rows costs more requests.
+   * there are more, the rest at most `USERS_PAGE_CONCURRENCY` at a time, joined in the order of the
+   * service. The contract has no sort, so the screen asks for all the rows to sort them by any
+   * column (and pages them itself). Each page is a query the service audits, so the remaining pages
+   * are not fired in one burst: a role with many rows would otherwise risk a 429.
    *
    * @param query role, course and courses without AI; undefined holds the request.
    * @returns the reactive query, with every row in a single answer.
@@ -227,12 +241,22 @@ export class AiConsumptionService {
       stream: ({ params }) =>
         this.usersPage(params, 0).pipe(
           switchMap(first => {
-            const rest = Array.from({ length: Math.max(0, first.page.totalPages - 1) }, (_, i) =>
-              this.usersPage(params, i + 1),
+            const restCount = Math.max(0, first.page.totalPages - 1);
+            if (restCount === 0) {
+              return of(mergeUsersPages([first]));
+            }
+            return from(Array.from({ length: restCount }, (_, i) => i + 1)).pipe(
+              mergeMap(
+                index => this.usersPage(params, index).pipe(map(page => ({ index, page }))),
+                USERS_PAGE_CONCURRENCY,
+              ),
+              toArray(),
+              map(pages => {
+                // Pages arrive in completion order; put them back in the order of the service.
+                const ordered = pages.sort((a, b) => a.index - b.index).map(entry => entry.page);
+                return mergeUsersPages([first, ...ordered]);
+              }),
             );
-            return rest.length === 0
-              ? of(mergeUsersPages([first]))
-              : forkJoin(rest).pipe(map(pages => mergeUsersPages([first, ...pages])));
           }),
         ),
     });
