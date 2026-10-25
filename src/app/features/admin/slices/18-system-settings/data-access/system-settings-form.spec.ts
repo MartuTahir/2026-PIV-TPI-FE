@@ -1,9 +1,12 @@
+// @vitest-environment jsdom
+import '@angular/compiler';
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
 import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  MAX_ORGANIZATION_FAVICON_BYTES,
   MAX_ORGANIZATION_LOGO_BYTES,
   SUPPORTED_NUMBER_LOCALES,
   SystemSettings,
@@ -24,9 +27,11 @@ import {
   formatNumberPreview,
   isDirty,
   isSelectableTimeCycle,
+  organizationFaviconType,
   organizationLogoType,
   parseDomainInputs,
   parseTrustedDevices,
+  readOrganizationFavicon,
   readOrganizationLogo,
   rebaseDraft,
   sameDomains,
@@ -35,6 +40,7 @@ import {
   validateInstitutionalDomain,
   validateInstitutionalDomains,
   validateNewDomainInput,
+  validateOrganizationFaviconFile,
   validateOrganizationLogoFile,
   validateReportLimits,
   validateTrustedDevices,
@@ -132,6 +138,7 @@ describe('system settings form', () => {
   it('starts the draft from the saved settings, with the limits as text', () => {
     expect(toDraft(DEFAULT_SYSTEM_SETTINGS)).toEqual({
       organizationLogo: '',
+      organizationFavicon: '',
       language: 'es',
       timeZone: 'America/Argentina/Cordoba',
       dateTimeFormat: 'dd/MM/yyyy HH:mm',
@@ -414,6 +421,70 @@ describe('system settings form', () => {
     await expect(
       readOrganizationLogo(new File(['<svg/>'], 'logo.svg', { type: '' }), 'image/svg+xml'),
     ).resolves.toMatch(/^data:image\/svg\+xml;base64,/);
+  });
+
+  it('saves the organization favicon as SYS-08 and clears it with null', () => {
+    const favicon = 'data:image/x-icon;base64,AAABAA==';
+    const draft = { ...toDraft(DEFAULT_SYSTEM_SETTINGS), organizationFavicon: favicon };
+
+    expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual(['organizationFavicon']);
+    expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([
+      { key: 'SYS-08', field: 'organizationFavicon', value: favicon },
+    ]);
+
+    const saved: SystemSettings = { ...DEFAULT_SYSTEM_SETTINGS, organizationFavicon: favicon };
+    expect(dirtyFields(toDraft(saved), saved)).toEqual([]);
+    expect(changedSettings(toDraft(DEFAULT_SYSTEM_SETTINGS), saved)).toEqual([
+      { key: 'SYS-08', field: 'organizationFavicon', value: null },
+    ]);
+  });
+
+  it('accepts only SVG, PNG, WebP and ICO favicons up to 512 KB', () => {
+    const file = (name: string, type: string, size?: number): File => {
+      const picked = new File(['x'], name, { type });
+      if (size !== undefined) Object.defineProperty(picked, 'size', { value: size });
+      return picked;
+    };
+
+    expect(validateOrganizationFaviconFile(file('fav.ico', 'image/x-icon'))).toBeNull();
+    expect(validateOrganizationFaviconFile(file('fav.svg', 'image/svg+xml'))).toBeNull();
+    expect(validateOrganizationFaviconFile(file('fav.png', 'image/png'))).toBeNull();
+    expect(validateOrganizationFaviconFile(file('fav.webp', 'image/webp'))).toBeNull();
+    expect(validateOrganizationFaviconFile(file('fav.gif', 'image/gif'))).toBe(
+      'admin.settings.errors.faviconFormat',
+    );
+    expect(
+      validateOrganizationFaviconFile(
+        file('fav.ico', 'image/x-icon', MAX_ORGANIZATION_FAVICON_BYTES),
+      ),
+    ).toBeNull();
+    expect(
+      validateOrganizationFaviconFile(
+        file('fav.ico', 'image/x-icon', MAX_ORGANIZATION_FAVICON_BYTES + 1),
+      ),
+    ).toBe('admin.settings.errors.faviconTooLarge');
+    expect(validateOrganizationFaviconFile(file('fav.ico', 'image/x-icon', 0))).toBe(
+      'admin.settings.errors.faviconEmpty',
+    );
+  });
+
+  it('falls back to the extension for favicons when the browser reports no type', () => {
+    const untyped = (name: string): File => new File(['x'], name, { type: '' });
+
+    expect(organizationFaviconType(untyped('favicon.ico'))).toBe('image/x-icon');
+    expect(organizationFaviconType(untyped('favicon.svg'))).toBe('image/svg+xml');
+    expect(organizationFaviconType(untyped('FAVICON.PNG'))).toBe('image/png');
+    expect(organizationFaviconType(untyped('favicon.webp'))).toBe('image/webp');
+    expect(organizationFaviconType(untyped('favicon.gif'))).toBeNull();
+  });
+
+  it('reads a picked favicon as a base64 data URL of the validated type', async () => {
+    await expect(
+      readOrganizationFavicon(
+        new File(['ico'], 'favicon.ico', { type: 'image/x-icon' }),
+        'image/x-icon',
+      ),
+    ).resolves.toMatch(/^data:image\/x-icon;base64,/);
   });
 });
 

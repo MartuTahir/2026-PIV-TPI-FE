@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
 
@@ -14,7 +14,7 @@ import { AttentionItem } from '../../data-access/attention';
 @Component({
   selector: 'app-attention-queue',
   standalone: true,
-  imports: [GenericBadge, GenericIcon, RouterLink, TPipe],
+  imports: [GenericBadge, GenericButtonStyle, GenericIcon, RouterLink, TPipe],
   template: `
     @if (items().length === 0) {
       <p class="all-clear">{{ 'admin.backoffice.home.attention.allClear' | t }}</p>
@@ -31,13 +31,22 @@ import { AttentionItem } from '../../data-access/attention';
               <generic-badge [tone]="item.severity === 'danger' ? 'danger' : 'gold'" size="sm">
                 {{ 'admin.backoffice.home.attention.severity.' + item.severity | t }}
               </generic-badge>
-              <a class="action" [routerLink]="item.route">{{ item.action }}</a>
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                class="action"
+                [routerLink]="item.route"
+                [attr.aria-label]="item.action + ': ' + item.title"
+              >
+                {{ item.action }}
+              </a>
             </div>
           </li>
         }
       </ul>
       @if (hidden() > 0) {
-        <a class="more" routerLink="/admin/alerts">
+        <a genericButton variant="link" size="sm" class="more" routerLink="/admin/alerts">
           {{ 'admin.backoffice.home.attention.more' | t: { count: hidden() } }}
         </a>
       }

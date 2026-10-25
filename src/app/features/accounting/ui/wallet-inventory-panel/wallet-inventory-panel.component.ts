@@ -82,13 +82,17 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                 <div class="bag-slots">
                   @for (cell of row.cells; track $index) {
                     @if (cell.item; as item) {
-                      <!-- ui-kit: generic-item-slot "filled" always draws a remove button;
+                      <!-- ui-kit#249: generic-item-slot "filled" always draws a remove button;
                          this slot uses its kit classes without it, as the inventory does. -->
                       <div class="tpi-slot tpi-filled" role="group" [attr.aria-label]="item.name">
                         <app-accounting-item-slot [item]="item" />
                       </div>
                     } @else {
-                      <generic-item-slot state="empty" [label]="row.freeLabel" />
+                      <generic-item-slot
+                        [removeLabel]="'kit.slotRemove' | t"
+                        state="empty"
+                        [label]="row.freeLabel"
+                      />
                     }
                   }
                 </div>

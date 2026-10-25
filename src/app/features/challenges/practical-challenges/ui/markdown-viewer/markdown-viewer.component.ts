@@ -15,7 +15,14 @@ import DOMPurify from 'dompurify';
 import { I18nPort } from '../../../../../core/i18n';
 import { renderMarkdown } from './markdown-renderer';
 
-type MermaidApi = typeof import('mermaid').default;
+interface MermaidRenderResult {
+  svg: string;
+}
+
+interface MermaidApi {
+  initialize(config: Record<string, unknown>): void;
+  render(id: string, text: string): Promise<MermaidRenderResult>;
+}
 
 let diagramCounter = 0;
 
@@ -111,7 +118,8 @@ export class MarkdownViewerComponent {
 
   private async loadMermaid(): Promise<MermaidApi> {
     if (!this.mermaid) {
-      const { default: mermaid } = await import('mermaid');
+      const mermaidModule = (await import('mermaid')) as unknown as { default: MermaidApi };
+      const mermaid = mermaidModule.default;
       mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',

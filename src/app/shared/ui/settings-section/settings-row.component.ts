@@ -10,6 +10,7 @@ import {
 
 import { GenericBadge, GenericButton, GenericSwitch, Tone } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../core/i18n';
 import { SettingsSectionComponent } from './settings-section.component';
 
 let nextRowId = 0;
@@ -28,7 +29,7 @@ let nextRowId = 0;
 @Component({
   selector: 'app-settings-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericBadge, GenericButton, GenericSwitch],
+  imports: [GenericBadge, GenericButton, GenericSwitch, TPipe],
   templateUrl: './settings-row.component.html',
   styleUrl: './settings-row.component.css',
 })

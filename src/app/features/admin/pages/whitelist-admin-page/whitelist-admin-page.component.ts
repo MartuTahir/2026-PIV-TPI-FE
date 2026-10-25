@@ -58,8 +58,8 @@ const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
   EXPIRED: 'Vencida',
 };
 
-/** Rows the whitelist endpoint returns for a search: its page size maximum. */
-const SEARCH_POOL_SIZE = 100;
+/** Quiet time after the last keystroke before the backend is asked for the matching emails. */
+export const SEARCH_DEBOUNCE_MS = 300;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
 
@@ -94,7 +94,7 @@ export class WhitelistAdminPageComponent {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private entriesRequest?: Subscription;
-  private poolRequest?: Subscription;
+  private searchTimer?: ReturnType<typeof setTimeout>;
   /** A deadline rejection is authoritative even before the scheduler updates stored status. */
   private readonly confirmedExpiredIds = new Set<string>();
   /** The first view follows what needs attention; later it follows the user. */
@@ -104,7 +104,6 @@ export class WhitelistAdminPageComponent {
 
   protected readonly skeletonRows = SKELETON_ROWS;
   protected readonly pageSize = 10;
-  protected readonly poolSize = SEARCH_POOL_SIZE;
 
   protected readonly view = signal<WhitelistView>('enabled');
   protected readonly query = signal('');
@@ -125,9 +124,11 @@ export class WhitelistAdminPageComponent {
   protected readonly removingId = signal<string | null>(null);
   protected readonly removeTarget = signal<WhitelistEntry | null>(null);
 
-  /** First `poolSize` entries, loaded once per search and filtered on the client. */
-  protected readonly pool = signal<WhitelistEntry[] | null | undefined>(undefined);
-  protected readonly poolTotal = signal(0);
+  /**
+   * The email search the enabled list was last asked with. It trails the field by the debounce,
+   * and the backend filters the whole whitelist with it, so no entry is out of its reach.
+   */
+  private readonly searchedEmail = signal('');
 
   protected readonly searching = computed(() => this.query().trim() !== '');
   private readonly term = computed(() => this.query().trim().toLowerCase());
@@ -164,36 +165,45 @@ export class WhitelistAdminPageComponent {
     this.resolved().filter(request => this.matches(request.email)),
   );
 
-  /** Rows of the enabled view: the page being shown, or the search pool filtered by the field. */
-  protected readonly visibleEntries = computed(() => {
-    const list = this.searching() ? this.pool() : this.entries();
-    return (list ?? []).filter(entry => this.matches(entry.email));
-  });
+  /**
+   * Rows of the enabled view: the backend page, already filtered by the last search. While the
+   * debounce runs, the field also narrows that page on the client, as a visual refinement only.
+   */
+  protected readonly visibleEntries = computed(() =>
+    (this.entries() ?? []).filter(entry => this.matches(entry.email)),
+  );
 
-  /** Loading, failed or ready, for whichever list the enabled view is reading. */
+  /** Loading, failed or ready, for the enabled list. */
   protected readonly enabledState = computed<'loading' | 'error' | 'ready'>(() => {
-    const list = this.searching() ? this.pool() : this.entries();
+    const list = this.entries();
     if (list === undefined) return 'loading';
     return list === null ? 'error' : 'ready';
   });
 
-  /** A complete, unknown email typed in the field can be enabled straight away. */
+  /**
+   * A complete email can be enabled straight away only once the backend searched for that very
+   * email and answered that it is not enabled. Its search is a contains over the whole whitelist,
+   * so the exact email, if enabled, is among the results; when they span more than one page it
+   * may sit on another one, so nothing is offered then.
+   */
   protected readonly proposedEmail = computed(() => {
     const email = this.query().trim();
     if (!EMAIL_PATTERN.test(email)) return null;
-    const known = this.pool() ?? this.entries() ?? [];
-    if (this.pool() === undefined && this.searching()) return null;
-    return known.some(entry => entry.email.toLowerCase() === email.toLowerCase()) ? null : email;
+    if (this.searchedEmail() !== email || this.entriesLoading()) return null;
+    const entries = this.entries();
+    if (!entries || this.totalPages() > 1) return null;
+    const lower = email.toLowerCase();
+    return entries.some(entry => entry.email.toLowerCase() === lower) ? null : email;
   });
 
   protected readonly showPager = computed(
-    () =>
-      this.view() === 'enabled' && !this.searching() && !!this.entries() && this.totalPages() > 1,
+    () => this.view() === 'enabled' && !!this.entries() && this.totalPages() > 1,
   );
 
   constructor() {
     this.load();
     this.loadEntries();
+    this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
   }
 
   private matches(email: string): boolean {
@@ -205,9 +215,36 @@ export class WhitelistAdminPageComponent {
     this.view.set(value as WhitelistView);
   }
 
+  /**
+   * The field filters the request lists at once and searches the whitelist on the backend after
+   * a short pause; emptying it goes back to the full list straight away.
+   */
   protected onQueryChange(value: string): void {
     this.query.set(value);
-    if (this.searching() && this.pool() === undefined && !this.poolRequest) this.loadPool();
+    clearTimeout(this.searchTimer);
+    const email = value.trim();
+    if (email === this.searchedEmail()) return;
+    if (!email) {
+      this.search('');
+      return;
+    }
+    this.searchTimer = setTimeout(() => this.search(email), SEARCH_DEBOUNCE_MS);
+  }
+
+  /** Asks for the first page of the entries that match `email` (all of them when empty). */
+  private search(email: string): void {
+    this.searchTimer = undefined;
+    this.searchedEmail.set(email);
+    this.page.set(0);
+    this.loadEntries(true, false, 0);
+  }
+
+  /** Empties the field and forgets the search, without loading anything yet. */
+  private clearSearch(): void {
+    clearTimeout(this.searchTimer);
+    this.searchTimer = undefined;
+    this.query.set('');
+    this.searchedEmail.set('');
   }
 
   protected addDirect(email: string, role: WhitelistableRole): void {
@@ -220,10 +257,9 @@ export class WhitelistAdminPageComponent {
       .subscribe({
         next: () => {
           this.adding.set(null);
-          this.query.set('');
+          this.clearSearch();
           this.toast.success('Email habilitado en la lista blanca');
           this.page.set(0);
-          this.invalidatePool();
           this.loadEntries();
         },
         error: (error: unknown) => {
@@ -266,7 +302,6 @@ export class WhitelistAdminPageComponent {
           if (this.entries()?.length === 1 && this.page() > 0) {
             this.page.update(page => page - 1);
           }
-          this.invalidatePool();
           this.loadEntries();
         },
         error: () => {
@@ -287,40 +322,8 @@ export class WhitelistAdminPageComponent {
     if (!this.entriesLoading()) this.loadEntries();
   }
 
-  protected retryPool(): void {
-    this.loadPool();
-  }
-
   protected retryRequests(): void {
     this.load();
-  }
-
-  private invalidatePool(): void {
-    this.poolRequest?.unsubscribe();
-    this.poolRequest = undefined;
-    this.pool.set(undefined);
-    if (this.searching()) this.loadPool();
-  }
-
-  private loadPool(): void {
-    this.poolRequest?.unsubscribe();
-    this.pool.set(undefined);
-    this.poolRequest = this.adminService
-      .listWhitelist(0, SEARCH_POOL_SIZE)
-      .pipe(
-        catchError(() => {
-          this.toast.error(
-            'No se pudo realizar la búsqueda en la lista de solicitudes. Reintentá en unos instantes.',
-          );
-          return of(null);
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(response => {
-        this.poolRequest = undefined;
-        this.pool.set(response?.content ?? null);
-        this.poolTotal.set(response?.totalElements ?? 0);
-      });
   }
 
   private loadEntries(
@@ -329,19 +332,20 @@ export class WhitelistAdminPageComponent {
     requestedPage = this.page(),
   ): void {
     this.entriesRequest?.unsubscribe();
+    const email = this.searchedEmail() || undefined;
     const scrollPosition = preserveScroll ? window.scrollY : null;
     this.entriesLoading.set(true);
     this.entriesError.set('');
     if (showLoading) this.entries.set(undefined);
     this.entriesRequest = this.adminService
-      .listWhitelist(requestedPage, this.pageSize)
+      .listWhitelist(requestedPage, this.pageSize, email)
       .pipe(
         catchError((error: unknown) => {
           if (requestedPage > 0 && errorSlug(error) === 'validation') {
             this.page.set(0);
             this.toast.info('La lista cambió. Volvimos a la primera página.');
             return this.adminService
-              .listWhitelist(0, this.pageSize)
+              .listWhitelist(0, this.pageSize, email)
               .pipe(catchError((fallbackError: unknown) => this.entriesFailure(fallbackError)));
           }
           return this.entriesFailure(error);
@@ -431,7 +435,6 @@ export class WhitelistAdminPageComponent {
           this.restoreScrollPosition(scrollPosition);
           if (body.approve) {
             this.page.set(0);
-            this.invalidatePool();
             this.loadEntries(false, true);
           }
         },

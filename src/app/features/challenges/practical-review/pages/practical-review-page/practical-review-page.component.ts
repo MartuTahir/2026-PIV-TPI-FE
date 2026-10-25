@@ -29,6 +29,7 @@ import {
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
@@ -237,6 +238,7 @@ export class PracticalReviewPageComponent {
   private readonly evidence = inject(EvidencePanelService);
   private readonly students = inject(EvidenceStudentService);
   readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -1119,11 +1121,6 @@ export class PracticalReviewPageComponent {
   private formatDate(value: string | null | undefined): string | null {
     if (!value) return null;
     const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime())
-      ? null
-      : new Intl.DateTimeFormat(this.i18n.locale(), {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        }).format(parsed);
+    return Number.isNaN(parsed.getTime()) ? null : this.regional.dateTime(parsed);
   }
 }

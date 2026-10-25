@@ -17,6 +17,7 @@ import { CourseListPageComponent } from './pages/course-list-page/course-list-pa
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { MANAGE_MARKET_BASE } from '../marketplace/data-access/manage-market-link';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
@@ -363,6 +364,15 @@ export const COURSES_ROUTES: Routes = [
             loadComponent: () =>
               import('../challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component').then(
                 m => m.QuestionEditorPageComponent,
+              ),
+          },
+          {
+            // HU108: import questions into this course's bank from a file. Same constant as the bank button.
+            path: IMPORT_QUESTIONS_PATH,
+            title: () => inject(I18nPort).t('theoryBankUi.import.title'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/question-import-page/question-import-page.component').then(
+                m => m.QuestionImportPageComponent,
               ),
           },
         ],

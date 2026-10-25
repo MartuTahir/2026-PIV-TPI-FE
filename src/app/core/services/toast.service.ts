@@ -16,9 +16,24 @@ const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
 const MAX_VISIBLE_TOASTS = 2;
 
 /**
+ * Joins the two halves of a toast into a single sentence. A colon between them read as a
+ * technical prefix — "Bad Request: invalid_parameters" — as soon as a caller passed a
+ * server string through, so the parts are punctuated as prose instead.
+ * @param title The first half, an already-translated text
+ * @param detail The second half, an already-translated text
+ */
+function asSentence(title: string, detail: string): string {
+  const head = title.trimEnd().replace(/:$/, '');
+  return /[.!?…]$/.test(head) ? `${head} ${detail}` : `${head}. ${detail}`;
+}
+
+/**
  * Centralized application toast service.
  * Delegates directly to the institutional UI Kit `ToastService` (@2026-p4-fe/ui)
  * while preserving the application-level API (kind, title, detail).
+ *
+ * `title` and `detail` are texts already resolved from the dictionaries: no caller may pass a
+ * backend `detail` or `statusText` (see `docs/skills/add-backend-error-messages/SKILL.md`).
  */
 @Injectable({ providedIn: 'root' })
 export class ToastService {
@@ -32,7 +47,7 @@ export class ToastService {
     const normalizedDetail = detail?.trim();
     const message = normalizedDetail
       ? normalizedTitle
-        ? `${normalizedTitle}: ${normalizedDetail}`
+        ? asSentence(normalizedTitle, normalizedDetail)
         : normalizedDetail
       : normalizedTitle || (this.i18n?.t('errors.unexpected') ?? 'Error inesperado');
     const tone = KIND_TO_TONE[kind];

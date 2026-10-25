@@ -1,0 +1,122 @@
+<section class="card" aria-labelledby="hChallenge" aria-describedby="tipChallenge">
+  <div class="cardh">
+    <span class="ch-ic" aria-hidden="true">✎</span>
+    <h2 id="hChallenge" tabindex="0">{{ 'challengeCreate.ui.definition.title' | t }}</h2>
+    <span class="ch-tip" id="tipChallenge" role="tooltip">
+      {{ 'challengeCreate.ui.definition.tooltip' | t }}
+    </span>
+    <span
+      class="rt-plain"
+      [hidden]="!editor.formatHidden()"
+      [attr.title]="'challengeCreate.richText.hiddenFormatTitle' | t"
+    >
+      {{ 'challengeCreate.richText.hiddenFormat' | t }}
+    </span>
+    <generic-segmented
+      class="rt-mode"
+      size="sm"
+      [label]="'challengeCreate.richText.modeLabel' | t"
+      [options]="modeOptions()"
+      [value]="mode()"
+      (valueChange)="onModeChange($event, editor)"
+    />
+  </div>
+  <div class="grid2">
+    <app-challenge-rich-text-field
+      #editor
+      [title]="title()"
+      (titleChange)="title.set($event)"
+      [description]="description()"
+      (descriptionChange)="description.set($event)"
+      [(mode)]="mode"
+      [disabled]="disabled()"
+      [readOnly]="readOnly()"
+      [titleError]="titleError()"
+      [descriptionError]="descriptionError()"
+    />
+    <div class="field nochg">
+      <div class="lbl">
+        {{ 'challengeCreate.ui.definition.type' | t }}
+        <span class="req">*</span>
+      </div>
+      <generic-segmented
+        class="type-seg"
+        [label]="'challengeCreate.ui.definition.type' | t"
+        [options]="typeOptions()"
+        [value]="type()"
+        (valueChange)="onTypeChange($event)"
+      />
+      @if (typeError()) {
+        <div class="err" id="challenge-type-error" role="alert">{{ typeError() }}</div>
+      }
+      <div class="hint" id="typeHint" role="tooltip">
+        {{
+          type() === 'PRACTICAL'
+            ? ('challengeCreate.ui.definition.typePracticalHint' | t)
+            : ('challengeCreate.ui.definition.typeTheoreticalHint' | t)
+        }}
+      </div>
+    </div>
+    <div class="field">
+      <div class="lbl">
+        {{ 'challengeCreate.ui.definition.difficulty' | t }}
+        <span class="req">*</span>
+      </div>
+      <generic-segmented
+        class="difficulty-seg"
+        [label]="'challengeCreate.ui.definition.difficulty' | t"
+        [options]="segmentedDifficultyOptions()"
+        [value]="difficulty()"
+        (valueChange)="onDifficultyChange($event)"
+      />
+      @if (difficultyError()) {
+        <div class="err" role="alert">{{ difficultyError() }}</div>
+      }
+      <div class="hint" role="tooltip">
+        {{ 'challengeCreate.ui.definition.difficultyHint' | t }}
+      </div>
+    </div>
+    @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
+      <div class="field nochg practical-only">
+        <label class="lbl" for="modality">
+          <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
+          <span class="req">*</span>
+        </label>
+        <generic-select
+          id="modality"
+          class="field-select"
+          [label]="'challengeCreate.ui.definition.modality' | t"
+          [labelHidden]="true"
+          [value]="practicalType()"
+          (valueChange)="practicalType.set($event)"
+          [options]="practicalTypeOptions()"
+          [disabled]="disabled() || readOnly()"
+          [required]="true"
+        />
+        <div class="hint" role="tooltip">
+          {{ 'challengeCreate.ui.definition.modalityHint' | t }}
+        </div>
+      </div>
+      <div class="field practical-only">
+        <label class="lbl" for="language">
+          <span>{{ 'contentPage.language' | t }}</span>
+          <span class="req">*</span>
+        </label>
+        <generic-select
+          id="language"
+          class="field-select"
+          [label]="'contentPage.language' | t"
+          [labelHidden]="true"
+          [value]="programmingLanguage()"
+          (valueChange)="programmingLanguage.set($event)"
+          [options]="languageOptions()"
+          [disabled]="disabled() || readOnly()"
+          [required]="true"
+        />
+        <div class="hint" role="tooltip">
+          {{ 'challengeCreate.ui.definition.languageHint' | t }}
+        </div>
+      </div>
+    }
+  </div>
+</section>

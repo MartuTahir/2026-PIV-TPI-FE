@@ -80,6 +80,7 @@ import { CancelOrderComponent } from '../../ui/cancel-order/cancel-order.compone
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { compareText } from '../../../../core/format';
 
 /**
  * Purchase flow of the storefront. Only one purchase runs at a time: from the
@@ -690,7 +691,7 @@ export class CatalogPageComponent {
       case 'priceDesc':
         return result.sort((a, b) => b.coinPrice - a.coinPrice);
       case 'name':
-        return result.sort((a, b) => a.name.localeCompare(b.name));
+        return result.sort((a, b) => compareText(a.name, b.name, this.i18n.locale()));
       default:
         return result;
     }

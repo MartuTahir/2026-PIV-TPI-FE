@@ -444,7 +444,7 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
     const emitted: SectionCardAction[] = [];
     fixture.componentInstance.action.subscribe(event => emitted.push(event));
-    const item: GenericMenuItem = { id: 'settings', label: 'Configuración' };
+    const item: GenericMenuItem = { id: 'settings', label: 'Editar' };
 
     const pick = (selector: string): void => {
       const menu = fixture.debugElement.query(By.css(selector));
@@ -480,6 +480,69 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+  });
+
+  it('expands or collapses when expandAll input changes', () => {
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sectionExpanded()).toBe(false);
+
+    fixture.componentRef.setInput('expandAll', true);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+
+    fixture.componentRef.setInput('expandAll', false);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sectionExpanded()).toBe(false);
+  });
+
+  it('hides description when showDescription is false but keeps section content when expanded', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          showDescription: false,
+        },
+      },
+    });
+    fixture.detectChanges();
+    expect(host().querySelector('app-rich-content.section-description')).toBeNull();
+
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+    expect(host().querySelector('.section-content')).not.toBeNull();
+  });
+
+  it('hides stats when showActivityCount is false', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          showActivityCount: false,
+        },
+      },
+    });
+    fixture.detectChanges();
+    expect(host().querySelector('.section-stats')).toBeNull();
+  });
+
+  it('keeps section always expanded when collapsible is false', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          collapsible: false,
+        },
+      },
+    });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+    expect(host().querySelector('.section-chevron')).toBeNull();
   });
 
   it('prevents summary toggle when mouse was dragged or held down', () => {
