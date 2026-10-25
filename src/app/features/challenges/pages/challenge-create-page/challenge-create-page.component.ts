@@ -75,7 +75,6 @@ import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/chall
 import { ChallengeImportExportDrawerComponent } from '../../ui/challenge-import-export-drawer/challenge-import-export-drawer.component';
 import { ChallengeCreateFormValues } from '../../utils/challenge-import-export.util';
 import { DESCRIPTION_HTML_MAX_LENGTH, normalizeDescription } from '../../utils/challenge-html.util';
-import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import {
   ChallengeFormField,
   RefusedValues,
