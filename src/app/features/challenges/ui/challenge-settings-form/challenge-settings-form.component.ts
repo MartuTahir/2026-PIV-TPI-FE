@@ -20,10 +20,7 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
-import {
-  xpRangeOrEngineDefault,
-  xpRangeOrProductDefault,
-} from '../../utils/challenge-authoring.util';
+import { xpRangeOrProductDefault } from '../../utils/challenge-authoring.util';
 import {
   CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
@@ -35,6 +32,7 @@ import {
   SettingsContext,
   XpRange,
   allowsSingleAttempt,
+  parseXpInput,
   trackLoadedXpRange,
   xpValidationBounds,
   hasCustomRetryOptions,
@@ -78,9 +76,12 @@ export class ChallengeSettingsFormComponent {
 
   private readonly xpEdited = signal(false);
   private readonly loadedXpRange = signal<XpRange | null>(null);
+  private readonly xpDraft = signal<string | null>(null);
 
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly disabled = input(false);
+  /** Key that changes when the loaded challenge changes, so XP edit state cannot leak across it. */
+  readonly challengeKey = input<string | number | null>(null);
   /** Values of the basic fields that some options below depend on. */
   readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
 
@@ -102,7 +103,14 @@ export class ChallengeSettingsFormComponent {
   });
 
   constructor() {
-    trackLoadedXpRange(this.settings, this.context, this.xpEdited, this.loadedXpRange);
+    trackLoadedXpRange(
+      this.settings,
+      this.context,
+      this.xpEdited,
+      this.loadedXpRange,
+      this.challengeKey,
+      () => this.xpDraft.set(null),
+    );
     // Only a change to "one attempt" puts those options back on their standard value: an edited
     // challenge that already has them set keeps what it has until the retries are changed.
     let wasSingle: boolean | null = null;
@@ -172,18 +180,21 @@ export class ChallengeSettingsFormComponent {
       }
     }
 
-    const xpBounds = xpValidationBounds(
-      settings.xp,
-      this.context().xpRange,
-      this.loadedXpRange(),
-      this.xpEdited(),
-      xpRangeOrProductDefault(null),
-      xpRangeOrEngineDefault(null),
-    );
-    if (xpBounds !== null)
+    const draft = this.xpDraft();
+    const invalidDraft = draft !== null && parseXpInput(draft) === undefined;
+    const xpBounds = invalidDraft
+      ? this.xpRange()
+      : xpValidationBounds(
+          settings.xp,
+          this.context().xpRange,
+          this.loadedXpRange(),
+          this.xpEdited(),
+          xpRangeOrProductDefault(null),
+        );
+    if (invalidDraft || xpBounds !== null)
       errors['xp'] = t('challengeSettings.validation.xpPoints', {
-        min: xpBounds.min,
-        maximum: xpBounds.max,
+        min: xpBounds?.min ?? this.xpRange().min,
+        maximum: xpBounds?.max ?? this.xpRange().max,
       });
 
     return errors;
@@ -229,6 +240,8 @@ export class ChallengeSettingsFormComponent {
 
   /** Experience typed; empty while the challenge keeps the base of its difficulty. */
   xpPoints(): string {
+    const draft = this.xpDraft();
+    if (draft !== null) return draft;
     const xp = this.settings().xp;
     return xp === null ? '' : String(xp);
   }
@@ -259,9 +272,17 @@ export class ChallengeSettingsFormComponent {
 
   /** Stores the typed experience as is; empty goes back to the base of the difficulty. */
   setXpPoints(value: unknown): void {
-    const text = asText(value).replace(/[^0-9]/g, '');
-    const xp = text === '' ? null : parseInt(text, 10);
+    const text =
+      value === null
+        ? ''
+        : typeof value === 'string' || typeof value === 'number'
+          ? String(value)
+          : null;
+    if (text === null) return;
+    this.xpDraft.set(text);
+    const xp = parseXpInput(value);
     this.xpEdited.set(true);
+    if (xp === undefined) return;
     this.settings.update(current => withXp(current, xp));
   }
 

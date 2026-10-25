@@ -92,6 +92,25 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.settings().xpSemantics).toBe('MAX_PROPORTIONAL');
   });
 
+  it('rejects invalid text without rewriting it into a different XP value', () => {
+    fixture.componentRef.setInput('context', mediumContext);
+    component.updateXp('350');
+
+    for (const value of ['350.5', '-350', '350xp', 350.5]) {
+      component.updateXp(value);
+      expect(component.settings().xp).toBe(350);
+      expect(component.xpPoints()).toBe(String(value));
+      expect(component.errors()['xp']).not.toBe('');
+    }
+  });
+
+  it('keeps the product ceiling when the difficulty range is unknown', () => {
+    fixture.componentRef.setInput('context', { ...mediumContext, xpRange: null });
+    component.updateXp('50001');
+
+    expect(component.errors()['xp']).toContain('50000');
+  });
+
   it('goes back to the flat base of the difficulty when the field is emptied', () => {
     fixture.componentRef.setInput('context', mediumContext);
     component.updateXp('300');

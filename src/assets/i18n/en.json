@@ -3027,7 +3027,9 @@
       "coins": "Coins on approval",
       "xp": "Maximum XP to award",
       "qualityVariationEnabled": "Apply quality variation (PAR-04)",
-      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)"
+      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)",
+      "xpFlat": "XP to award",
+      "xpHelpName": "XP award rule"
     },
     "items": {
       "title": "Items",
@@ -25065,8 +25067,7 @@
       "timeLimitPlaceholder": "No limit",
       "xpStandardHint": "Empty uses the standard XP of this difficulty: {{baseXp}}. You can enter {{min}} to {{max}}.",
       "xpChangedHint": "A full score earns up to the entered XP; lower passing scores earn proportionally. The standard is {{baseXp}}. Enter {{min}} to {{max}}.",
-      "xpFlatLabel": "XP to award",
-      "xpFlatHint": "Awards a fixed {{value}} XP when the student passes, regardless of score. Enter {{min}} to {{max}}.",
+      "xpFlatHint": "Awards a fixed {{ value }} XP when the student passes, regardless of score. Enter {{ min }} to {{ max }}.",
       "itemsAllowed": "Allowed",
       "itemsNotAllowed": "Not allowed",
       "timeLimitActionDisabledHint": "Only applies when there is a time limit per attempt.",

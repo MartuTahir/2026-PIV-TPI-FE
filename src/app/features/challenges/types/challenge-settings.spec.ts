@@ -11,6 +11,8 @@ import {
   hasCustomRetryOptions,
   withoutRetryOptions,
   SettingsContext,
+  isXpInRange,
+  parseXpInput,
   xpValidationBounds,
   withXp,
 } from './challenge-settings';
@@ -122,23 +124,35 @@ describe('withXp', () => {
 
 describe('xpValidationBounds', () => {
   const productFallback = { min: 0, max: 50000 };
-  const engineFallback = { min: 0, max: 100000 };
 
   it('uses a difficulty range after an XP edit and engine bounds for an untouched load', () => {
     const range = { min: 202, max: 500 };
 
-    expect(xpValidationBounds(150, range, range, true, productFallback, engineFallback)).toEqual(
-      range,
-    );
-    expect(
-      xpValidationBounds(75000, null, null, false, productFallback, engineFallback),
-    ).toBeNull();
-    expect(xpValidationBounds(100001, null, null, false, productFallback, engineFallback)).toEqual(
-      engineFallback,
-    );
-    expect(xpValidationBounds(75000, null, null, true, productFallback, engineFallback)).toEqual(
+    expect(xpValidationBounds(150, range, range, true, productFallback)).toEqual(range);
+    expect(xpValidationBounds(75000, null, null, false, productFallback)).toEqual(productFallback);
+    expect(xpValidationBounds(100001, null, null, false, productFallback)).toEqual(productFallback);
+    expect(xpValidationBounds(75000, null, null, true, productFallback)).toEqual(productFallback);
+    expect(xpValidationBounds(75000, { min: 500, max: 202 }, null, true, productFallback)).toEqual(
       productFallback,
     );
+  });
+});
+
+describe('XP input and ranges', () => {
+  it('accepts empty and non-negative integer input only', () => {
+    expect(parseXpInput('')).toBeNull();
+    expect(parseXpInput(' 350 ')).toBe(350);
+    expect(parseXpInput(0)).toBe(0);
+    for (const invalid of ['150.5', '-10', '1e3', '10xp', 150.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(parseXpInput(invalid)).toBeUndefined();
+    }
+  });
+
+  it('rejects inverted and out-of-ceiling ranges', () => {
+    expect(isXpInRange(300, { min: 500, max: 202 })).toBe(false);
+    expect(isXpInRange(50000, null)).toBe(true);
+    expect(isXpInRange(50001, null)).toBe(false);
+    expect(isXpInRange(100001, null)).toBe(false);
   });
 });
 

@@ -87,6 +87,18 @@ describe('ChallengeSettingsFormComponent', () => {
       expect(component.settings().xpSemantics).toBe('FLAT');
     });
 
+    it('rejects invalid text without rewriting it into a different XP value', () => {
+      withBase(80, { min: 0, max: 202 });
+      component.setXpPoints('150');
+
+      for (const value of ['150.5', '-150', '150xp', 150.5]) {
+        component.setXpPoints(value);
+        expect(component.settings().xp).toBe(150);
+        expect(component.xpPoints()).toBe(String(value));
+        expect(component.errorFor('xp')).not.toBe('');
+      }
+    });
+
     it('keeps a loaded flat award fixed when its value changes and labels it accordingly', () => {
       withBase(202, { min: 202, max: 500 });
       fixture.componentRef.setInput('settings', settings({ xp: 300, xpSemantics: 'FLAT' }));
@@ -133,6 +145,22 @@ describe('ChallengeSettingsFormComponent', () => {
       expect(component.hasErrors()).toBe(false);
     });
 
+    it('resets the edited XP state when the loaded challenge changes', () => {
+      withBase(300, { min: 202, max: 500 });
+      fixture.componentRef.setInput('challengeKey', 'challenge-1');
+      fixture.componentRef.setInput('settings', settings({ xp: 150 }));
+      fixture.detectChanges();
+
+      component.setXpPoints('150');
+      expect(component.errorFor('xp')).not.toBe('');
+
+      fixture.componentRef.setInput('challengeKey', 'challenge-2');
+      fixture.componentRef.setInput('settings', settings({ xp: 150 }));
+      fixture.detectChanges();
+
+      expect(component.errorFor('xp')).toBe('');
+    });
+
     it('refuses points outside the range of the difficulty', () => {
       withBase(500, { min: 500, max: 50000 });
 
@@ -144,6 +172,14 @@ describe('ChallengeSettingsFormComponent', () => {
 
       component.setXpPoints('50000');
       expect(component.errorFor('xp')).toBe('');
+    });
+
+    it('keeps the product ceiling when the difficulty range is unknown', () => {
+      withBase(202);
+      component.setXpPoints('50001');
+
+      expect(component.errorFor('xp')).toContain('50000');
+      expect(component.hasErrors()).toBe(true);
     });
   });
 
@@ -255,7 +291,7 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(cards.length).toBe(2);
     expect(cards[0].textContent).toContain('Quién corrige');
     expect(cards[1].textContent).toContain('Redondeo del puntaje');
-    expect(cards[1].textContent).toContain('XP máxima a otorgar');
+    expect(cards[1].textContent).toContain('XP a otorgar');
   });
 
   describe('standard values and optional fields', () => {
@@ -352,7 +388,7 @@ describe('ChallengeSettingsFormComponent', () => {
       expect(names.length).toBe(7);
       expect(new Set(names).size).toBe(7);
       expect(names).toContain('Ayuda sobre: Límite de tiempo (minutos)');
-      expect(names).toContain('Ayuda sobre: XP máxima a otorgar');
+      expect(names).toContain('Ayuda sobre: Regla de recompensa de XP');
     });
   });
 });

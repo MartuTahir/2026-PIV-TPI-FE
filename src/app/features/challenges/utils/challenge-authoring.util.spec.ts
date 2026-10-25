@@ -8,7 +8,6 @@ import {
   settingsContext,
   wholeNumberOrNull,
   xpRangeFor,
-  xpRangeOrEngineDefault,
   xpRangeOrProductDefault,
 } from './challenge-authoring.util';
 
@@ -159,6 +158,12 @@ describe('xpRangeFor', () => {
     expect(xpRangeFor({ medium: 202, hard: 50001 }, 'BASIC')).toBeNull();
     expect(xpRangeFor({ medium: 202, hard: 50001 }, 'MEDIUM')).toBeNull();
     expect(xpRangeFor({ medium: 202, hard: 50001 }, 'ADVANCED')).toBeNull();
+    expect(xpRangeFor({ hard: 50001 }, 'ADVANCED')).toBeNull();
+  });
+
+  it('rejects fractional and above-ceiling difficulty bases', () => {
+    expect(baseXpFor({ easy: 80.5 }, 'BASIC')).toBeNull();
+    expect(baseXpFor({ hard: 50001 }, 'ADVANCED')).toBeNull();
   });
 });
 
@@ -185,11 +190,7 @@ describe('settingsContext', () => {
 describe('xpRangeOrProductDefault', () => {
   it('uses the product ceiling when Backoffice has no range', () => {
     expect(xpRangeOrProductDefault(null)).toEqual({ min: 0, max: 50000 });
-  });
-});
-
-describe('xpRangeOrEngineDefault', () => {
-  it('uses the engine ceiling for an unchanged loaded value without a known difficulty range', () => {
-    expect(xpRangeOrEngineDefault(null)).toEqual({ min: 0, max: 100000 });
+    expect(xpRangeOrProductDefault({ min: 500, max: 202 })).toEqual({ min: 0, max: 50000 });
+    expect(xpRangeOrProductDefault({ min: 0, max: 50001 })).toEqual({ min: 0, max: 50000 });
   });
 });

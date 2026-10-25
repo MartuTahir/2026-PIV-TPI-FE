@@ -3027,7 +3027,9 @@
       "coins": "Monedas al aprobar",
       "xp": "XP máxima a otorgar",
       "qualityVariationEnabled": "Aplicar variación por calidad (PAR-04)",
-      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)"
+      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)",
+      "xpFlat": "XP a otorgar",
+      "xpHelpName": "Regla de recompensa de XP"
     },
     "items": {
       "title": "Items",
@@ -25065,8 +25067,7 @@
       "timeLimitPlaceholder": "Sin límite",
       "xpStandardHint": "Vacío usa la XP estándar de esta dificultad: {{baseXp}}. Podés poner entre {{min}} y {{max}}.",
       "xpChangedHint": "Con puntaje completo entrega hasta la XP indicada; con un puntaje de aprobación menor, entrega la parte proporcional. El estándar es {{baseXp}}. Ingresá entre {{min}} y {{max}}.",
-      "xpFlatLabel": "XP a otorgar",
-      "xpFlatHint": "Entrega {{value}} XP fijas al aprobar, independientemente del puntaje. Ingresá entre {{min}} y {{max}}.",
+      "xpFlatHint": "Entrega {{ value }} XP fijas al aprobar, independientemente del puntaje. Ingresá entre {{ min }} y {{ max }}.",
       "itemsAllowed": "Permitidos",
       "itemsNotAllowed": "No permitidos",
       "timeLimitActionDisabledHint": "Solo aplica con tiempo por intento.",

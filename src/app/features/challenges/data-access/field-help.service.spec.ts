@@ -155,8 +155,8 @@ describe('FieldHelpService', () => {
     const { help } = setup();
 
     expect(help.steps('xp')).toEqual([
-      'Experiencia máxima que recibe el estudiante al aprobar con la nota completa; con una nota menor recibe la parte proporcional. Cada dificultad tiene su rango: fácil hasta la XP estándar de medio, medio hasta la de difícil y difícil hasta 50000.',
-      'Si lo dejás vacío, el desafío otorga la cantidad estándar de experiencia de la dificultad elegida.',
+      'Regla de recompensa: Fija entrega esta cantidad al aprobar, independientemente del puntaje. Máxima proporcional entrega hasta esta cantidad con puntaje completo y la parte proporcional con un puntaje de aprobación menor.',
+      'Si lo dejás vacío, el desafío otorga la experiencia estándar de la dificultad elegida. El rango permitido depende de la dificultad.',
     ]);
   });
 

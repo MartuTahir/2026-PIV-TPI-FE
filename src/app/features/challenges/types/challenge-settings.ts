@@ -30,8 +30,11 @@ export const MAX_ITEMS_PER_ATTEMPT = 3;
 /** How the engine reads `xp`: a flat amount, or the most a full score earns. */
 export type ChallengeXpSemantics = 'FLAT' | 'MAX_PROPORTIONAL';
 
-/** Absolute engine ceiling; used when no difficulty range is known and enforced for every difficulty. */
+/** Absolute ceiling accepted by the engine contract; product XP settings use the lower ceiling below. */
 export const ENGINE_MAX_XP = 100000;
+
+/** Product ceiling for challenge XP awards, including when the difficulty range is unavailable. */
+export const MAX_XP_FOR_HARDEST_DIFFICULTY = 50000;
 
 export interface ChallengeSettings {
   latePolicy: ChallengeLatePolicy;
@@ -52,7 +55,7 @@ export interface ChallengeSettings {
   retryPenaltyPercent: number;
   /** null keeps the engine default. */
   coins: number | null;
-  /** Experience points, 0 to `ENGINE_MAX_XP`; null keeps the PAR-01 base of the difficulty. */
+  /** Experience points, within the product/difficulty range; null keeps the PAR-01 base. */
   xp: number | null;
   /**
    * How the engine reads `xp`. Absent on an edit keeps the rule of the loaded version; the engine
@@ -170,14 +173,26 @@ export function sameXpRange(left: XpRange | null, right: XpRange | null): boolea
 export function trackLoadedXpRange(
   settings: Signal<ChallengeSettings>,
   context: Signal<SettingsContext>,
-  xpEdited: Signal<boolean>,
+  xpEdited: WritableSignal<boolean>,
   loadedXpRange: WritableSignal<XpRange | null>,
+  challengeKey?: Signal<string | number | null>,
+  resetDraft?: () => void,
 ): void {
   let lastXp: number | null | undefined;
+  let lastChallengeKey: string | number | null | undefined;
   effect(() => {
     const xp = settings().xp;
     const range = context().xpRange;
+    const key = challengeKey?.();
     untracked(() => {
+      if (challengeKey && key !== lastChallengeKey) {
+        lastChallengeKey = key;
+        if (lastChallengeKey !== undefined) {
+          xpEdited.set(false);
+          loadedXpRange.set(null);
+          resetDraft?.();
+        }
+      }
       if (xpEdited()) return;
       if (xp !== lastXp || loadedXpRange() === null) {
         lastXp = xp;
@@ -194,12 +209,22 @@ export function xpValidationBounds(
   loadedRange: XpRange | null,
   xpEdited: boolean,
   productFallback: XpRange,
-  engineFallback: XpRange,
 ): XpRange | null {
   const enforceDifficultyRange = xpEdited || !sameXpRange(loadedRange, currentRange);
-  const rangeToValidate = enforceDifficultyRange ? (currentRange ?? productFallback) : null;
+  const hasUsableRange =
+    currentRange !== null &&
+    Number.isInteger(currentRange.min) &&
+    Number.isInteger(currentRange.max) &&
+    currentRange.min >= 0 &&
+    currentRange.min <= currentRange.max &&
+    currentRange.max <= productFallback.max;
+  const rangeToValidate = enforceDifficultyRange
+    ? hasUsableRange
+      ? currentRange
+      : productFallback
+    : null;
   if (xp === null || isXpInRange(xp, rangeToValidate)) return null;
-  return rangeToValidate ?? engineFallback;
+  return rangeToValidate ?? productFallback;
 }
 
 export const EMPTY_SETTINGS_CONTEXT: SettingsContext = {
@@ -223,10 +248,24 @@ export function withXp(settings: ChallengeSettings, xp: number | null): Challeng
   return { ...settings, xp, xpSemantics };
 }
 
-/** Whether `xp` is a whole number inside `range`, or inside the engine range when there is none. */
+/** Whether `xp` is a whole number inside `range`, or inside the product range when there is none. */
 export function isXpInRange(xp: number, range: XpRange | null): boolean {
-  const { min, max } = range ?? { min: 0, max: ENGINE_MAX_XP };
-  return Number.isInteger(xp) && xp >= min && xp <= max;
+  const { min, max } = range ?? { min: 0, max: MAX_XP_FOR_HARDEST_DIFFICULTY };
+  return Number.isInteger(xp) && min <= max && xp >= min && xp <= max;
+}
+
+/** Parse a non-negative whole XP amount; invalid text stays rejected instead of being rewritten. */
+export function parseXpInput(value: unknown): number | null | undefined {
+  if (value === null) return null;
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+  }
+  if (typeof value !== 'string') return undefined;
+  const text = value.trim();
+  if (text === '') return null;
+  if (!/^\d+$/.test(text)) return undefined;
+  const parsed = Number(text);
+  return Number.isSafeInteger(parsed) ? parsed : undefined;
 }
 
 /** Retries 0 means one attempt only: nothing is waited for, penalized or chosen between. */

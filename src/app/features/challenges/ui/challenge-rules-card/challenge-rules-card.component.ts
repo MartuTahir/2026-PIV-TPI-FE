@@ -22,10 +22,7 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseAiPermission } from '../../utils/course-ai-permission';
-import {
-  xpRangeOrEngineDefault,
-  xpRangeOrProductDefault,
-} from '../../utils/challenge-authoring.util';
+import { xpRangeOrProductDefault } from '../../utils/challenge-authoring.util';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
@@ -36,6 +33,7 @@ import {
   EMPTY_SETTINGS_CONTEXT,
   SettingsContext,
   XpRange,
+  parseXpInput,
   trackLoadedXpRange,
   xpValidationBounds,
   withXp,
@@ -76,6 +74,7 @@ export class ChallengeRulesCardComponent {
 
   private readonly xpEdited = signal(false);
   private readonly loadedXpRange = signal<XpRange | null>(null);
+  private readonly xpDraft = signal<string | null>(null);
 
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly approvalThreshold = model('60');
@@ -170,6 +169,8 @@ export class ChallengeRulesCardComponent {
   });
   /** Experience typed; empty while the challenge keeps the base of its difficulty. */
   readonly xpPoints = computed(() => {
+    const draft = this.xpDraft();
+    if (draft !== null) return draft;
     const xp = this.settings().xp;
     return xp === null ? '' : String(xp);
   });
@@ -198,18 +199,21 @@ export class ChallengeRulesCardComponent {
       }
     }
 
-    const xpBounds = xpValidationBounds(
-      settings.xp,
-      this.context().xpRange,
-      this.loadedXpRange(),
-      this.xpEdited(),
-      xpRangeOrProductDefault(null),
-      xpRangeOrEngineDefault(null),
-    );
-    if (xpBounds !== null)
+    const draft = this.xpDraft();
+    const invalidDraft = draft !== null && parseXpInput(draft) === undefined;
+    const xpBounds = invalidDraft
+      ? this.xpRange()
+      : xpValidationBounds(
+          settings.xp,
+          this.context().xpRange,
+          this.loadedXpRange(),
+          this.xpEdited(),
+          xpRangeOrProductDefault(null),
+        );
+    if (invalidDraft || xpBounds !== null)
       errors['xp'] = t('challengeSettings.validation.xpPoints', {
-        min: xpBounds.min,
-        maximum: xpBounds.max,
+        min: xpBounds?.min ?? this.xpRange().min,
+        maximum: xpBounds?.max ?? this.xpRange().max,
       });
 
     return errors;
@@ -237,10 +241,18 @@ export class ChallengeRulesCardComponent {
   }
 
   /** Stores the typed experience as is; empty goes back to the base of the difficulty. */
-  updateXp(value: string): void {
-    const xp = value.trim() === '' ? null : Number(value);
-    if (xp !== null && !Number.isFinite(xp)) return;
+  updateXp(value: unknown): void {
+    const text =
+      value === null
+        ? ''
+        : typeof value === 'string' || typeof value === 'number'
+          ? String(value)
+          : null;
+    if (text === null) return;
+    this.xpDraft.set(text);
+    const xp = parseXpInput(value);
     this.xpEdited.set(true);
+    if (xp === undefined) return;
     this.settings.update(current => withXp(current, xp));
   }
 
