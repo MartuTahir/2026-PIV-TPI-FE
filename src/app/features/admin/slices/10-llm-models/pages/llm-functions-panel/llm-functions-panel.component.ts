@@ -314,6 +314,13 @@ export class LlmFunctionsPanelComponent {
         untracked(() => this.discover(scope, card, context));
       }
     });
+
+    // The open chat belongs to the scope it was opened in: switching between the platform and a
+    // course must not send the next message to the model of the previous one.
+    effect(() => {
+      this.scope();
+      untracked(() => this.cancelChat());
+    });
   }
 
   /**
@@ -562,7 +569,12 @@ export class LlmFunctionsPanelComponent {
           this.chatError.set(this.chatErrorMessage(failure));
           this.removeEmptyReply();
         },
-        complete: () => this.chatSending.set(false),
+        complete: () => {
+          // A stream can close without `done` (a proxy timeout, llm-service ending early): the
+          // reply must say so instead of leaving an empty bubble forever.
+          this.fillEmptyReply();
+          this.chatSending.set(false);
+        },
       });
   }
 

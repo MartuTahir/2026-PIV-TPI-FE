@@ -44,7 +44,55 @@ describe('LlmChatProbeComponent', () => {
     expect(probe.canSend()).toBe(true);
     probe.submit();
     expect(sent).toEqual(['Hola']);
+  });
+
+  it('keepsTheMessageUntilTheContainerAcceptsIt', () => {
+    const host = render();
+    const sent: string[] = [];
+    probe.send.subscribe(message => sent.push(message));
+
+    probe.draft.set('Hola');
+    fixture.detectChanges();
+    probe.submit();
+
+    // Nothing was streamed yet: a submit the container could ignore must not lose the text.
+    expect(sent).toEqual(['Hola']);
+    expect(probe.draft()).toBe('Hola');
+
+    fixture.componentRef.setInput(
+      'chat',
+      state({ messages: [{ id: 'q1', text: 'Hola', from: 'me' }], sending: true }),
+    );
+    fixture.detectChanges();
+
     expect(probe.draft()).toBe('');
+    expect(host.textContent).toContain('Hola');
+  });
+
+  it('sendsWithEnterAndKeepsTheCaretInTheComposer', () => {
+    const host = render();
+    const sent: string[] = [];
+    probe.send.subscribe(message => sent.push(message));
+    const textarea = host.querySelector('textarea');
+    probe.draft.set('Hola');
+    fixture.detectChanges();
+    textarea?.focus();
+
+    textarea?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+
+    expect(sent).toEqual(['Hola']);
+    // Sending must not push the administrator to click the composer again.
+    expect(document.activeElement).toBe(textarea);
+  });
+
+  it('keepsWritingWhileTheAnswerArrives', () => {
+    const host = render({ sending: true });
+    fixture.detectChanges();
+
+    // Disabling the field while the reply streams would drop the focus and the caret.
+    expect(host.querySelector('textarea')?.disabled).toBe(false);
   });
 
   it('handlesTheFormSubmitInsteadOfLettingTheBrowserReloadThePage', () => {

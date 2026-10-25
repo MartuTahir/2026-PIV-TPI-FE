@@ -270,9 +270,11 @@ export class FunctionModelsService {
     return new Observable<ChatStreamEvent>(subscriber => {
       let pending = '';
       let consumed = 0;
+      let lastType: ChatStreamEvent['type'] | null = null;
       const emit = (): void => {
-        const parsed = parseSse(pending);
+        const parsed = parseSse(pending, lastType);
         pending = parsed.rest;
+        lastType = parsed.lastType;
         for (const event of parsed.events) {
           subscriber.next(event);
         }

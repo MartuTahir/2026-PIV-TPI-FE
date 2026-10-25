@@ -391,9 +391,7 @@ export class LlmFunctionCardComponent {
         this.saving.set(false);
         // Saving closes the drawer without going through closeDrawer(): the chat must end too,
         // or its stream would keep running for a panel that is no longer shown.
-        if (this.chat()) {
-          this.chatClosed.emit(this.key());
-        }
+        this.endChat();
         this.drawerOpen.set(false);
       }
     });
@@ -505,19 +503,33 @@ export class LlmFunctionCardComponent {
 
   /** Closes the inline chat and returns the focus to its trigger, without closing the drawer. */
   closeChat(): void {
-    this.chatClosed.emit(this.key());
-    this.chatTrigger?.focus();
-    this.chatTrigger = null;
+    this.endChat();
   }
 
   closeDrawer(): void {
-    if (this.chat()) {
-      this.chatClosed.emit(this.key());
+    // While a save is in flight the drawer can refuse to close: the conversation must outlive the
+    // attempt, or an answer still arriving would vanish from a panel that is still on screen.
+    if (this.busy() || this.saving()) {
+      if (!this.drawerOpen()) {
+        // It closed anyway, so there is nothing left to show: the stream stops with it.
+        this.endChat();
+        this.chatTrigger = null;
+      }
+      return;
     }
-    if (!this.busy() && !this.saving()) {
-      this.discard();
-    }
+    this.endChat();
+    this.discard();
     this.drawerOpen.set(false);
+  }
+
+  /** Ends the inline chat and gives the keyboard back to the button that opened it, if any. */
+  private endChat(): void {
+    if (!this.chat()) {
+      return;
+    }
+    this.chatClosed.emit(this.key());
+    this.chatTrigger?.focus();
+    this.chatTrigger = null;
   }
 
   discard(): void {

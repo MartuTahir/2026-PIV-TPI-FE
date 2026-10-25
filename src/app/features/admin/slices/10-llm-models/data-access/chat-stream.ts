@@ -14,6 +14,8 @@ export type ChatStreamEvent =
 export interface ParsedSse {
   readonly events: readonly ChatStreamEvent[];
   readonly rest: string;
+  /** Type of the last event read (or of the previous chunk), so text-only blocks can continue it. */
+  readonly lastType: ChatStreamEvent['type'] | null;
 }
 
 /** A message was empty: the chat never reaches llm-service. */
@@ -77,12 +79,21 @@ function deltaText(payload: string): string {
   return payload;
 }
 
+/** One SSE block split into its fields, before deciding whether it is an event at all. */
+interface SseBlock {
+  /** The `event:` name, or null when the block has no such field. */
+  readonly name: string | null;
+  readonly data: readonly string[];
+  /** The block as it arrived, so a block that is only text can be kept verbatim. */
+  readonly raw: string;
+}
+
 /**
  * @param block one complete SSE block, without its blank line
- * @returns the event it describes, or null for comments and unknown events
+ * @returns the fields of the block
  */
-function readEvent(block: string): ChatStreamEvent | null {
-  let name = 'message';
+function readBlock(block: string): SseBlock {
+  let name: string | null = null;
   const data: string[] = [];
   for (const line of block.split(/\r?\n/)) {
     if (!line || line.startsWith(':')) {
@@ -99,8 +110,16 @@ function readEvent(block: string): ChatStreamEvent | null {
       data.push(value);
     }
   }
-  const payload = data.join('\n');
-  switch (name) {
+  return { name, data, raw: block };
+}
+
+/**
+ * @param block the fields of one block
+ * @returns the event it describes, or null for comments, unnamed messages and unknown events
+ */
+function toEvent(block: SseBlock): ChatStreamEvent | null {
+  const payload = block.data.join('\n');
+  switch (block.name) {
     case 'delta':
       return { type: 'delta', text: deltaText(payload) };
     case 'done': {
@@ -115,21 +134,47 @@ function readEvent(block: string): ChatStreamEvent | null {
 }
 
 /**
+ * @param block a block with no fields
+ * @returns whether it carries text worth keeping (not just a comment or blank lines)
+ */
+function isTextOnly(block: SseBlock): boolean {
+  return block.raw.split(/\r?\n/).some(line => !!line.trim() && !line.startsWith(':'));
+}
+
+/**
  * Reads the events of an SSE stream that arrives in chunks. It keeps the incomplete tail so the
  * next chunk can finish it, and tolerates CRLF, comments and multi-line data.
  *
+ * llm-service writes the provider text verbatim into `data:`, so a reply with a blank line inside
+ * it arrives as a block with no fields at all. That block continues the previous `delta` instead
+ * of being dropped: losing half an answer silently is worse than one extra paragraph break.
+ *
  * @param buffer everything received so far that was not parsed yet
- * @returns the complete events and the tail waiting for more data
+ * @param previousType type of the last event of the previous chunk, so text that continues a delta
+ *                     is still recognised after a chunk boundary
+ * @returns the complete events, the tail waiting for more data and the last type read
  */
-export function parseSse(buffer: string): ParsedSse {
+export function parseSse(
+  buffer: string,
+  previousType: ChatStreamEvent['type'] | null = null,
+): ParsedSse {
   const blocks = buffer.split(EVENT_BOUNDARY);
   const rest = blocks.pop() ?? '';
   const events: ChatStreamEvent[] = [];
+  let lastType = previousType;
   for (const block of blocks) {
-    const event = readEvent(block);
+    const read = readBlock(block);
+    if (read.name === null && read.data.length === 0) {
+      if (lastType === 'delta' && isTextOnly(read)) {
+        events.push({ type: 'delta', text: `\n\n${read.raw}` });
+      }
+      continue;
+    }
+    const event = toEvent(read);
     if (event) {
       events.push(event);
+      lastType = event.type;
     }
   }
-  return { events, rest };
+  return { events, rest, lastType };
 }

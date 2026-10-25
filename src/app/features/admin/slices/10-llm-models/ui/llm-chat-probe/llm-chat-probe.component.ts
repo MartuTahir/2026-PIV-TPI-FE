@@ -8,8 +8,9 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   output,
-  signal,
+  untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -44,6 +45,20 @@ export interface FunctionChatState {
 const MAX_CHAT_MESSAGE_LENGTH = 2000;
 
 /**
+ * @param messages the conversation so far
+ * @returns the text of the last message the administrator sent, or null when there is none
+ */
+function lastQuestion(messages: readonly GenericChatMessage[]): string | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.from === 'me') {
+      return message.text;
+    }
+  }
+  return null;
+}
+
+/**
  * Small administrator chat under one function of "Modelos por función". It only holds the
  * composer; the container registers the model and streams the answer, so this component stays
  * presentational and testable.
@@ -73,7 +88,17 @@ export class LlmChatProbeComponent {
   readonly closeRequested = output<void>();
 
   readonly maxLength = MAX_CHAT_MESSAGE_LENGTH;
-  readonly draft = signal('');
+
+  /**
+   * The message being written. It belongs to the model shown, so changing `ref` starts an empty
+   * one, and it is only cleared once the container accepted the message (see the constructor):
+   * a submit the container ignores keeps the text instead of losing it.
+   */
+  readonly draft = linkedSignal({
+    source: () => this.chat().ref,
+    computation: () => '',
+  });
+
   readonly canSend = computed(
     () =>
       !this.chat().blocked &&
@@ -82,14 +107,12 @@ export class LlmChatProbeComponent {
       this.draft().trim().length <= MAX_CHAT_MESSAGE_LENGTH,
   );
 
-  private lastRef: string | null = null;
-
   constructor() {
-    // A chat for another model starts empty: the message written for the previous one is not reused.
+    // The message appears as a question once the container took it: only then the composer is
+    // emptied, so a submit that never reached the stream leaves the text where it was.
     effect(() => {
-      const ref = this.chat().ref;
-      if (ref !== this.lastRef) {
-        this.lastRef = ref;
+      const asked = lastQuestion(this.chat().messages);
+      if (asked !== null && asked === untracked(() => this.draft()).trim()) {
         this.draft.set('');
       }
     });
@@ -108,19 +131,29 @@ export class LlmChatProbeComponent {
     });
   }
 
-  private focusComposer(): void {
+  /** Keeps the caret in the composer: sending is not a reason to have to click it again. */
+  focusComposer(): void {
     this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')?.focus();
   }
 
   /**
-   * The kit's chat renders its own scroll container inside `generic-chat`, so that is the element
-   * to follow. It is a kit class, not ours: if it ever changes, the query finds nothing and the
-   * conversation simply stops auto-scrolling.
+   * The kit's chat scrolls inside a container it does not expose, so that container is found by
+   * what it is (the element that actually scrolls) instead of by one of its private class names,
+   * which can be renamed without notice and would silence the auto-scroll.
    */
   private scrollToLatest(): void {
-    const scroller = this.host.nativeElement.querySelector<HTMLElement>('.tpi-tutor-chat-body');
-    if (scroller) {
-      scroller.scrollTop = scroller.scrollHeight;
+    const scrollers = Array.from(
+      this.host.nativeElement.querySelectorAll<HTMLElement>('generic-chat *'),
+    );
+    for (const element of scrollers) {
+      const overflow = getComputedStyle(element).overflowY;
+      if (
+        (overflow === 'auto' || overflow === 'scroll') &&
+        element.scrollHeight > element.clientHeight
+      ) {
+        element.scrollTop = element.scrollHeight;
+        return;
+      }
     }
   }
 
@@ -129,7 +162,7 @@ export class LlmChatProbeComponent {
       return;
     }
     this.send.emit(this.draft().trim());
-    this.draft.set('');
+    this.focusComposer();
   }
 
   /** @returns the translated label of the send action while a reply is in flight */

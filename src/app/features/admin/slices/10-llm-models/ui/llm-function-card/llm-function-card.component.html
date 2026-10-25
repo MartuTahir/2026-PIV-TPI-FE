@@ -208,18 +208,10 @@
                   <span>{{ 'admin.llm.functions.test' | t }}</span>
                 }
               </generic-button>
-              @if (!isEmbedding()) {
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  [ariaLabel]="
-                    'admin.llm.functions.chat.openSlot' | t: { slot: activeModelLabel() }
-                  "
-                  (click)="openChat($event, activeRef)"
-                >
-                  {{ 'admin.llm.functions.chat.open' | t }}
-                </generic-button>
-              }
+              <ng-container
+                [ngTemplateOutlet]="chatButton"
+                [ngTemplateOutletContext]="{ ref: activeRef, label: activeModelLabel() }"
+              />
             </div>
           </div>
         }
@@ -370,18 +362,10 @@
                           <span>{{ 'admin.llm.functions.test' | t }}</span>
                         }
                       </generic-button>
-                      @if (!isEmbedding()) {
-                        <generic-button
-                          variant="secondary"
-                          size="sm"
-                          [ariaLabel]="
-                            'admin.llm.functions.chat.openSlot' | t: { slot: slot.label }
-                          "
-                          (click)="openChat($event, slot.ref)"
-                        >
-                          {{ 'admin.llm.functions.chat.open' | t }}
-                        </generic-button>
-                      }
+                      <ng-container
+                        [ngTemplateOutlet]="chatButton"
+                        [ngTemplateOutletContext]="{ ref: slot.ref, label: slot.label }"
+                      />
                     </div>
                   </div>
                 }
@@ -471,18 +455,10 @@
                       <span>{{ 'admin.llm.functions.test' | t }}</span>
                     }
                   </generic-button>
-                  @if (!isEmbedding()) {
-                    <generic-button
-                      variant="secondary"
-                      size="sm"
-                      [ariaLabel]="
-                        'admin.llm.functions.chat.openSlot' | t: { slot: slots()[0].label }
-                      "
-                      (click)="openChat($event, ref)"
-                    >
-                      {{ 'admin.llm.functions.chat.open' | t }}
-                    </generic-button>
-                  }
+                  <ng-container
+                    [ngTemplateOutlet]="chatButton"
+                    [ngTemplateOutletContext]="{ ref: ref, label: slots()[0].label }"
+                  />
                 </div>
               </div>
             }
@@ -564,3 +540,18 @@
     }
   </div>
 </generic-drawer>
+
+<!-- "Probar en chat" over the model shown in the card, in a backup slot or in the picker: the same
+     button everywhere, with the model it probes as its context. -->
+<ng-template #chatButton let-ref="ref" let-label="label">
+  @if (!isEmbedding()) {
+    <generic-button
+      variant="secondary"
+      size="sm"
+      [ariaLabel]="'admin.llm.functions.chat.openSlot' | t: { slot: label }"
+      (click)="openChat($event, ref)"
+    >
+      {{ 'admin.llm.functions.chat.open' | t }}
+    </generic-button>
+  }
+</ng-template>

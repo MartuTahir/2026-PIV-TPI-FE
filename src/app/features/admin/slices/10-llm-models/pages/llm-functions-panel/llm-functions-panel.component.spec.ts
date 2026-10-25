@@ -634,6 +634,35 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(texts).toEqual(['Hola', 'El modelo no devolvió texto.']);
     });
 
+    it('saysSoWhenTheStreamClosesWithoutDoneOrError', () => {
+      render();
+      models['chatStream'].mockReturnValue(of());
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      const state = panel.chatStates().GENERATOR;
+      expect(state?.sending).toBe(false);
+      expect(state?.messages.map(message => message.text)).toEqual([
+        'Hola',
+        'El modelo no devolvió texto.',
+      ]);
+    });
+
+    it('endsTheChatWhenTheScopeChanges', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      expect(panel.chatStates().GENERATOR).toBeTruthy();
+
+      // Platform ↔ course: the next message must not go to the previous deployment.
+      fixture.componentRef.setInput('scope', COURSE);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(panel.chatStates()).toEqual({});
+    });
+
     it('keepsThePlatformModelRuleAndItsMessage', () => {
       render(COURSE, [GROQ_CARD], {
         deployments: [

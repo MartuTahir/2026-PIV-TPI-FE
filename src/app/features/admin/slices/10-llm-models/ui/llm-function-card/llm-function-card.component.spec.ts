@@ -144,6 +144,32 @@ describe('LlmFunctionCardComponent', () => {
     expect(closed).toBe(1);
   });
 
+  it('closingTheDrawerWhileSavingKeepsTheConversation', () => {
+    render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      chat: {
+        ref: 'p1|llama-3.3-70b-versatile',
+        modelLabel: 'Groq · llama-3.3-70b-versatile',
+        messages: [],
+        sending: true,
+        error: null,
+        tokens: null,
+        blocked: false,
+      },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let closed = 0;
+    card.chatClosed.subscribe(() => (closed += 1));
+
+    card.saving.set(true);
+    card.closeDrawer();
+
+    // The drawer stays open until the save settles, so its conversation must stay with it.
+    expect(closed).toBe(0);
+    expect(card.drawerOpen()).toBe(true);
+  });
+
   it('closingTheChatKeepsTheDrawerOpen', () => {
     render('GENERATOR', {
       saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },

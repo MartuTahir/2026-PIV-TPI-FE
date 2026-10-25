@@ -10155,7 +10155,7 @@
           "openSlot": "Probar en chat {{ slot }}",
           "messageLabel": "Mensaje de prueba",
           "placeholder": "Escribí un mensaje para el modelo…",
-          "hint": "Ctrl + Enter envía el mensaje.",
+          "hint": "Enter envía el mensaje; Shift + Enter agrega un salto de línea.",
           "send": "Enviar",
           "sending": "Enviando…",
           "thinking": "Esperando la respuesta…",

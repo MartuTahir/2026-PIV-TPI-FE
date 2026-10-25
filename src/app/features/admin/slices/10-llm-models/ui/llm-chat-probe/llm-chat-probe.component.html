@@ -49,10 +49,12 @@
       [rows]="3"
       [maxLength]="maxLength"
       [showCount]="true"
-      [disabled]="chat().sending || chat().blocked"
+      [disabled]="chat().blocked"
       [value]="draft()"
       (valueChange)="draft.set($event)"
+      (keydown.enter)="$event.preventDefault(); submit()"
       (keydown.control.enter)="$event.preventDefault(); submit()"
+      (keydown.meta.enter)="$event.preventDefault(); submit()"
     />
 
     <div class="chat-actions">
