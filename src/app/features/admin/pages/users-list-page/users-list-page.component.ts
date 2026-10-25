@@ -26,13 +26,13 @@ import {
   GenericPagination,
   GenericSearchField,
   GenericSkeleton,
-  GenericTitle,
   Tone,
 } from '@2026-p4-fe/ui';
 
 import { API } from '../../../../core/config/api.config';
 import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
@@ -155,7 +155,7 @@ function statusValues(raw: string | undefined): string[] {
     GenericPagination,
     GenericSearchField,
     GenericSkeleton,
-    GenericTitle,
+    PageComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

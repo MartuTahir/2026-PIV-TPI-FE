@@ -18,6 +18,7 @@ import { TriggerFormModalComponent } from '../../ui/trigger-form-modal/trigger-f
 import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/trigger-status-dialog.component';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 
 /**
  * ADMIN page component for managing the Notification Trigger Catalog.
@@ -30,6 +31,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
   standalone: true,
   imports: [
     GenericButton,
+    PageComponent,
     GenericBadge,
     GenericSkeleton,
     GenericTable,
@@ -41,23 +43,20 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
     TPipe,
   ],
   template: `
-    <section class="catalog-page" aria-labelledby="catalog-heading">
-      <header class="page-header">
-        <div class="header-titles">
-          <h1 id="catalog-heading" class="page-title">{{ 'admin.triggers.catalog.title' | t }}</h1>
-          <p class="page-subtitle">{{ 'admin.triggers.catalog.subtitle' | t }}</p>
-        </div>
-        <div class="header-actions">
-          <generic-button
-            variant="primary"
-            size="md"
-            (click)="onCreateTrigger()"
-            [attr.aria-label]="'admin.triggers.catalog.createAria' | t"
-          >
-            {{ 'admin.triggers.catalog.newTrigger' | t }}
-          </generic-button>
-        </div>
-      </header>
+    <app-page
+      [title]="'admin.triggers.catalog.title' | t"
+      [subtitle]="'admin.triggers.catalog.subtitle' | t"
+    >
+      <div actions>
+        <generic-button
+          variant="primary"
+          size="md"
+          (click)="onCreateTrigger()"
+          [attr.aria-label]="'admin.triggers.catalog.createAria' | t"
+        >
+          {{ 'admin.triggers.catalog.newTrigger' | t }}
+        </generic-button>
+      </div>
 
       @if (operationError()) {
         <div class="state-container error-banner-container" role="alert" aria-live="assertive">
@@ -227,38 +226,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           (cancelled)="onCloseStatusDialog()"
         />
       }
-    </section>
+    </app-page>
   `,
   styles: [
     `
       :host {
         display: block;
-      }
-
-      .catalog-page {
-        display: grid;
-        gap: var(--page-gap);
-      }
-
-      .page-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 1rem;
-        flex-wrap: wrap;
-      }
-
-      .page-title {
-        font-size: 1.5rem;
-        font-weight: 700;
-        margin: 0;
-        color: var(--tpi-text, #111827);
-      }
-
-      .page-subtitle {
-        font-size: 0.875rem;
-        margin: 0.25rem 0 0;
-        color: var(--tpi-text-secondary, #6b7280);
       }
 
       .state-container {

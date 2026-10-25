@@ -1,8 +1,4 @@
-<div class="page">
-  <div class="visually-hidden">
-    <generic-title [level]="1">{{ 'admin.usersList.title' | t }}</generic-title>
-  </div>
-
+<app-page [title]="'admin.usersList.title' | t">
   <div class="toolbar" role="search">
     <generic-search-field
       class="toolbar-search"
@@ -249,7 +245,7 @@
       }
     </div>
   }
-</div>
+</app-page>
 
 <!-- One panel slot beside the table (or the empty state): new admin or role change. -->
 <ng-template #sidePanel>

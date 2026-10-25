@@ -1,8 +1,4 @@
-<div class="page">
-  <div class="visually-hidden">
-    <generic-title [level]="1">{{ 'admin.whitelist.title' | t }}</generic-title>
-  </div>
-
+<app-page [title]="'admin.whitelist.title' | t">
   <div class="command">
     <generic-search-field
       [label]="'admin.whitelist.search.label' | t"
@@ -417,4 +413,4 @@
       {{ 'admin.whitelist.removeModal.body' | t }}
     </p>
   </generic-confirm-modal>
-</div>
+</app-page>

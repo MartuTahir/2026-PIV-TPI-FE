@@ -22,9 +22,8 @@
     </app-side-panel>
   </form>
 } @else {
-  <div class="page">
+  <app-page [title]="'admin.userCreate.title' | t">
     <generic-card padding="md" class="card">
-      <generic-title [level]="2">{{ 'admin.userCreate.title' | t }}</generic-title>
       <ng-container [ngTemplateOutlet]="intro" />
 
       <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
@@ -40,7 +39,7 @@
         </generic-button>
       </form>
     </generic-card>
-  </div>
+  </app-page>
 }
 
 <ng-template #intro>

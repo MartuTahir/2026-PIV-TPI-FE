@@ -14,6 +14,7 @@ import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { WhitelistableRole } from '../../data-access/admin-users.model';
 import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
@@ -24,7 +25,6 @@ import {
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 const ROLE_ORDER: WhitelistableRole[] = ['ADMIN', 'GESTOR', 'PROFESSOR'];
@@ -43,7 +43,7 @@ const ROLE_ORDER: WhitelistableRole[] = ['ADMIN', 'GESTOR', 'PROFESSOR'];
     GenericCard,
     GenericInput,
     GenericRadioGroup,
-    GenericTitle,
+    PageComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

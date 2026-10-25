@@ -15,13 +15,12 @@
     </ng-container>
   </app-side-panel>
 } @else {
-  <div class="page">
+  <app-page title="Cambiar rol">
     <generic-card padding="md" class="card">
-      <generic-title [level]="2">Cambiar rol</generic-title>
       <ng-container [ngTemplateOutlet]="picker" />
       <ng-container [ngTemplateOutlet]="saveButton" />
     </generic-card>
-  </div>
+  </app-page>
 }
 
 <ng-template #picker>

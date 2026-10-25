@@ -28,7 +28,7 @@
 }
 
 /* Full-width page: keep the standalone form at a readable width. */
-.page .form {
+.card .form {
   max-width: 32rem;
 }
 

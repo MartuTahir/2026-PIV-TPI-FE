@@ -229,11 +229,11 @@ describe('UsersListPageComponent', () => {
     expect(button?.getAttribute('aria-label')).toContain('Acciones para Nombre24 Apellido');
   });
 
-  it('keeps the only h1 out of sight, since the tab already names the page', async () => {
+  it('renders the only h1 in the page header', async () => {
     await load(buildUsers(5));
-    const titles = Array.from(host().querySelectorAll('generic-title'));
+    const titles = Array.from(host().querySelectorAll('[role="heading"][aria-level="1"]'));
     expect(titles.length).toBe(1);
-    expect(titles[0].closest('.visually-hidden')).not.toBeNull();
+    expect(titles[0].closest('app-page')).not.toBeNull();
   });
 
   it('offers only the profile in the menu of a user the session cannot edit', async () => {

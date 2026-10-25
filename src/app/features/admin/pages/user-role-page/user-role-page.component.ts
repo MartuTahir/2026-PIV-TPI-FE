@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { Role } from '../../../../core/models/auth.model';
@@ -24,7 +25,6 @@ import {
   GenericCard,
   GenericRadioGroup,
   GenericRadioOption,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 const ROLE_ERROR_COPY: ErrorCopy = {
@@ -46,7 +46,7 @@ const ROLE_ERROR_COPY: ErrorCopy = {
     GenericButton,
     GenericCallout,
     GenericRadioGroup,
-    GenericTitle,
+    PageComponent,
     TPipe,
   ],
   // RoleLabelPipe names the roles exactly as the rest of the app does.

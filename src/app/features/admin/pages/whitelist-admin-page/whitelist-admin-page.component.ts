@@ -11,6 +11,7 @@ import { catchError, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { LocalDayPipe, LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
@@ -35,7 +36,6 @@ import {
   GenericSegmentedOption,
   GenericSkeleton,
   GenericTextarea,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
@@ -71,7 +71,7 @@ const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
     GenericSegmented,
     GenericSkeleton,
     GenericTextarea,
-    GenericTitle,
+    PageComponent,
     OverlayFocusDirective,
     TPipe,
   ],
