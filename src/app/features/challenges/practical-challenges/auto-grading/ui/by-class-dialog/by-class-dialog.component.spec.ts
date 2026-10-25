@@ -61,8 +61,10 @@ describe('ByClassDialogComponent', () => {
   });
 
   it('speaks of files and tests when the profile has no classes', () => {
-    fixture.componentRef.setInput('classPlural', 'archivos');
-    fixture.componentRef.setInput('methodsLabel', 'tests');
+    fixture.componentRef.setInput('classNoun', 'archivo');
+    fixture.componentRef.setInput('classNounPlural', 'archivos');
+    fixture.componentRef.setInput('methodNoun', 'test');
+    fixture.componentRef.setInput('methodNounPlural', 'tests');
     render({});
 
     expect(text()).toContain('Crear una prueba por cada archivo del repo');

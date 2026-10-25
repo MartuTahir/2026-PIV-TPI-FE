@@ -286,16 +286,20 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
         },
 
         /**
-         * Appends multiple new cards up to the 100 card cap.
+         * Appends multiple new cards up to the 100 card cap. Each card keeps the id of its draft
+         * when it is free; an empty, taken or retired id (or one repeated inside the batch) is
+         * replaced by a unique one that follows the name.
          * @param drafts new card drafts to append
          */
         batchAddCards(drafts: readonly TestCardDraft[]): void {
           const room = Math.max(0, MAX_TEST_CARDS - store.cards().length);
           const accepted = drafts.slice(0, room);
-          const newCards: TestCard[] = accepted.map(draft => ({
-            ...draft,
-            uid: newUid(),
-          }));
+          const taken = allTakenIds(null);
+          const newCards: TestCard[] = accepted.map(draft => {
+            const id = uniqueSlug(draft.id !== '' ? draft.id : slugify(draft.name), taken);
+            taken.push(id);
+            return { ...draft, id, uid: newUid() };
+          });
           patchState(store, {
             cards: [...store.cards(), ...newCards],
           });

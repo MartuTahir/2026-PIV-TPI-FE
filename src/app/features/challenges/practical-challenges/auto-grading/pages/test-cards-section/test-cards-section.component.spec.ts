@@ -68,11 +68,6 @@ describe('TestCardsSectionComponent', () => {
     fixture.detectChanges();
   }
 
-  const headers = (): string[] =>
-    Array.from(host.querySelectorAll('app-test-card generic-title')).map(
-      title => title.textContent?.trim() ?? '',
-    );
-
   it('disables "Agregar prueba" as a primary button with its reason while no profile is selected', () => {
     fixture.detectChanges();
 
@@ -113,7 +108,7 @@ describe('TestCardsSectionComponent', () => {
     TestBed.tick();
     fixture.detectChanges();
 
-    expect(host.querySelector('generic-dropdown')).toBeNull();
+    expect(host.querySelector('generic-dropdown:not([data-testid="more-ways"])')).toBeNull();
     const addBtn = host.querySelector<HTMLButtonElement>('[data-testid="add-card"] button');
     expect(addBtn).not.toBeNull();
     expect(addBtn?.disabled).toBe(false);
@@ -123,19 +118,6 @@ describe('TestCardsSectionComponent', () => {
 
     expect(store.cards().length).toBe(1);
     expect(store.cards()[0].typeId).toBe('methods');
-  });
-
-  it('marks all touched when validating from totals', async () => {
-    await loadProfiles();
-    store.addCard('methods', 'Prueba 1');
-    store.updateCard(store.cards()[0].uid, { points: 100 });
-    fixture.detectChanges();
-
-    expect(store.allTouched()).toBe(false);
-    host.querySelector<HTMLButtonElement>('[data-testid="validate"] button')?.click();
-    fixture.detectChanges();
-
-    expect(store.allTouched()).toBe(true);
   });
 
   it('puts the tests help beside the section heading, not inside it', () => {
@@ -176,16 +158,18 @@ describe('TestCardsSectionComponent', () => {
     fixture.detectChanges();
 
     expect(store.cards().map(card => card.typeId)).toEqual(['class']);
-    expect(headers()).toEqual(['Prueba 1 de 1: Prueba 1']);
+    expect(store.cards().map(card => card.name)).toEqual(['Prueba 1']);
+    expect(host.querySelectorAll('app-test-card').length).toBe(1);
   });
 
-  it('does not have move announcement status region', async () => {
+  it('has no move controls and no announcement of a move', async () => {
     await loadProfiles();
     store.addCard('methods', 'Primera');
+    store.addCard('methods', 'Segunda');
     fixture.detectChanges();
 
-    const status = host.querySelector('[role="status"][aria-live="polite"]');
-    expect(status).toBeNull();
+    expect(host.querySelector('[data-act="up"], [data-act="down"]')).toBeNull();
+    expect(host.textContent).not.toContain('movida a la posición');
   });
 
   it('splits the points evenly across the cards', async () => {
@@ -295,7 +279,8 @@ describe('TestCardsSectionComponent', () => {
       store.resetValidation('yaml-1');
       fixture.detectChanges();
 
-      host.querySelector<HTMLButtonElement>('[data-testid="validate"] button')?.click();
+      store.markAllTouched();
+      store.validateGradingYaml();
       http
         .expectOne(request => request.url.endsWith('/grading/config/validate'))
         .flush(SANDBOX_422, { status: 422, statusText: 'Unprocessable Entity' });
@@ -313,7 +298,7 @@ describe('TestCardsSectionComponent', () => {
       expect(cards()[0].textContent).not.toContain('Se solapa');
       expect(cards()[1].textContent).toContain('Se solapa con la prueba 1');
       expect(host.querySelector('[data-testid="totals-overlaps"]')?.textContent).toContain(
-        'Solapamientos: 1',
+        'solapamientos: 1',
       );
     });
 
@@ -333,7 +318,8 @@ describe('TestCardsSectionComponent', () => {
       store.updateCard(store.cards()[0].uid, { className: 'ar.edu.utn.FooTest', points: 100 });
       store.resetValidation('yaml-1');
       fixture.detectChanges();
-      host.querySelector<HTMLButtonElement>('[data-testid="validate"] button')?.click();
+      store.markAllTouched();
+      store.validateGradingYaml();
       http
         .expectOne(request => request.url.endsWith('/grading/config/validate'))
         .flush(

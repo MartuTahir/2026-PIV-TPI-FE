@@ -7,12 +7,14 @@ import {
   computed,
   inject,
   input,
+  signal,
 } from '@angular/core';
 
 import {
   GenericButton,
   GenericCallout,
   GenericDropdown,
+  GenericEmptyState,
   GenericMenuItem,
   GenericText,
   GenericTitle,
@@ -24,18 +26,41 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { MAX_TEST_CARDS, TestCardPatch } from '../../data-access/cards/cards.store-slice';
-import { TestCardVisibility } from '../../data-access/cards/test-card.model';
+import {
+  AvailableClassInfo,
+  calculateEvenClassPoints,
+  findAvailableClassesWithFreeMethods,
+  nameFromClass,
+} from '../../data-access/cards/class-distribution';
+import { filterCards } from '../../data-access/cards/filter-cards';
+import {
+  TestCard,
+  TestCardDraft,
+  TestCardScoring,
+  TestCardVisibility,
+} from '../../data-access/cards/test-card.model';
+import { ImportRow } from '../../data-access/import/parse-import';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
+import {
+  UndoEntry,
+  captureSnapshot,
+  popUndo,
+  pushUndo,
+} from '../../data-access/undo/undo-manager';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   CardServerErrorField,
   ServerFieldError,
 } from '../../data-access/validation/grading-validation.models';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
+import { BulkApplyDialogComponent } from '../../ui/bulk-apply-dialog/bulk-apply-dialog.component';
+import { ByClassDialogComponent } from '../../ui/by-class-dialog/by-class-dialog.component';
+import { ImportDialogComponent } from '../../ui/import-dialog/import-dialog.component';
 import { TestCardComponent } from '../../ui/test-card/test-card.component';
+import { TestListFilterComponent } from '../../ui/test-list-filter/test-list-filter.component';
 import { TestTotalsComponent } from '../../ui/test-totals/test-totals.component';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
-import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 
 let nextSectionId = 0;
 
@@ -49,23 +74,34 @@ const PATCH_FIELDS: Partial<Record<keyof TestCardPatch, CardServerErrorField>> =
   methods: 'methods',
 };
 
+/** Card type the by-class and import flows create: a test of chosen methods of one class. */
+const METHODS_CARD_TYPE = 'methods';
+
 /**
- * Container of the "2. Pruebas" section of the auto-grading page (HU-8.3-T5 to T7). It reads the
- * cards from `AutoGradingStore`, derives the test tree from the template files, and turns the card events into
- * store calls, announcing moves and keeping the keyboard focus on the moved card. When the suites of
- * `grading.yml` cannot be cards (HU-8.3-T13) it shows a warning and offers no editing.
+ * Container of the "Pruebas" section of the auto-grading page (HU-8.3-T5 to T7). It reads the
+ * cards from `AutoGradingStore`, derives the test tree from the template files and turns the card
+ * events into store calls. On top of the cards it offers the list tools of the screen: search and
+ * "only with errors" filters, "apply to all", one test per class, import from a file, and an undo
+ * for the actions that are hard to repeat (removing, applying to many, importing, creating many).
+ * When the suites of `grading.yml` cannot be cards (HU-8.3-T13) it shows a warning and offers no
+ * editing.
  */
 @Component({
   selector: 'app-test-cards-section',
   standalone: true,
   imports: [
+    BulkApplyDialogComponent,
+    ByClassDialogComponent,
     GenericButton,
     GenericCallout,
     GenericDropdown,
+    GenericEmptyState,
     GenericText,
     GenericTitle,
     HelpHintComponent,
+    ImportDialogComponent,
     TestCardComponent,
+    TestListFilterComponent,
     TestTotalsComponent,
     TPipe,
     ValidationErrorsComponent,
@@ -93,6 +129,11 @@ export class TestCardsSectionComponent {
     this.treeClasses().length > 0 ? 'tree' : 'manual',
   );
 
+  /** Methods of each test class of the repo, by class name. */
+  readonly classMethods = computed<Readonly<Record<string, readonly string[]>>>(() =>
+    Object.fromEntries(this.treeClasses().map(item => [item.name, item.methods])),
+  );
+
   readonly cardTypes = computed(() => this.store.selectedProfile()?.cardTypes ?? []);
 
   readonly typeLabels = computed(
@@ -111,6 +152,22 @@ export class TestCardsSectionComponent {
     }
     return this.cardTypes().length === 0 ? this.i18n.t('autoGrading.cards.addNeedsProfile') : '';
   });
+
+  // --- Filters ---------------------------------------------------------------------------------
+
+  readonly query = signal('');
+  readonly onlyErrors = signal(false);
+
+  readonly isFiltering = computed(() => this.query().trim() !== '' || this.onlyErrors());
+
+  /** Cards the filters let through, in list order. */
+  readonly visibleCards = computed<readonly TestCard[]>(() =>
+    filterCards(this.store.cards(), this.query(), this.onlyErrors(), card =>
+      this.cardHasErrors(card),
+    ),
+  );
+
+  // --- Errors ----------------------------------------------------------------------------------
 
   private readonly serverErrors = computed(() => this.store.validation().errors);
 
@@ -144,6 +201,9 @@ export class TestCardsSectionComponent {
     () => this.serverErrors().filter(error => error.rule === 'OVERLAP').length,
   );
 
+  /** How many tests the Sandbox flagged with at least one error. */
+  readonly errorCardCount = computed(() => this.cardServerErrors().size);
+
   /** Errors the Sandbox counted but did not send (it sends at most 50). */
   readonly hiddenErrorCount = computed(() =>
     Math.max(0, this.store.validation().errorCount - this.serverErrors().length),
@@ -156,6 +216,114 @@ export class TestCardsSectionComponent {
       ? this.i18n.t('autoGrading.validation.moreErrorsOne')
       : this.i18n.t('autoGrading.validation.moreErrors', { n: count });
   });
+
+  // --- Methods a test cannot take: another test already has them ---------------------------------
+
+  /** For each card, the methods of its class that another test uses, with that test's name. */
+  readonly usedMethodsByOther = computed(() => {
+    const cards = this.store.cards();
+    const result = new Map<string, ReadonlyMap<string, string>>();
+    for (const card of cards) {
+      const used = new Map<string, string>();
+      for (const other of cards) {
+        if (other.uid !== card.uid && other.className === card.className) {
+          other.methods.forEach(method => used.set(method, other.name));
+        }
+      }
+      result.set(card.uid, used);
+    }
+    return result;
+  });
+
+  // --- Dialogs ---------------------------------------------------------------------------------
+
+  readonly bulkOpen = signal(false);
+  readonly bulkKind = signal<'mode' | 'vis'>('mode');
+  readonly byClassOpen = signal(false);
+  readonly importOpen = signal(false);
+
+  /** Classes with at least one method no test uses yet. */
+  readonly availableClasses = computed<AvailableClassInfo[]>(() =>
+    findAvailableClassesWithFreeMethods(this.classMethods(), this.store.cards()),
+  );
+
+  private noun(name: string): string {
+    this.i18n.lang();
+    return this.i18n.t(`autoGrading.listTools.nouns.${name}`);
+  }
+
+  /** What the profile calls a test class and what it holds: classes and methods, or files and tests. */
+  private readonly isTree = computed(() => this.treeStatus() === 'tree');
+  readonly classNoun = computed(() => this.noun(this.isTree() ? 'classOne' : 'fileOne'));
+  readonly classNounPlural = computed(() => this.noun(this.isTree() ? 'classMany' : 'fileMany'));
+  readonly methodNoun = computed(() => this.noun(this.isTree() ? 'methodOne' : 'testOne'));
+  readonly methodNounPlural = computed(() => this.noun(this.isTree() ? 'methodMany' : 'testMany'));
+
+  /** Name of the class selector of a test, as the cards say it ("Clase de test"). */
+  readonly classLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('autoGrading.cardUi.classLabel');
+  });
+
+  /** Used when a card has no other test on its class: nothing is taken. */
+  protected readonly noUsedMethods: ReadonlyMap<string, string> = new Map();
+
+  /** "Más formas de agregar": one test per class and import, each with its reason when blocked. */
+  readonly moreItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const full = this.store.cards().length >= MAX_TEST_CARDS;
+    const prefix = 'autoGrading.listTools.addMenu.';
+    return [
+      {
+        id: 'by-class',
+        label: this.i18n.t(prefix + (full ? 'byClassMax' : 'byClass'), {
+          what: this.classNoun(),
+        }),
+        disabled: full || this.treeStatus() !== 'tree',
+      },
+      {
+        id: 'import',
+        label: this.i18n.t(prefix + (full ? 'importMax' : 'import')),
+        disabled: full,
+      },
+    ];
+  });
+
+  // --- Undo ------------------------------------------------------------------------------------
+
+  private readonly undoStack = signal<readonly UndoEntry[]>([]);
+
+  /** The action that Deshacer would undo now, or null when there is none. */
+  readonly pendingUndo = computed<UndoEntry | null>(() => this.undoStack().at(-1) ?? null);
+
+  readonly undoText = computed(() => {
+    this.i18n.lang();
+    const entry = this.pendingUndo();
+    if (entry === null) {
+      return '';
+    }
+    const waiting = this.undoStack().length - 1;
+    return waiting > 0
+      ? `${entry.message}${this.i18n.t('autoGrading.listTools.undo.pendingCount', { count: waiting })}`
+      : entry.message;
+  });
+
+  // --- Filter actions --------------------------------------------------------------------------
+
+  onSearchChange(value: string): void {
+    this.query.set(value);
+  }
+
+  onOnlyErrorsChange(value: boolean): void {
+    this.onlyErrors.set(value);
+  }
+
+  clearFilters(): void {
+    this.query.set('');
+    this.onlyErrors.set(false);
+  }
+
+  // --- Card actions ----------------------------------------------------------------------------
 
   /**
    * Applies a card edit and drops the Sandbox errors of the fields it changed; an edit of the class
@@ -191,8 +359,21 @@ export class TestCardsSectionComponent {
   }
 
   /**
-   * Appends a card of the only card type of the profile.
+   * Opens or closes a card. Opening one closes the others, so a single test is open at a time.
+   * @param uid card whose header was pressed
    */
+  onToggleCollapsed(uid: string): void {
+    const card = this.store.cards().find(item => item.uid === uid);
+    if (card === undefined) {
+      return;
+    }
+    if (card.collapsed) {
+      this.collapseAllExcept(uid);
+    }
+    this.store.toggleCollapsed(uid);
+  }
+
+  /** Appends a card of the only card type of the profile. */
   onAddSingle(): void {
     const types = this.cardTypes();
     if (types.length === 1) {
@@ -213,24 +394,11 @@ export class TestCardsSectionComponent {
       n: this.store.cards().length + 1,
     });
     this.store.addCard(typeId, name);
-  }
-
-  onValidate(): void {
-    this.store.markAllTouched();
-    this.store.validateGradingYaml();
-    this.focusFirstInvalid();
-  }
-
-  focusFirstInvalid(): void {
-    setTimeout(() => {
-      const invalid = this.document.querySelector<HTMLElement>(
-        'app-test-cards-section generic-input:not([error=""])[error] input, ' +
-          'app-test-cards-section generic-select:not([error=""])[error] button, ' +
-          'app-test-cards-section generic-select:not([error=""])[error] select, ' +
-          'app-test-cards-section [aria-invalid="true"]',
-      );
-      invalid?.focus();
-    });
+    this.clearFilters();
+    const added = this.store.cards().at(-1);
+    if (added !== undefined) {
+      this.collapseAllExcept(added.uid);
+    }
   }
 
   /**
@@ -242,10 +410,18 @@ export class TestCardsSectionComponent {
   }
 
   /**
-   * Removes the card and moves the focus to the section heading, so it is not lost.
+   * Removes the card, offers to undo it and moves the focus to the section heading so it is not lost.
    * @param uid card to remove
    */
   onRemove(uid: string): void {
+    const card = this.store.cards().find(item => item.uid === uid);
+    if (card === undefined) {
+      return;
+    }
+    const message = this.i18n.t('autoGrading.listTools.undo.deleted', {
+      name: card.name.trim() || this.i18n.t('autoGrading.cards.unnamed'),
+    });
+    this.rememberForUndo(message);
     this.store.removeCard(uid);
     this.focusAfterRender(() => this.document.getElementById(this.titleId));
   }
@@ -255,7 +431,175 @@ export class TestCardsSectionComponent {
    * @param points points of each card in order
    */
   onSplit(points: readonly number[]): void {
+    this.rememberForUndo(this.i18n.t('autoGrading.listTools.undo.split'));
     this.store.setPoints(points);
+  }
+
+  // --- List tools ------------------------------------------------------------------------------
+
+  /**
+   * Opens the dialog that applies a scoring mode or a visibility to the tests the filters show.
+   * @param kind what to change
+   */
+  onBulkAction(kind: 'mode' | 'vis'): void {
+    this.bulkKind.set(kind);
+    this.bulkOpen.set(true);
+  }
+
+  /**
+   * Applies the chosen scoring mode or visibility to every test the filters show, as one step.
+   * @param change what was chosen in the dialog
+   */
+  onBulkApplied(change: { kind: 'mode' | 'vis'; value: string }): void {
+    const targets = this.visibleCards();
+    if (targets.length === 0) {
+      return;
+    }
+    this.rememberForUndo(
+      this.i18n.t(
+        change.kind === 'mode'
+          ? 'autoGrading.listTools.undo.bulkMode'
+          : 'autoGrading.listTools.undo.bulkVis',
+        { count: targets.length },
+      ),
+    );
+    const patch: TestCardPatch =
+      change.kind === 'mode'
+        ? { scoring: change.value as TestCardScoring }
+        : { visibility: change.value as TestCardVisibility };
+    this.store.batchUpdateCards(targets.map(card => ({ uid: card.uid, patch })));
+    this.bulkOpen.set(false);
+  }
+
+  /**
+   * Picks what an item of the "more ways to add" menu opens.
+   * @param item menu item
+   */
+  onMoreSelected(item: GenericMenuItem): void {
+    if (item.id === 'by-class') {
+      this.byClassOpen.set(true);
+    } else if (item.id === 'import') {
+      this.importOpen.set(true);
+    }
+  }
+
+  /**
+   * Creates one test per class with all its free methods and shares the points that are missing
+   * up to 100, as one step that can be undone.
+   * @param classNames classes marked in the dialog
+   */
+  onByClassCreated(classNames: readonly string[]): void {
+    const infos = this.availableClasses().filter(item => classNames.includes(item.className));
+    if (infos.length === 0) {
+      return;
+    }
+    this.rememberForUndo(
+      this.i18n.t('autoGrading.listTools.undo.created', { count: infos.length }),
+    );
+    const total = this.store.cards().reduce((sum, card) => sum + (card.points ?? 0), 0);
+    const points = calculateEvenClassPoints(total, infos.length);
+    const drafts: TestCardDraft[] = infos.map((info, index) => ({
+      typeId: METHODS_CARD_TYPE,
+      name: nameFromClass(info.className),
+      id: '',
+      idEdited: false,
+      points: points[index],
+      scoring: 'proportional',
+      visibility: 'tests',
+      className: info.className,
+      methods: [...info.freeMethods],
+      collapsed: true,
+    }));
+    this.store.batchAddCards(drafts);
+    this.clearFilters();
+  }
+
+  /**
+   * Turns the valid rows of an imported file into tests: rows that point to an existing test
+   * update it, the others are added. All as one step that can be undone.
+   * @param rows valid rows of the preview
+   */
+  onImported(rows: readonly ImportRow[]): void {
+    const updates = rows.filter(row => row.existingCardUid !== null);
+    const additions = rows.filter(row => row.existingCardUid === null);
+    this.rememberForUndo(
+      this.i18n.t('autoGrading.listTools.undo.imported', {
+        added: additions.length,
+        updated: updates.length,
+      }),
+    );
+    this.store.batchUpdateCards(
+      updates.map(row => ({
+        uid: row.existingCardUid as string,
+        patch: {
+          name: row.name,
+          className: row.className,
+          methods: [...row.methods],
+          points: row.points,
+          scoring: row.scoring,
+          visibility: row.visibility,
+        },
+      })),
+    );
+    this.store.batchAddCards(
+      additions.map(row => ({
+        typeId: METHODS_CARD_TYPE,
+        name: row.name,
+        id: '',
+        idEdited: false,
+        points: row.points,
+        scoring: row.scoring,
+        visibility: row.visibility,
+        className: row.className,
+        methods: [...row.methods],
+        collapsed: true,
+        ...(row.ref !== '' ? { ref: row.ref } : {}),
+      })),
+    );
+    this.clearFilters();
+  }
+
+  // --- Undo actions ----------------------------------------------------------------------------
+
+  /** Brings back the state before the last action that offered to be undone. */
+  undo(): void {
+    const { entry, remaining } = popUndo(this.undoStack());
+    if (entry === null) {
+      return;
+    }
+    this.store.restoreSnapshot(entry.snapshot.cards, entry.snapshot.retiredIds);
+    this.undoStack.set(remaining);
+  }
+
+  /** Closes the notice: what it could undo is no longer offered. */
+  dismissUndo(): void {
+    this.undoStack.set([]);
+  }
+
+  private rememberForUndo(message: string): void {
+    this.undoStack.set(
+      pushUndo(
+        this.undoStack(),
+        message,
+        captureSnapshot(this.store.cards(), this.store.retiredIds()),
+      ),
+    );
+  }
+
+  // --- Helpers ---------------------------------------------------------------------------------
+
+  private cardHasErrors(card: TestCard): boolean {
+    const local = this.store.cardErrors()[card.uid];
+    const hasLocal = local !== undefined && Object.keys(local).length > 0;
+    return hasLocal || (this.cardServerErrors().get(card.uid)?.length ?? 0) > 0;
+  }
+
+  private collapseAllExcept(uid: string): void {
+    for (const card of this.store.cards()) {
+      if (card.uid !== uid && !card.collapsed) {
+        this.store.toggleCollapsed(card.uid);
+      }
+    }
   }
 
   private focusAfterRender(target: () => HTMLElement | null): void {

@@ -44,11 +44,17 @@ export class ByClassDialogComponent {
   /** Tests already in the list; the dialog never lets the list go past the maximum. */
   readonly currentCount = input<number>(0);
 
-  /** Plural noun of the profile for its test classes ("clases" or "archivos"). */
-  readonly classPlural = input<string>('clases');
+  /** Singular noun of a test class in the profile ("clase" or "archivo"). */
+  readonly classNoun = input<string>('clase');
+
+  /** Plural noun of the test classes ("clases" or "archivos"). */
+  readonly classNounPlural = input<string>('clases');
+
+  /** Singular noun of what a class holds ("método" or "test"). */
+  readonly methodNoun = input<string>('método');
 
   /** Plural noun of what a class holds ("métodos" or "tests"). */
-  readonly methodsLabel = input<string>('métodos');
+  readonly methodNounPlural = input<string>('métodos');
 
   /** Class names marked to become tests, in list order. */
   readonly created = output<readonly string[]>();
@@ -67,7 +73,6 @@ export class ByClassDialogComponent {
 
   private submitted = false;
 
-  protected readonly what = computed(() => (this.classPlural() === 'archivos' ? 'archivo' : 'clase'));
   protected readonly room = computed(() => Math.max(0, MAX_TEST_CARDS - this.currentCount()));
   protected readonly count = computed(() => this.pickedClasses().length);
   protected readonly excess = computed(() => Math.max(0, this.count() - this.room()));
@@ -76,7 +81,7 @@ export class ByClassDialogComponent {
 
   protected readonly title = computed(() => {
     this.i18n.lang();
-    return this.i18n.t('autoGrading.listTools.byClassDialog.title', { what: this.what() });
+    return this.i18n.t('autoGrading.listTools.byClassDialog.title', { what: this.classNoun() });
   });
 
   protected readonly confirmLabel = computed(() => {
@@ -113,22 +118,22 @@ export class ByClassDialogComponent {
   protected readonly allExistText = computed(() => {
     this.i18n.lang();
     return this.i18n.t('autoGrading.listTools.byClassDialog.allExist', {
-      classPlural: this.classPlural(),
+      classPlural: this.classNounPlural(),
     });
   });
 
   protected readonly helpText = computed(() => {
     this.i18n.lang();
     return this.i18n.t('autoGrading.listTools.byClassDialog.help', {
-      what: this.what(),
-      methodsLabel: this.methodsLabel(),
+      what: this.classNoun(),
+      methodsLabel: this.methodNounPlural(),
     });
   });
 
   protected readonly groupLabel = computed(() => {
     this.i18n.lang();
     return this.i18n.t('autoGrading.listTools.byClassDialog.groupAriaLabel', {
-      classPlural: this.classPlural(),
+      classPlural: this.classNounPlural(),
     });
   });
 
@@ -145,15 +150,14 @@ export class ByClassDialogComponent {
   }
 
   /**
-   * Text of the number of methods a class would bring ("1 método", "3 métodos"); the singular drops
-   * the final "s" of the plural noun the page passes.
+   * Text of the number of methods a class would bring ("1 método", "3 métodos"), with the singular
+   * and the plural noun the page passes.
    * @param item class to describe
    * @returns count with its noun
    */
   protected methodsText(item: AvailableClassInfo): string {
     const count = item.freeMethods.length;
-    const label = this.methodsLabel().toLowerCase();
-    return `${count} ${count === 1 ? label.replace(/s$/, '') : label}`;
+    return `${count} ${count === 1 ? this.methodNoun() : this.methodNounPlural()}`;
   }
 
   protected isMarked(className: string): boolean {

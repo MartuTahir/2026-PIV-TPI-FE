@@ -20694,27 +20694,27 @@
       "moreErrorsOne": "Hay 1 error más que el Sandbox no detalló. Corregí estos y validá de nuevo."
     },
     "totals": {
-      "summary": "Pruebas: {{ n }} · Métodos: {{ m }} de 500 · {{ status }}",
-      "complete": "Las pruebas suman 100 puntos.",
-      "missing": "Las pruebas suman {{ p }} puntos. Sumá {{ n }} puntos para poder guardar.",
-      "missingOne": "Las pruebas suman {{ p }} puntos. Sumá 1 punto para poder guardar.",
-      "over": "Las pruebas suman {{ p }} puntos. Reducí {{ n }} puntos para poder guardar.",
-      "overOne": "Las pruebas suman {{ p }} puntos. Reducí 1 punto para poder guardar.",
-      "overlaps": "Solapamientos: {{ value }}",
-      "overlapsNotValidated": "sin validar",
+      "complete": "{{ p }} / 100 puntos",
+      "missing": "{{ p }} / 100 puntos. Faltan {{ n }} para llegar a 100",
+      "missingOne": "{{ p }} / 100 puntos. Falta 1 para llegar a 100",
+      "over": "{{ p }} / 100 puntos. Te pasaste por {{ n }}",
+      "overOne": "{{ p }} / 100 puntos. Te pasaste por 1",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
       "splitEvenly": "Repartir puntos en partes iguales",
       "splitNoCards": "Agregá al menos una prueba para repartir los puntos.",
       "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
-      "overlapsNone": "ninguno",
-      "validate": "Validar",
-      "validating": "Validando…",
-      "validationValid": "El Sandbox validó la configuración: no tiene errores.",
-      "validationInvalid": "El Sandbox encontró {{ n }} errores en la configuración.",
-      "validationInvalidOne": "El Sandbox encontró 1 error en la configuración.",
-      "counts": "Pruebas: {{ n }} · Métodos: {{ m }} de 500",
-      "validateNeeds100": "Las pruebas deben sumar exactamente 100 puntos para poder validar."
+      "counts": "{{ tests }} · {{ methods }}",
+      "testsOne": "1 prueba",
+      "testsMany": "{{ n }} pruebas",
+      "testsMax": " (máximo)",
+      "methodsOne": "1 método",
+      "methodsMany": "{{ n }} métodos",
+      "sandboxValidating": "Sandbox: validando…",
+      "sandboxOk": "Sandbox: sin errores",
+      "sandboxOne": "Sandbox: 1 prueba con errores",
+      "sandboxMany": "Sandbox: {{ n }} pruebas con errores",
+      "sandboxOverlaps": " · solapamientos: {{ n }}"
     },
     "dryRun": {
       "sectionTitle": "3. Probar y publicar",
@@ -20943,7 +20943,7 @@
       "unavailable": "El destino elegido ya no está disponible. Elegí otro y probá de nuevo."
     },
     "listTools": {
-      "searchPlaceholder": "Nombre, {{ classPlural }} o {{ methodsLabel }}",
+      "searchPlaceholder": "Nombre, {{ classNoun }} o {{ methodNoun }}",
       "searchAriaLabel": "Buscar pruebas",
       "onlyErrors": "Solo con errores",
       "showingCount": "Mostrando {{ shown }} de {{ total }}",
@@ -20956,8 +20956,8 @@
       "addMenu": {
         "primary": "Agregar prueba",
         "ariaLabel": "Más formas de agregar pruebas",
-        "byClass": "Una por cada {{ classPlural }} del repo…",
-        "byClassMax": "Una por cada {{ classPlural }} del repo… (máximo de 100 alcanzado)",
+        "byClass": "Una por cada {{ what }} del repo…",
+        "byClassMax": "Una por cada {{ what }} del repo… (máximo de 100 alcanzado)",
         "import": "Importar desde archivo…",
         "importMax": "Importar desde archivo… (máximo de 100 alcanzado)"
       },
@@ -20969,7 +20969,7 @@
       "emptyInitial": {
         "title": "Todavía no hay pruebas.",
         "subtitle": "Cada prueba agrupa tests del desafío y vale una parte de los 100 puntos.",
-        "byClass": "Crear una prueba por cada {{ classPlural }} del repo",
+        "byClass": "Crear una prueba por cada {{ what }} del repo",
         "add": "Agregar una prueba",
         "import": "Importar desde archivo"
       },
@@ -21022,7 +21022,9 @@
         "tableStatus": "Qué pasa",
         "okButton": "Importar {{ count }} {{ testLabel }}",
         "okButtonEmpty": "Importar",
-        "cancel": "Cancelar"
+        "cancel": "Cancelar",
+        "chooseFile": "Elegir archivo",
+        "canUndo": "Podés deshacerlo después."
       },
       "importErrors": {
         "fileEmpty": "El archivo está vacío.",
@@ -21056,6 +21058,16 @@
         "button": "Deshacer",
         "closeAriaLabel": "Cerrar aviso",
         "pendingCount": " ({{ count }} en espera)"
+      },
+      "nouns": {
+        "classOne": "clase",
+        "classMany": "clases",
+        "fileOne": "archivo",
+        "fileMany": "archivos",
+        "methodOne": "método",
+        "methodMany": "métodos",
+        "testOne": "test",
+        "testMany": "tests"
       }
     },
     "saveBar": {

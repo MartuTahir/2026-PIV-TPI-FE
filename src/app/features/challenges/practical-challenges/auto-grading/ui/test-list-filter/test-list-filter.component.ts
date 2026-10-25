@@ -25,8 +25,10 @@ export class TestListFilterComponent {
   readonly onlyErrors = input<boolean>(false);
   readonly totalCount = input<number>(0);
   readonly shownCount = input<number>(0);
-  readonly classPlural = input<string>('clases');
-  readonly methodsLabel = input<string>('Métodos');
+  /** Singular noun of a test class in the profile ("clase" or "archivo"). */
+  readonly classNoun = input<string>('clase');
+  /** Singular noun of what a class holds ("método" or "test"). */
+  readonly methodNoun = input<string>('método');
 
   readonly searchQueryChange = output<string>();
   readonly onlyErrorsChange = output<boolean>();
@@ -37,8 +39,8 @@ export class TestListFilterComponent {
   readonly placeholder = computed(() => {
     this.i18n.lang();
     return this.i18n.t('autoGrading.listTools.searchPlaceholder', {
-      classPlural: this.classPlural(),
-      methodsLabel: this.methodsLabel(),
+      classNoun: this.classNoun(),
+      methodNoun: this.methodNoun(),
     });
   });
 

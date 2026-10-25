@@ -499,6 +499,31 @@ describe('withTestCards (without TestBed)', () => {
     expect(store.cards()[1].name).toBe('Copia');
   });
 
+  it('batch add gives every new card a unique id that is neither taken, retired nor repeated in the batch', () => {
+    store.loadCards([LOADED_DRAFT], ['old']);
+
+    store.batchAddCards([
+      { ...LOADED_DRAFT, name: 'Casos base', id: '', idEdited: false },
+      { ...LOADED_DRAFT, name: 'Old', id: '', idEdited: false },
+      { ...LOADED_DRAFT, name: 'Casos base', id: '', idEdited: false },
+      { ...LOADED_DRAFT, name: 'Otra', id: 'base-tests', idEdited: true },
+    ]);
+
+    expect(store.cards().map(card => card.id)).toEqual([
+      'base-tests',
+      'casos-base',
+      'old-2',
+      'casos-base-2',
+      'base-tests-2',
+    ]);
+  });
+
+  it('batch add keeps the id of a draft when it is free', () => {
+    store.batchAddCards([{ ...LOADED_DRAFT, id: 'libre', idEdited: true }]);
+
+    expect(store.cards()[0].id).toBe('libre');
+  });
+
   it('batch updates cards by uid', () => {
     store.addCard('class', 'Original 1');
     store.addCard('class', 'Original 2');

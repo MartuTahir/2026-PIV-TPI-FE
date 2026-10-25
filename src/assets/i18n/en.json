@@ -20694,27 +20694,27 @@
       "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and validate again."
     },
     "totals": {
-      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · {{ status }}",
-      "complete": "Tests total 100 points.",
-      "missing": "Tests total {{ p }} points. Add {{ n }} points to be able to save.",
-      "missingOne": "Tests total {{ p }} points. Add 1 point to be able to save.",
-      "over": "Tests total {{ p }} points. Reduce {{ n }} points to be able to save.",
-      "overOne": "Tests total {{ p }} points. Reduce 1 point to be able to save.",
-      "overlaps": "Overlaps: {{ value }}",
-      "overlapsNotValidated": "not validated",
+      "complete": "{{ p }} / 100 points",
+      "missing": "{{ p }} / 100 points. {{ n }} more to reach 100",
+      "missingOne": "{{ p }} / 100 points. 1 more to reach 100",
+      "over": "{{ p }} / 100 points. Over by {{ n }}",
+      "overOne": "{{ p }} / 100 points. Over by 1",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
       "splitEvenly": "Split points evenly",
       "splitNoCards": "Add at least one test to split the points.",
       "splitTooMany": "At most 100 tests (each one is worth at least 1 point)",
-      "overlapsNone": "none",
-      "validate": "Validate",
-      "validating": "Validating…",
-      "validationValid": "The Sandbox validated the configuration: it has no errors.",
-      "validationInvalid": "The Sandbox found {{ n }} errors in the configuration.",
-      "validationInvalidOne": "The Sandbox found 1 error in the configuration.",
-      "counts": "Tests: {{ n }} · Methods: {{ m }} of 500",
-      "validateNeeds100": "The tests must add up to exactly 100 points to be validated."
+      "counts": "{{ tests }} · {{ methods }}",
+      "testsOne": "1 test",
+      "testsMany": "{{ n }} tests",
+      "testsMax": " (maximum)",
+      "methodsOne": "1 method",
+      "methodsMany": "{{ n }} methods",
+      "sandboxValidating": "Sandbox: validating…",
+      "sandboxOk": "Sandbox: no errors",
+      "sandboxOne": "Sandbox: 1 test with errors",
+      "sandboxMany": "Sandbox: {{ n }} tests with errors",
+      "sandboxOverlaps": " · overlaps: {{ n }}"
     },
     "dryRun": {
       "sectionTitle": "3. Try and publish",
@@ -20943,7 +20943,7 @@
       "unavailable": "The chosen target is no longer available. Pick another one and try again."
     },
     "listTools": {
-      "searchPlaceholder": "Name, {{ classPlural }} or {{ methodsLabel }}",
+      "searchPlaceholder": "Name, {{ classNoun }} or {{ methodNoun }}",
       "searchAriaLabel": "Search tests",
       "onlyErrors": "Errors only",
       "showingCount": "Showing {{ shown }} of {{ total }}",
@@ -20956,8 +20956,8 @@
       "addMenu": {
         "primary": "Add test",
         "ariaLabel": "More ways to add tests",
-        "byClass": "One per each {{ classPlural }} in repo…",
-        "byClassMax": "One per each {{ classPlural }} in repo… (maximum 100 reached)",
+        "byClass": "One for each {{ what }} in the repo…",
+        "byClassMax": "One for each {{ what }} in the repo… (maximum of 100 reached)",
         "import": "Import from file…",
         "importMax": "Import from file… (maximum 100 reached)"
       },
@@ -20969,7 +20969,7 @@
       "emptyInitial": {
         "title": "There are no tests yet.",
         "subtitle": "Each test groups suite tests and is worth a share of the 100 points.",
-        "byClass": "Create a test per each {{ classPlural }} in repo",
+        "byClass": "Create one test for each {{ what }} in the repo",
         "add": "Add a test",
         "import": "Import from file"
       },
@@ -21022,7 +21022,9 @@
         "tableStatus": "Status",
         "okButton": "Import {{ count }} {{ testLabel }}",
         "okButtonEmpty": "Import",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "chooseFile": "Choose file",
+        "canUndo": "You can undo it afterwards."
       },
       "importErrors": {
         "fileEmpty": "The file is empty.",
@@ -21056,6 +21058,16 @@
         "button": "Undo",
         "closeAriaLabel": "Close notice",
         "pendingCount": " ({{ count }} pending)"
+      },
+      "nouns": {
+        "classOne": "class",
+        "classMany": "classes",
+        "fileOne": "file",
+        "fileMany": "files",
+        "methodOne": "method",
+        "methodMany": "methods",
+        "testOne": "test",
+        "testMany": "tests"
       }
     },
     "saveBar": {
