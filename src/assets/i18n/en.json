@@ -18095,6 +18095,7 @@
     "deleteBlockedBody": "It would leave these without a path from the start: {{ names }}. Connect that content to the rest of the path and try again.",
     "deleteConnectedTitle": "This node is connected",
     "deleteConnectedBody": "It is a prerequisite of: {{ names }}. Deleting it leaves that content with no path from the start.",
+    "deleteChangePrerequisites": "Change prerequisites",
     "deleteConfirmMessage": "You are about to delete \"{{ name }}\" from the roadmap. This cannot be undone.",
     "moveUp": "↑ Move up",
     "moveDown": "↓ Move down",

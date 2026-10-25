@@ -1175,13 +1175,54 @@
   </generic-empty-state>
 }
 
-<generic-confirm-modal
-  destructive
-  [title]="'courseMap.deleteConfirmTitle' | t"
-  [message]="'courseMap.deleteConfirmMessage' | t: { name: removeTarget()?.label ?? '' }"
-  [confirmLabel]="'courseMap.delete' | t"
-  [cancelLabel]="'common.actions.cancel' | t"
-  [open]="removeTarget() !== null"
-  (confirmed)="confirmRemoveSelected()"
-  (cancelled)="cancelRemoveSelected()"
-/>
+@if (removeTarget(); as target) {
+  <generic-modal
+    [open]="true"
+    [title]="'courseMap.deleteConfirmTitle' | t"
+    [closeLabel]="'common.actions.close' | t"
+    (openChange)="cancelRemoveSelected()"
+  >
+    <p class="side-text">
+      {{ 'courseMap.deleteConfirmMessage' | t: { name: target.label } }}
+    </p>
+
+    @if (removeDependents().length > 0) {
+      <generic-callout
+        tone="warning"
+        density="compact"
+        [title]="'courseMap.deleteConnectedTitle' | t"
+      >
+        <p class="side-text">
+          {{
+            'courseMap.deleteConnectedBody'
+              | t
+                : {
+                    names: removeDependents()
+                      .map(item => item.name)
+                      .join(', '),
+                  }
+          }}
+        </p>
+      </generic-callout>
+    }
+
+    <div class="side-actions">
+      <generic-button variant="ghost" size="sm" (click)="cancelRemoveSelected()">
+        {{ 'common.actions.cancel' | t }}
+      </generic-button>
+      @if (removeDependents().length > 0) {
+        <a
+          genericButton
+          variant="secondary"
+          size="sm"
+          [routerLink]="requirementsLink('node', removeDependents()[0].id)"
+        >
+          {{ 'courseMap.deleteChangePrerequisites' | t }}
+        </a>
+      }
+      <generic-button variant="danger" size="sm" (click)="confirmRemoveSelected()">
+        {{ 'courseMap.delete' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}

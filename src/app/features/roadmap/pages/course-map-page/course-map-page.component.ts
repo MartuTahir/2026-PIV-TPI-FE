@@ -614,8 +614,8 @@ export class CourseMapPageComponent {
   readonly selectedEdgeId = signal<string | null>(null);
   /** Node waiting for the user's confirmation to be removed; kept apart from the selection. */
   readonly removeTarget = signal<{ sectionId: string; id: string; label: string } | null>(null);
-  /** Nodes that require the selected one; the panel says so and still allows deleting. */
-  readonly removeDependents = signal<readonly string[]>([]);
+  /** Nodes that require the selected one: name and id, to warn and to open their prerequisites. */
+  readonly removeDependents = signal<readonly { id: string; name: string }[]>([]);
   readonly collapsed = signal<string[]>([]);
   readonly showMinimap = signal(true);
   /**
@@ -3346,7 +3346,7 @@ export class CourseMapPageComponent {
     const dependents = connections
       .filter(connection => connection.nodeOriginId === s.id)
       .map(connection => connection.nodeDestinationId);
-    this.removeDependents.set(dependents.map(id => this.nodeNameOf(id)));
+    this.removeDependents.set(dependents.map(id => ({ id, name: this.nodeNameOf(id) })));
     this.removeTarget.set({ sectionId: s.sectionId, id: s.id, label: s.label });
   }
 
