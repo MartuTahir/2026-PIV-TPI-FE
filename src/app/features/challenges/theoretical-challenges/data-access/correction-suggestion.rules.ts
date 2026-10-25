@@ -128,13 +128,13 @@ const suggestedView = (
 };
 
 /**
- * Whether "Aceptar sugerencia" makes sense: only with a verdict and points.
- * The service answers 409 to an answer without a suggestion.
+ * Whether "Aceptar sugerencia" makes sense: only when the AI graded the answer
+ * with the professor's rubric. A suggestion by key terms did not go through the AI,
+ * so it is read and graded by hand. The service answers 409 to an answer without a suggestion.
  * @param view what the professor sees of the suggestion
- * @returns true for a suggestion by the rubric or by the terms
+ * @returns true for a suggestion by the rubric
  */
-export const canAcceptSuggestion = (view: SuggestionView): boolean =>
-  view.kind === 'rubric' || view.kind === 'terms';
+export const canAcceptSuggestion = (view: SuggestionView): boolean => view.kind === 'rubric';
 
 /**
  * Whether the answer seems to carry instructions for a model. It is shown

@@ -1444,7 +1444,7 @@ export class ManualCorrectionPageComponent {
     if (isAlreadySettled(item) || !canAcceptSuggestion(view)) {
       return null;
     }
-    return view.kind === 'rubric' || view.kind === 'terms' ? view.points : null;
+    return view.kind === 'rubric' ? view.points : null;
   }
 
   /**

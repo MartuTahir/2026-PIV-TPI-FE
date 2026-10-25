@@ -573,6 +573,28 @@ describe('ManualCorrectionPageComponent', () => {
       expect(service.reload).toHaveBeenCalled();
     });
 
+    it('offers no acceptance for a suggestion by key terms, but still shows what it found', () => {
+      pendingValue.set([
+        answer({
+          suggestion: suggestion({
+            correctionPath: 'NO_AI',
+            aiOutcome: 'NOT_APPLIED',
+            reviewReason: 'PARTIAL_COVERAGE',
+            justification: null,
+            matchedTerms: ['pila'],
+            missingTerms: ['cola'],
+          }),
+        }),
+      ]);
+
+      const fixture = render('content-1');
+
+      expect(text(fixture)).toContain('Por términos clave');
+      expect(text(fixture)).toContain('pila');
+      expect(text(fixture)).not.toContain('Aceptar sugerencia');
+      expect(text(fixture)).not.toContain('Usar la justificación de la IA como base');
+    });
+
     it('offers no acceptance for a suggestion to review', () => {
       pendingValue.set([answer({ suggestion: suggestion({ reviewReason: 'REVIEW' }) })]);
 

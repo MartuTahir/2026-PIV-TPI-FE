@@ -154,9 +154,12 @@ describe('correction suggestion rules (HU123)', () => {
   });
 
   describe('canAcceptSuggestion', () => {
-    it('lets the professor accept only a suggestion with a verdict and points', () => {
+    it('lets the professor accept only a suggestion the AI made with the rubric', () => {
       expect(canAcceptSuggestion(suggestionView(suggestion(), 100))).toBe(true);
-      expect(canAcceptSuggestion(suggestionView(byTerms(), 100))).toBe(true);
+    });
+
+    it('does not offer to accept a suggestion by key terms: it did not go through the AI', () => {
+      expect(canAcceptSuggestion(suggestionView(byTerms(), 100))).toBe(false);
     });
 
     it('does not offer to accept when there is nothing to accept or it has to be reviewed', () => {
