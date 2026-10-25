@@ -263,7 +263,8 @@
 <generic-drawer
   size="md"
   side="right"
-  [(open)]="cloneOpen"
+  [open]="cloneOpen()"
+  (openChange)="onCloneOpenChange($event)"
   [title]="'courseRoadmaps.clone.title' | t: { name: cloning()?.name ?? '' }"
   [closeLabel]="'courseRoadmaps.close' | t"
 >

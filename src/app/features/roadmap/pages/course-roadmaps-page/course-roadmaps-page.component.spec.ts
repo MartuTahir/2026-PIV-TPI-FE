@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, RouterOutlet } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -815,9 +816,13 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
         click('Clonar Práctico');
         const abandoned = http.expectOne(COURSES_URL);
         if (closePath === 'cancel') component().closeClone();
-        else component().cloneOpen.set(false);
-        harness.detectChanges();
+        else
+          harness
+            .routeDebugElement!.queryAll(By.css('generic-drawer'))
+            .at(-1)!
+            .triggerEventHandler('openChange', false);
         expect(abandoned.cancelled).toBe(true);
+        // Reopen before change detection: cleanup must not depend on an effect seeing false.
         component().openClone(PRACTICE);
         harness.detectChanges();
         http.expectOne(COURSES_URL).flush({ content: COHORTS });
@@ -831,6 +836,22 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       component().cloneName.set(name);
       submit('form.clone-form');
     }
+
+    it('cancels destination loading synchronously after a successful clone', async () => {
+      await openClone();
+      component().loadCloneCourses();
+      harness.detectChanges();
+      const abandoned = http.expectOne(COURSES_URL);
+      fillAndSubmit('c-2');
+      http.expectOne(CLONE_URL).flush(cloned('c-2', []));
+      expect(component().cloneOpen()).toBe(false);
+      expect(abandoned.cancelled).toBe(true);
+      component().openClone(PRACTICE);
+      harness.detectChanges();
+      http.expectOne(COURSES_URL).flush({ content: COHORTS });
+      await settle();
+      expect(component().cloneCoursesState()).toBe('ready');
+    });
 
     it('keeps clone input and destination context after an unexpected conflict', async () => {
       await openClone();

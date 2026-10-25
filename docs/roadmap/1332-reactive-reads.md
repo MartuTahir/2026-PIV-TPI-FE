@@ -22,32 +22,27 @@ outside this audit. No shared/core, Courses, Challenges or backend files change.
 
 ## Validation
 
-Regression tests cover stale-read cancellation, route reuse, disabled queries,
-reload and closing/reopening clone destinations. Angular tests are run by the human
-with a 3072 MB Node heap. Results remain pending until their output is received.
-No production build or full-project verification is claimed by this document.
+The original audit passed nine focused files (164 tests). Initial student inventory
+loading and its empty-items state were confirmed visually. Static checks covered
+TypeScript, Angular templates, changed-file lint/format, tokens/UI kit and UI review.
 
-Static checks passed: focused Angular template compilation, TypeScript for all five affected specs, changed-file ESLint, Prettier, token/UI kit checks and UI review (kit 0.12.0, no new findings). Runtime tests and full verify remain pending.
+## Follow-up to 2026-P4-FE/2026-PIV-TPI-FE#1473
 
-Human test run: 163 passed, one BDD assertion expected the refresh GET synchronously after the POST. Updated that scenario to synchronize Angular with TestBed.tick() before asserting the resource request; its rerun is pending.
+The follow-up starts from develop 6f918b928. Before the latest review corrections,
+three focused files passed (99 tests), and full verify completed with local-verify
+success on commit 1f21cd7285dc2874387733b87ccab4429199a357. That evidence applies to
+that commit, not automatically to subsequent corrections.
 
-## PR preparation
+Review corrections in 2026-P4-FE/2026-PIV-TPI-FE#1490:
 
-Updated to origin/develop d1ee3fc98. Preserved its HttpGenericService inventory
-migration and implemented the resource through that service. Only Roadmap files
-and this document are changed. The prior human run had 163 passing tests; the BDD
-rerun passed all three tests after awaiting the reactive refresh. Initial student
-inventory loading and its empty-items state were confirmed visually. These results
-precede this integration, so the focal suites need a rerun on this base. Full verify,
-remote local-verify status and CI build remain pending for the PR.
+- Only explicit badge retry reopens the Roadmap store to recover node options.
+  Ordinary catalog reloads after writes or a 404 do not reload the graph.
+  Initial loading and retry share the same course/student guard.
+- Cancel, drawer openChange (including X/Escape) and successful cloning call the
+  same synchronous close method. It destroys and clears the destination resource
+  immediately; closing and reopening in one tick cannot reuse the old request.
+- Regression tests cover guarded retries, catalog-only reload, both close routes
+  followed by immediate reopening, and cleanup after successful cloning.
 
-## Follow-up to merged PR #1473
-
-The badge retry/refresh again opens the Roadmap store so the form can recover its
-node options as well as the catalog. Student and missing-course guards are kept.
-Clone query cleanup is owned solely by the close-state effect, including Cancel,
-drawer closing and the successful-clone path. Regressions cover retrying both reads
-and cancellation/reopening through both Cancel and the drawer state.
-This follow-up starts from develop 6f918b928. Its focused runtime tests are pending.
-
-Human focused rerun on this follow-up: 3 test files, 99 tests passed. TypeScript/templates, changed-file lint/format and UI review passed. Full verify and push remain for the human.
+The updated runtime tests and full verify must be rerun for these corrections.
+No production build or complete browser accessibility pass is claimed here.

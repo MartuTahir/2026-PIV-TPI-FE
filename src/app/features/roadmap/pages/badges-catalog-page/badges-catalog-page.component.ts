@@ -173,20 +173,22 @@ export class BadgesCatalogPageComponent {
 
   constructor() {
     effect(() => {
-      const id = this.courseCohortId();
-      if (id && !this.isStudent()) untracked(() => this.store.open(id));
+      this.openRoadmap();
     });
   }
 
   load(): void {
-    const id = this.courseCohortId();
-    // The badge form also needs the Roadmap nodes; retry must recover both reads.
-    if (id && !this.isStudent()) this.store.open(id);
     this.catalog.reload();
   }
 
   protected retry(): void {
+    this.openRoadmap();
     this.load();
+  }
+
+  private openRoadmap(): void {
+    const id = this.courseCohortId();
+    if (id && !this.isStudent()) untracked(() => this.store.open(id));
   }
 
   // â”€â”€ creation ("ï¼‹ New badge") â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
