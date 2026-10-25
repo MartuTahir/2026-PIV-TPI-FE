@@ -8729,7 +8729,6 @@
         "list": "Não foi possível carregar a lista de permissões.",
         "requests": "Não foi possível carregar os aplicativos."
       },
-      "serviceHint": "Verifique se o serviço está ativo.",
       "remove": "Remover",
       "removeAria": "Remover {{ email }}",
       "noMatchEnabled": {

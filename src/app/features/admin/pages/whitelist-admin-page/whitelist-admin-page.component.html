@@ -208,7 +208,7 @@
         </div>
       } @else if (requests() === null) {
         <generic-callout tone="danger" [title]="'admin.whitelist.loadError.requests' | t">
-          {{ 'admin.whitelist.serviceHint' | t }}
+          {{ requestsError() }}
           <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
             {{ 'common.actions.retry' | t }}
           </generic-button>
@@ -302,7 +302,7 @@
         </div>
       } @else if (requests() === null) {
         <generic-callout tone="danger" [title]="'admin.whitelist.loadError.requests' | t">
-          {{ 'admin.whitelist.serviceHint' | t }}
+          {{ requestsError() }}
           <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
             {{ 'common.actions.retry' | t }}
           </generic-button>
