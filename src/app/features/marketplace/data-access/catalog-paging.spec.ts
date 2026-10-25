@@ -1,7 +1,7 @@
 import { Resource, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { Observable, defer, of, throwError } from 'rxjs';
+import { Observable, Subject, defer, finalize, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SpringPagedModel } from '../../../core/pagination/pagination';
@@ -95,6 +95,36 @@ describe('loadAllCatalogPages', () => {
     });
 
     await expect(collect(failing)).rejects.toThrow('boom');
+    expect(requested).toEqual([0, 1]);
+  });
+
+  it('cancels the active page and requests no more once the subscriber leaves', () => {
+    const requested: number[] = [];
+    const cancelled: number[] = [];
+    const pages = new Map<number, Subject<SpringPagedModel<number>>>();
+    const walk = loadAllCatalogPages<number>(page =>
+      defer(() => {
+        requested.push(page);
+        const response = new Subject<SpringPagedModel<number>>();
+        pages.set(page, response);
+        return response.pipe(finalize(() => cancelled.push(page)));
+      }),
+    );
+
+    const subscription = walk.subscribe();
+    pages.get(0)!.next({
+      content: [0],
+      page: { number: 0, size: 1, totalElements: 3, totalPages: 3 },
+    });
+    expect(requested).toEqual([0, 1]);
+
+    subscription.unsubscribe();
+    pages.get(1)!.next({
+      content: [1],
+      page: { number: 1, size: 1, totalElements: 3, totalPages: 3 },
+    });
+
+    expect(cancelled).toContain(1);
     expect(requested).toEqual([0, 1]);
   });
 });

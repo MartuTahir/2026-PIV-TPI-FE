@@ -439,6 +439,20 @@ describe('CatalogManageService · paged catalog', () => {
     expect(resource.value()?.map(offer => offer.id)).toEqual([1, 2, 3]);
   });
 
+  it('cancels the active page and stops walking when the resource is destroyed', () => {
+    const resource = TestBed.runInInjectionContext(() => service.catalogResource(() => 'C1'));
+    TestBed.tick();
+    http
+      .expectOne(`${CATALOG_URL}?page=0&size=100`)
+      .flush(wireCatalogPage([raw(1)], { total: 301 }));
+    const pending = http.expectOne(`${CATALOG_URL}?page=1&size=100`);
+
+    resource.destroy();
+
+    expect(pending.cancelled).toBe(true);
+    http.expectNone(() => true);
+  });
+
   it('answers an empty list for a course without offers', async () => {
     const resource = TestBed.runInInjectionContext(() => service.catalogResource(() => 'C1'));
     TestBed.tick();
