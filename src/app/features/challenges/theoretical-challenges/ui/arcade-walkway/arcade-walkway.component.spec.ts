@@ -2338,17 +2338,19 @@ describe('ArcadeWalkwayComponent', () => {
     fixture.componentRef.setInput('submitted', true);
     fixture.detectChanges();
     const still = walkway.playerX();
+    const frames = vi.spyOn(globalThis, 'requestAnimationFrame');
 
     walkway.onKeyDown(key('ArrowRight'));
-    walkway.advance(0.2);
+    walkway.onKeyDown(key('ArrowUp'));
     walkway.setTouchDirection(1);
-    walkway.advance(0.2);
     walkway.setTouchClimb(1);
-    walkway.advance(0.2);
+    walkway.startWalking();
 
     expect(walkway.direction()).toBe(0);
     expect(walkway.climb()).toBe(0);
+    expect(frames).not.toHaveBeenCalled();
     expect(walkway.playerX()).toBe(still);
+    frames.mockRestore();
   });
 
   it('shows the sign of a character that stands after a question answered on a machine', () => {

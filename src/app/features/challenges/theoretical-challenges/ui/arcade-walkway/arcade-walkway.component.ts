@@ -1555,10 +1555,16 @@ export class ArcadeWalkwayComponent {
     }
     if (LEFT_KEYS.has(event.key) || RIGHT_KEYS.has(event.key)) {
       event.preventDefault();
+      if (this.submitted()) {
+        return;
+      }
       this.direction.set(LEFT_KEYS.has(event.key) ? -1 : 1);
       this.startWalking();
     } else if (UP_KEYS.has(event.key) || DOWN_KEYS.has(event.key)) {
       event.preventDefault();
+      if (this.submitted()) {
+        return;
+      }
       this.climb.set(UP_KEYS.has(event.key) ? 1 : -1);
       this.startWalking();
     } else if (TALK_KEYS.has(event.key)) {
@@ -1580,12 +1586,18 @@ export class ArcadeWalkwayComponent {
 
   /** Applies one touch-control direction and starts the existing movement frame loop. */
   setTouchDirection(direction: number): void {
+    if (this.submitted()) {
+      return;
+    }
     this.direction.set(direction);
     this.startWalking();
   }
 
   /** Applies one touch-control climb direction and starts the existing movement frame loop. */
   setTouchClimb(direction: -1 | 0 | 1): void {
+    if (this.submitted()) {
+      return;
+    }
     this.climb.set(direction);
     this.startWalking();
   }
@@ -2574,8 +2586,11 @@ export class ArcadeWalkwayComponent {
     );
   }
 
-  /** Starts the walking loop, if it is not running yet. */
+  /** Starts the walking loop, if it is not running yet. Once submitted the player stays put. */
   startWalking(): void {
+    if (this.submitted()) {
+      return;
+    }
     this.tourHold.set(false);
     if (this.frame !== null || typeof requestAnimationFrame === 'undefined') {
       return;
@@ -2599,15 +2614,9 @@ export class ArcadeWalkwayComponent {
   /**
    * Moves the player in the current direction, inside the walkway, never into
    * an empty hole and, in `FORWARD_ONLY`, never past the next character to talk to.
-   * Once the attempt is submitted the player stays put: it drops any pending direction and does not move.
    * @param seconds how much time passed since the last move
    */
   advance(seconds: number): void {
-    if (this.submitted()) {
-      this.direction.set(0);
-      this.climb.set(0);
-      return;
-    }
     const direction = this.direction();
     const x = this.playerX();
     const reach =
