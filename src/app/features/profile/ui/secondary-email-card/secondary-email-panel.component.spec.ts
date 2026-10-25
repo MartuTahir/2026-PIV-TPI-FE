@@ -6,6 +6,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AccountLinksState } from '../../data-access/account-links.state';
 import { ProfileService } from '../../data-access/profile.service';
 import { SecondaryEmailApi } from '../../data-access/secondary-email.api';
 import { SecondaryEmailPanelComponent } from './secondary-email-panel.component';
@@ -55,6 +56,10 @@ describe('SecondaryEmailPanelComponent', () => {
         { provide: ToastService, useValue: toast },
       ],
     });
+    // The profile page seeds the shared state with the `/me` it already read.
+    TestBed.inject(AccountLinksState).seed(
+      me({ secondaryEmail: null, secondaryEmailVerified: false }),
+    );
     fixture = TestBed.createComponent(SecondaryEmailPanelComponent);
     fixture.detectChanges();
   });
@@ -65,20 +70,25 @@ describe('SecondaryEmailPanelComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  it('does not read the profile on its own when it opens', () => {
+    expect(profile.me).not.toHaveBeenCalled();
+    expect(text()).toContain('Agregar correo');
+  });
+
   it('keeps an unchanged address without sending mail or reloading', () => {
     api.request.mockReturnValue(of({ result: 'unchanged' }));
     fixture.componentInstance.request('ada@gmail.com');
     fixture.detectChanges();
     const view = fixture.componentInstance as unknown as { outcome: () => string | null };
     expect(view.outcome()).toBe('unchanged');
-    expect(profile.me).toHaveBeenCalledTimes(1);
+    expect(profile.me).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('does not reload the profile or show a success toast on code_required', () => {
     fixture.componentInstance.request('ada@gmail.com');
     fixture.detectChanges();
-    expect(profile.me).toHaveBeenCalledTimes(1);
+    expect(profile.me).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
     expect(text()).not.toContain('ya está verificado');
   });
@@ -90,6 +100,7 @@ describe('SecondaryEmailPanelComponent', () => {
     fixture.componentInstance.request('ada@gmail.com');
     fixture.componentInstance.confirm('123456');
     fixture.detectChanges();
+    expect(profile.me).toHaveBeenCalledOnce();
     expect(text()).toContain('ada@gmail.com');
     expect(text()).toContain('Pendiente');
     // The notice is a toast, so the card keeps its size at every step.
