@@ -155,34 +155,40 @@ function errorCode(error: unknown): string | undefined {
             }
           </span>
           @if (canWrite()) {
+            @if (commissionOptions().length > 1 || hasMultipleRoadmaps()) {
+              <div class="content-toolbar-filters">
+                @if (commissionOptions().length > 1) {
+                  <generic-select
+                    class="commission-select"
+                    [ariaLabel]="'courseEditor.commissionSelect.label' | t"
+                    [options]="commissionOptions()"
+                    [value]="selectedGroupId() ?? ''"
+                    (valueChange)="onGroupChange($event)"
+                  />
+                }
+                @if (hasMultipleRoadmaps()) {
+                  <generic-select
+                    class="roadmap-select"
+                    [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
+                    [options]="roadmapOptions()"
+                    [value]="selectedRoadmapId()"
+                    (valueChange)="onRoadmapChange($event)"
+                  />
+                }
+              </div>
+            }
             <ng-container ngProjectAs="[actions]">
-              @if (commissionOptions().length > 1) {
-                <generic-select
-                  class="commission-select"
-                  [ariaLabel]="'courseEditor.commissionSelect.label' | t"
-                  [options]="commissionOptions()"
-                  [value]="selectedGroupId() ?? ''"
-                  (valueChange)="onGroupChange($event)"
+              <div class="content-toolbar-actions">
+                <generic-button variant="primary" size="sm" (click)="openCreateSection()">
+                  {{ 'courses.general.newSection' | t }}
+                </generic-button>
+                <generic-dropdown
+                  [label]="'courses.general.moreActions' | t"
+                  align="right"
+                  [items]="workspaceItems()"
+                  (itemSelect)="onWorkspaceAction($event)"
                 />
-              }
-              @if (hasMultipleRoadmaps()) {
-                <generic-select
-                  class="roadmap-select"
-                  [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
-                  [options]="roadmapOptions()"
-                  [value]="selectedRoadmapId()"
-                  (valueChange)="onRoadmapChange($event)"
-                />
-              }
-              <generic-button variant="primary" size="sm" (click)="openCreateSection()">
-                {{ 'courses.general.newSection' | t }}
-              </generic-button>
-              <generic-dropdown
-                [label]="'courses.general.moreActions' | t"
-                align="right"
-                [items]="workspaceItems()"
-                (itemSelect)="onWorkspaceAction($event)"
-              />
+              </div>
             </ng-container>
           }
           <ng-container ngProjectAs="[actions]">
@@ -367,6 +373,21 @@ function errorCode(error: unknown): string | undefined {
     }
     .roadmap-select {
       min-width: 14rem;
+    }
+    .content-toolbar-filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .content-toolbar-actions {
+      display: flex;
+      flex: 1 1 auto;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--space-2);
+      margin-inline-start: auto;
     }
     .workspace-message {
       padding: 0.5rem 0;

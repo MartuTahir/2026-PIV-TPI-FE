@@ -109,7 +109,7 @@ function supportsWebgl(): boolean {
           <div class="worlds-hud-left">
             <div class="worlds-heading">
               <a
-                routerLink="/courses"
+                [routerLink]="courseLink()"
                 genericIconButton
                 size="sm"
                 class="worlds-back"
@@ -320,6 +320,11 @@ export class WorldsPageComponent implements OnDestroy {
           sections: archipelagoSectionsOf(roadmap.sections),
         }
       : null;
+  });
+  /** Returns to the course that opened this archipelago; standalone entry points fall back to the catalog. */
+  protected readonly courseLink = computed(() => {
+    const courseId = this.course()?.id ?? this.courseId;
+    return courseId ? ['/courses', courseId] : ['/courses'];
   });
   private readonly visits = inject(VisitService);
   private readonly router = inject(Router);
