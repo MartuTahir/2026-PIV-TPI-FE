@@ -169,6 +169,13 @@ export type RequirementsRuleOperand = RequirementsRuleRow | RequirementsRuleGrou
           <p class="hint">{{ 'requirementsPicker.groupHint' | t }}</p>
         }
 
+        @if (summary(); as preview) {
+          <p class="rule-preview">
+            <span class="rule-preview-label">{{ 'requirementsPicker.previewLabel' | t }}</span>
+            {{ preview }}
+          </p>
+        }
+
         @if (showsMode()) {
           <generic-segmented
             [label]="'requirementsPicker.opLabel' | t"
@@ -247,6 +254,8 @@ export class RequirementsRulePanelComponent {
   /** Text of the action that saves the rule; empty (the default) hides it. */
   readonly submitLabel = input('');
   readonly submitDisabled = input(false);
+  /** The rule in words as it is being built, e.g. `A y (B o C)`. Empty hides the line. */
+  readonly summary = input('');
 
   /** An operand was marked or unmarked; the caller owns the mark. */
   readonly mark = output<string>();

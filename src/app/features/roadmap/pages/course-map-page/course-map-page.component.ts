@@ -2668,6 +2668,21 @@ export class CourseMapPageComponent {
   /** All / any of the rule being built; a flat list starts with the saved one. */
   readonly multiMode = computed<PrerequisiteMode>(() => this.multiDraft()?.op ?? 'AND');
 
+  /**
+   * The rule being built, in words. The panel prints it so marking a group and a node and then
+   * grouping them never leaves the teacher guessing what the saved rule will look like.
+   */
+  readonly multiSummary = computed(() => {
+    const draft = this.multiDraft();
+    if (!draft) return '';
+    this.i18n.lang();
+    return requirementSummary(draft, elementId => this.elementNameOf(elementId), {
+      and: this.i18n.t('rulesWizard.group.and'),
+      or: this.i18n.t('rulesWizard.group.or'),
+      xp: minXp => this.i18n.t('requirementsPicker.xpValue', { xp: minXp }),
+    });
+  });
+
   /** 1-based place of a node in the rule, 0 when it is not part of it; the map prints it. */
   private readonly multiOrder = computed<ReadonlyMap<string, number>>(() => {
     const order = new Map<string, number>();

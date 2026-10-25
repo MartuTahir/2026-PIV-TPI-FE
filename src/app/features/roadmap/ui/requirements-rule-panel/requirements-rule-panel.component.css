@@ -137,6 +137,20 @@
   gap: var(--space-2);
 }
 
+/* The rule being built in words: it answers "what will this save?" before the action. */
+.rule-preview {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.rule-preview-label {
+  color: var(--tpi-text-secondary);
+}
+
 /* The action that saves the rule fills the block: it is the end of the panel, not a mid step. */
 .submit {
   justify-self: stretch;

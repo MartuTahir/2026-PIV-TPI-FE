@@ -18934,6 +18934,7 @@
     "xpValue": "{{ xp }} XP",
     "summaryTitle": "Summary",
     "summaryEmpty": "No prerequisites: it opens on entering.",
+    "previewLabel": "The rule reads:",
     "save": "Save and go back",
     "cancel": "Go back without saving",
     "saveErrorTitle": "It could not be saved",

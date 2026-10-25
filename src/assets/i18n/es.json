@@ -18934,6 +18934,7 @@
     "xpValue": "{{ xp }} XP",
     "summaryTitle": "Resumen",
     "summaryEmpty": "Sin prerrequisitos: se abre al entrar.",
+    "previewLabel": "La regla queda:",
     "save": "Guardar y volver",
     "cancel": "Volver sin guardar",
     "saveErrorTitle": "No se pudo guardar",
