@@ -92,3 +92,28 @@ errors). Before publishing, origin/develop advanced to 9dea3a0a0 and was integra
 its new content-upload flow is preserved. The wizard import conflict was resolved
 without restoring reverted features. Focused tests must be rerun on this combined
 base; prior runtime evidence applies to the previous base.
+
+## PR #1460 review integration
+
+Integrated origin/develop 6f918b928 after review. The current drawer and its compact
+reading resource source picker, upload flow and inline HTML/Markdown editor are
+preserved. Challenge source selection is confined to challenge nodes. Initialization
+still runs after inputs bind, including the current rich-editor entry input, and
+the resource notice timer retains its destruction cleanup. Save is blocked during
+both resource upload and challenge-authoring navigation.
+
+Added regressions for the two mutually exclusive source selectors, independent rich
+content drafts and both busy guards. Previous tests and browser evidence predate
+this integration: all four focal suites and the browser return flow must be rerun.
+The old local-verify result does not certify the next commit. Screenshots, keyboard
+review and an actual screen-reader run remain pending. No accessibility approval
+or browser retest is implied by static checks.
+
+Human focused validation after review integration: the six-file run had 256 passing
+tests and one failure in the new coexistence test fixture, which omitted the
+canAddResource input required by the current editor. After setting that input,
+the editor file rerun passed all 76 tests. Thus the focal cases are covered across
+those runs on the integrated base. TypeScript/templates and changed-file lint,
+format and UI kit checks passed. UI rules on lines changed against the fetched
+base found no new findings or harness regressions. Full verify/local-verify on the
+next commit, screenshots and actual keyboard/screen-reader review remain pending.

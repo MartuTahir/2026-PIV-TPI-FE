@@ -357,13 +357,21 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     });
   });
 
-  it('leaves «Actividad o recurso» to the page while the section is not a unit, creating none', () => {
+  it('synchronizes a missing section before opening its reading side sheet', () => {
     const fixture = mount('Otra sección no sincronizada');
-    const addSection = vi.spyOn(store(), 'addSection');
+    const { settle } = holdSync();
 
-    expect(fixture.componentInstance.addContent()).toBe(false);
+    expect(fixture.componentInstance.addContent()).toBe(true);
     expect(fixture.componentInstance.editing()).toBeNull();
-    expect(addSection).not.toHaveBeenCalled();
+
+    settle('Otra sección no sincronizada');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.editing()).toMatchObject({
+      isNew: true,
+      heading: 'roadmapNodes.newContentHeading',
+      nodeType: 'theory',
+    });
   });
 
   it('leaves the biome to the section header (app-roadmap-unit-settings)', () => {
@@ -1320,6 +1328,38 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.retriesFromMotor()).toBe(4);
   });
 
+  it('keeps the retries of the node selected last when an earlier read answers late', () => {
+    const nodes = store()
+      .sections()
+      .flatMap(section =>
+        section.activities
+          .filter(isEditableActivity)
+          .filter(node => !!node.challengeId)
+          .map(node => ({ section, node })),
+      );
+    const [first, second] = nodes;
+    if (!first || !second) throw new Error('the seed needs two nodes with a challenge');
+
+    const firstRead = new Subject<{ retries: number }[]>();
+    const secondRead = new Subject<{ retries: number }[]>();
+    const challenges = TestBed.inject(ChallengesService);
+    vi.spyOn(challenges, 'getChallengeVersions').mockImplementation(
+      challengeId =>
+        (challengeId === first.node.challengeId ? firstRead : secondRead) as unknown as ReturnType<
+          ChallengesService['getChallengeVersions']
+        >,
+    );
+
+    const component = firstNodeWhere(a => a.id === first.node.id).fixture.componentInstance;
+    component.editNode(first.section.id, first.node);
+    component.editNode(second.section.id, second.node);
+
+    secondRead.next([{ retries: 5 }]);
+    firstRead.next([{ retries: 9 }]);
+
+    expect(component.retriesFromMotor()).toBe(5);
+  });
+
   describe('dependency focus (what a node needs, shown on hover or focus)', () => {
     /** A unit with three nodes or more, where the third one requires only the first one. */
     function unitWithRule(): { fixture: Fixture; section: Section; rows: HTMLElement[] } {
@@ -1634,6 +1674,23 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const linked = component.rows().find(r => r.kind === 'node' && r.resource?.id === FILE.id);
       expect(linked).toBeDefined();
       expect(component.rows().some(r => r.kind === 'resource')).toBe(false);
+    });
+
+    it('opens an HTML or Markdown resource directly in the rich-content side sheet', () => {
+      const richResource = { ...FILE, richContentFormat: 'markdown' as const };
+      const { fixture, section } = mountWith([richResource]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(entry => entry.kind === 'resource');
+      if (!row) throw new Error('no resource row');
+
+      component.editRichContent(row, 'markdown');
+
+      expect(component.editing()).toMatchObject({
+        isNew: true,
+        sectionId: section.id,
+        contentId: richResource.id,
+        richContentFormat: 'markdown',
+      });
     });
 
     it('turns a link into its reading node before opening its rules', () => {

@@ -45,6 +45,7 @@ interface BadgesCatalogInternals {
 }
 
 interface BadgesDataPortMock {
+  catalogResource: BadgesDataPort['catalogResource'];
   getCatalog: ReturnType<typeof vi.fn>;
   create: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
@@ -76,6 +77,7 @@ describe('BadgesCatalogPageComponent', () => {
     role: 'TEACHER' | 'STUDENT' = 'TEACHER',
   ): Promise<void> {
     badgesDataMock = {
+      catalogResource: BadgesDataPort.prototype.catalogResource,
       getCatalog: vi.fn(() => of(initialBadges)),
       create: vi.fn(() => of(SAMPLE_BADGE)),
       update: vi.fn(() => of(SAMPLE_BADGE)),
@@ -512,6 +514,8 @@ describe('BadgesCatalogPageComponent', () => {
         nodeId: 'node-7',
       });
       expect(badgesDataMock.create).not.toHaveBeenCalled();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
       expect(badgesDataMock.getCatalog).toHaveBeenCalledTimes(2);
       expect(comp.showForm()).toBe(false);
       expect(comp.editing()).toBeNull();
@@ -773,6 +777,8 @@ describe('BadgesCatalogPageComponent', () => {
       comp.askRemove(TEACHER_BADGE);
       comp.confirmRemove();
       harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
 
       expect(badgesDataMock.remove).toHaveBeenCalledWith(COURSE_ID, 'b-20');
       expect(comp.removing()).toBeNull();
@@ -788,6 +794,8 @@ describe('BadgesCatalogPageComponent', () => {
 
       comp.askRemove(TEACHER_BADGE);
       comp.confirmRemove();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
       harness.detectChanges();
 
       expect(comp.removeErrorKey()).toBe('badges.catalog.errors.forbidden');
@@ -807,6 +815,8 @@ describe('BadgesCatalogPageComponent', () => {
       comp.askRemove(TEACHER_BADGE);
       comp.confirmRemove();
       harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
       expect(comp.removeErrorKey()).toBe('badges.catalog.errors.' + key);
       expect(harness.routeNativeElement!.textContent).not.toContain('PRIVATE');
       expect(comp.deleting()).toBe(false);
@@ -818,6 +828,8 @@ describe('BadgesCatalogPageComponent', () => {
 
       comp.askRemove(TEACHER_BADGE);
       comp.confirmRemove();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
       harness.detectChanges();
 
       expect(comp.removeErrorKey()).toBe('badges.catalog.errors.deleteGeneric');
@@ -834,6 +846,8 @@ describe('BadgesCatalogPageComponent', () => {
 
       comp.askRemove(TEACHER_BADGE);
       comp.confirmRemove();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
       harness.detectChanges();
 
       expect(comp.removeErrorKey()).toBe('badges.catalog.errors.notFound');

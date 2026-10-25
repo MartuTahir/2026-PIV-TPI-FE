@@ -97,4 +97,72 @@ describe('PersonalKeyUseComponent', () => {
     expect(host.textContent).toContain('Tu key falló el');
     expect(buttons(host)).toContain('Volver a la IA de la plataforma');
   });
+
+  it('listsTheModelsTheCourseRunsWhenTheKeyFails_inOrder', () => {
+    const host = render({ fallback: ['Groq A · gpt-oss-120b', 'Claude · haiku'] });
+
+    expect(host.textContent).toContain(
+      'Si tu key falla sin llegar a responder, el curso sigue con:',
+    );
+    expect(Array.from(host.querySelectorAll('.chain li')).map(item => item.textContent)).toEqual([
+      'Groq A · gpt-oss-120b',
+      'Claude · haiku',
+    ]);
+  });
+
+  it('showsNoChainWhenThereIsNoFallback', () => {
+    const host = render({});
+
+    expect(host.querySelector('.chain')).toBeNull();
+  });
+
+  it('saysWhyThereAreNoModelsWithTheMessageItIsGiven', () => {
+    const host = render({
+      hasKeys: true,
+      options: [],
+      noModelsKey: 'courses.aiSettings.personal.noRecommendedModels',
+    });
+
+    expect(host.textContent).toContain('solo sirven los modelos recomendados');
+  });
+
+  it('offersToTryASuspendedKey_andOnlyThen', () => {
+    const suspended = row({
+      state: 'mine',
+      activation: {
+        function: 'tutor',
+        ownerUserId: 'me',
+        mine: true,
+        status: 'SUSPENDED',
+        updatedAt: '2026-10-24T10:00:00Z',
+      },
+    });
+    const host = render({ row: suspended });
+    let probed = 0;
+    fixture.componentInstance.probe.subscribe(() => probed++);
+
+    expect(buttons(host)).toContain('Probar');
+    const probe = Array.from(host.querySelectorAll('generic-button')).find(
+      button => button.textContent?.trim() === 'Probar',
+    ) as HTMLElement;
+    probe.click();
+    expect(probed).toBe(1);
+  });
+
+  it('showsASkeletonInsteadOfSayingThereAreNoModelsWhileTheyAreStillPending', () => {
+    const host = render({ hasKeys: true, options: [], modelsPending: true });
+
+    const loading = host.querySelector('.models-loading');
+    expect(host.querySelector('generic-skeleton')).not.toBeNull();
+    expect(loading?.getAttribute('aria-busy')).toBe('true');
+    expect(loading?.getAttribute('role')).toBe('status');
+    expect(loading?.getAttribute('aria-label')).toBe('Cargando los modelos de tus keys…');
+    expect(host.textContent).not.toContain('Tus keys todavía no ofrecen modelos');
+  });
+
+  it('doesNotOfferToTryAKeyThatIsNotSuspended', () => {
+    const host = render({ row: row({ state: 'mine' }) });
+
+    expect(buttons(host)).not.toContain('Probar');
+  });
 });

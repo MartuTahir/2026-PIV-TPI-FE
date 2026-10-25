@@ -83,7 +83,7 @@ describe('DomainCostRankingComponent', () => {
       costItem('brand_new' as DomainConsumption['domain'], '4.0000'),
     ]);
 
-    expect(rows()).toEqual(['Tutor 90 %', 'brand_new 10 %']);
+    expect(rows()).toEqual(['Tutor 90 %', 'Otro dominio 10 %']);
   });
 
   it('keeps an unknown domain apart from the cost that is truly unattributed', () => {
@@ -92,7 +92,7 @@ describe('DomainCostRankingComponent', () => {
       costItem('brand_new' as DomainConsumption['domain'], '4.0000'),
     ]);
 
-    expect(rows()).toEqual(['Sin funcionalidad informada 60 %', 'brand_new 40 %']);
+    expect(rows()).toEqual(['Sin funcionalidad informada 60 %', 'Otro dominio 40 %']);
   });
 
   it('keeps every function, with its cost and share, in a list for screen readers', () => {

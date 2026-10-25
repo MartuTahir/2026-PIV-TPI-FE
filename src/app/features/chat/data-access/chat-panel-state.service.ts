@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 
-import { chatTargetFromUrl } from './chat-notification-target';
+import { chatTargetFromUrl, isGroupInvitationsUrl } from './chat-notification-target';
 import { ChatPanelTab, ChatPanelTarget, ChatPanelView } from './chat-panel.models';
 
 /**
@@ -48,10 +48,18 @@ export class ChatPanelStateService {
 
   /**
    * Opens the panel on the conversation a notification url points at.
-   * Returns false, touching nothing, when the url is not a direct conversation or a course room,
+   * The pending invitations to friend groups open the list instead.
+   * Returns false, touching nothing, when the url is none of those,
    * or when the panel is not available. A role without the panel does not follow that url.
    */
   openFromUrl(url: string | null): boolean {
+    // An invitation to a friend group opens the list, where the pending invitations are on top.
+    if (this.availableState() && isGroupInvitationsUrl(url)) {
+      this.targetState.set(null);
+      this.queryState.set('');
+      this.isOpenState.set(true);
+      return true;
+    }
     const target = this.availableState() ? chatTargetFromUrl(url) : null;
     if (target === null) {
       return false;

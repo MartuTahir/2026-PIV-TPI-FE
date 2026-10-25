@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, type ResourceRef } from '@angular/core';
 
 import { Observable, catchError, map, throwError } from 'rxjs';
 
@@ -88,6 +88,23 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       source.pipe(
         catchError((error: unknown) => throwError(() => toBadgesApiError(operation, error))),
       );
+  }
+
+  override catalogResource(
+    courseId: () => string | undefined,
+  ): ResourceRef<BadgeCatalog[] | undefined> {
+    return this.http.resource<BadgeCatalog[]>(
+      () => {
+        const id = courseId();
+        return id ? `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/badges` : undefined;
+      },
+      {
+        parse: body =>
+          ((body as ApiResponse<BackendBadgeResponse[]>).data ?? []).map(
+            backendBadgeToBadgeCatalog,
+          ),
+      },
+    );
   }
 
   override getCatalog(courseCohortId: string): Observable<BadgeCatalog[]> {

@@ -64,7 +64,7 @@
           }
         </div>
 
-        @if (telegramDeepLink(); as deepLink) {
+        @if (telegramDeepLink()) {
           <div class="integration-extra">
             <generic-callout
               tone="info"
@@ -79,17 +79,14 @@
                   }}
                 </p>
               }
-              <a
-                genericButton
-                variant="primary"
-                size="sm"
-                [href]="deepLink"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <generic-icon name="link" [size]="16" />
-                {{ 'notifications.personalPreferences.telegram.openBot' | t }}
-              </a>
+              @if (telegramOpenHref(); as href) {
+                <a genericButton variant="primary" size="sm" [href]="href">
+                  <generic-icon name="link" [size]="16" />
+                  {{ 'notifications.personalPreferences.telegram.openBot' | t }}
+                </a>
+              } @else {
+                <p>{{ 'notifications.personalPreferences.telegram.botMissing' | t }}</p>
+              }
             </generic-callout>
           </div>
         }
@@ -108,42 +105,62 @@
           <p class="integration-status" [class.is-on]="isDiscordLinked()">
             <span class="status-dot" aria-hidden="true"></span>
             @if (isDiscordLinked()) {
-              {{ 'notifications.personalPreferences.discord.configured' | t }}
+              {{ 'notifications.personalPreferences.discord.linked' | t }}
             } @else {
-              {{ 'notifications.personalPreferences.discord.unconfigured' | t }}
+              {{ 'notifications.personalPreferences.discord.unlinked' | t }}
             }
           </p>
         </div>
         <div class="integration-action">
-          <generic-button variant="secondary" size="sm" type="button" (click)="toggleDiscordForm()">
-            {{ 'notifications.channels.configure' | t }}
-          </generic-button>
+          @if (isDiscordLinked()) {
+            <generic-button variant="ghost" size="sm" type="button" (click)="askUnlink('discord')">
+              {{ 'notifications.personalPreferences.discord.unlink' | t }}
+            </generic-button>
+          } @else {
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [disabled]="isGeneratingDiscordOAuth()"
+              (click)="onLinkDiscord()"
+            >
+              @if (isGeneratingDiscordOAuth()) {
+                {{ 'notifications.personalPreferences.discord.generating' | t }}
+              } @else {
+                {{ 'notifications.personalPreferences.discord.bind' | t }}
+              }
+            </generic-button>
+          }
         </div>
+      </article>
 
-        @if (discordFormOpen()) {
-          <div class="integration-extra">
-            @if (discordWebhookUrlMasked(); as maskedWebhook) {
-              <p class="integration-detail">{{ maskedWebhook }}</p>
-            }
-            <generic-input
-              [label]="'notifications.personalPreferences.discord.webhookLabel' | t"
-              [placeholder]="'notifications.personalPreferences.discord.webhookPlaceholder' | t"
-              [hint]="'notifications.personalPreferences.discord.webhookHint' | t"
-              [value]="discordWebhookInput()"
-              (valueChange)="discordWebhookInput.set($event)"
-            />
-            @if (isDiscordLinked()) {
-              <generic-button
-                variant="danger"
-                size="sm"
-                type="button"
-                (click)="askUnlink('discord')"
-              >
-                {{ 'notifications.personalPreferences.discord.unlink' | t }}
-              </generic-button>
-            }
-          </div>
-        }
+      <!-- Sound Alerts Toggle (HU2/29 CA1, CA4) -->
+      <article class="integration-card" [class.is-linked]="isSoundEnabled()">
+        <span class="integration-icon integration-icon-sound" aria-hidden="true">
+          <generic-icon name="bell" [size]="24" />
+        </span>
+        <div class="integration-info">
+          <p class="integration-eyebrow">
+            {{ 'notifications.preferences.sound.eyebrow' | t }}
+          </p>
+          <h3 class="integration-name">{{ 'notifications.preferences.sound.title' | t }}</h3>
+          <p class="integration-status" [class.is-on]="isSoundEnabled()">
+            <span class="status-dot" aria-hidden="true"></span>
+            {{
+              (isSoundEnabled()
+                ? 'notifications.preferences.sound.enabled'
+                : 'notifications.preferences.sound.disabled'
+              ) | t
+            }}
+          </p>
+        </div>
+        <div class="integration-action">
+          <generic-switch
+            [attr.aria-label]="'notifications.preferences.sound.switchLabel' | t"
+            [checked]="isSoundEnabled()"
+            (checkedChange)="setSoundEnabled($event)"
+          />
+        </div>
       </article>
     </section>
 
@@ -191,13 +208,19 @@
             <span class="prefs-category" role="rowheader">
               <span class="category-dot" [attr.data-index]="index % 6" aria-hidden="true"></span>
               <span class="category-text">
-                <span class="category-name">{{ categoryLabel(category) }}</span>
+                <span class="category-name">
+                  {{ categoryLabel(category) }}
+                  <app-notification-mute [category]="category" />
+                </span>
                 <span class="category-hint">{{ categoryHint(category) }}</span>
               </span>
             </span>
-            <span class="prefs-cell prefs-always" role="cell">
-              <span class="status-dot is-on" aria-hidden="true"></span>
-              {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
+            <span class="prefs-cell" role="cell">
+              <generic-switch
+                [label]="'notifications.channels.webShort' | t"
+                [checked]="isWebCategoryEnabled(category)"
+                (checkedChange)="setWebCategory(category, $event)"
+              />
             </span>
             <span class="prefs-cell" role="cell">
               <generic-switch
@@ -256,7 +279,23 @@
   </div>
 }
 
-<app-notification-guide-drawer [(open)]="guideOpen" />
+<app-discord-return-drawer
+  [open]="discordReturnOpen()"
+  [busy]="confirmingDiscord()"
+  [expiresAt]="discordOAuth()?.expires_at ?? null"
+  [errorKey]="discordReturnError()"
+  [titleKey]="'notifications.discordReturn.userTitle'"
+  [helpKey]="'notifications.discordReturn.userHelp'"
+  (confirmed)="confirmDiscordReturn($event)"
+  (reopen)="reopenDiscordAuthorize()"
+  (closed)="onDiscordReturnClosed()"
+/>
+
+<app-notification-guide-drawer
+  [(open)]="guideOpen"
+  topic="channels"
+  [forProfessor]="forProfessor()"
+/>
 
 <generic-confirm-modal
   [(open)]="unlinkConfirmOpen"

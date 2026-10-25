@@ -508,14 +508,14 @@ describe('ChatNotesComponent interactions', () => {
     },
   );
 
-  it('renders complete peer text and identity but never owner mutation actions for a peer', () => {
+  it('renders complete peer text but not the name, and never owner mutation actions', () => {
     notes.set([note(PEER)]);
     component.select(PEER);
     fixture.detectChanges();
     expect(element.querySelector('[data-note-viewer]')?.textContent).toContain(
       'A complete note 👩🏽‍💻',
     );
-    expect(element.querySelector('[data-note-viewer]')?.textContent).toContain('Lee Gómez');
+    expect(element.querySelector('[data-note-viewer]')?.textContent).not.toContain('Lee Gómez');
     expect(element.querySelector('[data-note-delete]')).toBeNull();
     component.requestDelete();
     expect(session.remove).not.toHaveBeenCalled();
