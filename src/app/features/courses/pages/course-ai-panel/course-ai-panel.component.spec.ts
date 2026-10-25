@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -12,7 +12,10 @@ import {
   fakeResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { GROQ_CARD } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.fixture';
-import { ProviderCard } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
+import {
+  DiscoveredModel,
+  ProviderCard,
+} from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
 import {
   CourseAssignment,
@@ -47,6 +50,7 @@ describe('CourseAiPanelComponent', () => {
   function render(
     keys: readonly ProviderCard[] = [MY_KEY],
     current: readonly PersonalKeyActivation[] = [],
+    test?: () => Observable<unknown>,
   ): HTMLElement {
     activations = fakeResource<readonly PersonalKeyActivation[]>(current);
     cards = fakeResource<readonly ProviderCard[]>(keys);
@@ -54,11 +58,13 @@ describe('CourseAiPanelComponent', () => {
     deployments = fakeResource<readonly CourseDeployment[]>([]);
     providers = {
       cardsResource: vi.fn(() => cards),
-      testExisting: vi.fn(() =>
-        of({
-          latencyMs: 10,
-          models: [{ modelId: 'llama-3.1-8b-instant', displayName: 'x', kind: 'chat' }],
-        }),
+      testExisting: vi.fn(
+        test ??
+          ((): Observable<unknown> =>
+            of({
+              latencyMs: 10,
+              models: [{ modelId: 'llama-3.1-8b-instant', displayName: 'x', kind: 'chat' }],
+            })),
       ),
       registerModel: vi.fn(() => of({ id: 'd9', modelId: 'llama-3.1-8b-instant', kind: 'chat' })),
     };
@@ -201,26 +207,81 @@ describe('CourseAiPanelComponent', () => {
     expect(panel.noModelsKey('agent')).toBe('courses.aiSettings.personal.noModels');
   });
 
-  it('turnsOnARegisteredModelForTheTutor_andTellsThePage', () => {
+  it('turnsOnARegisteredModelForTheAgent_andTellsThePage', () => {
     render();
     let changed = 0;
     panel.changed.subscribe(() => changed++);
 
-    panel.pick('tutor', 'k1|llama-3.3-70b-versatile');
-    panel.activate('tutor');
+    panel.pick('agent', 'k1|llama-3.3-70b-versatile');
+    panel.activate('agent');
 
     expect(providers['registerModel']).not.toHaveBeenCalled();
-    expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'tutor', 'd1');
-    expect(toast.success).toHaveBeenCalledWith('Tu key quedó activada', 'Tutor');
+    expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'agent', 'd1');
+    expect(toast.success).toHaveBeenCalledWith('Tu key quedó activada', 'Agente');
     expect(activations.reload).toHaveBeenCalled();
     expect(changed).toBe(1);
+  });
+
+  it('neverTurnsOnAgainAModelTheUseNoLongerAdmits', () => {
+    render(
+      [MY_KEY],
+      [
+        {
+          function: 'tutor',
+          ownerUserId: 'me',
+          mine: true,
+          status: 'ACTIVE',
+          model: {
+            modelDeploymentId: 'd1',
+            modelId: 'llama-3.3-70b-versatile',
+            credentialId: 'k1',
+            credentialName: 'Mi Groq',
+          },
+          updatedAt: '2026-10-21T10:00:00Z',
+        },
+      ],
+    );
+
+    // Turned on before the tutor only took recommended models: it runs, but is not offered again.
+    expect(panel.pickedOf('tutor')).toBe('');
+    panel.pick('tutor', 'k1|llama-3.3-70b-versatile');
+    panel.activate('tutor');
+    expect(models['activatePersonalKey']).not.toHaveBeenCalled();
+  });
+
+  it('waitsForTheConnectionTestBeforeSayingNoModelIsRecommended', () => {
+    const answer = new Subject<{ latencyMs: number; models: DiscoveredModel[] }>();
+    const host = render([MY_KEY], [], () => answer);
+    openKeyDrawers();
+
+    expect(panel.modelsPendingOf('tutor')).toBe(true);
+    expect(host.textContent).not.toContain('solo sirven los modelos recomendados');
+
+    answer.next({
+      latencyMs: 10,
+      models: [
+        {
+          modelId: 'llama-3.1-8b-instant',
+          displayName: 'x',
+          kind: 'chat',
+          recommendedFor: ['tutor'],
+        },
+      ],
+    });
+    answer.complete();
+    fixture.detectChanges();
+
+    expect(panel.modelsPendingOf('tutor')).toBe(false);
+    expect(panel.optionsByUse().tutor.map(option => option.label)).toEqual([
+      'Mi Groq · llama-3.1-8b-instant',
+    ]);
   });
 
   it('registersAModelTheProviderOnlyOffers_beforeTurningItOn', () => {
     render();
 
-    panel.pick('generator', 'k1|llama-3.1-8b-instant');
-    panel.activate('generator');
+    panel.pick('authoring', 'k1|llama-3.1-8b-instant');
+    panel.activate('authoring');
 
     expect(providers['registerModel']).toHaveBeenCalledWith(
       { kind: 'mine' },
@@ -228,7 +289,7 @@ describe('CourseAiPanelComponent', () => {
       'llama-3.1-8b-instant',
       'chat',
     );
-    expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'generator', 'd9');
+    expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'authoring', 'd9');
   });
 
   it('showsMyActiveKeyItsFailureAndTheTutorOfAnotherTeacher', () => {
@@ -262,6 +323,16 @@ describe('CourseAiPanelComponent', () => {
     openKeyDrawers();
     expect(panel.rowFor('generator').state).toBe('mine');
     expect(panel.rowFor('tutor').state).toBe('other');
+    panel.discovered.set({
+      k1: [
+        {
+          modelId: 'llama-3.3-70b-versatile',
+          displayName: 'x',
+          kind: 'chat',
+          recommendedFor: ['generator'],
+        },
+      ],
+    });
     expect(panel.pickedOf('generator')).toBe('k1|llama-3.3-70b-versatile');
     expect(host.textContent).toContain('Usa tu key: Mi Groq · llama-3.3-70b-versatile');
     expect(host.textContent).toContain('Tu key falló el');
@@ -416,10 +487,10 @@ describe('CourseAiPanelComponent', () => {
     models['activatePersonalKey'].mockReturnValue(
       throwError(() => ({ status: 422, error: { detail: 'Elegí un modelo de chat' } })),
     );
-    panel.pick('tutor', 'k1|llama-3.3-70b-versatile');
-    panel.activate('tutor');
+    panel.pick('agent', 'k1|llama-3.3-70b-versatile');
+    panel.activate('agent');
     expect(toast.error).toHaveBeenCalled();
-    expect(panel.busy().tutor).toBe(false);
+    expect(panel.busy().agent).toBe(false);
   });
 
   it('mapsUnknownRFC7807FailuresToSafeTranslatedCopy', () => {
@@ -441,8 +512,8 @@ describe('CourseAiPanelComponent', () => {
           ),
       ),
     );
-    panel.pick('tutor', 'k1|llama-3.3-70b-versatile');
-    panel.activate('tutor');
+    panel.pick('agent', 'k1|llama-3.3-70b-versatile');
+    panel.activate('agent');
 
     expect(toast.error.mock.calls.at(-1)).toEqual([
       'No se pudo completar la operación',

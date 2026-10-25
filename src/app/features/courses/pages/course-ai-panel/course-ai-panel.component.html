@@ -21,7 +21,7 @@
       [busy]="busy()[use] ?? false"
       [noModelsKey]="noModelsKey(use)"
       [fallback]="fallbackOf(use)"
-      [modelsPending]="use === 'evaluator' && modelsPending()"
+      [modelsPending]="modelsPendingOf(use)"
       (pick)="pick(use, $event)"
       (activate)="activate(use)"
       (deactivate)="deactivate(use)"
