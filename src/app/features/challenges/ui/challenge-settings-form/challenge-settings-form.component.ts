@@ -20,6 +20,7 @@ import {
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import {
+  CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
   ChallengeScoreRounding,
@@ -281,7 +282,13 @@ export class ChallengeSettingsFormComponent {
       switch (field) {
         case 'itemsAllowed':
           return value
-            ? { ...current, itemsAllowed: value }
+            ? {
+                ...current,
+                itemsAllowed: value,
+                allowedItemEffects: current.allowedItemEffects.length
+                  ? current.allowedItemEffects
+                  : CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias),
+              }
             : { ...current, itemsAllowed: value, allowedItemEffects: [], maxItemsPerAttempt: null };
       }
     });

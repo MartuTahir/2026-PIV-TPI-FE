@@ -24,10 +24,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { redactTechnicalIds } from '../../../admin/utils/redact-technical-ids.util';
+import { errorStatus, userErrorMessage } from '../../../../core/http/user-error-message';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { failureAnswer } from '../../data-access/calibration.models';
 import { CourseRubricsService, IdempotencyKeys } from '../../data-access/course-calibration-api';
 import { ChallengeRubricOverlaysService } from '../../data-access/overlays-api';
 import { OVERLAY_NAME_MAX } from '../../data-access/overlays.models';
@@ -144,15 +143,13 @@ export class ChallengeRubricOverlaysPageComponent {
         },
         error: (failure: unknown) => {
           this.creating.set(false);
-          const answer = failureAnswer(failure);
-          const sent = answer?.body?.['detail'];
-          // The reason llm-service sent may name an id: it is shown without it.
-          const detail = typeof sent === 'string' ? redactTechnicalIds(sent) : '';
-          this.createError.set(
-            answer?.status === 422 && detail !== ''
-              ? this.i18n.t('courses.calibration.overlays.errors.invalid', { detail })
-              : this.i18n.t('courses.calibration.errors.generic'),
+          const status = errorStatus(failure);
+          const fallback = this.i18n.t(
+            status === 422
+              ? 'courses.calibration.overlays.errors.createInvalid'
+              : 'courses.calibration.overlays.errors.createFailed',
           );
+          this.createError.set(userErrorMessage(failure, this.i18n, fallback));
         },
       });
   }

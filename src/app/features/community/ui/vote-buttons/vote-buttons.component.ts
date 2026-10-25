@@ -12,7 +12,8 @@ import { TPipe } from '../../../../core/i18n';
 import { UserVote, VoteValue } from '../../data-access/community.models';
 
 /**
- * Pure presentational (dumb) vote control rendered as a horizontal pill.
+ * Pure presentational (dumb) vote control: a horizontal pill, or a column (▲ score ▼) for the
+ * vote rail of a feed card or a thread post.
  * Delegates voting actions and state mutations to the parent smart container.
  */
 @Component({
@@ -32,7 +33,9 @@ export class VoteButtonsComponent {
   /** Disables voting (e.g. author's own content, locked post, or read-only mode). */
   readonly disabled = input(false, { transform: booleanAttribute });
 
-  /** The viewer wrote this content: the buttons stay disabled and a tooltip says why. */
+  /** Buttons stacked above and below the score (default), or a horizontal pill. */
+  readonly orientation = input<'horizontal' | 'vertical'>('vertical');
+  /** The viewer wrote this content: the buttons stay disabled and hidden text tells screen readers why (no hover tooltip). */
   readonly ownContent = input(false, { transform: booleanAttribute });
 
   /** Indicates an in-flight voting request (disables buttons). */

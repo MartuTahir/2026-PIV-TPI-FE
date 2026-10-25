@@ -1,13 +1,17 @@
+import '@angular/compiler';
 import { describe, expect, it } from 'vitest';
 
 import { FeedPost, FeedTag } from './feed.models';
 import {
   FeedQuery,
+  capExcerpt,
   parseFeedQuery,
   relativeTime,
   toFeedCard,
   toFeedQueryParams,
+  tabOfView,
   toFeedReturnParams,
+  viewOfTab,
 } from './feed-view';
 
 const params = (values: Record<string, string>): { get(name: string): string | null } => ({
@@ -119,6 +123,19 @@ describe('toFeedCard', () => {
     expect(card.extraTagCount).toBe(2);
   });
 
+  it('carries the author photo so the card can show it, or null when there is none', () => {
+    const withPhoto = post({
+      author: {
+        userId: 'u1',
+        displayName: 'Ana María López',
+        avatarUrl: 'https://cdn.test/u1.png',
+      },
+    });
+
+    expect(toFeedCard(withPhoto, now, 'es-AR').avatarUrl).toBe('https://cdn.test/u1.png');
+    expect(toFeedCard(post(), now, 'es-AR').avatarUrl).toBeNull();
+  });
+
   it('keeps the author, the counts and the marks as separate parts', () => {
     const card = toFeedCard(
       post({ score: -2, answersCount: 5, isFeatured: true, status: 'HIDDEN' }),
@@ -137,6 +154,34 @@ describe('toFeedCard', () => {
       createdAt: '2026-10-17T12:00:00Z',
       createdAgo: 'hace 2 horas',
     });
+  });
+
+  it('defaults the vote to none and the excerpt to null while the backend does not send them', () => {
+    const card = toFeedCard(post(), now, 'es-AR');
+
+    expect(card.myVote).toBe(0);
+    expect(card.excerpt).toBeNull();
+  });
+
+  it('carries the vote, the excerpt, the author id, the type and the lock for the card actions', () => {
+    const card = toFeedCard(
+      post({ myVote: -1, excerpt: 'Me falla el mapeo', status: 'LOCKED' }),
+      now,
+      'es-AR',
+    );
+
+    expect(card).toMatchObject({
+      myVote: -1,
+      excerpt: 'Me falla el mapeo',
+      authorUserId: 'u1',
+      postType: 'QUESTION',
+      isLocked: true,
+    });
+    expect(toFeedCard(post(), now, 'es-AR').isLocked).toBe(false);
+  });
+
+  it('treats an empty excerpt as none', () => {
+    expect(toFeedCard(post({ excerpt: '  ' }), now, 'es-AR').excerpt).toBeNull();
   });
 });
 
@@ -160,5 +205,49 @@ describe('relativeTime', () => {
 
   it('gives an empty text for an unreadable date', () => {
     expect(relativeTime('no-es-fecha', now, 'es-AR')).toBe('');
+  });
+});
+
+describe('feed views', () => {
+  it.each([
+    ['recent', 'all'],
+    ['popular', 'all'],
+    ['featured', 'featured'],
+    ['unanswered', 'unanswered'],
+    ['resolutions', 'resolutions'],
+  ] as const)('the %s tab belongs to the %s view', (tab, view) => {
+    expect(viewOfTab(tab)).toBe(view);
+  });
+
+  it.each([
+    ['all', 'recent'],
+    ['featured', 'featured'],
+    ['unanswered', 'unanswered'],
+    ['resolutions', 'resolutions'],
+  ] as const)('the %s view opens on the %s tab', (view, tab) => {
+    expect(tabOfView(view)).toBe(tab);
+  });
+});
+
+describe('capExcerpt', () => {
+  it('keeps a short text as it is', () => {
+    expect(capExcerpt('  corto   y claro ')).toBe('corto y claro');
+  });
+
+  it('cuts a long text on a word boundary with an ellipsis, within the cap', () => {
+    const text = 'palabra '.repeat(40);
+    const capped = capExcerpt(text, 30);
+    expect(capped.length).toBeLessThanOrEqual(30);
+    expect(capped.endsWith('…')).toBe(true);
+    expect(
+      capped
+        .slice(0, -1)
+        .split(' ')
+        .every(word => word === 'palabra'),
+    ).toBe(true);
+  });
+
+  it('cuts inside a single word only when it alone is longer than the cap', () => {
+    expect(capExcerpt('x'.repeat(50), 10)).toBe(`${'x'.repeat(9)}…`);
   });
 });

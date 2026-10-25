@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
@@ -14,6 +14,7 @@ import {
 } from '../../../09-llm-providers/data-access/llm-provider.fixture';
 import {
   GLOBAL_SCOPE,
+  ConnectionTest,
   LlmScope,
   ProviderCard,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
@@ -58,6 +59,8 @@ describe('LlmFunctionsPanelComponent', () => {
       practical_grader: fakeResource({ modelDeploymentId: 'd1' }),
       generator: fakeResource({ modelDeploymentId: 'd1' }),
       authoring: fakeResource({ modelDeploymentId: 'd3' }),
+      open_answer_grader: fakeResource({ modelDeploymentId: 'd2' }),
+      agent: fakeResource({ modelDeploymentId: 'd1', inheritedFrom: 'TUTOR' }),
       embedding: fakeResource(undefined),
       chatModerationChain: fakeResource(undefined),
       active: fakeResource({ id: 'd3', modelId: 'claude-haiku-5-5', credentialName: 'Anthropic' }),
@@ -94,6 +97,7 @@ describe('LlmFunctionsPanelComponent', () => {
       dropEvaluatorCandidate: vi.fn(() => of(undefined)),
       saveForCourse: vi.fn(() => of({})),
       resetForCourse: vi.fn(() => of({})),
+      inheritAgentFromTutor: vi.fn(() => of(undefined)),
     };
     toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
@@ -150,7 +154,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().EMBEDDING.principal).toBeNull();
     expect(panel.overridesOf('TUTOR')).toBe(1);
     expect(panel.evaluatorState().activeLabel).toBe('claude-haiku-5-5 · Anthropic');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
   });
 
@@ -175,14 +179,14 @@ describe('LlmFunctionsPanelComponent', () => {
     const host = render();
 
     expect(panel.savedDrafts().PRACTICAL_GRADER.principal).toBe('p1|llama-3.3-70b-versatile');
-    expect(host.textContent).toContain('Corrector prácticos');
+    expect(host.textContent).toContain('Evaluador Práctico');
 
     panel.save('PRACTICAL_GRADER', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
 
     expect(models['saveSingle']).toHaveBeenCalledWith('PRACTICAL_GRADER', 'd2', expect.any(String));
     expect(resources['practical_grader'].reload).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith(
-      'Corrector prácticos actualizado',
+      'Evaluador Práctico actualizado',
       expect.any(String),
     );
   });
@@ -194,16 +198,96 @@ describe('LlmFunctionsPanelComponent', () => {
     const next = moderator?.nextElementSibling;
 
     expect(next?.tagName.toLowerCase()).toBe('app-llm-function-card');
-    expect(next?.textContent).toContain('Corrector prácticos');
+    expect(next?.textContent).toContain('Evaluador Práctico');
     expect(panel.functions().map(fn => fn.key)).toEqual([
       'TUTOR',
+      'AGENT',
       'MODERATOR',
       'EVALUATOR',
+      'OPEN_ANSWER_GRADER',
       'GENERATOR',
       'AUTHORING',
       'PRACTICAL_GRADER',
       'EMBEDDING',
     ]);
+  });
+
+  it('theOpenAnswerGraderHasItsOwnModel_savedAsASingleModel', () => {
+    const host = render();
+
+    expect(panel.savedDrafts().OPEN_ANSWER_GRADER.principal).toBe(
+      'p1|meta-llama/llama-guard-4-12b',
+    );
+    expect(host.textContent).toContain('Evaluador Teórico');
+
+    panel.save('OPEN_ANSWER_GRADER', { principal: 'p2|claude-haiku-5-5', backups: [] });
+
+    expect(models['saveSingle']).toHaveBeenCalledWith(
+      'OPEN_ANSWER_GRADER',
+      expect.any(String),
+      expect.any(String),
+    );
+    expect(resources['open_answer_grader'].reload).toHaveBeenCalled();
+  });
+
+  it('anLlmServiceWithoutTheOpenAnswerGrader_hidesItsCardWithoutBreakingTheScreen', () => {
+    const host = render();
+    resources['open_answer_grader'].error.set(problem(400));
+    resources['open_answer_grader'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.functions().map(fn => fn.key)).not.toContain('OPEN_ANSWER_GRADER');
+    expect(host.textContent).not.toContain('Evaluador Teórico');
+    expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+  });
+
+  describe('theAgent', () => {
+    it('withoutAModelOfItsOwn_usesTheTutorsAndSavesNothing', () => {
+      const host = render();
+
+      expect(panel.agentInheritedFrom()).toBe('TUTOR');
+      expect(panel.agentHasOwnModel()).toBe(false);
+      expect(panel.agentInheritedLabel()).toContain('llama-3.3-70b-versatile');
+      expect(panel.savedDrafts().AGENT).toEqual({ principal: null, backups: [] });
+      expect(host.textContent).toContain('Agente');
+      expect(host.textContent).toContain('Usa el modelo del Tutor');
+    });
+
+    it('withAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
+      render();
+      resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(panel.agentHasOwnModel()).toBe(true);
+      expect(panel.savedDrafts().AGENT.principal).toBe('p1|meta-llama/llama-guard-4-12b');
+
+      panel.reset('AGENT');
+
+      expect(models['inheritAgentFromTutor']).toHaveBeenCalled();
+      expect(resources['agent'].reload).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('El agente vuelve a usar el modelo del tutor.');
+    });
+
+    it('savesItsOwnModelAsASingleModel', () => {
+      render();
+
+      panel.save('AGENT', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+      expect(models['saveSingle']).toHaveBeenCalledWith('AGENT', 'd2', expect.any(String));
+      expect(resources['agent'].reload).toHaveBeenCalled();
+    });
+
+    it('anInheritanceThatCannotBeUndone_showsTheProblemAndKeepsTheModel', () => {
+      render();
+      resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });
+      models['inheritAgentFromTutor'].mockReturnValue(throwError(() => problem(500)));
+
+      panel.reset('AGENT');
+
+      expect(toast.error).toHaveBeenCalled();
+      expect(panel.busy().AGENT).toBe(false);
+    });
   });
 
   it('thePracticalGeneratorHasItsOwnModel_savedAsASingleModel', () => {
@@ -237,7 +321,7 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(panel.failed()).toBe(false);
-    expect(host.textContent).toContain('Corrector prácticos');
+    expect(host.textContent).toContain('Evaluador Práctico');
     expect(panel.savedDrafts().PRACTICAL_GRADER).toEqual({ principal: null, backups: [] });
   });
 
@@ -249,9 +333,9 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(panel.failed()).toBe(false);
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
-    expect(host.textContent).not.toContain('Corrector prácticos');
+    expect(host.textContent).not.toContain('Evaluador Práctico');
     const moderator = host.querySelector('app-chat-moderation-card');
-    expect(moderator?.nextElementSibling?.textContent).toContain('Embeddings');
+    expect(moderator?.nextElementSibling?.textContent).toContain('RAG');
   });
 
   it('thePracticalGeneratorWithoutModel_showsItsCardEmpty', () => {
@@ -287,7 +371,7 @@ describe('LlmFunctionsPanelComponent', () => {
         expect.arrayContaining(['AUTHORING', 'PRACTICAL_GRADER']),
       );
       expect(host.textContent).toContain('Generador prácticos');
-      expect(host.textContent).toContain('Corrector prácticos');
+      expect(host.textContent).toContain('Evaluador Práctico');
     });
 
     it('aFunctionTheCourseAssignmentsLackIsHidden_evenIfTheGlobalReadSucceeds', () => {
@@ -332,7 +416,7 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(panel.savedDrafts().GENERATOR).toEqual({ principal: null, backups: [] });
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
@@ -373,7 +457,7 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(host.textContent).toContain('Moderador del chat');
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
   });
 
   it('aCourseHidesThePlatformOnlyCards', () => {
@@ -785,7 +869,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.courseState('EVALUATOR')?.pending).toBe(true);
     panel.save('EVALUATOR', { principal: 'platform|d1', backups: [] });
     expect(toast.success).toHaveBeenCalledWith(
-      'Evaluador actualizado',
+      'Evaluador Tutor actualizado',
       'Queda pendiente de la calibración del curso.',
     );
   });
@@ -814,7 +898,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
   });
 
-  it('theModelsOfEachProviderAreAskedAgainOnlyOnRetry', () => {
+  it('refreshAndRetryReuseRecentProviderDiscovery', () => {
     render();
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);
 
@@ -826,7 +910,7 @@ describe('LlmFunctionsPanelComponent', () => {
     resources['cards'].value.set([GROQ_CARD, ANTHROPIC_CARD]);
     TestBed.tick();
     expect(resources['cards'].reload).toHaveBeenCalled();
-    expect(providers['testExisting']).toHaveBeenCalledTimes(4);
+    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
   });
 
   it('aFailedLoadOffersRetry', () => {
@@ -837,5 +921,41 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(host.textContent).toContain('No se pudieron cargar los modelos');
     panel.retry();
     expect(resources['cards'].reload).toHaveBeenCalled();
+  });
+  it('reopeningTheModelsPanelReusesRecentDiscovery', () => {
+    render();
+    fixture.destroy();
+    fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
+    fixture.componentRef.setInput('scope', GLOBAL_SCOPE);
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.discovered()['p1']).toHaveLength(1);
+  });
+
+  it('aCredentialRotationRefreshesOnlyThatProvidersDiscovery', () => {
+    render();
+    resources['cards'].value.set([
+      { ...GROQ_CARD, rotatedAt: '2026-10-24T12:00:01Z' },
+      ANTHROPIC_CARD,
+    ]);
+    TestBed.tick();
+    expect(providers['testExisting']).toHaveBeenCalledTimes(3);
+    expect(providers['testExisting']).toHaveBeenLastCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+  });
+
+  it('anEarlierScopesLateResponseDoesNotPopulateCurrentSelectors', () => {
+    render();
+    const pending = new Subject<ConnectionTest>();
+    providers['testExisting'].mockReturnValue(pending);
+    resources['cards'].value.set([{ ...GROQ_CARD, id: 'late' }]);
+    TestBed.tick();
+    fixture.componentRef.setInput('scope', COURSE);
+    resources['cards'].value.set([]);
+    fixture.detectChanges();
+    TestBed.tick();
+    pending.next({ latencyMs: 1, models: [{ modelId: 'old', displayName: 'Old', kind: 'chat' }] });
+    pending.complete();
+    expect(panel.discovered()).toEqual({});
   });
 });

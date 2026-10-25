@@ -1,34 +1,49 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
 
-import { GenericButtonStyle, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericSkeleton, GenericTabs, type GenericTabItem } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { TPipe } from '../../../../core/i18n';
-import { LlmScope } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
-import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  LlmScope,
+  MINE_SCOPE,
+} from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
+import { LlmProvidersPanelComponent } from '../../../admin/slices/09-llm-providers/pages/llm-providers-panel/llm-providers-panel.component';
 import { LlmFunctionsPanelComponent } from '../../../admin/slices/10-llm-models/pages/llm-functions-panel/llm-functions-panel.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CourseAiFunctionsSummaryComponent } from '../../ui/course-ai-functions-summary/course-ai-functions-summary.component';
-import { CourseAgentPanelComponent } from '../course-agent-panel/course-agent-panel.component';
-import { PersonalKeysPanelComponent } from '../personal-keys-panel/personal-keys-panel.component';
+import { MyKeysConsumptionComponent } from '../my-keys-consumption/my-keys-consumption.component';
+import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
+
+/** The two tabs of a teacher's course AI, in the order of the Backoffice (providers, then models). */
+export type CourseAiTab = 'providers' | 'models';
 
 /**
- * Curso → Configuración → IA del curso. Since 2026-10-21 a teacher turns on their personal key
- * ("Tu key en este curso") only for what they generate and for the students' tutor, and sees the
- * rest of the course AI read only; the keys themselves live in their account, and can also be added
- * from here. Only an ADMIN changes the platform models of the course.
+ * Curso → Configuración → IA del curso. A teacher sees the course AI read only, on the same cards
+ * the platform screen uses, and turns on their personal key ("Tu key en este curso") in the card of
+ * any function. The keys live in
+ * their account ("Mis keys") and are managed here with the same providers panel as there. The page
+ * has two tabs like the Backoffice (providers, models). Only an ADMIN changes the platform models of
+ * the course.
  */
 @Component({
   selector: 'app-cohort-ai-settings-page',
   imports: [
-    CourseAgentPanelComponent,
-    CourseAiFunctionsSummaryComponent,
-    GenericButtonStyle,
+    CourseAiPanelComponent,
     GenericSkeleton,
+    GenericTabs,
     LlmFunctionsPanelComponent,
-    PersonalKeysPanelComponent,
-    RouterLink,
+    LlmProvidersPanelComponent,
+    MyKeysConsumptionComponent,
     TPipe,
   ],
   templateUrl: './cohort-ai-settings-page.component.html',
@@ -38,8 +53,30 @@ import { PersonalKeysPanelComponent } from '../personal-keys-panel/personal-keys
 export class CohortAiSettingsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
-  private readonly models = inject(FunctionModelsService);
+  private readonly i18n = inject(I18nPort);
+
+  /** The open tab; `?tab=providers|models` opens it from a link and survives a refresh. */
+  private readonly queryTab = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params): CourseAiTab => (params.get('tab') === 'providers' ? 'providers' : 'models')),
+    ),
+    { initialValue: 'models' },
+  );
+  /** Follows the URL when it changes under the page (back button); a click sets it right away. */
+  readonly activeTab = linkedSignal<CourseAiTab>(() => this.queryTab());
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'providers', label: this.i18n.t('courses.aiSettings.tabs.providers') },
+      { id: 'models', label: this.i18n.t('courses.aiSettings.tabs.models') },
+    ];
+  });
+
+  /** The keys a teacher manages here are their own, the same ones as in the account. */
+  readonly mine = MINE_SCOPE;
+  private readonly personalKeys = viewChild(CourseAiPanelComponent);
 
   /** An ADMIN changes the platform models of the course; a teacher only reads them. */
   readonly isAdmin = computed(() => this.auth.currentUser()?.role === 'ADMIN');
@@ -48,19 +85,6 @@ export class CohortAiSettingsPageComponent {
     const id = this.facade.cohort()?.id;
     return id ? { kind: 'course', courseId: id } : null;
   });
-  private readonly teacherCourseId = computed(() =>
-    this.isAdmin() ? undefined : this.facade.cohort()?.id,
-  );
-
-  readonly assignments = this.models.courseAssignmentsResource(() => this.teacherCourseId());
-  readonly deployments = this.models.courseDeploymentsResource(() => this.teacherCourseId());
-  readonly activations = this.models.personalKeysResource(() => this.teacherCourseId());
-  readonly personalTutor = computed(
-    () => this.activations.value().find(item => item.function === 'tutor') ?? null,
-  );
-  readonly summaryLoading = computed(
-    () => this.assignments.isLoading() && this.assignments.value().length === 0,
-  );
 
   /** The course evaluator waits for the course calibration: open that page. */
   goToCalibration(): void {
@@ -70,14 +94,20 @@ export class CohortAiSettingsPageComponent {
     }
   }
 
-  /** A personal key was turned on or off: the tutor line of the summary follows it. */
-  reloadSummary(): void {
-    this.activations.reload();
+  /** @param tab id of the tab the teacher chose */
+  selectTab(tab: string): void {
+    const id: CourseAiTab = tab === 'providers' ? 'providers' : 'models';
+    this.activeTab.set(id);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: id },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
-  /** Retry after the read-only summary failed to load. */
-  retrySummary(): void {
-    this.assignments.reload();
-    this.deployments.reload();
+  /** A key was added, edited, rotated or removed: the models to turn on follow it. */
+  refreshPersonalKeys(): void {
+    this.personalKeys()?.refreshKeys();
   }
 }

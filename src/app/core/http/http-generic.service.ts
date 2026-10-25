@@ -11,7 +11,8 @@ import {
   HttpResourceRequest,
 } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
+
+import { API_BASE_URL } from './api-base-url.token';
 
 /**
  * Standard HTTP options for requests.
@@ -36,7 +37,7 @@ export interface RequestOptions {
 })
 export class HttpGenericService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = environment.apiUrl;
+  private readonly baseUrl = inject(API_BASE_URL);
 
   /**
    * Helper to normalize the endpoint URL.
@@ -134,5 +135,17 @@ export class HttpGenericService {
    */
   delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     return this.http.delete<T>(this.resolveUrl(endpoint), options);
+  }
+
+  /**
+   * DELETE request that carries a JSON body, e.g. the password and 2FA code that confirm the
+   * deletion of an account. Plain `delete` takes no body.
+   */
+  deleteWithBody<T, B = unknown>(
+    endpoint: string,
+    body: B,
+    options?: RequestOptions,
+  ): Observable<T> {
+    return this.http.request<T>('delete', this.resolveUrl(endpoint), { ...(options ?? {}), body });
   }
 }

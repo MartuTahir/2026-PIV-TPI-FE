@@ -145,7 +145,7 @@
   }
 
   .row {
-    grid-template-columns: 6rem minmax(0, 1fr);
+    grid-template-columns: 4rem minmax(0, 1fr);
     row-gap: var(--space-2);
   }
 

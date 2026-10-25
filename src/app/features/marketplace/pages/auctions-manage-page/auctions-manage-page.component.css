@@ -59,7 +59,7 @@
 .auctions-list {
   container-type: inline-size;
   display: grid;
-  grid-template-columns: 6rem minmax(min(12rem, 40%), 1fr) repeat(2, minmax(0, max-content));
+  grid-template-columns: 4rem minmax(min(12rem, 40%), 1fr) repeat(2, minmax(0, max-content));
   gap: var(--space-3) var(--space-4);
   margin: 0;
   padding: 0;

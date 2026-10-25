@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -8,20 +9,24 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { finalize, map } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCard,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericDateTimeField,
   GenericDrawer,
   GenericIcon,
-  GenericTooltip,
   GenericInput,
-  type GenericIconName,
+  GenericImportButton,
+  GenericModal,
+  GenericOptionCards,
+  type GenericOptionCard,
   GenericSearchField,
   GenericSegmented,
   type GenericSegmentedOption,
@@ -35,7 +40,19 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { CONTENT_FILE_ACCEPT } from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
+import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
+import {
+  HTML_PAGE_MAX_BYTES,
+  htmlPageBytes,
+  htmlPageFragment,
+  renderHtmlPage,
+  sanitizeHtmlPage,
+} from '../../../courses/data-access/html-page';
+import type { ContentPreview } from '../../../courses/data-access/content-preview';
+import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
+import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import {
@@ -44,7 +61,6 @@ import {
   type ChallengePoolCatalog,
   type ChallengePoolChoices,
   type ChallengePoolType,
-  type MotorChallengeDefaults,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
   ICON_KEYS,
@@ -60,8 +76,8 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
+import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
 import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
-import { LIVES_POLICY_HELP } from '../lives-policy-help';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
   countIsInvalid,
@@ -69,7 +85,6 @@ import {
   isChallengeType,
   isoToLocalDateTime,
   localDateTimeToIso,
-  todayLocalDateTime,
   windowClosesBeforeItOpens,
 } from './editor-mappers';
 
@@ -105,9 +120,6 @@ export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
 /** Tabs the node editor shows: identity, availability, rules (when it has any) and appearance. */
 export type NodeEditorTab = 'identity' | 'availability' | 'rules';
-
-/** Which challenge the node uses: one from the Motor catalog, or a new one authored there. */
-export type ChallengeChoiceTab = 'existing' | 'new';
 
 /**
  * Prefix of the tab and panel ids the dialog renders. It must match what `GenericTabs`
@@ -176,32 +188,36 @@ export interface PendingLink {
  * Where the content of a new reading comes from: the unit's files, a file uploaded now, or an HTML
  * page written now.
  */
-type MaterialSource = 'unit' | 'new' | 'html';
+type MaterialSource = 'new' | 'link' | 'video' | 'html';
+type ExternalResourceType = 'LINK' | 'VIDEO_EXTERNAL';
+type RichContentFormat = 'html' | 'markdown';
+type RichContentEditorTab = 'edit' | 'preview';
 
-/** One way to give a new reading its content: a small button with a tooltip that explains it. */
-interface MaterialSourceOption {
-  readonly value: MaterialSource;
-  readonly icon: GenericIconName;
+interface PublishedResource {
+  readonly id: string;
   readonly title: string;
-  readonly description: string;
 }
 
+/** One clearly explained source from which a new reading can get its content. */
 @Component({
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
     OverlayFocusDirective,
-    HelpHintComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericDateTimeField,
     GenericDrawer,
     GenericIcon,
-    GenericTooltip,
     GenericInput,
+    GenericImportButton,
+    GenericModal,
+    GenericOptionCards,
     GenericSearchField,
     GenericSegmented,
     GenericSelect,
@@ -209,18 +225,16 @@ interface MaterialSourceOption {
     GenericSwitch,
     GenericTabs,
     GenericTextarea,
-    HelpHintComponent,
+    MonacoEditorComponent,
+    ContentPreviewComponent,
+    HtmlPageFrameComponent,
     Icon3dComponent,
-    RouterLink,
     TPipe,
   ],
   templateUrl: './entity-editor-dialog.component.html',
   styleUrl: './entity-editor-dialog.component.css',
 })
 export class EntityEditorDialogComponent {
-  /** Help of the lives policy, shared with the creation wizard (K-06). */
-  protected readonly livesHelp = LIVES_POLICY_HELP;
-
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
   readonly initialTitle = input('');
@@ -241,15 +255,14 @@ export class EntityEditorDialogComponent {
   readonly initialIconKey = input<IconKey | undefined>(undefined);
   /** Courses material the reading node is linked to (HU-04); undefined when none. */
   readonly initialContentId = input<string | undefined>(undefined);
+  /** A saved HTML or Markdown resource opens directly in its source workspace. */
+  readonly openRichContentFormat = input<RichContentFormat | null>(null);
   /** Files of the unit the reading node can be linked to, as read from Courses (T-04.3). */
   readonly materials = input<MaterialChoices>({ status: 'unmatched', materials: [] });
   /** Motor challenges of both modalities a challenge node can link to (HU-47). */
   readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
-  /**
-   * Configuration the chosen challenge already has in the Motor (E-03): the editor shows it in the
-   * fields and the teacher overrides it for this node. `null` while it is being read or unknown.
-   */
-  readonly challengeDefaults = input<MotorChallengeDefaults | null>(null);
+  /** Retries reported by the Motor (P-23): shown read-only, never edited here. */
+  readonly retriesFromMotor = input<number | null>(null);
   /** Whether the course has the platform AI on. A course with it off turns the node's AI off. */
   readonly aiEnabled = input(true);
   /** Whether the saved node already uses the AI (backend `uses_ai`); absent means off. */
@@ -276,11 +289,6 @@ export class EntityEditorDialogComponent {
 
   /** What the rule of the node can require: the nodes above it in its unit (HU-06). */
   readonly ruleCandidates = input<readonly RuleCandidate[]>([]);
-  /**
-   * Where «Agregar regla» goes: the requirements picker of this node. Absent hides the action, for
-   * a host that cannot build the link (a new node has no rule yet).
-   */
-  readonly ruleLink = input<string | undefined>(undefined);
   /** Saved prerequisites of the node, the starting point of the rule section. */
   readonly initialRuleIds = input<readonly string[]>([]);
   /** Saved mode of the rule, the starting point of the rule section. */
@@ -293,6 +301,11 @@ export class EntityEditorDialogComponent {
 
   /** A new reading can send the teacher to upload its resource (the host handles it). */
   readonly canAddResource = input(false);
+  /** HTML pages are published inside a Courses section, unlike cohort-level OWN materials. */
+  readonly allowHtmlPage = input(true);
+  /** Destination for an inline upload started from this drawer. */
+  readonly courseCohortId = input<string | null>(null);
+  readonly courseSectionId = input<string>();
   /** The reading comes back from uploading its resource: link it once it is listed. */
   readonly pendingLink = input<PendingLink | null>(null);
 
@@ -303,6 +316,8 @@ export class EntityEditorDialogComponent {
   readonly addHtmlPage = output<EditorResult>();
   /** The resource uploaded meanwhile got linked on its own: the host confirms it (a toast). */
   readonly materialLinked = output<string>();
+  /** Emitted after an inline upload so the host refreshes its material cache. */
+  readonly resourceUploaded = output<string>();
   readonly cancelled = output<void>();
   /** The teacher asks to read the materials again after Courses failed. */
   readonly retryMaterials = output<void>();
@@ -318,6 +333,9 @@ export class EntityEditorDialogComponent {
   readonly challengeSelected = output<string>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly courseContentService = inject(CourseContentService, { optional: true });
+  private readonly courseHtmlPageService = inject(CourseHtmlPageService, { optional: true });
 
   readonly title = signal('');
   readonly description = signal('');
@@ -354,8 +372,6 @@ export class EntityEditorDialogComponent {
 
   /** Open tab of the node editor; the other kinds show their whole form at once. */
   readonly activeTab = signal<NodeEditorTab>('identity');
-  /** Which challenge the node uses: one of the catalog, or a new one authored in the Motor. */
-  readonly challengeTab = signal<ChallengeChoiceTab>('existing');
   /** Prefix `GenericTabs` derives the tab and panel ids from; the panels below repeat them. */
   protected readonly tabPrefix = TAB_PREFIX;
 
@@ -364,7 +380,107 @@ export class EntityEditorDialogComponent {
   readonly challengeTypeFilter = signal<ChallengeTypeFilter>('ALL');
   readonly challengeDifficultyFilter = signal<'ALL' | Difficulty>('ALL');
 
-  readonly materialSource = signal<MaterialSource>('unit');
+  /** New readings wait for the teacher to explicitly choose their content source. */
+  readonly materialSource = signal<MaterialSource | undefined>(undefined);
+  readonly uploadModalOpen = signal(false);
+  readonly selectedUploadFiles = signal<File[]>([]);
+  readonly uploadingResource = signal(false);
+  readonly uploadError = signal('');
+  readonly resourceLimitError = signal('');
+  readonly publishedResources = signal<readonly PublishedResource[]>([]);
+  readonly resourcePublishedNotice = signal(false);
+  readonly resourceRemovalOpen = signal(false);
+  readonly resourceToRemove = signal<PublishedResource | null>(null);
+  readonly removingResourceId = signal<string | null>(null);
+  readonly resourceRemovalError = signal('');
+  private resourcePublishedNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+  readonly fileAccept = CONTENT_FILE_ACCEPT;
+  readonly externalModalOpen = signal(false);
+  readonly externalResourceType = signal<ExternalResourceType>('LINK');
+  readonly externalUrl = signal('');
+  readonly externalError = signal('');
+  readonly htmlEditorOpen = signal(false);
+  readonly richContentFormat = signal<RichContentFormat>('html');
+  readonly richContentEditorTab = signal<RichContentEditorTab>('edit');
+  /** Each format owns a distinct draft; switching syntax never converts or overwrites it. */
+  readonly richContentSources = signal<Record<RichContentFormat, string>>({
+    html: '',
+    markdown: '',
+  });
+  readonly richContentSource = computed(() => this.richContentSources()[this.richContentFormat()]);
+  readonly htmlLoading = signal(false);
+  readonly htmlSaving = signal(false);
+  readonly htmlSaveError = signal('');
+  readonly htmlFileError = signal('');
+  readonly htmlFileAccept = '.html,.htm,.md,.markdown,text/html,text/markdown';
+  readonly htmlTooLarge = computed(
+    () =>
+      htmlPageBytes(
+        this.richContentFormat() === 'markdown'
+          ? this.richContentSource()
+          : sanitizeHtmlPage(this.richContentSource()).html,
+      ) > HTML_PAGE_MAX_BYTES,
+  );
+  readonly htmlIsEmpty = computed(() =>
+    this.richContentFormat() === 'markdown'
+      ? !this.richContentSource().trim()
+      : !sanitizeHtmlPage(this.richContentSource()).html.replace(/<[^>]*>|&nbsp;|\s/g, ''),
+  );
+  readonly htmlCanSave = computed(
+    () =>
+      !!this.courseCohortId() &&
+      !!this.courseSectionId() &&
+      !!this.title().trim() &&
+      !this.htmlLoading() &&
+      !this.htmlSaving() &&
+      !this.htmlIsEmpty() &&
+      !this.htmlTooLarge(),
+  );
+  /** The author can switch between writing source and checking the student-facing result. */
+  readonly richContentEditorTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'edit', label: this.i18n.t('entityEditor.richContentEditTab') },
+      { id: 'preview', label: this.i18n.t('entityEditor.richContentPreviewTab') },
+    ];
+  });
+  /** The same sanitized and sandboxed HTML document that students receive. */
+  readonly htmlPreviewDocument = computed(() =>
+    renderHtmlPage(
+      this.richContentSource(),
+      this.title().trim() || this.i18n.t('entityEditor.richContentPreviewFallbackTitle'),
+      this.i18n.lang(),
+    ),
+  );
+  /** The exact Markdown viewer students use, with the editor source as its input. */
+  readonly markdownPreview = computed<ContentPreview>(() => ({
+    kind: 'markdown',
+    text: this.richContentSource(),
+    truncated: false,
+  }));
+  /** Resource currently linked to an existing reading; fall back to its node name while loading. */
+  readonly currentLinkedResource = computed<PublishedResource | null>(() => {
+    if (this.isNew() || this.contentId() === NO_MATERIAL) return null;
+    const material = this.materials().materials.find(entry => entry.contentId === this.contentId());
+    return {
+      id: this.contentId(),
+      title: material?.title ?? this.title().trim(),
+    };
+  });
+
+  readonly visibleResources = computed<readonly PublishedResource[]>(() => {
+    this.i18n.lang();
+    const resources = this.publishedResources();
+    const current = this.currentLinkedResource();
+    return current && !resources.some(resource => resource.id === current.id)
+      ? [current, ...resources]
+      : resources;
+  });
+
+  /** A theoretical node can be associated with exactly one file or external resource. */
+  readonly hasAssociatedResource = computed(
+    () => this.contentId() !== NO_MATERIAL || this.publishedResources().length > 0,
+  );
   /** Title of the resource linked on the way back, for the notice. */
   readonly linkedName = signal('');
   /** File linked on its own on the way back: marked as linked while it stays the chosen one. */
@@ -387,27 +503,18 @@ export class EntityEditorDialogComponent {
       this.initialNodeType() === 'theory',
   );
 
-  /**
-   * Offers uploading the resource of a new reading, besides picking a file of the unit. Not while
-   * the unit has no Courses section: an upload would have nowhere to go.
-   */
+  /** Offers every resource source when the hosting Courses section can publish it. */
   readonly offerResourceChoice = computed(
     () =>
       this.kind() === 'node' &&
-      this.isNew() &&
       this.canAddResource() &&
-      this.materials().status !== 'unmatched',
+      (this.isNew() || this.contentId() === NO_MATERIAL),
   );
 
-  readonly materialSourceOptions = computed<MaterialSourceOption[]>(() => {
+  /** Existing readings keep their chosen file visible; new ones reveal it after the source choice. */
+  readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
     this.i18n.lang();
     return [
-      {
-        value: 'unit',
-        icon: 'folder',
-        title: this.i18n.t('entityEditor.materialSourceUnit'),
-        description: this.i18n.t('entityEditor.materialSourceUnitHint'),
-      },
       {
         value: 'new',
         icon: 'upload',
@@ -415,22 +522,28 @@ export class EntityEditorDialogComponent {
         description: this.i18n.t('entityEditor.materialSourceNewHint'),
       },
       {
-        value: 'html',
-        icon: 'edit',
-        title: this.i18n.t('entityEditor.materialSourceHtml'),
-        description: this.i18n.t('entityEditor.materialSourceHtmlHint'),
+        value: 'link',
+        icon: 'link',
+        title: this.i18n.t('entityEditor.materialSourceLink'),
+        description: this.i18n.t('entityEditor.materialSourceLinkHint'),
       },
+      {
+        value: 'video',
+        icon: 'video',
+        title: this.i18n.t('entityEditor.materialSourceVideo'),
+        description: this.i18n.t('entityEditor.materialSourceVideoHint'),
+      },
+      ...(this.allowHtmlPage()
+        ? [
+            {
+              value: 'html' as const,
+              icon: 'edit' as const,
+              title: this.i18n.t('entityEditor.materialSourceRichContentMarkdown'),
+              description: this.i18n.t('entityEditor.materialSourceRichContentMarkdownHint'),
+            },
+          ]
+        : []),
     ];
-  });
-
-  /**
-   * Notice of a reading coming back from uploading its resource: what was linked or, once the
-   * files are listed without it, why it is not there.
-   */
-  readonly linkNotice = computed<'linked' | 'missing' | null>(() => {
-    if (!this.pendingLink()) return null;
-    if (this.linkedName()) return 'linked';
-    return this.materials().status === 'loading' ? null : 'missing';
   });
 
   /**
@@ -514,9 +627,6 @@ export class EntityEditorDialogComponent {
     const read = (title: string, body: string): string =>
       `${this.i18n.t(title)} ${this.i18n.t(body)}`;
     if (this.kind() !== 'node') return '';
-    if (this.nodeType() === 'theory' && this.linkNotice() === 'missing') {
-      return read('entityEditor.missingResourceTitle', 'entityEditor.missingResourceBody');
-    }
     if (!this.isChallengeType()) return '';
     switch (this.challengeCatalog().status) {
       case 'error':
@@ -651,6 +761,9 @@ export class EntityEditorDialogComponent {
   }
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
+    });
     queueMicrotask(() => {
       this.title.set(this.initialTitle());
       this.description.set(this.initialDescription());
@@ -668,27 +781,19 @@ export class EntityEditorDialogComponent {
       this.available.set(this.initialAvailable());
       this.iconKey.set(this.initialIconKey());
       this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
+      const richContentFormat = this.openRichContentFormat();
+      if (richContentFormat) this.openHtmlEditor(richContentFormat);
       this.materialTouched.set(false);
       this.ruleIds.set([...this.initialRuleIds()]);
       this.ruleMode.set(this.initialRuleMode());
 
       this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
-      this.availableFromField.set(
-        isoToLocalDateTime(this.initialAvailableFrom()) || this.defaultAvailableFrom(),
-      );
+      this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
       this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
       this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
       this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
       this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
       this.initialized.set(true);
-    });
-    // A challenge is chosen (or its configuration comes back from the Motor): show what the
-    // challenge already says in the fields the node overrides, without overwriting what the
-    // teacher saved or typed for this node (E-03).
-    effect(() => {
-      const defaults = this.challengeDefaults();
-      if (!defaults || !this.initialized()) return;
-      untracked(() => this.applyChallengeDefaults(defaults));
     });
     // The parent can select a challenge authored elsewhere on a dialog that is already open
     // (hand-back from the authoring flow). The initial inputs are copied only once above, so
@@ -732,18 +837,308 @@ export class EntityEditorDialogComponent {
     });
   }
 
-  /** Switches between picking a file of the unit and uploading a new resource. */
+  /** Starts the selected inline resource flow without leaving the node drawer. */
   setMaterialSource(value: string | undefined): void {
-    // Uploading takes the teacher straight to the section resources; what was typed waits.
+    if (this.hasAssociatedResource()) {
+      this.resourceLimitError.set(this.i18n.t('entityEditor.singleResourceLimit'));
+      return;
+    }
+    this.resourceLimitError.set('');
     if (value === 'new') {
-      this.goAddResource();
+      this.openUploadModal();
       return;
     }
     if (value === 'html') {
-      this.addHtmlPage.emit(this.snapshot());
+      this.openHtmlEditor('html');
       return;
     }
-    this.materialSource.set('unit');
+    if (value === 'link' || value === 'video') {
+      this.externalResourceType.set(value === 'link' ? 'LINK' : 'VIDEO_EXTERNAL');
+      this.externalUrl.set('');
+      this.externalError.set('');
+      this.externalModalOpen.set(true);
+    }
+  }
+
+  /** Replaces the drawer body with the HTML authoring workspace, preserving the node draft. */
+  openHtmlEditor(format: RichContentFormat): void {
+    this.htmlSaveError.set('');
+    this.htmlFileError.set('');
+    this.richContentFormat.set(format);
+    this.richContentEditorTab.set('edit');
+    this.htmlEditorOpen.set(true);
+    const contentId = this.contentId();
+    const service = this.courseHtmlPageService;
+    if (!contentId || !service) return;
+    this.htmlLoading.set(true);
+    service
+      .source(contentId)
+      .pipe(finalize(() => this.htmlLoading.set(false)))
+      .subscribe({
+        next: source => this.setRichContentSource(source, format),
+        error: () => this.htmlSaveError.set(this.i18n.t('courses.htmlPage.loadPageErrorBody')),
+      });
+  }
+
+  /** Sets the syntax and publication format chosen explicitly by the teacher. */
+  setRichContentFormat(format: string): void {
+    if (this.htmlSaving()) return;
+    if (format !== 'html' && format !== 'markdown') return;
+    this.richContentFormat.set(format);
+  }
+
+  /** Writes only the draft of the selected format, preserving the other syntax untouched. */
+  setRichContentSource(source: string, format = this.richContentFormat()): void {
+    this.richContentSources.update(sources => ({ ...sources, [format]: source }));
+  }
+
+  closeHtmlEditor(): void {
+    if (this.htmlSaving()) return;
+    this.htmlEditorOpen.set(false);
+    this.clearMaterialSourceSelection();
+  }
+
+  /** Loads a local HTML file into the inline editor without leaving the node drawer. */
+  async selectHtmlFile(files: File[]): Promise<void> {
+    const file = files[0];
+    this.htmlFileError.set('');
+    if (!file) return;
+    const markdown = /\.(md|markdown)$/i.test(file.name) || file.type === 'text/markdown';
+    const html = /\.html?$/i.test(file.name) || file.type === 'text/html';
+    if (!markdown && !html) {
+      this.htmlFileError.set(this.i18n.t('courses.htmlPage.fileType'));
+      return;
+    }
+    if (file.size > HTML_PAGE_MAX_BYTES * 2) {
+      this.htmlFileError.set(
+        this.i18n.t('courses.htmlPage.tooLarge', {
+          max: Math.round(HTML_PAGE_MAX_BYTES / 1024),
+        }),
+      );
+      return;
+    }
+    const source = await file.text();
+    const format: RichContentFormat = markdown ? 'markdown' : 'html';
+    this.richContentFormat.set(format);
+    this.setRichContentSource(markdown ? source : htmlPageFragment(source), format);
+    this.adoptTitleFromFile(file);
+  }
+
+  saveHtmlEditor(): void {
+    const cohortId = this.courseCohortId();
+    const sectionId = this.courseSectionId();
+    const htmlService = this.courseHtmlPageService;
+    const contentService = this.courseContentService;
+    if (
+      !cohortId ||
+      !sectionId ||
+      !this.htmlCanSave() ||
+      (this.richContentFormat() === 'html' && !htmlService) ||
+      (this.richContentFormat() === 'markdown' && !contentService)
+    )
+      return;
+    this.htmlSaving.set(true);
+    this.htmlSaveError.set('');
+    const title = this.title().trim();
+    const source = this.richContentSource();
+    const previousContentId = this.contentId();
+    const publication =
+      this.richContentFormat() === 'markdown'
+        ? previousContentId
+          ? contentService!.replaceFile(cohortId, sectionId, previousContentId, {
+              type: 'FILE',
+              title,
+              file: new File([source], `${title}.md`, { type: 'text/markdown' }),
+            })
+          : contentService!.publish(
+              cohortId,
+              {
+                type: 'FILE',
+                title,
+                file: new File([source], `${title}.md`, { type: 'text/markdown' }),
+              },
+              sectionId,
+            )
+        : previousContentId
+          ? htmlService!
+              .replace(cohortId, sectionId, previousContentId, title, source)
+              .pipe(map(replacement => replacement.content))
+          : htmlService!.publish(cohortId, sectionId, title, source);
+    publication.pipe(finalize(() => this.htmlSaving.set(false))).subscribe({
+      next: content => {
+        this.contentId.set(content.id);
+        this.recordPublishedResource(content.id, content.title);
+        this.htmlEditorOpen.set(false);
+        this.clearMaterialSourceSelection();
+      },
+      error: () => this.htmlSaveError.set(this.i18n.t('courses.htmlPage.errors.generic')),
+    });
+  }
+
+  openUploadModal(): void {
+    this.uploadError.set('');
+    this.selectedUploadFiles.set([]);
+    this.uploadModalOpen.set(true);
+  }
+
+  closeUploadModal(): void {
+    if (this.uploadingResource()) return;
+    this.uploadModalOpen.set(false);
+    this.selectedUploadFiles.set([]);
+    this.clearMaterialSourceSelection();
+  }
+
+  onUploadModalOpenChange(open: boolean): void {
+    if (open) this.uploadModalOpen.set(true);
+    else this.closeUploadModal();
+  }
+
+  closeExternalModal(): void {
+    if (this.uploadingResource()) return;
+    this.externalModalOpen.set(false);
+    this.clearMaterialSourceSelection();
+  }
+
+  onExternalModalOpenChange(open: boolean): void {
+    if (open) this.externalModalOpen.set(true);
+    else this.closeExternalModal();
+  }
+
+  submitExternalResource(): void {
+    const cohortId = this.courseCohortId();
+    const sectionId = this.courseSectionId();
+    const title = this.title().trim();
+    const url = this.externalUrl().trim();
+    const service = this.courseContentService;
+    if (!cohortId || !sectionId || !service || this.uploadingResource()) return;
+    if (!this.isValidExternalUrl(url)) {
+      this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
+      return;
+    }
+
+    this.uploadingResource.set(true);
+    this.externalError.set('');
+    service
+      .publish(cohortId, { type: this.externalResourceType(), title, url }, sectionId)
+      .pipe(finalize(() => this.uploadingResource.set(false)))
+      .subscribe({
+        next: content => {
+          this.contentId.set(content.id);
+          // Keep the URL on the roadmap node as well as on the Courses resource. This makes
+          // external links/videos immediately openable and lets older node contracts resolve them.
+          this.url.set(url);
+          this.recordPublishedResource(content.id, content.title);
+          this.externalModalOpen.set(false);
+          this.clearMaterialSourceSelection();
+        },
+        error: () => this.externalError.set(this.i18n.t('entityEditor.uploadError')),
+      });
+  }
+
+  private isValidExternalUrl(value: string): boolean {
+    try {
+      const parsed = new URL(value);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
+  selectUploadFiles(files: File[]): void {
+    const selected = files.slice(0, 1);
+    this.selectedUploadFiles.set(selected);
+    if (selected[0]) this.adoptTitleFromFile(selected[0]);
+    this.uploadError.set('');
+  }
+
+  submitUpload(): void {
+    const [file] = this.selectedUploadFiles();
+    const cohortId = this.courseCohortId();
+    const sectionId = this.courseSectionId();
+    const service = this.courseContentService;
+    if (!file || !cohortId || !sectionId || !service || this.uploadingResource()) return;
+
+    this.uploadingResource.set(true);
+    this.uploadError.set('');
+    service
+      .publish(cohortId, { type: 'FILE', title: this.title().trim() || file.name, file }, sectionId)
+      .pipe(finalize(() => this.uploadingResource.set(false)))
+      .subscribe({
+        next: content => {
+          this.contentId.set(content.id);
+          this.recordPublishedResource(content.id, content.title);
+          // The success callback runs before `finalize` clears the busy flag, so close directly.
+          this.uploadModalOpen.set(false);
+          this.selectedUploadFiles.set([]);
+          this.clearMaterialSourceSelection();
+        },
+        error: () => this.uploadError.set(this.i18n.t('entityEditor.uploadError')),
+      });
+  }
+
+  /** A typed node title wins; otherwise the chosen file gives the reading a useful default name. */
+  private adoptTitleFromFile(file: File): void {
+    if (!this.title().trim()) this.title.set(file.name.slice(0, NAME_MAX_LENGTH));
+  }
+
+  /** A source card is a launcher, not a persistent selection: clear it when its flow ends. */
+  private clearMaterialSourceSelection(): void {
+    this.materialSource.set(undefined);
+  }
+
+  /** Keeps newly published resources visible and manageable until the drawer is saved or closed. */
+  private recordPublishedResource(id: string, title: string): void {
+    this.publishedResources.update(resources => [
+      ...resources.filter(resource => resource.id !== id),
+      { id, title },
+    ]);
+    this.resourcePublishedNotice.set(true);
+    if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
+    this.resourcePublishedNoticeTimer = setTimeout(() => {
+      this.resourcePublishedNotice.set(false);
+      this.resourcePublishedNoticeTimer = null;
+    }, 3000);
+    this.resourceUploaded.emit(title);
+  }
+
+  askRemovePublishedResource(resource: PublishedResource): void {
+    this.resourceRemovalError.set('');
+    this.resourceToRemove.set(resource);
+    this.resourceRemovalOpen.set(true);
+  }
+
+  cancelRemovePublishedResource(): void {
+    if (this.removingResourceId()) return;
+    this.resourceRemovalOpen.set(false);
+    this.resourceToRemove.set(null);
+  }
+
+  confirmRemovePublishedResource(): void {
+    const resource = this.resourceToRemove();
+    const service = this.courseContentService;
+    if (!resource || !service || this.removingResourceId()) return;
+    this.removingResourceId.set(resource.id);
+    this.resourceRemovalError.set('');
+    service
+      .deleteContent(resource.id)
+      .pipe(finalize(() => this.removingResourceId.set(null)))
+      .subscribe({
+        next: () => {
+          const remaining = this.visibleResources().filter(item => item.id !== resource.id);
+          this.publishedResources.update(resources =>
+            resources.filter(item => item.id !== resource.id),
+          );
+          if (this.contentId() === resource.id) {
+            this.contentId.set(remaining[0]?.id ?? NO_MATERIAL);
+            if (remaining.length === 0) this.url.set('');
+          }
+          this.resourceRemovalOpen.set(false);
+          this.resourceToRemove.set(null);
+          this.resourceUploaded.emit('');
+        },
+        error: () =>
+          this.resourceRemovalError.set(this.i18n.t('entityEditor.resourceRemovalError')),
+      });
   }
 
   /** Leaves to upload the resource, handing over what was typed so it comes back. */
@@ -789,6 +1184,7 @@ export class EntityEditorDialogComponent {
    * node needs its material too: there are no nodes without content.
    */
   readonly canSave = computed(() => {
+    if (this.uploadingResource()) return false;
     if (!this.title().trim() || this.titleError()) return false;
     if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
     if (this.kind() !== 'node') return true;
@@ -804,7 +1200,9 @@ export class EntityEditorDialogComponent {
    */
   readonly hasMaterial = computed(() => {
     if (this.url().trim()) return true;
-    if (this.materials().status === 'ready') return this.contentId() !== NO_MATERIAL;
+    if (this.contentId() !== NO_MATERIAL) return true;
+    // The unit files are listed and none is linked: the reading has no content yet.
+    if (this.materials().status === 'ready') return false;
     return !this.isNew();
   });
 
@@ -932,6 +1330,15 @@ export class EntityEditorDialogComponent {
     ];
   });
 
+  /** HTML and Markdown are deliberately explicit: pasted source has no reliable file extension. */
+  readonly richContentFormatOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'html', label: this.i18n.t('courses.sectionEditor.formatOptions.HTML') },
+      { value: 'markdown', label: this.i18n.t('courses.sectionEditor.formatOptions.MARKDOWN') },
+    ];
+  });
+
   /** Whether the course allows the AI on this node: the switch is off and locked when it does not. */
   readonly aiAllowed = computed(() => this.aiEnabled());
 
@@ -944,65 +1351,15 @@ export class EntityEditorDialogComponent {
   });
 
   /**
-   * Opening of a node that is being created: today, so it is usable as soon as it is saved (E-04).
-   * An existing node keeps the window it already has.
+   * Retries of the challenge the node has chosen right now, with the precedence the teacher needs:
+   * leaving the node's attempts empty uses the challenge's own. Hidden without a challenge.
    */
-  private defaultAvailableFrom(): string {
-    return this.isNew() ? todayLocalDateTime() : '';
-  }
-
-  /**
-   * Shows the configuration of the chosen challenge in the fields the node overrides (E-03). Only
-   * empty fields are filled: a value the teacher typed or saved here is never replaced, since that
-   * value is exactly the per-node override the panel exists for.
-   *
-   * The challenge contract carries the retries, the time limit, the allowed item effects and the AI
-   * switch (its current version settings); anything it does not say leaves the field empty, which
-   * keeps the Motor deciding.
-   */
-  private applyChallengeDefaults(defaults: MotorChallengeDefaults): void {
-    if (this.kind() !== 'node' || !this.isChallengeType() || !this.challengeId()) return;
-    if (this.allowedRetriesField() === '' && defaults.retries !== null) {
-      this.allowedRetriesField.set(this.textOfCount(defaults.retries));
-    }
-    if (this.timeLimitField() === '' && defaults.timeLimitMinutes !== null) {
-      this.timeLimitField.set(this.textOfCount(defaults.timeLimitMinutes));
-    }
-    if (this.itemEffects().length === 0 && defaults.allowedItemEffects?.length) {
-      this.itemEffects.set([...defaults.allowedItemEffects]);
-    }
-    if (this.aiAllowed() && !this.usesAi() && defaults.usesAi) this.usesAi.set(true);
-  }
-
-  /** Which source of the challenge the node uses: the catalog, or a new one authored in Motor. */
-  readonly challengeTabOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly retriesHint = computed(() => {
     this.i18n.lang();
-    return [
-      { value: 'existing', label: this.i18n.t('entityEditor.challengeTabs.existing') },
-      { value: 'new', label: this.i18n.t('entityEditor.challengeTabs.new') },
-    ];
+    const retries = this.retriesFromMotor();
+    if (!this.isChallengeType() || !this.challengeId() || retries === null) return '';
+    return this.i18n.t('entityEditor.retries', { n: retries });
   });
-
-  setChallengeTab(value: string): void {
-    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
-  }
-
-  /** Whether the node can start authoring a challenge in the Motor from here. */
-  readonly canAuthorChallenge = computed(
-    () => this.kind() === 'node' && this.isChallengeType() && this.canCreateChallenge(),
-  );
-
-  /**
-   * Icon of an item offer of the course catalog (E-08). The marketplace contract carries no image
-   * for an offer (`CourseCatalogManageOffer` has no picture field, only its template id), so each
-   * kind falls back to the icon of what it does; no URL is invented here.
-   */
-  itemOfferIcon(offer: CourseCatalogManageOffer): GenericIconName {
-    if (offer.itemType === 'SHIELD') return 'lock';
-    if (offer.itemType === 'BOOST_XP') return 'star';
-    if (offer.itemType === 'BOOST_COINS') return 'coin';
-    return 'heart';
-  }
 
   setLivesPolicy(policy: string): void {
     // LLM is not a choice here: lives are consumed or recovered, never decided by the AI.
@@ -1109,12 +1466,9 @@ export class EntityEditorDialogComponent {
     }
   }
 
-  /** Whether the rule section applies: an existing node with candidates or the picker action. */
+  /** Whether the rule section applies: an existing node with something it can require. */
   readonly showRules = computed(
-    () =>
-      this.kind() === 'node' &&
-      !this.isNew() &&
-      (this.ruleCandidates().length > 0 || !!this.ruleLink()),
+    () => this.kind() === 'node' && !this.isNew() && this.ruleCandidates().length > 0,
   );
 
   /** All/any only means something with two or more prerequisites. */
@@ -1192,8 +1546,14 @@ export class EntityEditorDialogComponent {
       livesPolicy: this.livesPolicy(),
       available: this.available(),
       iconKey: this.iconKey(),
-      // Without the list nothing was chosen: keep the current material instead of unlinking it.
-      contentId: this.materials().status === 'ready' ? this.contentId() || null : undefined,
+      // Keep a resource published from this drawer even while the materials query refreshes,
+      // otherwise the node would be saved without a clickable content association.
+      contentId:
+        this.contentId() !== NO_MATERIAL
+          ? this.contentId()
+          : this.materials().status === 'ready'
+            ? null
+            : undefined,
       ruleIds: this.showRules() && !this.rulesCombined() ? this.ruleIds() : undefined,
       ruleMode:
         this.showRules() && !this.rulesCombined()

@@ -472,6 +472,21 @@ describe('TheoryBankPageComponent', () => {
     expect(page.rowActions().find(action => action.id === 'duplicate')?.hidden).toBeFalsy();
   });
 
+  it('HU108 - inside a course it offers importing questions from a file into that bank', () => {
+    const page = render();
+
+    expect(pageText()).toContain('Importar desde archivo');
+    expect(page.importQuestionsLink()).toEqual(['/courses', 'course-1', 'question-bank', 'import']);
+  });
+
+  it('HU108 - outside a course it offers no import, like it offers no creation', () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: courseRoute(null) });
+    const page = render();
+
+    expect(pageText()).not.toContain('Importar desde archivo');
+    expect(page.importQuestionsLink()).toEqual(['/courses']);
+  });
+
   it('keeps the header to the title, the count and the actions', () => {
     fixture = TestBed.createComponent(TheoryBankPageComponent);
     fixture.detectChanges();
@@ -953,6 +968,83 @@ describe('TheoryBankPageComponent', () => {
 
       expect(pageText()).toContain('Categorías de la pregunta');
       expect(pageText()).not.toContain('pregunta #4');
+    });
+
+    it('ERR-059 - a failed deletion is announced with our own copy, not the server text', () => {
+      categoryStub.delete.mockReturnValue(
+        throwError(() => conflict('id: item.category.still_in_use')),
+      );
+      const page = render();
+      page.deleting.set(subjects);
+
+      page.deleteCategory();
+
+      expect(page.categoryStatus()).toBe(
+        'No se pudo eliminar la categoría. Verificá que no esté siendo utilizada o probá de nuevo.',
+      );
+      expect(page.categoryStatus()).not.toContain('item.category.still_in_use');
+    });
+
+    it('ERR-060 - a rejected assignment that names no category field falls back to our copy', () => {
+      categories.set([signals, subjects]);
+      const item = { ...question(4), categories: [{ id: 7, name: signals.name }] };
+      value.set(bankPage([item]));
+      // The refusal names a field the drawer has no input for, so no specific text applies.
+      categoryStub.assign.mockReturnValue(
+        throwError(() => conflict('name: item.category.name_taken')),
+      );
+      const page = render();
+
+      page.onRowAction({ id: 'categories', item });
+      page.saveAssignment();
+
+      expect(page.assignError()).toBe(
+        'No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo.',
+      );
+    });
+
+    it('ERR-060 - a rejected assignment of a cataloged code shows its own text, not the raw one', () => {
+      categories.set([signals, subjects]);
+      const item = { ...question(4), categories: [{ id: 7, name: signals.name }] };
+      value.set(bankPage([item]));
+      categoryStub.assign.mockReturnValue(
+        throwError(() => conflict('category_ids: item.category.too_many')),
+      );
+      const page = render();
+
+      page.onRowAction({ id: 'categories', item });
+      page.saveAssignment();
+
+      expect(page.assignError()).toBe('Una pregunta puede estar en hasta 20 categorías');
+      expect(page.assignError()).not.toContain('item.category.too_many');
+    });
+
+    it('ERR-061 - a name refusal the catalog covers shows its own text, never the server one', () => {
+      categoryStub.create.mockReturnValue(
+        throwError(() => conflict('name: item.category.name_taken')),
+      );
+      const page = render();
+      page.managerOpen.set(true);
+
+      page.createCategory('signals');
+
+      expect(page.createError()).toBe('Ya tenés una categoría con ese nombre');
+      expect(page.createError()).not.toContain('item.category.name_taken');
+    });
+
+    it('ERR-061 - a name failure the catalog does not cover falls back to our copy', () => {
+      // The refusal names another field, so there is no specific text for the name to show.
+      categoryStub.create.mockReturnValue(
+        throwError(() => conflict('statement: item.statement.required')),
+      );
+      const page = render();
+      page.managerOpen.set(true);
+
+      page.createCategory('signals');
+
+      expect(page.createError()).toBe(
+        'El nombre ingresado no es válido o ya existe en este curso.',
+      );
     });
   });
 });

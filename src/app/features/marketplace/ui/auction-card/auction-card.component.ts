@@ -19,7 +19,7 @@ import {
 import { AuctionActionsComponent } from '../auction-actions/auction-actions.component';
 
 /**
- * One auction of the professor market: state and bidding badges, the lot, the best bid (or why it
+ * One auction of the professor market: the lot, state and bidding badges, the best bid (or why it
  * is not shown), base and raise, the time left or the opening/closing date, and at most two visible
  * actions per state, the rest in a "more" menu (the same as its list row, see `app-auction-actions`).
  * Presentational: the page decides what each action does. `preview` hides every action (the form
@@ -40,75 +40,89 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
   template: `
     <generic-card [attr.data-status]="auction().status">
       <article class="auction-card" [class.is-inactive]="over()">
-        <div class="card-header">
-          <div class="badges">
-            <generic-badge size="sm" [tone]="status().tone" [appearance]="status().appearance">
-              @if (status().icon; as icon) {
-                <generic-icon [name]="icon" [size]="14" />
-              }
-              {{ auction().statusLabel }}
-            </generic-badge>
-            <generic-badge size="sm" tone="neutral" appearance="outline">
-              @if (auction().blind) {
-                <generic-icon name="lock" [size]="14" />
-              } @else {
-                <generic-icon name="eye" [size]="14" />
-              }
-              {{ auction().modeLabel }}
-            </generic-badge>
-            @if (auction().inFinalPhase) {
-              <generic-badge size="sm" tone="gold">
-                {{ 'marketplace.professor.auctions.finalPhase' | t }}
-              </generic-badge>
+        <div class="lot">
+          <span class="lot-art" aria-hidden="true">
+            <generic-item-icon
+              [kind]="auction().itemKind"
+              [tier]="auction().itemIcon.shape"
+              [variant]="auction().itemIcon.variant"
+              [size]="40"
+            />
+          </span>
+          <div class="lot-text">
+            @if (preview()) {
+              <!-- The preview sits under its own "Vista previa" heading. -->
+              <h3 class="lot-name">{{ auction().name }}</h3>
+            } @else {
+              <a class="lot-link" [routerLink]="detailLink()">
+                <h2 class="lot-name">{{ auction().name }}</h2>
+              </a>
             }
-          </div>
-          <div class="lot">
-            <generic-item-icon [kind]="auction().itemKind" [tier]="2" [size]="60" />
-            <div class="lot-text">
-              @if (preview()) {
-                <!-- The preview sits under its own "Vista previa" heading. -->
-                <h3 class="lot-name">{{ auction().name }}</h3>
-              } @else {
-                <a class="lot-link" [routerLink]="detailLink()">
-                  <h2 class="lot-name">{{ auction().name }}</h2>
-                </a>
+            <p class="lot-meta">
+              {{ auction().typeLabel }}
+              @if (auction().lotSummary) {
+                · {{ auction().lotSummary }}
               }
-              <p class="lot-meta">
-                {{ auction().typeLabel }}
-                @if (auction().lotSummary) {
-                  · {{ auction().lotSummary }}
-                }
-              </p>
-            </div>
+            </p>
           </div>
         </div>
 
-        <div class="bid">
-          <span class="bid-label">{{ auction().bidLabel }}</span>
-          @if (auction().bidAmount !== null) {
-            <span class="bid-value">
-              <generic-item-icon kind="coin" [size]="22" />
-              <b class="tpi-num">{{ coins(auction().bidAmount!) }}</b>
-            </span>
-          } @else {
-            <span class="bid-value muted">
-              @if (auction().bidHidden) {
-                <generic-icon name="lock" [size]="14" />
-              }
-              {{ auction().bidText }}
-            </span>
+        <div class="badges">
+          <generic-badge size="sm" [tone]="status().tone" [appearance]="status().appearance">
+            @if (status().icon; as icon) {
+              <generic-icon [name]="icon" [size]="14" />
+            }
+            {{ auction().statusLabel }}
+          </generic-badge>
+          <generic-badge size="sm" tone="neutral" appearance="outline">
+            @if (auction().blind) {
+              <generic-icon name="lock" [size]="14" />
+            } @else {
+              <generic-icon name="eye" [size]="14" />
+            }
+            {{ auction().modeLabel }}
+          </generic-badge>
+          @if (auction().inFinalPhase) {
+            <generic-badge size="sm" tone="gold">
+              {{ 'marketplace.professor.auctions.finalPhase' | t }}
+            </generic-badge>
           }
         </div>
 
-        <div class="meta-row">
-          <span class="rules">
-            {{ auction().baseText }}
-            @if (auction().incrementText) {
-              · {{ auction().incrementText }}
+        <!-- Best bid and rules side by side: the two figures the professor compares at a glance. -->
+        <dl class="figures">
+          <div class="figure">
+            <dt>{{ auction().bidLabel }}</dt>
+            @if (auction().bidAmount !== null) {
+              <dd class="bid-value">
+                <generic-item-icon kind="coin" [size]="18" />
+                <b class="tpi-num">{{ coins(auction().bidAmount!) }}</b>
+              </dd>
+            } @else {
+              <dd class="muted">
+                @if (auction().bidHidden) {
+                  <generic-icon name="lock" [size]="14" />
+                }
+                {{ auction().bidText }}
+              </dd>
             }
-          </span>
+          </div>
+          <div class="figure">
+            <dt>{{ 'marketplace.professor.auctions.form.steps.rules' | t }}</dt>
+            <dd class="rules">
+              <span>{{ auction().baseText }}</span>
+              @if (auction().incrementText) {
+                <span>{{ auction().incrementText }}</span>
+              }
+            </dd>
+          </div>
+        </dl>
+
+        <div class="when-row">
           @if (auction().endsAt; as endsAt) {
             <generic-countdown-timer
+              [pauseLabel]="'kit.countdown.pause' | t"
+              [resumeLabel]="'kit.countdown.resume' | t"
               format="compact"
               [endsAt]="endsAt"
               [label]="'marketplace.professor.auctions.countdown' | t"

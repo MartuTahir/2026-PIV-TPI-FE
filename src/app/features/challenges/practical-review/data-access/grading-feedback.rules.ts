@@ -42,13 +42,13 @@ export function criterionLabel(
 /** @returns the grade as text, or null while there is none */
 export function gradeText(
   feedback: GradingFeedback | null | undefined,
-  locale?: string,
+  formatNumber: (value: number) => string,
 ): string | null {
   const grade = feedback?.grade;
   if (grade === null || grade === undefined || grade === '') return null;
   const value = typeof grade === 'number' ? grade : Number(grade);
   if (!Number.isFinite(value)) return String(grade);
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
+  return formatNumber(value);
 }
 
 /** @returns the position of a comment, e.g. `src/Calculator.java:10-12` */

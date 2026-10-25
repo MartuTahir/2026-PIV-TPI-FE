@@ -2,7 +2,7 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import { missingRuleOf } from '../../domain/missing-rule';
-import { Activity, Roadmap, RuleGroup, Section } from './roadmap.models';
+import { Activity, Roadmap, RuleGroup } from './roadmap.models';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 
 const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
@@ -34,10 +34,7 @@ describe('InMemoryRoadmapAdapter', () => {
     localStorage.clear();
     adapter = new InMemoryRoadmapAdapter();
     seed = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
-    nodeIds = seed.sections
-      .flatMap(s => s.activities)
-      .filter(activity => activity.isMandatory)
-      .map(a => a.id);
+    nodeIds = seed.sections.flatMap(s => s.activities).map(a => a.id);
   });
 
   afterEach(() => {
@@ -244,7 +241,7 @@ describe('InMemoryRoadmapAdapter', () => {
     });
     const save = (sectionId: string, rule: RuleGroup): Promise<void> =>
       firstValueFrom(adapter.updateSectionRuleTree(COURSE_SEED_ID, sectionId, rule));
-    const unit = async (sectionId: string): Promise<Section> =>
+    const unit = async (sectionId: string) =>
       (await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID))).sections.find(
         s => s.id === sectionId,
       )!;

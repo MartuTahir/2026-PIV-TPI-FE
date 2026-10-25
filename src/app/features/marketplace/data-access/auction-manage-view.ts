@@ -9,6 +9,8 @@ import {
   AuctionResponse,
   AuctionStatus,
 } from './auction-manage.models';
+import { ItemIcon, itemIconOf } from './item-icon';
+import { parseMarketDateTime } from './offer-publication';
 
 /**
  * Whether tpi-market can open a draft right away (`POST /auctions/{id}/open`). It cannot yet: the
@@ -167,10 +169,27 @@ export function auctionLotSummary(
   return parts.join(' · ');
 }
 
-/** `dd/MM/yyyy HH:mm` of a tpi-market local date-time (`2026-10-28T09:00:00`), with no zone shift. */
+/**
+ * `dd/MM/yyyy HH:mm`, in the browser's local time, of a tpi-market date-time. tpi-market sends
+ * them in UTC without offset (`2026-10-28T12:00:00` is 09:00 in Argentina; see
+ * `parseMarketDateTime`), so showing the digits as they come would be three hours ahead.
+ */
 export function formatAuctionDateTime(iso: string | null | undefined): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso ?? '');
-  return match ? `${match[3]}/${match[2]}/${match[1]} ${match[4]}:${match[5]}` : '';
+  const date = parseMarketDateTime(iso);
+  if (!date) return '';
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return (
+    `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
+/**
+ * A tpi-market date-time as an ISO instant with its zone (`…Z`), for the countdown: read without
+ * a zone, the browser would take the UTC digits as local time.
+ */
+export function auctionInstant(iso: string | null | undefined): string | null {
+  return parseMarketDateTime(iso)?.toISOString() ?? null;
 }
 
 /** "3 días", "1 día", "5 h", "1 día y 4 h" for a duration in minutes. */
@@ -195,6 +214,8 @@ export interface AuctionCardView {
   readonly id: string;
   readonly name: string;
   readonly itemKind: ItemKind;
+  /** Icon frozen in the lot: shape (the kit `tier`) and colour. */
+  readonly itemIcon: ItemIcon;
   readonly typeLabel: string;
   readonly lotSummary: string;
   readonly status: AuctionStatus;
@@ -264,6 +285,7 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     // An empty name falls back too, not only a missing one.
     name: auction.lot?.name?.trim() ? auction.lot.name : typeLabel ? typeLabel : t('lot.unnamed'),
     itemKind: auctionItemKind(itemType),
+    itemIcon: itemIconOf(itemType, auction.lot, auction.lot?.configuration),
     typeLabel,
     lotSummary: auctionLotSummary(i18n, auction.lot),
     status: auction.status,
@@ -285,7 +307,7 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
       auction.mode === 'VISIBLE' && auction.minIncrement
         ? t('increment', { amount: number.format(auction.minIncrement) })
         : '',
-    endsAt: open ? (auction.endsAt ?? null) : null,
+    endsAt: open ? auctionInstant(auction.endsAt) : null,
     timeText,
     canOpenNow: AUCTION_OPEN_NOW_AVAILABLE && auction.status === 'DRAFT',
     canSchedule: auction.status === 'DRAFT',

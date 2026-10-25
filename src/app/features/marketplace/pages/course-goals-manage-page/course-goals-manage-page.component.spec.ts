@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -22,6 +22,11 @@ import { CourseGoalsManagePageComponent } from './course-goals-manage-page.compo
 
 const GOALS_BASE_URL = '/api/market/courses/C1/goals';
 const VIEW_KEY = 'tpi.view.marketplace.goals';
+
+/** Separates the visible page from the size=1 facet total queries. */
+function isGoalsPageRequest(request: HttpRequest<unknown>): boolean {
+  return request.url === GOALS_BASE_URL && request.params.get('size') !== '1';
+}
 
 describe('CourseGoalsManagePageComponent', () => {
   let fixture: ComponentFixture<CourseGoalsManagePageComponent>;
@@ -79,7 +84,27 @@ describe('CourseGoalsManagePageComponent', () => {
     }
   });
 
+  function answerBenefitCounts(): void {
+    const requests = http.match(
+      request => request.url.endsWith('/goals') && request.params.get('size') === '1',
+    );
+    for (const request of requests.filter(request => !request.cancelled)) {
+      const count = sampleGoals.filter(
+        goal =>
+          (!request.request.params.get('status') ||
+            goal.status === request.request.params.get('status')) &&
+          (!request.request.params.get('benefit_type') ||
+            goal.benefitType === request.request.params.get('benefit_type')),
+      ).length;
+      request.flush({
+        content: [],
+        page: { size: 1, number: 0, totalElements: count, totalPages: count },
+      });
+    }
+  }
+
   async function settle(): Promise<void> {
+    answerBenefitCounts();
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -162,11 +187,11 @@ describe('CourseGoalsManagePageComponent', () => {
   it('loads goals list for a PROFESSOR and displays goal cards', async () => {
     await renderAs('PROFESSOR');
 
-    const req = http.expectOne(r => r.url === GOALS_BASE_URL);
+    const req = http.expectOne(r => isGoalsPageRequest(r));
     expect(req.request.method).toBe('GET');
     req.flush({
       content: sampleGoals,
-      page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+      page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
     });
     await settle();
 
@@ -185,10 +210,10 @@ describe('CourseGoalsManagePageComponent', () => {
   it('has no back link of its own: the breadcrumb goes up to the showcase management (issue #11153)', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -200,8 +225,8 @@ describe('CourseGoalsManagePageComponent', () => {
     await renderAs('PROFESSOR');
     const big = { ...sampleGoals[0], confirmedAmount: 123456789, targetAmount: 987654321 };
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
-      .flush({ content: [big], page: { size: 4, number: 0, totalElements: 1, totalPages: 1 } });
+      .expectOne(r => isGoalsPageRequest(r))
+      .flush({ content: [big], page: { size: 12, number: 0, totalElements: 1, totalPages: 1 } });
     await settle();
     localStorage.removeItem('tpi.view.marketplace.goals');
 
@@ -212,10 +237,10 @@ describe('CourseGoalsManagePageComponent', () => {
   it('renders empty state when no goals exist and links to create', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: [],
-        page: { size: 4, number: 0, totalElements: 0, totalPages: 0 },
+        page: { size: 12, number: 0, totalElements: 0, totalPages: 0 },
       });
     await settle();
 
@@ -225,127 +250,111 @@ describe('CourseGoalsManagePageComponent', () => {
     );
   });
 
-  /**
-   * Answers the request a filter change leaves pending. The server takes neither a benefit nor a
-   * title filter, so the list asks for its biggest page (100) from the first page and filters it.
-   */
-  async function answerBiggestPage(content: GoalSummary[]): Promise<void> {
-    const pending = http.match(r => r.url === GOALS_BASE_URL).filter(request => !request.cancelled);
-    expect(pending.length).toBe(1);
-    expect(pending[0].request.params.get('size')).toBe('100');
-    expect(pending[0].request.params.get('page')).toBe('0');
-    pending[0].flush({
-      content,
-      page: { size: 100, number: 0, totalElements: content.length, totalPages: 1 },
+  it('sends benefit and title filters to the server and clears them from the popover', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(isGoalsPageRequest).flush({
+      content: sampleGoals,
+      page: { size: 6, number: 0, totalElements: 2, totalPages: 1 },
     });
     await settle();
-  }
-
-  it('filters the goals by benefit and by title from the filters popover and the search', async () => {
-    await renderAs('PROFESSOR');
-    http
-      .expectOne(r => r.url === GOALS_BASE_URL)
-      .flush({
-        content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
-      });
-    await settle();
-    const count = (): string | undefined =>
-      element().querySelector('p.count[role="status"]')?.textContent?.trim();
-
-    const filtersBadge = (): string | undefined =>
-      element().querySelector('.filters-trigger generic-badge')?.textContent?.trim();
-    expect(filtersBadge()).toBeUndefined();
     pickFilter('Beneficio', 'Beneficio externo');
-    await answerBiggestPage(sampleGoals);
-    expect(filtersBadge()).toBe('1');
+    const benefit = http.expectOne(isGoalsPageRequest);
+    expect(benefit.request.params.get('benefit_type')).toBe('EXTERNAL');
+    expect(benefit.request.params.get('size')).toBe('6');
+    benefit.flush({
+      content: [sampleGoals[1]],
+      page: { size: 6, number: 0, totalElements: 1, totalPages: 1 },
+    });
+    await settle();
     expect(text()).toContain('Borrador de meta');
     expect(text()).not.toContain('Meta de parcial');
-    expect(count()).toBe('1 meta');
-
-    // Still filtered, so the whole set stays loaded and nothing is asked again.
     fixture.componentInstance.benefitFilter.set('ALL');
     fixture.componentInstance.searchQuery.set('  PARCIAL ');
     fixture.detectChanges();
-    // The search is not one of the filters of the popover.
-    expect(filtersBadge()).toBeUndefined();
-    expect(text()).toContain('Meta de parcial');
-    expect(text()).not.toContain('Borrador de meta');
-
+    const search = http.expectOne(isGoalsPageRequest);
+    expect(search.request.params.get('q')).toBe('PARCIAL');
+    expect(search.request.params.has('benefit_type')).toBe(false);
+    search.flush({
+      content: [sampleGoals[0]],
+      page: { size: 6, number: 0, totalElements: 1, totalPages: 1 },
+    });
+    await settle();
     fixture.componentInstance.searchQuery.set('nada');
     fixture.detectChanges();
+    http
+      .expectOne(isGoalsPageRequest)
+      .flush({ content: [], page: { size: 6, number: 0, totalElements: 0, totalPages: 0 } });
+    await settle();
     expect(text()).toContain('No hay metas con esos filtros');
     buttonNamed('Limpiar filtros')?.click();
     fixture.detectChanges();
-    expect(fixture.componentInstance.searchQuery()).toBe('');
-    http
-      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('size') === '4')
-      .flush({
-        content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
-      });
+    http.expectOne(isGoalsPageRequest).flush({
+      content: sampleGoals,
+      page: { size: 6, number: 0, totalElements: 2, totalPages: 1 },
+    });
     await settle();
+    expect(fixture.componentInstance.searchQuery()).toBe('');
     expect(text()).toContain('Meta de parcial');
   });
 
-  it('counts and pages the filtered result, not the server total, while a filter is on', async () => {
+  it('searches and navigates beyond 100 goals using server totals without slicing a returned page', async () => {
     await renderAs('PROFESSOR');
-    const many: GoalSummary[] = Array.from({ length: 30 }, (_, index) => ({
-      ...sampleGoals[0],
-      goalId: 100 + index,
-      title: `Meta ${index + 1}`,
-    }));
-    http
-      .expectOne(r => r.url === GOALS_BASE_URL)
-      .flush({
-        content: many.slice(0, 4),
-        page: { size: 4, number: 0, totalElements: 30, totalPages: 8 },
-      });
+    http.expectOne(isGoalsPageRequest).flush({
+      content: sampleGoals,
+      page: { size: 6, number: 0, totalElements: 121, totalPages: 21 },
+    });
     await settle();
-    const count = (): string | undefined =>
-      element().querySelector('p.count[role="status"]')?.textContent?.trim();
-    expect(count()).toBe('30 metas');
-
-    fixture.componentInstance.searchQuery.set('meta');
-    fixture.detectChanges();
-    await answerBiggestPage(many);
     const page = fixture.componentInstance;
-    expect(count()).toBe('30 metas');
-    expect(page.displayedGoals().length).toBe(4);
+    page.searchQuery.set('meta');
+    fixture.detectChanges();
+    http.expectOne(isGoalsPageRequest).flush({
+      content: [sampleGoals[0]],
+      page: { size: 6, number: 0, totalElements: 121, totalPages: 21 },
+    });
+    await settle();
+    page.onPageChange(20);
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(element().querySelector('.goals-results'));
+    const last = http.expectOne(isGoalsPageRequest);
+    expect(last.request.params.get('q')).toBe('meta');
+    expect(last.request.params.get('page')).toBe('20');
+    expect(last.request.params.get('size')).toBe('6');
+    last.flush({
+      content: [{ ...sampleGoals[0], goalId: 121, title: 'Meta 121' }],
+      page: { size: 6, number: 20, totalElements: 121, totalPages: 21 },
+    });
+    await settle();
+    expect(page.listTotal()).toBe(121);
+    expect(text()).toContain('Meta 121');
+    expect(page.shownPage()).toBe(20);
     expect(element().querySelector('generic-pagination')).not.toBeNull();
-
-    // The filtered result is paged here: no request, and the last page holds the rest.
-    page.onPageChange(7);
+    page.searchQuery.set('meta 121');
     fixture.detectChanges();
-    expect(page.shownPage()).toBe(7);
-    expect(page.displayedGoals().map(goal => goal.title)).toEqual(
-      many.slice(28).map(goal => goal.title),
-    );
-
-    // A narrower search shrinks the count, drops the pager and goes back to the first page.
-    page.searchQuery.set('meta 13');
-    fixture.detectChanges();
-    expect(count()).toBe('1 meta');
+    const narrow = http.expectOne(isGoalsPageRequest);
+    expect(narrow.request.params.get('page')).toBe('0');
+    narrow.flush({
+      content: [{ ...sampleGoals[0], goalId: 121 }],
+      page: { size: 6, number: 0, totalElements: 1, totalPages: 1 },
+    });
+    await settle();
     expect(page.shownPage()).toBe(0);
-    expect(element().querySelector('generic-pagination')).toBeNull();
-    expect(text()).toContain('Meta 13');
-    http.expectNone(r => r.url === GOALS_BASE_URL);
+    expect(page.listTotal()).toBe(1);
   });
 
   it('filters by status from the filters popover on the server', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
     pickFilter('Estado', 'Borradores');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('status') === 'DRAFT')
-      .flush({ content: [], page: { size: 4, number: 0, totalElements: 0, totalPages: 0 } });
+      .expectOne(r => isGoalsPageRequest(r) && r.params.get('status') === 'DRAFT')
+      .flush({ content: [], page: { size: 12, number: 0, totalElements: 0, totalPages: 0 } });
     await settle();
     expect(fixture.componentInstance.selectedStatus()).toBe('DRAFT');
   });
@@ -353,10 +362,10 @@ describe('CourseGoalsManagePageComponent', () => {
   it('filters by status when tab is changed', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -364,10 +373,10 @@ describe('CourseGoalsManagePageComponent', () => {
     fixture.componentInstance.selectedStatus.set('DRAFT');
     fixture.detectChanges();
 
-    const req = http.expectOne(r => r.url === GOALS_BASE_URL && r.params.get('status') === 'DRAFT');
+    const req = http.expectOne(r => isGoalsPageRequest(r) && r.params.get('status') === 'DRAFT');
     req.flush({
       content: [sampleGoals[1]],
-      page: { size: 4, number: 0, totalElements: 1, totalPages: 1 },
+      page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
     });
     await settle();
 
@@ -378,10 +387,10 @@ describe('CourseGoalsManagePageComponent', () => {
   it('offers and requests goals that are forfeiting', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -390,19 +399,19 @@ describe('CourseGoalsManagePageComponent', () => {
     fixture.detectChanges();
 
     const req = http.expectOne(
-      r => r.url === GOALS_BASE_URL && r.params.get('status') === 'FORFEITING',
+      r => isGoalsPageRequest(r) && r.params.get('status') === 'FORFEITING',
     );
-    req.flush({ content: [], page: { size: 4, number: 0, totalElements: 0, totalPages: 0 } });
+    req.flush({ content: [], page: { size: 12, number: 0, totalElements: 0, totalPages: 0 } });
     await settle();
   });
 
   it('publishes a draft goal and reloads list', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -419,10 +428,10 @@ describe('CourseGoalsManagePageComponent', () => {
 
     expect(successSpy).toHaveBeenCalledWith('Meta publicada.');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: [{ ...sampleGoals[1], status: 'OPEN' }],
-        page: { size: 4, number: 0, totalElements: 1, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
       });
     await settle();
 
@@ -435,10 +444,10 @@ describe('CourseGoalsManagePageComponent', () => {
   it('opens cancel modal and cancels an open goal', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -461,10 +470,10 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(fixture.componentInstance.cancelModalOpen()).toBe(false);
 
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: [{ ...sampleGoals[0], status: 'CANCELLED' }],
-        page: { size: 4, number: 0, totalElements: 1, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
       });
     await settle();
   });
@@ -472,10 +481,10 @@ describe('CourseGoalsManagePageComponent', () => {
   it('opens discard modal and deletes a draft goal', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -498,10 +507,10 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(fixture.componentInstance.discardModalOpen()).toBe(false);
 
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: [sampleGoals[0]],
-        page: { size: 4, number: 0, totalElements: 1, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
       });
     await settle();
   });
@@ -510,10 +519,10 @@ describe('CourseGoalsManagePageComponent', () => {
     readOnlyProfessor.set(true);
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -524,7 +533,7 @@ describe('CourseGoalsManagePageComponent', () => {
   it('shows error callout when load fails and allows retry', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({ message: 'Server error' }, { status: 500, statusText: 'Internal Server Error' });
     await settle();
 
@@ -533,10 +542,10 @@ describe('CourseGoalsManagePageComponent', () => {
     fixture.detectChanges();
 
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
     expect(text()).not.toContain('No pudimos cargar');
@@ -546,10 +555,10 @@ describe('CourseGoalsManagePageComponent', () => {
     localStorage.removeItem('tpi.view.marketplace.goals');
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -557,16 +566,17 @@ describe('CourseGoalsManagePageComponent', () => {
 
     fixture.componentInstance.onViewModeChange('list');
     fixture.detectChanges();
-
-    expect(fixture.componentInstance.viewMode()).toBe('list');
-    expect(localStorage.getItem('tpi.view.marketplace.goals')).toBe('list');
+    // Rows page by 8 and cards by 6: the list asks again for its first page.
     http
-      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('size') === '8')
+      .expectOne(r => isGoalsPageRequest(r) && r.params.get('size') === '8')
       .flush({
         content: sampleGoals,
         page: { size: 8, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
+
+    expect(fixture.componentInstance.viewMode()).toBe('list');
+    expect(localStorage.getItem('tpi.view.marketplace.goals')).toBe('list');
     expect(element().querySelectorAll('ul.goals-list > li > app-goal-row').length).toBe(2);
     expect(element().querySelector('app-goal-card')).toBeNull();
     expect(
@@ -586,9 +596,9 @@ describe('CourseGoalsManagePageComponent', () => {
       return (pager?.componentInstance as GenericPagination | undefined)?.pageSize();
     }
 
-    /** Answers the pending goals request, checking the page and size it asks for. */
+    /** Answers the pending goals page request, checking the page and size it asks for. */
     async function answerPage(page: number, size: number, total = 20): Promise<void> {
-      const request = http.expectOne(r => r.url === GOALS_BASE_URL);
+      const request = http.expectOne(isGoalsPageRequest);
       expect(request.request.params.get('page')).toBe(String(page));
       expect(request.request.params.get('size')).toBe(String(size));
       request.flush({
@@ -598,12 +608,12 @@ describe('CourseGoalsManagePageComponent', () => {
       await settle();
     }
 
-    it('asks for four goals per page and pages by four in the cards view', async () => {
+    it('asks for six goals per page and pages by six in the cards view', async () => {
       await renderAs('PROFESSOR');
-      await answerPage(0, 4);
+      await answerPage(0, 6);
 
-      expect(element().querySelectorAll('app-goal-card').length).toBe(4);
-      expect(pagerSize()).toBe(4);
+      expect(element().querySelectorAll('app-goal-card').length).toBe(6);
+      expect(pagerSize()).toBe(6);
     });
 
     it('asks for eight goals per page and pages by eight in the list view', async () => {
@@ -617,10 +627,10 @@ describe('CourseGoalsManagePageComponent', () => {
 
     it('goes back to the first page with the new size when the view changes', async () => {
       await renderAs('PROFESSOR');
-      await answerPage(0, 4);
+      await answerPage(0, 6);
       fixture.componentInstance.onPageChange(2);
       fixture.detectChanges();
-      await answerPage(2, 4);
+      await answerPage(2, 6);
 
       fixture.componentInstance.onViewModeChange('list');
       fixture.detectChanges();
@@ -630,33 +640,42 @@ describe('CourseGoalsManagePageComponent', () => {
       expect(element().querySelectorAll('app-goal-row').length).toBe(8);
     });
 
-    it('slices the filtered result by four in cards and by eight in rows', async () => {
+    it('keeps the search and asks once for the first page of eight when the view changes', async () => {
       await renderAs('PROFESSOR');
-      await answerPage(0, 4);
-      fixture.componentInstance.searchQuery.set('meta');
-      fixture.detectChanges();
-      await answerBiggestPage(manyGoals);
+      await answerPage(0, 6);
       const page = fixture.componentInstance;
-      expect(page.displayedGoals().length).toBe(4);
+      page.searchQuery.set('meta');
+      fixture.detectChanges();
+      await answerPage(0, 6, 30);
       page.onPageChange(3);
       fixture.detectChanges();
+      await answerPage(3, 6, 30);
 
       page.onViewModeChange('list');
       fixture.detectChanges();
 
       expect(page.shownPage()).toBe(0);
+      const pending = http.match(isGoalsPageRequest).filter(request => !request.cancelled);
+      expect(pending.length).toBe(1);
+      expect(pending[0].request.params.get('q')).toBe('meta');
+      expect(pending[0].request.params.get('page')).toBe('0');
+      expect(pending[0].request.params.get('size')).toBe('8');
+      pending[0].flush({
+        content: manyGoals.slice(0, 8),
+        page: { size: 8, number: 0, totalElements: 30, totalPages: 4 },
+      });
+      await settle();
       expect(page.displayedGoals().map(goal => goal.title)).toEqual(
         manyGoals.slice(0, 8).map(goal => goal.title),
       );
       expect(pagerSize()).toBe(8);
-      http.expectNone(r => r.url === GOALS_BASE_URL);
     });
 
     it('shows one card skeleton per goal of a page while loading the cards', async () => {
       await renderAs('PROFESSOR');
 
-      expect(element().querySelectorAll('[aria-busy="true"] .tpi-skeleton-card').length).toBe(4);
-      await answerPage(0, 4);
+      expect(element().querySelectorAll('[aria-busy="true"] .tpi-skeleton-card').length).toBe(6);
+      await answerPage(0, 6);
     });
 
     it('shows one row skeleton per goal of a page while loading the list', async () => {
@@ -673,10 +692,10 @@ describe('CourseGoalsManagePageComponent', () => {
     localStorage.setItem('tpi.view.marketplace.goals', 'list');
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -721,10 +740,10 @@ describe('CourseGoalsManagePageComponent', () => {
       localStorage.setItem('tpi.view.marketplace.goals', view);
       await renderAs('PROFESSOR');
       http
-        .expectOne(r => r.url === GOALS_BASE_URL)
+        .expectOne(r => isGoalsPageRequest(r))
         .flush({
           content: closingGoals,
-          page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+          page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
         });
       // Two hours before an OPEN goal closes, with its deadline read as UTC.
       fixture.componentInstance.now.set(new Date(Date.UTC(2026, 10, 1, 10, 0, 0)));
@@ -772,10 +791,10 @@ describe('CourseGoalsManagePageComponent', () => {
     readOnlyProfessor.set(true);
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -790,10 +809,10 @@ describe('CourseGoalsManagePageComponent', () => {
     // The Spanish copy matches the kit's own Spanish defaults: English tells them apart.
     await renderAs('PROFESSOR', provideEnglishI18n());
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -809,10 +828,10 @@ describe('CourseGoalsManagePageComponent', () => {
     localStorage.removeItem('tpi.view.marketplace.goals');
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -823,10 +842,10 @@ describe('CourseGoalsManagePageComponent', () => {
     localStorage.removeItem('tpi.view.marketplace.goals');
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 6, totalPages: 2 },
+        page: { size: 12, number: 0, totalElements: 14, totalPages: 2 },
       });
     await settle();
 
@@ -842,10 +861,10 @@ describe('CourseGoalsManagePageComponent', () => {
 
     expect(document.activeElement).toBe(element().querySelector('.goals-results'));
     http
-      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('page') === '1')
+      .expectOne(r => isGoalsPageRequest(r) && r.params.get('page') === '1')
       .flush({
         content: [sampleGoals[0], sampleGoals[1]],
-        page: { size: 4, number: 1, totalElements: 6, totalPages: 2 },
+        page: { size: 12, number: 1, totalElements: 14, totalPages: 2 },
       });
     await settle();
 
@@ -855,10 +874,10 @@ describe('CourseGoalsManagePageComponent', () => {
   it('moves back to the last existing page when cancelling the only goal of a filtered page', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -866,10 +885,10 @@ describe('CourseGoalsManagePageComponent', () => {
     fixture.componentInstance.page.set(1);
     fixture.detectChanges();
     http
-      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('page') === '1')
+      .expectOne(r => isGoalsPageRequest(r) && r.params.get('page') === '1')
       .flush({
         content: [sampleGoals[0]],
-        page: { size: 4, number: 1, totalElements: 5, totalPages: 2 },
+        page: { size: 12, number: 1, totalElements: 7, totalPages: 2 },
       });
     await settle();
 
@@ -881,8 +900,8 @@ describe('CourseGoalsManagePageComponent', () => {
 
     // The cancelled goal leaves the OPEN filter: page 1 is now past the end.
     http
-      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('page') === '1')
-      .flush({ content: [], page: { size: 4, number: 1, totalElements: 4, totalPages: 1 } });
+      .expectOne(r => isGoalsPageRequest(r) && r.params.get('page') === '1')
+      .flush({ content: [], page: { size: 12, number: 1, totalElements: 6, totalPages: 1 } });
     // The resource settles asynchronously and the page correction then runs in a view
     // effect. whenStable would wait forever on the corrected page's pending request.
     for (let turn = 0; turn < 5; turn++) {
@@ -892,10 +911,10 @@ describe('CourseGoalsManagePageComponent', () => {
 
     expect(fixture.componentInstance.page()).toBe(0);
     http
-      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('page') === '0')
+      .expectOne(r => isGoalsPageRequest(r) && r.params.get('page') === '0')
       .flush({
         content: [sampleGoals[0]],
-        page: { size: 4, number: 0, totalElements: 4, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 6, totalPages: 1 },
       });
     await settle();
 
@@ -906,10 +925,10 @@ describe('CourseGoalsManagePageComponent', () => {
   it('starts again from the first page when the course changes', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 10, totalPages: 3 },
+        page: { size: 12, number: 0, totalElements: 25, totalPages: 3 },
       });
     await settle();
 
@@ -919,18 +938,23 @@ describe('CourseGoalsManagePageComponent', () => {
 
     expect(fixture.componentInstance.page()).toBe(0);
     http
-      .expectOne(r => r.url === '/api/market/courses/C2/goals' && r.params.get('page') === '0')
-      .flush({ content: [], page: { size: 4, number: 0, totalElements: 0, totalPages: 0 } });
+      .expectOne(
+        r =>
+          r.url === '/api/market/courses/C2/goals' &&
+          r.params.get('size') !== '1' &&
+          r.params.get('page') === '0',
+      )
+      .flush({ content: [], page: { size: 12, number: 0, totalElements: 0, totalPages: 0 } });
     await settle();
   });
 
   it('resets page to 0 when status filter changes', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 10, totalPages: 3 },
+        page: { size: 12, number: 0, totalElements: 25, totalPages: 3 },
       });
     await settle();
 
@@ -944,21 +968,21 @@ describe('CourseGoalsManagePageComponent', () => {
 
   it('reconciles pagination when last item on page > 0 is discarded', async () => {
     await renderAs('PROFESSOR');
-    const req0 = http.expectOne(r => r.url === GOALS_BASE_URL);
+    const req0 = http.expectOne(r => isGoalsPageRequest(r));
     req0.flush({
       content: sampleGoals,
-      page: { size: 4, number: 0, totalElements: 5, totalPages: 2 },
+      page: { size: 12, number: 0, totalElements: 13, totalPages: 2 },
     });
     await settle();
 
     fixture.componentInstance.page.set(1);
     fixture.detectChanges();
 
-    const req1 = http.expectOne(r => r.url === GOALS_BASE_URL);
+    const req1 = http.expectOne(r => isGoalsPageRequest(r));
     expect(req1.request.params.get('page')).toBe('1');
     req1.flush({
       content: [sampleGoals[1]],
-      page: { size: 4, number: 1, totalElements: 5, totalPages: 2 },
+      page: { size: 12, number: 1, totalElements: 13, totalPages: 2 },
     });
     await settle();
 
@@ -977,11 +1001,11 @@ describe('CourseGoalsManagePageComponent', () => {
 
     expect(fixture.componentInstance.page()).toBe(0);
 
-    const reloadReq = http.expectOne(r => r.url === GOALS_BASE_URL);
+    const reloadReq = http.expectOne(r => isGoalsPageRequest(r));
     expect(reloadReq.request.params.get('page')).toBe('0');
     reloadReq.flush({
       content: [sampleGoals[0]],
-      page: { size: 4, number: 0, totalElements: 4, totalPages: 1 },
+      page: { size: 12, number: 0, totalElements: 12, totalPages: 1 },
     });
     await settle();
   });
@@ -989,20 +1013,20 @@ describe('CourseGoalsManagePageComponent', () => {
   it('renders filtered empty state with clear filters button when active status has no goals', async () => {
     await renderAs('PROFESSOR');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL)
+      .expectOne(r => isGoalsPageRequest(r))
       .flush({
         content: sampleGoals,
-        page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
     fixture.componentInstance.onStatusChange('DRAFT');
     fixture.detectChanges();
 
-    const req = http.expectOne(r => r.url === GOALS_BASE_URL && r.params.get('status') === 'DRAFT');
+    const req = http.expectOne(r => isGoalsPageRequest(r) && r.params.get('status') === 'DRAFT');
     req.flush({
       content: [],
-      page: { size: 4, number: 0, totalElements: 0, totalPages: 0 },
+      page: { size: 12, number: 0, totalElements: 0, totalPages: 0 },
     });
     await settle();
 
@@ -1013,10 +1037,10 @@ describe('CourseGoalsManagePageComponent', () => {
     clearBtn?.click();
     fixture.detectChanges();
 
-    const allReq = http.expectOne(r => r.url === GOALS_BASE_URL);
+    const allReq = http.expectOne(r => isGoalsPageRequest(r));
     allReq.flush({
       content: sampleGoals,
-      page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+      page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
     });
     await settle();
 
@@ -1029,10 +1053,10 @@ describe('CourseGoalsManagePageComponent', () => {
     async function loadList(): Promise<void> {
       await renderAs('PROFESSOR');
       http
-        .expectOne(r => r.url === GOALS_BASE_URL)
+        .expectOne(r => isGoalsPageRequest(r))
         .flush({
           content: sampleGoals,
-          page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+          page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
         });
       await settle();
     }
@@ -1079,10 +1103,10 @@ describe('CourseGoalsManagePageComponent', () => {
       fixture.detectChanges();
       expect(dialog()).toBeNull();
       http
-        .expectOne(r => r.url === GOALS_BASE_URL)
+        .expectOne(r => isGoalsPageRequest(r))
         .flush({
           content: [sampleGoals[0]],
-          page: { size: 4, number: 0, totalElements: 1, totalPages: 1 },
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
         });
       await settle();
     });
@@ -1161,10 +1185,10 @@ describe('CourseGoalsManagePageComponent', () => {
       http.expectOne(`${GOALS_BASE_URL}/10/cancel`).flush({});
       fixture.detectChanges();
       http
-        .expectOne(r => r.url === GOALS_BASE_URL)
+        .expectOne(r => isGoalsPageRequest(r))
         .flush({
           content: [sampleGoals[1]],
-          page: { size: 4, number: 0, totalElements: 1, totalPages: 1 },
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
         });
       await settle();
     });
@@ -1193,10 +1217,10 @@ describe('CourseGoalsManagePageComponent', () => {
       pending.flush({});
       fixture.detectChanges();
       http
-        .expectOne(r => r.url === GOALS_BASE_URL)
+        .expectOne(r => isGoalsPageRequest(r))
         .flush({
           content: [sampleGoals[0]],
-          page: { size: 4, number: 0, totalElements: 1, totalPages: 1 },
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
         });
       await settle();
     });
@@ -1231,10 +1255,10 @@ describe('CourseGoalsManagePageComponent', () => {
       http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`).flush({});
       fixture.detectChanges();
       http
-        .expectOne(r => r.url === GOALS_BASE_URL)
+        .expectOne(r => isGoalsPageRequest(r))
         .flush({
           content: [sampleGoals[0]],
-          page: { size: 4, number: 0, totalElements: 1, totalPages: 1 },
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
         });
       await settle();
 
@@ -1284,10 +1308,10 @@ describe('CourseGoalsManagePageComponent', () => {
     it('returns focus to the second card trigger after dismissing the first one', async () => {
       await renderAs('PROFESSOR');
       http
-        .expectOne(r => r.url === GOALS_BASE_URL)
+        .expectOne(r => isGoalsPageRequest(r))
         .flush({
           content: [sampleGoals[1], { ...sampleGoals[1], goalId: 12, title: 'Otra meta' }],
-          page: { size: 4, number: 0, totalElements: 2, totalPages: 1 },
+          page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
         });
       await settle();
       const [triggerA, triggerB] = Array.from(
@@ -1343,10 +1367,10 @@ describe('CourseGoalsManagePageComponent', () => {
       http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`).flush({});
       fixture.detectChanges();
       http
-        .expectOne(r => r.url === GOALS_BASE_URL)
+        .expectOne(r => isGoalsPageRequest(r))
         .flush({
           content: [sampleGoals[0]],
-          page: { size: 4, number: 0, totalElements: 1, totalPages: 1 },
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
         });
       await settle();
       expect(document.activeElement).toBe(element().querySelector('.goals-results'));

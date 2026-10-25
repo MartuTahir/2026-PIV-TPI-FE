@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
+import { asHttpFailure, describeHttpError } from './describe-http-error';
 
 type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 
@@ -47,7 +48,8 @@ export class LoggerService {
     const logEntry = {
       timestamp: new Date().toISOString(),
       level,
-      sessionId: this.sessionId,
+      // The id is generated here, so it tells support nothing the backend can match.
+      ...(environment.production ? {} : { sessionId: this.sessionId }),
       message,
       data: this.sanitizeData(data),
     };
@@ -73,6 +75,11 @@ export class LoggerService {
   private sanitizeData(data: unknown): unknown {
     if (!data || typeof data !== 'object') {
       return data;
+    }
+
+    // A failed request is summarized, never serialized: its body is the full problem detail.
+    if (asHttpFailure(data)) {
+      return describeHttpError(data);
     }
 
     if (Array.isArray(data)) {

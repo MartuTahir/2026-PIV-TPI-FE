@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
+import { vi } from 'vitest';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
 
@@ -64,26 +65,25 @@ describe('CohortCardComponent', () => {
     );
   });
 
-  it('does not offer a ranking shortcut in the course card (K-02)', () => {
+  it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
     fixture.componentRef.setInput('cohort', mockCohortActive);
     fixture.detectChanges();
 
-    expect(compiled.querySelector('a[href^="/ranking/"]')).toBeNull();
-    expect(compiled.querySelector('generic-icon[name="trophy"]')).toBeNull();
+    // Card view (default)
+    const gridLink = compiled.querySelector<HTMLAnchorElement>('a[href="/ranking/c1-1111-2222"]');
+    expect(gridLink).not.toBeNull();
+    expect(gridLink?.getAttribute('aria-label')).toBe(
+      'Ver el ranking de Programación Web Frontend',
+    );
+    expect(gridLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
 
+    // List view
     fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
-
-    expect(compiled.querySelector('a[href^="/ranking/"]')).toBeNull();
-  });
-
-  it('keeps "Ver curso" as the only action and lets it fill the footer', () => {
-    fixture.componentRef.setInput('cohort', mockCohortActive);
-    fixture.detectChanges();
-
-    const actions = compiled.querySelector('.actions');
-    expect(actions?.querySelector(':scope > generic-button')?.textContent).toContain('Ver curso');
-    expect(actions?.querySelector(':scope > a, :scope > button:not(generic-button)')).toBeNull();
+    const rowLink = compiled.querySelector<HTMLAnchorElement>('a[href="/ranking/c1-1111-2222"]');
+    expect(rowLink).not.toBeNull();
+    expect(rowLink?.getAttribute('aria-label')).toBe('Ver el ranking de Programación Web Frontend');
+    expect(rowLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
   });
 
   describe('Accessibility & Semantic Status Representation (CA1 & CA2)', () => {
@@ -216,7 +216,7 @@ describe('CohortCardComponent', () => {
       expect(emittedCohort).toEqual(mockCohortActive);
     });
 
-    it('offers "Modo Aventura" instead of "Ver curso" when opensAdventure is on', () => {
+    it('offers "Modo Aventura" instead of "Ver curso", next to the ranking link, when opensAdventure is on', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.componentRef.setInput('opensAdventure', true);
       fixture.detectChanges();
@@ -225,9 +225,10 @@ describe('CohortCardComponent', () => {
         b.textContent?.trim(),
       );
       expect(buttonLabels).toEqual(['Modo Aventura']);
+      // Both actions are children of the same grid, so they share a row
       const actions = compiled.querySelector('.actions')!;
       expect(actions.querySelector(':scope > generic-button')).not.toBeNull();
-      expect(actions.querySelector(':scope > a')).toBeNull();
+      expect(actions.querySelector(':scope > a[href^="/ranking/"]')).not.toBeNull();
     });
 
     it('opens the chosen mode when the card itself is clicked, but not from its own controls', () => {
@@ -245,6 +246,12 @@ describe('CohortCardComponent', () => {
       fixture.componentRef.setInput('opensAdventure', true);
       fixture.detectChanges();
       compiled.querySelector<HTMLElement>('.course-name')!.click();
+      expect(roadmap).toEqual([mockCohortActive]);
+      expect(viewed).toEqual([mockCohortActive]);
+
+      // A click on the ranking link must not open anything (the navigation itself is stubbed)
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      compiled.querySelector<HTMLElement>('a[href^="/ranking/"]')!.click();
       expect(roadmap).toEqual([mockCohortActive]);
       expect(viewed).toEqual([mockCohortActive]);
     });

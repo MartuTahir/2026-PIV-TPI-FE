@@ -36,7 +36,12 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
   template: `
     <article class="row tpi-card tpi-studs" [class.is-inactive]="over()">
       <div class="art">
-        <generic-item-icon [kind]="auction().itemKind" [tier]="2" [size]="56" />
+        <generic-item-icon
+          [kind]="auction().itemKind"
+          [tier]="auction().itemIcon.shape"
+          [variant]="auction().itemIcon.variant"
+          [size]="36"
+        />
       </div>
 
       <div class="main">
@@ -96,6 +101,8 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
         @if (auction().endsAt; as endsAt) {
           <div class="when">
             <generic-countdown-timer
+              [pauseLabel]="'kit.countdown.pause' | t"
+              [resumeLabel]="'kit.countdown.resume' | t"
               format="compact"
               [endsAt]="endsAt"
               [label]="'marketplace.professor.auctions.countdown' | t"

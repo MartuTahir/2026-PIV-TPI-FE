@@ -1,4 +1,4 @@
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
@@ -63,6 +63,22 @@ export class SurveysService {
       `/course/course-cohorts/${cohortId}/survey`,
       { context: screenHandledErrors() },
     );
+  }
+
+  /**
+   * Evaluation form of a cohort as a resource; it loads while `cohortId` returns an id.
+   *
+   * @param cohortId identifier of the archived course cohort, or undefined to stay idle
+   */
+  surveyForm(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<EvaluationFormResponse | undefined> {
+    return this.httpService.resource<EvaluationFormResponse>(() => {
+      const id = cohortId();
+      return id
+        ? { url: `/course/course-cohorts/${id}/survey`, context: screenHandledErrors() }
+        : undefined;
+    });
   }
 
   /**

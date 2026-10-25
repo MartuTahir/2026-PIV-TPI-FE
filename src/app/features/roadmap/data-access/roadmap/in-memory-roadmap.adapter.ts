@@ -1,13 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort, type NewTypedRelation, type RelationPatch } from './roadmap-data.port';
-import {
-  needsRuleTree,
-  ruleLeafRefs,
-  ruleLeaves,
-  validateRule,
-  withoutElement,
-} from '../../domain/rule-tree';
+import { needsRuleTree, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
 import { missingRuleOf } from '../../domain/missing-rule';
 import { blockReasonOf } from '../../domain/unlock-rules';
 import {
@@ -16,6 +10,7 @@ import {
   Connection,
   CourseMaterials,
   CourseSummary,
+  MaterialSection,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -24,7 +19,6 @@ import {
   NodeRules,
   PrerequisiteMode,
   RuleGroup,
-  RuleLeaf,
   Progress,
   Roadmap,
   RoadmapRelation,
@@ -199,6 +193,20 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(section));
   }
 
+  updateSectionVisibility(
+    courseCohortId: string,
+    sectionId: string,
+    isVisible: boolean,
+  ): Observable<Section> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section)
+      return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
+    section.visible = isVisible;
+    this.save(roadmap);
+    return of(structuredClone(section));
+  }
+
   removeSection(courseCohortId: string, sectionId: string): Observable<void> {
     const roadmap = this.roadmapOf(courseCohortId);
     if (!roadmap) return of(void 0);
@@ -236,6 +244,21 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (i < 0 || j < 0 || j >= arr.length) return of(void 0);
     [arr[i], arr[j]] = [arr[j], arr[i]];
     arr.forEach((u, idx) => (u.order = idx + 1));
+    this.save(roadmap);
+    return of(void 0);
+  }
+
+  reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) return of(void 0);
+    const idMap = new Map(orderedIds.map((id, index) => [id, index + 1]));
+    for (const section of roadmap.sections) {
+      const order = idMap.get(section.id);
+      if (order !== undefined) {
+        section.order = order;
+      }
+    }
+    roadmap.sections.sort((a, b) => a.order - b.order);
     this.save(roadmap);
     return of(void 0);
   }
@@ -374,7 +397,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
    */
   override listSectionMaterials(
     _courseCohortId: string,
-    sections: Pick<Section, 'id' | 'name'>[],
+    sections: MaterialSection[],
   ): Observable<Record<string, SectionMaterials>> {
     const bySection: Record<string, SectionMaterials> = {};
     for (const section of sections) {
@@ -707,45 +730,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (!roadmap || !node) {
       return throwError(() => new RoadmapApiError(`No existe el nodo ${nodeId}`, 404));
     }
-    // A leaf of another type does not live in the node edges: it only lives in the rule tree.
-    const leaves: readonly RuleLeaf[] = rule
-      ? ruleLeafRefs(rule)
-      : prerequisiteNodeIds.map(elementId => ({ elementId }));
-    const nodeIds = leaves
-      .filter(leaf => leaf.elementType !== 'SECTION')
-      .map(leaf => leaf.elementId);
-    const sectionIds = leaves
-      .filter(leaf => leaf.elementType === 'SECTION')
-      .map(leaf => leaf.elementId);
-    const optionalNode = nodeIds.find(id => this.node(roadmap, id)?.isMandatory === false);
-    if (optionalNode) {
-      return throwError(
-        () =>
-          new RoadmapApiError(
-            `El nodo ${optionalNode} es opcional y no puede ser prerrequisito de otro elemento.`,
-            400,
-          ),
-      );
-    }
-    const missingSection = sectionIds.find(id => !this.section(roadmap, id));
-    if (missingSection) {
-      return throwError(
-        () => new RoadmapApiError(`La unidad ${missingSection} no existe en el curso.`, 400),
-      );
-    }
-    const ownerSection = roadmap.sections.find(section =>
-      section.activities.some(activity => activity.id === nodeId),
-    );
-    if (ownerSection && sectionIds.includes(ownerSection.id)) {
-      return throwError(
-        () =>
-          new RoadmapApiError(
-            `El nodo ${nodeId} no puede exigir su propia unidad: nunca podría abrirse.`,
-            400,
-          ),
-      );
-    }
-    const wanted = [...new Set(nodeIds)];
+    const wanted = [...new Set(prerequisiteNodeIds)];
     const invalid = wanted.find(id => !this.node(roadmap, id));
     if (invalid) {
       return throwError(
@@ -853,40 +838,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (!roadmap || !section) {
       return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
     }
-    const leaves: readonly RuleLeaf[] = rule
-      ? ruleLeafRefs(rule)
-      : prerequisiteSectionIds.map(elementId => ({ elementId }));
-    const sectionIds = leaves
-      .filter(leaf => leaf.elementType !== 'NODE')
-      .map(leaf => leaf.elementId);
-    const nodeIds = leaves.filter(leaf => leaf.elementType === 'NODE').map(leaf => leaf.elementId);
-    const missingNode = nodeIds.find(id => !this.node(roadmap, id));
-    if (missingNode) {
-      return throwError(
-        () => new RoadmapApiError(`El nodo ${missingNode} no existe en el curso.`, 400),
-      );
-    }
-    const optionalNode = nodeIds.find(id => this.node(roadmap, id)?.isMandatory === false);
-    if (optionalNode) {
-      return throwError(
-        () =>
-          new RoadmapApiError(
-            `El nodo ${optionalNode} es opcional y no puede ser prerrequisito de otro elemento.`,
-            400,
-          ),
-      );
-    }
-    const ownNode = nodeIds.find(id => section.activities.some(activity => activity.id === id));
-    if (ownNode) {
-      return throwError(
-        () =>
-          new RoadmapApiError(
-            `La unidad ${sectionId} no puede exigir un nodo propio: nunca podría abrirse.`,
-            400,
-          ),
-      );
-    }
-    const wanted = [...new Set(sectionIds)];
+    const wanted = [...new Set(prerequisiteSectionIds)];
     const invalid = wanted.find(id => id === sectionId || !this.section(roadmap, id));
     if (invalid) {
       return throwError(

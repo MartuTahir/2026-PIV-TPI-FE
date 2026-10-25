@@ -3,7 +3,7 @@
     <img class="layer" [src]="dir() + 'parchment.png'" alt="" aria-hidden="true" />
 
     <label class="field">
-      <span class="sr">Tu respuesta</span>
+      <span class="sr">{{ 'pads.yourAnswer' | t }}</span>
       <textarea
         #field
         spellcheck="false"
@@ -34,6 +34,8 @@
   </div>
 
   <p class="saved" role="status">{{ saved() }}</p>
-  <button type="button" class="btn back-btn" (click)="dismissed.emit()">Volver</button>
+  <button type="button" class="btn back-btn" (click)="dismissed.emit()">
+    {{ 'pads.back' | t }}
+  </button>
   <span class="hint">{{ 'pads.hintParchment' | t }}</span>
 </div>

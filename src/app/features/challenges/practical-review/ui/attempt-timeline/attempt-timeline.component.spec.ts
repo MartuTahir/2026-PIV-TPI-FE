@@ -1,3 +1,5 @@
+import { SystemSettingsService } from '../../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -26,6 +28,7 @@ describe('AttemptTimelineComponent', () => {
   let component: AttemptTimelineComponent;
   let host: HTMLElement;
   let i18n: I18nPort;
+  let settings = createSystemSettingsStub();
 
   const attempts = [
     attempt({
@@ -48,9 +51,14 @@ describe('AttemptTimelineComponent', () => {
   ];
 
   beforeEach(async () => {
+    settings = createSystemSettingsStub();
     await TestBed.configureTestingModule({
       imports: [AttemptTimelineComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [
+        { provide: SystemSettingsService, useValue: settings },
+        provideSpanishI18n(),
+        provideRouter([]),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AttemptTimelineComponent);
@@ -67,18 +75,43 @@ describe('AttemptTimelineComponent', () => {
 
   it('maps every attempt with its current flag, score, date and state', () => {
     const entries = component.entries();
-    const number = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
-    const date = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
 
     expect(entries.length).toBe(3);
     expect(entries[0].current).toBe(false);
     expect(entries[1].current).toBe(true);
-    expect(entries[0].score).toBe(number.format(45.5));
-    expect(entries[1].score).toBe(number.format(87.5));
-    expect(entries[0].date).toBe(date.format(new Date('2026-10-02T10:00:00Z')));
+    expect(entries[0].score).toBe('45,5');
+    expect(entries[1].score).toBe('87,5');
+    expect(entries[0].date).toBe('02/10/2026 07:00');
     expect(entries[0].stateKey).toBe('submissionTracking.states.notPassed');
     expect(entries[1].stateKey).toBe('submissionTracking.states.passed');
     expect(entries[2].stateKey).toBe('submissionTracking.states.solving');
+  });
+
+  it('reacts to system zone, pattern and number locale without changing the UI language', () => {
+    fixture.componentRef.setInput('attempts', [
+      attempt({
+        attemptId: 'attempt-2',
+        startedAt: '2026-10-02T01:30:00Z',
+        effectiveScore: 1234.567,
+      }),
+    ]);
+    fixture.detectChanges();
+    expect(component.entries()[0].date).toBe('01/10/2026 22:30');
+    expect(component.entries()[0].score).toBe('1.234,57');
+
+    settings.settings.update(current => ({
+      ...current,
+      timeZone: 'UTC',
+      dateTimeFormat: 'yyyy-MM-dd HH:mm',
+      numberLocale: 'en-US',
+    }));
+    fixture.detectChanges();
+
+    expect(component.entries()[0].date).toBe('2026-10-02 01:30');
+    expect(component.entries()[0].score).toBe('1,234.57');
+    expect(host.textContent).toContain('2026-10-02 01:30');
+    expect(host.textContent).toContain('1,234.57');
+    expect(i18n.lang()).toBe('es');
   });
 
   it('locates the current attempt and exposes the previous and next entries', () => {

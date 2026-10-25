@@ -13,21 +13,23 @@ each event type renders, what the erasure notice shows, and which states the det
 take. It is derived from the backend read model and the shared event catalog; the frontend
 never invents payload shapes that the backend does not write.
 
-## Task-based review tabs (2026-10-20)
+## Task-based review tabs (2026-10-25)
 
-Both roles start on Summary. Each tab explains its purpose before presenting data.
+Both roles start on Summary by default. The practical review accepts `?tab=` for an
+available panel; unknown or unavailable tabs fall back to Summary. Each tab explains
+its purpose before presenting data.
 `GenericTabs` controls associated `tabpanel` sections; inactive panels are hidden,
 not destroyed, so changing tabs preserves filters, selections and form drafts.
 Selecting another attempt resets tab state and on-demand reads.
 
-| Role      | Tab               | Content                                                                                                                      |
-| --------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Professor | Summary           | Attempt context, sessions, signal count, right-aligned review shortcuts and directly visible activity charts                 |
-| Professor | Challenge info    | Current instructions with a brief version caveat, frozen submission files and technical score cards                          |
-| Professor | Review marks      | Automatic signals, complete capture timeline and table, lazy event content, citations and teacher-authored marks             |
-| Student   | Summary           | Selected attempt result, remaining attempts and visible-mark notice; no duplicate counted grade or in-page attempt navigator |
-| Student   | Submission review | Technical feedback, grading dimensions/rubric, separately identified AI assessment and learner-safe teacher rationale        |
-| Student   | Your submission   | Frozen submitted code, delivery metadata and available test/execution resources                                              |
+| Role      | Tab               | Content                                                                                                                        |
+| --------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Professor | Summary           | Attempt context, sessions, signal count, right-aligned review shortcuts and directly visible activity charts                   |
+| Professor | Challenge info    | Current instructions with a brief version caveat, submission metadata, technical score cards and access to the delivery review |
+| Professor | Review marks      | Automatic signals, complete capture timeline and table, lazy event content, citations and teacher-authored marks               |
+| Student   | Summary           | Selected attempt result, remaining attempts and visible-mark notice; no duplicate counted grade or in-page attempt navigator   |
+| Student   | Submission review | Technical feedback, grading dimensions/rubric, separately identified AI assessment and learner-safe teacher rationale          |
+| Student   | Your submission   | Frozen submitted code, delivery metadata and available test/execution resources                                                |
 
 Primary activity, review, submission and mark-form content is visible without an outer
 disclosure. Tabs provide the task boundary while preserving state. Other attempts are
@@ -41,12 +43,27 @@ an inner scrollbar. Primary sections are not collapsible. Presets sit above the 
 custom period reveals the native date/time fields directly. The default overview fits
 the reference desktop viewport without clipping; narrow screens and zoom may scroll.
 
-Professor context, submission and correction reads are route-scoped and start on the
-first visit to Challenge info. Their endpoints independently authorize the professor's
-course membership. The attempt context currently returns the **current statement**;
-it is not presented as historical attempt instructions. Professor correction details
-retain dimension score cards but omit rubric metadata, dimension weights, findings and execution telemetry. Submitted
-files retain their saved semantics. No editable workspace is read.
+The evidence panel's context, submission metadata and correction reads are route-scoped
+and start on the first visit to Challenge info. That tab does not read or render submitted
+code files. Its endpoints independently authorize the professor's course membership.
+The attempt context currently returns the **current statement**; it is not presented as
+historical attempt instructions. Correction details in Challenge info retain dimension
+score cards but omit rubric metadata, dimension weights, findings and execution telemetry.
+
+When saved files are available, standalone Challenge info links to
+`/challenges/practical/attempts/:attemptId/review?tab=technical`, preserving any cohort,
+student and challenge query parameters. `PracticalReviewPage` owns the Delivery tab
+(`Entrega` in Spanish), which reads the saved submission diff and loads full file content
+only when requested. It provides line comments, suggestions and grade adjustment controls.
+When the evidence panel is embedded in that review, Challenge info points to the existing
+Delivery tab instead of opening another review. Submitted files retain their saved
+semantics; no editable workspace is read.
+
+The grade breakdown opens the teacher review with View submission and keeps View telemetry
+as a separate action. The review returns to the same student's breakdown when its cohort,
+student and challenge context is available; otherwise it returns to challenge tracking or
+the challenge catalog. Teachers can inspect a saved delivery before its grade is complete
+or visible. Student technical reads remain subject to result visibility.
 
 A student's lone passing-test finding is a compact explained result, not a nested
 dimension/severity hierarchy. Other findings retain their grouping. Signal groups

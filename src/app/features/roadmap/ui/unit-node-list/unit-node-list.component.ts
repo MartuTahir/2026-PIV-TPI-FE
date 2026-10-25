@@ -71,6 +71,8 @@ const TYPE_ICON: Record<NodeType, GenericIconName> = {
 export interface FoggedNode {
   blockerId?: string;
   blockerName?: string;
+  /** Unit of the blocker, only when it lives in another unit than the list's. */
+  blockerUnit?: string;
 }
 
 /**
@@ -497,7 +499,7 @@ export class UnitNodeListComponent {
     const fogged = done ? undefined : this.fogged().get(node.id);
     const blockerTarget =
       fogged?.blockerId && fogged.blockerName
-        ? this.goToAction(fogged.blockerId, fogged.blockerName)
+        ? this.goToAction(fogged.blockerId, fogged.blockerName, fogged.blockerUnit)
         : undefined;
     const label = this.i18n.t(
       node.type === 'theory' ? 'unitNodeList.goContent' : 'unitNodeList.goChallenge',
@@ -529,7 +531,12 @@ export class UnitNodeListComponent {
       notes: [],
       fog: fogged
         ? fogged.blockerName
-          ? this.i18n.t('unitNodeList.fogBy', { name: fogged.blockerName })
+          ? fogged.blockerUnit
+            ? this.i18n.t('unitNodeList.fogByInUnit', {
+                name: fogged.blockerName,
+                unit: fogged.blockerUnit,
+              })
+            : this.i18n.t('unitNodeList.fogBy', { name: fogged.blockerName })
           : this.i18n.t('unitNodeList.fogPlain')
         : '',
       action: blockerTarget ?? {
@@ -541,8 +548,10 @@ export class UnitNodeListComponent {
     };
   }
 
-  private goToAction(targetId: string, name: string): RowAction {
-    const label = this.i18n.t('unitNodeList.goTo', { name });
+  private goToAction(targetId: string, name: string, unit?: string): RowAction {
+    const label = unit
+      ? this.i18n.t('unitNodeList.goToInUnit', { name, unit })
+      : this.i18n.t('unitNodeList.goTo', { name });
     return {
       targetId,
       label,

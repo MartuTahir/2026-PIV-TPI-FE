@@ -40,7 +40,7 @@ import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
-import { localDateTimeValue, withSeconds } from '../../data-access/auction-form';
+import { localDateTimeValue, toAuctionStart } from '../../data-access/auction-form';
 import {
   AuctionDraftSort,
   AuctionListItem,
@@ -651,7 +651,7 @@ export class AuctionsManagePageComponent {
     this.scheduleTried.set(true);
     const at = this.scheduleAt();
     if (!at) return;
-    const start = withSeconds(at);
+    const start = toAuctionStart(at);
     this.run(
       (course, auction) =>
         this.versioned(course, auction, version =>

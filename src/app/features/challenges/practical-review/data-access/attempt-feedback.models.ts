@@ -58,6 +58,56 @@ export interface DimensionResult {
   evidence?: DimensionEvidence | null;
 }
 
+/**
+ * Deterministic maintainability metrics of a refactoring attempt, as the correction reports them.
+ * Scores are 0-100 (higher is better); the counts explain them.
+ */
+export interface RefactoringMetricsSnapshot {
+  complexityScore?: number | string | null;
+  styleScore?: number | string | null;
+  cyclomaticComplexity?: number | string | null;
+  maxNestingDepth?: number | string | null;
+}
+
+/** Behavior gate of a refactoring correction: every hidden regression test must pass. */
+export interface RefactoringBehavior {
+  preserved?: boolean | null;
+  testsPassed?: number | string | null;
+  testsTotal?: number | string | null;
+}
+
+/** Percentage comparison of the submitted metrics against the frozen baseline. */
+export interface RefactoringDelta {
+  complexityImprovementPct?: number | string | null;
+  styleRegressionPct?: number | string | null;
+}
+
+/** Policy thresholds the submitted refactoring solution must meet. */
+export interface RefactoringThresholds {
+  minComplexityImprovementPct?: number | string | null;
+  maxStyleRegressionPct?: number | string | null;
+}
+
+/** Maintainability gate of a refactoring correction, compared with the pinned baseline. */
+export interface RefactoringMaintainability {
+  baseline?: RefactoringMetricsSnapshot | null;
+  submitted?: RefactoringMetricsSnapshot | null;
+  delta?: RefactoringDelta | null;
+  thresholds?: RefactoringThresholds | null;
+  improved?: boolean | null;
+}
+
+/**
+ * Deterministic refactoring evidence carried by the correction, absent for other modalities.
+ * The block never exposes hidden test code, inputs or expected outputs.
+ */
+export interface RefactoringEvidence {
+  behavior?: RefactoringBehavior | null;
+  maintainability?: RefactoringMaintainability | null;
+  policyVersion?: number | string | null;
+  testsSha?: string | null;
+}
+
 /** Rubric snapshot of a correction. Absent (`null`) on corrections made before it existed. */
 export interface CorrectionRubric {
   /** `preset` or `custom`. */
@@ -89,6 +139,12 @@ export interface Correction {
   feedback?: string[] | null;
   feedbackItems?: FeedbackItem[] | null;
   dimensions?: DimensionResult[] | null;
+  /** Deterministic refactoring evidence, absent for other modalities. */
+  refactoring?: RefactoringEvidence | null;
+  /** Published LLM feedback; present when the final grade is the LLM one. */
+  gradingFeedback?: unknown;
+  /** Grading plan pinned to the attempt, also part of the LLM path. */
+  gradingPlan?: unknown;
   profileVersion?: number | null;
   rubric?: CorrectionRubric | null;
   engineVersion?: string | null;

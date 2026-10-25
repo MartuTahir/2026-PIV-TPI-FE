@@ -14,6 +14,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { toMarketDateTime } from '../../data-access/goal-closes-at';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { AuctionsManagePageComponent } from './auctions-manage-page.component';
 
@@ -470,7 +471,10 @@ describe('AuctionsManagePageComponent', () => {
     page.scheduleAt.set('2026-10-28T09:00');
     page.confirmSchedule();
     const request = http.expectOne(`${BASE}/draft-1/schedule`);
-    expect(request.request.body).toEqual({ scheduled_start_at: '2026-10-28T09:00:00', version: 1 });
+    expect(request.request.body).toEqual({
+      scheduled_start_at: toMarketDateTime('2026-10-28T09:00'),
+      version: 1,
+    });
     request.flush({ id: 'draft-1', status: 'SCHEDULED', mode: 'BLIND', version: 2 });
     TestBed.tick();
     flushReloads();

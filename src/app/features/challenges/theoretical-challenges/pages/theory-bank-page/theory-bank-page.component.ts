@@ -65,6 +65,7 @@ import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-he
 import {
   bankUrl,
   editQuestionUrl,
+  importQuestionsUrl,
   newQuestionUrl,
   routeCohortId,
 } from '../../data-access/course-bank';
@@ -246,6 +247,10 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 {{ 'theoryBankUi.generate' | t }}
               </a>
             }
+            <!-- HU108: questions can also be imported from a file, into this course's bank. -->
+            <a genericButton variant="secondary" size="sm" [routerLink]="importQuestionsLink()">
+              {{ 'theoryBankUi.import.open' | t }}
+            </a>
             <a genericButton variant="primary" size="sm" [routerLink]="newQuestionLink()">
               {{ 'theoryBankUi.newQuestion' | t }}
             </a>
@@ -996,6 +1001,12 @@ export class TheoryBankPageComponent implements OnInit {
     return cohortId ? newQuestionUrl(cohortId) : bankUrl(undefined);
   });
 
+  /** HU108: where questions are imported from a file; like creating one, only inside a course. */
+  readonly importQuestionsLink = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId ? importQuestionsUrl(cohortId) : bankUrl(undefined);
+  });
+
   /** One placeholder row per question of a page while the first page loads. */
   readonly skeletonRows = computed(() =>
     Array.from({ length: this.pageSize() }, (_, index) => index),
@@ -1386,10 +1397,12 @@ export class TheoryBankPageComponent implements OnInit {
       error: err => {
         this.categoryBusy.set(false);
         const parsed = parseBackendError(this.i18n, err);
+        // ERR-060: the server wording never reaches the professor; the drawer explains what to
+        // check with the copy of its own dictionary.
         this.assignError.set(
           parsed.fieldErrors['category_ids'] ??
             parsed.generalError ??
-            this.i18n.t('theoryBankUi.categories.assignFailed'),
+            this.i18n.t('theoryBankUi.categories.assignFailedDetail'),
         );
       },
     });

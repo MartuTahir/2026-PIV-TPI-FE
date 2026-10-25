@@ -9,6 +9,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -60,7 +61,7 @@ import { TEACHER_PANEL_HELP_TOPICS } from '../../help-topics';
 import {
   DETAIL_ACTION,
   STUDENT_PAGE_SIZE,
-  STUDENT_TABLE_ACTIONS,
+  buildStudentTableActions,
   StudentRowView,
   buildStudentTableColumns,
   describePanelFailure,
@@ -240,15 +241,16 @@ export class TeacherPanelPageComponent {
     if (!course) {
       return null;
     }
+    this.i18n.lang();
     const listed = this.listedCourse();
     if (listed) {
-      return toCourseHeading(listed, this.locale);
+      return toCourseHeading(listed, this.locale, this.i18n);
     }
     if (this.courseListPending() || this.courseResource.isLoading()) {
       return null;
     }
     const cohort = this.courseResource.hasValue() ? this.courseResource.value() : undefined;
-    return toCourseHeading(cohort, this.locale);
+    return toCourseHeading(cohort, this.locale, this.i18n);
   });
 
   constructor() {
@@ -287,14 +289,16 @@ export class TeacherPanelPageComponent {
 
   /** Why the panel cannot be shown at all: its first read failed. Null with a panel on screen. */
   readonly failure = computed(() => {
+    this.i18n.lang();
     const error = this.panelResource.error();
-    return error && !this.panel() ? describePanelFailure(error) : null;
+    return error && !this.panel() ? describePanelFailure(error, this.i18n) : null;
   });
 
   /** Why the panel on screen could not be updated; the last data stays. */
   readonly refreshFailure = computed(() => {
+    this.i18n.lang();
     const error = this.panelResource.error();
-    return error && this.panel() ? describePanelFailure(error) : null;
+    return error && this.panel() ? describePanelFailure(error, this.i18n) : null;
   });
 
   /** Who each student is, for the accounts looked up so far; a student not in it is shown by id. */
@@ -338,13 +342,15 @@ export class TeacherPanelPageComponent {
    * Each menu counts the students the OTHER filter and the search let through, so when they are in
    * use the numbers on the menus match what the table would show if that item were picked.
    */
-  readonly filterItems = computed(() =>
-    riskFilterItems(filterByTrend(this.searched(), this.trendFilter())),
-  );
+  readonly filterItems = computed(() => {
+    this.i18n.lang();
+    return riskFilterItems(filterByTrend(this.searched(), this.trendFilter()), this.i18n);
+  });
 
-  readonly trendItems = computed(() =>
-    trendFilterItems(filterStudents(this.searched(), this.filter())),
-  );
+  readonly trendItems = computed(() => {
+    this.i18n.lang();
+    return trendFilterItems(filterStudents(this.searched(), this.filter()), this.i18n);
+  });
 
   /** How many students got worse and better, for the cards of the summary. */
   readonly trendCounts = computed(() => countTrends(this.panel()?.students ?? []));
@@ -409,7 +415,10 @@ export class TeacherPanelPageComponent {
     this.i18n.lang();
     return buildStudentTableColumns(this.i18n);
   });
-  readonly actions = STUDENT_TABLE_ACTIONS;
+  readonly actions = computed(() => {
+    this.i18n.lang();
+    return buildStudentTableActions(this.i18n);
+  });
   readonly pageSize = STUDENT_PAGE_SIZE;
 
   private readonly table = viewChild(GenericTable);
@@ -450,11 +459,12 @@ export class TeacherPanelPageComponent {
    * search sees everyone.
    */
   readonly searchNote = computed(() => {
+    this.i18n.lang();
     if (!this.searching()) {
       return '';
     }
     if (this.userLookup.pending()) {
-      return 'Cargando los nombres de los alumnos.';
+      return this.i18n.t('admin.teacherPanel.page.loadingNames');
     }
     const identities = this.identities();
     const missing = this.students().filter(student => !identities.has(student.studentId)).length;
@@ -462,8 +472,8 @@ export class TeacherPanelPageComponent {
       return '';
     }
     return missing === 1
-      ? 'La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.'
-      : `La búsqueda no incluye a ${missing} alumnos cuyos nombres no se pudieron leer.`;
+      ? this.i18n.t('admin.teacherPanel.page.searchMissingOne')
+      : this.i18n.t('admin.teacherPanel.page.searchMissingMany', { count: missing });
   });
 
   /**
@@ -478,7 +488,8 @@ export class TeacherPanelPageComponent {
     this.trendFilter();
     this.search();
     this.course();
-    this.table()?.go(1);
+    // `go` reads the table's page; tracked, the effect would send the user back on every page change.
+    untracked(() => this.table()?.go(1));
   });
 
   /**
@@ -611,17 +622,23 @@ export class TeacherPanelPageComponent {
    * reach some students it says that too.
    */
   readonly status = computed(() => {
+    this.i18n.lang();
     const panel = this.panel();
     if (!panel) {
-      return this.panelResource.isLoading() ? 'Cargando el panel del curso.' : '';
+      return this.panelResource.isLoading()
+        ? this.i18n.t('admin.teacherPanel.page.loadingPanel')
+        : '';
     }
     if (this.refreshFailure()) {
-      return 'No se pudo actualizar el panel. Se muestran los últimos datos.';
+      return this.i18n.t('admin.teacherPanel.page.statusRefreshFailed');
     }
     if (this.searchPending()) {
       return this.searchNote();
     }
-    const shown = `Panel cargado. Mostrando ${this.rows().length} de ${panel.students.length} alumnos.`;
+    const shown = this.i18n.t('admin.teacherPanel.page.statusLoaded', {
+      shown: this.rows().length,
+      total: panel.students.length,
+    });
     const note = this.searchNote();
     return note ? `${shown} ${note}` : shown;
   });

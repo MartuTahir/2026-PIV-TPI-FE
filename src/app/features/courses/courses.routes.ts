@@ -17,6 +17,7 @@ import { CourseListPageComponent } from './pages/course-list-page/course-list-pa
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { MANAGE_MARKET_BASE } from '../marketplace/data-access/manage-market-link';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
@@ -30,7 +31,7 @@ const titleOf = (key: string) => (): string => inject(I18nPort).t(key);
  * Routes for the courses feature.
  */
 export const COURSES_ROUTES: Routes = [
-  { path: '', component: CourseListPageComponent, providers: [provideRoadmapEditor()] },
+  { path: '', component: CourseListPageComponent },
   {
     path: 'access-denied',
     title: titleOf('courses.accessDenied.title'),
@@ -84,6 +85,15 @@ export const COURSES_ROUTES: Routes = [
     canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
+      {
+        path: 'general/resources/new',
+        title: titleOf('courses.resourcesEditor.addTitle'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-material-create-page/cohort-material-create-page.component').then(
+            m => m.CohortMaterialCreatePageComponent,
+          ),
+      },
       {
         path: 'general/sections/:sectionId/settings',
         canActivate: [cohortProfessorGuard],
@@ -294,6 +304,15 @@ export const COURSES_ROUTES: Routes = [
         ],
       },
       {
+        path: 'wellbeing',
+        title: () => inject(I18nPort).t('wellbeing.title'),
+        canActivate: [cohortStudentGuard],
+        loadComponent: () =>
+          import('../notifications/wellbeing/pages/wellbeing-page/wellbeing-page.component').then(
+            m => m.WellbeingPageComponent,
+          ),
+      },
+      {
         path: 'grades',
         title: titleOf('courses.routes.grades.title'),
         canActivate: [cohortProfessorGuard],
@@ -355,6 +374,15 @@ export const COURSES_ROUTES: Routes = [
             loadComponent: () =>
               import('../challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component').then(
                 m => m.QuestionEditorPageComponent,
+              ),
+          },
+          {
+            // HU108: import questions into this course's bank from a file. Same constant as the bank button.
+            path: IMPORT_QUESTIONS_PATH,
+            title: () => inject(I18nPort).t('theoryBankUi.import.title'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/question-import-page/question-import-page.component').then(
+                m => m.QuestionImportPageComponent,
               ),
           },
         ],

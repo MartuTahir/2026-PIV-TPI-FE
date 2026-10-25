@@ -64,7 +64,7 @@ const INACTIVE_STATUSES: ReadonlySet<GoalStatus> = new Set<GoalStatus>(['CANCELL
   ],
   template: `
     <article class="row tpi-card tpi-studs" [class]="toneClass()" [class.is-inactive]="inactive()">
-      <div class="art"><generic-item-icon [kind]="art().kind" [size]="56" /></div>
+      <div class="art"><generic-item-icon [kind]="art().kind" [size]="36" /></div>
 
       <div class="main">
         <div class="meta">
