@@ -17741,6 +17741,7 @@
     "worldErrorTitle": "The world could not be loaded",
     "toast": {
       "fogBlockedBy": "Locked: complete “{{ title }}” first to unlock this node.",
+      "fogBlockedByInUnit": "Locked: complete “{{ title }}”, in {{ unit }}, first to unlock this node.",
       "fogPrevious": "Locked: complete the previous challenge first to unlock this node.",
       "effectsOn": "✨ Effects on",
       "effectsOff": "⏸️ Effects off",
@@ -17889,6 +17890,7 @@
     "goContent": "Go to the content",
     "goAria": "{{ label }}: {{ title }}",
     "fogBy": "Locked: complete “{{ name }}” first to reach this node.",
+    "fogByInUnit": "Locked: complete “{{ name }}”, in {{ unit }}, first to reach this node.",
     "fogPlain": "Locked: complete the previous challenge first to reach this node.",
     "completeFirst": "Complete these first: {{ names }}.",
     "hiddenOne": "Complete the blocked prerequisite that is not visible.",
@@ -17896,7 +17898,8 @@
     "hiddenAlsoOne": "One more blocked prerequisite is not visible.",
     "hiddenAlsoMany": "{{ count }} more blocked prerequisites are not visible.",
     "missingXp": "You need {{ xp }} more XP.",
-    "goTo": "Go to {{ name }}"
+    "goTo": "Go to {{ name }}",
+    "goToInUnit": "Go to {{ name }} ({{ unit }})"
   },
   "nodeWizard": {
     "title": "Node assistant",
