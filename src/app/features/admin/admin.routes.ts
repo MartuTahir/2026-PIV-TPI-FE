@@ -63,6 +63,14 @@ export const ADMIN_ROUTES: Routes = [
       },
       // 11-admin-audit (ADMIN-only, as GET /backoffice/audit)
       {
+        path: 'dashboards',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/15-admin-dashboards/pages/admin-dashboards-page/admin-dashboards-page.component').then(
+            m => m.AdminDashboardsPageComponent,
+          ),
+      },
+      {
         path: 'audit',
         canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>

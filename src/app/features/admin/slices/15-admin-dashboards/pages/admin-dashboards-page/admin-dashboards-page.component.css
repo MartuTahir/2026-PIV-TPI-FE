@@ -1,0 +1,48 @@
+:host {
+  display: block;
+}
+
+.dashboards-page {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-4);
+  margin: 0 auto;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+}
+
+.kpi-card {
+  padding: var(--space-4);
+}
+
+.kpi-header {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.kpi-value {
+  font-size: var(--fs-title-1);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--space-4);
+}
+
+.chart-card {
+  padding: var(--space-4);
+}
+
+.tabs-container {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: var(--space-3);
+}
