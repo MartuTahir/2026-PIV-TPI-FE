@@ -1,5 +1,8 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { StorefrontOffer } from '../../data-access/offer-detail.models';
 import { OfferDetailComponent } from './offer-detail.component';
@@ -62,6 +65,14 @@ describe('OfferDetailComponent', () => {
     show(offer({ itemType: 'BOOST_COINS', configuration: {} }));
 
     expect(host.querySelector('generic-badge')?.textContent?.trim()).toBe('Potenciador de monedas');
+  });
+
+  it('draws the stored icon, not the deprecated icon text', () => {
+    show(offer({ icon: 'potion-violet', iconShape: 3, iconVariant: 'crimson' }));
+
+    const icon = fixture.debugElement.query(By.directive(GenericItemIcon))
+      .componentInstance as GenericItemIcon;
+    expect([icon.kind(), icon.tier(), icon.variant()]).toEqual(['shield', 3, 'crimson']);
   });
 
   it('prefers badgeLabel over itemTypeLabel when provided', () => {
