@@ -18375,9 +18375,7 @@
       "itemsCount": "{{ n }} nodes",
       "label": "Elements that can be a prerequisite",
       "self": "This is the element itself: it cannot be a prerequisite",
-      "later": "It comes after: it cannot be a prerequisite",
-      "blocked": "“{{ name }}” comes after the element: it cannot be a prerequisite.",
-      "focus": "Focus on “{{ name }}”."
+      "later": "It comes after: it cannot be a prerequisite"
     },
     "announce": {
       "picked": "“{{ name }}” picked as a prerequisite.",

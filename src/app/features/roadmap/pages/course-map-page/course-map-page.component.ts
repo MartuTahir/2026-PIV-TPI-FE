@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, type UrlTree } from '@angular/router';
 
 import { catchError, distinctUntilChanged, of, startWith, switchMap } from 'rxjs';
 
@@ -1630,10 +1630,13 @@ export class CourseMapPageComponent {
   }
 
   /** Where the requirements picker goes back to: this map, as it is now. */
-  requirementsLink(owner: 'node' | 'section', id: string): string {
+  requirementsLink(owner: 'node' | 'section', id: string): UrlTree {
     const course = this.store.courseCohortId() ?? '';
-    const returnUrl = encodeURIComponent(this.router.url);
-    return `/roadmap/teacher/course/${course}/requirements?owner=${owner}&id=${id}&returnUrl=${returnUrl}`;
+    // A UrlTree keeps `?owner=…&id=…&returnUrl=…` as query params; a string with the query inside
+    // was encoded as part of the path and led to the not-found page.
+    return this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
+      queryParams: { owner, id, returnUrl: this.router.url },
+    });
   }
 
   /**

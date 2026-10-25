@@ -248,7 +248,8 @@
                         [ariaLabel]="'requirementsPicker.removeAria' | t: { name: leaf.name }"
                         (click)="removeLeaf(leaf.id)"
                       >
-                        {{ leaf.name }} ✕
+                        {{ leaf.name }}
+                        <generic-icon name="close" [size]="14" />
                       </button>
                     }
                     @for (child of group.groups; track child.id) {
@@ -268,7 +269,7 @@
                       >
                         {{ child.label }}
                         @if (isMarked(child.id)) {
-                          <span aria-hidden="true">✓</span>
+                          <generic-icon name="check" [size]="14" />
                         }
                       </button>
                     }

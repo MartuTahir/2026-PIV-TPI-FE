@@ -956,6 +956,14 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       // The unit the node lives in stays visible while the section is folded
       expect(component.selectedUnitName()).not.toBe('');
     });
+
+    it('builds the requirements link as a URL with query params, not an encoded path', async () => {
+      const { component } = await withNodeSelected();
+
+      const url = component.requirementsLink('node', 'node-1').toString();
+      expect(url).toContain('/requirements?owner=node&id=node-1&returnUrl=');
+      expect(url).not.toContain('%3F');
+    });
   });
 
   it('offers no rules for a section', async () => {
