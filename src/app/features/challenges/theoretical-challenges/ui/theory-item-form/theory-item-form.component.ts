@@ -468,6 +468,7 @@ interface FormSeed {
   numTolerance: string;
   openInstructions: string;
   openRubric: string;
+  openGradingInstructions: string;
   openRubricRef: RubricRef | null;
   clozeText: string;
   clozeBlanks: ClozeBlankDraft[];
@@ -502,6 +503,7 @@ const BLANK_SEED: FormSeed = {
   numTolerance: '0',
   openInstructions: '',
   openRubric: '',
+  openGradingInstructions: '',
   openRubricRef: null,
   clozeText: '',
   clozeBlanks: [],
@@ -625,8 +627,8 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       const payload = item.payload as Partial<OpenAnswerPayload> | null;
       const criterion = item.criterion as OpenAnswerCriterion | null;
       seed.openInstructions = payload?.instructions ?? '';
-      // The AI text and the professor's one are the same here; an old question only has `rubric`.
-      seed.openRubric = criterion?.gradingInstructions ?? criterion?.rubric ?? '';
+      seed.openRubric = criterion?.rubric ?? '';
+      seed.openGradingInstructions = criterion?.gradingInstructions ?? '';
       seed.openRubricRef = criterion?.gradingInstructions ? (criterion.rubricRef ?? null) : null;
       break;
     }
@@ -842,7 +844,17 @@ export class TheoryItemFormComponent {
   readonly openInstructions = linkedSignal(() => this.seed().openInstructions);
   /** The professor's grading guide. Optional, and the student never sees it. */
   readonly openRubric = linkedSignal(() => this.seed().openRubric);
+  /** The criterion the AI corrector applies (D19), up to 4000 characters. The student never sees it. */
+  readonly openGradingInstructions = linkedSignal(() => this.seed().openGradingInstructions);
+  /** The predefined rubric the grading criterion still is, if any. */
   readonly openRubricRef = linkedSignal(() => this.seed().openRubricRef);
+  /** The default rubric the criterion filled in by itself on a new question, or null. */
+  private readonly autoCriterion = signal<{ text: string; ref: RubricRef | null } | null>(null);
+
+  /** The criterion applied the default rubric: that alone does not count as an edit. */
+  protected onDefaultCriterion(): void {
+    this.autoCriterion.set({ text: this.openGradingInstructions(), ref: this.openRubricRef() });
+  }
 
   // 6. CLOZE (HU40): one text with a `___` per blank, each blank with its own subtype and points
   /** The text, with one `___` per blank. */
@@ -1000,6 +1012,7 @@ export class TheoryItemFormComponent {
       numTolerance: this.numTolerance(),
       openInstructions: this.openInstructions(),
       openRubric: this.openRubric(),
+      openGradingInstructions: this.openGradingInstructions(),
       openRubricRef: this.openRubricRef(),
       clozeText: this.clozeText(),
       clozeBlanks: this.clozeBlanks(),
@@ -1011,6 +1024,16 @@ export class TheoryItemFormComponent {
       mwGaps: this.mwGaps(),
     };
     const seed = this.seed();
+    // The default rubric a new question fills in by itself is not an edit of the professor.
+    const auto = this.autoCriterion();
+    if (
+      auto !== null &&
+      current.openGradingInstructions === auto.text &&
+      JSON.stringify(current.openRubricRef) === JSON.stringify(auto.ref)
+    ) {
+      current.openGradingInstructions = seed.openGradingInstructions;
+      current.openRubricRef = seed.openRubricRef;
+    }
     return (Object.keys(current) as (keyof FormSeed)[]).some(
       key => JSON.stringify(current[key]) !== JSON.stringify(seed[key]),
     );
@@ -1680,7 +1703,8 @@ export class TheoryItemFormComponent {
    * Assembles the request the bank expects for the question as typed. The
    * scoring travels only when it is not the default (one correct option, no
    * penalty), so a plain question keeps the key it always had. An open answer
-   * without rubric sends no `criterion` at all: the bank stores it empty.
+   * without rubric nor grading criterion sends no `criterion` at all: the bank
+   * stores it empty.
    * @returns the create/update payload of the question
    */
   buildRequest(): TheoryItemRequest {
@@ -1756,15 +1780,17 @@ export class TheoryItemFormComponent {
         break;
       case 'OPEN_ANSWER': {
         const rubric = this.openRubric().trim();
-        payload = { instructions: this.openInstructions().trim() } satisfies OpenAnswerPayload;
+        const gradingInstructions = this.openGradingInstructions().trim();
         const rubricRef = this.openRubricRef();
-        criterion = rubric
-          ? ({
-              rubric,
-              gradingInstructions: rubric,
-              ...(rubricRef ? { rubricRef } : {}),
-            } satisfies OpenAnswerCriterion)
-          : undefined;
+        payload = { instructions: this.openInstructions().trim() } satisfies OpenAnswerPayload;
+        criterion =
+          rubric || gradingInstructions
+            ? ({
+                ...(rubric ? { rubric } : {}),
+                ...(gradingInstructions ? { gradingInstructions } : {}),
+                ...(gradingInstructions && rubricRef ? { rubricRef } : {}),
+              } satisfies OpenAnswerCriterion)
+            : undefined;
         break;
       }
       case 'CALCULATED':

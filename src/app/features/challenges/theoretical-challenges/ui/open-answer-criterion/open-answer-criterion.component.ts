@@ -7,6 +7,7 @@ import {
   inject,
   input,
   model,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -88,10 +89,16 @@ export class OpenAnswerCriterionComponent {
   /** The predefined rubric the text still is; null once the professor changed it. */
   readonly rubricRef = model<RubricRef | null>(null);
 
+  /** The default rubric was filled in by itself on a new question; the professor did not edit. */
+  readonly defaultApplied = output<void>();
+
   protected readonly maxLength = MAX_GRADING_INSTRUCTIONS_LENGTH;
 
   /** The predefined rubrics; empty while loading or if the catalog could not be read. */
   protected readonly catalog = signal<readonly OpenAnswerRubric[]>([]);
+
+  /** The catalog could not be read: the professor can still write the criterion by hand. */
+  protected readonly catalogFailed = signal(false);
 
   protected readonly options = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -115,6 +122,11 @@ export class OpenAnswerCriterionComponent {
   /** The assistant is working. */
   protected readonly suggesting = signal(false);
   protected readonly suggestion = signal<RubricSuggestion | null>(null);
+
+  /** The proposal does not fit in the field, so it cannot be used as it is. */
+  protected readonly proposalTooLong = computed(
+    () => (this.suggestion()?.gradingInstructions.length ?? 0) > this.maxLength,
+  );
   protected readonly failure = signal<GeneratorErrorView | null>(null);
   private request: Subscription | null = null;
 
@@ -140,7 +152,7 @@ export class OpenAnswerCriterionComponent {
     return this.statement().trim().length === 0 ? 'theoretical.rubric.hints.noStatement' : null;
   });
 
-  private defaultApplied = false;
+  private defaultDone = false;
 
   constructor() {
     this.rubrics
@@ -149,7 +161,10 @@ export class OpenAnswerCriterionComponent {
       .subscribe({
         next: catalog => this.catalog.set(catalog.rubrics ?? []),
         // Without the catalog the professor writes the criterion by hand; nothing else changes.
-        error: () => this.catalog.set([]),
+        error: () => {
+          this.catalog.set([]);
+          this.catalogFailed.set(true);
+        },
       });
     this.destroyRef.onDestroy(() => this.request?.unsubscribe());
 
@@ -158,9 +173,10 @@ export class OpenAnswerCriterionComponent {
       const wantsDefault = this.applyDefault();
       untracked(() => {
         const chosen = catalog.find(rubric => rubric.default);
-        if (wantsDefault && chosen && !this.defaultApplied && this.text().trim() === '') {
-          this.defaultApplied = true;
+        if (wantsDefault && chosen && !this.defaultDone && this.text().trim() === '') {
+          this.defaultDone = true;
           this.apply(chosen);
+          this.defaultApplied.emit();
         }
       });
     });
@@ -250,7 +266,7 @@ export class OpenAnswerCriterionComponent {
   /** The professor takes the proposal as their criterion. It is no longer a predefined rubric. */
   protected useSuggestion(): void {
     const suggestion = this.suggestion();
-    if (suggestion) {
+    if (suggestion && !this.proposalTooLong()) {
       this.text.set(suggestion.gradingInstructions);
       this.rubricRef.set(null);
       this.suggestion.set(null);

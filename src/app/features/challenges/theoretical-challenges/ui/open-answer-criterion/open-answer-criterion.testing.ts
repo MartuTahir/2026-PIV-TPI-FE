@@ -1,5 +1,5 @@
 import { Provider, signal } from '@angular/core';
-import { EMPTY, Observable, of } from 'rxjs';
+import { EMPTY, Observable, of, throwError } from 'rxjs';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import {
@@ -13,6 +13,8 @@ import { OpenAnswerRubricService } from '../../data-access/open-answer-rubric.se
 export interface OpenAnswerRubricStub {
   /** The predefined rubrics the catalog answers; none by default. */
   rubrics?: readonly OpenAnswerRubric[];
+  /** The catalog cannot be read. */
+  catalogFails?: boolean;
   /** What the assistant answers; by default it never does. */
   suggest?: (
     courseCohortId: string,
@@ -37,7 +39,9 @@ export function provideOpenAnswerRubricStub(stub: OpenAnswerRubricStub = {}): Pr
       provide: OpenAnswerRubricService,
       useValue: {
         list: (): Observable<{ rubrics: readonly OpenAnswerRubric[] }> =>
-          of({ rubrics: stub.rubrics ?? [] }),
+          stub.catalogFails
+            ? throwError(() => new Error('catalog unavailable'))
+            : of({ rubrics: stub.rubrics ?? [] }),
         suggest: stub.suggest ?? ((): Observable<never> => EMPTY),
       },
     },

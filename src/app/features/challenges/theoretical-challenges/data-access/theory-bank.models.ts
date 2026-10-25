@@ -223,12 +223,12 @@ export interface OpenAnswerPayload {
 }
 
 /**
- * `OPEN_ANSWER` (HU13, D19): the grading criterion. It guides the professor who grades the answer
- * and the AI corrector, and never reaches the student.
+ * `OPEN_ANSWER` (HU13, D19): how the answer is graded. None of it reaches the student.
  *
- * The form keeps one text for both: it is saved as `rubric` (what the professor reads on the
- * correction queue) and as `gradingInstructions` (what the AI applies), so they never differ.
- * `rubricRef` says which predefined rubric the text still is; the back needs it complete.
+ * `rubric` is what the professor reads on the correction queue (HU13) and `gradingInstructions`
+ * is what the AI corrector applies (D19): two separate texts, so saving one never overwrites the
+ * other. `rubricRef` says which predefined rubric `gradingInstructions` still is; the back needs
+ * it complete and it only travels with that text.
  */
 export interface OpenAnswerCriterion {
   rubric?: string;

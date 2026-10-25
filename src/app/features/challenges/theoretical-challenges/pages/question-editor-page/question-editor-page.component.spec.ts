@@ -1806,7 +1806,7 @@ describe('QuestionEditorPageComponent', () => {
   });
   describe('open answer (HU13)', () => {
     const INSTRUCTIONS = 'Ej.: «Explicalo con un ejemplo propio»';
-    const RUBRIC = 'Qué tiene que decir una buena respuesta y cómo se reparte la nota';
+    const RUBRIC = 'Qué vas a mirar al corregir. El alumno no la ve.';
 
     const OPEN_ITEM: TheoryItem = {
       ...EXISTING_ITEM,
@@ -1840,11 +1840,7 @@ describe('QuestionEditorPageComponent', () => {
         statement: 'Explain dependency inversion',
         type: 'OPEN_ANSWER',
         payload: { instructions: 'Use an example of your own' },
-        // One text for the professor who grades and for the AI that suggests (D19).
-        criterion: {
-          rubric: 'Mentions abstractions',
-          gradingInstructions: 'Mentions abstractions',
-        },
+        criterion: { rubric: 'Mentions abstractions' },
       });
     });
 

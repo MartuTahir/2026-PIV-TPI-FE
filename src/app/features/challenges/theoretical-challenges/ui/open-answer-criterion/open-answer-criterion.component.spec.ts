@@ -56,6 +56,7 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
   const setup = (
     inputs: { statement?: string; applyDefault?: boolean; text?: string } = {},
     aiEnabled: boolean | null = null,
+    catalogFails = false,
   ): void => {
     TestBed.configureTestingModule({
       providers: [
@@ -63,6 +64,7 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
         { provide: ActivatedRoute, useValue: { pathFromRoot: [{ paramMap: course }] } },
         ...provideOpenAnswerRubricStub({
           rubrics: CATALOG,
+          catalogFails,
           aiEnabled,
           suggest: (id: string, request: RubricSuggestionRequest) => suggest(id, request),
         }),
@@ -86,6 +88,34 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
 
     expect(fixture.componentInstance.text()).toBe('Criterio de general');
     expect(fixture.componentInstance.rubricRef()).toEqual({ id: 'general', version: 1 });
+  });
+
+  it('tells the form when it filled in the default by itself', () => {
+    const applied = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: ActivatedRoute, useValue: { pathFromRoot: [{ paramMap: course }] } },
+        ...provideOpenAnswerRubricStub({ rubrics: CATALOG }),
+      ],
+    });
+    fixture = TestBed.createComponent(OpenAnswerCriterionComponent);
+    fixture.componentInstance.defaultApplied.subscribe(applied);
+    fixture.componentRef.setInput('statement', 'Explique la herencia');
+    fixture.componentRef.setInput('applyDefault', true);
+    fixture.detectChanges();
+
+    expect(applied).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the catalog failed and still lets the professor write the criterion', () => {
+    setup({}, null, true);
+
+    expect(select()).toBeUndefined();
+    expect(text()).toContain('No pudimos traer las rúbricas predefinidas');
+    textarea().value.set('Mi criterio');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.text()).toBe('Mi criterio');
   });
 
   it('leaves an edited question as it was', () => {
@@ -205,6 +235,23 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       expect(fixture.componentInstance.text()).toBe('Criterio mejorado');
       expect(fixture.componentInstance.rubricRef()).toBeNull();
       expect(text()).not.toContain('Propuesta del asistente');
+    });
+
+    it('does not let a proposal longer than the field be used', () => {
+      setup({ text: 'Mi criterio' });
+
+      click('Mejorar con IA');
+      answer.next({
+        gradingInstructions: 'x'.repeat(4001),
+        rationale: '',
+        model: 'm',
+        promptVersion: 'p',
+      });
+      fixture.detectChanges();
+      click('Usar esta');
+
+      expect(text()).toContain('supera los 4000 caracteres');
+      expect(fixture.componentInstance.text()).toBe('Mi criterio');
     });
 
     it('discards the proposal and keeps the criterion', () => {
