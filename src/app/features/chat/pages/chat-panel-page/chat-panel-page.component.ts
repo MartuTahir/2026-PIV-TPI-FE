@@ -412,8 +412,10 @@ export class ChatPanelPageComponent {
       untracked(() => this.presence.watchUsers(PRESENCE_OWNER, peerIds));
     });
 
-    // Expanded overlay lives as a CDK overlay sibling of the popover pane so that
-    // position:fixed children resolve against the viewport (not the pane's transform).
+    // The expanded chat is a full-viewport grid. GenericModal tops out at 960px and
+    // GenericDrawer at 1080px, and both stay inside the template, so a transformed
+    // popover pane would trap position:fixed. A CDK overlay is the sibling that
+    // escapes that pane; it is not a second modal.
     effect(() => {
       const isExpanded = this.expanded();
       const tpl = this.expandedTpl();

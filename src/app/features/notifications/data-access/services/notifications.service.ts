@@ -101,7 +101,7 @@ export class NotificationsService {
   private markReadWarned = false;
   private markAllReadWarned = false;
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
-  private readonly soundEngine = inject(NotificationSoundEngineService, { optional: true });
+  private readonly soundEngine = inject(NotificationSoundEngineService);
   private readonly mute = inject(NotificationMuteService);
   private readonly channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(NOTIFICATIONS_CHANNEL) : null;
@@ -463,7 +463,7 @@ export class NotificationsService {
         notification.notificationType,
       );
       if (soundKind) {
-        this.soundEngine?.playSound(soundKind, notification.id);
+        this.soundEngine.playSound(soundKind, notification.id);
       }
     }
     if (!this.isChatNotification(notification)) {
