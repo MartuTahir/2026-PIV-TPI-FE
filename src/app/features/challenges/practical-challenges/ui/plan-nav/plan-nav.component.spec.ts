@@ -57,6 +57,28 @@ describe('PlanNavComponent', () => {
     );
   });
 
+  it('lists a second group under the first and selects from it', () => {
+    const { fixture, root, rows, picked } = create([item('a', 60, { family: 'system' })]);
+    fixture.componentRef.setInput('extraItems', [item('b', 40), item('instructions', null)]);
+    fixture.componentRef.setInput('extraGroupLabel', 'Las corrige la IA');
+    fixture.detectChanges();
+
+    const groups = [...root.querySelectorAll('.group')].map(group => group.textContent);
+    expect(groups.length).toBe(2);
+    expect(groups[0]).toContain('Las corrige el sistema · 1 · 60 %');
+    expect(groups[1]).toContain('Las corrige la IA · 1 · 40 %');
+    expect(rows().length).toBe(3);
+    rows()[1].click();
+    expect(picked).toEqual(['b']);
+  });
+
+  it('shows a literal system label as it is instead of translating it', () => {
+    const { rows } = create([
+      item('a', 100, { family: 'system', label: 'Short functions', literal: true }),
+    ]);
+    expect(rows()[0].textContent).toContain('Short functions');
+  });
+
   it('writes shares with the separators of the active language', () => {
     const { rows, root } = create([item('a', 63.64), item('b', 36.36)]);
 

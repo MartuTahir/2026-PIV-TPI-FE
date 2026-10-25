@@ -24,6 +24,8 @@ export interface PlanItem {
   readonly hasIssues: boolean;
   /** 0 to 8, picks the colour of the row (`[data-tone]`); every item of the plan has its own. */
   readonly tone: number;
+  /** The label is the teacher's or server's own text, not a translation key (system items). */
+  readonly literal?: boolean;
   /** Private instruction sections, only for the instructions row. */
   readonly count?: number;
 }

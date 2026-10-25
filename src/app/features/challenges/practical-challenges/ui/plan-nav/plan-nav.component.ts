@@ -56,7 +56,7 @@ const NARROW_QUERY = '(width <= 1000px)';
       </div>
       @if (shut()) {
         <span class="dots" aria-hidden="true">
-          @for (item of items(); track item.key) {
+          @for (item of allItems(); track item.key) {
             <span
               class="dot"
               [attr.data-tone]="item.tone"
@@ -67,66 +67,68 @@ const NARROW_QUERY = '(width <= 1000px)';
       }
       <div class="body" [hidden]="shut()">
         <ng-content select="[planNavTop]" />
-        <h3 class="group">
-          <span class="group-name">{{ groupLabel() }}</span>
-          <span class="sr-only">{{ ' · ' }}</span>
-          <span class="group-sum">{{ weighted() }} · {{ format()(sum()) }} %</span>
-        </h3>
-        <ul class="list">
-          @for (item of items(); track item.key) {
-            <li>
-              <button
-                genericButton
-                variant="quiet"
-                type="button"
-                #row
-                class="row"
-                [attr.data-key]="item.key"
-                [attr.data-tone]="item.tone"
-                [attr.aria-current]="item.key === selected() ? 'true' : null"
-                [attr.data-applicable]="item.applicable"
-                (click)="selectItem.emit(item.key)"
-              >
-                @if (item.share === null) {
-                  <span class="prompt-icon" aria-hidden="true">
-                    <generic-icon name="bot" [size]="16" />
-                  </span>
-                }
-                <span class="main">
-                  <span class="line">
-                    <span class="name" [attr.title]="nameOf(item)">{{ nameOf(item) }}</span>
-                    @if (item.hasIssues) {
-                      <span class="flag">
-                        <generic-icon name="alert" [size]="12" />
-                        {{ 'rubricAuthoring.plan.review' | t }}
+        @for (group of groups(); track $index) {
+          <h3 class="group">
+            <span class="group-name">{{ group.label }}</span>
+            <span class="sr-only">{{ ' · ' }}</span>
+            <span class="group-sum">{{ group.weighted }} · {{ format()(group.sum) }} %</span>
+          </h3>
+          <ul class="list">
+            @for (item of group.items; track item.key) {
+              <li>
+                <button
+                  genericButton
+                  variant="quiet"
+                  type="button"
+                  #row
+                  class="row"
+                  [attr.data-key]="item.key"
+                  [attr.data-tone]="item.tone"
+                  [attr.aria-current]="item.key === selected() ? 'true' : null"
+                  [attr.data-applicable]="item.applicable"
+                  (click)="selectItem.emit(item.key)"
+                >
+                  @if (item.share === null) {
+                    <span class="prompt-icon" aria-hidden="true">
+                      <generic-icon name="bot" [size]="16" />
+                    </span>
+                  }
+                  <span class="main">
+                    <span class="line">
+                      <span class="name" [attr.title]="nameOf(item)">{{ nameOf(item) }}</span>
+                      @if (item.hasIssues) {
+                        <span class="flag">
+                          <generic-icon name="alert" [size]="12" />
+                          {{ 'rubricAuthoring.plan.review' | t }}
+                        </span>
+                      }
+                    </span>
+                    @if (item.share !== null) {
+                      <span class="weight">
+                        <span class="pill">{{ format()(item.share) }} %</span>
+                        <span class="track" aria-hidden="true">
+                          <span class="fill" [style.width.%]="item.share"></span>
+                        </span>
+                      </span>
+                    }
+                    @if (!item.applicable) {
+                      <span class="meta">{{ 'rubricAuthoring.plan.notApplicable' | t }}</span>
+                    } @else if (item.count !== undefined) {
+                      <span class="meta" [class.meta-missing]="item.count === 0">
+                        {{
+                          (item.count === 0
+                            ? 'rubricAuthoring.plan.noSections'
+                            : 'rubricAuthoring.plan.sections'
+                          ) | t: { count: item.count }
+                        }}
                       </span>
                     }
                   </span>
-                  @if (item.share !== null) {
-                    <span class="weight">
-                      <span class="pill">{{ format()(item.share) }} %</span>
-                      <span class="track" aria-hidden="true">
-                        <span class="fill" [style.width.%]="item.share"></span>
-                      </span>
-                    </span>
-                  }
-                  @if (!item.applicable) {
-                    <span class="meta">{{ 'rubricAuthoring.plan.notApplicable' | t }}</span>
-                  } @else if (item.count !== undefined) {
-                    <span class="meta" [class.meta-missing]="item.count === 0">
-                      {{
-                        (item.count === 0
-                          ? 'rubricAuthoring.plan.noSections'
-                          : 'rubricAuthoring.plan.sections'
-                        ) | t: { count: item.count }
-                      }}
-                    </span>
-                  }
-                </span>
-              </button>
-            </li>
-          }
-        </ul>
+                </button>
+              </li>
+            }
+          </ul>
+        }
         <ng-content select="[planNavBottom]" />
       </div>
     </nav>
@@ -141,6 +143,9 @@ export class PlanNavComponent {
   readonly selected = input.required<string>();
   /** Already translated name of the group, e.g. "Las corrige el sistema". */
   readonly groupLabel = input.required<string>();
+  /** A second group listed under the first (the plan lists system and AI items together). */
+  readonly extraItems = input<readonly PlanItem[]>([]);
+  readonly extraGroupLabel = input('');
   /** Emits the key of the row the person chose. */
   readonly selectItem = output<string>();
 
@@ -164,12 +169,22 @@ export class PlanNavComponent {
     query.addEventListener('change', update);
     inject(DestroyRef).onDestroy(() => query.removeEventListener('change', update));
   }
-  /** Rows that carry a weight; the instructions row does not count as an evaluation. */
-  readonly weighted = computed(() => this.items().filter(item => item.share !== null).length);
-  /** Sum of the shares of the group, rounded to the two decimals the weights carry. */
-  readonly sum = computed(
-    () =>
-      Math.round(this.items().reduce((total, item) => total + (item.share ?? 0), 0) * 100) / 100,
+  /** Every row of every group, in order. */
+  readonly allItems = computed(() => [...this.items(), ...this.extraItems()]);
+  /** The groups to list, each with its count of weighted rows and the sum of their shares. */
+  readonly groups = computed(() =>
+    [
+      { label: this.groupLabel(), items: this.items() },
+      { label: this.extraGroupLabel(), items: this.extraItems() },
+    ]
+      .filter((group, index) => index === 0 || group.items.length > 0)
+      .map(group => ({
+        ...group,
+        // The instructions row carries no weight and does not count as an evaluation.
+        weighted: group.items.filter(item => item.share !== null).length,
+        sum:
+          Math.round(group.items.reduce((total, item) => total + (item.share ?? 0), 0) * 100) / 100,
+      })),
   );
 
   private readonly rowButtons = viewChildren<ElementRef<HTMLElement>>('row');
@@ -184,7 +199,9 @@ export class PlanNavComponent {
   /** Name of a row: system areas and the instructions row carry a key, AI criteria free text. */
   nameOf(item: PlanItem): string {
     this.i18n.lang(); // read so the template follows a language change
-    if (item.family === 'system' || item.key === 'instructions') return this.i18n.t(item.label);
+    if ((item.family === 'system' && !item.literal) || item.key === 'instructions') {
+      return this.i18n.t(item.label);
+    }
     return item.label || this.i18n.t('rubricAuthoring.plan.untitled');
   }
 }
