@@ -2129,7 +2129,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   goToMarket(): void {
     this.audio.playClick();
     this.world3d.finishReading();
-    void this.router.navigate([MARKET_ROUTE]);
+    const courseId = this.aid();
+    // The world belongs to one course: its shop opens that course's market showcase, not the
+    // list of every course's showcase.
+    void this.router.navigate(courseId ? [MARKET_ROUTE, 'course', courseId] : [MARKET_ROUTE]);
   }
 
   /**
