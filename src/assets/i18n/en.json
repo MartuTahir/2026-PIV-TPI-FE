@@ -21271,8 +21271,10 @@
         "scoringRequired": "Choose a scoring mode.",
         "scoringInvalid": "Choose a valid scoring mode.",
         "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test.",
-        "idRetired": "A deleted test used that ID and it cannot be reused."
-      }
+        "idRetired": "A deleted test used that ID and it cannot be reused.",
+        "generic": "This test has an error."
+      },
+      "fallbackName": "Test"
     },
     "cardUi": {
       "testNumberSr": "Test {{ n }}",
@@ -21482,7 +21484,8 @@
         "methodMany": "methods",
         "testOne": "test",
         "testMany": "tests"
-      }
+      },
+      "importTemplateFile": "tests-template"
     },
     "saveBar": {
       "regionAria": "Save",
@@ -21504,7 +21507,9 @@
       "blockedLimits": "Finish editing Profile and limits: apply or cancel the changes",
       "blockedEmpty": "Add at least one test",
       "blockedPoints": "Points add up to {{ total }}: they must add up to 100"
-    }
+    },
+    "limitOtherTimeout": "Other time limit",
+    "limitOtherMemory": "Other memory limit"
   },
   "studentAttempts": {
     "title": "Student Attempts",

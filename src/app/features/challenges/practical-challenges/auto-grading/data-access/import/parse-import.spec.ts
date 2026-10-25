@@ -54,6 +54,29 @@ describe('parseImportText', () => {
     expect(result.parseError).toEqual({ key: 'autoGrading.listTools.importErrors.noTests' });
   });
 
+  it('reportsAClassNamedLikeAnObjectPropertyAsMissingInsteadOfFailing', () => {
+    for (const className of ['constructor', '__proto__', 'toString']) {
+      const csv = `nombre,clase,metodos,puntos\nPrueba,${className},testSumaCero,20`;
+
+      const result = parseImportText(csv, MOCK_CLASSES, []);
+
+      expect(result.parseError).toBeNull();
+      expect(result.rows[0].errors[0]).toEqual({
+        key: 'autoGrading.listTools.importErrors.classMissing',
+        params: { classLabel: 'Clase de test', className },
+      });
+    }
+  });
+
+  it('readsTheClassNameColumnOfACsvWhateverItsCase', () => {
+    const csv = 'name,className,methods,points\nPrueba,ar.edu.utn.SumaTest,testSumaCero,20';
+
+    const result = parseImportText(csv, MOCK_CLASSES, []);
+
+    expect(result.rows[0].errors).toEqual([]);
+    expect(result.rows[0].className).toBe('ar.edu.utn.SumaTest');
+  });
+
   it('rejects CSV without nombre in header', () => {
     const csv = 'clase,metodos,puntos\nar.edu.utn.SumaTest,testSumaPositivos,20';
     const result = parseImportText(csv, MOCK_CLASSES, []);

@@ -522,7 +522,7 @@ export class TestCardsSectionComponent {
     const points = calculateEvenClassPoints(total, infos.length);
     const drafts: TestCardDraft[] = infos.map((info, index) => ({
       typeId: METHODS_CARD_TYPE,
-      name: nameFromClass(info.className),
+      name: nameFromClass(info.className, this.i18n.t('autoGrading.cards.fallbackName')),
       id: '',
       idEdited: false,
       points: points[index],

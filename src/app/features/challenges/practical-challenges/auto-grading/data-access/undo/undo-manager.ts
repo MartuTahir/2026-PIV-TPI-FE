@@ -83,17 +83,3 @@ export function popUndo(stack: readonly UndoEntry[]): {
   const remaining = stack.slice(0, stack.length - 1);
   return { entry, remaining };
 }
-
-/**
- * Formats the undo notification message, appending count if more than 1 action is queued.
- *
- * @param entry current top undo entry
- * @param stackLength total number of undo entries currently in stack
- * @returns formatted text string
- */
-export function formatUndoMessage(entry: UndoEntry, stackLength: number): string {
-  if (stackLength > 1) {
-    return `${entry.message} (${stackLength} para deshacer)`;
-  }
-  return entry.message;
-}

@@ -262,7 +262,7 @@ export class ImportDialogComponent {
     const url = URL.createObjectURL(new Blob([content], { type }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `plantilla-pruebas.${kind}`;
+    link.download = `${this.i18n.t('autoGrading.listTools.importTemplateFile')}.${kind}`;
     link.click();
     URL.revokeObjectURL(url);
   }

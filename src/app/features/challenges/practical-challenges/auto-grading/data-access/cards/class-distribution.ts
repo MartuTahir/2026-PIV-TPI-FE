@@ -11,9 +11,10 @@ export interface AvailableClassInfo {
  * E.g. SumaTest -> Suma, BasicDijkstraTest -> Basic dijkstra, grafo.test.js -> Grafo.
  *
  * @param className binary class name or filename
+ * @param fallback translated name used when nothing is left of the class name
  * @returns friendly test name
  */
-export function nameFromClass(className: string): string {
+export function nameFromClass(className: string, fallback: string): string {
   let cleaned = className;
   if (cleaned.endsWith('.test.js') || cleaned.endsWith('.test.ts')) {
     cleaned = cleaned.replace(/\.test\.(js|ts)$/, '');
@@ -35,7 +36,7 @@ export function nameFromClass(className: string): string {
     .trim();
 
   if (!base) {
-    return 'Prueba';
+    return fallback;
   }
   return base.charAt(0).toUpperCase() + base.slice(1);
 }

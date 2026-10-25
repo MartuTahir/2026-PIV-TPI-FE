@@ -243,8 +243,13 @@ export function parseImportText(
       ? (rawMethods as unknown[]).map(m => toSafeString(m)).filter(m => m.length > 0)
       : [];
 
-    const className = toSafeString(raw['clase'] ?? raw['className'] ?? raw['class']);
-    const knownMethods = availableClasses[className];
+    const className = toSafeString(
+      raw['clase'] ?? raw['className'] ?? raw['classname'] ?? raw['class'],
+    );
+    // Own keys only: a class called `constructor` or `__proto__` must not read from the prototype.
+    const knownMethods = Object.hasOwn(availableClasses, className)
+      ? availableClasses[className]
+      : undefined;
     if (!knownMethods) {
       errors.push(message('classMissing', { classLabel, className: className || '—' }));
     } else {

@@ -9,10 +9,11 @@ import {
 
 describe('class-distribution', () => {
   it('formats readable names from class names and test files', () => {
-    expect(nameFromClass('SumaTest')).toBe('Suma');
-    expect(nameFromClass('BasicDijkstraTest')).toBe('Basic dijkstra');
-    expect(nameFromClass('grafo.test.js')).toBe('Grafo');
-    expect(nameFromClass('Test')).toBe('Test');
+    expect(nameFromClass('SumaTest', 'Prueba')).toBe('Suma');
+    expect(nameFromClass('BasicDijkstraTest', 'Prueba')).toBe('Basic dijkstra');
+    expect(nameFromClass('grafo.test.js', 'Prueba')).toBe('Grafo');
+    expect(nameFromClass('Test', 'Prueba')).toBe('Test');
+    expect(nameFromClass('.test.js', 'Prueba')).toBe('Prueba');
   });
 
   it('filters classes to only those with free methods not used by existing cards', () => {

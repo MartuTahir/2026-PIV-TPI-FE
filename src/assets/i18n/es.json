@@ -21271,8 +21271,10 @@
         "scoringRequired": "Elegí un modo de puntaje.",
         "scoringInvalid": "Elegí un modo de puntaje válido.",
         "typeUnavailable": "Tipo no disponible: el perfil elegido ya no ofrece este tipo de prueba. Cambiá el perfil o eliminá la prueba.",
-        "idRetired": "Ese id lo usó una prueba eliminada y no se puede reutilizar."
-      }
+        "idRetired": "Ese id lo usó una prueba eliminada y no se puede reutilizar.",
+        "generic": "Esta prueba tiene un error."
+      },
+      "fallbackName": "Prueba"
     },
     "cardUi": {
       "testNumberSr": "Prueba {{ n }}",
@@ -21482,7 +21484,8 @@
         "methodMany": "métodos",
         "testOne": "test",
         "testMany": "tests"
-      }
+      },
+      "importTemplateFile": "plantilla-pruebas"
     },
     "saveBar": {
       "regionAria": "Guardado",
@@ -21504,7 +21507,9 @@
       "blockedLimits": "Terminá de editar Perfil y límites: aplicá o cancelá los cambios",
       "blockedEmpty": "Agregá al menos una prueba",
       "blockedPoints": "Los puntos suman {{ total }}: tienen que sumar 100"
-    }
+    },
+    "limitOtherTimeout": "Otro tiempo límite",
+    "limitOtherMemory": "Otra memoria límite"
   },
   "studentAttempts": {
     "title": "Intentos por alumno",

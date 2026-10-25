@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { TestCard } from '../cards/test-card.model';
-import { captureSnapshot, formatUndoMessage, popUndo, pushUndo, UndoEntry } from './undo-manager';
+import { captureSnapshot, popUndo, pushUndo, UndoEntry } from './undo-manager';
 
 function createCard(id: string): TestCard {
   return {
@@ -54,13 +54,5 @@ describe('undo-manager', () => {
     const emptyPop = popUndo(secondPop.remaining);
     expect(emptyPop.entry).toBeNull();
     expect(emptyPop.remaining).toHaveLength(0);
-  });
-
-  it('formats undo messages indicating remaining stack depth', () => {
-    const snap = captureSnapshot([], []);
-    const entry: UndoEntry = { id: '1', message: 'Se eliminó la prueba «Suma»', snapshot: snap };
-
-    expect(formatUndoMessage(entry, 1)).toBe('Se eliminó la prueba «Suma»');
-    expect(formatUndoMessage(entry, 3)).toBe('Se eliminó la prueba «Suma» (3 para deshacer)');
   });
 });

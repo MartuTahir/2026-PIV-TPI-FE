@@ -283,7 +283,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       if (errors && Object.keys(errors).length > 0) {
         const firstKey = Object.keys(errors)[0];
         const rule = errors[firstKey as keyof typeof errors];
-        let errorMsg = 'Error en la prueba';
+        let errorMsg = this.i18n.t('autoGrading.cards.errors.generic');
         if (firstKey === 'name') {
           errorMsg = this.i18n.t('autoGrading.cards.errors.nameRequired');
         } else if (firstKey === 'id') {

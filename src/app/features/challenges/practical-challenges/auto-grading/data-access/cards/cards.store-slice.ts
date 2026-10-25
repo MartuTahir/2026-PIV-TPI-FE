@@ -190,30 +190,6 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
         },
 
         /**
-         * Restores a previously removed card at its original position (or at the end if omitted),
-         * removing its id from `retiredIds`; refused at 100 cards.
-         * @param card card to restore
-         * @param index 0-based position where the card should be reinserted
-         */
-        restoreCard(card: TestCard, index?: number): void {
-          if (!store.canAddCard()) {
-            return;
-          }
-          const cards = store.cards();
-          const insertIndex =
-            index !== undefined ? Math.max(0, Math.min(index, cards.length)) : cards.length;
-          const nextCards = [...cards.slice(0, insertIndex), card, ...cards.slice(insertIndex)];
-          const nextRetired = store
-            .retiredIds()
-            .filter(id => id.toLowerCase() !== card.id.toLowerCase());
-
-          patchState(store, {
-            cards: nextCards,
-            retiredIds: nextRetired,
-          });
-        },
-
-        /**
          * Collapses or expands a card.
          * @param uid card to toggle
          */

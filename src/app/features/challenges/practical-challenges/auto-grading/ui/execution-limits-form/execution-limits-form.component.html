@@ -49,9 +49,10 @@
           data-testid="timeout-custom"
           type="text"
           unit="s"
-          [label]="'autoGrading.limitOther' | t"
+          [label]="'autoGrading.limitOtherTimeout' | t"
           [labelHidden]="true"
           [placeholder]="'autoGrading.limitOther' | t"
+          [ariaDescribedBy]="timeoutCustomError() ? 'execution-limits-timeout-custom-error' : ''"
           [disabled]="disabled()"
           [value]="timeoutCustomValue()"
           (valueChange)="onTimeoutCustomChange($event)"
@@ -59,7 +60,11 @@
       </div>
       <div class="limit-msg">
         @if (timeoutCustomError(); as error) {
-          <p class="execution-limits-form-error" data-testid="timeout-custom-error">
+          <p
+            class="execution-limits-form-error"
+            id="execution-limits-timeout-custom-error"
+            data-testid="timeout-custom-error"
+          >
             {{ error }}
           </p>
         } @else if (timeoutServerError(); as serverError) {
@@ -93,9 +98,10 @@
           data-testid="memory-custom"
           type="text"
           unit="MB"
-          [label]="'autoGrading.limitOther' | t"
+          [label]="'autoGrading.limitOtherMemory' | t"
           [labelHidden]="true"
           [placeholder]="'autoGrading.limitOther' | t"
+          [ariaDescribedBy]="memoryCustomError() ? 'execution-limits-memory-custom-error' : ''"
           [disabled]="disabled()"
           [value]="memoryCustomValue()"
           (valueChange)="onMemoryCustomChange($event)"
@@ -103,7 +109,11 @@
       </div>
       <div class="limit-msg">
         @if (memoryCustomError(); as error) {
-          <p class="execution-limits-form-error" data-testid="memory-custom-error">
+          <p
+            class="execution-limits-form-error"
+            id="execution-limits-memory-custom-error"
+            data-testid="memory-custom-error"
+          >
             {{ error }}
           </p>
         } @else if (memoryServerError(); as serverError) {
