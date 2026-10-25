@@ -1,4 +1,4 @@
-import { SettingsContext } from '../types/challenge-settings';
+import { SettingsContext, XpRange } from '../types/challenge-settings';
 import { Challenge, ChallengeDifficulty } from '../types/challenge-response';
 
 /** Longest description the backend accepts, shared by the create, detail and quick edit forms. */
@@ -145,11 +145,13 @@ export function settingsContext(
   retries: string,
   approvalThreshold: string,
   baseXp: number | null = null,
+  xpRange: XpRange | null = null,
 ): SettingsContext {
   return {
     retries: wholeNumberOrNull(retries),
     approvalThreshold: wholeNumberOrNull(approvalThreshold),
     baseXp,
+    xpRange,
   };
 }
 
@@ -167,4 +169,29 @@ export function baseXpFor(
 ): number | null {
   const value = xpByDifficulty?.[XP_KEYS[difficulty]];
   return typeof value === 'number' && value > 0 ? value : null;
+}
+
+/** Most experience the hardest difficulty may give. */
+export const MAX_ADVANCED_XP = 50000;
+
+/**
+ * Experience a professor may set for a difficulty. The ranges follow each other: each one ends at
+ * the base of the next difficulty, which is where that one starts (easy 0 to the medium base,
+ * medium from its base to the hard base, hard from its base to `MAX_ADVANCED_XP`). Null when the
+ * table lacks a base the range needs.
+ */
+export function xpRangeFor(
+  xpByDifficulty: Readonly<Record<string, number>> | null | undefined,
+  difficulty: ChallengeDifficulty,
+): XpRange | null {
+  const medium = baseXpFor(xpByDifficulty, 'MEDIUM');
+  const hard = baseXpFor(xpByDifficulty, 'ADVANCED');
+  switch (difficulty) {
+    case 'BASIC':
+      return medium === null ? null : { min: 0, max: medium };
+    case 'MEDIUM':
+      return medium === null || hard === null ? null : { min: medium, max: hard };
+    case 'ADVANCED':
+      return hard === null ? null : { min: hard, max: MAX_ADVANCED_XP };
+  }
 }

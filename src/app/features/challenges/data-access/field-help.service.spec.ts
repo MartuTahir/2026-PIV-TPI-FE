@@ -155,8 +155,8 @@ describe('FieldHelpService', () => {
     const { help } = setup();
 
     expect(help.steps('xpMultiplier')).toEqual([
-      'Puntos de experiencia que recibirá el estudiante como recompensa al aprobar el desafío. Si ingresás 0, no otorgará experiencia.',
-      'Si lo dejás vacío, el desafío otorgará automáticamente la cantidad estándar de experiencia correspondiente a la dificultad elegida.',
+      'Experiencia máxima que recibe el estudiante al aprobar con la nota completa; con una nota menor recibe la parte proporcional. Cada dificultad tiene su rango: fácil hasta la XP estándar de medio, medio hasta la de difícil y difícil hasta 50000.',
+      'Si lo dejás vacío, el desafío otorga la cantidad estándar de experiencia de la dificultad elegida.',
     ]);
   });
 

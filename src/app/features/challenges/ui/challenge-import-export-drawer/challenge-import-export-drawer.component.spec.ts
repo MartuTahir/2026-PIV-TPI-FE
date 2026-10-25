@@ -20,7 +20,7 @@ const initial: ChallengeCreateFormValues = {
   itemsAllowed: true,
   scoreRounding: 'HALF_UP',
   coins: 20,
-  xpMultiplier: 1,
+  xp: null,
   tutorEnabled: false,
   evaluatorEnabled: false,
 };

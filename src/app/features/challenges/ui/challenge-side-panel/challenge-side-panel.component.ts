@@ -48,6 +48,7 @@ import {
   toDateTimeLocal,
   baseXpFor,
   settingsContext,
+  xpRangeFor,
 } from '../../utils/challenge-authoring.util';
 import { ChallengeDescriptionComponent } from '../challenge-description/challenge-description.component';
 
@@ -137,6 +138,7 @@ export class ChallengeSidePanelComponent {
       this.retries(),
       this.approvalThreshold(),
       baseXpFor(this.xpByDifficulty(), this.difficulty()),
+      xpRangeFor(this.xpByDifficulty(), this.difficulty()),
     ),
   );
   readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
@@ -156,6 +158,7 @@ export class ChallengeSidePanelComponent {
       String(version?.retries ?? this.challenge().retries),
       String(version?.approvalThreshold ?? this.challenge().approvalThreshold),
       baseXpFor(this.xpByDifficulty(), version?.difficulty ?? this.challenge().difficulty),
+      xpRangeFor(this.xpByDifficulty(), version?.difficulty ?? this.challenge().difficulty),
     );
   });
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);

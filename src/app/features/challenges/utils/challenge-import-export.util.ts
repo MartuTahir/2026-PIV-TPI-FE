@@ -1,4 +1,5 @@
-import { exceedsXpDecimals } from '../types/challenge-settings';
+import { isXpInRange } from '../types/challenge-settings';
+import { baseXpFor, xpRangeFor } from './challenge-authoring.util';
 import { DESCRIPTION_HTML_MAX_LENGTH, normalizeDescription } from './challenge-html.util';
 
 /** Values held by the challenge creation form and transferred by import/export. */
@@ -17,7 +18,8 @@ export interface ChallengeCreateFormValues {
   itemsAllowed: boolean;
   scoreRounding: 'HALF_UP' | 'DOWN' | 'NONE';
   coins: number | null;
-  xpMultiplier: number;
+  /** Experience points; null keeps the base of the difficulty. */
+  xp: number | null;
   tutorEnabled: boolean;
   evaluatorEnabled: boolean;
 }
@@ -54,17 +56,12 @@ interface ChallengeFileV1 {
     scoreRounding: 'HALF_UP' | 'DOWN' | 'NONE';
     coins: number | null;
     xpPoints: number | null;
+    /** Written by older exports instead of `xpPoints`: a multiple of the difficulty base. */
     xpMultiplier?: number;
     tutorEnabled?: boolean;
     evaluatorEnabled?: boolean;
   };
 }
-
-const difficultyXpKey: Record<ChallengeCreateFormValues['difficulty'], string> = {
-  BASIC: 'easy',
-  MEDIUM: 'medium',
-  ADVANCED: 'hard',
-};
 
 /** Builds the portable v1 document and an ASCII-safe filename slug from form values. */
 export function exportChallenge(formValue: ChallengeCreateFormValues): {
@@ -90,8 +87,7 @@ export function exportChallenge(formValue: ChallengeCreateFormValues): {
       itemsAllowed: formValue.itemsAllowed,
       scoreRounding: formValue.scoreRounding,
       coins: formValue.coins,
-      xpPoints: null,
-      xpMultiplier: Number(formValue.xpMultiplier.toFixed(2)),
+      xpPoints: formValue.xp,
       tutorEnabled: formValue.tutorEnabled,
       evaluatorEnabled: formValue.evaluatorEnabled,
     },
@@ -198,19 +194,23 @@ export function parseImport(
   for (const flag of [s.tutorEnabled, s.evaluatorEnabled])
     if (flag !== undefined && typeof flag !== 'boolean')
       errors.push('challengeCreate.io.errors.items');
-  let xpMultiplier = typeof s.xpMultiplier === 'number' ? s.xpMultiplier : 0;
-  if (s.xpPoints !== null && typeof s.xpPoints === 'number' && difficulty) {
-    const base = catalogs.xpByDifficulty[difficultyXpKey[difficulty]];
-    if (!base || s.xpPoints < 0) errors.push('challengeCreate.io.errors.xpConversion');
-    else xpMultiplier = s.xpPoints / base;
+  let xp: number | null = null;
+  if (typeof s.xpPoints === 'number') {
+    xp = s.xpPoints;
+  } else if (s.xpPoints !== null && s.xpPoints !== undefined) {
+    errors.push('challengeCreate.io.errors.xpPoints');
+  } else if (typeof s.xpMultiplier === 'number' && s.xpMultiplier !== 1 && difficulty) {
+    const base = baseXpFor(catalogs.xpByDifficulty, difficulty);
+    if (base === null || !Number.isFinite(s.xpMultiplier))
+      errors.push('challengeCreate.io.errors.xpConversion');
+    else xp = Math.round(s.xpMultiplier * base);
   }
   if (
-    !Number.isFinite(xpMultiplier) ||
-    xpMultiplier < 0 ||
-    xpMultiplier > 10 ||
-    exceedsXpDecimals(xpMultiplier)
+    xp !== null &&
+    difficulty &&
+    !isXpInRange(xp, xpRangeFor(catalogs.xpByDifficulty, difficulty))
   )
-    errors.push('challengeCreate.io.errors.xpMultiplier');
+    errors.push('challengeCreate.io.errors.xpPoints');
   if (errors.length || !type || !difficulty) return { ok: false, values: null, warnings, errors };
   return {
     ok: true,
@@ -241,7 +241,7 @@ export function parseImport(
       itemsAllowed: s.itemsAllowed,
       scoreRounding: s.scoreRounding,
       coins,
-      xpMultiplier: Number(xpMultiplier.toFixed(2)),
+      xp,
       tutorEnabled: s.tutorEnabled === true,
       evaluatorEnabled: s.evaluatorEnabled === true,
     },

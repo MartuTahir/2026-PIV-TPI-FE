@@ -65,6 +65,7 @@ import {
   changedSettings,
   resolveChallengeSettings,
   withoutRetryOptions,
+  withXp,
 } from '../../types/challenge-settings';
 import {
   Challenge,
@@ -86,7 +87,7 @@ import {
   refusalMessageKeys,
   refusedValues,
 } from '../../data-access/challenge-refusal';
-import { baseXpFor, settingsContext } from '../../utils/challenge-authoring.util';
+import { baseXpFor, settingsContext, xpRangeFor } from '../../utils/challenge-authoring.util';
 import {
   type ChallengeAuthoringContext,
   readChallengeAuthoringContext,
@@ -415,7 +416,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     itemsAllowed: this.settings().itemsAllowed,
     scoreRounding: this.settings().scoreRounding,
     coins: this.settings().coins,
-    xpMultiplier: this.settings().xpMultiplier ?? 1,
+    xp: this.settings().xp,
     tutorEnabled: false,
     evaluatorEnabled: false,
   }));
@@ -425,6 +426,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.retries(),
       this.approvalThreshold(),
       baseXpFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
+      xpRangeFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
     ),
   );
   readonly pageTitleKey = computed(() =>
@@ -721,7 +723,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (values.practicalType) this.practicalType.set(values.practicalType);
     if (values.language) this.programmingLanguage.set(values.language);
     this.settings.update(current => ({
-      ...current,
+      ...withXp(current, values.xp),
       timeLimitMinutes: values.timeLimitMinutes,
       onTimeLimit: values.onTimeLimit,
       gradingMode: values.gradingMode,
@@ -729,7 +731,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       ...(values.itemsAllowed ? {} : { allowedItemEffects: [], maxItemsPerAttempt: null }),
       scoreRounding: values.scoreRounding,
       coins: values.coins,
-      xpMultiplier: values.xpMultiplier,
     }));
   }
 

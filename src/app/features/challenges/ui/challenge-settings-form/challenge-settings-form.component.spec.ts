@@ -6,6 +6,7 @@ import {
   ChallengeSettings,
   EMPTY_SETTINGS_CONTEXT,
   SettingsContext,
+  XpRange,
 } from '../../types/challenge-settings';
 import { ChallengeSettingsFormComponent } from './challenge-settings-form.component';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
@@ -52,49 +53,51 @@ describe('ChallengeSettingsFormComponent', () => {
   });
 
   describe('experience in points', () => {
-    const withBase = (baseXp: number | null): void =>
-      fixture.componentRef.setInput('context', { ...EMPTY_SETTINGS_CONTEXT, baseXp });
+    const withBase = (baseXp: number | null, xpRange: XpRange | null = null): void =>
+      fixture.componentRef.setInput('context', { ...EMPTY_SETTINGS_CONTEXT, baseXp, xpRange });
 
-    it('stays blank and locked until the difficulty gives a base', () => {
+    it('stays blank until the difficulty gives a base', () => {
       withBase(null);
 
       expect(component.xpPoints()).toBe('');
-      component.setXpPoints('150');
-      expect(component.settings().xpMultiplier).toBeNull();
+      expect(component.settings().xp).toBeNull();
     });
 
-    it('shows the base of the difficulty while the professor chooses nothing', () => {
+    it('shows the base of the difficulty as a hint while the professor chooses nothing', () => {
       withBase(202);
 
-      expect(component.xpPoints()).toBe('202');
-      expect(component.settings().xpMultiplier).toBeNull();
+      expect(component.xpPoints()).toBe('');
+      expect(component.xpPlaceholder()).toBe('202');
+      expect(component.settings().xp).toBeNull();
     });
 
-    it('stores the points as the multiplier the engine expects', () => {
-      withBase(200);
+    it('stores the points as the maximum XP the engine expects', () => {
+      withBase(80, { min: 0, max: 202 });
 
-      component.setXpPoints('300');
-      expect(component.settings().xpMultiplier).toBe(1.5);
-      expect(component.xpPoints()).toBe('300');
+      component.setXpPoints('150');
+      expect(component.settings().xp).toBe(150);
+      expect(component.settings().xpSemantics).toBe('MAX_PROPORTIONAL');
+      expect(component.xpPoints()).toBe('150');
 
       component.setXpPoints('0');
-      expect(component.settings().xpMultiplier).toBe(0);
-
-      component.setXpPoints('200');
-      expect(component.settings().xpMultiplier).toBeNull();
+      expect(component.settings().xp).toBe(0);
 
       component.setXpPoints('');
-      expect(component.settings().xpMultiplier).toBeNull();
+      expect(component.settings().xp).toBeNull();
+      expect(component.settings().xpSemantics).toBe('FLAT');
     });
 
-    it('refuses more than ten times the base, in points', () => {
-      withBase(500);
+    it('refuses points outside the range of the difficulty', () => {
+      withBase(500, { min: 500, max: 50000 });
 
-      component.setXpPoints('5100');
-      expect(component.errorFor('xpMultiplier')).toBe('Ingresá entre 0 y 5000 puntos.');
+      component.setXpPoints('499');
+      expect(component.errorFor('xp')).toBe('Ingresá un número entero entre 500 y 50000.');
 
-      component.setXpPoints('5000');
-      expect(component.errorFor('xpMultiplier')).toBe('');
+      component.setXpPoints('50001');
+      expect(component.errorFor('xp')).toBe('Ingresá un número entero entre 500 y 50000.');
+
+      component.setXpPoints('50000');
+      expect(component.errorFor('xp')).toBe('');
     });
   });
 
@@ -206,7 +209,7 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(cards.length).toBe(2);
     expect(cards[0].textContent).toContain('Quién corrige');
     expect(cards[1].textContent).toContain('Redondeo del puntaje');
-    expect(cards[1].textContent).toContain('Experiencia');
+    expect(cards[1].textContent).toContain('XP máxima a otorgar');
   });
 
   describe('standard values and optional fields', () => {
@@ -303,7 +306,7 @@ describe('ChallengeSettingsFormComponent', () => {
       expect(names.length).toBe(7);
       expect(new Set(names).size).toBe(7);
       expect(names).toContain('Ayuda sobre: Límite de tiempo (minutos)');
-      expect(names).toContain('Ayuda sobre: Experiencia');
+      expect(names).toContain('Ayuda sobre: XP máxima a otorgar');
     });
   });
 });

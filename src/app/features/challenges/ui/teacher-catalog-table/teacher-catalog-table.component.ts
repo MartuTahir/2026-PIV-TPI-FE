@@ -211,7 +211,7 @@ export class TeacherCatalogTableComponent {
    */
   rewardFacts(item: Challenge): { xp: string | null; coins: string | null } {
     const settings = item.settings;
-    const xp = settings?.xpMultiplier;
+    const xp = settings?.xp;
     const coins = settings?.coins;
     return {
       xp:

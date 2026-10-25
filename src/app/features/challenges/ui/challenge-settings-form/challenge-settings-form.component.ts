@@ -27,10 +27,14 @@ import {
   ChallengeSettings,
   ChallengeTimeLimitAction,
   EMPTY_SETTINGS_CONTEXT,
+  MAX_CHALLENGE_XP,
   SettingsContext,
+  XpRange,
   allowsSingleAttempt,
+  isXpInRange,
   hasCustomRetryOptions,
   withoutRetryOptions,
+  withXp,
 } from '../../types/challenge-settings';
 
 /** Integer options the form offers; an empty input leaves the engine default. */
@@ -38,19 +42,11 @@ type IntegerField = 'timeLimitMinutes' | 'coins';
 
 type BooleanField = 'itemsAllowed';
 
-/** Engine limits mirrored so the form blocks what the backend would answer 400 for. */
-const MAX_XP_MULTIPLIER = 10;
-const XP_MULTIPLIER_DECIMALS = 2;
-
 /** Accepted range of every integer setting, as `SettingsValidation` enforces it. */
 const INTEGER_RANGES: Record<IntegerField, { min: number; max: number }> = {
   timeLimitMinutes: { min: 1, max: 10080 },
   coins: { min: 0, max: 100000 },
 };
-
-/** More decimals than the engine stores for the XP multiplier. */
-const exceedsXpDecimals = (value: number): boolean =>
-  Math.abs(value * 100 - Math.round(value * 100)) > 1e-9;
 
 /** Text of a control value, ignoring anything that is not a string or a number. */
 const asText = (value: unknown): string =>
@@ -83,16 +79,12 @@ export class ChallengeSettingsFormComponent {
   /** Retries 0 means one attempt: there is no wait, penalty or choice of attempt to configure. */
   readonly singleAttempt = computed(() => allowsSingleAttempt(this.context()));
 
-  /**
-   * Experience Backoffice gives for the chosen difficulty. The engine stores a multiplier of it,
-   * so the form shows and takes points and converts them; without it the field stays blank.
-   */
+  /** Experience Backoffice gives for the chosen difficulty; without it the field stays disabled. */
   readonly baseXp = computed(() => this.context().baseXp);
-  /** Most points the engine accepts: the base experience times the highest multiplier. */
-  readonly maxXpPoints = computed(() => {
-    const base = this.baseXp();
-    return base === null ? null : base * MAX_XP_MULTIPLIER;
-  });
+  /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
+  readonly xpRange = computed<XpRange>(
+    () => this.context().xpRange ?? { min: 0, max: MAX_CHALLENGE_XP },
+  );
 
   constructor() {
     // Only a change to "one attempt" puts those options back on their standard value: an edited
@@ -164,22 +156,9 @@ export class ChallengeSettingsFormComponent {
       }
     }
 
-    const xpMultiplier = settings.xpMultiplier;
-    if (
-      xpMultiplier !== null &&
-      (!Number.isFinite(xpMultiplier) ||
-        xpMultiplier < 0 ||
-        xpMultiplier > MAX_XP_MULTIPLIER ||
-        exceedsXpDecimals(xpMultiplier))
-    ) {
-      const maxPoints = this.maxXpPoints();
-      errors['xpMultiplier'] =
-        maxPoints === null
-          ? t('challengeSettings.validation.xpMultiplier', {
-              maximum: MAX_XP_MULTIPLIER,
-              decimals: XP_MULTIPLIER_DECIMALS,
-            })
-          : t('challengeSettings.validation.xpPoints', { maximum: maxPoints });
+    if (settings.xp !== null && !isXpInRange(settings.xp, this.context().xpRange)) {
+      const { min, max } = this.xpRange();
+      errors['xp'] = t('challengeSettings.validation.xpPoints', { min, maximum: max });
     }
 
     return errors;
@@ -223,13 +202,18 @@ export class ChallengeSettingsFormComponent {
     return value === null ? '' : String(value);
   }
 
-  /** Experience points the challenge gives: the base of the difficulty unless one was chosen. */
+  /** Experience typed; empty while the challenge keeps the base of its difficulty. */
   xpPoints(): string {
+    const xp = this.settings().xp;
+    return xp === null ? '' : String(xp);
+  }
+
+  /** The base of the difficulty while the field is empty, since that is what the challenge gives. */
+  xpPlaceholder(): string {
     const base = this.baseXp();
-    if (base === null) {
-      return '';
-    }
-    return String(Math.round((this.settings().xpMultiplier ?? 1) * base));
+    return base === null
+      ? this.i18n.t('challengeSettings.placeholders.xpMultiplier')
+      : String(base);
   }
 
   setInteger(field: IntegerField, value: unknown): void {
@@ -250,20 +234,11 @@ export class ChallengeSettingsFormComponent {
     });
   }
 
-  /**
-   * Takes experience points and stores the multiplier the engine expects. Empty, or the base
-   * itself, leaves the multiplier unset so the engine gives the base of the difficulty.
-   */
+  /** Stores the typed experience as is; empty goes back to the base of the difficulty. */
   setXpPoints(value: unknown): void {
-    const base = this.baseXp();
-    if (base === null) {
-      return;
-    }
     const text = asText(value).replace(/[^0-9]/g, '');
-    const points = text === '' ? base : parseInt(text, 10);
-    const scale = 10 ** XP_MULTIPLIER_DECIMALS;
-    const multiplier = points === base ? null : Math.round((points / base) * scale) / scale;
-    this.settings.update(current => ({ ...current, xpMultiplier: multiplier }));
+    const xp = text === '' ? null : parseInt(text, 10);
+    this.settings.update(current => withXp(current, xp));
   }
 
   /**

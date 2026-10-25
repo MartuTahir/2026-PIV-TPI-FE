@@ -75,40 +75,61 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.settings().gradingMode).toBe('AUTOMATIC');
   });
 
-  it('converts XP points to the engine multiplier and back', () => {
-    fixture.componentRef.setInput('context', {
-      retries: null,
-      approvalThreshold: null,
-      baseXp: 200,
-    });
-    component.updateXp('350');
-    expect(component.settings().xpMultiplier).toBe(1.75);
-    expect(component.xpPoints()).toBe('350');
+  const mediumContext = {
+    retries: null,
+    approvalThreshold: null,
+    baseXp: 202,
+    xpRange: { min: 202, max: 500 },
+  };
+
+  it('keeps every digit typed as the maximum XP, without rounding it through a multiplier', () => {
+    fixture.componentRef.setInput('context', mediumContext);
+    for (const typed of ['3', '35', '350']) {
+      component.updateXp(typed);
+      expect(component.xpPoints()).toBe(typed);
+    }
+    expect(component.settings().xp).toBe(350);
+    expect(component.settings().xpSemantics).toBe('MAX_PROPORTIONAL');
   });
 
-  it('reports the same settings ranges and XP precision errors as the former settings form', () => {
-    fixture.componentRef.setInput('context', {
-      retries: null,
-      approvalThreshold: null,
-      baseXp: 200,
-    });
+  it('goes back to the flat base of the difficulty when the field is emptied', () => {
+    fixture.componentRef.setInput('context', mediumContext);
+    component.updateXp('300');
+    component.updateXp('');
+
+    expect(component.settings().xp).toBeNull();
+    expect(component.settings().xpSemantics).toBe('FLAT');
+    expect(component.xpPoints()).toBe('');
+    expect(component.xpPlaceholder()).toBe('202');
+  });
+
+  it('reports the same settings ranges as the former settings form, and XP outside the difficulty range', () => {
+    fixture.componentRef.setInput('context', mediumContext);
     fixture.componentRef.setInput(
       'settings',
-      settings({ coins: 100001, timeLimitMinutes: 0, xpMultiplier: 1.234 }),
+      settings({ coins: 100001, timeLimitMinutes: 0, xp: 150 }),
     );
 
     expect(component.errors()).toEqual({
       coins: 'Ingresá un valor entre 0 y 100000.',
       timeLimitMinutes: 'Ingresá un valor entre 1 y 10080.',
-      xpMultiplier: 'Ingresá entre 0 y 2000 puntos.',
+      xp: 'Ingresá un número entero entre 202 y 500.',
     });
     expect(component.hasErrors()).toBe(true);
   });
 
-  it('allows empty settings and null XP multipliers', () => {
+  it('accepts both ends of the difficulty range', () => {
+    fixture.componentRef.setInput('context', mediumContext);
+    for (const xp of [202, 500]) {
+      fixture.componentRef.setInput('settings', settings({ xp }));
+      expect(component.errors()).toEqual({});
+    }
+  });
+
+  it('allows empty settings and a null XP', () => {
     fixture.componentRef.setInput(
       'settings',
-      settings({ coins: null, timeLimitMinutes: null, xpMultiplier: null }),
+      settings({ coins: null, timeLimitMinutes: null, xp: null }),
     );
 
     expect(component.errors()).toEqual({});

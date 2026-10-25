@@ -85,13 +85,14 @@
         type="number"
         name="xp"
         [value]="xpPoints()"
-        [min]="0"
-        [max]="xpMaximum()"
+        [placeholder]="xpPlaceholder()"
+        [min]="xpRange().min"
+        [max]="xpRange().max"
         [unit]="'challengeCreate.rules.xpSuffix' | t"
         [label]="'challengeCreate.rules.xpLabel' | t"
         [labelHidden]="true"
         [disabled]="disabled() || context().baseXp === null"
-        [error]="errors()['xpMultiplier'] || ''"
+        [error]="errors()['xp'] || ''"
         (valueChange)="updateXp($event)"
       />
       <div class="hint" id="xpStdLabel" role="tooltip">{{ xpHint() }}</div>

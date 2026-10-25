@@ -30,14 +30,15 @@ import {
   ChallengeTimeLimitAction,
   EMPTY_SETTINGS_CONTEXT,
   SettingsContext,
-  exceedsXpDecimals,
+  MAX_CHALLENGE_XP,
+  XpRange,
+  isXpInRange,
+  withXp,
 } from '../../types/challenge-settings';
 
 type ChallengeType = 'PRACTICAL' | 'THEORETICAL';
 type IntegerField = 'timeLimitMinutes' | 'coins';
 
-const MAX_XP_MULTIPLIER = 10;
-const XP_MULTIPLIER_DECIMALS = 2;
 const INTEGER_RANGES: Record<IntegerField, { min: number; max: number }> = {
   timeLimitMinutes: { min: 1, max: 10080 },
   coins: { min: 0, max: 100000 },
@@ -104,10 +105,10 @@ export class ChallengeRulesCardComponent {
 
   readonly gradingLocked = computed(() => this.type() === 'THEORETICAL');
   readonly approvalMax = computed(() => this.settings().maxScore);
-  readonly xpMaximum = computed(() => {
-    const baseXp = this.context().baseXp;
-    return baseXp === null ? undefined : baseXp * MAX_XP_MULTIPLIER;
-  });
+  /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
+  readonly xpRange = computed<XpRange>(
+    () => this.context().xpRange ?? { min: 0, max: MAX_CHALLENGE_XP },
+  );
   readonly attempts = computed(() => {
     const retries = Number(this.retries());
     return Number.isFinite(retries) ? Math.max(1, retries + 1) : 1;
@@ -125,10 +126,12 @@ export class ChallengeRulesCardComponent {
     this.i18n.lang();
     const baseXp = this.context().baseXp;
     if (baseXp === null) return '';
-    const standard = this.xpPoints() === String(baseXp);
+    const xp = this.settings().xp;
+    const standard = xp === null || xp === baseXp;
+    const { min, max } = this.xpRange();
     return this.i18n.t(
       standard ? 'challengeCreate.rules.xpStandardHint' : 'challengeCreate.rules.xpChangedHint',
-      { baseXp },
+      { baseXp, min, max },
     );
   });
   readonly options = computed(() => {
@@ -148,9 +151,15 @@ export class ChallengeRulesCardComponent {
       ),
     };
   });
+  /** Experience typed; empty while the challenge keeps the base of its difficulty. */
   readonly xpPoints = computed(() => {
+    const xp = this.settings().xp;
+    return xp === null ? '' : String(xp);
+  });
+  /** The base of the difficulty, shown while the field is empty because that is what it gives. */
+  readonly xpPlaceholder = computed(() => {
     const baseXp = this.context().baseXp;
-    return baseXp === null ? '' : String(Math.round((this.settings().xpMultiplier ?? 1) * baseXp));
+    return baseXp === null ? '' : String(baseXp);
   });
   readonly coinsValue = computed(() => {
     const coins = this.settings().coins;
@@ -172,23 +181,9 @@ export class ChallengeRulesCardComponent {
       }
     }
 
-    const xpMultiplier = settings.xpMultiplier;
-    if (
-      xpMultiplier !== null &&
-      (!Number.isFinite(xpMultiplier) ||
-        xpMultiplier < 0 ||
-        xpMultiplier > MAX_XP_MULTIPLIER ||
-        exceedsXpDecimals(xpMultiplier))
-    ) {
-      const baseXp = this.context().baseXp;
-      const maxPoints = baseXp === null ? null : baseXp * MAX_XP_MULTIPLIER;
-      errors['xpMultiplier'] =
-        maxPoints === null
-          ? t('challengeSettings.validation.xpMultiplier', {
-              maximum: MAX_XP_MULTIPLIER,
-              decimals: XP_MULTIPLIER_DECIMALS,
-            })
-          : t('challengeSettings.validation.xpPoints', { maximum: maxPoints });
+    if (settings.xp !== null && !isXpInRange(settings.xp, this.context().xpRange)) {
+      const { min, max } = this.xpRange();
+      errors['xp'] = t('challengeSettings.validation.xpPoints', { min, maximum: max });
     }
 
     return errors;
@@ -215,13 +210,11 @@ export class ChallengeRulesCardComponent {
     if (parsed === null || Number.isFinite(parsed)) this.updateSettings({ coins: parsed });
   }
 
+  /** Stores the typed experience as is; empty goes back to the base of the difficulty. */
   updateXp(value: string): void {
-    const baseXp = this.context().baseXp;
-    if (baseXp === null) return;
-    const points = value.trim() === '' ? baseXp : Number(value);
-    if (!Number.isFinite(points)) return;
-    const multiplier = points === baseXp ? null : Math.round((points / baseXp) * 100) / 100;
-    this.updateSettings({ xpMultiplier: multiplier });
+    const xp = value.trim() === '' ? null : Number(value);
+    if (xp !== null && !Number.isFinite(xp)) return;
+    this.settings.update(current => withXp(current, xp));
   }
 
   updateAttempts(value: number | null): void {

@@ -226,7 +226,7 @@ describe('ChallengeCreatePageComponent', () => {
       itemsAllowed: false,
       scoreRounding: 'DOWN',
       coins: 200,
-      xpMultiplier: 1.5,
+      xp: 1500,
       tutorEnabled: false,
       evaluatorEnabled: false,
     });
@@ -241,7 +241,8 @@ describe('ChallengeCreatePageComponent', () => {
       llmAllowed: true,
     });
     expect(component.aiEvaluator()).toBe(true);
-    expect(component.settings().xpMultiplier).toBe(1.5);
+    expect(component.settings().xp).toBe(1500);
+    expect(component.settings().xpSemantics).toBe('MAX_PROPORTIONAL');
   });
 
   it('offers the AI evaluator only for repository modalities, SQL query included in the excluded ones', () => {
@@ -964,7 +965,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('blocks the submit when the engine would reject a setting', async () => {
     fillRequired();
-    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xpMultiplier: 99 });
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xp: 100001 });
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -1896,7 +1897,7 @@ describe('ChallengeCreatePageComponent', () => {
         itemsAllowed: false,
         scoreRounding: 'HALF_UP',
         coins: 50,
-        xpMultiplier: 1,
+        xp: null,
         tutorEnabled: true,
         evaluatorEnabled: true,
       });
