@@ -252,23 +252,28 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(facts(attempts[1])).not.toHaveProperty('Entrega');
   });
 
-  it('re-formats the submission date when the admin changes the zone or the pattern', () => {
-    setReady();
-    const settings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+  // The submission is 2026-06-15T14:30Z; each row is what the admin configures (SYS-02/03/04).
+  it.each([
+    ['UTC', 'dd/MM/yyyy HH:mm', 'es-AR', '15/06/2026 14:30'],
+    ['America/Argentina/Cordoba', 'dd/MM/yyyy HH:mm', 'es-AR', '15/06/2026 11:30'],
+    ['America/Los_Angeles', 'dd/MM/yyyy HH:mm', 'es-AR', '15/06/2026 07:30'],
+    ['Asia/Tokyo', 'dd/MM/yyyy HH:mm', 'es-AR', '15/06/2026 23:30'],
+    ['Pacific/Kiritimati', 'dd/MM/yyyy HH:mm', 'es-AR', '16/06/2026 04:30'],
+    ['America/Argentina/Cordoba', 'yyyy-MM-dd HH:mm', 'es-AR', '2026-06-15 11:30'],
+    ['America/Argentina/Cordoba', 'MM/dd/yyyy hh:mm a', 'en-US', '06/15/2026 11:30 AM'],
+    ['Asia/Tokyo', 'yyyy-MM-dd hh:mm a', 'en-US', '2026-06-15 11:30 PM'],
+  ] as const)(
+    're-formats the submission date for zone %s, pattern %s and locale %s',
+    (timeZone, dateTimeFormat, numberLocale, expected) => {
+      setReady();
+      const settings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
 
-    settings.settings.update(current => ({ ...current, timeZone: 'UTC' }));
-    fixture.detectChanges();
-    expect(facts(attemptRows()[0])['Entrega']).toBe('15/06/2026 14:30');
+      settings.settings.update(current => ({ ...current, timeZone, dateTimeFormat, numberLocale }));
+      fixture.detectChanges();
 
-    settings.settings.update(current => ({
-      ...current,
-      timeZone: 'Asia/Tokyo',
-      dateTimeFormat: 'yyyy-MM-dd hh:mm a',
-      numberLocale: 'en-US',
-    }));
-    fixture.detectChanges();
-    expect(facts(attemptRows()[0])['Entrega']).toBe('2026-06-15 11:30 PM');
-  });
+      expect(facts(attemptRows()[0])['Entrega']).toBe(expected);
+    },
+  );
 
   it('states the challenge header once, outside the attempt it grades', () => {
     setReady();
