@@ -18672,10 +18672,14 @@
           "invalid": "It must be true or false"
         },
         "number": {
-          "invalid": "It is not a number written as in your spreadsheet: with \";\" the decimal separator is the comma (1.234,5) and with \",\" it is the dot (1,234.5)"
+          "invalid": "It is not a number written as in your spreadsheet: with \";\" the decimal separator is the comma (1.234,5) and with \",\" it is the dot (1,234.5)",
+          "ambiguous": "The number is written as text and can be read in two ways (1.000 may be one thousand or one): type it as a number in the cell, or without a thousands separator"
         },
         "row": {
           "rejected": "The row could not be imported"
+        },
+        "cell": {
+          "error": "The cell has an Excel error (#N/A, #DIV/0!, #REF!…): fix it or type the value"
         }
       }
     },

@@ -18672,10 +18672,14 @@
           "invalid": "Tiene que ser true o false"
         },
         "number": {
-          "invalid": "No es un número escrito como en tu planilla: con «;» el decimal es la coma (1.234,5) y con «,» es el punto (1,234.5)"
+          "invalid": "No es un número escrito como en tu planilla: con «;» el decimal es la coma (1.234,5) y con «,» es el punto (1,234.5)",
+          "ambiguous": "El número está escrito como texto y se puede leer de dos formas (1.000 puede ser mil o uno): escribilo como número en la celda, o sin separador de miles"
         },
         "row": {
           "rejected": "La fila no se pudo importar"
+        },
+        "cell": {
+          "error": "La celda tiene un error de Excel (#N/A, #DIV/0!, #REF!…): corregila o escribí el valor"
         }
       }
     },

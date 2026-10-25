@@ -32,6 +32,8 @@ const IMPORT_ROW_RULES = [
   'item_import.correct_option.invalid',
   'item_import.correct_value.invalid',
   'item_import.number.invalid',
+  'item_import.number.ambiguous',
+  'item_import.cell.error',
   'item_import.row.rejected',
 ];
 
