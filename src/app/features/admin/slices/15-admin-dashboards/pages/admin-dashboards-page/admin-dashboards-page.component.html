@@ -6,6 +6,42 @@
     <p class="dashboards-subtitle">{{ 'admin.dashboards.subtitle' | t }}</p>
   </header>
 
+  <section
+    class="filters-toolbar"
+    role="search"
+    [attr.aria-label]="'admin.dashboards.filters.label' | t"
+  >
+    <div class="toolbar-field">
+      <generic-input
+        type="date"
+        [label]="'admin.dashboards.filters.from' | t"
+        [value]="fromDate()"
+        [max]="toDate() || today()"
+        (focusin)="refreshToday()"
+        (valueChange)="setFromDate($event)"
+      />
+    </div>
+    <div class="toolbar-field">
+      <generic-input
+        type="date"
+        [label]="'admin.dashboards.filters.to' | t"
+        [value]="toDate()"
+        [min]="fromDate() || null"
+        [max]="today()"
+        [error]="dateRangeError() ?? ''"
+        (focusin)="refreshToday()"
+        (valueChange)="setToDate($event)"
+      />
+    </div>
+    @if (hasCustomFilter()) {
+      <div class="toolbar-actions">
+        <generic-button variant="ghost" size="md" (click)="resetDates()">
+          {{ 'admin.dashboards.filters.reset' | t }}
+        </generic-button>
+      </div>
+    }
+  </section>
+
   <div class="tabs-container">
     <generic-tabs
       idPrefix="admin-dashboards"

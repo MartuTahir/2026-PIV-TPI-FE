@@ -11935,6 +11935,15 @@
         "courseCol": "Course",
         "coinsCol": "Available coins",
         "livesCol": "Lives"
+      },
+      "filters": {
+        "label": "Date filter",
+        "from": "From",
+        "to": "To",
+        "reset": "Reset to one week",
+        "missing": "Complete the start and end dates.",
+        "reversed": "The end date cannot be earlier than the start date.",
+        "future": "The period cannot include future dates."
       }
     }
   },
