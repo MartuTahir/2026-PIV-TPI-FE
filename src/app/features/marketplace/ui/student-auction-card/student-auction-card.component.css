@@ -332,17 +332,20 @@ h3 {
    ========================================================================== */
 .auction.is-row {
   display: grid;
-  grid-template-columns: minmax(13rem, 1.8fr) 11rem minmax(10rem, 1fr) minmax(14rem, 2fr) 17.5rem;
-  align-items: center;
+  grid-template-columns: minmax(12rem, 1.3fr) 16rem 10.5rem minmax(12rem, 1.5fr) 17.5rem;
+  align-items: stretch;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
   height: auto;
-  min-height: 5rem;
+  min-height: 6.75rem;
   box-sizing: border-box;
 }
 
 .auction.is-row .art {
-  height: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
   padding: 0;
   border-bottom: 0;
   background: transparent;
@@ -355,39 +358,112 @@ h3 {
 .auction.is-row .figures {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  height: 100%;
+  margin: 0;
 }
 
 .auction.is-row .figure-box {
-  height: 3.25rem;
-  padding: var(--space-1);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  min-height: 6rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+  border: var(--border-width) solid var(--border-subtle);
+  box-sizing: border-box;
+}
+
+.auction.is-row .figure-box dt {
+  margin-bottom: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.auction.is-row .figure-box dd {
+  margin: 0;
+  line-height: 1.2;
+}
+
+.auction.is-row .time {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-small);
+  line-height: 1.25;
+  white-space: normal;
 }
 
 .auction.is-row .state {
-  min-height: 3.25rem;
-  height: auto;
+  display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: flex-start;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
+  height: 100%;
+  min-height: 6rem;
+  padding: var(--space-2);
+  border-left: 3px solid var(--state);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
+  box-sizing: border-box;
 }
 
 .auction.is-row .mode-block {
-  min-height: 3.25rem;
-  height: auto;
+  display: flex;
+  flex-direction: column;
   justify-content: center;
+  gap: var(--space-1);
+  height: 100%;
+  min-height: 6rem;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--bg-surface-alt) 70%, transparent);
+  box-sizing: border-box;
 }
 
 .auction.is-row .action {
-  height: auto;
-  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  min-height: 6rem;
   margin-top: 0;
   gap: var(--space-1);
+  box-sizing: border-box;
 }
 
 .auction.is-row .btn-group {
-  gap: var(--space-1);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.auction.is-row .btn-group.is-single {
+  grid-template-columns: 1fr;
+}
+
+.auction.is-row generic-button,
+.auction.is-row .btn-group generic-button {
+  width: 100%;
+}
+
+.auction.is-row .locked-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 6rem;
+  padding: var(--space-2);
+  box-sizing: border-box;
 }
 
 .auction.is-row .action-footer {
@@ -397,7 +473,7 @@ h3 {
 @media (width <= 1280px) {
   .auction.is-row {
     grid-template-columns:
-      minmax(12rem, 1.5fr) 10.5rem minmax(9.5rem, 1fr) minmax(12rem, 1.8fr)
+      minmax(11rem, 1.2fr) 15rem 9.5rem minmax(11rem, 1.3fr)
       16.5rem;
     gap: var(--space-2);
   }
@@ -405,7 +481,7 @@ h3 {
 
 @media (width <= 1100px) {
   .auction.is-row {
-    grid-template-columns: minmax(12rem, 1.8fr) 10.5rem 10rem 16rem;
+    grid-template-columns: minmax(11rem, 1.5fr) 14.5rem 9.5rem 16rem;
     gap: var(--space-2);
   }
 
