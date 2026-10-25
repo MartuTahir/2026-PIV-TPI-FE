@@ -13,6 +13,8 @@
           </p>
           <ul class="diff-extra">
             @for (err of displayedErrors(); track err.name) {
+              <!-- A line break before the colon would show as a space, so prettier leaves this item alone. -->
+              <!-- prettier-ignore -->
               <li>
                 <strong>{{ err.name || ('autoGrading.cards.unnamed' | t) }}</strong>: {{ err.error }}
               </li>

@@ -173,7 +173,9 @@ describe('AutoGradingPageComponent', () => {
           'grading.errors.UNSUPPORTED_PROFILE': 'El perfil no está disponible en el Sandbox.',
           'grading.errors.LIMIT_EXCEEDED': 'Supera el máximo de {{ max }}.',
           'autoGrading.saveBar.profileResetLimits':
-            'Cambiaste el perfil a {{ profile }}: los límites volvieron a {{ timeout }} s y {{ memory }} MB.',
+            'Cambiaste el perfil a {{ profile }}: los límites pasaron a {{ timeout }} s y {{ memory }} MB.',
+          'autoGrading.saveBar.profileKeptLimits':
+            'Cambiaste el perfil a {{ profile }}: los límites siguen en {{ timeout }} s y {{ memory }} MB.',
           'autoGrading.saveBar.blockedLimits':
             'Aplicá o descartá los cambios de la sección de ejecución.',
           'autoGrading.saveBar.blockedErrorsOne': 'Hay 1 prueba con errores.',
@@ -1394,6 +1396,32 @@ suites: []
         '.auto-grading-profile-note-callout',
       );
       expect(callouts.length).toBe(1);
+    });
+
+    it('says the limits stay when the new profile keeps them, and that they changed when it moves them', () => {
+      const otherProfile: GradingProfile = {
+        ...SAMPLE_PROFILE,
+        id: 'python3-pytest',
+        displayName: 'Python 3 + PyTest',
+      };
+      profilesSignal.set([SAMPLE_PROFILE, otherProfile]);
+      timeoutSecSignal.set(60);
+      memoryMbSignal.set(512);
+      selectProfileMock.mockImplementation((id: string | null) => selectedProfileIdSignal.set(id));
+      component.openLimitsEditor();
+      fixture.detectChanges();
+
+      component.onProfileChange(otherProfile.id);
+      fixture.detectChanges();
+      expect(component.profileNote()?.lines[0]).toBe(
+        'Cambiaste el perfil a Python 3 + PyTest: los límites siguen en 60 s y 512 MB.',
+      );
+
+      timeoutSecSignal.set(30);
+      fixture.detectChanges();
+      expect(component.profileNote()?.lines[0]).toBe(
+        'Cambiaste el perfil a Python 3 + PyTest: los límites pasaron a 30 s y 512 MB.',
+      );
     });
 
     it('triggers preventDefault on beforeunload when isDirty is true', () => {

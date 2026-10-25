@@ -354,11 +354,20 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     if (!profile) {
       return null;
     }
-    const line1 = this.i18n.t('autoGrading.saveBar.profileResetLimits', {
-      profile: profile.displayName,
-      timeout: profile.limits.defaultTimeoutSec,
-      memory: profile.limits.defaultMemoryMb,
-    });
+    // The store keeps the limits that still fit the new profile, so say what really happened.
+    const limitsChanged =
+      snapshot.timeoutSec !== this.store.timeoutSec() ||
+      snapshot.memoryMb !== this.store.memoryMb();
+    const line1 = this.i18n.t(
+      limitsChanged
+        ? 'autoGrading.saveBar.profileResetLimits'
+        : 'autoGrading.saveBar.profileKeptLimits',
+      {
+        profile: profile.displayName,
+        timeout: this.store.timeoutSec() ?? profile.limits.defaultTimeoutSec,
+        memory: this.store.memoryMb() ?? profile.limits.defaultMemoryMb,
+      },
+    );
     const lines = [line1];
     if (this.store.cards().length > 0) {
       const line2 = this.javaTestSelectors()

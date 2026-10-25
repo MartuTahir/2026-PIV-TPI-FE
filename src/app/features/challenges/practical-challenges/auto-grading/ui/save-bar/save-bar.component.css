@@ -39,10 +39,22 @@
 }
 
 .to-top-btn {
-  position: fixed;
-  right: var(--space-4, 1rem);
-  bottom: 5.5rem;
+  /* Above the bar, aligned with its right edge: inside the column, never over its border. */
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2, 0.5rem));
   z-index: 30;
+}
+
+/*
+ * ui-review: UI-004; the kit has no icon-only button, so the back-to-top control is the square
+ * 36px button of the mock instead of a wide labelled one.
+ */
+.to-top-btn ::ng-deep button.tpi-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 0;
+  padding: 0;
 }
 
 /* Blocked: the button stays focusable so a click can explain why, but it must not look available. */

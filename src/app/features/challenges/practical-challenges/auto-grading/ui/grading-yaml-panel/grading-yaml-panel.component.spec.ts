@@ -202,7 +202,8 @@ describe('GradingYamlPanelComponent', () => {
   it('shows the reserved ids of deleted tests inside the YAML and offers no separate retired file', () => {
     render({
       published: null,
-      compiled: 'schemaVersion: 1\nprofile: java21-junit\nretiredIds:\n  - old-suite-1\n  - old-suite-2\n',
+      compiled:
+        'schemaVersion: 1\nprofile: java21-junit\nretiredIds:\n  - old-suite-1\n  - old-suite-2\n',
     });
 
     expect(text()).toContain('retiredIds:');

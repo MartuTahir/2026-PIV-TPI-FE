@@ -81,6 +81,12 @@
   background: var(--tpi-surface);
 }
 
+/* The "Perfil y límites" form opens glued to the summary, like in the mock: no gap between them. */
+.auto-grading-summary + generic-edit-view {
+  display: block;
+  margin-block-start: calc(var(--space-4) * -1);
+}
+
 .auto-grading-summary-list {
   display: flex;
   flex-wrap: wrap;
