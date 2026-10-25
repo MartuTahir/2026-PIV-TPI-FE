@@ -42,6 +42,7 @@ import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
+import { registerTheoryCorrectionsMock } from './theory-corrections-api.mjs';
 import { registerSqlAttemptMock } from './sql-attempt-api.mjs';
 import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
@@ -670,11 +671,25 @@ app.get('/api/users/whitelist', (req, res) => {
     );
     return;
   }
-  if (typeof rawSize !== 'string' || !/^[+-]?\d+$/.test(rawSize) || size !== 10) {
-    sendProblem(res.type('application/problem+json'), 400, 'validation', 'Page size must be 10.');
+  if (typeof rawSize !== 'string' || !/^[+-]?\d+$/.test(rawSize) || size < 1 || size > 100) {
+    sendProblem(
+      res.type('application/problem+json'),
+      400,
+      'validation',
+      'Page size must be between 1 and 100.',
+    );
     return;
   }
-  const totalElements = db.whitelist.length;
+  if (req.query.email !== undefined && typeof req.query.email !== 'string') {
+    sendProblem(res.type('application/problem+json'), 400, 'validation', 'Repeated email filter.');
+    return;
+  }
+  // Like the backend: a literal contains over the whole whitelist, before counting and paging.
+  const email = (req.query.email ?? '').trim().toLowerCase();
+  const matching = email
+    ? db.whitelist.filter(entry => String(entry.email).toLowerCase().includes(email))
+    : db.whitelist;
+  const totalElements = matching.length;
   const totalPages = Math.ceil(totalElements / size);
   if (page > 0 && page >= totalPages) {
     sendProblem(
@@ -686,7 +701,7 @@ app.get('/api/users/whitelist', (req, res) => {
     return;
   }
   // This development-only fixture is already in memory; the production API pages in MySQL.
-  const ordered = [...db.whitelist].sort(
+  const ordered = [...matching].sort(
     (left, right) =>
       Date.parse(right.created_at) - Date.parse(left.created_at) || right.id.localeCompare(left.id),
   );
@@ -849,6 +864,11 @@ registerMarketAuctionsMock(app);
 // Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
   registerPracticalAuthoringMock(app, { requireSession });
+}
+
+// Opt-in: THEORY_CORRECTIONS_MOCK=1 (see mock-server/theory-corrections-api.mjs).
+if (process.env.THEORY_CORRECTIONS_MOCK === '1') {
+  registerTheoryCorrectionsMock(app, { requireSession });
 }
 
 const COMMUNITY_PORT = 8102;

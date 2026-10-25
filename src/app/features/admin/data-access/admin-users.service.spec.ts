@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { API } from '../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   AdminUser,
@@ -206,6 +207,29 @@ describe('AdminUsersService whitelist pagination', () => {
     expect(request.request.method).toBe('GET');
     request.flush(response);
     expect(result).toEqual(response);
+  });
+
+  it('sends a trimmed email search so the backend filters the whole whitelist', () => {
+    service.listWhitelist(1, 10, '  prof@utn.edu.ar ').subscribe();
+    const request = http.expectOne(item => item.url === API.whitelist);
+    expect(request.request.params.get('email')).toBe('prof@utn.edu.ar');
+    expect(request.request.params.get('page')).toBe('1');
+    expect(request.request.params.get('size')).toBe('10');
+    request.flush({ content: [], page: 1, size: 10, totalElements: 11, totalPages: 2 });
+  });
+
+  it('leaves a blank email search out of the request', () => {
+    service.listWhitelist(0, 10, '   ').subscribe();
+    const request = http.expectOne(`${API.whitelist}?page=0&size=10`);
+    expect(request.request.params.has('email')).toBe(false);
+    request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+  });
+
+  it('lists the whitelist without the global error toast, because the page explains the failure', () => {
+    service.listWhitelist().subscribe();
+    const request = http.expectOne(`${API.whitelist}?page=0&size=10`);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
   });
 
   it('sends the requested page and size as query parameters', () => {

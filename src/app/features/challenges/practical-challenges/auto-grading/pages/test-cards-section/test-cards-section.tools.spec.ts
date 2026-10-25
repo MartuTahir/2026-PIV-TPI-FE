@@ -1,0 +1,454 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
+import { GradingProfilesWire } from '../../data-access/auto-grading.models';
+import { AutoGradingStore } from '../../data-access/auto-grading.store';
+import { ImportRow } from '../../data-access/import/parse-import';
+import { TestCardsSectionComponent } from './test-cards-section.component';
+
+const PROFILES: GradingProfilesWire = {
+  profiles: [
+    {
+      id: 'java21-junit',
+      display_name: 'Java 21 + JUnit 5',
+      desktop_toolchain_image: null,
+      card_types: [{ id: 'methods', label: 'Métodos específicos', selectors: [] }],
+      limits: {
+        default_timeout_sec: 120,
+        max_timeout_sec: 120,
+        timeout_options_sec: [30, 60, 120],
+        default_memory_mb: 1024,
+        max_memory_mb: 1024,
+        memory_options_mb: [256, 512, 1024],
+      },
+    },
+  ],
+};
+
+const TEST_FILES = [
+  {
+    path: 'tests/src/test/java/ej/SumaTest.java',
+    content: 'class SumaTest { @Test void suma() {} @Test void sumaCero() {} }',
+  },
+  {
+    path: 'tests/src/test/java/ej/RestaTest.java',
+    content: 'class RestaTest { @Test void resta() {} }',
+  },
+  {
+    path: 'tests/src/test/java/ej/ColaTest.java',
+    content: 'class ColaTest { @Test void encolar() {} @Test void desencolar() {} }',
+  },
+];
+
+describe('TestCardsSectionComponent list tools', () => {
+  let fixture: ComponentFixture<TestCardsSectionComponent>;
+  let component: TestCardsSectionComponent;
+  let host: HTMLElement;
+  let store: InstanceType<typeof AutoGradingStore>;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [TestCardsSectionComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideFakeI18n(spanishSubset('autoGrading', 'grading', 'core.helpHint')),
+      ],
+    });
+    store = TestBed.inject(AutoGradingStore);
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(TestCardsSectionComponent);
+    component = fixture.componentInstance;
+    host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('testFiles', TEST_FILES);
+
+    store.loadProfiles();
+    store.profilesStatus();
+    TestBed.tick();
+    http.expectOne(request => request.url.endsWith('/grading/profiles')).flush(PROFILES);
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    store.reset();
+  });
+
+  const names = (): string[] => store.cards().map(card => card.name);
+  const shownNames = (): string[] =>
+    Array.from(host.querySelectorAll('app-test-card .card-name')).map(
+      element => element.textContent?.trim() ?? '',
+    );
+  const text = (): string => host.textContent ?? '';
+
+  const SEED = [
+    { name: 'Suma', className: 'ej.SumaTest', methods: ['suma'], points: 30 },
+    { name: 'Resta', className: 'ej.RestaTest', methods: ['resta'], points: 30 },
+    { name: 'Cola', className: 'ej.ColaTest', methods: ['encolar'], points: 40 },
+  ];
+
+  /** Adds the first `count` seed tests, each with a class, a method and its points. */
+  function seed(count = 3): void {
+    SEED.slice(0, count).forEach((item, index) => {
+      store.addCard('methods', item.name);
+      store.updateCard(store.cards()[index].uid, {
+        className: item.className,
+        methods: item.methods,
+        points: item.points,
+      });
+    });
+    fixture.detectChanges();
+  }
+
+  it('hides the search while there are no tests and offers three ways to begin', () => {
+    expect(host.querySelector('app-test-list-filter')).toBeNull();
+    expect(text()).toContain('Todavía no hay pruebas.');
+    expect(text()).toContain('Crear una prueba por cada clase del repo');
+    expect(text()).toContain('Agregar una prueba');
+    expect(text()).toContain('Importar desde archivo');
+  });
+
+  it('shows the search as soon as there is one test and has no validate button', () => {
+    seed(1);
+
+    expect(host.querySelector('app-test-list-filter')).not.toBeNull();
+    expect(host.querySelector('[data-testid="validate"]')).toBeNull();
+  });
+
+  it('keeps only the tests that match the search, by name, class or method', () => {
+    seed(3);
+
+    component.onSearchChange('resta');
+    fixture.detectChanges();
+    expect(shownNames()).toEqual(['Resta']);
+
+    component.onSearchChange('EJ.COLATEST');
+    fixture.detectChanges();
+    expect(shownNames()).toEqual(['Cola']);
+
+    component.onSearchChange('');
+    fixture.detectChanges();
+    expect(shownNames().length).toBe(3);
+  });
+
+  it('keeps only the tests with errors when asked', () => {
+    seed(3);
+    store.updateCard(store.cards()[1].uid, { name: '' });
+    fixture.detectChanges();
+
+    component.onOnlyErrorsChange(true);
+    fixture.detectChanges();
+
+    expect(shownNames().length).toBe(1);
+  });
+
+  it('says nothing matches and brings every test back with "Limpiar filtros"', () => {
+    seed(3);
+    component.onSearchChange('zzz');
+    fixture.detectChanges();
+
+    expect(shownNames()).toEqual([]);
+    expect(text()).toContain('Ninguna prueba coincide.');
+
+    component.clearFilters();
+    fixture.detectChanges();
+
+    expect(shownNames().length).toBe(3);
+  });
+
+  it('opening a test closes the others: one is open at a time', () => {
+    seed(3);
+    const [a, b, c] = store.cards();
+    store.toggleCollapsed(a.uid);
+    store.toggleCollapsed(b.uid);
+    store.toggleCollapsed(c.uid);
+    expect(store.cards().every(card => card.collapsed)).toBe(true);
+
+    component.onToggleCollapsed(a.uid);
+    expect(
+      store
+        .cards()
+        .filter(card => !card.collapsed)
+        .map(card => card.uid),
+    ).toEqual([a.uid]);
+
+    component.onToggleCollapsed(b.uid);
+    expect(
+      store
+        .cards()
+        .filter(card => !card.collapsed)
+        .map(card => card.uid),
+    ).toEqual([b.uid]);
+
+    component.onToggleCollapsed(b.uid);
+    expect(store.cards().every(card => card.collapsed)).toBe(true);
+  });
+
+  describe('undo', () => {
+    it('removing a test offers to undo it: the test returns in its place and its id is free again', () => {
+      seed(3);
+      store.loadCards(
+        store.cards().map(({ uid: _uid, ...draft }) => draft),
+        [],
+      );
+      fixture.detectChanges();
+      const second = store.cards()[1];
+
+      component.onRemove(second.uid);
+      fixture.detectChanges();
+
+      expect(names()).toEqual(['Suma', 'Cola']);
+      expect(store.retiredIds()).toContain(second.id);
+      expect(text()).toContain('Prueba «Resta» eliminada.');
+
+      component.undo();
+      fixture.detectChanges();
+
+      expect(names()).toEqual(['Suma', 'Resta', 'Cola']);
+      expect(store.retiredIds()).not.toContain(second.id);
+      expect(text()).not.toContain('eliminada.');
+    });
+
+    it('two removals can be undone one after the other, the last one first', () => {
+      seed(3);
+
+      component.onRemove(store.cards()[0].uid);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+      expect(names()).toEqual(['Cola']);
+      expect(text()).toContain('1 en espera');
+
+      component.undo();
+      expect(names()).toEqual(['Resta', 'Cola']);
+      component.undo();
+      expect(names()).toEqual(['Suma', 'Resta', 'Cola']);
+    });
+
+    it('stopsOfferingToUndoOnceAnotherEditChangedTheTests', () => {
+      seed(3);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+      expect(text()).toContain('eliminada.');
+
+      store.updateCard(store.cards()[0].uid, { points: 55 });
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('eliminada.');
+      component.undo();
+      expect(names()).toEqual(['Resta', 'Cola']);
+      expect(store.cards()[0].points).toBe(55);
+    });
+
+    it('stopsOfferingToUndoOnceTheTestsWereSaved', () => {
+      seed(3);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+      expect(text()).toContain('eliminada.');
+
+      store.markSaved(store.cards().map(card => card.id));
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('eliminada.');
+      component.undo();
+      expect(names()).toEqual(['Resta', 'Cola']);
+    });
+
+    it('stopsOfferingToUndoWhenAnotherChallengeLoadsWithNoTests', () => {
+      seed(1);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+      expect(text()).toContain('eliminada.');
+
+      store.reset();
+      fixture.detectChanges();
+
+      component.undo();
+      expect(names()).toEqual([]);
+    });
+
+    it('stopsOfferingToUndoWhenTheFileIsReloaded', () => {
+      seed(2);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+
+      store.loadCards(
+        store.cards().map(({ uid: _uid, ...draft }) => draft),
+        [],
+      );
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('eliminada.');
+    });
+
+    it('keepsOfferingToUndoWhenACardIsOnlyCollapsedOrOpened', () => {
+      seed(3);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+
+      store.toggleCollapsed(store.cards()[0].uid);
+      fixture.detectChanges();
+
+      expect(text()).toContain('eliminada.');
+    });
+
+    it('the notice can be closed and then there is nothing to undo', () => {
+      seed(2);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+
+      component.dismissUndo();
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('eliminada.');
+      component.undo();
+      expect(names()).toEqual(['Resta']);
+    });
+  });
+
+  describe('apply to all', () => {
+    it('applies the scoring mode only to the tests the filter shows, and can be undone', () => {
+      seed(3);
+      component.onSearchChange('a');
+      fixture.detectChanges();
+      const visible = component.visibleCards().map(card => card.name);
+
+      component.onBulkApplied({ kind: 'mode', value: 'all_or_nothing' });
+      fixture.detectChanges();
+
+      for (const card of store.cards()) {
+        expect(card.scoring).toBe(visible.includes(card.name) ? 'all_or_nothing' : 'proportional');
+      }
+      expect(text()).toContain('Cambiaste el modo de puntaje en');
+
+      component.undo();
+      expect(store.cards().every(card => card.scoring === 'proportional')).toBe(true);
+    });
+
+    it('applies what the student sees to every test when nothing is filtered', () => {
+      seed(3);
+
+      component.onBulkApplied({ kind: 'vis', value: 'score' });
+
+      expect(store.cards().every(card => card.visibility === 'score')).toBe(true);
+    });
+  });
+
+  describe('one test per class', () => {
+    it('creates a test for each marked class with its free methods and shares the missing points', () => {
+      seed(1);
+      store.updateCard(store.cards()[0].uid, {
+        points: 40,
+        className: 'ej.SumaTest',
+        methods: ['suma'],
+      });
+
+      component.onByClassCreated(['ej.RestaTest', 'ej.ColaTest']);
+      fixture.detectChanges();
+
+      const created = store.cards().slice(1);
+      // The new tests follow the order of the list of classes, not the order they were marked in.
+      expect(created.map(card => card.className)).toEqual(['ej.ColaTest', 'ej.RestaTest']);
+      expect(created.map(card => card.points)).toEqual([30, 30]);
+      expect(created.every(card => card.scoring === 'proportional')).toBe(true);
+      expect(created.every(card => card.visibility === 'tests')).toBe(true);
+      expect(created[0].methods).toEqual(['encolar', 'desencolar']);
+      expect(new Set(store.cards().map(card => card.id)).size).toBe(3);
+      expect(text()).toContain('Se crearon 2 pruebas.');
+    });
+
+    it('clears the filters so the new tests are visible, and undo removes them', () => {
+      seed(1);
+      component.onSearchChange('zzz');
+
+      component.onByClassCreated(['ej.RestaTest']);
+
+      expect(component.query()).toBe('');
+      expect(names().length).toBe(2);
+
+      component.undo();
+      expect(names().length).toBe(1);
+    });
+
+    it('lists only the classes that still have methods no test uses', () => {
+      seed(1);
+      store.updateCard(store.cards()[0].uid, {
+        className: 'ej.SumaTest',
+        methods: ['suma', 'sumaCero'],
+      });
+
+      const available = component.availableClasses().map(item => item.className);
+
+      expect(available).toEqual(['ej.ColaTest', 'ej.RestaTest']);
+    });
+  });
+
+  describe('import', () => {
+    const row = (over: Partial<ImportRow>): ImportRow => ({
+      rowNumber: 1,
+      ref: '',
+      name: 'Importada',
+      className: 'ej.RestaTest',
+      methods: ['resta'],
+      points: 10,
+      scoring: 'all_or_nothing',
+      visibility: 'status',
+      existingCardUid: null,
+      existingCardName: null,
+      errors: [],
+      ...over,
+    });
+
+    it('adds the new rows as tests with their values and keeps the ref for the next import', () => {
+      seed(1);
+
+      component.onImported([row({ ref: 'r-1' })]);
+      fixture.detectChanges();
+
+      const added = store.cards()[1];
+      expect(added.name).toBe('Importada');
+      expect(added.ref).toBe('r-1');
+      expect(added.scoring).toBe('all_or_nothing');
+      expect(added.visibility).toBe('status');
+      expect(text()).toContain('Importación: 1 nuevas y 0 actualizadas.');
+    });
+
+    it('updates the existing test of a row instead of adding another one', () => {
+      seed(2);
+      const target = store.cards()[1];
+
+      component.onImported([
+        row({
+          name: 'Resta v2',
+          existingCardUid: target.uid,
+          existingCardName: target.name,
+          points: 55,
+        }),
+      ]);
+
+      expect(store.cards().length).toBe(2);
+      expect(store.cards()[1].name).toBe('Resta v2');
+      expect(store.cards()[1].points).toBe(55);
+      expect(store.cards()[1].uid).toBe(target.uid);
+    });
+
+    it('can be undone as one step', () => {
+      seed(2);
+      const before = JSON.stringify(store.cards());
+
+      component.onImported([
+        row({}),
+        row({ rowNumber: 2, name: 'Otra', methods: ['desencolar'], className: 'ej.ColaTest' }),
+      ]);
+      expect(store.cards().length).toBe(4);
+
+      component.undo();
+
+      expect(JSON.stringify(store.cards())).toBe(before);
+    });
+  });
+});

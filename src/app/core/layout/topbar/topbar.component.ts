@@ -93,6 +93,8 @@ export class TopbarComponent {
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
   protected readonly chatPanel = inject(ChatPanelStateService);
+  /** Full-screen chat is portaled to the page, so the dropdown must not dismiss under it. */
+  protected readonly chatExpanded = signal(false);
   private readonly chatPolling = inject(ChatUnreadPollingService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
@@ -134,6 +136,15 @@ export class TopbarComponent {
         this.chatPanel.close();
       }
     });
+  }
+
+  protected onChatOpenChange(open: boolean): void {
+    if (open) {
+      this.chatPanel.open();
+      return;
+    }
+    this.chatPanel.close();
+    this.chatExpanded.set(false);
   }
 
   protected readonly menuOpen = signal(false);

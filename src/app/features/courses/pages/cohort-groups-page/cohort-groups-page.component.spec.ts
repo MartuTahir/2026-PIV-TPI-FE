@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
@@ -8,6 +9,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { CohortGroupsPageComponent } from './cohort-groups-page.component';
 
 describe('CohortGroupsPageComponent', () => {
@@ -25,6 +27,11 @@ describe('CohortGroupsPageComponent', () => {
   let facadeMock: {
     cohort: ReturnType<typeof vi.fn>;
     canWrite: ReturnType<typeof vi.fn>;
+  };
+  let roadmapsResource: {
+    value: ReturnType<typeof signal<CourseRoadmap[]>>;
+    hasValue: () => boolean;
+    reload: ReturnType<typeof vi.fn>;
   };
 
   const alfa: CohortGroup = { id: 'group-1', courseCohortId: 'cohort-1', name: 'Grupo Alfa' };
@@ -64,6 +71,22 @@ describe('CohortGroupsPageComponent', () => {
       cohort: vi.fn().mockReturnValue({ id: 'cohort-1' }),
       canWrite: vi.fn().mockReturnValue(true),
     };
+    roadmapsResource = {
+      value: signal<CourseRoadmap[]>([
+        {
+          roadmapId: 'roadmap-1',
+          courseId: 'cohort-1',
+          name: 'Principal',
+          isPrimary: true,
+          progressScope: 'COURSE',
+          archived: false,
+          createdAt: '',
+          visibleToAll: true,
+        },
+      ]),
+      hasValue: () => true,
+      reload: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [CohortGroupsPageComponent],
@@ -71,6 +94,10 @@ describe('CohortGroupsPageComponent', () => {
         provideSpanishI18n(),
         { provide: CohortGroupsService, useValue: serviceMock },
         { provide: CohortContextFacade, useValue: facadeMock },
+        {
+          provide: CourseRoadmapsService,
+          useValue: { listResource: vi.fn(() => roadmapsResource) },
+        },
       ],
     }).compileComponents();
 
@@ -189,6 +216,22 @@ describe('CohortGroupsPageComponent', () => {
     component.createGroup('Grupo Gamma');
     expect(serviceMock.createGroup).toHaveBeenCalledWith('cohort-1', { name: 'Grupo Gamma' });
     expect(component.isCreateModalOpen()).toBe(false);
+  });
+
+  it('opens roadmap assignment only after creating a later group when roadmaps exist', () => {
+    component.createGroup('Grupo Gamma');
+    expect(component.roadmapAssignmentGroup()?.id).toBe('group-3');
+    expect(component.previousGroups().map(group => group.id)).toEqual(['group-1', 'group-2']);
+  });
+
+  it('does not open roadmap assignment for the first group or when no roadmap exists', () => {
+    groupsValue.set([]);
+    component.createGroup('Grupo Gamma');
+    expect(component.roadmapAssignmentGroup()).toBeNull();
+    groupsValue.set([alfa]);
+    roadmapsResource.value.set([]);
+    component.createGroup('Grupo Gamma');
+    expect(component.roadmapAssignmentGroup()).toBeNull();
   });
 
   it('opens edit modal and updates group name', () => {

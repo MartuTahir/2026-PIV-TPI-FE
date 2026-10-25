@@ -253,6 +253,12 @@ describe('FunctionModelsService', () => {
     expect(deleted.request.method).toBe('DELETE');
     expect(deleted.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     deleted.flush(null);
+
+    service.probePersonalKey('c 1', 'agent').subscribe();
+    const probe = http.expectOne('/api/llm/courses/c%201/personal-keys/agent/probe');
+    expect(probe.request.method).toBe('POST');
+    expect(probe.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    probe.flush({});
   });
 
   it('personalKeyMutations_doNotToastUnknownProblemDetails', () => {

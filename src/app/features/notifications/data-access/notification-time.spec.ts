@@ -1,5 +1,12 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+
+import { DEFAULT_SYSTEM_SETTINGS } from '../../../core/config/system-settings';
+import { formatInstant } from '../../../core/format/regional-format';
 import type { UserNotification } from './models/notification.model';
 import { absoluteTime, dayLabel, groupByDay, relativeTime } from './notification-time';
+
+registerLocaleData(localeEsAr);
 
 const NOW = new Date(2026, 9, 23, 15, 0, 0);
 
@@ -33,7 +40,7 @@ describe('relativeTime', () => {
   it('shows the date once the notice is a week old', () => {
     const old = new Date(2026, 9, 1, 10, 0, 0).toISOString();
     expect(relativeTime(old, NOW, 'es')).toBe(
-      new Intl.DateTimeFormat('es', { dateStyle: 'medium' }).format(new Date(old)),
+      formatInstant(old, 'd MMM y', 'es', DEFAULT_SYSTEM_SETTINGS.timeZone),
     );
   });
 

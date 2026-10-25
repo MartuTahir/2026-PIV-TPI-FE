@@ -2128,6 +2128,26 @@ describe('PlayComponent', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
+    it('opens this course market showcase from the shop, not every course showcase', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      const html = await walkUpToMarket(fixture);
+      html.querySelector<HTMLElement>('.market-access-cta')!.click();
+      await settle();
+      fixture.detectChanges();
+
+      const shop = (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior');
+      const openMarket = shop?.querySelector<HTMLElement>('.market-access-cta');
+      expect(openMarket).toBeTruthy();
+
+      openMarket!.click();
+      await settle();
+
+      expect(navigate).toHaveBeenCalledWith(['/marketplace', 'course', COURSE_SEED_ID]);
+    });
+
     it('leaves no simulated purchase anywhere in the world (criterion of T-40.4)', async () => {
       const fixture = await openSection('u1');
       const page = fixture.componentInstance as unknown as Record<string, unknown>;
@@ -3213,6 +3233,129 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
         'No se pudo cargar el feedback.',
       );
       expect(openSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('non-primary roadmap selection (T-62.5 / D-2)', () => {
+    it('opens RoadmapStore with roadmapId from query param and computes unitQuery', async () => {
+      const mockWorld3d = {
+        init: vi.fn().mockResolvedValue(undefined),
+        setView: vi.fn(),
+        applyTheme: vi.fn(),
+        setEffectsEnabled: vi.fn(),
+        refreshVisibility: vi.fn(),
+        destroy: vi.fn(),
+        dispose: vi.fn(),
+      };
+
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([]),
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'teacher-1', role: 'teacher' }),
+              roles: computed(() => 'teacher'),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: {
+                  get: (key: string): string | null =>
+                    key === 'roadmap' ? 'r-practice' : key === 'group' ? 'group-1' : null,
+                },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [{ provide: World3dService, useValue: mockWorld3d }],
+          },
+        })
+        .compileComponents();
+
+      const store = TestBed.inject(RoadmapStore);
+      const openSpy = vi.spyOn(store, 'open');
+
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(openSpy).toHaveBeenCalledWith(COURSE_SEED_ID, 'r-practice');
+      expect(fixture.componentInstance.unitQuery()).toEqual({
+        roadmap: 'r-practice',
+        group: 'group-1',
+      });
+      expect(fixture.componentInstance.roadmapId()).toBe('r-practice');
+    });
+
+    it('defaults to primary roadmap (null) when ?roadmap is absent', async () => {
+      const mockWorld3d = {
+        init: vi.fn().mockResolvedValue(undefined),
+        setView: vi.fn(),
+        applyTheme: vi.fn(),
+        setEffectsEnabled: vi.fn(),
+        refreshVisibility: vi.fn(),
+        destroy: vi.fn(),
+        dispose: vi.fn(),
+      };
+
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([]),
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'teacher-1', role: 'teacher' }),
+              roles: computed(() => 'teacher'),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: {
+                  get: (): string | null => null,
+                },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [{ provide: World3dService, useValue: mockWorld3d }],
+          },
+        })
+        .compileComponents();
+
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      const comp = fixture.componentInstance;
+      expect(comp.roadmapId()).toBeNull();
+      expect(comp.unitQuery()).toBeUndefined();
     });
   });
 });

@@ -16,7 +16,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
-import { LinkedProvidersComponent } from '../../../profile/ui/linked-providers/linked-providers.component';
+import { LinkedProvidersPanelComponent } from '../../../profile/pages/linked-providers-panel/linked-providers-panel.component';
 
 interface TourStep {
   id: string;
@@ -83,7 +83,7 @@ type Phase = 'checking' | 'entering' | 'tour' | 'link';
     GenericSpinner,
     GenericStepper,
     GenericTitle,
-    LinkedProvidersComponent,
+    LinkedProvidersPanelComponent,
     NgTemplateOutlet,
     TPipe,
   ],
@@ -119,16 +119,17 @@ export class GithubLinkPageComponent {
       this.phase.set('tour');
       return;
     }
-    if (this.showingNotice) this.phase.set('link');
+    // With a notice the answer would be ignored: the providers list reads the links itself.
+    if (this.showingNotice) {
+      this.phase.set('link');
+      return;
+    }
     this.gitLinks.list().subscribe({
       next: links => {
-        if (this.showingNotice) return;
         if (links.length > 0) this.enter();
         else this.phase.set('tour');
       },
-      error: () => {
-        if (!this.showingNotice) this.phase.set('tour');
-      },
+      error: () => this.phase.set('tour'),
     });
   }
 

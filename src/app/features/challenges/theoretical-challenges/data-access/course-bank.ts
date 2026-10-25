@@ -68,6 +68,20 @@ export const newQuestionUrl = (cohortId: string): string[] => [
   'new',
 ];
 
+/** Path of the import page inside the bank of a course (HU108). */
+export const IMPORT_QUESTIONS_PATH = 'import';
+
+/**
+ * HU108: where questions are imported from a file. Only inside a course: since HU111 the
+ * backend imports into the bank of one course (`POST /items/imports?cohortId=`).
+ * @param cohortId the course
+ * @returns the router commands of the import page
+ */
+export const importQuestionsUrl = (cohortId: string): string[] => [
+  ...bankUrl(cohortId),
+  IMPORT_QUESTIONS_PATH,
+];
+
 /**
  * Where a question of the bank is edited, inside its course.
  * @param itemId the question
