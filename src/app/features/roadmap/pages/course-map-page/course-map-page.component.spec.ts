@@ -456,13 +456,23 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const buttonsOf = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement[] =>
       Array.from(dialogOf(fixture)?.querySelectorAll<HTMLButtonElement>('button') ?? []);
 
-    /** The delete action of the selected node: a visible danger button in the panel. */
-    const deleteButton = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement => {
-      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-        '.side-primary generic-button[variant="danger"] button',
+    const menuTrigger = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement => {
+      const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.side-primary generic-dropdown button',
       );
-      if (!button) throw new Error('delete button not rendered in the panel');
-      return button;
+      if (!trigger) throw new Error('actions menu not rendered');
+      return trigger;
+    };
+
+    /** Opens the "more actions" menu of the selected node and returns its delete entry. */
+    const deleteButton = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLElement => {
+      menuTrigger(fixture).click();
+      fixture.detectChanges();
+      const item = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+        entry => entry.textContent?.trim() === 'Borrar',
+      );
+      if (!item) throw new Error('delete entry not rendered in the menu');
+      return item;
     };
 
     it('asks first, names the node and removes nothing yet', async () => {
@@ -549,12 +559,12 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(dialogOf(fixture)).toBeNull();
     });
 
-    it('gives the focus back to the delete button when it is cancelled', async () => {
+    it('gives the focus back to the actions menu when it is cancelled', async () => {
       const { fixture } = await withSelectedNode();
-      const trigger = deleteButton(fixture);
+      const trigger = menuTrigger(fixture);
       trigger.focus();
 
-      trigger.click();
+      deleteButton(fixture).click();
       fixture.detectChanges();
       expect(dialogOf(fixture)).not.toBeNull();
 
@@ -975,30 +985,26 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       return { fixture, component, root: fixture.nativeElement as HTMLElement };
     }
 
-    it('keeps the map actions visible: edit, connect and delete', async () => {
-      const { root } = await withNodeSelected();
+    it('leads with one primary action and keeps the rest in a menu', async () => {
+      const { component, root } = await withNodeSelected();
 
-      const labels = Array.from(root.querySelectorAll('.side-primary generic-button')).map(
-        button => button.textContent?.trim() ?? '',
+      const primary = Array.from(root.querySelectorAll('.side-primary generic-button')).map(
+        button => button.textContent?.trim(),
       );
-      expect(labels.some(label => label.includes('Unir'))).toBe(true);
-      expect(labels.some(label => label.includes('Borrar'))).toBe(true);
-      // The destructive action is a red button in the panel, not an item hidden behind a menu
-      const danger = Array.from(root.querySelectorAll('.side-primary generic-button')).some(
-        button => button.getAttribute('variant') === 'danger',
-      );
-      expect(danger).toBe(true);
-      // The old pile of equal buttons below the panel is gone
+      expect(primary[0]).toBeTruthy();
+      expect(primary.length).toBeLessThanOrEqual(2);
+      expect(root.querySelector('.side-primary generic-dropdown')).not.toBeNull();
+      // The old pile of equal buttons is gone
       expect(root.querySelectorAll('.side-actions generic-button').length).toBe(0);
+      expect(component.nodeMenuItems().map(item => item.id)).toContain('connect');
     });
 
-    it('keeps the menu for the secondary actions only', async () => {
+    it('puts the destructive action last in the menu and marks it as danger', async () => {
       const { component } = await withNodeSelected();
 
-      const ids = component.nodeMenuItems().map(item => item.id);
-      expect(ids).not.toContain('connect');
-      expect(ids).not.toContain('delete');
-      expect(component.nodeMenuItems().every(item => !item.danger)).toBe(true);
+      const items = component.nodeMenuItems();
+      expect(items.at(-1)).toMatchObject({ id: 'delete', danger: true });
+      expect(items.filter(item => item.danger).length).toBe(1);
     });
 
     it('folds the requirements and the location until they are asked for', async () => {

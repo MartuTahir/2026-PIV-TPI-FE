@@ -53,7 +53,7 @@ import {
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { combinedRuleOf, flatRule, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
-import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
+import { draftFromRule, draftLeafIds, draftToRule, removeDraftLeaf, requirementSummary, setDraftOp, type RequirementDraft } from '../../domain/requirement-picker';
 import {
   nodeRuleCandidates,
   prerequisitesOf,
@@ -121,6 +121,10 @@ import {
   type RulesChoice,
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
+import {
+  RequirementsRulePanelComponent,
+  type RequirementsRuleRow,
+} from '../../ui/requirements-rule-panel/requirements-rule-panel.component';
 
 import {
   GenericBadge,
@@ -128,6 +132,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
+  GenericDataList,
   GenericDisclosure,
   GenericDropdown,
   GenericEmptyState,
@@ -136,6 +141,7 @@ import {
   GenericModal,
   GenericPageLoading,
   GenericSelect,
+  GenericStat,
   GenericSwitch,
   GenericTitle,
   type GenericMenuItem,
@@ -178,6 +184,13 @@ export interface N {
   hidden?: boolean;
   /** Only on units: nodes it holds, so a collapsed unit still says how many it keeps. */
   nodeCount?: number;
+}
+
+/** One label–value pair the side panel lists, handed to `generic-data-list`. */
+export interface SideFact {
+  label: string;
+  value: string | number | null;
+  wide?: boolean;
 }
 
 export interface E {
@@ -376,10 +389,12 @@ function linesFor(s: string, untitled: string): string[] {
     EntityEditorDialogComponent,
     RulesWizardComponent,
     NodeCreationWizardComponent,
+    RequirementsRulePanelComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
+    GenericDataList,
     GenericDisclosure,
     GenericDropdown,
     GenericEmptyState,
@@ -388,6 +403,7 @@ function linesFor(s: string, untitled: string): string[] {
     GenericModal,
     GenericPageLoading,
     GenericSelect,
+    GenericStat,
     GenericSwitch,
     OverlayFocusDirective,
     TPipe,
@@ -450,6 +466,11 @@ export class CourseMapPageComponent {
   readonly removeTarget = signal<{ sectionId: string; id: string; label: string } | null>(null);
   readonly collapsed = signal<string[]>([]);
   readonly showMinimap = signal(true);
+  /**
+   * Hint that explains how to arrange the map. It is dismissed for this visit only: the panel keeps
+   * no preference and nothing is written to the browser.
+   */
+  readonly mapHintVisible = signal(true);
   readonly connectSourceId = signal<string | null>(null);
   /** Units that were open before connect mode expanded every one of them. */
   private collapsedBeforeConnect: string[] | null = null;
@@ -1612,8 +1633,8 @@ export class CourseMapPageComponent {
   readonly locationSectionOpen = signal(false);
 
   /**
-   * The less frequent action of the selected node, behind one menu. The map actions themselves
-   * (edit, connect, delete) stay visible in the panel, so the menu only holds the material.
+   * The less frequent actions of the selected node, behind one menu so the panel keeps a single
+   * primary action. The destructive one goes last (M-11).
    */
   readonly nodeMenuItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
@@ -1621,11 +1642,23 @@ export class CourseMapPageComponent {
     if (this.hasMaterial()) {
       items.push({ id: 'material', label: this.i18n.t('courseMap.viewMaterial') });
     }
+    items.push({ id: 'connect', label: `${this.i18n.t('courseMap.connect')} (C)` });
+    items.push({ id: 'delete', label: this.i18n.t('courseMap.delete'), danger: true });
     return items;
   });
 
   onNodeMenuSelect(item: GenericMenuItem): void {
-    if (item.id === 'material') this.openMaterial();
+    switch (item.id) {
+      case 'material':
+        this.openMaterial();
+        break;
+      case 'connect':
+        this.startConnectMode();
+        break;
+      case 'delete':
+        this.requestRemoveSelected();
+        break;
+    }
   }
 
   /** Name of the unit the selected node lives in, shown while the location section is folded. */
@@ -1659,17 +1692,6 @@ export class CourseMapPageComponent {
     if (!contentId) return;
     void this.router.navigate(this.courseLink(), { queryParams: { contentId } });
   }
-
-  /** Requirement screen of a node; the screen itself is owned by the requirements module. */
-  readonly requirementLink = computed(() => [
-    '/roadmap/teacher/course',
-    this.store.courseCohortId() ?? '',
-    'requirements',
-  ]);
-  readonly requirementQuery = computed(() => ({
-    owner: 'node',
-    id: this.selected()?.id ?? '',
-  }));
 
   /** Options of the type selector: the closed catalog of DEC-018, `requires` first. */
   readonly relationTypeOptions = computed<GenericSelectOption[]>(() => {
@@ -1959,6 +1981,63 @@ export class CourseMapPageComponent {
     );
   }
 
+  /** What the panel lists about the selected relation, before the actions it offers. */
+  edgeFacts(edge: E): SideFact[] {
+    const facts: SideFact[] = [
+      { label: this.i18n.t('courseMap.edgeSource'), value: this.nodeNameOf(edge.source) },
+      { label: this.i18n.t('courseMap.edgeTarget'), value: this.nodeNameOf(edge.target) },
+      { label: this.i18n.t('courseMap.edgeType'), value: edge.typeLabel },
+    ];
+    if (edge.ownLabel) {
+      facts.push({ label: this.i18n.t('courseMap.edgeLabel'), value: edge.ownLabel });
+    }
+    return facts;
+  }
+
+  /**
+   * Size of the selected unit. It is read once here so the two stats of the panel never disagree
+   * with each other nor with the map.
+   */
+  readonly selectedUnitCounts = computed<{ nodes: number; done: number }>(() => {
+    const unit = this.selected();
+    return unit?.kind === 'section' ? this.countsFor(unit.id) : { nodes: 0, done: 0 };
+  });
+
+  /** The rule that opens the selected unit, as the panel lists it under its counters. */
+  unitFacts(s: N): SideFact[] {
+    return [
+      {
+        label: this.i18n.t('courseMap.ruleSummaryTitle'),
+        value: this.requirementsSummary('section', s.id),
+        wide: true,
+      },
+    ];
+  }
+
+  /** Keyboard shortcuts of the map, as the help modal lists them. */
+  readonly shortcutRows = computed<{ keys: string[]; label: string }[]>(() => {
+    this.i18n.lang();
+    return [
+      { keys: ['Tab'], label: this.i18n.t('courseMap.shortcutTab') },
+      {
+        keys: [this.i18n.t('courseMap.shortcutKeyArrows')],
+        label: this.i18n.t('courseMap.shortcutArrows'),
+      },
+      {
+        keys: [this.i18n.t('courseMap.shortcutKeySpace')],
+        label: this.i18n.t('courseMap.shortcutSelect'),
+      },
+      { keys: ['Enter'], label: this.i18n.t('courseMap.shortcutOpenPanel') },
+      { keys: ['C'], label: this.i18n.t('courseMap.shortcutConnect') },
+      { keys: ['E'], label: this.i18n.t('courseMap.shortcutEdges') },
+      {
+        keys: [this.i18n.t('courseMap.shortcutKeyDelete')],
+        label: this.i18n.t('courseMap.shortcutDelete'),
+      },
+      { keys: ['+', '-', '0'], label: this.i18n.t('courseMap.shortcutZoom') },
+    ];
+  });
+
   /** Unit a drawn node belongs to; an empty id tells the edge it has nothing to separate. */
   nodeSectionOf(nodeId: string): string {
     return this.nodes().find(node => node.id === nodeId)?.sectionId ?? '';
@@ -1986,6 +2065,65 @@ export class CourseMapPageComponent {
   savedModeOf(nodeId: string): PrerequisiteMode {
     const node = this.allActivities().find(candidate => candidate.id === nodeId);
     return node ? prerequisiteModeOf(node) : 'AND';
+  }
+
+  /**
+   * The rule of the selected node as the side panel paints it: every element the student has to
+   * complete, in the order the rule keeps. The picker and the map show the same list.
+   */
+  readonly requirementRows = computed<RequirementsRuleRow[]>(() => {
+    const node = this.selected();
+    if (node?.kind !== 'node' || node.boundary) return [];
+    const rule = this.savedRuleOf(node.id);
+    const ids = rule ? ruleLeaves(rule) : this.savedPrerequisitesOf(node.id);
+    return ids.map(id => this.requirementRowOf(id));
+  });
+
+  /** All / any of the selected node's rule; a flat list starts with `AND`. */
+  readonly requirementMode = computed<PrerequisiteMode>(() => {
+    const node = this.selected();
+    return node?.kind === 'node' ? this.savedModeOf(node.id) : 'AND';
+  });
+
+  private requirementRowOf(id: string): RequirementsRuleRow {
+    const unit = this.store.sectionById(id);
+    if (unit) return { id, name: unit.name, kind: 'unit' };
+    const activity = this.allActivities().find(candidate => candidate.id === id);
+    const parent = withSubsections(this.sections()).find(section =>
+      section.activities.some(item => item.id === id),
+    );
+    return { id, name: activity?.name ?? id, kind: 'node', unitName: parent?.name ?? '' };
+  }
+
+  removeRequirement(itemId: string): void {
+    this.changeRequirements(draft => removeDraftLeaf(draft, itemId));
+  }
+
+  setRequirementMode(mode: PrerequisiteMode): void {
+    this.changeRequirements(draft => setDraftOp(draft, 0, mode));
+  }
+
+  /**
+   * Rewrites the rule of the selected node and saves it: the panel keeps no draft, so what the
+   * teacher removes or switches is what the next read shows.
+   */
+  private changeRequirements(change: (draft: RequirementDraft) => RequirementDraft): void {
+    const node = this.selected();
+    if (node?.kind !== 'node' || node.boundary) return;
+    const rule =
+      this.savedRuleOf(node.id) ??
+      flatRule(this.savedModeOf(node.id), this.savedPrerequisitesOf(node.id));
+    const order = new Map(ruleLeaves(rule).map((id, index) => [id, index]));
+    const { draft } = draftFromRule(rule, new Set(order.keys()));
+    const next = change(draft);
+    const ids = draftLeafIds(next);
+    // An empty list with no tree clears the rule; a tree with no operands is not a rule.
+    const tree = ids.length === 0 ? undefined : draftToRule(next, id => order.get(id) ?? ids.length);
+    this.store.saveRules(
+      node.id,
+      tree ? { mode: next.op, prerequisiteIds: ids, rule: tree } : { mode: next.op, prerequisiteIds: [] },
+      () => undefined,
+    );
   }
 
   private allActivities(): Activity[] {

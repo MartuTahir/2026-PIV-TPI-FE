@@ -25,6 +25,11 @@
   font-size: var(--fs-small);
 }
 
+/* Every control of the toolbar keeps the 24px target of WCAG 2.2 while it stays small. */
+.map-toolbar button {
+  min-height: 1.5rem;
+}
+
 .back-to-course-btn {
   display: inline-flex;
   align-items: center;
@@ -138,7 +143,6 @@
 .context-hint {
   margin-left: auto;
   color: var(--tpi-text-secondary);
-  font-style: italic;
 }
 
 .map-body {
@@ -317,10 +321,7 @@
   stroke-width: 1.8;
 }
 
-.map-edge-group:focus-visible {
-  outline: none;
-}
-
+/* The line itself also changes weight and dash, so the focused edge is not read from the ring only. */
 .map-edge-group:focus-visible .map-edge-line {
   stroke: var(--accent-gold-fill);
   stroke-width: 2;
@@ -348,9 +349,17 @@
   fill: var(--tpi-text-secondary);
 }
 
+/* The circle is the focus ring of the node: the outline of the group stays for the whole label. */
 .map-node {
   cursor: grab;
-  outline: none;
+}
+
+/* Keyboard focus of a node or an edge: a ring outside the shape, in a token colour, with an offset
+   so it never sits on top of the stroke it belongs to. */
+.map-node:focus-visible,
+.map-edge-group:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 3px;
 }
 
 .map-node.node-dragging {
@@ -541,6 +550,48 @@
   opacity: 0.7;
 }
 
+/* A named group inside the panel, such as the zones of the selected unit. */
+.side-section {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.side-section-title {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+/* The reminder about Courses stays a block of its own, above what this panel does own. */
+.side-note {
+  display: block;
+  margin-top: var(--space-3);
+}
+
+/* Size of the selected unit: two counters side by side, never a list of numbers. */
+.side-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Hint of the empty panel: read as secondary text, in words, and dismissed for this visit. */
+.side-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.side-hint .hint-dismiss {
+  margin-left: auto;
+}
+
 .side-box {
   margin-top: var(--space-3);
   padding: var(--space-2);
@@ -580,11 +631,17 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  min-height: 1.5rem;
 }
 
 .side-zone-buttons {
   display: inline-flex;
   gap: var(--space-1);
+}
+
+/* The actions of one zone are targets of their own, never text-sized. */
+.side-zone-buttons > * {
+  min-height: 1.5rem;
 }
 
 /* New zone of the unit (HU-58): the name and its two actions, inside the side panel. */
@@ -642,7 +699,20 @@
   grid-column: span 2;
 }
 
-/* The selected node's panel: the map actions stay visible and the details fold away (M-11). */
+/* The rule of the selected node paints as one block, with the way into the picker under it. */
+.side-rule-panel {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.side-rule-panel app-requirements-rule-panel {
+  display: block;
+  width: 100%;
+}
+
+/* The selected node's panel: one primary action, one secondary and a menu with the rest (M-11). */
 .side-primary {
   display: flex;
   flex-wrap: wrap;
@@ -661,14 +731,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-/* Touch screens: the panel controls reach the 44px target Primer asks for. */
-@media (pointer: coarse) {
-  .side-primary > *,
-  .side-fold-body > * {
-    min-height: 2.75rem;
-  }
 }
 
 .side-heading {
@@ -691,6 +753,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: 1.5rem;
   padding: var(--space-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
@@ -726,50 +789,19 @@
   opacity: 0.6;
 }
 
-/* Nodes of one unit in the side panel: a compact list that opens the node it names. */
-.side-node-list {
-  margin-top: var(--space-3);
-}
-
-.side-node-list-title {
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
-.node-list {
-  display: grid;
-  gap: var(--space-1);
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.node-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
-  color: inherit;
-  text-align: left;
-}
-
-.node-item:hover {
-  background: var(--bg-surface-alt);
-}
-
-.node-item-glyph {
-  flex-shrink: 0;
-}
-
-.node-item-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--fs-small);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+/* Touch screens: every row and control the teacher aims at reaches the 44px target, and the
+   toolbar toggles grow with the rest so no finger has to find a 24px control. */
+@media (pointer: coarse) {
+  .map-toolbar button,
+  .unit-item,
+  .side-subsection,
+  .side-zone-buttons > *,
+  .side-actions > *,
+  .side-primary > *,
+  .side-fold-body > *,
+  .side-hint .hint-dismiss {
+    min-height: 2.75rem;
+  }
 }
 
 @media (width >= 768px) {
@@ -806,10 +838,21 @@
 
 .shortcut-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--fs-small);
   color: var(--tpi-text);
+}
+
+.shortcut-keys {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.shortcut-label {
+  margin: 0;
 }
 
 kbd {
