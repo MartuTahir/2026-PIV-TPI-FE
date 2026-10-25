@@ -76,9 +76,8 @@ describe('RequirementsCanvasComponent', () => {
   it('draws the nodes of the unit and says which ones are picked', () => {
     open('node', NODE_UNITS, ['a']);
 
-    expect(inputs()).toHaveLength(3);
+    expect(inputs()).toHaveLength(1);
     expect(inputs()[0].checked).toBe(true);
-    expect(inputs()[1].checked).toBe(false);
     expect(boxes()[0].textContent).toContain('A');
   });
 
@@ -87,19 +86,26 @@ describe('RequirementsCanvasComponent', () => {
 
     const card = host().querySelector<HTMLElement>('.unit')!;
     expect(card.querySelector('.unit-name')?.textContent).toContain('Unidad 1');
-    // The unit is only the heading: the boxes are its nodes.
-    expect(card.querySelectorAll('.nodes generic-checkbox')).toHaveLength(3);
+    // The unit is only the heading: its pickable nodes are boxes, the others are read-only text.
+    expect(card.querySelectorAll('.nodes generic-checkbox')).toHaveLength(1);
+    expect(card.querySelectorAll('.nodes .unavailable')).toHaveLength(2);
   });
 
-  it('says why a node that comes after the owner cannot be picked and does not pick it', () => {
+  it('says why a node that comes after the owner cannot be picked, without a disabled box', () => {
     const component = open('node', NODE_UNITS);
     const picked: RequirementPick[] = [];
     component.toggled.subscribe(value => picked.push(value));
 
-    expect(inputs()[1].disabled).toBe(true);
-    expect(boxes()[1].textContent).toContain('Va después');
+    const unavailable = [...host().querySelectorAll<HTMLElement>('.nodes .unavailable')];
+    expect(unavailable).toHaveLength(2);
+    expect(unavailable[0].textContent).toContain('B');
+    expect(unavailable[0].textContent).toContain('Va después');
+    expect(unavailable[1].textContent).toContain('Este');
+    expect(unavailable[1].textContent).toContain('Es este mismo');
+    // No control to toggle: the rule can never change from here.
+    expect(inputs()).toHaveLength(1);
 
-    inputs()[1].click();
+    unavailable[0].click();
 
     expect(picked).toEqual([]);
   });
@@ -114,14 +120,14 @@ describe('RequirementsCanvasComponent', () => {
     expect(picked).toEqual([{ id: 'a', name: 'A', selected: true }]);
   });
 
-  it('draws one box per unit when the rule is a unit rule, saying it means the whole unit', () => {
+  it('draws one box per eligible unit and explains the rest as text', () => {
     open('section', UNIT_UNITS, ['u1']);
 
-    expect(inputs()).toHaveLength(2);
+    expect(inputs()).toHaveLength(1);
     expect(inputs()[0].checked).toBe(true);
     expect(boxes()[0].textContent).toContain('Toda la unidad');
-    expect(inputs()[1].disabled).toBe(true);
-    expect(boxes()[1].textContent).toContain('Unidad 2');
-    expect(boxes()[1].textContent).toContain('Es este mismo');
+    const unavailable = host().querySelector<HTMLElement>('.unavailable');
+    expect(unavailable?.textContent).toContain('Unidad 2');
+    expect(unavailable?.textContent).toContain('Es este mismo');
   });
 });

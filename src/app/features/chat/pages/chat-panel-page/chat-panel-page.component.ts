@@ -58,7 +58,9 @@ import {
   GroupInvitation,
   MessageRequest,
   MessageRequestFolder,
+  ParticipantRole,
 } from '../../data-access/chat.models';
+import { NotePerson } from '../../data-access/notes.models';
 import { PresenceService } from '../../data-access/presence.service';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
 import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
@@ -69,6 +71,7 @@ import { ChatComposeListComponent } from '../../ui/chat-compose-list/chat-compos
 import { PickablePerson } from '../../ui/chat-people-picker/chat-people-picker.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
+import { ChatNotesComponent } from '../chat-notes/chat-notes.component';
 
 /** Key this container registers its presence watch under. */
 const PRESENCE_OWNER = 'chat-panel';
@@ -100,6 +103,7 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     ChatPanelComponent,
     ChatPanelRequestsComponent,
     ChatComposeListComponent,
+    ChatNotesComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
     CourseChannelPageComponent,
@@ -143,6 +147,16 @@ export class ChatPanelPageComponent {
   readonly canSendDifusion = computed(() => this.isProfessor() || this.isAdmin());
   /** Role filter the Notes strip follows. The panel itself no longer filters by role. */
   readonly roleFilter = signal<ChatRoleFilter>('ALL');
+  /** Classmates of the selected course. Users authorizes each one on `GET /users/notes`. */
+  readonly notesRoster = computed<readonly NotePerson[]>(() => {
+    const courseId = this.state.courseId();
+    const roster = courseId ? (this.data.rosters().get(courseId) ?? []) : [];
+    return roster.map(person => ({
+      userId: person.userId,
+      name: person.name,
+      role: person.role,
+    }));
+  });
 
   /** People of every course the caller may write to, each tagged with its course. */
   readonly directoryPeople = computed<readonly PanelPersonRow[]>(() => this.data.allPeople());
@@ -288,6 +302,21 @@ export class ChatPanelPageComponent {
 
   /** A new room is being opened: the results stay on screen but cannot be selected again. */
   readonly opening = signal(false);
+  private noteOpen: Subscription | null = null;
+  private pendingNoteScope: string | null = null;
+  private readonly notes = viewChild<ChatNotesComponent>('notes');
+  private readonly noteScope = computed(() =>
+    [
+      this.auth.currentUser()?.id,
+      this.data.actorRole(),
+      this.state.courseId(),
+      this.roleFilter(),
+      this.state.isOpen(),
+      this.state.view(),
+      this.isSearching(),
+      this.notes()?.chatSelection(),
+    ].join(':'),
+  );
   /** Whether the chat is shown in the full-screen expanded overlay. */
   readonly expanded = signal(false);
   /** Tells the messages popover to stay open while the full screen is up. */
@@ -324,6 +353,17 @@ export class ChatPanelPageComponent {
   private reloadedForPending = false;
 
   constructor() {
+    effect(() => {
+      const scope = this.noteScope();
+      untracked(() => {
+        if (this.pendingNoteScope !== null && this.pendingNoteScope !== scope) {
+          this.noteOpen?.unsubscribe();
+          this.noteOpen = null;
+          this.pendingNoteScope = null;
+        }
+      });
+    });
+
     // A notification asked for a conversation: once the data is loaded, select its course and
     // tab and open it. A direct chat the list does not know yet triggers one reload before giving up.
     effect(() => {
@@ -449,6 +489,64 @@ export class ChatPanelPageComponent {
 
   reload(): void {
     this.data.reload();
+  }
+
+  /** Second activation of someone else's note opens their direct chat. */
+  openNoteChat(person: NotePerson): void {
+    const role = person.role;
+    if (
+      !this.auth.currentUser()?.id ||
+      person.userId === this.auth.currentUser()?.id ||
+      !this.state.isOpen() ||
+      this.state.view() !== 'list' ||
+      this.isSearching() ||
+      this.opening() ||
+      !this.isNoteRole(role)
+    ) {
+      return;
+    }
+    const directory = this.data.peopleFor(this.isAdmin() ? null : this.state.courseId());
+    const recipient = directory.find(entry => entry.userId === person.userId) ?? {
+      userId: person.userId,
+      name: person.name,
+      role,
+      legajo: null,
+    };
+    const scope = this.noteScope();
+    this.pendingNoteScope = scope;
+    this.noteOpen = this.openDirectoryChat(recipient, () => this.noteScope() === scope) ?? null;
+  }
+
+  private isNoteRole(role: string): role is ParticipantRole {
+    return role === 'STUDENT' || role === 'PROFESSOR' || role === 'ADMIN' || role === 'GESTOR';
+  }
+
+  /** Opens the direct room of a note. An existing room skips another round-trip. */
+  private openDirectoryChat(
+    result: PanelDirectoryPerson & { readonly existingConversationId?: string | null },
+    isCurrent: () => boolean,
+  ): Subscription | undefined {
+    if (this.opening() || !isCurrent()) return;
+    if (result.existingConversationId != null) {
+      this.state.openTarget({ kind: 'direct', conversationId: result.existingConversationId });
+      return;
+    }
+    this.opening.set(true);
+    return this.data
+      .openWith(result, result.courseId ?? this.state.courseId())
+      .pipe(
+        finalize(() => this.opening.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: conversation => {
+          if (isCurrent())
+            this.state.openTarget({ kind: 'direct', conversationId: conversation.id });
+        },
+        error: (error: unknown) => {
+          if (isCurrent()) this.toast.error(this.openErrorText(error));
+        },
+      });
   }
 
   /**

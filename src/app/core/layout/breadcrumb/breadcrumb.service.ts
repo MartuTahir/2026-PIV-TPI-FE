@@ -97,6 +97,18 @@ export class BreadcrumbService {
     this.trail().map((crumb, index) => ({ id: String(index), label: crumb.label })),
   );
 
+  /** The closest linkable crumb before the current page, where the page header's back link goes; null on a section home. */
+  readonly parent = computed<PageCrumb | null>(() => {
+    const trail = this.trail();
+    // The nearest ancestor that links somewhere: an unlinked group label is skipped, not a dead end.
+    return (
+      trail
+        .slice(0, -1)
+        .filter(crumb => !!crumb.path)
+        .at(-1) ?? null
+    );
+  });
+
   /**
    * Adds the crumbs of `crumbs` after the route ones, kept in sync and removed when the caller is
    * destroyed. `before` puts them ahead of the route titles; `section` also replaces the shell

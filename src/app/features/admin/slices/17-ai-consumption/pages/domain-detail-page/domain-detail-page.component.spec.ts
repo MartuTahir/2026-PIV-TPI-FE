@@ -191,7 +191,8 @@ describe('DomainDetailPageComponent', () => {
       DomainDetailPageComponent,
     );
 
-    const backLink = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.back-nav a');
+    const backLink =
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('app-back-link a');
     const href = backLink?.getAttribute('href') ?? '';
 
     expect(href).toContain('/admin/ai-consumption/domains?');
@@ -207,11 +208,25 @@ describe('DomainDetailPageComponent', () => {
       DomainDetailPageComponent,
     );
 
-    const backLink = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.back-nav a');
+    const backLink =
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('app-back-link a');
     const href = backLink?.getAttribute('href') ?? '';
 
     expect(href).toContain('include_non_ai=false');
     expect(href).toContain('view=cards');
+  });
+
+  it('keeps the search term in the back link', async () => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(
+      '/admin/ai-consumption/domains/tutor?from=2026-10-01&to=2026-10-10&q=tut',
+      DomainDetailPageComponent,
+    );
+
+    const backLink =
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('app-back-link a');
+
+    expect(backLink?.getAttribute('href') ?? '').toContain('q=tut');
   });
 
   it('renders error state with retry button when service fails and triggers reload on click', async () => {

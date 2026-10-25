@@ -102,6 +102,18 @@
         (declineInvitation)="declineInvitation($event)"
       />
     } @else {
+      @if (state.tab() === 'individual' && !expanded()) {
+        <app-chat-notes
+          #notes
+          [active]="state.isOpen()"
+          [visible]="true"
+          [cohortId]="state.courseId()"
+          [roster]="notesRoster()"
+          [roleFilter]="roleFilter()"
+          [openingChat]="opening()"
+          (openChat)="openNoteChat($event)"
+        />
+      }
       <app-chat-panel-list
         [tab]="state.tab()"
         [individualRows]="data.allIndividualRows()"
@@ -341,6 +353,18 @@
             (personSelect)="openResult($event)"
           />
         } @else {
+          @if (expandedTab() !== 'group') {
+            <app-chat-notes
+              #notes
+              [active]="state.isOpen()"
+              [visible]="true"
+              [cohortId]="state.courseId()"
+              [roster]="notesRoster()"
+              [roleFilter]="roleFilter()"
+              [openingChat]="opening()"
+              (openChat)="openNoteChat($event)"
+            />
+          }
           <app-chat-panel-list
             [tab]="expandedTab() === 'group' ? 'group' : 'individual'"
             [individualRows]="data.allIndividualRows()"
