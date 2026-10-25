@@ -23771,6 +23771,8 @@
         "add": "Comentar",
         "toggleAria": "Comentar. Comentarios: {{ count }}",
         "countAria": "Comentarios: {{ count }}",
+        "toggleConversationAria": "Comentar. Respuestas y comentarios: {{ count }}",
+        "countConversationAria": "Respuestas y comentarios: {{ count }}",
         "listLabel": "Comentarios",
         "deleted": "Comentario eliminado",
         "hidden": "Comentario oculto por moderación",

@@ -310,7 +310,8 @@
         <div class="actions-left">
           <app-comment-button
             id="post-comment-button"
-            [count]="postCommentCount()"
+            [count]="conversationSize()"
+            label="conversation"
             [expanded]="commentComposerTarget() === 'post'"
             [interactive]="canCommentPost()"
             (toggled)="toggleCommentComposer('post')"

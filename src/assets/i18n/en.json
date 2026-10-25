@@ -23771,6 +23771,8 @@
         "add": "Comment",
         "toggleAria": "Comment. Comments: {{ count }}",
         "countAria": "Comments: {{ count }}",
+        "toggleConversationAria": "Comment. Answers and comments: {{ count }}",
+        "countConversationAria": "Answers and comments: {{ count }}",
         "listLabel": "Comments",
         "deleted": "Comment deleted",
         "hidden": "Comment hidden by moderation",

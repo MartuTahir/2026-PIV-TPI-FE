@@ -520,6 +520,11 @@ export class ThreadPageComponent implements OnInit {
   /** Comments of the question that are still visible. */
   readonly postCommentCount = computed(() => this.countVisibleComments(this.post()?.comments));
 
+  /** Size of the conversation: the answers plus the visible comments of the post itself. */
+  readonly conversationSize = computed(
+    () => (this.post()?.totalAnswers ?? 0) + this.postCommentCount(),
+  );
+
   /**
    * Whether the viewer can comment the question. Only a locked thread or a read-only community
    * refuse comments (tpi-community CommentService): a closed or duplicated question still takes

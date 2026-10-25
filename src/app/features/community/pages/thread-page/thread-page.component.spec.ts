@@ -203,6 +203,9 @@ describe('ThreadPageComponent', () => {
     'community.thread.comments.add': 'Comentar',
     'community.thread.comments.toggleAria': 'Comentar. Comentarios: {{ count }}',
     'community.thread.comments.countAria': 'Comentarios: {{ count }}',
+    'community.thread.comments.toggleConversationAria':
+      'Comentar. Respuestas y comentarios: {{ count }}',
+    'community.thread.comments.countConversationAria': 'Respuestas y comentarios: {{ count }}',
     'community.thread.comments.listLabel': 'Comentarios',
     'community.thread.comments.deleted': 'Comentario eliminado',
     'community.thread.comments.hidden': 'Comentario oculto por moderación',
@@ -2327,8 +2330,25 @@ describe('ThreadPageComponent', () => {
       expect(component.postCommentCount()).toBe(2);
       expect(component.answerCommentCount(component.answers()[0])).toBe(1);
       const buttons = root().querySelectorAll('app-comment-button');
-      expect(buttons[0].textContent).toContain('2');
-      expect(buttons[1].textContent).toContain('1');
+      // Post button: 1 answer + 2 visible comments; answer button: only its own comment
+      expect(buttons[0].textContent?.trim()).toBe('3');
+      expect(buttons[1].textContent?.trim()).toBe('1');
+    });
+
+    it('shows the answers in the post button when the post has no comments', async () => {
+      await load({ ...mockPost, comments: [], totalAnswers: 3 });
+
+      expect(component.conversationSize()).toBe(3);
+      const button = root().querySelector('app-comment-button button');
+      expect(button?.textContent?.trim()).toBe('3');
+    });
+
+    it('words the post button as answers and comments, and the answer button as comments', async () => {
+      await load();
+
+      const buttons = root().querySelectorAll('app-comment-button button');
+      expect(buttons[0].getAttribute('aria-label')).toBe('Comentar. Respuestas y comentarios: 3');
+      expect(buttons[1].getAttribute('aria-label')).toBe('Comentar. Comentarios: 1');
     });
 
     it('opens the composer from the comment button and closes it on a second click', async () => {
@@ -2446,7 +2466,7 @@ describe('ThreadPageComponent', () => {
       expect(component.commentComposerTarget()).toBeNull();
       // The counter stays visible, only the button goes away
       expect(root().querySelector('app-comment-button button')).toBeNull();
-      expect(root().querySelector('app-comment-button')?.textContent).toContain('2');
+      expect(root().querySelector('app-comment-button')?.textContent).toContain('3');
     });
 
     it('still lets the viewer comment on a closed question that takes no answers', async () => {
