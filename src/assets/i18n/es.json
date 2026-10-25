@@ -20701,7 +20701,7 @@
       "overOne": "{{ p }} / 100 puntos. Te pasaste por 1",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
-      "splitEvenly": "Repartir puntos en partes iguales",
+      "splitEvenly": "Repartir en partes iguales",
       "splitNoCards": "Agregá al menos una prueba para repartir los puntos.",
       "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
       "counts": "{{ tests }} · {{ methods }}",
@@ -20813,7 +20813,7 @@
       }
     },
     "cards": {
-      "sectionTitle": "2. Pruebas",
+      "sectionTitle": "Pruebas",
       "defaultName": "Prueba {{ n }}",
       "unnamed": "Sin nombre",
       "copySuffix": " (copia)",
@@ -20889,7 +20889,8 @@
       "classChangedNotice": "Cambiaste de clase: se reiniciaron los métodos.",
       "methodsSkippedOne": "Se omitió 1 método que ya está en otra prueba: un método solo puede estar en una.",
       "methodsSkippedMany": "Se omitieron {{ count }} métodos que ya están en otra prueba: un método solo puede estar en una.",
-      "actionDuplicateMax": "Duplicar (máximo de 100 alcanzado)"
+      "actionDuplicateMax": "Duplicar (máximo de 100 alcanzado)",
+      "actionsMore": "Más acciones de {{ name }}"
     },
     "saveDisabled": {
       "yamlInvalid": "El archivo YAML no es válido.",
@@ -20947,7 +20948,7 @@
       "searchAriaLabel": "Buscar pruebas",
       "onlyErrors": "Solo con errores",
       "showingCount": "Mostrando {{ shown }} de {{ total }}",
-      "bulkButton": "Aplicar a todas ▾",
+      "bulkButton": "Aplicar a todas",
       "bulkMenu": {
         "ariaLabel": "Acciones para todas las pruebas",
         "changeMode": "Cambiar el modo de puntaje…",

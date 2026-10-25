@@ -137,6 +137,13 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   /** Asks the authoring page to publish the correction, once a full-score dry-run unlocked it. */
   readonly publish = output<void>();
 
+  /**
+   * The teacher pressed Guardar: the editor saves the whole draft (this screen has just written its
+   * YAML into it) and answers with `done(true)` or `done(false)`. Only a successful answer makes the
+   * screen read "Guardado".
+   */
+  readonly saveRequested = output<(saved: boolean) => void>();
+
   readonly patchError = signal(false);
   /** Values of the limits form when it was opened; `null` while the form is closed. */
   private readonly limitsSnapshot = signal<LimitsSnapshot | null>(null);
@@ -592,11 +599,15 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     this.applyTarget(() => {
       this.limitsSnapshot.set(null);
       const compiled = this.store.compiledYaml();
-      this.savedYaml.set(compiled);
       this.lastEmittedYaml = compiled;
       this.gradingYamlChange.emit(compiled);
-      this.isSaving.set(false);
-      this.justSaved.set(true);
+      this.saveRequested.emit(saved => {
+        this.isSaving.set(false);
+        if (saved) {
+          this.savedYaml.set(compiled);
+          this.justSaved.set(true);
+        }
+      });
     });
   }
 

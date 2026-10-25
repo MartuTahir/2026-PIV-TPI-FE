@@ -44,11 +44,11 @@
           />
         }
         <generic-dropdown
+          class="test-cards-section-more"
           data-testid="more-ways"
           [label]="'autoGrading.listTools.addMenu.ariaLabel' | t"
           [menuLabel]="'autoGrading.listTools.addMenu.ariaLabel' | t"
           [items]="moreItems()"
-          [iconOnly]="true"
           align="right"
           (itemSelect)="onMoreSelected($event)"
         />

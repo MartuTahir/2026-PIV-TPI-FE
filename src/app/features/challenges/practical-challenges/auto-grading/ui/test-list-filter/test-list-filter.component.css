@@ -21,6 +21,15 @@
   min-width: 9rem;
 }
 
+/*
+ * ui-review: UI-004; GenericDropdown has no trigger variant. "Aplicar a todas" is a secondary action
+ * of the list, so its trigger takes the secondary tokens of the kit, as the mock draws it.
+ */
+.filter-bar-bulk ::ng-deep button.tpi-btn {
+  background: var(--accent-secondary-fill);
+  color: var(--on-accent-secondary);
+}
+
 .filter-bar-bulk {
   margin-inline-start: auto;
   flex-shrink: 0;

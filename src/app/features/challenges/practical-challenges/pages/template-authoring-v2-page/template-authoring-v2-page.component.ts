@@ -605,6 +605,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 [publishState]="publishState()"
                 [testsScope]="testsScope()"
                 (gradingYamlChange)="editContent($event, file.path)"
+                (saveRequested)="saveFromExecution($event)"
                 (publish)="publishCorrection()"
               />
             } @else {
@@ -1842,6 +1843,20 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       },
     });
   }
+  /**
+   * The "Ejecución y límites" tab asks for the global save, as the Guardar of the header does. It
+   * always answers: `save` stays silent when there is nothing it can send, and the tab must not
+   * wait forever.
+   * @param done answered once with whether the draft was saved
+   */
+  saveFromExecution(done: (saved: boolean) => void): void {
+    if (!this.canSave()) {
+      done(false);
+      return;
+    }
+    this.save(done);
+  }
+
   /**
    * Commits the working copy to the challenge branch and syncs the template.
    * @param onSettled called once with whether the sync succeeded; not called when nothing is sent

@@ -20701,7 +20701,7 @@
       "overOne": "{{ p }} / 100 points. Over by 1",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
-      "splitEvenly": "Split points evenly",
+      "splitEvenly": "Split evenly",
       "splitNoCards": "Add at least one test to split the points.",
       "splitTooMany": "At most 100 tests (each one is worth at least 1 point)",
       "counts": "{{ tests }} · {{ methods }}",
@@ -20813,7 +20813,7 @@
       }
     },
     "cards": {
-      "sectionTitle": "2. Tests",
+      "sectionTitle": "Tests",
       "defaultName": "Test {{ n }}",
       "unnamed": "Unnamed",
       "copySuffix": " (copy)",
@@ -20889,7 +20889,8 @@
       "classChangedNotice": "Class changed: methods were reset.",
       "methodsSkippedOne": "Skipped 1 method already used by another test: a method can only belong to one test.",
       "methodsSkippedMany": "Skipped {{ count }} methods already used by another test: a method can only belong to one test.",
-      "actionDuplicateMax": "Duplicate (maximum of 100 reached)"
+      "actionDuplicateMax": "Duplicate (maximum of 100 reached)",
+      "actionsMore": "More actions for {{ name }}"
     },
     "saveDisabled": {
       "yamlInvalid": "The YAML file is not valid.",
@@ -20947,7 +20948,7 @@
       "searchAriaLabel": "Search tests",
       "onlyErrors": "Errors only",
       "showingCount": "Showing {{ shown }} of {{ total }}",
-      "bulkButton": "Apply to all ▾",
+      "bulkButton": "Apply to all",
       "bulkMenu": {
         "ariaLabel": "Actions for all tests",
         "changeMode": "Change scoring mode…",

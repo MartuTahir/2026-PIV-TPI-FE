@@ -1423,21 +1423,53 @@ suites: []
       expect(markAllTouchedMock).toHaveBeenCalled();
     });
 
-    it('emits gradingYamlChange and marks saved when onSave is called while ready', () => {
-      let savedYaml: string | null = null;
+    it('writes the YAML to the editor and asks it to save; it is saved only when the editor says so', () => {
+      let writtenYaml: string | null = null;
+      let finish: ((saved: boolean) => void) | null = null;
       component.gradingYamlChange.subscribe(yaml => {
-        savedYaml = yaml;
+        writtenYaml = yaml;
       });
-
+      component.saveRequested.subscribe(done => {
+        finish = done;
+      });
       editSoItIsReadyToSave();
 
       component.onSave();
+
+      expect(writtenYaml).toBe('schemaVersion: 1\nprofile: java21-junit\nsuites: [b]\n');
+      expect(component.isSaving()).toBe(true);
+      expect(component.saveBarStatus()).toBe('saving');
+      expect(component.justSaved()).toBe(false);
+
+      finish!(true);
 
       expect(component.isSaving()).toBe(false);
       expect(component.justSaved()).toBe(true);
       expect(component.saveBarStatus()).toBe('saved');
       expect(component.isDirty()).toBe(false);
-      expect(savedYaml).toBe('schemaVersion: 1\nprofile: java21-junit\nsuites: [b]\n');
+    });
+
+    it('stays unsaved and ready to try again when the editor could not save', () => {
+      component.saveRequested.subscribe(done => done(false));
+      editSoItIsReadyToSave();
+
+      component.onSave();
+
+      expect(component.isSaving()).toBe(false);
+      expect(component.justSaved()).toBe(false);
+      expect(component.isDirty()).toBe(true);
+      expect(component.saveBarStatus()).toBe('ready');
+    });
+
+    it('does not ask the editor twice while a save is going on', () => {
+      let requests = 0;
+      component.saveRequested.subscribe(() => requests++);
+      editSoItIsReadyToSave();
+
+      component.onSave();
+      component.onSave();
+
+      expect(requests).toBe(1);
     });
 
     it('shows a single combined profileNote callout when profile changes in limits editor', () => {

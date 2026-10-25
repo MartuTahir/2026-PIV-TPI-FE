@@ -157,6 +157,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     memoryOptions: signal([256, 512, 1024]),
     yamlInvalid: signal(false),
     cards: signal([]),
+    cardErrors: signal({}),
     suitesUnsupported: signal(false),
     canSaveGradingConfig: autoGradingCanSaveSignal,
     saveDisabledReason: autoGradingSaveReasonSignal,
@@ -763,6 +764,46 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ],
       [],
     );
+  });
+
+  describe('save asked by the execution tab', () => {
+    it('saves the whole draft, as the header does, and answers that it was saved', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      const answers: boolean[] = [];
+
+      fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+
+      expect(api.syncTemplate).toHaveBeenCalledWith(
+        [{ path: 'Main.java', content: 'class Main { int answer = 42; }' }],
+        [],
+      );
+      expect(answers).toEqual([true]);
+    });
+
+    it('answers that it was not saved when the sync fails', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      const answers: boolean[] = [];
+
+      fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+
+      expect(answers).toEqual([false]);
+    });
+
+    it('answers at once, and sends nothing, when there is nothing it can save', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      const answers: boolean[] = [];
+
+      fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(answers).toEqual([false]);
+    });
   });
 
   it('shows save failures in a visible callout as well as the live status', () => {
