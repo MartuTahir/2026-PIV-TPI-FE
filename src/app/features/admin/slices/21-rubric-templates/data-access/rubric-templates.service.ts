@@ -6,7 +6,6 @@ import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import {
-  DIMENSIONS,
   Page,
   RubricDimension,
   RubricVersion,
@@ -15,6 +14,7 @@ import {
   CalibrationResource,
   safe,
 } from '../../../../course-calibration/data-access/course-calibration-api';
+import { institutionalDimensions } from '../../../../course-calibration/data-access/rubric-editing';
 
 /** Institutional rubric templates of llm-service (T07): ADMIN only, no DELETE. */
 export const RUBRIC_TEMPLATES_ENDPOINT = '/llm/admin/rubric-templates';
@@ -31,9 +31,23 @@ export interface RubricTemplateInput {
  */
 const WIRE = { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) };
 
-/** @returns the five institutional dimensions of a new draft, empty for the admin to write */
+/** Every dimension of a new draft starts with the same weight, so the five add up to 100. */
+export const DRAFT_DIMENSION_WEIGHT = 20;
+
+/**
+ * @returns the five institutional dimensions of a new draft, ready for the admin to write
+ *
+ * llm-service needs all five `key`s and stores them in a table where `label` is NOT NULL and
+ * `weight` must be greater than 0, even in a draft: sending nulls is rejected with a 422. The
+ * label goes empty (the editor falls back to the translated dimension name) and the weight starts
+ * balanced at 20 %, which the admin may change.
+ */
 export function emptyTemplateDimensions(): RubricDimension[] {
-  return DIMENSIONS.map(key => ({ key, label: null, criterion: '', anchors: null, weight: null }));
+  return institutionalDimensions(null).map(dimension => ({
+    ...dimension,
+    label: '',
+    weight: DRAFT_DIMENSION_WEIGHT,
+  }));
 }
 
 /**
@@ -70,9 +84,18 @@ export class RubricTemplatesService {
     );
   }
 
-  /** @param input name and the five dimensions (they may be empty in a draft) */
-  create(input: RubricTemplateInput): Observable<RubricVersion> {
-    return this.http.post<RubricVersion>(RUBRIC_TEMPLATES_ENDPOINT, input, WIRE);
+  /**
+   * @param name the template @returns its first draft
+   *
+   * The body carries the name and the five institutional dimensions: llm-service rejects a create
+   * without them (422). They start empty and the editor writes them on the first save.
+   */
+  create(name: string): Observable<RubricVersion> {
+    return this.http.post<RubricVersion>(
+      RUBRIC_TEMPLATES_ENDPOINT,
+      { name, dimensions: emptyTemplateDimensions() },
+      WIRE,
+    );
   }
 
   /** Saves a draft; `revision` is the optimistic lock (409 when another device saved first). */

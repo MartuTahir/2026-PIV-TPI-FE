@@ -46,8 +46,8 @@ describe('domainLabel', () => {
     expect(domainLabel('', i18n)).toBe('<admin.aiConsumption.domains.unattributed>');
   });
 
-  it('shows a domain the closed list does not know as its code, never as an undefined key', () => {
-    expect(domainLabel('brand_new', i18n)).toBe('brand_new');
-    expect(domainLabel('constructor', i18n)).toBe('constructor');
+  it('labels unknown domains without exposing internal or prototype keys', () => {
+    expect(domainLabel('brand_new', i18n)).toBe('<admin.aiConsumption.domains.unknown>');
+    expect(domainLabel('constructor', i18n)).toBe('<admin.aiConsumption.domains.unknown>');
   });
 });

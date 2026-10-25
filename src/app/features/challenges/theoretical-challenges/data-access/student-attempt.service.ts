@@ -3,7 +3,7 @@ import { HttpContext } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
 import { AttemptReviewFeedback } from './attempt-review.models';
 import { MyAttemptsWirePage } from '../../data-access/my-attempts.models';
 
@@ -55,20 +55,23 @@ export class StudentAttemptService {
    */
   review(attemptId: string): Observable<AttemptReviewFeedback> {
     return this.httpService.get<AttemptReviewFeedback>(attemptEndpoint(attemptId, 'review'), {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     });
   }
 
   /**
-   * Replaces the whole draft with the current answers.
+   * Replaces the whole draft with the current answers. The attempt page shows its own save error,
+   * so the global toast stays quiet (it would also repeat on every autosave).
    * @param attemptId the attempt
    * @param answers   every answered question
    * @returns when it was saved
    */
   saveDraft(attemptId: string, answers: readonly StudentAnswer[]): Observable<DraftSaved> {
-    return this.httpService.put<DraftSaved, SaveDraftRequest>(attemptEndpoint(attemptId, 'draft'), {
-      answers: [...answers],
-    });
+    return this.httpService.put<DraftSaved, SaveDraftRequest>(
+      attemptEndpoint(attemptId, 'draft'),
+      { answers: [...answers] },
+      { context: skipErrorToast() },
+    );
   }
 
   /**
@@ -84,7 +87,8 @@ export class StudentAttemptService {
   }
 
   /**
-   * Submits the attempt; submitting twice returns the same result.
+   * Submits the attempt; submitting twice returns the same result. The attempt page shows its own
+   * submit error, so the global toast stays quiet.
    * @param attemptId the attempt
    * @returns the submitted attempt, with its grade when it grades itself
    */
@@ -92,6 +96,7 @@ export class StudentAttemptService {
     return this.httpService.post<AttemptResult, Record<string, never>>(
       attemptEndpoint(attemptId, 'submit'),
       {},
+      { context: skipErrorToast() },
     );
   }
 

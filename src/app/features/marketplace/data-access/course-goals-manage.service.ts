@@ -15,6 +15,7 @@ import {
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CLOSES_AT_DURATION_EXCEEDED_KEY } from './course-goals-manage-rules';
 import {
+  GoalBenefitType,
   GoalContributors,
   GoalCreateRequest,
   GoalMutationResponse,
@@ -23,6 +24,12 @@ import {
   GoalStatus,
   GoalUpdateRequest,
 } from './course-goals-manage.models';
+
+/** Optional server-side filters; totals and pagination use the same predicates. */
+export interface GoalListFilters {
+  benefitType?: GoalBenefitType;
+  search?: string;
+}
 
 /** Field-level errors keyed by field name. */
 export type GoalApiFieldErrors = Record<string, string>;
@@ -235,6 +242,7 @@ export class CourseGoalsManageService {
     status: () => GoalStatus | undefined = () => undefined,
     page: () => number = () => 0,
     size: () => number = () => 20,
+    filters: () => GoalListFilters = () => ({}),
   ): HttpResourceRef<GoalPageResponse | undefined> {
     return this.httpService.resource<GoalPageResponse>(() => {
       const id = courseId();
@@ -247,6 +255,9 @@ export class CourseGoalsManageService {
       if (currentStatus) {
         params['status'] = currentStatus;
       }
+      const currentFilters = filters();
+      if (currentFilters.benefitType) params['benefit_type'] = currentFilters.benefitType;
+      if (currentFilters.search?.trim()) params['q'] = currentFilters.search.trim();
       return {
         url: this.goalsBasePath(id),
         params,

@@ -2,8 +2,8 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -41,12 +41,14 @@ class StubPort extends InventoryDataPort {
 describe('MyInventoryPageComponent', () => {
   let port: StubPort;
   let routeCourseId: string | null;
+  let queryParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let sessionRole: string | undefined;
 
   beforeEach(async () => {
     port = new StubPort();
     routeCourseId = ROUTED_COURSE_ID;
     sessionRole = 'student';
+    queryParams = new BehaviorSubject(convertToParamMap({ course: ROUTED_COURSE_ID }));
     await TestBed.configureTestingModule({
       imports: [MyInventoryPageComponent],
       providers: [
@@ -56,6 +58,7 @@ describe('MyInventoryPageComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
+            queryParamMap: queryParams,
             snapshot: {
               queryParamMap: {
                 get: (key: string): string | null => (key === 'course' ? routeCourseId : null),
@@ -68,8 +71,11 @@ describe('MyInventoryPageComponent', () => {
     }).compileComponents();
   });
 
-  function render(): ComponentFixture<MyInventoryPageComponent> {
+  async function render(): Promise<ComponentFixture<MyInventoryPageComponent>> {
+    queryParams.next(convertToParamMap(routeCourseId ? { course: routeCourseId } : {}));
     const fixture = TestBed.createComponent(MyInventoryPageComponent);
+    fixture.detectChanges();
+    await Promise.resolve();
     fixture.detectChanges();
     return fixture;
   }
@@ -89,22 +95,22 @@ describe('MyInventoryPageComponent', () => {
     return fixture.debugElement.query(By.directive(InventoryHudComponent));
   }
 
-  it('reads the inventory through the port on creation', () => {
-    render();
+  it('reads the inventory through the port on creation', async () => {
+    await render();
     expect(port.reads).toBe(1);
     expect(port.lastCourseId).toBe(ROUTED_COURSE_ID);
   });
 
-  it('follows the course id from the route instead of the mock seed', () => {
+  it('follows the course id from the route instead of the mock seed', async () => {
     routeCourseId = OTHER_COURSE_ID;
-    render();
+    await render();
     expect(port.reads).toBe(1);
     expect(port.lastCourseId).toBe(OTHER_COURSE_ID);
   });
 
-  it('asks to choose a course, with no load error, when the route carries none', () => {
+  it('asks to choose a course, with no load error, when the route carries none', async () => {
     routeCourseId = null;
-    const fixture = render();
+    const fixture = await render();
     expect(port.reads).toBe(0);
     expect(text(fixture)).toContain('Elegí un curso para ver tu inventario');
     expect(text(fixture)).toContain('Ir a mis cursos');
@@ -113,9 +119,9 @@ describe('MyInventoryPageComponent', () => {
     expect(sel(fixture, 'app-inventory-hud')).toBeNull();
   });
 
-  it('explains the inventory is for students, with no load error, outside a student session', () => {
+  it('explains the inventory is for students, with no load error, outside a student session', async () => {
     sessionRole = 'teacher';
-    const fixture = render();
+    const fixture = await render();
     expect(port.reads).toBe(0);
     expect(text(fixture)).toContain('El inventario es para estudiantes');
     expect(text(fixture)).not.toContain('No se pudo cargar el inventario');
@@ -124,17 +130,17 @@ describe('MyInventoryPageComponent', () => {
     expect(sel(fixture, 'app-inventory-hud')).toBeNull();
   });
 
-  it('renders the HUD once the view arrives', () => {
-    const fixture = render();
+  it('renders the HUD once the view arrives', async () => {
+    const fixture = await render();
     expect(sel(fixture, 'app-inventory-hud')).not.toBeNull();
     expect(sel(fixture, 'generic-spinner')).toBeNull();
     expect(text(fixture)).toContain('MI INVENTARIO');
   });
 
-  it('shows a spinner, announced as busy, while the port has not answered yet', () => {
+  it('shows a spinner, announced as busy, while the port has not answered yet', async () => {
     // A port that never emits leaves the view undefined.
     port.inventory = new Observable<InventoryView>(() => undefined);
-    const fixture = render();
+    const fixture = await render();
     expect(sel(fixture, '[aria-busy="true"] generic-spinner')).not.toBeNull();
     expect(
       sel(fixture, 'generic-spinner [role="status"]')?.getAttribute('aria-label'),
@@ -150,72 +156,97 @@ describe('MyInventoryPageComponent', () => {
     );
   }
 
-  it('offers no retry on 403 because retrying cannot enrol the student', () => {
+  it('offers no retry on 403 because retrying cannot enrol the student', async () => {
     port.inventory = throwError(() => new InventoryApiError('no inscripto', 403, 'not-enrolled'));
-    const fixture = render();
+    const fixture = await render();
     expect(text(fixture)).toContain('No estás inscripto en este curso');
     expect(text(fixture)).not.toContain('Reintentar');
     expect(retryOf(fixture)).toBeUndefined();
   });
 
-  it('offers a retry on 503 because there is no previous reading yet', () => {
+  it('offers a retry on 503 because there is no previous reading yet', async () => {
     port.inventory = throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
-    const fixture = render();
+    const fixture = await render();
     expect(text(fixture)).toContain('Inventario no disponible');
     expect(retryOf(fixture)).toBeDefined();
   });
 
-  it('falls back to the generic message and a retry on an unknown failure', () => {
+  it('falls back to the generic message and a retry on an unknown failure', async () => {
     port.inventory = throwError(() => new Error('boom'));
-    const fixture = render();
+    const fixture = await render();
     expect(text(fixture)).toContain('No se pudo cargar el inventario');
     expect(retryOf(fixture)).toBeDefined();
   });
 
-  it('does not mistake the 403 message for a retryable one', () => {
+  it('does not mistake the 403 message for a retryable one', async () => {
     port.inventory = throwError(() => new InventoryApiError('no inscripto', 403, 'not-enrolled'));
-    const fixture = render();
+    const fixture = await render();
     expect(text(fixture)).not.toContain('Probá de nuevo');
   });
 
-  it('re-reads the inventory when retry is pressed', () => {
+  it('re-reads the inventory when retry is pressed', async () => {
     port.inventory = throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
-    const fixture = render();
+    const fixture = await render();
     retryOf(fixture)?.click();
+    fixture.detectChanges();
+    await Promise.resolve();
     fixture.detectChanges();
     expect(port.reads).toBeGreaterThan(1);
   });
 
-  it('re-reads the inventory when the HUD asks to refresh the degraded data', () => {
+  it('re-reads the inventory when the HUD asks to refresh the degraded data', async () => {
     port.inventory = of(view({ stale: true, notice: 'Accounting no respondió' }));
-    const fixture = render();
+    const fixture = await render();
     const before = port.reads;
     hudOf(fixture).triggerEventHandler('refresh');
+    fixture.detectChanges();
+    await Promise.resolve();
     fixture.detectChanges();
     expect(port.reads).toBeGreaterThan(before);
   });
 
-  it('renders the empty state through the HUD when the student owns nothing', () => {
+  it('renders the empty state through the HUD when the student owns nothing', async () => {
     port.inventory = of(view({ items: [] }));
-    const fixture = render();
+    const fixture = await render();
     expect(sel(fixture, 'app-inventory-hud')).not.toBeNull();
     expect(sel(fixture, 'generic-empty-state')).not.toBeNull();
   });
 
-  it('renders the degraded notice when the view is stale', () => {
+  it('renders the degraded notice when the view is stale', async () => {
     port.inventory = of(view({ stale: true, notice: 'Accounting no respondió' }));
-    const fixture = render();
+    const fixture = await render();
     const t = text(fixture);
     expect(t).toContain('Datos desactualizados');
     expect(t).toContain('Accounting no respondió');
   });
 
-  it('offers no equip or unequip control: the screen is read-only', () => {
-    const fixture = render();
+  it('offers no equip or unequip control: the screen is read-only', async () => {
+    const fixture = await render();
     const buttons = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
     ).map(b => b.textContent ?? '');
     expect(buttons.some(b => b.includes('equipar'))).toBe(false);
     expect(buttons.some(b => b.includes('desequipar'))).toBe(false);
+  });
+  it('cancels the old course read and ignores its late response when the query changes', async () => {
+    let cancelled = false;
+    port.inventory = new Observable<InventoryView>(subscriber => {
+      const timer = setTimeout(() => subscriber.next(view({ courseId: ROUTED_COURSE_ID })), 10000);
+      return (): void => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    });
+    const fixture = await render();
+    port.inventory = of(view({ courseId: OTHER_COURSE_ID }));
+    queryParams.next(convertToParamMap({ course: OTHER_COURSE_ID }));
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(cancelled).toBe(true);
+    expect(port.lastCourseId).toBe(OTHER_COURSE_ID);
+    expect((hudOf(fixture).componentInstance as InventoryHudComponent).view().courseId).toBe(
+      OTHER_COURSE_ID,
+    );
   });
 });

@@ -1,4 +1,9 @@
-import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpRequest,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -22,7 +27,7 @@ import {
   WhitelistPageResponse,
   WhitelistRequest,
 } from '../../data-access/admin-users.model';
-import { WhitelistAdminPageComponent } from './whitelist-admin-page.component';
+import { SEARCH_DEBOUNCE_MS, WhitelistAdminPageComponent } from './whitelist-admin-page.component';
 
 /** Rows per backend page, as the page requests them. */
 const PAGE_SIZE = 10;
@@ -45,7 +50,30 @@ function pageResponse(page: number, totalElements = 21): WhitelistPageResponse {
   };
 }
 
-const POOL_URL = `${API.whitelist}?page=0&size=100`;
+/** One backend page of the entries a search matched, `totalElements` counting all of them. */
+function searchResponse(
+  emails: string[],
+  page = 0,
+  totalElements = emails.length,
+): WhitelistPageResponse {
+  return {
+    content: emails.map((email, index): WhitelistEntry => ({
+      id: `match-${page * PAGE_SIZE + index}`,
+      email,
+      role: 'PROFESSOR',
+      createdAt: '2026-09-30T12:00:00Z',
+    })),
+    page,
+    size: PAGE_SIZE,
+    totalElements,
+    totalPages: Math.ceil(totalElements / PAGE_SIZE),
+  };
+}
+
+/** Whitelist GETs that carry an email search. */
+const isSearch = (request: HttpRequest<unknown>): boolean =>
+  request.url === API.whitelist && request.method === 'GET' && request.params.has('email');
+
 const normalize = (text: string | null | undefined): string =>
   (text ?? '').replace(/\s+/g, ' ').trim();
 
@@ -105,11 +133,14 @@ describe('WhitelistAdminPageComponent pagination', () => {
     compiled = fixture.nativeElement as HTMLElement;
     http.expectOne(API.whitelistRequests).flush([pendingRequest]);
     fixture.detectChanges();
+    // Only the search debounce runs on timers here; everything else stays real.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   });
 
   afterEach(() => {
     fixture.destroy();
     http.verify();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -170,16 +201,34 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
   }
 
-  /** Types in the single field of the page: it filters the lists and offers to enable new emails. */
-  function typeQuery(text: string): void {
+  /** Types in the field without pausing, so the debounce has not asked the backend yet. */
+  function typeWithoutPause(text: string): void {
     fixture.debugElement
       .query(By.css('generic-search-field'))
       .triggerEventHandler('valueChange', text);
     fixture.detectChanges();
   }
 
-  function loadPool(totalElements = 21): void {
-    http.expectOne(POOL_URL).flush(pageResponse(0, totalElements));
+  /** Types in the single field of the page and pauses: it filters and searches the whitelist. */
+  function typeQuery(text: string): void {
+    typeWithoutPause(text);
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    fixture.detectChanges();
+  }
+
+  /** The backend search for `email` on `page`, with the regular page size. */
+  function expectSearch(email: string, page = 0): TestRequest {
+    return http.expectOne(
+      item =>
+        isSearch(item) &&
+        item.params.get('email') === email &&
+        item.params.get('page') === String(page) &&
+        item.params.get('size') === String(PAGE_SIZE),
+    );
+  }
+
+  function answerSearch(email: string, response: WhitelistPageResponse): void {
+    expectSearch(email, response.page).flush(response);
     fixture.detectChanges();
   }
 
@@ -297,7 +346,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     goNext();
     loadPage(1);
     typeQuery('new@example.com');
-    loadPool();
+    answerSearch('new@example.com', searchResponse([]));
     expect(compiled.textContent).toContain('new@example.com');
     expect(compiled.textContent).toContain('no está en la lista');
     click('Habilitar como Profesor');
@@ -320,7 +369,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     loadPage(0);
     show('Habilitados');
     typeQuery('boss@example.com');
-    loadPool();
+    answerSearch('boss@example.com', searchResponse([]));
     click('Habilitar como Gestor');
     const request = http.expectOne(item => item.url === API.whitelist && item.method === 'POST');
     expect(request.request.body).toEqual({ email: 'boss@example.com', role: 'GESTOR' });
@@ -332,7 +381,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     loadPage(0);
     show('Habilitados');
     typeQuery('new@example.com');
-    loadPool();
+    answerSearch('new@example.com', searchResponse([]));
     click('Habilitar como Profesor');
     http
       .expectOne(item => item.url === API.whitelist && item.method === 'POST')
@@ -346,66 +395,125 @@ describe('WhitelistAdminPageComponent pagination', () => {
   });
 
   describe('search', () => {
-    it('asks for the first hundred emails once and filters them on the client', () => {
+    it('asks the backend for the matching emails and pages them like the full list', () => {
       loadPage(0);
       show('Habilitados');
       typeQuery('professor-1');
-      loadPool();
+      const firstPage = Array.from({ length: PAGE_SIZE }, (_, i) => `professor-1${i}@example.com`);
+      answerSearch('professor-1', searchResponse(firstPage, 0, 11));
+      expect(compiled.querySelectorAll('tbody tr').length).toBe(PAGE_SIZE);
+      expect(compiled.querySelector('generic-pagination')).not.toBeNull();
+      goNext();
+      answerSearch('professor-1', searchResponse(['professor-1@example.com'], 1, 11));
       expect(compiled.querySelectorAll('tbody tr').length).toBe(1);
-      expect(compiled.textContent).toContain('professor-1@example.com');
-      expect(compiled.querySelector('generic-pagination')).toBeNull();
-      typeQuery('professor-2');
-      http.expectNone(POOL_URL);
+      expect(status()).toBe('Página 2 de 2 · 11 emails');
+    });
+
+    it('finds an email no matter how far down the whitelist it is', () => {
+      loadPage(0, 250);
+      show('Habilitados');
+      typeQuery('professor-240@example.com');
+      answerSearch('professor-240@example.com', searchResponse(['professor-240@example.com']));
       expect(compiled.querySelectorAll('tbody tr').length).toBe(1);
-      expect(compiled.textContent).toContain('professor-2@example.com');
+      expect(compiled.textContent).toContain('professor-240@example.com');
+      expect(compiled.querySelector('.propose')).toBeNull();
+      expect(compiled.textContent).not.toContain('Se buscó entre los primeros');
+    });
+
+    it('waits for a pause in the typing and searches only the last text', () => {
+      loadPage(0);
+      show('Habilitados');
+      typeWithoutPause('pro');
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1);
+      typeWithoutPause('prof');
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1);
+      http.expectNone(isSearch);
+      vi.advanceTimersByTime(1);
+      answerSearch('prof', searchResponse(['prof@example.com']));
+      http.expectNone(isSearch);
     });
 
     it('does not offer to enable an email that is already on the list', () => {
       loadPage(0);
       show('Habilitados');
       typeQuery('professor-3@example.com');
-      loadPool();
+      answerSearch(
+        'professor-3@example.com',
+        searchResponse(['PROFESSOR-3@example.com', 'xprofessor-3@example.com']),
+      );
       expect(compiled.querySelector('.propose')).toBeNull();
-      expect(compiled.querySelectorAll('tbody tr').length).toBe(1);
+      expect(compiled.querySelectorAll('tbody tr').length).toBe(2);
+    });
+
+    it('offers to enable an email only once its own search answered without it', () => {
+      loadPage(0);
+      show('Habilitados');
+      typeWithoutPause('new@example.com');
+      expect(compiled.querySelector('.propose')).toBeNull();
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+      fixture.detectChanges();
+      expect(compiled.querySelector('.propose')).toBeNull();
+      answerSearch('new@example.com', searchResponse([]));
+      expect(compiled.querySelector('.propose')).not.toBeNull();
+    });
+
+    it('does not offer an email whose matches span more than one page', () => {
+      loadPage(0);
+      show('Habilitados');
+      typeQuery('a@example.com');
+      const others = Array.from({ length: PAGE_SIZE }, (_, i) => `x${i}a@example.com`);
+      answerSearch('a@example.com', searchResponse(others, 0, 11));
+      expect(compiled.querySelector('.propose')).toBeNull();
     });
 
     it('explains how to enable an email when nothing matches', () => {
       loadPage(0);
       show('Habilitados');
       typeQuery('zzz');
-      loadPool();
+      answerSearch('zzz', searchResponse([]));
       expect(compiled.textContent).toContain('Ningún email habilitado coincide.');
     });
 
-    it('warns when the list is longer than what was searched', () => {
-      loadPage(0);
-      show('Habilitados');
-      typeQuery('professor');
-      loadPool(150);
-      expect(compiled.textContent).toContain('Se buscó entre los primeros 100 emails.');
-    });
-
-    it('goes back to the paged list when the field is emptied', () => {
+    it('goes back to the full list at once when the field is emptied', () => {
       loadPage(0);
       show('Habilitados');
       typeQuery('professor-1');
-      loadPool();
-      typeQuery('');
-      http.expectNone(request => request.url === API.whitelist);
+      answerSearch('professor-1', searchResponse(['professor-1@example.com']));
+      typeWithoutPause('');
+      loadPage(0);
       expect(compiled.querySelectorAll('tbody tr').length).toBe(PAGE_SIZE);
       expect(compiled.querySelector('generic-pagination')).not.toBeNull();
+    });
+
+    it('asks nothing when the field goes back to the text already searched', () => {
+      loadPage(0);
+      show('Habilitados');
+      typeWithoutPause('pro');
+      typeQuery('');
+      http.expectNone(request => request.url === API.whitelist);
     });
 
     it('searches again after the list changed', () => {
       loadPage(0);
       show('Habilitados');
       typeQuery('professor-1');
-      loadPool();
+      answerSearch('professor-1', searchResponse(['professor-1@example.com']));
       click('Quitar');
       confirmRemove();
-      http.expectOne(`${API.whitelist}/entry-1`).flush(null);
-      loadPage(0, 20);
-      loadPool(20);
+      http.expectOne(`${API.whitelist}/match-0`).flush(null);
+      answerSearch('professor-1', searchResponse([]));
+    });
+
+    it('says the search failed and retries it', () => {
+      loadPage(0);
+      show('Habilitados');
+      typeQuery('professor-1');
+      expectSearch('professor-1').flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(compiled.textContent).toContain('No pudimos buscar en la lista.');
+      click('Reintentar');
+      answerSearch('professor-1', searchResponse(['professor-1@example.com']));
+      expect(compiled.querySelectorAll('tbody tr').length).toBe(1);
     });
   });
 
@@ -513,7 +621,9 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
     show('Habilitados');
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
-    expect(compiled.textContent).toContain('Reintentá cargar la lista.');
+    expect(compiled.textContent).toContain(
+      'Revisá tu conexión y volvé a intentar en unos segundos.',
+    );
     expect(compiled.querySelector('generic-pagination')).toBeNull();
     click('Reintentar');
     loadPage(0);
@@ -642,7 +752,41 @@ describe('WhitelistAdminPageComponent pagination', () => {
     show('Habilitados');
     expect(compiled.textContent).not.toContain('3fa85f64-5717-4562-b3fc-2c963f66afa6');
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
-    expect(compiled.textContent).toContain('Reintentá cargar la lista.');
+    expect(compiled.textContent).toContain(
+      'Revisá tu conexión y volvé a intentar en unos segundos.',
+    );
+  });
+
+  it('shows the text of a known contract code and no global toast when the list fails', () => {
+    expectPage(0).flush(
+      {
+        ...outOfRangeProblem,
+        type: 'https://tpi.utn.edu.ar/errors/conflict',
+        status: 409,
+        code: 'USERS_EMAIL_NOT_WHITELISTED',
+        detail: 'Email 3fa85f64 is not whitelisted.',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    fixture.detectChanges();
+    show('Habilitados');
+    expect(compiled.textContent).toContain('Ese email no está habilitado para usar la plataforma.');
+    expect(compiled.textContent).not.toContain('3fa85f64');
+    expect(errors).toEqual([]);
+  });
+
+  it('keeps the screen text over a generic agreed type and shows no global toast', () => {
+    expectPage(0).flush(
+      { ...outOfRangeProblem, type: 'https://tpi.utn.edu.ar/errors/unexpected-error', status: 503 },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    fixture.detectChanges();
+    show('Habilitados');
+    expect(compiled.textContent).toContain(
+      'Revisá tu conexión y volvé a intentar en unos segundos.',
+    );
+    expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
+    expect(errors).toEqual([]);
   });
 
   it('cancels an older navigation request when an enabled email reloads page zero', () => {
@@ -651,7 +795,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     goNext();
     const older = expectPage(1);
     typeQuery('new@example.com');
-    loadPool();
+    answerSearch('new@example.com', searchResponse([]));
     click('Habilitar como Profesor');
     http
       .expectOne(request => request.url === API.whitelist && request.method === 'POST')
@@ -707,7 +851,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
       if (action === 'add') {
         show('Habilitados');
         typeQuery('new@example.com');
-        loadPool();
+        answerSearch('new@example.com', searchResponse([]));
         click('Habilitar como Profesor');
         request = http.expectOne(item => item.url === API.whitelist && item.method === 'POST');
       } else if (action === 'delete') {
@@ -820,6 +964,7 @@ describe('WhitelistAdminPageComponent · requests', () => {
   afterEach(() => {
     fixture.destroy();
     http.verify();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -997,11 +1142,18 @@ describe('WhitelistAdminPageComponent · requests', () => {
 
   it('filters the requests with the field of the page', () => {
     load([request('PENDING'), request('PENDING', 'request-2')]);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fixture.debugElement
       .query(By.css('generic-search-field'))
       .triggerEventHandler('valueChange', 'request-2');
     fixture.detectChanges();
-    http.expectOne(`${API.whitelist}?page=0&size=100`).flush(pageResponse(0, 0));
+    // The requests narrow at once, on the client; only the enabled list waits for the backend.
+    expect(root().querySelectorAll('tbody tr').length).toBe(1);
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    http
+      .expectOne(item => item.url === API.whitelist && item.params.get('email') === 'request-2')
+      .flush(pageResponse(0, 0));
+    fixture.detectChanges();
     expect(root().querySelectorAll('tbody tr').length).toBe(1);
     expect(row('request-2')).toBeTruthy();
   });

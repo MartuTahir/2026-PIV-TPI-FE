@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
+import { onSessionReset } from '../auth/session-reset';
 import { environment } from '../../../environments/environment';
 
 /** Available custom notification sound kinds. */
@@ -63,9 +64,6 @@ export function resolveSoundKindFromCategory(
 /** Cooldown window in ms to prevent audio cacophony during event bursts. */
 export const AUDIO_COOLDOWN_MS = 400;
 
-/** Storage key to remember custom sounds feature flag override if any. */
-export const CUSTOM_SOUNDS_STORAGE_KEY = 'app_custom_notification_sounds_enabled';
-
 /**
  * Fallback Web Audio API chime implementation used when custom sounds feature flag is off.
  */
@@ -118,9 +116,13 @@ export function playFallbackSynthChime(): void {
 @Injectable({ providedIn: 'root' })
 export class NotificationSoundEngineService {
   private readonly customSoundsEnabledState = signal<boolean>(this.loadFeatureFlagInitial());
+  private readonly userSoundEnabledState = signal<boolean>(true);
 
   /** Readonly signal exposing the feature flag status. */
   readonly customSoundsEnabled = this.customSoundsEnabledState.asReadonly();
+
+  /** Readonly signal exposing whether user notification sounds are enabled. */
+  readonly userSoundEnabled = this.userSoundEnabledState.asReadonly();
 
   /** Cache of decoded audio buffers for zero-latency Web Audio API playback. */
   private readonly bufferCache = new Map<NotificationSoundKind, AudioBuffer>();
@@ -139,6 +141,14 @@ export class NotificationSoundEngineService {
 
   constructor() {
     this.preloadAllBuffers();
+    onSessionReset(() => this.resetSession());
+  }
+
+  /**
+   * Sets whether user notification sound is enabled globally (HU2/29 CA4).
+   */
+  setUserSoundEnabled(enabled: boolean): void {
+    this.userSoundEnabledState.set(enabled);
   }
 
   /**
@@ -149,6 +159,11 @@ export class NotificationSoundEngineService {
    * @returns true if the sound was played, false if suppressed (cooldown, flag, duplicate, error).
    */
   playSound(kind: NotificationSoundKind, eventId?: string | null): boolean {
+    // 0. User Sound Preference check: if sound is disabled, suppress audio (HU2/29 CA4).
+    if (!this.userSoundEnabledState()) {
+      return false;
+    }
+
     const now = Date.now();
 
     // 1. Idempotency check: duplicate event IDs must not trigger audio.
@@ -181,11 +196,6 @@ export class NotificationSoundEngineService {
    */
   setCustomSoundsEnabled(enabled: boolean): void {
     this.customSoundsEnabledState.set(enabled);
-    try {
-      localStorage.setItem(CUSTOM_SOUNDS_STORAGE_KEY, String(enabled));
-    } catch {
-      // Storage unavailable in restricted/headless contexts.
-    }
   }
 
   /**
@@ -195,6 +205,13 @@ export class NotificationSoundEngineService {
     this.lastPlayedTimestamp = 0;
     this.seenEventIds.clear();
     this.stopActiveAudio();
+  }
+
+  /** Restores the environment flag and the default user sound when the session ends. */
+  resetSession(): void {
+    this.resetState();
+    this.customSoundsEnabledState.set(this.loadFeatureFlagInitial());
+    this.userSoundEnabledState.set(true);
   }
 
   /**
@@ -323,17 +340,7 @@ export class NotificationSoundEngineService {
   }
 
   private loadFeatureFlagInitial(): boolean {
-    try {
-      const stored = localStorage.getItem(CUSTOM_SOUNDS_STORAGE_KEY);
-      if (stored !== null) {
-        return stored === 'true';
-      }
-    } catch {
-      // Ignore localStorage access failures.
-    }
-    const envFlag = (environment as unknown as { customNotificationSoundsEnabled?: boolean })
-      .customNotificationSoundsEnabled;
-    return envFlag ?? true;
+    return environment.customNotificationSoundsEnabled ?? true;
   }
 
   private rememberEventId(eventId: string): void {

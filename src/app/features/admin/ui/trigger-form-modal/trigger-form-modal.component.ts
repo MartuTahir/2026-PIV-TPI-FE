@@ -24,7 +24,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { ApiError } from '../../../../core/models/problem-details.model';
 import {
   CreateNotificationTriggerRequest,
   NotificationChannel,
@@ -33,7 +32,8 @@ import {
   UpdateNotificationTriggerRequest,
 } from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
-import { codedErrorMessage } from '../../utils/user-error-message.util';
+import { errorCode, userErrorMessage } from '../../../../core/http/user-error-message';
+import { I18nPort } from '../../../../core/i18n';
 
 /** Pattern for uppercase snake_case trigger identifiers */
 const UPPER_SNAKE_CASE_REGEX = /^[A-Z][A-Z0-9_]*$/;
@@ -256,6 +256,7 @@ interface TriggerForm {
 export class TriggerFormModalComponent implements AfterViewInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly triggerService = inject(NotificationTriggerService);
+  private readonly i18n = inject(I18nPort);
 
   /** Mode of operation: create new trigger or edit existing */
   readonly mode = input.required<'create' | 'edit'>();
@@ -388,10 +389,11 @@ export class TriggerFormModalComponent implements AfterViewInit {
         error: (err: unknown) => {
           this.isSubmitting.set(false);
           this.errorMessage.set(
-            codedErrorMessage(err, 'Ocurrió un error al intentar dar de alta el disparador.', {
-              // Same text as NOTIFICATIONS_TRIGGER_ALREADY_EXISTS, for a service that sends no code.
-              409: 'Ya existe un disparador con ese identificador. Usá otro identificador o editá el existente.',
-            }),
+            userErrorMessage(
+              err,
+              this.i18n,
+              'No pudimos dar de alta el disparador. Revisá los datos ingresados y volvé a intentar.',
+            ),
           );
         },
       });
@@ -422,19 +424,19 @@ export class TriggerFormModalComponent implements AfterViewInit {
         },
         error: (err: unknown) => {
           this.isSubmitting.set(false);
-          const serverCode = err instanceof ApiError ? err.code : null;
-          const serverMsg = codedErrorMessage(
-            err,
-            'Ocurrió un error al intentar actualizar el disparador.',
-          );
-
           if (
-            serverCode === 'NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED' ||
+            errorCode(err) === 'NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED' ||
             current?.systemRequired
           ) {
             this.form.controls.status.setValue('ACTIVO');
           }
-          this.errorMessage.set(serverMsg);
+          this.errorMessage.set(
+            userErrorMessage(
+              err,
+              this.i18n,
+              'No pudimos guardar los cambios del disparador. Revisá los valores ingresados y volvé a intentar.',
+            ),
+          );
         },
       });
     }

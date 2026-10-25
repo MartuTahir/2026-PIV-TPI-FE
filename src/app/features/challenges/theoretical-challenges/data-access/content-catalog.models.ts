@@ -1,5 +1,5 @@
 import { GradeScale } from './grade-scale';
-import { TheoryItemType } from './theory-bank.models';
+import { TheoryItemRequest, TheoryItemType } from './theory-bank.models';
 
 /**
  * How a content gets corrected (CI-73), decided by the backend when composing.
@@ -11,6 +11,13 @@ export type CorrectionMode = 'IMMEDIATE' | 'DEFERRED';
  * It is presentation only: the answers sent and the grading are the same in both.
  */
 export type PresentationMode = 'CLASSIC' | 'ARCADE';
+
+/**
+ * How the quiz is played (HU78): `STANDARD` shows the questions together, `WIZARD` one at a time.
+ * The composer never picks it, but editing a saved quiz has to send it back as it was read,
+ * or a wizard quiz would silently become a standard one.
+ */
+export type QuizMode = 'STANDARD' | 'WIZARD';
 
 /**
  * Whether the student can go back to questions already answered (HU74). It
@@ -96,6 +103,8 @@ export interface ComposeContentRequest {
    * `items`. Absent means false.
    */
   shuffleQuestions?: boolean;
+  /** HU78: absent means `STANDARD`. Editing sends back the mode the quiz had. */
+  quizMode?: QuizMode;
 }
 
 /**
@@ -117,6 +126,11 @@ export interface ComposedContent {
  */
 export interface TeacherContentQuestion {
   itemVersionId: number;
+  /**
+   * The question (the quiz's own copy) this version belongs to. Only the read made to edit
+   * fills it: it is what lets the composer edit the statement or the options of a saved question.
+   */
+  itemId?: number;
   statement: string;
   type: TheoryItemType;
   points: number;
@@ -140,4 +154,40 @@ export interface TeacherContent {
   gradeScale?: GradeScale;
   /** HU100: whether each attempt draws its own question order; absent means `false`. */
   shuffleQuestions?: boolean;
+  /** HU78: absent means `STANDARD`. */
+  quizMode?: QuizMode;
+}
+
+/**
+ * The body that replaces the quiz of a challenge (`EditContentRequest`): the whole quiz, as when composing
+ * it, and the saved questions the professor changed. The backend applies both together, so a rejection
+ * changes nothing.
+ */
+export interface EditContentRequest {
+  content: ComposeContentRequest;
+  /** The saved questions that changed, each by its copy (`itemId` of the edit read). */
+  questionEdits: QuestionEdit[];
+}
+
+/** The new data of a saved question of the quiz being edited (`QuestionEdit`). */
+export interface QuestionEdit {
+  /** The copy of the question, as the edit read names it. */
+  itemId: number;
+  /** The same body as editing a bank question, with its recalculation confirmation and reason (HU51). */
+  question: TheoryItemRequest;
+}
+
+/**
+ * The quiz of a challenge as it was saved, to open it in the composer again
+ * (`EditableContentResponse`). Attempts do not stop the edit: saving creates a new version for the
+ * attempts opened afterwards, and the open and submitted ones keep theirs. The counts are there to
+ * tell the professor so.
+ */
+export interface EditableContent {
+  challengeId: string;
+  content: TeacherContent;
+  /** Attempts a student is still answering, in any version of the quiz. */
+  openAttempts: number;
+  /** Submissions, in any version of the quiz. */
+  submittedAttempts: number;
 }

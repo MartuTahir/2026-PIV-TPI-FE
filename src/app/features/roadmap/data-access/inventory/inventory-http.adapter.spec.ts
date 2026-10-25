@@ -1,4 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { throwError } from 'rxjs';
@@ -52,6 +53,31 @@ describe('HttpInventoryAdapter', () => {
 
   afterEach(() => {
     httpMock.verify();
+  });
+
+  it('cancels an obsolete course read, clears a disabled query and supports retry', async () => {
+    const course = signal<string | undefined>(undefined);
+    const query = TestBed.runInInjectionContext(() => adapter.inventoryResource(course));
+    TestBed.tick();
+    httpMock.expectNone('/api/roadmap/courses/c1/inventory');
+    course.set('c1');
+    TestBed.tick();
+    const oldRead = httpMock.expectOne('/api/roadmap/courses/c1/inventory');
+    course.set('c2');
+    TestBed.tick();
+    expect(oldRead.cancelled).toBe(true);
+    httpMock
+      .expectOne('/api/roadmap/courses/c2/inventory')
+      .flush({ data: { ...view(), courseId: 'c2' }, success: true, timestamp: '' });
+    await Promise.resolve();
+    expect(query.value()?.courseId).toBe('c2');
+    query.reload();
+    TestBed.tick();
+    httpMock.expectOne('/api/roadmap/courses/c2/inventory').flush(view());
+    await Promise.resolve();
+    course.set(undefined);
+    TestBed.tick();
+    expect(query.hasValue()).toBe(false);
   });
 
   it.each([

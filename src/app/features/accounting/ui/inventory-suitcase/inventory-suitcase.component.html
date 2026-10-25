@@ -71,6 +71,7 @@
                     <app-accounting-item-slot
                       [item]="cell.item"
                       [selected]="cell.picked"
+                      [spare]="cell.spare"
                       (picked)="picked.emit(cell.id)"
                       (dblclick)="removed.emit(cell.id)"
                     />

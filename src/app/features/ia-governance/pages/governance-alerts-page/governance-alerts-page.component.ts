@@ -19,7 +19,8 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
@@ -88,7 +89,11 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
 
       @if (operationError()) {
         <div class="state-container error-banner-container" role="alert" aria-live="assertive">
-          <generic-callout tone="danger" [live]="false" title="Error en la operación">
+          <generic-callout
+            tone="danger"
+            [live]="false"
+            [title]="'iaGovernance.alerts.errors.markAsReadTitle' | t"
+          >
             <p>{{ operationError() }}</p>
           </generic-callout>
         </div>
@@ -353,6 +358,7 @@ export class GovernanceAlertsPageComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
   /** Only an admin may widen the scope; the backend ignores the filter otherwise. */
   readonly isAdmin = this.tokenStore.isAdmin;
@@ -517,8 +523,14 @@ export class GovernanceAlertsPageComponent {
         this.operationError.set(null);
         this.alertsResource.reload();
       },
-      error: () => {
-        const message = 'No fue posible marcar la alerta como leída.';
+      error: (error: unknown) => {
+        // The service skips the global toast: this toast is the only one, and it stays visible
+        // after onOpenConsole navigates away from the banner.
+        const message = userErrorMessage(
+          error,
+          this.i18n,
+          this.i18n.t('iaGovernance.alerts.errors.markAsRead'),
+        );
         this.operationError.set(message);
         this.toast.error(message);
       },
