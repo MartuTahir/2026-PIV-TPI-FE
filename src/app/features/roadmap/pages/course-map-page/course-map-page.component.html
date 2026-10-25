@@ -80,9 +80,6 @@
     <generic-button variant="ghost" size="sm" (click)="shortcutsModalOpen.set(true)">
       ? {{ 'courseMap.shortcutsButton' | t }}
     </generic-button>
-    <generic-button variant="primary" size="sm" (click)="openAssistant()">
-      {{ 'courseBuilder.wizard' | t }}
-    </generic-button>
     @if (!showListView()) {
       <button
         type="button"

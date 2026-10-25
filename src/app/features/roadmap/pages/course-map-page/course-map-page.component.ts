@@ -2831,6 +2831,53 @@ export class CourseMapPageComponent {
     if (!draft) return;
     const refs = this.markedRefs();
     if (refs.length === 0) return;
+    const markedGroups = refs.filter(
+      (ref): ref is { kind: 'group'; groupId: number } => ref.kind === 'group',
+    );
+    const markedLeaves = refs.filter(ref => ref.kind === 'leaf').map(ref => ref.itemId);
+    // One existing group plus loose elements: the elements join that group instead of nesting a
+    // group inside another, so "A o B, o C" stays one readable rule.
+    if (markedGroups.length === 1 && markedLeaves.length > 0) {
+      const targetId = markedGroups[0].groupId;
+      const target = draft.operands.find(
+        (operand): operand is Extract<RequirementDraftNode, { kind: 'group' }> =>
+          operand.kind === 'group' && operand.id === targetId,
+      );
+      if (target?.op === mode) {
+        const inside = new Set<string>();
+        const collect = (nodes: readonly RequirementDraftNode[]): void => {
+          for (const node of nodes) {
+            if (node.kind === 'leaf') inside.add(node.itemId);
+            else collect(node.operands);
+          }
+        };
+        collect(target.operands);
+        const added = markedLeaves.filter(itemId => !inside.has(itemId));
+        if (added.length > 0) {
+          const operands = draft.operands.map(operand =>
+            operand.kind === 'group' && operand.id === targetId
+              ? {
+                  ...operand,
+                  op: mode,
+                  operands: [
+                    ...operand.operands,
+                    ...added.map(itemId => ({ kind: 'leaf' as const, itemId })),
+                  ],
+                }
+              : operand,
+          );
+          this.setMultiDraft({ ...draft, operands });
+          this.multiMarked.set([]);
+          this.liveAnnouncement.set(
+            this.i18n.t('requirementsPicker.announce.grouped', {
+              n: targetId,
+              count: added.length,
+            }),
+          );
+          return;
+        }
+      }
+    }
     const groupId = lastGroupId(draft) + 1;
     this.setMultiDraft(groupMarkedOperands(draft, refs, mode, groupId));
     this.multiMarked.set([]);

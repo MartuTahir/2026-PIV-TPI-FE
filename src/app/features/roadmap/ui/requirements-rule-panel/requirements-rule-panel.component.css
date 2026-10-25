@@ -45,6 +45,9 @@
   border-inline-start: 4px solid var(--tpi-primary);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
+
+  /* A long title wraps inside the row instead of pushing the remove button out. */
+  min-width: 0;
 }
 
 /* The row is the control that marks the operand: the × beside it never shares its click. */
@@ -64,6 +67,7 @@
   gap: var(--space-2);
   min-width: 0;
   text-align: start;
+  white-space: normal;
 }
 
 /* Place of the element in the rule the map is building: the same number the node shows. */
