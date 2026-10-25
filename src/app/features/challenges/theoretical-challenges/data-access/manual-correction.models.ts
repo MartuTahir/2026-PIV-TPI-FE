@@ -1,11 +1,7 @@
 import { GradeScale } from './grade-scale';
 
-/**
- * An open answer waiting for the professor's grade (HU36 CA1). It never carries
- * who the student is nor which attempt it came from (HU56): the answer is only
- * identified by `correctionId`.
- */
-export interface PendingCorrection {
+/** Datos de una respuesta anónima, compartidos por corrección y rectificación. */
+export interface CorrectionAnswer {
   readonly correctionId: string;
   readonly contentId: string;
   readonly statement: string;
@@ -18,6 +14,9 @@ export interface PendingCorrection {
   readonly gradeScale: GradeScale;
   /** HU34: The currently settled score out of 100, if this answer was already graded. */
   readonly currentScore?: number | null;
+}
+
+export interface PendingCorrection extends CorrectionAnswer {
   /**
    * HU82: whether its correction deadline is close (12 h by default). The
    * instant itself is not sent: it would tell answers of the same submission

@@ -36,14 +36,10 @@ export const settleCorrectionEndpoint = (correctionId: string): string =>
 export const correctionHistoryEndpoint = (correctionId: string): string =>
   `${CORRECTIONS_PATH}/${correctionId}/history`;
 
-/**
- * Whether the service already answers the correction history (HU34). The back
- * does not implement `GET /corrections/{id}/history` yet, so the "Historial"
- * action stays hidden instead of failing; switch the default to `true` when it ships.
- */
+/** El backend implementa GET /corrections/{id}/history (HU34). */
 export const CORRECTION_HISTORY_AVAILABLE = new InjectionToken<boolean>(
   'CORRECTION_HISTORY_AVAILABLE',
-  { factory: (): boolean => false },
+  { factory: (): boolean => true },
 );
 
 /**
