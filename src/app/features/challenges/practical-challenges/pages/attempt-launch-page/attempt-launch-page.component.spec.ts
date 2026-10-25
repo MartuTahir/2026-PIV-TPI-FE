@@ -122,6 +122,11 @@ const H1 = 'h1';
 class SilentCountdownTimer {
   readonly durationSeconds = input.required<number>();
   readonly showPauseControl = input(true);
+  readonly label = input('');
+  readonly minuteUnit = input('');
+  readonly expiredLabel = input('');
+  readonly pauseLabel = input('');
+  readonly resumeLabel = input('');
   readonly paused = model(false);
   readonly expired = output<void>();
 }

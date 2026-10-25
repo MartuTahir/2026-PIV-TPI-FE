@@ -361,6 +361,11 @@ const QUICK_STEPS = ['terminal', 'run', 'start'] as const;
               @for (item of codeList(); track item.code) {
                 <!-- The backend invalidates the code on its own clock: the student cannot pause it. -->
                 <generic-countdown-timer
+                  [label]="'kit.countdown.label' | t"
+                  [minuteUnit]="'kit.countdown.minuteUnit' | t"
+                  [expiredLabel]="'kit.countdown.expired' | t"
+                  [pauseLabel]="'kit.countdown.pause' | t"
+                  [resumeLabel]="'kit.countdown.resume' | t"
                   [durationSeconds]="secondsLeft(item.expiresAt)"
                   [showPauseControl]="false"
                   (expired)="codeExpired.emit()"

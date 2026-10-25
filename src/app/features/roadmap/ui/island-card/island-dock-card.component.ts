@@ -102,7 +102,7 @@ import type { Section } from '../../domain/world-gen/world-types';
           (click)="enter.emit()"
         >
           @if (docking()) {
-            <generic-spinner size="sm" />
+            <generic-spinner [label]="'kit.loading' | t" size="sm" />
             <span>{{ 'islandCard.docking' | t }}</span>
           } @else if (lockedMessage()) {
             <span>{{ 'islandCard.locked' | t }}</span>

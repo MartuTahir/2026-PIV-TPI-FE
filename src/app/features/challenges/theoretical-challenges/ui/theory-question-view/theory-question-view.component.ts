@@ -77,6 +77,8 @@ import {
         @case ('MULTIPLE_CHOICE') {
           <!-- The statement names the radio group; the header already shows it. -->
           <generic-multiple-choice
+            [correctLabel]="'kit.choice.correct' | t"
+            [incorrectLabel]="'kit.choice.incorrect' | t"
             class="named-choice"
             [question]="statement() | statementText"
             [options]="multipleChoiceOptions()"
@@ -230,6 +232,8 @@ import {
 
         @if (type() === 'CALCULATED_MULTIPLE_CHOICE') {
           <generic-multiple-choice
+            [correctLabel]="'kit.choice.correct' | t"
+            [incorrectLabel]="'kit.choice.incorrect' | t"
             class="named-choice"
             [question]="statement() | statementText"
             [options]="calculatedOptions()"
