@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Resource, computed, inject } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -44,6 +44,15 @@ export const GROUP_QUERY_PARAM = 'group';
 function nonBlank(value: string | null): string | undefined {
   const trimmed = value?.trim();
   return trimmed?.length ? trimmed : undefined;
+}
+
+/**
+ * The value of a resource, or `undefined` while it has none. Reading `value()` of a resource in
+ * error throws, which would take down every computed that depends on it; here a failed source is
+ * just a missing one and its section shows its own error.
+ */
+function valueOf<T>(resource: Resource<T>): Exclude<T, undefined> | undefined {
+  return resource.hasValue() ? (resource.value() as Exclude<T, undefined>) : undefined;
 }
 
 /**
@@ -129,7 +138,7 @@ export class StaffStudentProgressPageComponent {
 
   /** Name of the student for the title; empty while unknown. */
   readonly studentName = computed<string>(() => {
-    const participant = this.participant.value();
+    const participant = valueOf(this.participant);
     if (!participant) {
       return '';
     }
@@ -138,7 +147,7 @@ export class StaffStudentProgressPageComponent {
   });
 
   /** Groups of the student. Roadmap asks to pick one only when there is more than one. */
-  readonly groups = computed(() => this.participant.value()?.groups ?? []);
+  readonly groups = computed(() => valueOf(this.participant)?.groups ?? []);
 
   /** Options of the group selector. */
   readonly groupOptions = computed(() =>
@@ -205,7 +214,7 @@ export class StaffStudentProgressPageComponent {
 
   /** Row of the student in the teacher panel. */
   private readonly panelStudent = computed(
-    () => this.panel.value()?.students.find(row => row.studentId === this.studentId()) ?? null,
+    () => valueOf(this.panel)?.students.find(row => row.studentId === this.studentId()) ?? null,
   );
 
   /** State of every section of the shared view, computed from its own request. */
@@ -218,11 +227,11 @@ export class StaffStudentProgressPageComponent {
       grade: progressBlockStateOf(this.grade, this.grade.hasValue()),
       attendance: progressBlockStateOf(
         this.attendance,
-        staffAttendanceProgress(this.attendance.value() ?? null, studentId) !== null,
+        staffAttendanceProgress(valueOf(this.attendance) ?? null, studentId) !== null,
       ),
       ranking: progressBlockStateOf(
         this.ranking,
-        staffRankingProgress(this.ranking.value() ?? null, studentId) !== null,
+        staffRankingProgress(valueOf(this.ranking) ?? null, studentId) !== null,
       ),
     };
   });
@@ -249,8 +258,8 @@ export class StaffStudentProgressPageComponent {
       return 'loading';
     }
     const classes = staffAttendanceClasses(
-      this.attendance.value() ?? null,
-      this.attendanceSettings.value()?.statuses,
+      valueOf(this.attendance) ?? null,
+      valueOf(this.attendanceSettings)?.statuses,
       this.studentId() ?? '',
     );
     return classes === null ? 'empty' : 'ready';
@@ -261,13 +270,13 @@ export class StaffStudentProgressPageComponent {
     staffStudentProgressView(
       {
         studentId: this.studentId() ?? '',
-        progress: this.progress.value() ?? null,
-        level: this.level.value() ?? null,
-        grade: this.grade.value() ?? null,
-        accountState: this.account.value() ?? null,
-        attendanceHistory: this.attendance.value() ?? null,
-        attendanceStatuses: this.attendanceSettings.value()?.statuses ?? null,
-        rankingView: this.ranking.value() ?? null,
+        progress: valueOf(this.progress) ?? null,
+        level: valueOf(this.level) ?? null,
+        grade: valueOf(this.grade) ?? null,
+        accountState: valueOf(this.account) ?? null,
+        attendanceHistory: valueOf(this.attendance) ?? null,
+        attendanceStatuses: valueOf(this.attendanceSettings)?.statuses ?? null,
+        rankingView: valueOf(this.ranking) ?? null,
         student: this.panelStudent(),
       },
       this.states(),

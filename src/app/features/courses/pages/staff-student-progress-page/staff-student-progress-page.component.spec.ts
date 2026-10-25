@@ -22,20 +22,34 @@ import { StaffStudentProgressPageComponent } from './staff-student-progress-page
 
 /** The part of a resource the page reads, with signals a spec can drive. */
 interface FakeResource<T> {
-  value: WritableSignal<T | undefined>;
+  value: (() => T | undefined) & { set: (next: T | undefined) => void };
   isLoading: WritableSignal<boolean>;
   error: WritableSignal<unknown>;
   hasValue: () => boolean;
   reload: ReturnType<typeof vi.fn>;
 }
 
+/**
+ * Behaves like an Angular 22 resource: in error it has no value and reading `value()` throws, so a
+ * page that forgets to guard the read fails here as it would in the browser.
+ */
 function fakeResource<T>(initial?: T): FakeResource<T> {
-  const value = signal<T | undefined>(initial);
+  const raw = signal<T | undefined>(initial);
+  const error = signal<unknown>(undefined);
+  const value = Object.assign(
+    (): T | undefined => {
+      if (error() !== undefined) {
+        throw new Error('ResourceValueError: the resource is in error state');
+      }
+      return raw();
+    },
+    { set: (next: T | undefined): void => raw.set(next) },
+  );
   return {
     value,
     isLoading: signal(false),
-    error: signal<unknown>(undefined),
-    hasValue: () => value() !== undefined,
+    error,
+    hasValue: () => error() === undefined && raw() !== undefined,
     reload: vi.fn(),
   };
 }
@@ -304,6 +318,36 @@ describe('StaffStudentProgressPageComponent', () => {
 
     expect(page.view().riskState).toBe('error');
     expect(page.view().states.attendance).toBe('ready');
+  });
+
+  it('survives every source failing, as a staff member without permission would see', async () => {
+    for (const resource of [
+      studentInRoster,
+      progress,
+      level,
+      account,
+      grade,
+      attendance,
+      attendanceSettings,
+      panelResource,
+    ]) {
+      resource.value.set(undefined);
+      resource.error.set(new Error('403'));
+    }
+    const page = await open('', null);
+
+    expect(() => page.view()).not.toThrow();
+    expect(page.view().states).toMatchObject({
+      roadmap: 'error',
+      level: 'error',
+      account: 'error',
+      grade: 'error',
+      attendance: 'error',
+    });
+    expect(page.view().riskState).toBe('error');
+    expect(page.view().attendanceClassesState).toBe('error');
+    expect(page.studentName()).toBe('');
+    expect(page.groups()).toEqual([]);
   });
 
   describe('back link', () => {

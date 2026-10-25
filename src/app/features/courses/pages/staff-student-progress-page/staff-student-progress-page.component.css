@@ -1,7 +1,7 @@
 .staff-student-progress {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--space-4);
 }
 
 .group-select {
