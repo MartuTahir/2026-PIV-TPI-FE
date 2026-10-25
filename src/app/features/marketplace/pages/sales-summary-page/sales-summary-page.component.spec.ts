@@ -10,10 +10,11 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
+import { wireCatalogPage } from '../../data-access/catalog-page.testing';
 import { SalesSummaryPageComponent } from './sales-summary-page.component';
 
 const SUMMARY_URL = '/api/market/courses/C1/sales/summary';
-const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
+const CATALOG_URL = '/api/market/courses/C1/catalog/manage?page=0&size=100';
 
 /** The catalog of today (Catálogo stats, item types): offers 1 and 2 of the summary plus a life. */
 const WIRE_CATALOG = [
@@ -124,7 +125,9 @@ describe('SalesSummaryPageComponent', () => {
     fixture.detectChanges();
     TestBed.tick();
     // The Catálogo stats read the catalog of today, apart from the period.
-    http.match(r => r.url === CATALOG_URL).forEach(request => request.flush(WIRE_CATALOG));
+    http
+      .match(r => r.url === CATALOG_URL)
+      .forEach(request => request.flush(wireCatalogPage(WIRE_CATALOG)));
   }
 
   afterEach(() => {

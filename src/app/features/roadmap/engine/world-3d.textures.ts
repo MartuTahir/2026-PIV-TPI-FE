@@ -7,6 +7,60 @@ import * as THREE from 'three';
 export class WorldTextures {
   private dustTex: THREE.Texture | null = null;
 
+  /** Quiet blue vault and pale, dusty horizon; equirectangular so camera rotation is seamless. */
+  desertSky(): THREE.Texture {
+    const texture = this.canvasTexture(512, 256, ctx => {
+      const sky = ctx.createLinearGradient(0, 0, 0, 256);
+      sky.addColorStop(0, '#638da8');
+      sky.addColorStop(0.32, '#91b4c5');
+      sky.addColorStop(0.49, '#d9d9ca');
+      sky.addColorStop(0.56, '#ded6bc');
+      sky.addColorStop(1, '#b6a585');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 512, 256);
+    });
+    texture.mapping = THREE.EquirectangularReflectionMapping;
+    return texture;
+  }
+
+  /** Tileable fine sand, wind ripples and sparse gravel, with deterministic sampling. */
+  desertSand(): THREE.Texture {
+    return this.canvasTexture(
+      512,
+      512,
+      ctx => {
+        let seed = 3819;
+        const random = (): number => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        ctx.fillStyle = '#e2cfaa';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 16000; i++) {
+          ctx.fillStyle = i % 3 ? 'rgba(107, 85, 57, 0.11)' : 'rgba(255, 248, 224, 0.32)';
+          const size = 0.5 + random() * 1.5;
+          ctx.fillRect(random() * 512, random() * 512, size, size);
+        }
+        ctx.lineWidth = 1;
+        for (let row = -1; row < 25; row++) {
+          ctx.beginPath();
+          for (let x = 0; x <= 512; x += 4) {
+            const y = row * 23 + Math.sin((x / 512) * Math.PI * 4) * 3;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = 'rgba(143, 115, 74, 0.12)';
+          ctx.stroke();
+        }
+        for (let i = 0; i < 240; i++) {
+          ctx.fillStyle = i % 2 ? 'rgba(108, 93, 70, 0.28)' : 'rgba(245, 231, 195, 0.6)';
+          ctx.fillRect(random() * 510, random() * 510, 1 + random() * 2, 1 + random() * 2);
+        }
+      },
+      [1, 1],
+    );
+  }
+
   /** Small canvas-drawn texture (the zombie backdrop is procedural: no extra image assets). */
   canvasTexture(
     w: number,
