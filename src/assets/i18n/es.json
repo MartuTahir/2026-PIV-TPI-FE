@@ -8977,7 +8977,10 @@
           "retry": "Reintentar",
           "rowActionsAria": "Acciones de {{ key }}",
           "title": "Parámetros globales",
-          "dynamicBadge": "Dinámico"
+          "dynamicBadge": "Dinámico",
+          "noMicroBadge": "Sin respaldo del micro",
+          "plannedBadge": "Pendiente en {{ micro }}",
+          "driftBadge": "Difiere de lo que declaró"
         },
         "create": {
           "button": "Crear parámetro",
@@ -9080,7 +9083,21 @@
           "minItemsLabel": "Mínimo de elementos",
           "minItemsPlaceholder": "Ej.: 1",
           "maxItemsLabel": "Máximo de elementos",
-          "maxItemsPlaceholder": "Ej.: 10"
+          "maxItemsPlaceholder": "Ej.: 10",
+          "capabilitySelectLabel": "Capacidad del microservicio",
+          "capabilitySelectHint": "Elegí una capacidad declarada o cargá una definición libre",
+          "freeEntryOption": "Entrada manual libre",
+          "plannedSuffix": "Pendiente en microservicio",
+          "emptyCapabilitiesHint": "Este microservicio no tiene capacidades declaradas en el catálogo. Podés crear un parámetro libre.",
+          "capabilitiesOwnerRequired": "Seleccioná un microservicio para consultar sus capacidades.",
+          "capabilitiesLoading": "Consultando las capacidades del microservicio…",
+          "capabilitiesLoadErrorTitle": "No se pudieron cargar las capacidades",
+          "capabilitiesLoadErrorBody": "El catálogo del microservicio no respondió. Podés reintentar o continuar con una definición libre.",
+          "capabilitiesRetry": "Reintentar consulta",
+          "rejectedCalloutTitle": "Parámetros rechazados por el microservicio",
+          "rejectedReason": "No se pudo cargar esta definición. Podés registrarla manualmente.",
+          "plannedCalloutTitle": "Capacidad planificada",
+          "plannedCalloutMessage": "Esta capacidad está declarada como PLANNED en {{ micro }}. Podés registrar el parámetro, pero el microservicio aún no lo tiene listo."
         },
         "help": {
           "catalog": {
@@ -12595,7 +12612,8 @@
       "settings": "Configuración",
       "aiConsumption": "IA",
       "market": "Mercado",
-      "parameters": "Parámetros"
+      "parameters": "Parámetros",
+      "community": "Comunidad"
     },
     "attempts": {
       "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
@@ -13359,6 +13377,8 @@
       "publishing": "Publicando recurso",
       "uploadingHint": "Estamos subiendo y confirmando el recurso. No cierres esta página.",
       "addTitle": "Agregar un recurso",
+      "urlLabel": "Dirección web",
+      "urlPlaceholder": "https://…",
       "type": "Tipo de recurso",
       "chooseFile": "Elegir archivo",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, JPG o WEBP. Máximo 20 MB.",
@@ -17761,6 +17781,9 @@
     "url": "Enlace del material",
     "urlPlaceholder": "https://… (YouTube, Drive, PDF)…",
     "mandatoryLabel": "Lectura obligatoria",
+    "theorySourceExisting": "Elegir existente",
+    "theorySourceUpload": "Cargar nuevo archivo o enlace",
+    "theoryUploadedSuccess": "Material cargado y vinculado: {{ title }}",
     "mandatoryHint": "El alumno tiene que leerlo antes de avanzar.",
     "challengeMandatoryLabel": "Desafío obligatorio",
     "challengeMandatoryHint": "Cuenta para completar la unidad y para promocionar en el ranking.",
@@ -22495,13 +22518,16 @@
         "locked": "Esta publicación está bloqueada.",
         "readOnly": "La comunidad se encuentra en modo solo lectura.",
         "accessDenied": "No tenés permisos para realizar esta acción.",
-        "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución."
+        "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución.",
+        "validateFailed": "No se pudo actualizar la validación docente. Intenta de nuevo más tarde."
       },
       "report": "Reportar",
       "reportSent": "Reporte enviado para moderación.",
       "loadMore": "Cargar más respuestas",
       "loadingMore": "Cargando más respuestas...",
       "tagsAria": "Etiquetas de la publicación",
+      "validateOfficially": "Validar",
+      "unvalidateOfficially": "Quitar validación",
       "actions": {
         "postLabel": "Acciones de la publicación",
         "answerLabel": "Acciones de la respuesta",

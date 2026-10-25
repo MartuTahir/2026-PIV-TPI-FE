@@ -26,6 +26,7 @@ import { ParametersService } from '../../data-access/parameters.service';
 import { ParameterHistoryEntry } from '../../../04-parameter-history/data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
 import {
+  MicroserviceCapabilitiesResponse,
   ParameterDefinitionRequest,
   ParameterDefinitionResponse,
 } from '../../data-access/parameter-definition-creation.models';
@@ -34,10 +35,13 @@ import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog
 interface FakeResource<T> {
   value: () => T | undefined;
   isLoading: () => boolean;
+  status: () => string;
   error: () => unknown;
   reload: () => boolean;
   reloadCalls: number;
   hasValue: () => boolean;
+  setValue: (value: T) => void;
+  setError: (error: unknown) => void;
 }
 
 function stubResource<T>(state: {
@@ -45,17 +49,34 @@ function stubResource<T>(state: {
   isLoading?: boolean;
   error?: unknown;
 }): FakeResource<T> {
+  const resourceValue = signal<T | undefined>(state.value);
+  const resourceLoading = signal(state.isLoading ?? false);
+  const resourceError = signal<unknown>(state.error);
   const fake: FakeResource<T> = {
-    value: (): T | undefined => state.value,
-    isLoading: (): boolean => state.isLoading ?? false,
-    error: (): unknown => state.error,
+    value: (): T | undefined => resourceValue(),
+    isLoading: (): boolean => resourceLoading(),
+    status: (): string =>
+      resourceError()
+        ? 'error'
+        : resourceLoading()
+          ? 'loading'
+          : resourceValue() === undefined
+            ? 'idle'
+            : 'resolved',
+    error: (): unknown => resourceError(),
     reload: (): boolean => {
       fake.reloadCalls++;
       return true;
     },
     reloadCalls: 0,
     // As a real resource: no value to read while it is in error.
-    hasValue: (): boolean => state.value !== undefined && !fake.error(),
+    hasValue: (): boolean => resourceValue() !== undefined && !fake.error(),
+    setValue: (value: T): void => {
+      resourceValue.set(value);
+    },
+    setError: (error: unknown): void => {
+      resourceError.set(error);
+    },
   };
   return fake;
 }
@@ -116,6 +137,8 @@ describe('ParameterCatalogPageComponent', () => {
   let createCalls: ParameterDefinitionRequest[];
   let createResult: Observable<ParameterDefinitionResponse>;
   let historyResource: FakeResource<ParameterHistoryEntry[]>;
+  let capabilitiesResource: FakeResource<MicroserviceCapabilitiesResponse>;
+  let capabilityOwnerQuery: (() => string | undefined) | undefined;
   let historyKeyAsked: () => string;
   let http: HttpTestingController;
   let exportService: {
@@ -130,6 +153,9 @@ describe('ParameterCatalogPageComponent', () => {
   ): Promise<void> {
     resource = stubResource(state);
     historyResource = stubResource<ParameterHistoryEntry[]>({ value: historyEntries });
+    capabilitiesResource = stubResource<MicroserviceCapabilitiesResponse>({
+      value: { owner_microservice: 'T12_BACKOFFICE', parameters: [] },
+    });
     await TestBed.configureTestingModule({
       imports: [ParameterCatalogPageComponent],
       providers: [
@@ -143,6 +169,14 @@ describe('ParameterCatalogPageComponent', () => {
           useValue: {
             parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> =>
               resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>,
+            capabilitiesResource: (
+              ownerMicroservice: () => string | undefined,
+            ): HttpResourceRef<MicroserviceCapabilitiesResponse | undefined> => {
+              capabilityOwnerQuery = ownerMicroservice;
+              return capabilitiesResource as unknown as HttpResourceRef<
+                MicroserviceCapabilitiesResponse | undefined
+              >;
+            },
             createParameter: (
               payload: ParameterDefinitionRequest,
             ): Observable<ParameterDefinitionResponse> => {
@@ -274,6 +308,62 @@ describe('ParameterCatalogPageComponent', () => {
     expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
   });
 
+  it('loads capabilities from the page container only while the create drawer is open', async () => {
+    await createFixture();
+
+    expect(capabilityOwnerQuery?.()).toBeUndefined();
+    fixture.componentInstance.openCreateDrawer();
+    fixture.detectChanges();
+
+    expect(capabilityOwnerQuery?.()).toBe('T12_BACKOFFICE');
+    const previousReloads = capabilitiesResource.reloadCalls;
+    fixture.componentInstance.retryCapabilities();
+    expect(capabilitiesResource.reloadCalls).toBe(previousReloads + 1);
+  });
+
+  it('waits for the selected owner instead of reporting a stale response as a transport failure', async () => {
+    await createFixture();
+    capabilitiesResource.setValue({
+      owner_microservice: 'T12_BACKOFFICE',
+      parameters: [
+        {
+          param_key: 'backoffice.legacy',
+          name: 'Legacy setting',
+          parameter_type: 'SYSTEM',
+          value_type: 'STRING',
+          default_value: '',
+          readiness: 'READY',
+          status: 'OFFERED',
+          drift: false,
+        },
+      ],
+    });
+    const page = fixture.componentInstance;
+    page.openCreateDrawer();
+
+    expect(page.capabilities()).toHaveLength(1);
+
+    page.capabilityOwner.set('T02_COURSES');
+
+    expect(page.capabilities()).toEqual([]);
+    expect(page.capabilitiesLoading()).toBe(true);
+    expect(page.capabilitiesFailed()).toBe(false);
+  });
+
+  it('reports a capabilities lookup failure when the transport fails', async () => {
+    await createFixture();
+    const page = fixture.componentInstance;
+    page.openCreateDrawer();
+    capabilitiesResource.setError(new Error('network unavailable'));
+    fixture.detectChanges();
+
+    expect(page.capabilitiesLoading()).toBe(false);
+    expect(page.capabilitiesFailed()).toBe(true);
+    const pageText = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(pageText).toContain('No se pudieron cargar las capacidades');
+    expect(pageText).not.toContain('network unavailable');
+  });
+
   it('should merge the registry with the 5 external parameters sorted by key', async () => {
     await createFixture();
 
@@ -329,8 +419,8 @@ describe('ParameterCatalogPageComponent', () => {
     fixture.componentInstance.exportCatalog('json');
     fixture.componentInstance.exportCatalog('csv');
 
-    const jsonRows = exportService.exportToJson.mock.calls[0]?.[0] as Array<{ key: string }>;
-    const csvRows = exportService.exportToCsv.mock.calls[0]?.[0] as Array<{ key: string }>;
+    const jsonRows = exportService.exportToJson.mock.calls[0]?.[0] as { key: string }[];
+    const csvRows = exportService.exportToCsv.mock.calls[0]?.[0] as { key: string }[];
     expect(jsonRows.map(row => row.key)).not.toContain('PAR-26');
     expect(jsonRows.map(row => row.key)).toEqual(expect.arrayContaining(['PAR-01', 'PAR-19']));
     expect(csvRows.map(row => row.key)).not.toContain('PAR-26');
