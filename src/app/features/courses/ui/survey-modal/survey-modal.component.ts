@@ -2,12 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
+  linkedSignal,
   model,
   output,
-  signal,
 } from '@angular/core';
 
 import {
@@ -24,7 +23,6 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ToastService } from '../../../../core/services/toast.service';
 import {
   AnswerSubmission,
   EvaluationFormResponse,
@@ -32,8 +30,6 @@ import {
   FormSection,
   PendingSurvey,
 } from '../../data-access/survey.models';
-import { surveyErrorMessage } from '../../data-access/survey-error-message';
-import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyFrequencyMatrixComponent } from '../survey-frequency-matrix/survey-frequency-matrix.component';
 import { SurveyImportanceOptionsComponent } from '../survey-importance-options/survey-importance-options.component';
 import { SurveyMatrixComponent } from '../survey-matrix/survey-matrix.component';
@@ -44,6 +40,8 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
  * Floating modal dialog for completing academic evaluation surveys.
  * Built using GenericModal from the UI library, with top floating placement,
  * low-click question matrices, and mandatory questions tracking.
+ * Presentational: the container loads the form and submits the answers; the modal only
+ * keeps the wizard step and the draft answers.
  */
 @Component({
   selector: 'app-survey-modal',
@@ -83,7 +81,7 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
         } @else if (loadError()) {
           <generic-callout tone="danger" [title]="'surveys.respond.errorTitle' | t">
             <p>{{ loadError() }}</p>
-            <generic-button variant="ghost" size="sm" (click)="loadForm()">
+            <generic-button variant="ghost" size="sm" (click)="retry.emit()">
               {{ 'surveys.respond.retry' | t }}
             </generic-button>
           </generic-callout>
@@ -229,53 +227,60 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SurveyModalComponent {
-  private readonly surveysService = inject(SurveysService);
-  private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
   readonly open = model<boolean>(false);
   readonly survey = input<PendingSurvey | null>(null);
-  readonly cohortId = input<string>('');
   readonly mandatory = input<boolean>(true);
+  readonly form = input<EvaluationFormResponse | null>(null);
+  readonly loading = input<boolean>(false);
+  /** Already translated by the container. */
+  readonly loadError = input<string | null>(null);
+  readonly submitting = input<boolean>(false);
 
   readonly isMandatory = computed(() => {
     return this.mandatory() || !!this.survey();
   });
 
-  readonly submitted = output<void>();
+  /** Asks the container to load the form again after a failure. */
+  readonly retry = output<void>();
+  /** Complete answers; the container submits them and closes the modal on success. */
+  readonly submitAnswers = output<AnswerSubmission[]>();
   readonly closed = output<void>();
 
-  readonly loading = signal(false);
-  readonly loadError = signal<string | null>(null);
-  readonly submitting = signal(false);
-  readonly form = signal<EvaluationFormResponse | null>(null);
-  readonly currentStepIndex = signal(0);
-  readonly answers = signal<Record<string, AnswerSubmission>>({});
-
-  readonly effectiveCohortId = computed(() => {
-    return this.survey()?.cohortId ?? this.cohortId();
+  /** A new form starts again from its first section, with no answers. */
+  readonly currentStepIndex = linkedSignal({ source: this.form, computation: () => 0 });
+  readonly answers = linkedSignal<EvaluationFormResponse | null, Record<string, AnswerSubmission>>({
+    source: this.form,
+    computation: () => ({}),
   });
 
   readonly modalTitle = computed(() => {
+    this.i18n.lang();
+    const fallback = this.i18n.t('surveys.respond.title');
     const f = this.form();
-    let raw = f?.title ?? this.survey()?.title ?? 'Encuesta de Satisfacción';
+    let raw = f?.title ?? this.survey()?.title ?? fallback;
     raw = raw.replace(/\s+y\s+NPS/gi, '').trim();
-    return raw || 'Encuesta de Satisfacción';
+    return raw || fallback;
   });
 
   readonly modalSubtitle = computed(() => {
+    this.i18n.lang();
     const f = this.form();
     const s = this.survey();
     const subject = f?.subjectName ?? s?.subjectName ?? '';
-    return subject ? `${subject} • UTN FRC` : 'Universidad Tecnológica Nacional';
+    return subject
+      ? this.i18n.t('surveys.respond.subtitle', { subject })
+      : this.i18n.t('surveys.respond.subtitleFallback');
   });
 
   readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
     const f = this.form();
     if (!f?.sections) return [];
     return f.sections.map((s, idx) => ({
       id: s.sectionId,
-      label: s.title || `Sección ${idx + 1}`,
+      label: s.title || this.i18n.t('surveys.respond.sectionLabel', { n: idx + 1 }),
     }));
   });
 
@@ -330,38 +335,6 @@ export class SurveyModalComponent {
   readonly canSubmit = computed<boolean>(() => {
     return this.requiredMissingCount() === 0;
   });
-
-  constructor() {
-    effect(
-      () => {
-        const isOpen = this.open();
-        const cid = this.effectiveCohortId();
-        if (isOpen && cid) {
-          this.loadForm();
-        }
-      },
-      { allowSignalWrites: true },
-    );
-  }
-
-  loadForm(): void {
-    const cid = this.effectiveCohortId();
-    if (!cid) return;
-
-    this.loading.set(true);
-    this.loadError.set(null);
-
-    this.surveysService.getSurveyForm(cid).subscribe({
-      next: data => {
-        this.form.set(data);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.loadError.set(surveyErrorMessage(err, this.i18n, 'surveys.respond.loadError'));
-        this.loading.set(false);
-      },
-    });
-  }
 
   getStandardQuestions(section: FormSection): FormQuestion[] {
     return section.questions.filter(q => q.questionType === 'SCALE_UTN_STANDARD');
@@ -440,29 +413,7 @@ export class SurveyModalComponent {
   }
 
   submitSurvey(): void {
-    const cid = this.effectiveCohortId();
-    if (!cid || !this.canSubmit() || this.submitting()) return;
-
-    this.submitting.set(true);
-    const answersList = Object.values(this.answers());
-
-    this.surveysService.submitResponses(cid, { answers: answersList }).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.open.set(false);
-        this.toast.success(
-          '¡Encuesta enviada con éxito!',
-          'Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.',
-        );
-        this.submitted.emit();
-      },
-      error: (err: unknown) => {
-        this.submitting.set(false);
-        this.toast.error(
-          this.i18n.t('surveys.respond.errorToastTitle'),
-          surveyErrorMessage(err, this.i18n, 'surveys.respond.errorToastBody'),
-        );
-      },
-    });
+    if (!this.form() || !this.canSubmit() || this.submitting()) return;
+    this.submitAnswers.emit(Object.values(this.answers()));
   }
 }

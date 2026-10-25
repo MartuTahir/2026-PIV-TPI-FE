@@ -28,7 +28,6 @@ describe('AUTO_GRADING_HELP_TOPICS', () => {
   it('has a help for exactly the concepts the person approved', () => {
     expect(Object.keys(AUTO_GRADING_HELP_TOPICS).sort()).toEqual([
       'classMethods',
-      'dryRun',
       'id',
       'limits',
       'profile',

@@ -1,9 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   inject,
+  input,
   signal,
   untracked,
   type WritableSignal,
@@ -15,24 +17,39 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
-  GenericInput,
   GenericSpinner,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { extractStateFromAuthorizeUrl, parseDiscordReturn } from '../../data-access/discord-return';
 import {
   ALL_NOTIFICATION_CATEGORIES,
+  type DiscordUserOAuthResponse,
   type NotificationCategory,
   type UpdatePersonalPreferencesRequest,
 } from '../../data-access/models/personal-preferences.model';
+import { telegramAppHref } from '../../data-access/telegram-app-link';
+import { NotificationPreferencesService } from '../../data-access/services/notification-preferences.service';
 import { PersonalPreferencesService } from '../../data-access/services/personal-preferences.service';
+import { NotificationMuteComponent } from '../notification-mute/notification-mute.component';
 import { DiscordMarkComponent } from '../discord-mark/discord-mark.component';
+import { DiscordReturnDrawerComponent } from '../discord-return-drawer/discord-return-drawer.component';
 import { NotificationGuideDrawerComponent } from '../notification-guide-drawer/notification-guide-drawer.component';
 import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component';
 
 type Channel = 'telegram' | 'discord';
+
+function toBackendCategory(category: string): string {
+  const cat = category.toUpperCase().trim();
+  if (cat === 'CHAT' || cat === 'MESSAGES') return 'MENSAJES';
+  if (cat === 'CHALLENGES') return 'DESAFIOS';
+  if (cat === 'GRADES' || cat === 'COURSES' || cat === 'ALERTS') return 'NOTAS';
+  if (cat === 'MARKET' || cat === 'AUCTIONS') return 'SUBASTAS';
+  return 'SISTEMA';
+}
 
 function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
   return a.size === b.length && b.every(code => a.has(code));
@@ -51,11 +68,12 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
-    GenericInput,
     GenericSpinner,
     GenericSwitch,
     DiscordMarkComponent,
+    DiscordReturnDrawerComponent,
     NotificationGuideDrawerComponent,
+    NotificationMuteComponent,
     TelegramMarkComponent,
     TPipe,
   ],
@@ -64,9 +82,14 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotificationChannelsComponent {
+  /** Professors also see how to set up the course bots; students only see their private chat. */
+  readonly forProfessor = input(false);
+
   private readonly preferencesService = inject(PersonalPreferencesService);
+  protected readonly webPreferencesService = inject(NotificationPreferencesService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   /** Personal channels and their categories, as the backend has them. */
   readonly preferencesResource = this.preferencesService.createPreferencesResource();
@@ -77,21 +100,21 @@ export class NotificationChannelsComponent {
     () => this.preferences()?.telegram_chat_id_masked ?? null,
   );
   readonly isDiscordLinked = computed(() => this.preferences()?.discord_linked ?? false);
-  readonly discordWebhookUrlMasked = computed(
-    () => this.preferences()?.discord_webhook_url_masked ?? null,
+
+  /** The six personal categories, always in the same order. */
+  readonly categories = computed<readonly NotificationCategory[]>(
+    () => ALL_NOTIFICATION_CATEGORIES,
   );
 
-  /** Categories the backend offers for personal channels, in catalog order. */
-  readonly categories = computed<readonly NotificationCategory[]>(() => {
-    const offered = this.preferences()?.available_categories ?? [];
-    return offered.length > 0 ? offered : ALL_NOTIFICATION_CATEGORIES;
-  });
+  readonly telegramOpenHref = computed(() => telegramAppHref(this.telegramDeepLink()));
 
   readonly telegramCategories = signal<ReadonlySet<NotificationCategory>>(new Set());
   readonly discordCategories = signal<ReadonlySet<NotificationCategory>>(new Set());
-  readonly discordWebhookInput = signal('');
-  /** Whether the Discord card shows its webhook field. */
-  readonly discordFormOpen = signal(false);
+  readonly discordOAuth = signal<DiscordUserOAuthResponse | null>(null);
+  readonly isGeneratingDiscordOAuth = signal(false);
+  readonly confirmingDiscord = signal(false);
+  readonly discordReturnOpen = signal(false);
+  readonly discordReturnError = signal<string | null>(null);
 
   readonly isSaving = signal(false);
   readonly isGeneratingTelegramCode = signal(false);
@@ -108,8 +131,7 @@ export class NotificationChannelsComponent {
     if (!saved) return false;
     return (
       !sameSet(this.telegramCategories(), saved.telegram_categories ?? []) ||
-      !sameSet(this.discordCategories(), saved.discord_categories ?? []) ||
-      this.discordWebhookInput().trim().length > 0
+      !sameSet(this.discordCategories(), saved.discord_categories ?? [])
     );
   });
 
@@ -130,6 +152,9 @@ export class NotificationChannelsComponent {
   );
 
   constructor() {
+    this.webPreferencesService.loadPreferences().subscribe({
+      error: () => undefined,
+    });
     effect(() => {
       const data = this.preferencesResource.value();
       if (!data) return;
@@ -143,6 +168,39 @@ export class NotificationChannelsComponent {
 
   categoryHint(category: NotificationCategory): string {
     return this.i18n.t(`notifications.personalPreferences.matrix.categoryHints.${category}`);
+  }
+
+  isWebCategoryEnabled(category: NotificationCategory): boolean {
+    return this.webPreferencesService.isCategoryEnabled(toBackendCategory(category));
+  }
+
+  setWebCategory(category: NotificationCategory, on: boolean): void {
+    const backendKey = toBackendCategory(category);
+    const prev = this.webPreferencesService.isCategoryEnabled(backendKey);
+    this.webPreferencesService.setCategoryEnabled(backendKey, on);
+    this.webPreferencesService.updatePreferences({ categories: { [backendKey]: on } }).subscribe({
+      next: () => this.toast.success(this.i18n.t('notifications.preferences.savedSuccess')),
+      error: () => {
+        this.webPreferencesService.setCategoryEnabled(backendKey, prev);
+        this.toast.error(this.i18n.t('notifications.preferences.savedError'));
+      },
+    });
+  }
+
+  isSoundEnabled(): boolean {
+    return this.webPreferencesService.soundEnabled();
+  }
+
+  setSoundEnabled(on: boolean): void {
+    const prev = this.isSoundEnabled();
+    this.webPreferencesService.setSoundEnabled(on);
+    this.webPreferencesService.updatePreferences({ sound_enabled: on }).subscribe({
+      next: () => this.toast.success(this.i18n.t('notifications.preferences.soundSavedSuccess')),
+      error: () => {
+        this.webPreferencesService.setSoundEnabled(prev);
+        this.toast.error(this.i18n.t('notifications.preferences.soundSavedError'));
+      },
+    });
   }
 
   isSelected(channel: Channel, category: NotificationCategory): boolean {
@@ -159,10 +217,6 @@ export class NotificationChannelsComponent {
       next.delete(category);
     }
     this.selection(channel).set(next);
-  }
-
-  toggleDiscordForm(): void {
-    this.discordFormOpen.update(open => !open);
   }
 
   onGenerateTelegramCode(): void {
@@ -208,8 +262,8 @@ export class NotificationChannelsComponent {
     } else if (target === 'discord') {
       this.preferencesService.unlinkDiscord().subscribe({
         next: () => {
-          this.discordWebhookInput.set('');
-          this.discordFormOpen.set(false);
+          this.discordOAuth.set(null);
+          this.discordReturnOpen.set(false);
           this.toast.success(this.i18n.t('notifications.personalPreferences.discordUnlinked'));
           this.preferencesResource.reload();
         },
@@ -225,19 +279,93 @@ export class NotificationChannelsComponent {
     this.resetFrom(saved?.telegram_categories ?? [], saved?.discord_categories ?? []);
   }
 
+  onLinkDiscord(): void {
+    if (this.isGeneratingDiscordOAuth()) {
+      return;
+    }
+    // Open during the click, before the request returns, so the browser does not block it.
+    const popup = window.open('', '_blank');
+    this.isGeneratingDiscordOAuth.set(true);
+    this.discordReturnError.set(null);
+    this.preferencesService.issueDiscordOAuth().subscribe({
+      next: response => {
+        this.isGeneratingDiscordOAuth.set(false);
+        const url = discordAuthorizeUrl(response);
+        if (!url) {
+          popup?.close();
+          this.toast.error(this.i18n.t('notifications.personalPreferences.errorGeneratingDiscord'));
+          return;
+        }
+        this.discordOAuth.set({ ...response, authorize_url: url });
+        this.discordReturnOpen.set(true);
+        if (popup) {
+          popup.location.href = url;
+        } else {
+          window.open(url, '_blank', 'noopener,noreferrer');
+        }
+      },
+      error: (error: unknown) => {
+        this.isGeneratingDiscordOAuth.set(false);
+        popup?.close();
+        const detail = discordErrorDetail(error);
+        this.toast.error(
+          detail ?? this.i18n.t('notifications.personalPreferences.errorGeneratingDiscord'),
+        );
+      },
+    });
+  }
+
+  reopenDiscordAuthorize(): void {
+    const url = this.discordOAuth()?.authorize_url;
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  confirmDiscordReturn(pasted: string): void {
+    const issued = this.discordOAuth();
+    if (!issued || this.confirmingDiscord()) {
+      return;
+    }
+    const fallbackState = extractStateFromAuthorizeUrl(issued.authorize_url);
+    const parsed = parseDiscordReturn(pasted, fallbackState);
+    if (!parsed.state || !parsed.code) {
+      this.discordReturnError.set('notifications.discordReturn.invalidUser');
+      return;
+    }
+    this.confirmingDiscord.set(true);
+    this.discordReturnError.set(null);
+    this.preferencesService
+      .confirmDiscordOAuth({ state: parsed.state, code: parsed.code })
+      .subscribe({
+        next: () => {
+          this.confirmingDiscord.set(false);
+          this.discordReturnOpen.set(false);
+          this.discordOAuth.set(null);
+          this.toast.success(this.i18n.t('notifications.personalPreferences.discordLinked'));
+          this.preferencesResource.reload();
+        },
+        error: () => {
+          this.confirmingDiscord.set(false);
+          this.discordReturnError.set('notifications.personalPreferences.errorGeneratingDiscord');
+        },
+      });
+  }
+
+  onDiscordReturnClosed(): void {
+    this.discordReturnOpen.set(false);
+    this.discordReturnError.set(null);
+  }
+
   onSavePreferences(): void {
     this.isSaving.set(true);
-    const webhook = this.discordWebhookInput().trim();
     const request: UpdatePersonalPreferencesRequest = {
       telegram_categories: [...this.telegramCategories()],
       discord_categories: [...this.discordCategories()],
-      ...(webhook.length > 0 ? { discord_webhook_url: webhook } : {}),
     };
     this.preferencesService.updatePreferences(request).subscribe({
       next: () => {
         this.isSaving.set(false);
-        this.discordWebhookInput.set('');
-        this.discordFormOpen.set(false);
         this.toast.success(this.i18n.t('notifications.personalPreferences.savedSuccess'));
         this.preferencesResource.reload();
       },
@@ -249,9 +377,8 @@ export class NotificationChannelsComponent {
   }
 
   formatExpiresAt(iso: string): string {
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return iso;
-    return new Intl.DateTimeFormat(this.i18n.locale(), { timeStyle: 'short' }).format(date);
+    const formatted = this.regional.time(iso);
+    return formatted || iso;
   }
 
   private selection(channel: Channel): WritableSignal<ReadonlySet<NotificationCategory>> {
@@ -264,6 +391,22 @@ export class NotificationChannelsComponent {
   ): void {
     this.telegramCategories.set(new Set(telegram));
     this.discordCategories.set(new Set(discord));
-    this.discordWebhookInput.set('');
   }
+}
+
+/** Authorize URL, whether the wire kept snake_case or the client folded it. */
+function discordAuthorizeUrl(response: DiscordUserOAuthResponse | null | undefined): string | null {
+  if (!response) return null;
+  const raw = response as DiscordUserOAuthResponse & { authorizeUrl?: string };
+  const url = raw.authorize_url ?? raw.authorizeUrl ?? '';
+  return url.startsWith('https://') ? url : null;
+}
+
+/** Sentence the server sent with the failure, when it has one. */
+function discordErrorDetail(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse)) return null;
+  const body: unknown = error.error;
+  if (!body || typeof body !== 'object') return null;
+  const detail = (body as { detail?: unknown }).detail;
+  return typeof detail === 'string' && detail.trim() ? detail.trim() : null;
 }

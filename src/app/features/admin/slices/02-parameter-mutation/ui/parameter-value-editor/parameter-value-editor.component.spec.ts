@@ -1,7 +1,7 @@
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   createParameterValueDraft,
   ParameterValueDraft,
@@ -21,7 +21,7 @@ describe('ParameterValueEditorComponent', () => {
       providers: [provideSpanishI18n()],
     }).compileComponents();
     showErrors = signal(false);
-    draft = createParameterValueDraft(signal(source), showErrors);
+    draft = createParameterValueDraft(signal(source), showErrors, spanishI18n());
     fixture = TestBed.createComponent(ParameterValueEditorComponent);
     fixture.componentRef.setInput('draft', draft);
     fixture.componentRef.setInput('locked', locked);

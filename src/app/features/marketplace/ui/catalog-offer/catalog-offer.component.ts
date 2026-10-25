@@ -48,6 +48,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
         class="art-icon"
         [kind]="offer().kind"
         [tier]="offer().tier"
+        [variant]="offer().variant"
         [size]="artSize()"
       />
     </ng-template>
@@ -173,6 +174,9 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
       <!-- TODO(ui-kit#pending): GenericOfferCard names the offer with a fixed <h3> and has no
            heading level input; under the page's <h1> the list view uses <h2>. -->
       <generic-offer-card
+        [dealLabel]="'kit.offer.deal' | t"
+        [wasTerm]="'kit.offer.was' | t"
+        [discountTerm]="'kit.offer.discount' | t"
         [name]="offer().name"
         [typeLabel]="offer().typeLabel"
         [effect]="offer().effect"

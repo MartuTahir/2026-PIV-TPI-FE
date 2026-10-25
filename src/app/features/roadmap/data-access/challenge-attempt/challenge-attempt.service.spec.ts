@@ -554,6 +554,47 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     );
     expect(toastInfo).not.toHaveBeenCalledWith(expect.stringContaining('No se pudo abrir'));
   });
+  it('tells the student that the teacher has not validated the challenge yet', () => {
+    service.open(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: '/errors/refactoring-baseline-not-ready',
+        title: 'Baseline not ready',
+        status: 409,
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
+    expect(toastError).toHaveBeenLastCalledWith(
+      'El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.',
+    );
+  });
+
+  it('tells the student that a challenge just saved is still being prepared', () => {
+    service.open(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        code: 'ENGINE_CHALLENGE_UNAVAILABLE',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
+    expect(toastError).toHaveBeenLastCalledWith(
+      'Este desafío todavía se está preparando. Probá de nuevo en uno o dos minutos.',
+    );
+  });
+
   describe('instant launch screen (practical nodes)', () => {
     const intentos = '/api/engine-challenge/challenges/chal-1/intentos';
     const eligible = {

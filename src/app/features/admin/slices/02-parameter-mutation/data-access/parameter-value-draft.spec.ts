@@ -1,5 +1,8 @@
 import { signal, WritableSignal } from '@angular/core';
 
+import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../core/i18n';
+
 import {
   createParameterValueDraft,
   ParameterValueDraft,
@@ -19,6 +22,7 @@ describe('createParameterValueDraft', () => {
   function draftOf(
     source: ParameterValueSource,
     showErrors = false,
+    i18n: I18nPort = spanishI18n(),
   ): {
     draft: ParameterValueDraft;
     source: WritableSignal<ParameterValueSource>;
@@ -27,7 +31,7 @@ describe('createParameterValueDraft', () => {
     const sourceSignal = signal(source);
     const errorsSignal = signal(showErrors);
     return {
-      draft: createParameterValueDraft(sourceSignal, errorsSignal),
+      draft: createParameterValueDraft(sourceSignal, errorsSignal, i18n),
       source: sourceSignal,
       showErrors: errorsSignal,
     };
@@ -117,6 +121,129 @@ describe('createParameterValueDraft', () => {
 
     expect(draft.sortsByValue()).toBe(false);
     expect(draft.objectFields().map(field => field.key)).toEqual(['mandatory', 'optional']);
+  });
+
+  describe('dynamic parameters', () => {
+    it('uses the declared BOOLEAN type and accepts false as a value', () => {
+      const { draft } = draftOf(
+        {
+          key: 't10.unit.enabled',
+          value: false,
+          valueType: 'BOOLEAN',
+          isDynamic: true,
+        },
+        true,
+      );
+
+      expect(draft.isBooleanScalar()).toBe(true);
+      expect(draft.booleanScalarValue()).toBe(false);
+      draft.setBooleanValue(true);
+      expect(draft.finalValue()).toBe(true);
+      expect(draft.hasValueError()).toBe(false);
+    });
+
+    it('validates dynamic numeric bounds from declared constraints', () => {
+      const { draft } = draftOf(
+        {
+          key: 't10.unit.characters_limit',
+          value: 6,
+          valueType: 'INTEGER',
+          isDynamic: true,
+          constraints: { min: 1, max: 12 },
+        },
+        true,
+      );
+
+      draft.setValue(13);
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.numberRange');
+
+      draft.setValue(12);
+      expect(draft.hasValueError()).toBe(false);
+
+      draft.setValue(1.5);
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.integerType');
+    });
+
+    it('uses JSON for dynamic arrays and enforces declared item bounds', () => {
+      const { draft } = draftOf(
+        {
+          key: 't10.unit.allowed_tags',
+          value: ['story'],
+          valueType: 'ARRAY',
+          isDynamic: true,
+          constraints: { min_items: 2, max_items: 4 },
+        },
+        true,
+      );
+
+      expect(draft.isJsonStructure()).toBe(true);
+      draft.setJsonValueText('["story"]');
+      expect(draft.finalValue()).toEqual(['story']);
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.arrayRange');
+
+      draft.setJsonValueText('{invalid');
+      expect(draft.valueErrorKey()).toBe('courses.parameters.invalidJson');
+    });
+
+    it('validates dynamic strings with snake_case and camelCase constraints', () => {
+      const { draft } = draftOf(
+        {
+          key: 't09.market.code',
+          value: 'AB-1',
+          valueType: 'STRING',
+          isDynamic: true,
+          constraints: {
+            min_length: 3,
+            maxLength: 8,
+            pattern: '^[A-Z]{2}-[0-9]+$',
+            allow_blank: true,
+          },
+        },
+        true,
+      );
+
+      draft.setValue('x');
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.stringLength');
+
+      draft.setValue('invalid');
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.stringPattern');
+
+      draft.setValue('CD-42');
+      expect(draft.hasValueError()).toBe(false);
+
+      draft.setValue('');
+      expect(draft.hasValueError()).toBe(false);
+    });
+
+    it('validates dynamic object shape, required keys and numeric property bounds', () => {
+      const { draft } = draftOf(
+        {
+          key: 't10.course.window',
+          value: { minimum: 1, maximum: 10 },
+          valueType: 'OBJECT',
+          isDynamic: true,
+          constraints: {
+            required_keys: ['minimum', 'maximum'],
+            min_properties: 2,
+            max_properties: 3,
+            value_min: 1,
+            value_max: 20,
+          },
+        },
+        true,
+      );
+
+      draft.setJsonValueText('{"minimum":0,"maximum":10}');
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.objectValueRange');
+
+      draft.setJsonValueText('{"minimum":1}');
+      expect(draft.valueErrorKey()).toBe(
+        'courses.parameters.dynamicValue.errors.objectRequiredKeys',
+      );
+
+      draft.setJsonValueText('{"minimum":1,"maximum":10}');
+      expect(draft.hasValueError()).toBe(false);
+    });
   });
 
   describe('level curve (PAR-09)', () => {
@@ -332,5 +459,24 @@ describe('createParameterValueDraft', () => {
 
     expect([par04.prefixLabel(), par04.unitLabel()]).toEqual(['±', '%']);
     expect([unknown.prefixLabel(), unknown.unitLabel()]).toEqual(['', '']);
+  });
+});
+
+describe('createParameterValueDraft labels', () => {
+  it('names the options the platform ships in the language of the app', () => {
+    const source = { key: 'PAR-01', value: { easy: 100, medium: 250, hard: 500 } };
+    const english = createParameterValueDraft(signal(source), signal(false), englishI18n());
+    const spanish = createParameterValueDraft(signal(source), signal(false), spanishI18n());
+
+    expect(english.labelOf('easy')).toBe('Easy');
+    expect(spanish.labelOf('easy')).toBe('Fácil');
+    expect(english.unitLabel()).toBe('XP');
+  });
+
+  it('keeps the name of an option a user wrote, whatever the language', () => {
+    const source = { key: 'PAR-01', value: { easy: 100, muy_fácil: 50 } };
+    const english = createParameterValueDraft(signal(source), signal(false), englishI18n());
+
+    expect(english.labelOf('muy_fácil')).toBe('Muy fácil');
   });
 });

@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import {
+  ORGANIZATION_FAVICON_ACCEPT,
   ORGANIZATION_LOGO_ACCEPT,
   normalizeDomainString,
 } from '../../../../../../core/config/system-settings';
@@ -47,10 +48,13 @@ import {
   applyTimeCycle,
   extractTimeCycle,
   isSelectableTimeCycle,
+  organizationFaviconType,
   organizationLogoType,
   parseDomainInputs,
+  readOrganizationFavicon,
   readOrganizationLogo,
   validateNewDomainInput,
+  validateOrganizationFaviconFile,
   validateOrganizationLogoFile,
 } from '../../data-access/system-settings-form';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
@@ -59,6 +63,7 @@ import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 export interface SettingFieldChange {
   field:
     | 'organizationLogo'
+    | 'organizationFavicon'
     | 'language'
     | 'timeZone'
     | 'dateTimeFormat'
@@ -216,6 +221,18 @@ export class SystemSettingsFormComponent {
     computation: () => null,
   });
 
+  /** `accept` of the favicon picker: SVG, PNG, WebP and ICO. */
+  readonly faviconAccept = ORGANIZATION_FAVICON_ACCEPT;
+
+  /**
+   * Problem of the last picked favicon, as a translation key. It resets when the draft's favicon
+   * changes, so a kept or discarded pick never leaves a stale error behind.
+   */
+  protected readonly faviconError = linkedSignal<string, string | null>({
+    source: () => this.draft().organizationFavicon,
+    computation: () => null,
+  });
+
   /** Candidate domain typed into the add-domain input. */
   readonly newDomain = signal('');
   readonly newDomainError = signal<string | null>(null);
@@ -280,6 +297,39 @@ export class SystemSettingsFormComponent {
     // A read still in flight must not bring the removed logo back.
     this.logoPick++;
     this.fieldChange.emit({ field: 'organizationLogo', value: '' });
+  }
+
+  /** Pick whose read is the latest: an older read that finishes later is dropped. */
+  private faviconPick = 0;
+
+  protected onFaviconSelected(files: File[]): void {
+    const file = files[0];
+    if (!file) return;
+    const pick = ++this.faviconPick;
+    const type = organizationFaviconType(file);
+    const error = validateOrganizationFaviconFile(file);
+    if (error || !type) {
+      this.faviconError.set(error ?? 'admin.settings.errors.faviconFormat');
+      return;
+    }
+    this.faviconError.set(null);
+    const faviconAtPick = this.draft().organizationFavicon;
+    void readOrganizationFavicon(file, type)
+      .then(dataUrl => {
+        if (pick === this.faviconPick && this.draft().organizationFavicon === faviconAtPick) {
+          this.fieldChange.emit({ field: 'organizationFavicon', value: dataUrl });
+        }
+      })
+      .catch(() => {
+        if (pick === this.faviconPick) {
+          this.faviconError.set('admin.settings.errors.faviconReadFailed');
+        }
+      });
+  }
+
+  protected removeFavicon(): void {
+    this.faviconPick++;
+    this.fieldChange.emit({ field: 'organizationFavicon', value: '' });
   }
 
   protected onNewDomainInput(value: string): void {

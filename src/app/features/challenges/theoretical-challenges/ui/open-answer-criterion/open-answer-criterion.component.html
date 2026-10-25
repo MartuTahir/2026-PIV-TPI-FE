@@ -1,0 +1,109 @@
+@if (catalog().length > 0) {
+  <generic-select
+    [label]="'theoretical.rubric.presetLabel' | t"
+    [placeholder]="'theoretical.rubric.presetPlaceholder' | t"
+    [hint]="chosenDescription()"
+    [options]="options()"
+    [value]="rubricRef()?.id ?? ''"
+    (valueChange)="choose($event)"
+  />
+} @else if (catalogFailed()) {
+  <generic-callout tone="warning" [title]="'theoretical.rubric.catalogFailedTitle' | t">
+    <p>{{ 'theoretical.rubric.catalogFailedBody' | t }}</p>
+  </generic-callout>
+}
+
+<generic-textarea
+  [label]="'theoretical.rubric.fieldLabel' | t"
+  [hint]="'theoretical.rubric.fieldHint' | t"
+  [placeholder]="'theoretical.rubric.fieldPlaceholder' | t"
+  [rows]="4"
+  [maxLength]="maxLength"
+  [showCount]="true"
+  [value]="text()"
+  (valueChange)="type($event)"
+  [error]="error()"
+/>
+
+<div class="assistant">
+  @if (suggesting()) {
+    <generic-spinner size="sm" [label]="'theoretical.rubric.suggesting' | t" />
+    <p class="muted">{{ 'theoretical.rubric.suggestingWait' | t }}</p>
+    <generic-button variant="ghost" size="sm" (click)="cancelSuggest()">
+      {{ 'theoretical.rubric.cancel' | t }}
+    </generic-button>
+  } @else {
+    <generic-button variant="secondary" size="sm" [disabled]="!canSuggest()" (click)="suggest()">
+      {{ 'theoretical.rubric.improve' | t }}
+    </generic-button>
+    @if (suggestHint(); as hint) {
+      <p class="muted">{{ hint | t }}</p>
+    }
+  }
+</div>
+
+@if (failure(); as view) {
+  <generic-callout tone="danger" [title]="'theoretical.rubric.errorTitle' | t">
+    <p>{{ view.message }}</p>
+    @for (violation of view.violations; track violation) {
+      <p>{{ violation }}</p>
+    }
+  </generic-callout>
+}
+
+@if (suggestion(); as proposal) {
+  <section class="proposal" [attr.aria-label]="'theoretical.rubric.proposalTitle' | t">
+    <h4>{{ 'theoretical.rubric.proposalTitle' | t }}</h4>
+    <div class="compare">
+      <div>
+        <span class="compare-label">{{ 'theoretical.rubric.current' | t }}</span>
+        @if (text().trim()) {
+          <p class="compare-text">{{ text() }}</p>
+        } @else {
+          <p class="muted">{{ 'theoretical.rubric.currentEmpty' | t }}</p>
+        }
+      </div>
+      <div>
+        <span class="compare-label">{{ 'theoretical.rubric.proposed' | t }}</span>
+        <p class="compare-text">{{ proposal.gradingInstructions }}</p>
+      </div>
+    </div>
+    @if (proposal.rationale) {
+      <p class="muted">
+        <strong>{{ 'theoretical.rubric.rationale' | t }}</strong>
+        {{ proposal.rationale }}
+      </p>
+    }
+    @if (proposalTooLong()) {
+      <p class="muted" role="status">
+        {{ 'theoretical.rubric.proposalTooLong' | t: { max: maxLength } }}
+      </p>
+    }
+    @if (proposalStale()) {
+      <p class="muted" role="status">{{ 'theoretical.rubric.proposalStale' | t }}</p>
+    }
+    <div class="proposal-actions">
+      <generic-button
+        variant="primary"
+        size="sm"
+        [disabled]="proposalTooLong() || proposalStale()"
+        (click)="useSuggestion()"
+      >
+        {{ 'theoretical.rubric.useProposal' | t }}
+      </generic-button>
+      <generic-button variant="ghost" size="sm" (click)="discardSuggestion()">
+        {{ 'theoretical.rubric.discardProposal' | t }}
+      </generic-button>
+    </div>
+  </section>
+}
+
+<generic-confirm-modal
+  [(open)]="confirmOpen"
+  [title]="'theoretical.rubric.replaceTitle' | t"
+  [message]="'theoretical.rubric.replaceMessage' | t: { title: pendingRubric()?.title ?? '' }"
+  [confirmLabel]="'theoretical.rubric.replaceConfirm' | t"
+  [cancelLabel]="'theoretical.rubric.cancel' | t"
+  (confirmed)="confirmReplace()"
+  (cancelled)="cancelReplace()"
+/>

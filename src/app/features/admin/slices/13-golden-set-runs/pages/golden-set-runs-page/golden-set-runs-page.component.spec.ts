@@ -1,4 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, of, Subject } from 'rxjs';
@@ -11,7 +12,11 @@ import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing'
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { CalibrationRun } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
-import { GoldenSetRunsPageComponent } from './golden-set-runs-page.component';
+import {
+  GoldenSetRunsPageComponent,
+  RUNS_REFRESH_MS,
+  STARTED_RUN_MAX_WAITS,
+} from './golden-set-runs-page.component';
 
 interface ResourceState<T> {
   value?: T;
@@ -80,15 +85,50 @@ interface SetupResult {
   activeResource: FakeResource<unknown>;
 }
 
+interface LiveResource extends FakeResource<unknown> {
+  /** The last answer of the query. */
+  answer: WritableSignal<unknown>;
+  isLoading: WritableSignal<boolean>;
+  error: WritableSignal<unknown>;
+}
+
+/**
+ * A runs query whose answer can change during the test, like the real `httpResource`: reading
+ * `value()` while the query is in error throws.
+ */
+function liveResource(initial: unknown): LiveResource {
+  const answer = signal<unknown>(initial);
+  const error = signal<unknown>(undefined);
+  const fake: LiveResource = {
+    answer,
+    value: () => {
+      if (error()) {
+        throw new Error('Resource is currently in an error state');
+      }
+      return answer();
+    },
+    error,
+    isLoading: signal(false),
+    reload: () => {
+      fake.reloadCalls++;
+      return true;
+    },
+    reloadCalls: 0,
+  };
+  return fake;
+}
+
 function setup(overrides?: {
   runs?: ResourceState<unknown>;
+  resource?: FakeResource<unknown>;
   active?: ResourceState<unknown>;
   chat?: () => Observable<unknown>;
 }): SetupResult {
   const startSubject = new Subject<unknown>();
   const startMock = vi.fn(() => startSubject.asObservable());
   const getRunMock = vi.fn(() => new Subject<unknown>().asObservable());
-  const runsResource = stubResource<unknown>(overrides?.runs ?? { value: RUNS });
+  const runsResource =
+    overrides?.resource ?? stubResource<unknown>(overrides?.runs ?? { value: RUNS });
   const candidatesResource = stubResource<unknown>({ value: CANDIDATES });
   const activeResource = stubResource<unknown>(overrides?.active ?? { value: CANDIDATES.items[1] });
   const targetResource = stubResource<unknown>({ value: null });
@@ -593,6 +633,7 @@ describe('GoldenSetRunsPageComponent', () => {
     it('tells what happened to the evaluator when a passed run carries its promotion', () => {
       const { component } = setup();
 
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
       component.selectedRun.set({
         id: 'run-1',
         state: 'PASSED',
@@ -610,6 +651,7 @@ describe('GoldenSetRunsPageComponent', () => {
     it('tells an evaluator activated without being assigned (promotion turned off)', () => {
       const { component } = setup();
 
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
       component.selectedRun.set({
         id: 'run-1',
         state: 'PASSED',
@@ -634,6 +676,7 @@ describe('GoldenSetRunsPageComponent', () => {
     it('names a promotion state it has no text for instead of showing a dictionary key', () => {
       const { component } = setup();
 
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
       component.selectedRun.set({
         id: 'run-1',
         state: 'PASSED',
@@ -649,6 +692,7 @@ describe('GoldenSetRunsPageComponent', () => {
       const { fixture, component, candidatesResource } = setup();
 
       candidatesResource.isLoading = (): boolean => true;
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
       component.selectedRun.set(null);
       fixture.componentRef.changeDetectorRef.markForCheck();
       fixture.detectChanges();
@@ -672,6 +716,147 @@ describe('GoldenSetRunsPageComponent', () => {
       answers.complete();
       expect(component.selecting()).toBeNull();
       expect(choose()).toBe(false);
+    });
+  });
+
+  describe('refresh while a run has not finished', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('does not refresh the list when every run already finished', () => {
+      // GIVEN
+      const resource = liveResource(RUNS);
+      setup({ resource });
+
+      // WHEN
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * 3);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(0);
+    });
+
+    it('refreshes a queued run until it finishes, then stops', () => {
+      // GIVEN
+      const resource = liveResource([{ id: 'run-3', state: 'QUEUED' }, ...RUNS]);
+      const { fixture } = setup({ resource });
+
+      // WHEN the first interval passes
+      vi.advanceTimersByTime(RUNS_REFRESH_MS);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(1);
+
+      // WHEN the run is now running, then passed
+      resource.answer.set([{ id: 'run-3', state: 'RUNNING' }, ...RUNS]);
+      TestBed.tick();
+      vi.advanceTimersByTime(RUNS_REFRESH_MS);
+      expect(resource.reloadCalls).toBe(2);
+
+      resource.answer.set([{ id: 'run-3', state: 'PASSED', mae: 1.2 }, ...RUNS]);
+      TestBed.tick();
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * 3);
+
+      // THEN the table shows the finished run and the refresh stopped
+      fixture.detectChanges();
+      expect(resource.reloadCalls).toBe(2);
+      expect(fixture.componentInstance.hasUnfinishedRuns()).toBe(false);
+    });
+
+    it('keeps refreshing after a start until the started run is listed', () => {
+      // GIVEN
+      const resource = liveResource(RUNS);
+      const { fixture, startSubject } = setup({ resource });
+      startButton(fixture).click();
+
+      // WHEN the start answers 202 with the new run, which the list does not show yet
+      startSubject.next({ id: 'run-9', state: 'QUEUED' });
+      TestBed.tick();
+      expect(resource.reloadCalls).toBe(1);
+      vi.advanceTimersByTime(RUNS_REFRESH_MS);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(2);
+
+      // WHEN it shows up already finished
+      resource.answer.set([{ id: 'run-9', state: 'FAILED' }, ...RUNS]);
+      TestBed.tick();
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * 3);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(2);
+    });
+
+    it('waits while a load is in flight and stops when the load fails', () => {
+      // GIVEN
+      const resource = liveResource([{ id: 'run-3', state: 'RUNNING' }]);
+      resource.isLoading.set(true);
+      setup({ resource });
+
+      // WHEN
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * 2);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(0);
+
+      // WHEN the load fails
+      resource.isLoading.set(false);
+      resource.error.set(new HttpErrorResponse({ status: 503 }));
+      TestBed.tick();
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * 2);
+
+      // THEN the retry callout takes over
+      expect(resource.reloadCalls).toBe(0);
+    });
+
+    it('gives up on a started run the list never shows', () => {
+      // GIVEN
+      const resource = liveResource(RUNS);
+      const { fixture, startSubject } = setup({ resource });
+      startButton(fixture).click();
+      startSubject.next({ id: 'run-9', state: 'QUEUED' });
+      TestBed.tick();
+
+      // WHEN the list keeps answering without it
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * (STARTED_RUN_MAX_WAITS + 5));
+
+      // THEN the start reload plus one per allowed wait, and then nothing more
+      expect(resource.reloadCalls).toBe(1 + STARTED_RUN_MAX_WAITS);
+      expect(fixture.componentInstance.hasUnfinishedRuns()).toBe(false);
+    });
+
+    it('skips the refresh while the tab is hidden', () => {
+      // GIVEN
+      const resource = liveResource([{ id: 'run-3', state: 'RUNNING' }]);
+      setup({ resource });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+
+      try {
+        // WHEN
+        vi.advanceTimersByTime(RUNS_REFRESH_MS * 3);
+
+        // THEN
+        expect(resource.reloadCalls).toBe(0);
+      } finally {
+        delete (document as { visibilityState?: unknown }).visibilityState;
+      }
+    });
+
+    it('stops refreshing when the page is left', () => {
+      // GIVEN
+      const resource = liveResource([{ id: 'run-3', state: 'QUEUED' }]);
+      const { fixture } = setup({ resource });
+
+      // WHEN
+      fixture.destroy();
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * 2);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(0);
     });
   });
 });

@@ -30,10 +30,13 @@ docker-compose.yml
 # Local AI tool outputs
 .impeccable/
 graphify-out/
+playwright-report/
+test-results/
 .skill-hub/
 .harness/bypass.log
 .harness/status.log
-.claude/qa-config.md
+.claude/
+.atl/
 
 # ui-review reports are generated per run
 docs/skills/ui-review/reports/

@@ -9,9 +9,11 @@ import {
 
 import {
   GenericButtonStyle,
+  GenericCheckbox,
   GenericIcon,
   GenericSelect,
   GenericSelectOption,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
@@ -45,9 +47,34 @@ const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
 @Component({
   selector: 'app-parameter-value-editor',
   standalone: true,
-  imports: [GenericButtonStyle, GenericIcon, GenericSelect, TPipe],
+  imports: [
+    GenericButtonStyle,
+    GenericCheckbox,
+    GenericIcon,
+    GenericSelect,
+    GenericTextarea,
+    TPipe,
+  ],
   template: `
-    @if (draft().isPar15()) {
+    @if (draft().isBooleanScalar()) {
+      <generic-checkbox
+        [label]="draft().parameterName()"
+        [checked]="draft().booleanScalarValue()"
+        [error]="draft().valueErrorKey() ? (draft().valueErrorKey() | t) : ''"
+        [disabled]="locked()"
+        (checkedChange)="draft().setBooleanValue($event)"
+      />
+    } @else if (draft().isJsonStructure()) {
+      <generic-textarea
+        [label]="draft().parameterName()"
+        [hint]="'courses.parameters.jsonHint' | t"
+        [rows]="8"
+        [value]="draft().jsonValueText()"
+        [error]="draft().valueErrorKey() ? (draft().valueErrorKey() | t) : ''"
+        [disabled]="locked()"
+        (valueChange)="draft().setJsonValueText($event)"
+      />
+    } @else if (draft().isPar15()) {
       <generic-select
         [label]="'admin.parameterEditor.frequencyLabel' | t"
         [options]="par15Options"
@@ -93,7 +120,7 @@ const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
                 class="field-input"
                 [value]="field.value ?? ''"
                 [disabled]="locked() || draft().isFixedField(field.key)"
-                [attr.aria-invalid]="draft().valueError() ? true : null"
+                [attr.aria-invalid]="draft().hasValueError() ? true : null"
                 [attr.aria-describedby]="fieldDescribedBy(field.key)"
                 (input)="onObjectPropertyChange(field.key, $event)"
               />
@@ -206,11 +233,15 @@ const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
           <input
             type="number"
             class="field-input"
-            [attr.aria-label]="'admin.parameterEditor.newNumericValueLabel' | t"
+            [attr.aria-label]="
+              draft().isDynamic()
+                ? draft().parameterName()
+                : ('admin.parameterEditor.newNumericValueLabel' | t)
+            "
             [value]="draft().numericScalarValue()"
             [disabled]="locked()"
-            [attr.aria-invalid]="draft().valueError() ? true : null"
-            [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
+            [attr.aria-invalid]="draft().hasValueError() ? true : null"
+            [attr.aria-describedby]="draft().hasValueError() ? idPrefix() + 'value-error' : null"
             (input)="onNumericChange($event)"
             [placeholder]="'admin.parameterEditor.newNumericValuePlaceholder' | t"
           />
@@ -225,19 +256,23 @@ const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
         <input
           type="text"
           class="field-input text-field"
-          [attr.aria-label]="'admin.parameterEditor.newTextValueLabel' | t"
+          [attr.aria-label]="
+            draft().isDynamic()
+              ? draft().parameterName()
+              : ('admin.parameterEditor.newTextValueLabel' | t)
+          "
           [value]="draft().stringScalarValue()"
           [disabled]="locked()"
-          [attr.aria-invalid]="draft().valueError() ? true : null"
-          [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
+          [attr.aria-invalid]="draft().hasValueError() ? true : null"
+          [attr.aria-describedby]="draft().hasValueError() ? idPrefix() + 'value-error' : null"
           (input)="onStringChange($event)"
         />
       </div>
     }
 
-    @if (draft().valueError()) {
-      <div class="field-error-msg" [id]="idPrefix() + 'value-error'">
-        {{ draft().valueError() }}
+    @if (draft().hasValueError() && !draft().isBooleanScalar() && !draft().isJsonStructure()) {
+      <div class="field-error-msg" [id]="idPrefix() + 'value-error'" role="alert">
+        {{ draft().valueErrorKey() ? (draft().valueErrorKey() | t) : draft().valueError() }}
       </div>
     }
     @if (draft().extrasError()) {

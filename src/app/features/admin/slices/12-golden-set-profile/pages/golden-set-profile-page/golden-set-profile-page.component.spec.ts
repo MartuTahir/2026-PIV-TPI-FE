@@ -259,14 +259,17 @@ describe('GoldenSetProfilePageComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
-      // WHEN it goes forward through the steps
+      // WHEN it goes forward through the steps with the right arrow and closes with the cross
       const steps: string[] = [];
       for (let index = 0; index < 3; index++) {
         steps.push(document.querySelector('[role="dialog"] .step')?.textContent?.trim() ?? '');
         const navigation = document.querySelectorAll<HTMLButtonElement>(
           '[role="dialog"] .nav button',
         );
-        navigation[navigation.length - 1]?.click();
+        const closeCross = document.querySelector<HTMLButtonElement>(
+          '[role="dialog"] button[aria-label="Cerrar la ayuda"]',
+        );
+        (index < 2 ? navigation[navigation.length - 1] : closeCross)?.click();
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -430,14 +433,19 @@ describe('GoldenSetProfilePageComponent', () => {
     );
   });
 
-  it('links to the calibration runs and to the governance, styled as kit buttons', () => {
+  it('links to the calibration screens that remain, styled as kit buttons', () => {
     const { fixture } = setup();
 
     const runs = host(fixture).querySelector('a[href="/admin/llm/golden-set/runs"]');
-    const governance = host(fixture).querySelector('a[href="/admin/llm/golden-set/governance"]');
+    const templates = host(fixture).querySelector(
+      'a[href="/admin/llm/golden-set/rubric-templates"]',
+    );
+    const cases = host(fixture).querySelector('a[href="/admin/llm/golden-set/cases"]');
 
     expect(runs?.classList.contains('tpi-btn')).toBe(true);
-    expect(governance?.classList.contains('tpi-btn')).toBe(true);
+    expect(templates?.classList.contains('tpi-btn')).toBe(true);
+    expect(cases?.classList.contains('tpi-btn')).toBe(true);
+    expect(host(fixture).querySelector('a[href="/admin/llm/golden-set/governance"]')).toBeNull();
   });
 
   it('shows the profile inside a kit card, without the loading or an empty state', () => {

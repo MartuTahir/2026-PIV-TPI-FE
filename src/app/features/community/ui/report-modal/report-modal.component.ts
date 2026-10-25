@@ -59,6 +59,7 @@ export interface ReportDraft {
   ],
   template: `
     <generic-modal
+      [closeLabel]="'common.actions.close' | t"
       [open]="open()"
       (openChange)="open.set($event)"
       (closed)="reset()"

@@ -49,6 +49,7 @@ export function badgeShowcaseItem(
   i18n: I18nPort,
   badge: StudentBadge,
   earned: boolean,
+  imageUrl?: string,
 ): GenericAchievementBadge {
   const reason = badgeReason(i18n, badge);
   const date = earned ? badgeDate(i18n, badge.grantedIn) : '';
@@ -57,6 +58,8 @@ export function badgeShowcaseItem(
   return {
     id: badge.badgeId,
     label: badge.name,
+    imageUrl,
+    imageAlt: '',
     art: insigniaArtOf(badge.code),
     // Badges sharing an art (bronze, silver and gold milestones) differ by their own color
     color: insigniaColorOf(badge.code),

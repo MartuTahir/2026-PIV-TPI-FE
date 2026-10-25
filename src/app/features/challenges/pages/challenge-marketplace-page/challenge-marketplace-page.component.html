@@ -44,7 +44,7 @@
     </div>
     @if (resource.isLoading() && snapshot()) {
       <div class="refresh-status" aria-hidden="true">
-        <generic-spinner size="sm" />
+        <generic-spinner [label]="'kit.loading' | t" size="sm" />
       </div>
     }
 
@@ -262,6 +262,7 @@
             [previousLabel]="'challengeMarketplace.previousPage' | t"
             [nextLabel]="'challengeMarketplace.nextPage' | t"
             [pageLabel]="'challengeMarketplace.page' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
           />
         </div>
       }

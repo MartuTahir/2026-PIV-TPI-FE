@@ -11,6 +11,7 @@ function offer(overrides: Partial<CourseCatalogManageOffer> = {}): CourseCatalog
     customName: 'Escudo Arcano',
     coinPrice: 350,
     unitsSold: 0,
+    icon: { shape: 1, variant: 'default' },
     active: true,
     configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
     effectSummary: 'Absorbe un fallo.',
@@ -39,7 +40,7 @@ describe('toCatalogOfferView', () => {
       }),
       'ACTIVE',
     );
-    expectFields(life, { typeLabel: 'Vida extra', tone: 'danger', kind: 'heart', tier: 2 });
+    expectFields(life, { typeLabel: 'Vida extra', tone: 'danger', kind: 'heart' });
 
     const xp = toCatalogOfferView(
       i18n,
@@ -49,7 +50,7 @@ describe('toCatalogOfferView', () => {
       }),
       'ACTIVE',
     );
-    expectFields(xp, { tone: 'secondary', kind: 'xp-boost', tier: 2 });
+    expectFields(xp, { tone: 'secondary', kind: 'xp-boost' });
 
     const coins = toCatalogOfferView(
       i18n,
@@ -59,28 +60,20 @@ describe('toCatalogOfferView', () => {
       }),
       'ACTIVE',
     );
-    expectFields(coins, { tone: 'gold', kind: 'coins-boost', tier: 3 });
+    expectFields(coins, { tone: 'gold', kind: 'coins-boost' });
   });
 
-  it('grows the sprite tier with the strength, clamped to what the kit supports', () => {
-    const shield = (charges: number): number =>
-      toCatalogOfferView(
-        i18n,
-        offer({ configuration: { itemType: 'SHIELD', charges, applicableChallenges: 'ALL' } }),
-        'ACTIVE',
-      ).tier;
-    expect([shield(1), shield(3), shield(9)]).toEqual([1, 3, 4]);
+  it('draws the stored icon, whatever the strength of the item', () => {
+    const view = toCatalogOfferView(
+      i18n,
+      offer({
+        configuration: { itemType: 'SHIELD', charges: 9, applicableChallenges: 'ALL' },
+        icon: { shape: 2, variant: 'amber' },
+      }),
+      'ACTIVE',
+    );
 
-    const boost = (multiplier: number): number =>
-      toCatalogOfferView(
-        i18n,
-        offer({
-          itemType: 'BOOST_XP',
-          configuration: { itemType: 'BOOST_XP', multiplier, boostMode: 'TTL' },
-        }),
-        'ACTIVE',
-      ).tier;
-    expect([boost(1.25), boost(1.75), boost(2.5)]).toEqual([1, 2, 3]);
+    expectFields(view, { tier: 2, variant: 'amber' });
   });
 
   it('labels the publication state and flags non-active offers as paused', () => {

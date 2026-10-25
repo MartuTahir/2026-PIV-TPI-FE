@@ -15,6 +15,7 @@ import {
   CourseCatalogManageOffer,
   ItemType,
 } from './catalog-manage.models';
+import { itemIconOf } from './item-icon';
 import { marketProblemOf } from './market-api-error';
 
 /**
@@ -54,6 +55,9 @@ interface RawManageOffer {
   publicationRemainingMinutes?: number | null;
   publicationExpiredAt?: string | null;
   configuration: RawManageOfferConfiguration;
+  /** Absent on a tpi-market older than DEC-046. */
+  iconShape?: number | null;
+  iconVariant?: string | null;
   updatedAt?: string;
 }
 
@@ -104,6 +108,7 @@ export function mapOffer(raw: RawManageOffer): CourseCatalogManageOffer {
     publicationRemainingMinutes: raw.publicationRemainingMinutes ?? undefined,
     publicationExpiredAt: raw.publicationExpiredAt ?? undefined,
     configuration: mapConfiguration(raw.configuration, raw.itemType),
+    icon: itemIconOf(raw.itemType, raw, raw.configuration),
     effectSummary: raw.configuration.effectSummary,
     updatedAt: raw.updatedAt,
   };
