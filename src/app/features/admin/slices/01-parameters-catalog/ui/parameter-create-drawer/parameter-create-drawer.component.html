@@ -20,7 +20,7 @@
     }
 
     <div class="fields-grid">
-      <!-- Clave única -->
+      <!-- Unique key -->
       <generic-input
         class="field-span-2"
         [label]="'admin.backoffice.parameters.create.keyLabel' | t"
@@ -33,7 +33,7 @@
         [(value)]="paramKey"
       />
 
-      <!-- Nombre descriptivo -->
+      <!-- Descriptive name -->
       <generic-input
         class="field-span-2"
         [label]="'admin.backoffice.parameters.create.nameLabel' | t"
@@ -46,27 +46,52 @@
         [(value)]="name"
       />
 
-      <!-- Módulo responsable -->
+      <!-- Owning microservice -->
       <generic-select
         class="field-span-2"
         [label]="'admin.backoffice.parameters.create.serviceLabel' | t"
         [hint]="'admin.backoffice.parameters.create.serviceHint' | t"
         [options]="ownerMicroserviceOptions()"
         [disabled]="submitting()"
-        [(value)]="ownerMicroservice"
+        [value]="ownerMicroservice()"
+        (valueChange)="onOwnerMicroserviceChange($event)"
       />
 
-      <!-- Selector de capacidades declaradas / libre -->
+      <!-- Declared capabilities or manual entry -->
       <generic-select
         class="field-span-2"
         [label]="'admin.backoffice.parameters.create.capabilitySelectLabel' | t"
         [hint]="'admin.backoffice.parameters.create.capabilitySelectHint' | t"
         [options]="capabilityOptions()"
         [disabled]="submitting()"
-        [(value)]="selectedCapabilityKey"
+        [value]="selectedCapabilityKey()"
+        (valueChange)="onCapabilityChange($event)"
       />
 
-      @if (capabilities().length === 0 && !capabilitiesResource.isLoading()) {
+      @if (!ownerMicroservice()) {
+        <p class="field-span-2 empty-caps-hint">
+          {{ 'admin.backoffice.parameters.create.capabilitiesOwnerRequired' | t }}
+        </p>
+      } @else if (capabilitiesLoading()) {
+        <div class="field-span-2" aria-live="polite" role="status">
+          <generic-spinner
+            size="sm"
+            [label]="'admin.backoffice.parameters.create.capabilitiesLoading' | t"
+          />
+        </div>
+      } @else if (capabilitiesFailed()) {
+        <div class="field-span-2">
+          <generic-callout
+            tone="danger"
+            [title]="'admin.backoffice.parameters.create.capabilitiesLoadErrorTitle' | t"
+          >
+            <p>{{ 'admin.backoffice.parameters.create.capabilitiesLoadErrorBody' | t }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="retryCapabilities.emit()">
+              {{ 'admin.backoffice.parameters.create.capabilitiesRetry' | t }}
+            </generic-button>
+          </generic-callout>
+        </div>
+      } @else if (capabilities().length === 0) {
         <p class="field-span-2 empty-caps-hint">
           {{ 'admin.backoffice.parameters.create.emptyCapabilitiesHint' | t }}
         </p>
@@ -82,7 +107,7 @@
               @for (rej of rejectedCapabilities(); track rej.param_key) {
                 <li>
                   <strong>{{ rej.param_key }}</strong>
-                  : {{ rej.code }}
+                  : {{ 'admin.backoffice.parameters.create.rejectedReason' | t }}
                 </li>
               }
             </ul>
@@ -108,7 +133,7 @@
         }
       }
 
-      <!-- Clasificación (parameter_type) -->
+      <!-- Classification (parameter_type) -->
       <generic-select
         [label]="'admin.backoffice.parameters.create.paramTypeLabel' | t"
         [hint]="'admin.backoffice.parameters.create.paramTypeHint' | t"
@@ -117,7 +142,7 @@
         [(value)]="parameterType"
       />
 
-      <!-- Tipo de dato (value_type) -->
+      <!-- Value type (value_type) -->
       <generic-select
         [label]="'admin.backoffice.parameters.create.valueTypeLabel' | t"
         [hint]="'admin.backoffice.parameters.create.valueTypeHint' | t"
@@ -126,7 +151,7 @@
         [(value)]="valueType"
       />
 
-      <!-- Valor inicial por defecto (default_value) -->
+      <!-- Default value (default_value) -->
       @if (isJsonStructureType()) {
         <generic-textarea
           class="field-span-2"
@@ -152,7 +177,7 @@
         />
       }
 
-      <!-- Descripción funcional -->
+      <!-- Functional description -->
       <generic-textarea
         class="field-span-2"
         [label]="'admin.backoffice.parameters.create.descriptionLabel' | t"
@@ -162,7 +187,7 @@
         [(value)]="description"
       />
 
-      <!-- Restricciones según tipo de dato -->
+      <!-- Constraints by value type -->
       <!-- The group takes its name from the heading, not from a legend, so the help can sit beside it. -->
       <fieldset
         class="rules-fieldset field-span-2"

@@ -35,10 +35,12 @@ import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog
 interface FakeResource<T> {
   value: () => T | undefined;
   isLoading: () => boolean;
+  status: () => string;
   error: () => unknown;
   reload: () => boolean;
   reloadCalls: number;
   hasValue: () => boolean;
+  setValue: (value: T) => void;
 }
 
 function stubResource<T>(state: {
@@ -46,17 +48,31 @@ function stubResource<T>(state: {
   isLoading?: boolean;
   error?: unknown;
 }): FakeResource<T> {
+  const resourceValue = signal<T | undefined>(state.value);
+  const resourceLoading = signal(state.isLoading ?? false);
+  const resourceError = signal<unknown>(state.error);
   const fake: FakeResource<T> = {
-    value: (): T | undefined => state.value,
-    isLoading: (): boolean => state.isLoading ?? false,
-    error: (): unknown => state.error,
+    value: (): T | undefined => resourceValue(),
+    isLoading: (): boolean => resourceLoading(),
+    status: (): string =>
+      resourceError()
+        ? 'error'
+        : resourceLoading()
+          ? 'loading'
+          : resourceValue() === undefined
+            ? 'idle'
+            : 'resolved',
+    error: (): unknown => resourceError(),
     reload: (): boolean => {
       fake.reloadCalls++;
       return true;
     },
     reloadCalls: 0,
     // As a real resource: no value to read while it is in error.
-    hasValue: (): boolean => state.value !== undefined && !fake.error(),
+    hasValue: (): boolean => resourceValue() !== undefined && !fake.error(),
+    setValue: (value: T): void => {
+      resourceValue.set(value);
+    },
   };
   return fake;
 }
@@ -117,6 +133,8 @@ describe('ParameterCatalogPageComponent', () => {
   let createCalls: ParameterDefinitionRequest[];
   let createResult: Observable<ParameterDefinitionResponse>;
   let historyResource: FakeResource<ParameterHistoryEntry[]>;
+  let capabilitiesResource: FakeResource<MicroserviceCapabilitiesResponse>;
+  let capabilityOwnerQuery: (() => string | undefined) | undefined;
   let historyKeyAsked: () => string;
   let http: HttpTestingController;
   let exportService: {
@@ -131,6 +149,9 @@ describe('ParameterCatalogPageComponent', () => {
   ): Promise<void> {
     resource = stubResource(state);
     historyResource = stubResource<ParameterHistoryEntry[]>({ value: historyEntries });
+    capabilitiesResource = stubResource<MicroserviceCapabilitiesResponse>({
+      value: { owner_microservice: 'T12_BACKOFFICE', parameters: [] },
+    });
     await TestBed.configureTestingModule({
       imports: [ParameterCatalogPageComponent],
       providers: [
@@ -144,12 +165,14 @@ describe('ParameterCatalogPageComponent', () => {
           useValue: {
             parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> =>
               resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>,
-            capabilitiesResource: (): HttpResourceRef<
-              MicroserviceCapabilitiesResponse | undefined
-            > =>
-              stubResource<MicroserviceCapabilitiesResponse>({
-                value: { owner_microservice: '', parameters: [] },
-              }) as unknown as HttpResourceRef<MicroserviceCapabilitiesResponse | undefined>,
+            capabilitiesResource: (
+              ownerMicroservice: () => string | undefined,
+            ): HttpResourceRef<MicroserviceCapabilitiesResponse | undefined> => {
+              capabilityOwnerQuery = ownerMicroservice;
+              return capabilitiesResource as unknown as HttpResourceRef<
+                MicroserviceCapabilitiesResponse | undefined
+              >;
+            },
             createParameter: (
               payload: ParameterDefinitionRequest,
             ): Observable<ParameterDefinitionResponse> => {
@@ -279,6 +302,47 @@ describe('ParameterCatalogPageComponent', () => {
       'Ayuda: Parámetros globales',
     ]);
     expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+  });
+
+  it('loads capabilities from the page container only while the create drawer is open', async () => {
+    await createFixture();
+
+    expect(capabilityOwnerQuery?.()).toBeUndefined();
+    fixture.componentInstance.openCreateDrawer();
+    fixture.detectChanges();
+
+    expect(capabilityOwnerQuery?.()).toBe('T12_BACKOFFICE');
+    const previousReloads = capabilitiesResource.reloadCalls;
+    fixture.componentInstance.retryCapabilities();
+    expect(capabilitiesResource.reloadCalls).toBe(previousReloads + 1);
+  });
+
+  it('does not show the previous microservice capabilities after the owner changes', async () => {
+    await createFixture();
+    capabilitiesResource.setValue({
+      owner_microservice: 'T12_BACKOFFICE',
+      parameters: [
+        {
+          param_key: 'backoffice.legacy',
+          name: 'Legacy setting',
+          parameter_type: 'SYSTEM',
+          value_type: 'STRING',
+          default_value: '',
+          readiness: 'READY',
+          status: 'OFFERED',
+          drift: false,
+        },
+      ],
+    });
+    const page = fixture.componentInstance;
+    page.openCreateDrawer();
+
+    expect(page.capabilities()).toHaveLength(1);
+
+    page.capabilityOwner.set('T02_COURSES');
+
+    expect(page.capabilities()).toEqual([]);
+    expect(page.capabilitiesFailed()).toBe(true);
   });
 
   it('should merge the registry with the 5 external parameters sorted by key', async () => {

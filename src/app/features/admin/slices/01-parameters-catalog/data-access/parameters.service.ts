@@ -84,14 +84,7 @@ export class ParametersService {
   }
 
   /**
-   * Registers a new dynamic parameter definition in the Backoffice registry (HU18, S3-03/S3-07).
-   *
-   * @param payload Request payload declaring key, name, microservice, type, data type and rules.
-   * @returns Observable emitting the created definition response.
-   */
-
-  /**
-   * Queries capabilities declared by a microservice via Backoffice (Fase 2, Issue #1055).
+   * Queries capabilities declared by a microservice via Backoffice (Phase 2, Issue #1055).
    *
    * @param ownerMicroservice function returning the selected microservice key.
    */
@@ -110,6 +103,12 @@ export class ParametersService {
     });
   }
 
+  /**
+   * Registers a new dynamic parameter definition in the Backoffice registry (HU18, S3-03/S3-07).
+   *
+   * @param payload Request payload declaring key, name, microservice, type, data type and rules.
+   * @returns Observable emitting the created definition response.
+   */
   createParameter(payload: ParameterDefinitionRequest): Observable<ParameterDefinitionResponse> {
     return this.httpService.post<ParameterDefinitionRequest, ParameterDefinitionResponse>(
       PARAMETERS_ENDPOINT,

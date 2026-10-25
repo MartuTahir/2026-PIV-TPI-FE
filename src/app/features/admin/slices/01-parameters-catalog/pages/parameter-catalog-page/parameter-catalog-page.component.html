@@ -137,9 +137,15 @@
 
   <app-parameter-create-drawer
     [open]="isCreateDrawerOpen()"
+    [(ownerMicroservice)]="capabilityOwner"
+    [capabilities]="capabilities()"
+    [rejectedCapabilities]="rejectedCapabilities()"
+    [capabilitiesLoading]="capabilitiesLoading()"
+    [capabilitiesFailed]="capabilitiesFailed()"
     [submitting]="isCreating()"
     [requestError]="createError()"
     (created)="createParameter($event)"
+    (retryCapabilities)="retryCapabilities()"
     (cancelled)="closeCreateDrawer()"
   />
 </section>

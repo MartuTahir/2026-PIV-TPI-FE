@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  model,
   output,
   signal,
   untracked,
@@ -20,6 +21,7 @@ import {
   GenericInput,
   GenericSelect,
   GenericSelectOption,
+  GenericSpinner,
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -29,14 +31,14 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import {
-  ParameterCapability,
-  ParameterRejection,
   OWNER_MICROSERVICE_KEYS,
   PARAMETER_TYPE_KEYS,
-  ParameterClassification,
-  ParameterDefinitionRequest,
-  ParameterValueType,
   VALUE_TYPE_KEYS,
+  type ParameterCapability,
+  type ParameterClassification,
+  type ParameterDefinitionRequest,
+  type ParameterRejection,
+  type ParameterValueType,
 } from '../../data-access/parameter-definition-creation.models';
 import {
   isNonNegativeInteger,
@@ -45,9 +47,9 @@ import {
   matchesWholePattern,
 } from '../../data-access/parameter-rules';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
-import { ParametersService } from '../../data-access/parameters.service';
 
 const KEY_REGEX = /^[a-zA-Z0-9_.-]+$/;
+const MANUAL_CAPABILITY = '__manual__';
 
 function stringifyRuleValue(value: unknown): string {
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
@@ -84,6 +86,7 @@ function stringifyDefaultValue(value: unknown): string {
     GenericDrawer,
     GenericInput,
     GenericSelect,
+    GenericSpinner,
     GenericTextarea,
     GenericTitle,
     HelpHintComponent,
@@ -96,7 +99,6 @@ function stringifyDefaultValue(value: unknown): string {
 })
 export class ParameterCreateDrawerComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly parametersService = inject(ParametersService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Help beside the validation rules (HC-05). */
@@ -106,30 +108,21 @@ export class ParameterCreateDrawerComponent {
   readonly defaultClassification = input<ParameterClassification>('COURSE');
   readonly submitting = input<boolean>(false);
   readonly requestError = input<string | null>(null);
+  readonly ownerMicroservice = model('T12_BACKOFFICE');
+  readonly capabilities = input<readonly ParameterCapability[]>([]);
+  readonly rejectedCapabilities = input<readonly ParameterRejection[]>([]);
+  readonly capabilitiesLoading = input(false);
+  readonly capabilitiesFailed = input(false);
 
   readonly created = output<ParameterDefinitionRequest>();
   readonly cancelled = output<void>();
+  readonly retryCapabilities = output<void>();
 
-  // Capabilities declared by the microservice
-  readonly capabilitiesResource = this.parametersService.capabilitiesResource(() =>
-    this.ownerMicroservice(),
-  );
-
-  readonly selectedCapabilityKey = signal<string>('__manual__');
-
-  readonly capabilities = computed<ParameterCapability[]>(() => {
-    const res = this.capabilitiesResource.value();
-    return Array.isArray(res?.parameters) ? res.parameters : [];
-  });
-
-  readonly rejectedCapabilities = computed<ParameterRejection[]>(() => {
-    const res = this.capabilitiesResource.value();
-    return Array.isArray(res?.rejected) ? res.rejected : [];
-  });
+  readonly selectedCapabilityKey = signal<string>(MANUAL_CAPABILITY);
 
   readonly selectedCapability = computed<ParameterCapability | undefined>(() => {
     const key = this.selectedCapabilityKey();
-    if (key === '__manual__') {
+    if (key === MANUAL_CAPABILITY) {
       return undefined;
     }
     return this.capabilities().find(c => c.param_key === key);
@@ -142,7 +135,7 @@ export class ParameterCreateDrawerComponent {
     const caps = this.capabilities();
     const options: GenericSelectOption[] = [
       {
-        value: '__manual__',
+        value: MANUAL_CAPABILITY,
         label: this.i18n.t('admin.backoffice.parameters.create.freeEntryOption'),
       },
     ];
@@ -159,71 +152,60 @@ export class ParameterCreateDrawerComponent {
     return options;
   });
 
-  private readonly onOwnerMicroserviceChanged = effect(() => {
-    this.ownerMicroservice();
-    untracked(() => {
-      this.selectedCapabilityKey.set('__manual__');
-    });
-  });
+  onOwnerMicroserviceChange(owner: string): void {
+    this.ownerMicroservice.set(owner);
+    this.selectedCapabilityKey.set(MANUAL_CAPABILITY);
+  }
 
-  private readonly onCapabilitySelected = effect(() => {
-    const cap = this.selectedCapability();
-    untracked(() => {
-      if (!cap) {
-        return;
+  onCapabilityChange(key: string): void {
+    this.selectedCapabilityKey.set(key);
+    const capability = this.capabilities().find(candidate => candidate.param_key === key);
+    if (capability) {
+      this.applyCapability(capability);
+    }
+  }
+
+  private applyCapability(capability: ParameterCapability): void {
+    this.paramKey.set(capability.param_key);
+    this.name.set(capability.name);
+    this.description.set(capability.description ?? '');
+    this.parameterType.set(capability.parameter_type);
+    this.valueType.set(capability.value_type);
+
+    this.minVal.set('');
+    this.maxVal.set('');
+    this.minLength.set('');
+    this.maxLength.set('');
+    this.pattern.set('');
+    this.allowBlank.set(false);
+    this.minItems.set('');
+    this.maxItems.set('');
+    this.jsonRules.set('');
+
+    const rules = capability.validation_rules;
+    if (rules) {
+      if (capability.value_type === 'INTEGER' || capability.value_type === 'DECIMAL') {
+        if (rules['min'] !== undefined) this.minVal.set(stringifyRuleValue(rules['min']));
+        if (rules['max'] !== undefined) this.maxVal.set(stringifyRuleValue(rules['max']));
+      } else if (capability.value_type === 'STRING') {
+        if (rules['min_length'] !== undefined)
+          this.minLength.set(stringifyRuleValue(rules['min_length']));
+        if (rules['max_length'] !== undefined)
+          this.maxLength.set(stringifyRuleValue(rules['max_length']));
+        if (rules['pattern'] !== undefined) this.pattern.set(stringifyRuleValue(rules['pattern']));
+        if (rules['allow_blank'] !== undefined) this.allowBlank.set(Boolean(rules['allow_blank']));
+      } else if (capability.value_type === 'ARRAY') {
+        if (rules['min_items'] !== undefined)
+          this.minItems.set(stringifyRuleValue(rules['min_items']));
+        if (rules['max_items'] !== undefined)
+          this.maxItems.set(stringifyRuleValue(rules['max_items']));
+      } else if (capability.value_type === 'OBJECT') {
+        this.jsonRules.set(JSON.stringify(rules, null, 2));
       }
-      this.paramKey.set(cap.param_key);
-      this.name.set(cap.name);
-      this.description.set(cap.description ?? '');
-      this.parameterType.set(cap.parameter_type);
-      this.valueType.set(cap.value_type);
+    }
 
-      this.minVal.set('');
-      this.maxVal.set('');
-      this.minLength.set('');
-      this.maxLength.set('');
-      this.pattern.set('');
-      this.allowBlank.set(false);
-      this.minItems.set('');
-      this.maxItems.set('');
-      this.jsonRules.set('');
-
-      if (cap.validation_rules) {
-        if (cap.value_type === 'INTEGER' || cap.value_type === 'DECIMAL') {
-          if (cap.validation_rules['min'] !== undefined) {
-            this.minVal.set(stringifyRuleValue(cap.validation_rules['min']));
-          }
-          if (cap.validation_rules['max'] !== undefined) {
-            this.maxVal.set(stringifyRuleValue(cap.validation_rules['max']));
-          }
-        } else if (cap.value_type === 'STRING') {
-          if (cap.validation_rules['min_length'] !== undefined) {
-            this.minLength.set(stringifyRuleValue(cap.validation_rules['min_length']));
-          }
-          if (cap.validation_rules['max_length'] !== undefined) {
-            this.maxLength.set(stringifyRuleValue(cap.validation_rules['max_length']));
-          }
-          if (cap.validation_rules['pattern'] !== undefined) {
-            this.pattern.set(stringifyRuleValue(cap.validation_rules['pattern']));
-          }
-          if (cap.validation_rules['allow_blank'] !== undefined) {
-            this.allowBlank.set(Boolean(cap.validation_rules['allow_blank']));
-          }
-        } else if (cap.value_type === 'ARRAY') {
-          if (cap.validation_rules['min_items'] !== undefined) {
-            this.minItems.set(stringifyRuleValue(cap.validation_rules['min_items']));
-          }
-          if (cap.validation_rules['max_items'] !== undefined) {
-            this.maxItems.set(stringifyRuleValue(cap.validation_rules['max_items']));
-          }
-        } else if (cap.value_type === 'OBJECT') {
-          this.jsonRules.set(JSON.stringify(cap.validation_rules, null, 2));
-        }
-      }
-
-      this.defaultValue.set(stringifyDefaultValue(cap.default_value));
-    });
-  });
+    this.defaultValue.set(stringifyDefaultValue(capability.default_value));
+  }
 
   // Options for selectors with dynamic reactive localization
   readonly ownerMicroserviceOptions = computed<GenericSelectOption[]>(() => {
@@ -254,7 +236,6 @@ export class ParameterCreateDrawerComponent {
   readonly paramKey = signal('');
   readonly name = signal('');
   readonly description = signal('');
-  readonly ownerMicroservice = signal('T12_BACKOFFICE');
   readonly parameterType = linkedSignal(() => this.defaultClassification());
   readonly valueType = signal<ParameterValueType>('INTEGER');
   readonly defaultValue = signal('');

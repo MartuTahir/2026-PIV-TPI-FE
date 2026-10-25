@@ -8812,7 +8812,13 @@
           "freeEntryOption": "Custom free entry",
           "plannedSuffix": "Pending in microservice",
           "emptyCapabilitiesHint": "This microservice has no declared capabilities in the catalog. You can create a custom parameter.",
+          "capabilitiesOwnerRequired": "Select a microservice to look up its capabilities.",
+          "capabilitiesLoading": "Loading microservice capabilities…",
+          "capabilitiesLoadErrorTitle": "Couldn't load capabilities",
+          "capabilitiesLoadErrorBody": "The microservice catalog did not respond. You can retry or continue with a custom definition.",
+          "capabilitiesRetry": "Retry lookup",
           "rejectedCalloutTitle": "Parameters rejected by microservice",
+          "rejectedReason": "This definition could not be loaded. You can register it manually.",
           "plannedCalloutTitle": "Planned capability",
           "plannedCalloutMessage": "This capability is declared as PLANNED in {{ micro }}. You can register the parameter, but the microservice does not have it ready yet."
         },
