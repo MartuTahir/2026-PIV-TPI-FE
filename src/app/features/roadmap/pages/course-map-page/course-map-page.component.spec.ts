@@ -214,6 +214,35 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect('openNewSection' in component).toBe(false);
   });
 
+  it('links a selected node to its rule in the learning map', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+    const node = component.sections()[0]?.activities[0];
+    expect(node).toBeDefined();
+
+    component.select(node?.id ?? '');
+    fixture.detectChanges();
+
+    const link = root.querySelector<HTMLAnchorElement>('a[data-testid="open-graph-editor"]');
+    expect(link?.textContent?.trim()).toBe('Editar en el mapa de aprendizaje');
+    expect(link?.getAttribute('aria-label')).toContain(node?.name ?? '');
+    expect(link?.getAttribute('href')).toBe(
+      `/roadmap/teacher/course/${COURSE_SEED_ID}/graph?node=${node?.id ?? ''}`,
+    );
+  });
+
+  it('offers no learning map link for a selected unit', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+
+    component.select(component.sections()[0]?.id ?? '');
+    fixture.detectChanges();
+
+    expect(root.querySelector('a[data-testid="open-graph-editor"]')).toBeNull();
+  });
+
   it('creates a node inside a section with the chosen type', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;

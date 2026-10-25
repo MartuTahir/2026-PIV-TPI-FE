@@ -672,6 +672,18 @@
             >
               {{ 'requirementsPicker.open' | t }}
             </a>
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              class="wide"
+              data-testid="open-graph-editor"
+              [routerLink]="graphEditorLink()"
+              [queryParams]="{ node: s.id }"
+              [attr.aria-label]="'courseMap.openGraphEditorAria' | t: { name: s.label }"
+            >
+              {{ 'courseMap.openGraphEditor' | t }}
+            </a>
             <generic-select
               class="wide"
               variant="native"
