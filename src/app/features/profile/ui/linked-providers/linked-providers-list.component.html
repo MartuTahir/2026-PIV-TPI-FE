@@ -1,7 +1,7 @@
 <ng-template #providerList>
   @if (loadFailed()) {
     <generic-callout tone="danger" [title]="'profile.linkedProviders.loadError' | t">
-      <generic-button variant="ghost" size="sm" (click)="retry()">
+      <generic-button variant="ghost" size="sm" (click)="retry.emit()">
         {{ 'profile.linkedProviders.retry' | t }}
       </generic-button>
     </generic-callout>
@@ -26,7 +26,7 @@
               size="md"
               [destructive]="true"
               [disabled]="busyProvider() !== null"
-              (click)="askUnlink(provider.id)"
+              (click)="unlinkRequested.emit(provider.id)"
             >
               {{ 'profile.linkedProviders.unlink' | t }}
             </generic-button>
@@ -36,7 +36,7 @@
               variant="primary"
               size="md"
               [disabled]="busyProvider() !== null"
-              (click)="link(provider.id)"
+              (click)="linkRequested.emit(provider.id)"
             >
               {{ 'profile.linkedProviders.link' | t }}
             </generic-button>
@@ -55,14 +55,3 @@
 } @else {
   <ng-container [ngTemplateOutlet]="providerList" />
 }
-
-<generic-confirm-modal
-  [(open)]="confirmOpen"
-  [title]="'profile.linkedProviders.unlinkTitle' | t"
-  [message]="'profile.linkedProviders.unlinkText' | t: { provider: confirmLabel() }"
-  [confirmLabel]="'profile.linkedProviders.unlink' | t"
-  [cancelLabel]="'common.actions.cancel' | t"
-  destructive
-  (confirmed)="confirmUnlink()"
-  (cancelled)="cancelUnlink()"
-/>

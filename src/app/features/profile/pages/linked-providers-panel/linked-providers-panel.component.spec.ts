@@ -13,7 +13,7 @@ import {
   GitLinkService,
   GitProviderLinkView,
 } from '../../../onboarding/data-access/git-link.service';
-import { LinkedProvidersComponent } from './linked-providers.component';
+import { LinkedProvidersPanelComponent } from './linked-providers-panel.component';
 import {
   mockOverlayLayout,
   press,
@@ -32,8 +32,8 @@ function apiError(slug: ErrorTypeSlug): ApiError {
   return new ApiError(problem, slug);
 }
 
-describe('LinkedProvidersComponent', () => {
-  let fixture: ComponentFixture<LinkedProvidersComponent>;
+describe('LinkedProvidersPanelComponent', () => {
+  let fixture: ComponentFixture<LinkedProvidersPanelComponent>;
   let host: HTMLElement;
   let toastError: ReturnType<typeof vi.fn>;
   let start: ReturnType<typeof vi.fn>;
@@ -47,7 +47,7 @@ describe('LinkedProvidersComponent', () => {
     unlink = vi.fn((): Observable<void> => of(undefined));
 
     TestBed.configureTestingModule({
-      imports: [LinkedProvidersComponent],
+      imports: [LinkedProvidersPanelComponent],
       providers: [
         provideSpanishI18n(),
         {
@@ -62,7 +62,7 @@ describe('LinkedProvidersComponent', () => {
         { provide: ToastService, useValue: { error: toastError, success: vi.fn() } },
       ],
     });
-    fixture = TestBed.createComponent(LinkedProvidersComponent);
+    fixture = TestBed.createComponent(LinkedProvidersPanelComponent);
     host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
   });
@@ -137,7 +137,7 @@ describe('LinkedProvidersComponent', () => {
 
   it('asks before unlinking', () => {
     links = [{ provider: 'GITHUB', username: 'ada', linkedAt: '2026-01-01T00:00:00Z' }];
-    fixture = TestBed.createComponent(LinkedProvidersComponent);
+    fixture = TestBed.createComponent(LinkedProvidersPanelComponent);
     host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
 
@@ -212,7 +212,7 @@ describe('LinkedProvidersComponent', () => {
   describe('with a GitLab account linked', () => {
     beforeEach(() => {
       links = [{ provider: 'GITLAB', username: 'ada-gl', linkedAt: '2026-01-01T00:00:00Z' }];
-      fixture = TestBed.createComponent(LinkedProvidersComponent);
+      fixture = TestBed.createComponent(LinkedProvidersPanelComponent);
       host = fixture.nativeElement as HTMLElement;
       fixture.detectChanges();
     });
@@ -265,7 +265,7 @@ describe('LinkedProvidersComponent', () => {
       mockOverlayLayout();
 
       links = [{ provider: 'GITHUB', username: 'ada', linkedAt: '2026-01-01T00:00:00Z' }];
-      fixture = TestBed.createComponent(LinkedProvidersComponent);
+      fixture = TestBed.createComponent(LinkedProvidersPanelComponent);
       host = fixture.nativeElement as HTMLElement;
       fixture.detectChanges();
       document.body.appendChild(host);
@@ -301,14 +301,14 @@ describe('LinkedProvidersComponent', () => {
   });
 });
 
-describe('LinkedProvidersComponent when the list cannot be read', () => {
+describe('LinkedProvidersPanelComponent when the list cannot be read', () => {
   it('says so and retries, instead of showing every provider as not linked', () => {
     let fail = true;
     const list = vi.fn((_options?: { quiet?: boolean }): Observable<GitProviderLinkView[]> =>
       fail ? throwError(() => new Error('down')) : of([]),
     );
     TestBed.configureTestingModule({
-      imports: [LinkedProvidersComponent],
+      imports: [LinkedProvidersPanelComponent],
       providers: [
         provideSpanishI18n(),
         {
@@ -321,7 +321,7 @@ describe('LinkedProvidersComponent when the list cannot be read', () => {
         { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },
       ],
     });
-    const fixture = TestBed.createComponent(LinkedProvidersComponent);
+    const fixture = TestBed.createComponent(LinkedProvidersPanelComponent);
     const host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
 

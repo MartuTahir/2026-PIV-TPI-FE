@@ -67,7 +67,7 @@ import {
 } from '../../data-access/profile.service';
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
-import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
+import { LinkedProvidersPanelComponent } from '../linked-providers-panel/linked-providers-panel.component';
 import { BannerCropDialogComponent } from '../../ui/banner-crop-dialog/banner-crop-dialog.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
@@ -137,7 +137,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     TPipe,
     LanguageSwitcherComponent,
     AccentPickerComponent,
-    LinkedProvidersComponent,
+    LinkedProvidersPanelComponent,
     GoogleAccountPanelComponent,
     SecondaryEmailPanelComponent,
     TotpPanelComponent,
