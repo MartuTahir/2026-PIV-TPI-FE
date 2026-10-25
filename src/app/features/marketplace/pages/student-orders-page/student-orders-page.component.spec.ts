@@ -88,9 +88,11 @@ describe('StudentOrdersPageComponent', () => {
     host = fixture.nativeElement as HTMLElement;
   });
 
-  it('asks Market for the newest 100 purchases of the course', () => {
+  it('asks Market for one page of the course, sized to the area', () => {
     expect(historyMock).toHaveBeenCalledTimes(1);
-    expect(historyMock.mock.calls[0][2]).toBe(100);
+    const [, page, size] = historyMock.mock.calls[0] as [unknown, () => number, () => number];
+    expect(page()).toBe(1);
+    expect(size()).toBe(10);
   });
 
   it('renders a purchase as a row: name, date, price and accessible status', () => {
@@ -185,23 +187,24 @@ describe('StudentOrdersPageComponent', () => {
     expect(labels).not.toContain('(');
   });
 
-  it('pages the filtered list, clamps the page and resets it when the course changes', () => {
-    show(Array.from({ length: 23 }, (_, i) => order(i + 1)));
+  it('pages on the server: the pager follows the server total and asks the page it moves to', () => {
+    show(
+      Array.from({ length: 10 }, (_, i) => order(i + 1)),
+      23,
+    );
     const component = fixture.componentInstance;
+    const [, page] = historyMock.mock.calls[0] as [unknown, () => number];
     expect(component.pageSize()).toBe(10);
     expect(host.querySelectorAll('li.row').length).toBe(10);
-    expect(host.querySelector('generic-pagination')).not.toBeNull();
+    expect(host.querySelector('generic-pagination')?.textContent).toContain('23');
 
     component.page.set(2);
-    fixture.detectChanges();
-    expect(host.querySelectorAll('li.row').length).toBe(3);
-
-    component.page.set(9);
-    expect(component.currentPage()).toBe(2);
+    expect(page()).toBe(3);
 
     fixture.componentRef.setInput('courseId', 'c-2');
     fixture.detectChanges();
     expect(component.page()).toBe(0);
+    expect(page()).toBe(1);
   });
 
   it('resets search and status when switching courses', () => {
@@ -215,14 +218,13 @@ describe('StudentOrdersPageComponent', () => {
     expect(fixture.componentInstance.status()).toBe('ALL');
   });
 
-  it('goes back to the first page when the filter or the search changes', () => {
-    show(Array.from({ length: 23 }, (_, i) => order(i + 1)));
+  it('filters and searches only the page on screen, without changing the server page', () => {
+    show([order(1, { customName: 'Shield' }), order(2, { customName: 'Boost' })], 23);
     fixture.componentInstance.page.set(2);
-    fixture.componentInstance.setQuery('item');
-    expect(fixture.componentInstance.page()).toBe(0);
-    fixture.componentInstance.page.set(2);
-    fixture.componentInstance.setStatus('CONFIRMED');
-    expect(fixture.componentInstance.page()).toBe(0);
+    fixture.componentInstance.setQuery('shield');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.page()).toBe(2);
+    expect(rowTexts()).toEqual(['Shield']);
   });
 
   it('hides the pager when everything fits in one page', () => {
@@ -254,17 +256,16 @@ describe('StudentOrdersPageComponent', () => {
 
     afterEach(() => vi.unstubAllGlobals());
 
-    it('fits as many rows as the measured height holds and follows later resizes', () => {
+    it('asks Market for as many rows as the measured height holds and follows later resizes', () => {
       // (600 - 56 pager + 8) / (68 + 8) = 7 rows; (300 - 56 + 8) / 76 = 3 rows.
+      const [, , size] = historyMock.mock.lastCall as [unknown, unknown, () => number];
       resize(600);
-      fixture.detectChanges();
       expect(fixture.componentInstance.pageSize()).toBe(7);
-      expect(host.querySelectorAll('li.row').length).toBe(7);
+      expect(size()).toBe(7);
 
       resize(300);
-      fixture.detectChanges();
       expect(fixture.componentInstance.pageSize()).toBe(3);
-      expect(host.querySelectorAll('li.row').length).toBe(3);
+      expect(size()).toBe(3);
     });
 
     it('always keeps at least one row, however short the area is', () => {

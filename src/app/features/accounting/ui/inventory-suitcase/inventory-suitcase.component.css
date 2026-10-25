@@ -1,0 +1,189 @@
+/* The suitcase stretches its card to the height the inventory gives it. */
+:host {
+  display: flex;
+  flex-direction: column;
+}
+
+.suitcase-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  flex: 1;
+}
+
+/* The backpack showcase on top, centered, with the slots in use under it. */
+.pack-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pack-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The 3D showcase of the backpack, as large as the suitcase allows. */
+.pack-art {
+  width: min(100%, 20rem);
+}
+
+.slot-meter {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.slot-meter i {
+  width: 14px;
+  height: 6px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+}
+
+.slot-meter i.on {
+  background: var(--accent-primary-fill);
+  border-color: var(--accent-primary-fill);
+}
+
+/* The title and its help button, side by side. */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.compartments {
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--bg-surface-alt) 70%, var(--bg-app));
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.compartment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+}
+
+.compartment + .compartment {
+  border-top: 2px dashed var(--border-subtle);
+}
+
+.comp-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.comp-label small {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.drop {
+  display: inline-flex;
+}
+
+/* Drop targets keep their own look while an item is dragged over them. */
+.drop .cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.drop:not(:has(.tpi-filled)) .cdk-drag-placeholder {
+  display: none;
+}
+
+.drag {
+  display: inline-flex;
+  touch-action: pan-y;
+}
+
+/* A spare unit stays in its slot but greyed out: a challenge uses another one of its effect first. */
+.spare app-accounting-item-slot {
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+
+.cdk-drag-preview {
+  opacity: 0.9;
+}
+
+/* The chosen slot keeps the kit "ready" glow and adds a solid ring, so it reads as picked. */
+.drop.chosen {
+  border-radius: var(--radius-control);
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+/* Room kept for the chosen-slot message, so choosing a slot does not grow the suitcase. */
+.target {
+  min-height: 2lh;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.meta {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+/* Side by side, the square 3D backpack gives up the height the slots need, so the page fits the
+   screen instead of scrolling a little; it never goes below a readable size. */
+@media (width >= 900px) {
+  .pack-art {
+    width: clamp(10rem, calc(100dvh - 42.5rem), 20rem);
+  }
+}
+
+/* Short windows: even at its smallest the stacked backpack leaves the page scrolling (about 108px
+   at 776px high), so it goes beside the slots in use, where it no longer adds their height, and
+   shrinks further. */
+@media (width >= 900px) and (height < 840px) {
+  .pack-head {
+    flex-direction: row;
+    gap: var(--space-3);
+  }
+
+  .pack-meta {
+    align-items: flex-start;
+  }
+
+  .pack-art {
+    flex: none;
+    width: clamp(8.5rem, calc(100dvh - 40.5rem), 11rem);
+  }
+}
+
+@media (width < 620px) {
+  .compartment {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .slots {
+    justify-content: flex-start;
+  }
+}

@@ -68,7 +68,8 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
           }
           <div class="xp-recent">
             <h3 class="xp-recent-title">{{ 'accounting.stats.xpRecentTitle' | t }}</h3>
-            <!-- Roadmap only reports the XP total of the course, not what added up to it. -->
+            <!-- Roadmap only reports the XP total of the course, not what added up to it.
+                 ui-kit#209: "folder" stands in for the "inbox" icon, which comes with 0.11.x. -->
             <generic-empty-state
               [title]="'accounting.stats.xpRecentEmptyTitle' | t"
               [description]="'accounting.stats.xpRecentUnavailable' | t"

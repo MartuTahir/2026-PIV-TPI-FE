@@ -502,6 +502,21 @@ describe('SystemSettingsPageComponent', () => {
     expect(update.mock.calls).toEqual([['SYS-07', null]]);
   });
 
+  it('removes the configured favicon and saves null', async () => {
+    settings.settings.set({
+      ...settings.settings(),
+      organizationFavicon: 'data:image/x-icon;base64,AAABAA==',
+    });
+    fixture.detectChanges();
+    const update = vi.spyOn(settings, 'update');
+
+    button('Quitar favicon').click();
+    await settle();
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-08', null]]);
+  });
+
   it('blocks the save and marks both fields of the broken rule', async () => {
     const update = vi.spyOn(settings, 'update');
     type(limitInputs()[1], '200');

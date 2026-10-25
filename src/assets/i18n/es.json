@@ -3717,7 +3717,9 @@
       "access": "Gestionar accesos",
       "pendingOne": "solicitud pendiente",
       "pendingMany": "solicitudes pendientes",
-      "noPending": "No hay solicitudes pendientes."
+      "noPending": "No hay solicitudes pendientes.",
+      "pendingError": "No pudimos contar las solicitudes pendientes. Reintentá o revisalas desde Gestionar accesos.",
+      "pendingRetry": "Reintentar"
     },
     "github": {
       "title": "GitHub y entregas",
@@ -9233,6 +9235,38 @@
         }
       },
       "home": {
+        "help": {
+          "academicRisk": {
+            "title": "Riesgo académico",
+            "step1": "Evaluación del rendimiento y la actividad de los alumnos del curso seleccionado.",
+            "step2": "Se agrupan en riesgo alto, medio o bajo según días de inactividad y desafíos no aprobados.",
+            "step3": "El botón lleva al panel docente para profundizar en la situación de cada estudiante."
+          },
+          "attentionQueue": {
+            "title": "Alertas para atender",
+            "step1": "Incidentes y eventos prioritarios que requieren la atención inmediata del administrador.",
+            "step2": "Cada tarjeta detalla el indicador desalineado, el curso afectado y el nivel de urgencia.",
+            "step3": "El botón al lado de la urgencia redirige de forma directa a la sección para resolverlo."
+          },
+          "recentChanges": {
+            "title": "Últimos cambios",
+            "step1": "Registro breve de las modificaciones más recientes efectuadas sobre el sistema.",
+            "step2": "Informa la fecha, hora y el tipo de acción o parámetro modificado.",
+            "step3": "El botón 'Ver auditoría' abre el historial completo con filtros y detalle de cambios."
+          },
+          "courseSatisfaction": {
+            "title": "Satisfacción por curso",
+            "step1": "Mide el porcentaje de respuestas positivas (4 y 5 estrellas) en encuestas de retroalimentación.",
+            "step2": "Permite monitorear la percepción estudiantil sobre el dictado y contenidos de cada curso.",
+            "step3": "El botón 'Ver encuestas' conduce al tablero detallado de indicadores CSAT y detractores."
+          },
+          "dataFreshness": {
+            "title": "Frescura de datos",
+            "step1": "Indica el tiempo transcurrido desde el último evento recibido de cada microservicio.",
+            "step2": "Las barras resaltan en dorado cuando una fuente supera el umbral esperado sin novedades.",
+            "step3": "Asegura la visibilidad en tiempo real del estado de sincronización de la plataforma."
+          }
+        },
         "title": "Resumen",
         "greeting": "¡Bienvenido, {{ name }}!",
         "lede": {
@@ -10534,6 +10568,14 @@
           "remove": "Quitar logotipo",
           "previewAlt": "Logotipo actual de la organización"
         },
+        "organizationFavicon": {
+          "label": "Favicon de la organización",
+          "hint": "ICO, SVG, PNG o WebP, hasta 512 KB. Se muestra en la pestaña del navegador.",
+          "upload": "Subir favicon",
+          "change": "Cambiar favicon",
+          "remove": "Quitar favicon",
+          "previewAlt": "Favicon actual de la organización"
+        },
         "institutionalDomain": {
           "label": "Dominios institucionales",
           "hint": "Podés configurar uno o varios dominios permitidos (por ejemplo institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
@@ -10650,6 +10692,10 @@
         "logoTooLarge": "El archivo supera el tamaño máximo de 512 KB.",
         "logoEmpty": "El archivo está vacío.",
         "logoReadFailed": "No se pudo leer el archivo. Intentá de nuevo.",
+        "faviconFormat": "El archivo debe ser ICO, SVG, PNG o WebP.",
+        "faviconTooLarge": "El archivo supera el tamaño máximo de 512 KB.",
+        "faviconEmpty": "El archivo está vacío.",
+        "faviconReadFailed": "No se pudo leer el archivo. Intentá de nuevo.",
         "domainRequired": "Tenés que configurar al menos un dominio institucional.",
         "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu o gmail.com).",
         "domainAlreadyAdded": "Ese dominio ya está en la lista.",
@@ -11631,9 +11677,11 @@
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
-      "slotsUsed": "{{ count }} de {{ total }} ranuras ocupadas · 3 por fila",
-      "rowHint": "{{ scope }} o de todos los desafíos",
+      "slotsUsed": "{{ count }} de {{ total }} ranuras ocupadas · {{ perRow }} por fila",
+      "rowHint": "Ítems de {{ scope }} o generales",
       "slotWith": "{{ item }} en {{ scope }}",
+      "spareSlot": "{{ slot }}, de repuesto",
+      "spareNote": "De repuesto: en los desafíos se usa antes otro ítem con el mismo efecto, el que compraste antes.",
       "remove": "Quitar",
       "equip": "Equipar",
       "freeUnits": "{{ count }} libres",
@@ -11832,7 +11880,7 @@
       "available": {
         "title": "Ítems disponibles",
         "step1": "El color del borde indica el tipo de desafío del ítem: rojo para prácticos, azul para teóricos y amarillo para accesorios o todos los desafíos.",
-        "step2": "Cada ítem va en la fila de su tipo. Los de todos los desafíos entran en cualquier fila.",
+        "step2": "Cada ítem va en la fila de su tipo. Los generales, que sirven en todos los desafíos, entran en cualquier fila.",
         "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
       },
       "equip": {
@@ -11840,6 +11888,11 @@
         "step1": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar.",
         "step2": "También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí.",
         "step3": "Para sacarlo, hacé doble clic en él, arrastralo de vuelta a la lista de ítems o usá Quitar."
+      },
+      "itemUse": {
+        "title": "Cuáles se usan en un desafío",
+        "step1": "Cada desafío define cuántos de tus ítems equipados puede usar: el profesor permite hasta {{ max }}, o ninguno.",
+        "step2": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo. Los que quedan en gris son de repuesto."
       }
     },
     "carousel": {}
@@ -22730,13 +22783,16 @@
         "locked": "Esta publicación está bloqueada.",
         "readOnly": "La comunidad se encuentra en modo solo lectura.",
         "accessDenied": "No tenés permisos para realizar esta acción.",
-        "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución."
+        "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución.",
+        "validateFailed": "No se pudo actualizar la validación docente. Intenta de nuevo más tarde."
       },
       "report": "Reportar",
       "reportSent": "Reporte enviado para moderación.",
       "loadMore": "Cargar más respuestas",
       "loadingMore": "Cargando más respuestas...",
       "tagsAria": "Etiquetas de la publicación",
+      "validateOfficially": "Validar",
+      "unvalidateOfficially": "Quitar validación",
       "actions": {
         "postLabel": "Acciones de la publicación",
         "answerLabel": "Acciones de la respuesta",

@@ -52,6 +52,10 @@ import { domainLabel } from '../../../admin/slices/17-ai-consumption/data-access
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { IdempotencyKeyTracker } from '../../../admin/slices/17-ai-consumption/data-access/idempotency-key';
 import { formatUsd } from '../../../admin/slices/17-ai-consumption/data-access/decimal-usd';
+import {
+  describeConsumptionError,
+  toConsumptionProblem,
+} from '../../../admin/slices/17-ai-consumption/data-access/consumption-error';
 
 type SortKey = 'allocated' | 'consumed' | 'remaining';
 interface Row extends GenericTableRow {
@@ -564,7 +568,14 @@ export class CohortAiConsumptionPageComponent {
         return this.t('insufficient');
       return this.t('conflict');
     }
-    return this.t(status === 403 ? 'denied' : status === 422 ? 'minimum' : 'unavailable');
+    if (status === 422) {
+      // Name what the service refused (the lowest amount it accepts) instead of a fixed text.
+      const problem = toConsumptionProblem(error);
+      if (!problem.code) return this.t('minimum');
+      const text = describeConsumptionError(problem, amount => this.money(amount));
+      return this.i18n.t(text.messageKey, text.params);
+    }
+    return this.t(status === 403 ? 'denied' : 'unavailable');
   }
   /** Validate the draft before asking for an explicit write confirmation. */
   review(): void {

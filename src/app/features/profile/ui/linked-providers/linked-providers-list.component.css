@@ -1,5 +1,7 @@
+/* No box of its own: the card (or the bare list) lays out as a direct child of the
+   container, which the profile page stretches to the height of its row. */
 :host {
-  display: block;
+  display: contents;
 }
 
 generic-card {

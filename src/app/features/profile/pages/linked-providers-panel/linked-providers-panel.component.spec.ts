@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import {
@@ -13,7 +13,7 @@ import {
   GitLinkService,
   GitProviderLinkView,
 } from '../../../onboarding/data-access/git-link.service';
-import { LinkedProvidersComponent } from './linked-providers.component';
+import { LinkedProvidersPanelComponent } from './linked-providers-panel.component';
 import {
   mockOverlayLayout,
   press,
@@ -32,8 +32,8 @@ function apiError(slug: ErrorTypeSlug): ApiError {
   return new ApiError(problem, slug);
 }
 
-describe('LinkedProvidersComponent', () => {
-  let fixture: ComponentFixture<LinkedProvidersComponent>;
+describe('LinkedProvidersPanelComponent', () => {
+  let fixture: ComponentFixture<LinkedProvidersPanelComponent>;
   let host: HTMLElement;
   let toastError: ReturnType<typeof vi.fn>;
   let start: ReturnType<typeof vi.fn>;
@@ -47,7 +47,7 @@ describe('LinkedProvidersComponent', () => {
     unlink = vi.fn((): Observable<void> => of(undefined));
 
     TestBed.configureTestingModule({
-      imports: [LinkedProvidersComponent],
+      imports: [LinkedProvidersPanelComponent],
       providers: [
         provideSpanishI18n(),
         {
@@ -62,7 +62,7 @@ describe('LinkedProvidersComponent', () => {
         { provide: ToastService, useValue: { error: toastError, success: vi.fn() } },
       ],
     });
-    fixture = TestBed.createComponent(LinkedProvidersComponent);
+    fixture = TestBed.createComponent(LinkedProvidersPanelComponent);
     host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
   });
@@ -137,7 +137,7 @@ describe('LinkedProvidersComponent', () => {
 
   it('asks before unlinking', () => {
     links = [{ provider: 'GITHUB', username: 'ada', linkedAt: '2026-01-01T00:00:00Z' }];
-    fixture = TestBed.createComponent(LinkedProvidersComponent);
+    fixture = TestBed.createComponent(LinkedProvidersPanelComponent);
     host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
 
@@ -212,7 +212,7 @@ describe('LinkedProvidersComponent', () => {
   describe('with a GitLab account linked', () => {
     beforeEach(() => {
       links = [{ provider: 'GITLAB', username: 'ada-gl', linkedAt: '2026-01-01T00:00:00Z' }];
-      fixture = TestBed.createComponent(LinkedProvidersComponent);
+      fixture = TestBed.createComponent(LinkedProvidersPanelComponent);
       host = fixture.nativeElement as HTMLElement;
       fixture.detectChanges();
     });
@@ -265,7 +265,7 @@ describe('LinkedProvidersComponent', () => {
       mockOverlayLayout();
 
       links = [{ provider: 'GITHUB', username: 'ada', linkedAt: '2026-01-01T00:00:00Z' }];
-      fixture = TestBed.createComponent(LinkedProvidersComponent);
+      fixture = TestBed.createComponent(LinkedProvidersPanelComponent);
       host = fixture.nativeElement as HTMLElement;
       fixture.detectChanges();
       document.body.appendChild(host);
@@ -301,14 +301,14 @@ describe('LinkedProvidersComponent', () => {
   });
 });
 
-describe('LinkedProvidersComponent when the list cannot be read', () => {
+describe('LinkedProvidersPanelComponent when the list cannot be read', () => {
   it('says so and retries, instead of showing every provider as not linked', () => {
     let fail = true;
     const list = vi.fn((_options?: { quiet?: boolean }): Observable<GitProviderLinkView[]> =>
       fail ? throwError(() => new Error('down')) : of([]),
     );
     TestBed.configureTestingModule({
-      imports: [LinkedProvidersComponent],
+      imports: [LinkedProvidersPanelComponent],
       providers: [
         provideSpanishI18n(),
         {
@@ -321,7 +321,7 @@ describe('LinkedProvidersComponent when the list cannot be read', () => {
         { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },
       ],
     });
-    const fixture = TestBed.createComponent(LinkedProvidersComponent);
+    const fixture = TestBed.createComponent(LinkedProvidersPanelComponent);
     const host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
 
@@ -335,5 +335,115 @@ describe('LinkedProvidersComponent when the list cannot be read', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('.provider-list')).not.toBeNull();
+  });
+
+  it('shows the spinner while the retry is on its way', () => {
+    const answer = new Subject<GitProviderLinkView[]>();
+    let calls = 0;
+    TestBed.configureTestingModule({
+      imports: [LinkedProvidersPanelComponent],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: GitLinkService,
+          useValue: {
+            list: (): Observable<GitProviderLinkView[]> =>
+              ++calls === 1 ? throwError(() => new Error('down')) : answer,
+            takeNotice: (): null => null,
+          },
+        },
+        { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(LinkedProvidersPanelComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    host.querySelector<HTMLElement>('generic-button')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.textContent).not.toContain('No pudimos consultar tus proveedores vinculados');
+  });
+});
+
+describe('LinkedProvidersPanelComponent reporting a link', () => {
+  const ada: GitProviderLinkView = { provider: 'GITHUB', username: 'ada', linkedAt: '2026-01-01' };
+  const adaGl: GitProviderLinkView = {
+    provider: 'GITLAB',
+    username: 'ada',
+    linkedAt: '2026-01-01',
+  };
+
+  function create(options: {
+    answers: GitProviderLinkView[][];
+    notice?: { kind: 'success' | 'error'; message: string };
+  }): { fixture: ComponentFixture<LinkedProvidersPanelComponent>; linked: () => number } {
+    const answers = [...options.answers];
+    TestBed.configureTestingModule({
+      imports: [LinkedProvidersPanelComponent],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: GitLinkService,
+          useValue: {
+            list: (): Observable<GitProviderLinkView[]> => of(answers.shift() ?? []),
+            takeNotice: (): { kind: 'success' | 'error'; message: string } | null =>
+              options.notice ?? null,
+            unlink: (): Observable<void> => of(undefined),
+          },
+        },
+        { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(LinkedProvidersPanelComponent);
+    let count = 0;
+    fixture.componentInstance.linked.subscribe(() => count++);
+    fixture.detectChanges();
+    return { fixture, linked: () => count };
+  }
+
+  function unlinkFirstRow(fixture: ComponentFixture<LinkedProvidersPanelComponent>): void {
+    const host = fixture.nativeElement as HTMLElement;
+    const component = fixture.componentInstance as unknown as {
+      askUnlink(provider: string): void;
+      confirmUnlink(): void;
+    };
+    component.askUnlink('GITHUB');
+    component.confirmUnlink();
+    fixture.detectChanges();
+    expect(host.querySelector('.provider-list')).not.toBeNull();
+  }
+
+  it('reports the links once they are read', () => {
+    const { linked } = create({ answers: [[ada]] });
+
+    expect(linked()).toBe(1);
+  });
+
+  it('reports nothing when no provider is linked', () => {
+    const { linked } = create({ answers: [[]] });
+
+    expect(linked()).toBe(0);
+  });
+
+  it('reports the links again after an unlink that leaves another one', () => {
+    const { fixture, linked } = create({ answers: [[ada, adaGl], [adaGl]] });
+
+    unlinkFirstRow(fixture);
+
+    expect(linked()).toBe(2);
+  });
+
+  it('holds the first read after an error notice, so onboarding stays on it, and not later ones', () => {
+    const { fixture, linked } = create({
+      answers: [[ada, adaGl], [adaGl]],
+      notice: { kind: 'error', message: 'No pudimos vincular' },
+    });
+    expect(linked()).toBe(0);
+
+    unlinkFirstRow(fixture);
+
+    expect(linked()).toBe(1);
   });
 });
