@@ -1,4 +1,5 @@
 import { I18nParams, I18nPort } from '../../../../../core/i18n';
+import { matchesWholePattern } from '../../01-parameters-catalog/data-access/parameter-rules';
 
 /**
  * Client-side pre-check for the new value of a global parameter.
@@ -102,6 +103,131 @@ export function validateParameterValue(key: string, value: unknown, i18n: I18nPo
     return validateIntegerRange(key, value, range.min, range.max, i18n);
   }
   return '';
+}
+
+/** Validates a catalog-backed value; string patterns use Backoffice's whole-value match semantics. */
+export function validateDynamicParameterValue(
+  valueType: string,
+  value: unknown,
+  constraints: Record<string, unknown> | null | undefined,
+): string {
+  const type = valueType.toUpperCase();
+  const rules = constraints ?? {};
+
+  switch (type) {
+    case 'INTEGER':
+    case 'DECIMAL': {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return 'courses.parameters.dynamicValue.errors.numberType';
+      }
+      if (type === 'INTEGER' && !Number.isInteger(value)) {
+        return 'courses.parameters.dynamicValue.errors.integerType';
+      }
+      const min = readNumericConstraint(rules, 'min');
+      const max = readNumericConstraint(rules, 'max');
+      return (min !== undefined && value < min) || (max !== undefined && value > max)
+        ? 'courses.parameters.dynamicValue.errors.numberRange'
+        : '';
+    }
+    case 'BOOLEAN':
+      return typeof value === 'boolean' ? '' : 'courses.parameters.dynamicValue.errors.booleanType';
+    case 'STRING': {
+      if (typeof value !== 'string') {
+        return 'courses.parameters.dynamicValue.errors.stringType';
+      }
+      if (value.trim() === '') {
+        return readConstraint(rules, 'allow_blank', 'allowBlank') === true
+          ? ''
+          : 'courses.parameters.dynamicValue.errors.stringBlank';
+      }
+      const minLength = readNumericConstraint(rules, 'min_length', 'minLength');
+      const maxLength = readNumericConstraint(rules, 'max_length', 'maxLength');
+      if (
+        (minLength !== undefined && value.length < minLength) ||
+        (maxLength !== undefined && value.length > maxLength)
+      ) {
+        return 'courses.parameters.dynamicValue.errors.stringLength';
+      }
+      const pattern = readConstraint(rules, 'pattern');
+      if (typeof pattern === 'string' && pattern !== '' && !matchesWholePattern(value, pattern)) {
+        return 'courses.parameters.dynamicValue.errors.stringPattern';
+      }
+      return '';
+    }
+    case 'ARRAY': {
+      if (!Array.isArray(value)) {
+        return 'courses.parameters.dynamicValue.errors.arrayType';
+      }
+      const minItems = readNumericConstraint(rules, 'min_items', 'minItems');
+      const maxItems = readNumericConstraint(rules, 'max_items', 'maxItems');
+      return (minItems !== undefined && value.length < minItems) ||
+        (maxItems !== undefined && value.length > maxItems)
+        ? 'courses.parameters.dynamicValue.errors.arrayRange'
+        : '';
+    }
+    case 'OBJECT': {
+      if (!isPlainObject(value)) {
+        return 'courses.parameters.dynamicValue.errors.objectType';
+      }
+      const requiredKeys = readStringArrayConstraint(rules, 'required_keys', 'requiredKeys');
+      if (requiredKeys.some(key => !Object.prototype.hasOwnProperty.call(value, key))) {
+        return 'courses.parameters.dynamicValue.errors.objectRequiredKeys';
+      }
+      const minProperties = readNumericConstraint(rules, 'min_properties', 'minProperties');
+      const maxProperties = readNumericConstraint(rules, 'max_properties', 'maxProperties');
+      const propertyCount = Object.keys(value).length;
+      if (
+        (minProperties !== undefined && propertyCount < minProperties) ||
+        (maxProperties !== undefined && propertyCount > maxProperties)
+      ) {
+        return 'courses.parameters.dynamicValue.errors.objectProperties';
+      }
+      const minValue = readNumericConstraint(rules, 'value_min', 'valueMin');
+      const maxValue = readNumericConstraint(rules, 'value_max', 'valueMax');
+      if (minValue !== undefined || maxValue !== undefined) {
+        const propertyValues = Object.values(value);
+        if (
+          propertyValues.some(
+            entry =>
+              typeof entry !== 'number' ||
+              !Number.isFinite(entry) ||
+              (minValue !== undefined && entry < minValue) ||
+              (maxValue !== undefined && entry > maxValue),
+          )
+        ) {
+          return 'courses.parameters.dynamicValue.errors.objectValueRange';
+        }
+      }
+      return '';
+    }
+    default:
+      return '';
+  }
+}
+
+function readConstraint(constraints: Record<string, unknown>, ...keys: string[]): unknown {
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(constraints, key)) {
+      return constraints[key];
+    }
+  }
+  return undefined;
+}
+
+function readNumericConstraint(
+  constraints: Record<string, unknown>,
+  ...keys: string[]
+): number | undefined {
+  const value = readConstraint(constraints, ...keys);
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function readStringArrayConstraint(
+  constraints: Record<string, unknown>,
+  ...keys: string[]
+): readonly string[] {
+  const value = readConstraint(constraints, ...keys);
+  return Array.isArray(value) && value.every(entry => typeof entry === 'string') ? value : [];
 }
 
 function validatePercentage(key: string, value: unknown, i18n: I18nPort): string {

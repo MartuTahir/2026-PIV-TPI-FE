@@ -73,6 +73,7 @@ import {
   toDateTimeLocal,
   baseXpFor,
   settingsContext,
+  xpRangeFor,
 } from '../../utils/challenge-authoring.util';
 
 /**
@@ -183,6 +184,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       this.retries(),
       this.approvalThreshold(),
       baseXpFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
+      xpRangeFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
     ),
   );
 

@@ -2528,13 +2528,13 @@
     "noDueDate": "Sin vencimiento",
     "unavailableDate": "Fecha no disponible",
     "coins": "Monedas",
-    "xpMultiplier": "Multiplicador de XP",
     "multiplier": "{{ value }}×",
     "engineDefault": "Predeterminado",
     "defaultRewards": "Recompensas predeterminadas",
     "retriesValue": "{{ count }} reintentos",
     "coinsValue": "{{ count }} monedas",
-    "xpValue": "{{ value }}× XP",
+    "xpValue": "hasta {{ value }} XP",
+    "xpFlatValue": "{{ value }} XP",
     "createdAt": "Creado",
     "closeDetails": "Cerrar detalles",
     "details": "Más información",
@@ -2949,7 +2949,7 @@
     "countedAttempt": "Qué hace: qué intento define el resultado cuando hay varios: Mejor (el de mayor puntaje), Último (el más reciente) o Primer aprobado. Cuándo: Último para evaluar el estado final. Ojo: con Último, un intento peor baja la nota. No aplica con un solo intento.",
     "retryPenaltyPercent": "Qué hace: descuento (0 a 100 %) que se aplica al puntaje por cada reintento. Cuándo: para desalentar el ensayo y error. Ojo: no tiene efecto con un solo intento.",
     "coins": "Cantidad de monedas que recibirá el estudiante como recompensa al aprobar el desafío. Si ingresás 0, no otorgará ninguna moneda.\nSi lo dejás vacío, otorgará el monto estándar por defecto, que es mayor si el desafío se define como obligatorio.",
-    "xpMultiplier": "Puntos de experiencia que recibirá el estudiante como recompensa al aprobar el desafío. Si ingresás 0, no otorgará experiencia.\nSi lo dejás vacío, el desafío otorgará automáticamente la cantidad estándar de experiencia correspondiente a la dificultad elegida.",
+    "xp": "Regla de recompensa: Fija entrega esta cantidad al aprobar, independientemente del puntaje. Máxima proporcional entrega hasta esta cantidad con puntaje completo y la parte proporcional con un puntaje de aprobación menor.\nSi lo dejás vacío, el desafío otorga la experiencia estándar de la dificultad elegida. El rango permitido depende de la dificultad.",
     "qualityVariationEnabled": "Qué hace: aplica la variación por calidad y tiempo de resolución sobre la recompensa. Cuándo: activo para premiar el trabajo bueno y rápido. Ojo: desactivarlo da a todos la recompensa base, sin diferenciar calidad ni tiempo.",
     "aiAdjustmentEnabled": "Qué hace: aplica el bono o la penalización por el uso de IA sobre la recompensa. Cuándo: activalo si querés que el uso de IA tenga consecuencias. Ojo: desactivarlo ignora cómo se usó la IA en la resolución.",
     "itemsAllowed": "Permite que los estudiantes utilicen ítems de su inventario (como escudos ante fallos o potenciadores de puntos) durante la resolución del desafío.\nSi lo desactivás, los estudiantes no podrán reservar ningún ítem de ayuda para este desafío.",
@@ -2978,7 +2978,7 @@
       "retryPenaltyPercent": "0 (sin penalización)",
       "coinsMandatory": "Estándar de desafío obligatorio",
       "coinsOptional": "Estándar de desafío opcional",
-      "xpMultiplier": "Elegí la dificultad",
+      "xp": "Elegí la dificultad",
       "maxItemsPerAttempt": "Sin límite",
       "coinsStandard": "Estándar del motor"
     },
@@ -3008,8 +3008,7 @@
     },
     "validation": {
       "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
-      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
-      "xpPoints": "Ingresá entre 0 y {{ maximum }} puntos.",
+      "xpPoints": "Ingresá un número entero entre {{ min }} y {{ maximum }}.",
       "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
       "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
     },
@@ -3026,9 +3025,11 @@
     "rewards": {
       "title": "Premios",
       "coins": "Monedas al aprobar",
-      "xpMultiplier": "Experiencia",
+      "xp": "XP máxima a otorgar",
       "qualityVariationEnabled": "Aplicar variación por calidad (PAR-04)",
-      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)"
+      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)",
+      "xpFlat": "XP a otorgar",
+      "xpHelpName": "Regla de recompensa de XP"
     },
     "items": {
       "title": "Items",
@@ -3253,7 +3254,8 @@
     },
     "languages": {
       "es": "Español",
-      "en": "Inglés"
+      "en": "Inglés",
+      "pt": "Portugués"
     }
   },
   "auth": {
@@ -4490,10 +4492,10 @@
     },
     "preview": {
       "title": "Vista previa",
-      "summary": "Cómo verá esta pregunta el estudiante",
-      "loading": "Cargando vista previa…",
-      "error": "No pudimos cargar la vista previa.",
-      "retry": "Reintentar"
+      "subtitle": "Así lo va a ver el alumno: sin ninguna respuesta marcada.",
+      "loading": "Buscando el cuestionario...",
+      "errorTitle": "No pudimos traer el cuestionario",
+      "errorDescription": "El cuestionario no existe o no es tuyo."
     },
     "score": {
       "title": "Puntaje total",
@@ -6616,7 +6618,10 @@
       "difusion": "Difusión",
       "activeContacts": "Contactos activos",
       "online": "{{ count }} online",
-      "unreadConversations": "{{ count }} conversaciones sin leer"
+      "unreadConversations": "{{ count }} conversaciones sin leer",
+      "expand": "Expandir chat",
+      "collapse": "Contraer chat",
+      "expandedOverlay": "Chat expandido"
     },
     "expanded": {
       "empty": {
@@ -6727,7 +6732,14 @@
       "send": "Enviar individualmente",
       "page": "{{ page }}/{{ total }}",
       "previousPage": "Mensajes anteriores",
-      "nextPage": "Mensajes siguientes"
+      "nextPage": "Mensajes siguientes",
+      "coursesLabel": "Cursos",
+      "allCourses": "Todos los cursos",
+      "selectPeople": "Seleccionar personas",
+      "selectAll": "Seleccionar todos",
+      "emptyPeople": "No hay personas en este curso.",
+      "selectedSingular": "{{ count }} seleccionada",
+      "selectedPlural": "{{ count }} seleccionadas"
     },
     "newGroup": {
       "action": "Nuevo grupo",
@@ -8616,7 +8628,8 @@
         "userNotFound": "Ese usuario ya no existe. Actualizá la lista.",
         "generic": "No pudimos cambiar el rol. Probá de nuevo."
       },
-      "closeLabel": "Cerrar panel de rol"
+      "closeLabel": "Cerrar panel de rol",
+      "title": "Cambiar rol"
     },
     "usersList": {
       "title": "Usuarios",
@@ -9600,12 +9613,12 @@
             "system": "Sistema"
           },
           "valueTypes": {
-            "integer": "Entero",
-            "decimal": "Decimal",
-            "boolean": "Booleano",
-            "string": "Texto",
-            "object": "Estructura JSON",
-            "array": "Lista / Array"
+            "integer": "Número entero (sin decimales)",
+            "decimal": "Número con decimales",
+            "boolean": "Activado / Desactivado (Sí / No)",
+            "string": "Texto libre",
+            "object": "Configuración avanzada (JSON)",
+            "array": "Lista de elementos"
           },
           "validation": {
             "keyRequired": "La clave es obligatoria.",
@@ -9647,10 +9660,30 @@
           "maxItemsLabel": "Máximo de elementos",
           "maxItemsPlaceholder": "Ej.: 10",
           "capabilitySelectLabel": "Capacidad del microservicio",
+          "sourceStepTitle": "Origen y microservicio",
+          "manualDetailsTitle": "Definición del parámetro",
+          "catalogDetailsTitle": "Especificación declarada por el microservicio",
+          "catalogDetailsHint": "Los atributos y reglas de validación fueron informados por el microservicio.",
+          "initialValueTitle": "Valor inicial",
           "capabilitySelectHint": "Elegí una capacidad declarada o cargá una definición libre",
+          "capabilitySearchPlaceholder": "Buscar por nombre, clave o descripción",
+          "capabilitySearchEmpty": "No hay capacidades que coincidan con la búsqueda",
           "freeEntryOption": "Entrada manual libre",
           "plannedSuffix": "Pendiente en microservicio",
-          "emptyCapabilitiesHint": "Este microservicio no tiene capacidades declaradas en el catálogo. Podés crear un parámetro libre.",
+          "catalogNotReceived": "Todavía no se recibió un catálogo de este microservicio. Podés crear un parámetro libre mientras tanto.",
+          "catalogNoDescription": "Sin descripción declarada",
+          "catalogNoRules": "Sin restricciones declaradas",
+          "catalogRequiredKeys": "Claves obligatorias",
+          "catalogMinProperties": "Mínimo de propiedades",
+          "catalogMaxProperties": "Máximo de propiedades",
+          "catalogValueMin": "Valor mínimo por propiedad",
+          "catalogValueMax": "Valor máximo por propiedad",
+          "catalogYes": "Sí",
+          "catalogNo": "No",
+          "catalogAdditionalRules": "{{ count }} restricciones adicionales del microservicio",
+          "capabilityUnavailableTitle": "La capacidad ya no está disponible",
+          "capabilityUnavailableBody": "Elegí otra capacidad o volvé a la entrada manual antes de crear el parámetro.",
+          "emptyCapabilitiesHint": "El catálogo se recibió, pero no ofrece capacidades disponibles para crear. Podés crear un parámetro libre.",
           "capabilitiesOwnerRequired": "Seleccioná un microservicio para consultar sus capacidades.",
           "capabilitiesLoading": "Consultando las capacidades del microservicio…",
           "capabilitiesLoadErrorTitle": "No se pudieron cargar las capacidades",
@@ -9659,7 +9692,22 @@
           "rejectedCalloutTitle": "Parámetros rechazados por el microservicio",
           "rejectedReason": "No se pudo cargar esta definición. Podés registrarla manualmente.",
           "plannedCalloutTitle": "Capacidad planificada",
-          "plannedCalloutMessage": "Esta capacidad está declarada como PLANNED en {{ micro }}. Podés registrar el parámetro, pero el microservicio aún no lo tiene listo."
+          "plannedCalloutMessage": "Esta capacidad está declarada como PLANNED en {{ micro }}. Podés registrar el parámetro, pero el microservicio aún no lo tiene listo.",
+          "detailsStepTitle": "Definición del parámetro",
+          "initialValueStepTitle": "Valor inicial",
+          "catalogInitialValueHint": "Revisá o ajustá el valor inicial sugerido por el microservicio antes de confirmar la creación.",
+          "manualInitialValueHint": "Ingresá el valor inicial con el que comenzará a operar este parámetro.",
+          "defaultValueBooleanLabel": "Habilitar por defecto (marcar para activado)",
+          "defaultValueBooleanHint": "Define si el parámetro iniciará encendido o apagado en el sistema.",
+          "defaultValueIntegerHint": "Ingresá un número entero sin coma ni decimales.",
+          "defaultValueDecimalHint": "Ingresá un número con coma o punto decimal (ej: 10.5).",
+          "defaultValueStringHint": "Texto con el que se inicializa el parámetro.",
+          "defaultValueArrayHint": "Lista de valores entre corchetes (ej: [\"opcion1\", \"opcion2\"]).",
+          "defaultValueObjectHint": "Estructura de configuración en formato clave-valor (JSON).",
+          "next": "Siguiente",
+          "previous": "Anterior",
+          "lockedCourseHint": "Fijada como Curso para este módulo (configurable por cohorte).",
+          "lockedSystemHint": "Fijada como Sistema para esta pantalla (configuración global de la plataforma)."
         },
         "help": {
           "catalog": {
@@ -10767,6 +10815,12 @@
         "sending": "Enviando..."
       },
       "page": {
+        "loadingNames": "Cargando los nombres de los alumnos.",
+        "searchMissingOne": "La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.",
+        "searchMissingMany": "La búsqueda no incluye a {{ count }} alumnos cuyos nombres no se pudieron leer.",
+        "loadingPanel": "Cargando el panel del curso.",
+        "statusRefreshFailed": "No se pudo actualizar el panel. Se muestran los últimos datos.",
+        "statusLoaded": "Panel cargado. Mostrando {{ shown }} de {{ total }} alumnos.",
         "title": "Panel docente",
         "context": "Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero.",
         "freshnessUnknown": "Frescura no informada",
@@ -12120,11 +12174,10 @@
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
-      "slotsUsed": "{{ count }} de {{ total }} ranuras ocupadas · {{ perRow }} por fila",
+      "slotsUsed": "{{ count }} ranuras ocupadas",
+      "slotsUsedOne": "1 ranura ocupada",
       "rowHint": "Ítems de {{ scope }} o generales",
       "slotWith": "{{ item }} en {{ scope }}",
-      "spareSlot": "{{ slot }}, de repuesto",
-      "spareNote": "De repuesto: en los desafíos se usa antes otro ítem con el mismo efecto, el que compraste antes.",
       "remove": "Quitar",
       "equip": "Equipar",
       "freeUnits": "{{ count }} libres",
@@ -12335,7 +12388,7 @@
       "itemUse": {
         "title": "Cuáles se usan en un desafío",
         "step1": "Cada desafío define cuántos de tus ítems equipados puede usar: el profesor permite hasta {{ max }}, o ninguno.",
-        "step2": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo. Los que quedan en gris son de repuesto."
+        "step2": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
       }
     },
     "carousel": {}
@@ -12511,6 +12564,25 @@
       "restore": "Restaurar default",
       "invalidTitle": "Revisá el valor",
       "invalidJson": "El valor debe ser un JSON válido.",
+      "dynamicValue": {
+        "errors": {
+          "required": "El valor es obligatorio.",
+          "numberType": "El valor debe ser numérico.",
+          "integerType": "El valor debe ser un número entero.",
+          "numberRange": "El valor debe respetar los límites declarados.",
+          "booleanType": "El valor debe ser verdadero o falso.",
+          "stringType": "El valor debe ser texto.",
+          "stringBlank": "El texto no puede quedar vacío.",
+          "stringLength": "La cantidad de caracteres no respeta los límites declarados.",
+          "stringPattern": "El texto no cumple el patrón declarado.",
+          "arrayType": "El valor debe ser una lista JSON.",
+          "arrayRange": "La cantidad de elementos no respeta los límites declarados.",
+          "objectType": "El valor debe ser un objeto JSON.",
+          "objectRequiredKeys": "Completá las propiedades obligatorias declaradas.",
+          "objectProperties": "La cantidad de propiedades no respeta los límites declarados.",
+          "objectValueRange": "Los valores numéricos deben respetar los límites declarados."
+        }
+      },
       "errors": {
         "generic": "No pudimos guardar los parámetros. Probá de nuevo.",
         "invalid": "El backend rechazó uno de los valores.",
@@ -15496,8 +15568,6 @@
         "scoreOutOf": "{{ score }} / {{ max }}",
         "noAttempts": "Todavía no hay intentos.",
         "previousAttempts": "Intentos anteriores ({{ count }})",
-        "telemetry": "Ver telemetría",
-        "telemetryNamed": "Ver telemetría de {{ attempt }} en {{ challenge }}",
         "delivery": "Ver entrega",
         "deliveryNamed": "Ver entrega de {{ attempt }} en {{ challenge }}",
         "correct": "Corregir entrega",
@@ -18632,7 +18702,18 @@
     "shortcutsButton": "Atajos de teclado",
     "mentorAdvice": "Completá las actividades en orden para consolidar tus conocimientos antes del próximo desafío.",
     "nodesBadgeLabel": "{{ n }} nodos",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}",
+    "subsections": "Subsecciones de la unidad",
+    "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
+    "newNodeInSubsection": "+ Desafío",
+    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}",
+    "shortcutTraverse": "Recorrer nodos y controles",
+    "shortcutNeighbor": "Navegar al nodo vecino",
+    "shortcutSelect": "Seleccionar nodo",
+    "shortcutConnect": "Unir con otro nodo",
+    "shortcutEdges": "Recorrer aristas conectadas",
+    "shortcutDelete": "Eliminar elemento",
+    "shortcutZoom": "Zoom y restablecer"
   },
   "entityEditor": {
     "challengeList": {
@@ -19451,12 +19532,6 @@
     }
   },
   "inventoryRm": {
-    "status": {
-      "AVAILABLE": "disponible",
-      "EQUIPPED": "equipado",
-      "RESERVED": "reservado",
-      "CONSUMED": "consumido"
-    },
     "error": {
       "notEnrolledTitle": "No estás inscripto en este curso",
       "notEnrolledBody": "Por eso no hay inventario para mostrar. Si creés que es un error, avisale al profesor del curso.",
@@ -19467,17 +19542,46 @@
     },
     "title": "MI INVENTARIO",
     "lives": "{{ current }} de {{ max }} vidas",
-    "tally": "{{ free }} libres · {{ reserved }} reservadas · {{ coins }} monedas",
+    "livesCurrent": "{{ current }} vidas",
+    "livesOver": "{{ current }} vidas (el máximo del curso ahora es {{ max }})",
+    "tally": "{{ free }} disponibles · {{ reserved }} reservadas · {{ coins }} monedas",
+    "board": {
+      "title": "Mi mochila",
+      "hint": "Tocá un ítem para sumarlo a tu equipo. Pasá el mouse o enfocalo para ver qué hace.",
+      "appliesTo": "Sirve en: {{ scope }}",
+      "owned": "Tenés {{ count }}",
+      "inTeam": "En tu equipo: {{ count }}",
+      "total": "{{ items }} ítems distintos · {{ units }} unidades",
+      "tipPress": "Tocá para sumarlo a tu equipo o sacarlo.",
+      "tipMore": "Tocá para sumar otra unidad.",
+      "tipFull": "Tu equipo está lleno. Sacá un ítem para sumar este.",
+      "tipRemove": "Tocá para sacarlo de tu equipo.",
+      "tipLocked": "Tus datos están desactualizados. Tocá «volver a intentar» arriba para actualizarlos.",
+      "type": "Tipo de desafío",
+      "typeAny": "Todos"
+    },
+    "dock": {
+      "lives": "Vidas",
+      "team": "Tu equipo · {{ count }}",
+      "teamHint": "Tocá un ítem del equipo para sacar una unidad.",
+      "teamEmpty": "Todavía no elegiste ítems.",
+      "full": "Tu equipo está lleno. Sacá un ítem para sumar otro.",
+      "stale": "Tus datos están desactualizados. Tocá «volver a intentar» para actualizarlos y poder equipar.",
+      "equip": "Equipar ({{ count }})",
+      "saveTeam": "Guardar equipo",
+      "saving": "Guardando..."
+    },
+    "equipErrorTitle": "No se pudo equipar",
+    "equipSomeGone": "Alguna unidad ya no estaba disponible (por ejemplo, está en uso en un desafío) y no se equipó. El resto se guardó.",
+    "equipTooMany": "Mientras tanto se equipó algo desde otro lado y tu equipo ya no entra en la mochila. No se cambió nada: sacá un ítem y probá de nuevo.",
+    "noneToEquipTitle": "No tenés ítems para equipar ahora",
+    "noneToEquipBody": "Los ítems que están en uso o que ya se gastaron no aparecen acá.",
     "staleTitle": "Datos desactualizados",
     "staleDefault": "Accounting no respondió; se muestra la última información conocida.",
     "lastRead": "Última lectura: {{ at }}",
     "retry": "volver a intentar",
     "emptyTitle": "Todavía no tenés ítems",
     "emptyBody": "Los ítems se consiguen completando desafíos.",
-    "state": "Estado",
-    "type": "Tipo",
-    "appliesTo": "Aplica a",
-    "uses": "Usos",
     "page": "INVENTARIO",
     "back": "◀ Volver",
     "loading": "Cargando inventario...",
@@ -20367,24 +20471,50 @@
     "saved": "Respuesta guardada: {{ text }}"
   },
   "rubricAuthoring": {
+    "plan": {
+      "title": "Tu plan",
+      "groupSystem": "Las corrige el sistema",
+      "groupAi": "Las corrige la IA",
+      "instructions": "Instrucciones para la IA",
+      "assigned": "Peso asignado",
+      "assignedValue": "{{ total }} % de 100 %",
+      "over": "Sobran {{ n }} %",
+      "under": "Faltan {{ n }} %",
+      "adjust": "Ajustar a 100 %",
+      "review": "Revisar",
+      "notApplicable": "No aplica a este lenguaje",
+      "collapse": "Contraer el plan",
+      "expand": "Expandir el plan",
+      "looksAt": "Qué mira",
+      "untitled": "Criterio sin nombre",
+      "sections": "{{ count }} secciones",
+      "noSections": "Sin secciones todavía",
+      "weightLabel": "Peso en el resultado",
+      "relative": "Peso relativo {{ position }}",
+      "weightDown": "Bajar el peso de {{ name }}",
+      "weightUp": "Subir el peso de {{ name }}",
+      "whenTitle": "Cuándo suma",
+      "always": "Siempre",
+      "never": "No aplica",
+      "whenAlways": "Siempre suma a la nota: no hay ninguna condición.",
+      "minimumTitle": "Mínimo para aprobar",
+      "approveTitle": "Para aprobar",
+      "minimumMeta": "Mínimo {{ value }} %",
+      "thresholdNote": "Umbral de corrección: {{ n }} %. Si la solución no llega, las otras áreas no suman.",
+      "whenGate": "Suma solo si Corrección llega al {{ n }} %. Si no llega, esta área no suma.",
+      "gated": "Con Corrección desde {{ n }} %"
+    },
     "notApplicable": "Este lenguaje no evalúa esta dimensión. No aporta peso a la nota.",
     "style": {
-      "open": "Ver criterios",
       "summary": "{{ active }} de {{ total }} criterios activos",
       "weightless": "Estilo no pesa en la nota",
       "avoid": "Evitar",
       "prefer": "Preferir",
       "note": "Los nombres poco descriptivos (por ejemplo, tmp o data) solo se sugieren como mejora: no restan puntos, estén o no activos los criterios de nombres.",
-      "readOnlyTitle": "Criterios del esquema",
-      "readOnly": "Estos son los criterios que usa el esquema elegido y no se pueden cambiar. Para elegir cuáles aplicar, pasá a \"Personalizada\" en el perfil de evaluación.",
       "blockedTitle": "Estilo no tiene criterios activos",
       "blocked": "Estilo pesa {{ weight }}% de la nota pero no hay ningún criterio activo, así que no habría nada que evaluar. Activá al menos un criterio o poné el peso de Estilo en 0 para poder guardar.",
       "dialog": {
-        "title": "Criterios de estilo",
-        "subtitle": "Qué mide la dimensión Estilo",
         "intro": "Estilo mide la legibilidad del código del estudiante. Cada hallazgo resta puntos de la dimensión. Elegí qué criterios se aplican en este desafío; el cambio vale para las entregas nuevas y las ya corregidas no se recalculan.",
-        "apply": "Aplicar",
-        "cancel": "Cancelar",
         "close": "Cerrar"
       },
       "groups": {
@@ -20474,9 +20604,6 @@
       "complexity": "Complejidad",
       "style": "Estilo",
       "customCriteria": "Criterios personalizados"
-    },
-    "weights": {
-      "legend": "Peso relativo por área"
     },
     "threshold": {
       "label": "Umbral de corrección"
@@ -20584,7 +20711,130 @@
       "CRITERION_PARTIAL": "Un criterio activo cubre solo una parte de su significado en este lenguaje.",
       "generic": "Revisá este dato."
     },
-    "saveInvalid": "La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar."
+    "saveInvalid": "La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar.",
+    "gradingPlan": {
+      "title": "Plan de evaluación",
+      "intro": "Un solo plan con lo que corrige el sistema y lo que corrige la IA. Los pesos son porcentajes de la nota final y tienen que sumar exactamente 100 %. Al guardar se crea una versión candidata: se activa sola si ninguna evaluación de IA espera que apruebes su prompt.",
+      "conflict": "El plan cambió mientras lo editabas. Tus cambios siguen acá: podés cargar la versión actual o seguir editando.",
+      "invalidDetail": "Los pesos, las referencias, los parámetros o el lenguaje del plan no son válidos. Revisá que los pesos sumen 100 % y que cada evaluación aplique al lenguaje del desafío.",
+      "threshold": {
+        "label": "Nota para aprobar",
+        "hint": "Nota final (0 a 100) que hay que alcanzar para aprobar."
+      },
+      "preset": {
+        "replaces": "Elegir un nivel reemplaza las evaluaciones del plan. Podés descartarlo antes de guardar."
+      },
+      "status": {
+        "ok": "Sin problemas para revisar: el plan se puede guardar.",
+        "issues": "Para revisar antes de guardar: {{ count }}."
+      },
+      "state": {
+        "active": "Activo: versión {{ version }}",
+        "noActive": "Todavía no hay una versión activa",
+        "candidate": "Candidata: versión {{ version }}",
+        "waitingTitle": "La versión guardada espera la aprobación de la IA",
+        "waitingBody": "Todavía no se activa: faltan aprobar {{ count }} prompts de las evaluaciones de IA. Los intentos nuevos siguen usando la versión activa."
+      },
+      "publish": {
+        "title": "Qué pasa al guardar",
+        "activates": "Se activa ahora mismo: los intentos nuevos van a usar este plan.",
+        "waits": "Queda como candidata y no se activa hasta que apruebes el prompt de: {{ items }}. Después de guardar vas a poder revisarlos y aprobarlos acá."
+      },
+      "saved": {
+        "active": "Plan guardado y activado",
+        "waiting": "Plan guardado como candidato: falta aprobar los prompts de la IA"
+      },
+      "add": {
+        "open": "Agregar evaluación",
+        "title": "Agregar evaluación",
+        "subtitle": "Sumá algo más para corregir. Después ajustás su peso.",
+        "kind": "¿Qué querés agregar?",
+        "kinds": {
+          "dimension": "Dimensión",
+          "catalog": "Criterio del catálogo",
+          "ai": "Criterio de IA"
+        },
+        "add": "Agregar",
+        "alreadyAdded": "Ya está en el plan",
+        "notApplicable": "Este lenguaje no evalúa esta dimensión",
+        "noCatalog": "No hay criterios del catálogo para este lenguaje.",
+        "full": "El plan llegó al máximo de evaluaciones.",
+        "aiHint": "La IA corrige este criterio leyendo el código. Escribí qué tiene que mirar: el estudiante ve el nombre y la descripción.",
+        "criterionNotApplicable": "Este lenguaje no evalúa este criterio"
+      },
+      "item": {
+        "absolute": "Porcentaje de la nota final",
+        "minimum": "Mínimo para aprobar",
+        "minimumHint": "Si queda por debajo de este valor (0 a 100), el intento no aprueba. Vacío: sin mínimo.",
+        "noMinimum": "Sin mínimo",
+        "advanced": "Peso exacto y prioridad",
+        "advancedSummary": "Peso {{ weight }} % · prioridad {{ priority }}",
+        "weightExact": "Peso exacto",
+        "weightHint": "Hasta dos decimales. Todos los pesos suman 100 %.",
+        "priority": "Prioridad",
+        "priorityHint": "Número entero desde 1. Las más altas se corrigen primero.",
+        "noParams": "Esta evaluación no tiene parámetros para configurar.",
+        "remove": "Quitar del plan"
+      },
+      "prompt": {
+        "title": "Prompt de la IA",
+        "pending": "Falta aprobar",
+        "approved": "Aprobado",
+        "note": "Esto es lo que recibe la IA para corregir. Revisalo: al aprobarlo se aprueba exactamente esta versión.",
+        "system": "Instrucciones del sistema",
+        "input": "Datos de entrada",
+        "schema": "Formato de la respuesta",
+        "template": "Plantilla {{ version }}",
+        "approvedBy": "por {{ by }}",
+        "approve": "Aprobar prompt",
+        "approving": "Aprobando…",
+        "approvedToast": "Prompt aprobado",
+        "approveError": "No se pudo aprobar el prompt. Volvé a intentar.",
+        "loadFailed": "No se pudo cargar el prompt para revisarlo."
+      },
+      "validation": {
+        "noItems": "El plan necesita al menos una evaluación.",
+        "weightTotal": "Los pesos suman {{ total }} % y tienen que sumar exactamente 100 %.",
+        "weightRange": "El peso tiene que ser mayor que 0 y hasta 100.",
+        "weightDecimals": "El peso admite hasta dos decimales.",
+        "minimumRange": "El mínimo tiene que estar entre 0 y 100.",
+        "thresholdRange": "La nota para aprobar tiene que estar entre 0 y 100.",
+        "priorityInvalid": "La prioridad es un número entero desde 1.",
+        "labelRequired": "Falta el nombre del criterio.",
+        "descriptionRequired": "Falta la descripción del criterio.",
+        "duplicateItem": "Hay dos evaluaciones con el mismo identificador.",
+        "sectionTitleRequired": "Falta el título de la sección.",
+        "sectionContentRequired": "Falta el contenido de la sección.",
+        "server": "El servidor no aceptó este dato. Revisalo y volvé a guardar.",
+        "paramRange": "El valor tiene que estar entre {{ min }} y {{ max }}.",
+        "paramInvalid": "El valor no es válido para este parámetro.",
+        "criterionNotApplicable": "Este lenguaje no evalúa este criterio: sacalo del plan.",
+        "dimensionNotApplicable": "Este lenguaje no evalúa esta dimensión: sacala del plan.",
+        "duplicateRef": "Esta evaluación ya está en el plan. No se puede repetir.",
+        "thresholdDecimals": "La nota para aprobar admite hasta dos decimales.",
+        "minimumDecimals": "El mínimo admite hasta dos decimales.",
+        "labelTooLong": "El nombre puede tener hasta 160 caracteres.",
+        "descriptionTooLong": "La descripción puede tener hasta 8000 caracteres.",
+        "tooManyParams": "Una evaluación admite hasta 32 parámetros.",
+        "styleChecksEmpty": "Elegí al menos un criterio de estilo."
+      },
+      "look": {
+        "system": "La corrige el sistema con reglas fijas.",
+        "systemNote": "El resultado sale del código, sin interpretación: siempre da lo mismo.",
+        "ai": "La corrige la IA leyendo el código.",
+        "aiNote": "Los estudiantes ven el nombre y la descripción; las instrucciones privadas no."
+      },
+      "when": {
+        "always": "Suma a la nota en todos los intentos de este lenguaje.",
+        "partial": "Aplica en parte",
+        "order": "Se evalúa en el orden {{ order }}: las de mayor prioridad corren primero.",
+        "minimum": "Si no llega al {{ value }} %, el intento no aprueba aunque la nota final sume lo necesario."
+      },
+      "conflictTitle": "El plan cambió mientras lo editabas",
+      "conflictBody": "Alguien guardó otra versión. Si cargás la versión actual, perdés los cambios que hiciste. Si seguís editando, el próximo guardado se hace sobre la versión actual.",
+      "conflictLoad": "Cargar la versión actual",
+      "conflictKeep": "Seguir editando"
+    }
   },
   "challengeProvisioning": {
     "creatingTitle": "Creando el repositorio en GitHub…",
@@ -22461,7 +22711,8 @@
       "pointsSum": "Los puntos suman {{ total }}: tienen que sumar exactamente 100 para poder guardar.",
       "review": "Revisar",
       "moreErrors": "…y {{ count }} más",
-      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar)."
+      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar).",
+      "stateBannerAria": "Estado del YAML"
     },
     "limitsEdit": {
       "title": "Perfil y límites",
@@ -24260,7 +24511,8 @@
       "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
       "errorToastTitle": "No pudimos enviar tu evaluación",
       "errorToastBody": "Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar.",
-      "noCohort": "Identificador de cohorte no especificado."
+      "noCohort": "Identificador de cohorte no especificado.",
+      "scaleHint": "Calificá de 1 a 5 estrellas"
     },
     "matrix": {
       "label": "Matriz de evaluación",
@@ -24437,9 +24689,6 @@
       "add": "Agregar criterio",
       "remove": "Quitar criterio",
       "empty": "Todavía no hay criterios. Agregá al menos uno."
-    },
-    "weights": {
-      "total": "Peso total: {{ total }} % de {{ expected }} %"
     },
     "sections": {
       "title": "Instrucciones privadas",
@@ -24908,7 +25157,7 @@
         "itemsAllowed": "Ítems de la tienda",
         "scoreRounding": "Redondeo de la nota",
         "coins": "Monedas",
-        "xpMultiplier": "Multiplicador de XP",
+        "xp": "XP máxima a otorgar",
         "tutorEnabled": "Tutor",
         "evaluatorEnabled": "Evaluador"
       },
@@ -24939,13 +25188,15 @@
         "rounding": "El redondeo de la nota no es válido.",
         "items": "La opción de ítems de la tienda no es válida.",
         "xpConversion": "No se pueden convertir los puntos de XP para esta dificultad.",
-        "xpMultiplier": "El multiplicador de XP debe estar entre 0 y 10, con hasta 2 decimales."
+        "xpPoints": "La XP tiene que ser un número entero dentro del rango de la dificultad."
       },
       "warnings": {
         "retiredLanguage": "El lenguaje importado está retirado; elegí uno vigente antes de guardar.",
         "retiredModality": "La modalidad importada está retirada; elegí una vigente antes de guardar.",
         "unknownLanguage": "El lenguaje importado no está en el catálogo; elegí uno vigente antes de guardar.",
         "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar.",
+        "xpAdjusted": "La XP del archivo quedaba fuera del rango de la dificultad y se ajustó al límite más cercano.",
+        "xpZeroAdjusted": "El archivo no otorgaba XP, pero esta dificultad exige un mínimo: se puso el mínimo de la dificultad. Revisalo antes de guardar.",
         "unknownFrontend": "El frontend importado no está disponible para este lenguaje; se seleccionó «Ninguno»."
       },
       "dropTitle": "Arrastrá el .json acá",
@@ -25002,7 +25253,9 @@
       "scoreOutOf": "de {{max}}",
       "coinsLabel": "Monedas al aprobar",
       "coinsSuffix": "monedas",
-      "xpLabel": "XP al aprobar",
+      "xpLabel": "XP máxima a otorgar",
+      "xpFlatLabel": "XP a otorgar",
+      "xpHelpName": "Regla de recompensa de XP",
       "xpSuffix": "XP",
       "attemptsLabel": "Intentos",
       "attemptsSuffix": "intentos",
@@ -25049,8 +25302,9 @@
       "thresholdHint": "Puntaje mínimo.",
       "coinsHint": "Para la tienda del estudiante.",
       "timeLimitPlaceholder": "Sin límite",
-      "xpStandardHint": "Es la XP estándar para esta dificultad: {{baseXp}}.",
-      "xpChangedHint": "La XP estándar para esta dificultad es {{baseXp}}.",
+      "xpStandardHint": "Vacío usa la XP estándar de esta dificultad: {{baseXp}}. Podés poner entre {{min}} y {{max}}.",
+      "xpChangedHint": "Con puntaje completo entrega hasta la XP indicada; con un puntaje de aprobación menor, entrega la parte proporcional. El estándar es {{baseXp}}. Ingresá entre {{min}} y {{max}}.",
+      "xpFlatHint": "Entrega {{ value }} XP fijas al aprobar, independientemente del puntaje. Ingresá entre {{ min }} y {{ max }}.",
       "itemsAllowed": "Permitidos",
       "itemsNotAllowed": "No permitidos",
       "timeLimitActionDisabledHint": "Solo aplica con tiempo por intento.",
@@ -25148,7 +25402,8 @@
       },
       "validation": {
         "titleRequired": "Escribí un título.",
-        "reviewTitle": "Revisá: título",
+        "reviewTitle": "Falta el título del desafío",
+        "reviewTitleDetail": "Escribí un título en «El desafío» para continuar.",
         "descriptionHtmlTooLong": "La descripción HTML no puede superar los 20.000 caracteres."
       }
     },

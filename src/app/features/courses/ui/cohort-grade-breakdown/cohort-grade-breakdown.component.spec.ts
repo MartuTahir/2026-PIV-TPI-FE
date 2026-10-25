@@ -369,7 +369,7 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it('opens each practical delivery in the teacher review and keeps the telemetry as secondary', () => {
+  it('opens each practical delivery in the teacher review and offers no telemetry shortcut', () => {
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('breakdown', breakdown);
     fixture.componentRef.setInput('cohortId', 'cohort-1');
@@ -377,16 +377,12 @@ describe('CohortGradeBreakdownComponent', () => {
     const context = '?cohortId=cohort-1&studentId=u1&challengeId=c1';
     const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('.attempt a'));
     expect(links.map(link => link.getAttribute('href'))).toEqual(
-      ['a2', 'a1', 'a3'].flatMap(id => [
-        `/challenges/practical/attempts/${id}/evidence${context}`,
-        `/challenges/practical/attempts/${id}/review${context}`,
-      ]),
+      ['a2', 'a1', 'a3'].map(id => `/challenges/practical/attempts/${id}/review${context}`),
     );
-    const delivery = links.filter(link => link.getAttribute('href')?.includes('/review'));
-    const telemetry = links.filter(link => link.getAttribute('href')?.includes('/evidence'));
+    const delivery = links;
     expect(delivery.every(link => link.classList.contains('tpi-btn-primary'))).toBe(true);
     expect(delivery.map(link => text(link))).toEqual(['Ver entrega', 'Ver entrega', 'Ver entrega']);
-    expect(telemetry.every(link => link.classList.contains('tpi-btn-secondary'))).toBe(true);
+    expect(text(host())).not.toContain('Ver telemetría');
     expect(links.every(link => !link.hasAttribute('target'))).toBe(true);
   });
 

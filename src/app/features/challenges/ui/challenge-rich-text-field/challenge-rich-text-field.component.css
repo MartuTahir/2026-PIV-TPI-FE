@@ -6,7 +6,7 @@
 /* Title input with GenericInput */
 app-challenge-rich-text-field .rt-title {
   display: block;
-  height: 66px;
+  min-height: 66px;
 }
 
 app-challenge-rich-text-field .rt-title .tpi-field {

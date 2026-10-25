@@ -151,7 +151,7 @@
   #expandedDialog
   class="chat-expanded-overlay"
   [class.chat-expanded-overlay-difusion]="expandedTab() === 'difusion'"
-  aria-label="Chat expandido"
+  [attr.aria-label]="'chat.panel.expandedOverlay' | t"
   (cancel)="onExpandedCancel($event)"
 >
   @if (expanded()) {
@@ -175,7 +175,7 @@
           genericIconButton
           type="button"
           size="sm"
-          aria-label="Contraer chat"
+          [attr.aria-label]="'chat.panel.collapse' | t"
           (click)="setExpanded(false)"
         >
           <svg
@@ -271,22 +271,27 @@
         } @else if (expandedTab() === 'difusion') {
           <div class="difusion-side">
             <app-multi-select-dropdown
-              label="Cursos"
-              emptyLabel="Todos los cursos"
+              [label]="'chat.difusion.coursesLabel' | t"
+              [emptyLabel]="'chat.difusion.allCourses' | t"
               [options]="difusionCourseOptions()"
               [selected]="difusionCourseIds()"
               (selectionChange)="setDifusionCourses($event)"
             />
             <header class="difusion-people-head">
               <p class="difusion-card-meta">
-                {{ difusionSelectedRecipients().size }}
-                seleccionada{{ difusionSelectedRecipients().size === 1 ? '' : 's' }}
+                @if (difusionSelectedRecipients().size === 1) {
+                  {{ 'chat.difusion.selectedSingular' | t: { count: 1 } }}
+                } @else {
+                  {{
+                    'chat.difusion.selectedPlural' | t: { count: difusionSelectedRecipients().size }
+                  }}
+                }
               </p>
               <div class="difusion-people-line">
-                <h3 class="difusion-card-title">Seleccionar personas</h3>
+                <h3 class="difusion-card-title">{{ 'chat.difusion.selectPeople' | t }}</h3>
                 <generic-checkbox
                   class="difusion-select-all"
-                  label="Seleccionar todos"
+                  [label]="'chat.difusion.selectAll' | t"
                   [checked]="difusionAllVisibleSelected()"
                   [disabled]="difusionFilteredPeople().length === 0"
                   (checkedChange)="setAllVisibleRecipients($event)"
@@ -295,7 +300,7 @@
             </header>
             <ul class="difusion-people" role="list">
               @if (difusionFilteredPeople().length === 0) {
-                <li class="difusion-empty">No hay personas en este curso.</li>
+                <li class="difusion-empty">{{ 'chat.difusion.emptyPeople' | t }}</li>
               }
               @for (person of difusionFilteredPeople(); track person.userId + person.courseId) {
                 <li>
