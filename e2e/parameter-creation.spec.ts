@@ -92,12 +92,19 @@ test('creates a catalog-backed parameter and keeps its canonical metadata', asyn
   await expect(page.getByText('El catálogo se recibió, pero no ofrece capacidades')).toBeVisible();
 
   await page.getByRole('combobox', { name: 'Módulo responsable' }).selectOption('T10_ROADMAP');
-  await page.getByText('Capacidad del microservicio').click();
-  await page.getByText('Profundidad máxima de reglas').click();
+  const capabilityPicker = page.getByRole('combobox', { name: 'Capacidad del microservicio' });
+  await capabilityPicker.fill('Profundidad máxima');
+  await expect(page.getByRole('option', { name: /Profundidad máxima de reglas/ })).toBeVisible();
+  await capabilityPicker.press('ArrowDown');
+  await capabilityPicker.press('Enter');
 
   await expect(page.getByText('t10.rules.max_depth')).toBeVisible();
   await expect(page.locator('generic-data-list')).toBeVisible();
   await expect(page.locator('.rules-fieldset')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/parameter-create-drawer-desktop.png' });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(page.getByRole('spinbutton', { name: 'Valor inicial por defecto' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/parameter-create-drawer-mobile.png' });
   await page.getByRole('spinbutton', { name: 'Valor inicial por defecto' }).fill('7');
   await page.getByRole('button', { name: 'Crear parámetro' }).last().click();
 

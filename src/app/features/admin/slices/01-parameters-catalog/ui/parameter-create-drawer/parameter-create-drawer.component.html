@@ -20,33 +20,11 @@
     }
 
     <div class="fields-grid">
-      @if (isManualMode()) {
-        <!-- Unique key -->
-        <generic-input
-          class="field-span-2"
-          [label]="'admin.backoffice.parameters.create.keyLabel' | t"
-          [hint]="'admin.backoffice.parameters.create.keyHint' | t"
-          [placeholder]="'admin.backoffice.parameters.create.keyPlaceholder' | t"
-          [required]="true"
-          [maxlength]="50"
-          [error]="touched() ? keyError() : ''"
-          [disabled]="isCapabilityLocked() || submitting()"
-          [(value)]="paramKey"
-        />
-
-        <!-- Descriptive name -->
-        <generic-input
-          class="field-span-2"
-          [label]="'admin.backoffice.parameters.create.nameLabel' | t"
-          [hint]="'admin.backoffice.parameters.create.nameHint' | t"
-          [placeholder]="'admin.backoffice.parameters.create.namePlaceholder' | t"
-          [required]="true"
-          [maxlength]="100"
-          [error]="touched() ? nameError() : ''"
-          [disabled]="isCapabilityLocked() || submitting()"
-          [(value)]="name"
-        />
-      }
+      <div class="field-span-2 form-step-heading form-step-heading-first">
+        <generic-title [level]="3">
+          {{ 'admin.backoffice.parameters.create.sourceStepTitle' | t }}
+        </generic-title>
+      </div>
 
       <!-- Owning microservice -->
       <generic-select
@@ -126,6 +104,36 @@
         </div>
       }
 
+      @if (isManualMode()) {
+        <div class="field-span-2 form-step-heading">
+          <generic-title [level]="3">
+            {{ 'admin.backoffice.parameters.create.manualDetailsTitle' | t }}
+          </generic-title>
+        </div>
+        <generic-input
+          class="field-span-2"
+          [label]="'admin.backoffice.parameters.create.keyLabel' | t"
+          [hint]="'admin.backoffice.parameters.create.keyHint' | t"
+          [placeholder]="'admin.backoffice.parameters.create.keyPlaceholder' | t"
+          [required]="true"
+          [maxlength]="50"
+          [error]="touched() ? keyError() : ''"
+          [disabled]="submitting()"
+          [(value)]="paramKey"
+        />
+        <generic-input
+          class="field-span-2"
+          [label]="'admin.backoffice.parameters.create.nameLabel' | t"
+          [hint]="'admin.backoffice.parameters.create.nameHint' | t"
+          [placeholder]="'admin.backoffice.parameters.create.namePlaceholder' | t"
+          [required]="true"
+          [maxlength]="100"
+          [error]="touched() ? nameError() : ''"
+          [disabled]="submitting()"
+          [(value)]="name"
+        />
+      }
+
       @if (selectedCapability(); as cap) {
         @if (cap.readiness === 'PLANNED') {
           <div class="field-span-2">
@@ -142,7 +150,18 @@
             </generic-callout>
           </div>
         }
-        <generic-data-list class="field-span-2" [items]="capabilityDetails()" [columns]="2" />
+        <div class="field-span-2 form-step-heading">
+          <generic-title [level]="3">
+            {{ 'admin.backoffice.parameters.create.catalogDetailsTitle' | t }}
+          </generic-title>
+          <p>{{ 'admin.backoffice.parameters.create.catalogDetailsHint' | t }}</p>
+        </div>
+        <generic-data-list
+          class="field-span-2"
+          [items]="capabilityDetails()"
+          [columns]="2"
+          [dense]="true"
+        />
       } @else if (isCatalogMode()) {
         <div class="field-span-2" role="alert">
           <generic-callout
@@ -175,6 +194,13 @@
       }
 
       @if (isManualMode() || selectedCapability()) {
+        @if (isCatalogMode()) {
+          <div class="field-span-2 form-step-heading">
+            <generic-title [level]="3">
+              {{ 'admin.backoffice.parameters.create.initialValueTitle' | t }}
+            </generic-title>
+          </div>
+        }
         <!-- Default value (default_value) -->
         @if (isCatalogMode() && selectedCapability()?.value_type === 'BOOLEAN') {
           <generic-checkbox

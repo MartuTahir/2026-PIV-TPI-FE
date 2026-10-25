@@ -24,6 +24,24 @@
   grid-column: span 2;
 }
 
+.form-step-heading {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.form-step-heading-first {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.form-step-heading p {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 @media (width <= 640px) {
   .field-span-2 {
     grid-column: span 1;

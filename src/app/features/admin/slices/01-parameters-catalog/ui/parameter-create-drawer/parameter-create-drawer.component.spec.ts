@@ -33,6 +33,25 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(element.querySelector('.create-form-body')).toBeTruthy();
   });
 
+  it('asks for the responsible module and catalog option before manual metadata', () => {
+    const owner = element.querySelector('generic-select');
+    const capability = element.querySelector('generic-combobox');
+    const key = element.querySelector('generic-input');
+
+    expect(owner).toBeTruthy();
+    expect(capability).toBeTruthy();
+    expect(key).toBeTruthy();
+    expect(
+      owner && key && owner.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      capability &&
+        key &&
+        capability.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(element.textContent).toContain('Elegí el módulo y una capacidad');
+  });
+
   it('names the validation rules group by its heading and explains it beside it', () => {
     // GIVEN
     const group = element.querySelector<HTMLElement>('fieldset.rules-fieldset');
