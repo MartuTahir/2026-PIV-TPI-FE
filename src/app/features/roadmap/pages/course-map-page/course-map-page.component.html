@@ -26,6 +26,33 @@
         </li>
       }
     </ul>
+    <!-- What a circle means, written: the glyph alone is not a label. -->
+    <ul class="map-legend" [attr.aria-label]="'courseMap.legendKinds' | t">
+      @for (kind of kindLegend(); track kind.key) {
+        <li class="legend-item">
+          <generic-badge appearance="outline" size="sm" [tone]="kind.tone">
+            <span aria-hidden="true">{{ kind.glyph }}</span>
+            {{ kind.label }}
+          </generic-badge>
+        </li>
+      }
+    </ul>
+    <!-- Each unit by its numeral and its name: the swell of colour is only a reminder. -->
+    <ul class="map-legend" [attr.aria-label]="'courseMap.legendUnitsLabel' | t">
+      @for (unit of unitLegend(); track unit.id) {
+        <li class="legend-item">
+          <span
+            class="legend-unit-swatch"
+            [style.background]="unit.color"
+            aria-hidden="true"
+          ></span>
+          {{ unit.code }} · {{ unit.name }}
+          @if (unit.hidden) {
+            <span class="legend-hidden">{{ 'courseMap.hiddenEdge' | t }}</span>
+          }
+        </li>
+      }
+    </ul>
     <span class="spacer"></span>
     @if (connectSourceId()) {
       <div class="connect-banner" role="group">
@@ -56,26 +83,40 @@
     <generic-button variant="primary" size="sm" (click)="openAssistant()">
       {{ 'courseBuilder.wizard' | t }}
     </generic-button>
-    <button
-      type="button"
-      genericButton
-      variant="ghost"
-      size="sm"
-      [attr.aria-pressed]="allCollapsed()"
-      (click)="toggleAll()"
-    >
-      {{ (allCollapsed() ? 'courseMap.expandAll' : 'courseMap.collapseAll') | t }}
-    </button>
-    <button
-      type="button"
-      genericButton
-      variant="ghost"
-      size="sm"
-      [attr.aria-pressed]="showMinimap()"
-      (click)="toggleMinimap()"
-    >
-      {{ 'courseMap.minimap' | t }}
-    </button>
+    @if (!showListView()) {
+      <button
+        type="button"
+        genericButton
+        variant="ghost"
+        size="sm"
+        [attr.aria-pressed]="allCollapsed()"
+        (click)="toggleAll()"
+      >
+        {{ (allCollapsed() ? 'courseMap.expandAll' : 'courseMap.collapseAll') | t }}
+      </button>
+      <button
+        type="button"
+        genericButton
+        variant="ghost"
+        size="sm"
+        [attr.aria-pressed]="showMinimap()"
+        (click)="toggleMinimap()"
+      >
+        {{ 'courseMap.minimap' | t }}
+      </button>
+    }
+    @if (canUseListView()) {
+      <generic-view-toggle
+        class="view-toggle"
+        [mode]="viewMode()"
+        (modeChange)="setViewMode($event)"
+        [groupLabel]="'courseMap.viewGroup' | t"
+        [cardsLabel]="'courseMap.viewMap' | t"
+        [cardsTitle]="'courseMap.viewMapTitle' | t"
+        [listLabel]="'courseMap.viewList' | t"
+        [listTitle]="'courseMap.viewListTitle' | t"
+      />
+    }
   </div>
 
   <!-- Which roadmap and which commission the teacher is looking at -->
@@ -98,14 +139,27 @@
       <span class="context-label">{{ 'courseMap.contextCommission' | t }}:</span>
       {{ commissionLabel() }}
     </span>
-    <span class="context-hint">{{ 'courseMap.dragHint' | t }}</span>
+    @if (!showListView()) {
+      <span class="context-hint">{{ 'courseMap.dragHint' | t }}</span>
+    }
   </div>
 
   <div class="map-body">
+    <!-- The accessible view of the same graph: units and nodes as a list, not only as circles. -->
+    @if (showListView()) {
+      <section class="map-list" aria-labelledby="map-list-title">
+        <generic-title id="map-list-title" [level]="2" class="map-list-title">
+          {{ 'courseMap.listTitle' | t }}
+        </generic-title>
+        <p class="map-list-hint">{{ 'courseMap.listHint' | t }}</p>
+        <app-map-unit-list [units]="listUnits()" (nodeSelected)="select($event)" />
+      </section>
+    }
     <!-- Interactive SVG canvas -->
     <div
       #wrap
       class="map-canvas"
+      [class.map-canvas-hidden]="showListView()"
       tabindex="0"
       role="application"
       [attr.aria-label]="'courseMap.mapOf' | t: { name: courseName() || a.name }"
@@ -160,10 +214,11 @@
               [class.group-hidden]="g.hidden"
               [class.group-dragging]="draggingUnitId() === g.id"
               [class.group-drop-target]="isDropUnit(g.id)"
+              [class.group-labels-compact]="!labelsWrapped()"
               (pointerdown)="startUnitDrag(g, $event)"
               (click)="onUnitClick(g.id, $event)"
             >
-              <title>{{ g.hidden ? g.name + ' · ' + ('courseMap.hiddenUnit' | t) : g.name }}</title>
+              <title>{{ unitTitleText(g) }}</title>
               <circle
                 [attr.cx]="g.cx"
                 [attr.cy]="g.cy"
@@ -172,6 +227,18 @@
                 [style.stroke]="g.color"
                 [style.fill]="g.color"
               />
+              <!-- The identifier of the unit, the same numeral the toolbar legend lists: two units
+                   are never told apart by their colour alone. -->
+              <g
+                class="group-code"
+                aria-hidden="true"
+                [attr.transform]="
+                  'translate(' + (g.cx - g.radius * 0.72) + ' ' + (g.cy - g.radius * 0.72) + ')'
+                "
+              >
+                <circle r="18" class="group-code-bg" />
+                <text y="5" text-anchor="middle" class="group-code-text">{{ g.code }}</text>
+              </g>
               <text
                 [attr.x]="g.cx"
                 [attr.y]="g.cy - g.radius - 14"
@@ -209,6 +276,7 @@
                 [class.edge-muted]="e.variant === 'muted'"
                 [class.edge-dimmed]="isEdgeDimmed(e)"
                 [class.edge-highlighted]="isEdgeHighlighted(e)"
+                [class.edge-labels-hidden]="!labelsReadable()"
                 [class.edge-dragging]="draggingNodeId() !== null"
                 tabindex="0"
                 role="button"
@@ -237,7 +305,10 @@
                   [class.edge-dotted]="e.lineStyle === 'dotted'"
                 />
                 @if (e.labelVisible || selectedEdgeId() === e.id || focusedEdgeId() === e.id) {
-                  <g [attr.transform]="'translate(' + e.midX + ' ' + (e.midY - 14) + ')'">
+                  <g
+                    class="edge-label"
+                    [attr.transform]="'translate(' + e.midX + ' ' + (e.midY - 14) + ')'"
+                  >
                     <rect
                       [attr.x]="0 - e.labelWidth / 2"
                       y="-11"
@@ -267,6 +338,7 @@
                 [class.edge-muted]="e.variant === 'muted'"
                 [class.edge-dimmed]="isEdgeDimmed(e)"
                 [class.edge-highlighted]="isEdgeHighlighted(e)"
+                [class.edge-labels-hidden]="!labelsReadable()"
                 [class.edge-dragging]="draggingNodeId() !== null"
                 tabindex="0"
                 role="button"
@@ -295,7 +367,10 @@
                   [class.edge-dotted]="e.lineStyle === 'dotted'"
                 />
                 @if (e.labelVisible || selectedEdgeId() === e.id || focusedEdgeId() === e.id) {
-                  <g [attr.transform]="'translate(' + e.midX + ' ' + (e.midY - 14) + ')'">
+                  <g
+                    class="edge-label"
+                    [attr.transform]="'translate(' + e.midX + ' ' + (e.midY - 14) + ')'"
+                  >
                     <rect
                       [attr.x]="0 - e.labelWidth / 2"
                       y="-11"
@@ -336,6 +411,8 @@
                 [class.node-boundary]="!!n.boundary"
                 [class.node-dragging]="draggingNodeId() === n.id"
                 [class.node-drop-target]="isDropSibling(n)"
+                [class.node-labels-compact]="!labelsWrapped()"
+                [class.node-labels-hidden]="!labelsReadable()"
               >
                 <title>{{ nodeAriaLabel(n) }}</title>
 
@@ -351,12 +428,17 @@
                     {{ emojiFor(n) }}
                   </text>
 
-                  <!-- Title under the circle, at most two lines -->
+                  <!-- Title under the circle, at most two lines; the second one is the first text
+                       the map drops when the drawing is small. -->
                   <text [attr.y]="n.r + 16" text-anchor="middle" class="node-title">
                     {{ lines(n.label)[0] }}
                   </text>
                   @if (lines(n.label)[1]; as secondLine) {
-                    <text [attr.y]="n.r + 28" text-anchor="middle" class="node-title">
+                    <text
+                      [attr.y]="n.r + 28"
+                      text-anchor="middle"
+                      class="node-title node-title-second"
+                    >
                       {{ secondLine }}
                     </text>
                   }
