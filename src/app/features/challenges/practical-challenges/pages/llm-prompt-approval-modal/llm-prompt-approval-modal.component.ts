@@ -130,79 +130,14 @@ const FINGERPRINT_PREVIEW_LENGTH = 12;
                 </span>
               </p>
 
-              <article class="prompt" [attr.aria-label]="'llmPromptApproval.document.label' | t">
-                <p class="muted">{{ 'llmPromptApproval.document.intro' | t }}</p>
-
-                <section class="part">
-                  <h3>{{ 'llmPromptApproval.document.rules' | t }}</h3>
-                  <p class="muted">{{ 'llmPromptApproval.document.rulesHint' | t }}</p>
-                  <p class="text">{{ current.systemInstructions }}</p>
-                </section>
-
-                @if (inputView(); as view) {
-                  <section class="part">
-                    <h3>{{ 'llmPromptApproval.document.criteria' | t }}</h3>
-                    <ol class="items">
-                      @for (criterion of view.criteria; track criterion.criterionId) {
-                        <li>
-                          <p class="item-head">
-                            <strong>{{ criterion.label }}</strong>
-                            <generic-badge tone="primary" size="sm">
-                              {{
-                                'llmPromptApproval.criteria.weight'
-                                  | t: { weight: criterion.weight }
-                              }}
-                            </generic-badge>
-                          </p>
-                          <p class="text">{{ criterion.description }}</p>
-                        </li>
-                      }
-                    </ol>
-                  </section>
-
-                  @if (view.privateSections.length > 0) {
-                    <section class="part">
-                      <h3>
-                        {{ 'llmPromptApproval.document.guidance' | t }}
-                        <generic-badge tone="gold" size="sm" appearance="outline">
-                          {{ 'llmPromptApproval.document.guidanceHint' | t }}
-                        </generic-badge>
-                      </h3>
-                      <ul class="items">
-                        @for (section of view.privateSections; track section.sectionId) {
-                          <li>
-                            <p class="item-head">
-                              <strong>{{ section.title }}</strong>
-                            </p>
-                            <p class="text">{{ section.content }}</p>
-                          </li>
-                        }
-                      </ul>
-                    </section>
-                  }
-
-                  @if (view.placeholders.length > 0) {
-                    <section class="part">
-                      <h3>{{ 'llmPromptApproval.document.data' | t }}</h3>
-                      <p class="text">{{ 'llmPromptApproval.document.dataBody' | t }}</p>
-                      <ul class="tags">
-                        @for (token of view.placeholders; track token) {
-                          <li>
-                            <generic-badge tone="primary" size="sm" appearance="outline">
-                              {{ placeholderLabel(token) || token }}
-                            </generic-badge>
-                          </li>
-                        }
-                      </ul>
-                    </section>
-                  }
-                } @else {
-                  <generic-callout tone="warning" [title]="'llmPromptApproval.rawOnly.title' | t">
-                    <p>{{ 'llmPromptApproval.rawOnly.body' | t }}</p>
-                  </generic-callout>
-                  <p class="text">{{ inputText() }}</p>
-                }
-              </article>
+              <p class="muted">{{ 'llmPromptApproval.document.intro' | t }}</p>
+              <div
+                class="prompt-text"
+                role="region"
+                tabindex="0"
+                [attr.aria-label]="'llmPromptApproval.document.label' | t"
+                [textContent]="promptMarkdown()"
+              ></div>
 
               <generic-checkbox
                 [label]="'llmPromptApproval.confirm' | t"
@@ -253,58 +188,18 @@ const FINGERPRINT_PREVIEW_LENGTH = 12;
       color: var(--tpi-text-secondary);
     }
 
-    .prompt {
-      display: grid;
-      gap: 1.25rem;
+    /* One block of text, as the model reads it: the Markdown wraps to the width of the dialog. */
+    .prompt-text {
       min-width: 0;
       padding: 1rem 1.25rem;
       border: 1px solid var(--tpi-border);
       border-radius: var(--tpi-radius-md);
       background: var(--tpi-surface-subtle);
-    }
-
-    .part {
-      display: grid;
-      gap: 0.6rem;
-      min-width: 0;
-    }
-
-    .part h3 {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-      margin: 0;
-    }
-
-    .text {
-      margin: 0;
+      font-family: var(--font-mono);
+      font-size: var(--fs-small);
+      line-height: 1.6;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
-    }
-
-    .items {
-      display: grid;
-      gap: 0.85rem;
-      margin: 0;
-      padding-left: 1.25rem;
-    }
-
-    .item-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-      margin: 0 0 0.15rem;
-    }
-
-    .tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.4rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
     }
 
     .actions {
@@ -347,6 +242,46 @@ export class LlmPromptApprovalModalComponent {
   });
   /** The input as the backend wrote it, for the case its shape is not the one the view reads. */
   readonly inputText = computed(() => prettyJson(this.prompt()?.inputJson ?? ''));
+
+  /**
+   * The prompt as one Markdown text, in the order the model reads it. The sections are the ones of
+   * the preview; the markers of each attempt are named in plain words instead of `{{…}}` tokens.
+   */
+  readonly promptMarkdown = computed(() => {
+    this.i18n.lang();
+    const current = this.prompt();
+    if (!current) return '';
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t('llmPromptApproval.' + key, params);
+    const parts = ['# ' + t('document.rules'), current.systemInstructions.trim()];
+    const view = this.inputView();
+    if (!view) {
+      return [...parts, '# ' + t('document.criteria'), this.inputText()].join('\n\n');
+    }
+    parts.push(
+      '# ' + t('document.criteria'),
+      view.criteria
+        .map(
+          (criterion, index) =>
+            `${index + 1}. **${criterion.label}** (${t('criteria.weight', { weight: criterion.weight })}): ${criterion.description}`,
+        )
+        .join('\n'),
+    );
+    if (view.privateSections.length > 0) {
+      parts.push(
+        '# ' + t('document.guidance'),
+        ...view.privateSections.map(section => `## ${section.title}\n\n${section.content.trim()}`),
+      );
+    }
+    if (view.placeholders.length > 0) {
+      parts.push(
+        '# ' + t('document.data'),
+        t('document.dataBody'),
+        view.placeholders.map(token => `- ${this.placeholderLabel(token) || token}`).join('\n'),
+      );
+    }
+    return parts.join('\n\n');
+  });
   readonly fingerprint = computed(() =>
     (this.prompt()?.previewSha256 ?? '').slice(0, FINGERPRINT_PREVIEW_LENGTH),
   );

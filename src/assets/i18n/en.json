@@ -24318,18 +24318,12 @@
       "title": "There is no saved rubric yet",
       "body": "Save the LLM evaluator criteria first. Then you can review and approve the prompt."
     },
-    "rawOnly": {
-      "title": "We could not organize the content",
-      "body": "We show the full text exactly as it is sent, so you can still review it."
-    },
     "document": {
       "label": "Full prompt",
-      "intro": "This is how the AI reads it, from top to bottom. The only thing that changes in each grading is the data in the last section.",
+      "intro": "This is the full prompt, written in Markdown, as the AI reads it. The only thing that changes in each grading is the data in the last section.",
       "rules": "Platform rules",
-      "rulesHint": "They are the same for every challenge and cannot be edited. They are in English because that is how they are sent to the model.",
       "criteria": "What it has to evaluate",
       "guidance": "Your private instructions",
-      "guidanceHint": "The student cannot see them",
       "data": "Data of each grading",
       "dataBody": "Each grading adds this data, which the system fills in with what the student submitted and the result of their tests:"
     },

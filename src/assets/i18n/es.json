@@ -24318,18 +24318,12 @@
       "title": "Todavía no hay una rúbrica guardada",
       "body": "Guardá los criterios del evaluador LLM primero. Después vas a poder revisar y aprobar el prompt."
     },
-    "rawOnly": {
-      "title": "No pudimos ordenar el contenido",
-      "body": "Mostramos el texto completo tal como se envía, para que lo puedas revisar igual."
-    },
     "document": {
       "label": "Prompt completo",
-      "intro": "Así lo lee la IA, de arriba hacia abajo. Lo único que cambia en cada corrección son los datos de la última sección.",
+      "intro": "Este es el prompt completo, escrito en Markdown, tal como lo lee la IA. Lo único que cambia en cada corrección son los datos de la última sección.",
       "rules": "Reglas de la plataforma",
-      "rulesHint": "Son iguales para todos los desafíos y no se pueden editar. Están en inglés porque así se las enviamos al modelo.",
       "criteria": "Qué tiene que evaluar",
       "guidance": "Tus instrucciones privadas",
-      "guidanceHint": "El alumno no las ve",
       "data": "Datos de cada corrección",
       "dataBody": "A cada corrección se le suman estos datos, que completa el sistema con lo que entregó el alumno y con el resultado de sus pruebas:"
     },

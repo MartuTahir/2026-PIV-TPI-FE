@@ -198,8 +198,31 @@ describe('LlmPromptApprovalModalComponent', () => {
     open();
 
     expect(component().inputView()).toBeNull();
-    expect(text()).toContain('No pudimos ordenar el contenido');
     expect(text()).toContain('not json');
+  });
+
+  it('writes the whole prompt as one Markdown text, not as separate cards', () => {
+    open();
+
+    const markdown = component().promptMarkdown();
+    expect(markdown).toContain('# Reglas de la plataforma\n\nYou evaluate repository programming');
+    expect(markdown).toContain(
+      '# Qué tiene que evaluar\n\n1. **Functional correctness** (Peso 70 %): Satisfy the stated requirements.\n2. **Code quality** (Peso 30 %): Clear naming.',
+    );
+    expect(markdown).toContain('# Tus instrucciones privadas\n\n## Course guidance\n\nBe kind.');
+    expect(markdown).toContain('# Datos de cada corrección');
+    expect(markdown).toContain('- Lenguaje del alumno');
+    expect(markdown).not.toContain('{{');
+
+    const block = (fixture.nativeElement as HTMLElement).querySelector('.prompt-text');
+    expect(block?.textContent).toBe(markdown);
+    expect(block?.getAttribute('role')).toBe('region');
+    expect(block?.getAttribute('tabindex')).toBe('0');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '.part, .items, .tags, generic-disclosure',
+      ),
+    ).toBeNull();
   });
 
   describe('approving', () => {
