@@ -1,25 +1,18 @@
-<main class="page" aria-labelledby="access-title">
-  <header class="page-header">
-    <div class="account-heading">
-      <app-back-link
-        class="account-list-link"
-        [to]="accountListLink()"
-        [label]="accountListLabel()"
-      />
-      <h1 id="access-title">{{ accountName() }}</h1>
-      @if (accountEmail()) {
-        <p>{{ accountEmail() }}</p>
-      }
-      <generic-badge tone="neutral">{{ accountRole() }}</generic-badge>
-    </div>
-    <generic-disclosure
-      class="account-identifier"
-      [title]="'organization.permissions.accountId' | t"
-      [summary]="accountId() ?? ''"
-    >
-      <code>{{ accountId() }}</code>
-    </generic-disclosure>
-  </header>
+<app-page
+  [title]="accountName()"
+  [subtitle]="accountEmail()"
+  [backLink]="accountListLink()"
+  [backLabel]="accountListLabel()"
+>
+  <generic-badge actions tone="neutral">{{ accountRole() }}</generic-badge>
+  <generic-disclosure
+    actions
+    class="account-identifier"
+    [title]="'organization.permissions.accountId' | t"
+    [summary]="accountId() ?? ''"
+  >
+    <code>{{ accountId() }}</code>
+  </generic-disclosure>
 
   @if (!canRead()) {
     <generic-empty-state
@@ -412,4 +405,4 @@
       }
     </div>
   }
-</main>
+</app-page>

@@ -27,6 +27,7 @@ import {
 import type { GenericTableColumn, GenericTableRow, GenericTabItem, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import {
   organizationPathPrefix,
@@ -34,7 +35,6 @@ import {
 } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import type {
   AccessScope,
   PermissionAccessSource,
@@ -88,7 +88,6 @@ interface PermissionServiceGroup {
   selector: 'app-account-access-page',
   standalone: true,
   imports: [
-    BackLinkComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -106,6 +105,7 @@ interface PermissionServiceGroup {
     GenericTabs,
     GenericTooltip,
     GenericViewToggle,
+    PageComponent,
     HelpHintComponent,
     TPipe,
   ],
