@@ -806,55 +806,55 @@ describe('CommunityService', () => {
 
     expect(httpMock.delete).toHaveBeenCalledWith('/community/answers/a-1/validation');
     expect(completed).toBe(true);
+  });
 
-    describe('side column resources', () => {
-      type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
+  describe('side column resources', () => {
+    type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
 
-      /** The request function the service handed to `HttpGenericService.resource`. */
-      const requestOf = (call: number): (() => Request) =>
-        httpMock.resource.mock.calls[call][0] as () => Request;
+    /** The request function the service handed to `HttpGenericService.resource`. */
+    const requestOf = (call: number): (() => Request) =>
+      httpMock.resource.mock.calls[call][0] as () => Request;
 
-      it('asks for the stats of the cohort without a toast', () => {
-        const cohortId = signal<string | undefined>(undefined);
-        service.stats(cohortId);
+    it('asks for the stats of the cohort without a toast', () => {
+      const cohortId = signal<string | undefined>(undefined);
+      service.stats(cohortId);
 
-        expect(requestOf(0)()).toBeUndefined();
+      expect(requestOf(0)()).toBeUndefined();
 
-        cohortId.set(mockCohortId);
-        const request = requestOf(0)();
-        expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/stats`);
-        expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
-      });
+      cohortId.set(mockCohortId);
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/stats`);
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
 
-      it('asks for the most used tags of the cohort, without a prefix and without a toast', () => {
-        const cohortId = signal<string | undefined>(undefined);
-        service.popularTags(cohortId);
+    it('asks for the most used tags of the cohort, without a prefix and without a toast', () => {
+      const cohortId = signal<string | undefined>(undefined);
+      service.popularTags(cohortId);
 
-        expect(requestOf(0)()).toBeUndefined();
+      expect(requestOf(0)()).toBeUndefined();
 
-        cohortId.set(mockCohortId);
-        const request = requestOf(0)();
-        expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/tags`);
-        expect(request?.params.keys()).toEqual([]);
-        expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
-      });
+      cohortId.set(mockCohortId);
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/tags`);
+      expect(request?.params.keys()).toEqual([]);
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
 
-      it('asks for a few posts of the whole community for a tab, without a forum and without a toast', () => {
-        const query = signal<
-          { cohortId: string; tab: 'unanswered' | 'featured'; size: number } | undefined
-        >(undefined);
-        service.postsPreview(query);
+    it('asks for a few posts of the whole community for a tab, without a forum and without a toast', () => {
+      const query = signal<
+        { cohortId: string; tab: 'unanswered' | 'featured'; size: number } | undefined
+      >(undefined);
+      service.postsPreview(query);
 
-        expect(requestOf(0)()).toBeUndefined();
+      expect(requestOf(0)()).toBeUndefined();
 
-        query.set({ cohortId: mockCohortId, tab: 'featured', size: 3 });
-        const request = requestOf(0)();
-        expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/posts`);
-        expect(request?.params.get('tab')).toBe('featured');
-        expect(request?.params.get('size')).toBe('3');
-        expect(request?.params.has('forum_id')).toBe(false);
-        expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
-      });
+      query.set({ cohortId: mockCohortId, tab: 'featured', size: 3 });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/posts`);
+      expect(request?.params.get('tab')).toBe('featured');
+      expect(request?.params.get('size')).toBe('3');
+      expect(request?.params.has('forum_id')).toBe(false);
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 });
