@@ -498,7 +498,8 @@ describe('CohortSettingsPageComponent', () => {
 
     // The external groups moved to the invitation centre of the notifications page.
     expect(section('integrations').querySelector('app-external-groups-panel')).toBeNull();
-    expect(section('integrations').querySelector('app-course-alert-rules')).toBeTruthy();
+    // Hidden until the backend serves the inactivity alert rules.
+    expect(section('integrations').querySelector('app-course-alert-rules')).toBeNull();
     expect(section('integrations').querySelector('app-cohort-git-integration')).toBeTruthy();
     expect(
       section('ai').querySelector('a[routerLink="calibration"], a[href$="calibration"]'),
