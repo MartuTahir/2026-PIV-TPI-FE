@@ -42,6 +42,8 @@ export const COMMUNITY_ROUTES: Routes = [
     // Moderation tray of the cohort. The access guard fills the community store with the
     // caller's permissions; the page itself explains when the caller may not moderate,
     // so there is no second guard hiding it behind a redirect that never says why.
+    // No `title`: the page binds its own crumbs (Comunidad, Moderación); a route title would
+    // add a second, misplaced crumb after the `Cursos` one of the parent route.
     path: 'moderation',
     canActivate: [communityAccessGuard],
     loadComponent: () =>
@@ -51,9 +53,9 @@ export const COMMUNITY_ROUTES: Routes = [
   },
   {
     // Moderators panel: assign, revoke and history. Like the tray, the page explains a
-    // missing `canAssignModerators` itself instead of redirecting.
+    // missing `canAssignModerators` itself instead of redirecting. No `title`, for the same
+    // reason as the tray: the page binds its own crumbs.
     path: 'moderators',
-    title: () => inject(I18nPort).t('community.moderators.page.title'),
     canActivate: [communityAccessGuard],
     loadComponent: () =>
       import('./pages/moderators-page/moderators-page.component').then(
