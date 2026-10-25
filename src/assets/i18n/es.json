@@ -20815,6 +20815,7 @@
     "cards": {
       "sectionTitle": "2. Pruebas",
       "defaultName": "Prueba {{ n }}",
+      "unnamed": "Sin nombre",
       "copySuffix": " (copia)",
       "add": "Agregar prueba",
       "addMaxReached": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
@@ -20916,9 +20917,7 @@
       "pointsSum": "Los puntos suman {{ total }}: tienen que sumar exactamente 100 para poder guardar.",
       "review": "Revisar",
       "moreErrors": "…y {{ count }} más",
-      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar).",
-      "retiredTitle": "tests/grading.retired.json",
-      "retiredDescription": "Pruebas eliminadas: su identificador queda reservado y no se vuelve a usar. El Sandbox ignora este archivo."
+      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar)."
     },
     "limitsEdit": {
       "title": "Perfil y límites",
@@ -21024,6 +21023,27 @@
         "okButton": "Importar {{ count }} {{ testLabel }}",
         "okButtonEmpty": "Importar",
         "cancel": "Cancelar"
+      },
+      "importErrors": {
+        "fileEmpty": "El archivo está vacío.",
+        "notText": "El archivo no es de texto. Usá un .json o un .csv.",
+        "jsonInvalid": "El JSON no es válido: {{ detail }}",
+        "wrongShape": "Esperaba una lista de pruebas o un objeto con la clave \"pruebas\".",
+        "noTests": "El archivo no tiene pruebas.",
+        "csvNoNameColumn": "Al CSV le falta la columna \"nombre\" en la primera fila.",
+        "tooMany": "Con este archivo habría {{ total }} pruebas y el máximo es {{ max }}.",
+        "missingName": "Falta el nombre.",
+        "badPoints": "Puntos: ingresá un entero de 1 o más.",
+        "badScoring": "Puntaje: usá \"proporcional\" o \"todo_o_nada\".",
+        "badVisibility": "Visibilidad: usá \"detalle\", \"estado\" o \"puntaje\".",
+        "classMissing": "{{ classLabel }}: «{{ className }}» no existe en el repo.",
+        "missingMethods": "Faltan los métodos.",
+        "unknownMethods": "No existen en {{ className }}: {{ methods }}.",
+        "repeatedRef": "La referencia «{{ ref }}» está repetida en el archivo.",
+        "overlaps": "Solapa con «{{ owner }}»: {{ methods }}.",
+        "overlapsUnknown": "Solapa con otra prueba: {{ methods }}.",
+        "tooLarge": "El archivo pesa más de 1 MB: no parece una lista de pruebas.",
+        "unreadable": "No se pudo leer el archivo."
       },
       "undo": {
         "deleted": "Prueba «{{ name }}» eliminada.",

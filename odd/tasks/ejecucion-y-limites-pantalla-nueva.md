@@ -48,6 +48,10 @@ PR notes (deviations and open points): `C:\Users\lantieri\orca-handoff\PR_NOTES_
   with the color-blind mode on and off, in Spanish and in English (no missing keys, no clipped or overflowing text,
   nothing moves when messages appear), at widths 1024 and 1280, with keyboard only. Run `npm run ui:review` for the
   module and `npm run verify`. Fix what breaks before any push; the human approves the front first.
+- **E10 — PR evidence.** Screenshots of the new screen in the four combinations (arcade/sober x light/dark), in Spanish
+  and English, with the states that matter (empty, with errors, importer preview, YAML panel, save bar blocked, undo notice),
+  committed under `docs/pr-screenshots/ejecucion-y-limites/` (the repo convention) and linked in the PR description's
+  Screenshots / Evidence section. Delivery: one PR for the front and one for the backend, both opened only after E9 passes.
 
 ## Open points for the human
 

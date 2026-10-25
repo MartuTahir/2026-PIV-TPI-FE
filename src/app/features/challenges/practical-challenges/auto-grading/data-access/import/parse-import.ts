@@ -3,6 +3,20 @@ import { TestCard, TestCardScoring, TestCardVisibility } from '../cards/test-car
 export const MAX_IMPORT_SIZE_BYTES = 1024 * 1024; // 1 MB
 export const MAX_TOTAL_TESTS = 100;
 
+/**
+ * A message for the person, as an i18n key plus its params. The parser never writes text: the
+ * dialog translates the key, so the preview reads in the language of the app.
+ */
+export interface ImportMessage {
+  readonly key: string;
+  readonly params?: Readonly<Record<string, string | number>>;
+}
+
+const message = (name: string, params?: Record<string, string | number>): ImportMessage => ({
+  key: 'autoGrading.listTools.importErrors.' + name,
+  ...(params ? { params } : {}),
+});
+
 export interface ImportRow {
   readonly rowNumber: number;
   readonly ref: string;
@@ -14,12 +28,12 @@ export interface ImportRow {
   readonly visibility: TestCardVisibility;
   readonly existingCardUid: string | null;
   readonly existingCardName: string | null;
-  readonly errors: readonly string[];
+  readonly errors: readonly ImportMessage[];
 }
 
 export interface ImportParseResult {
   readonly rows: readonly ImportRow[];
-  readonly parseError: string | null;
+  readonly parseError: ImportMessage | null;
   readonly validCount: number;
   readonly newCount: number;
   readonly updateCount: number;
@@ -87,13 +101,13 @@ export function parseCsvLine(line: string): string[] {
 
 type RawImportRow = Record<string, unknown>;
 
-function parseRawRows(text: string): { rows: RawImportRow[]; error: string | null } {
+function parseRawRows(text: string): { rows: RawImportRow[]; error: ImportMessage | null } {
   const trimmed = text.replace(/^\uFEFF/, '').trim();
   if (!trimmed) {
-    return { rows: [], error: 'El archivo está vacío.' };
+    return { rows: [], error: message('fileEmpty') };
   }
   if (trimmed.includes('\0')) {
-    return { rows: [], error: 'El archivo no es de texto. Usá un .json o un .csv.' };
+    return { rows: [], error: message('notText') };
   }
 
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
@@ -103,7 +117,7 @@ function parseRawRows(text: string): { rows: RawImportRow[]; error: string | nul
     } catch (err) {
       return {
         rows: [],
-        error: `El JSON no es válido: ${err instanceof Error ? err.message : String(err)}`,
+        error: message('jsonInvalid', { detail: err instanceof Error ? err.message : String(err) }),
       };
     }
 
@@ -116,18 +130,18 @@ function parseRawRows(text: string): { rows: RawImportRow[]; error: string | nul
       } else {
         return {
           rows: [],
-          error: 'Esperaba una lista de pruebas o un objeto con la clave "pruebas".',
+          error: message('wrongShape'),
         };
       }
     } else {
       return {
         rows: [],
-        error: 'Esperaba una lista de pruebas o un objeto con la clave "pruebas".',
+        error: message('wrongShape'),
       };
     }
 
     if (rawItems.length === 0) {
-      return { rows: [], error: 'El archivo no tiene pruebas.' };
+      return { rows: [], error: message('noTests') };
     }
     const rows: RawImportRow[] = rawItems.map(item =>
       item && typeof item === 'object' ? (item as RawImportRow) : {},
@@ -137,12 +151,12 @@ function parseRawRows(text: string): { rows: RawImportRow[]; error: string | nul
 
   const lines = trimmed.split(/\r?\n/).filter(line => line.trim().length > 0);
   if (lines.length === 0) {
-    return { rows: [], error: 'El archivo está vacío.' };
+    return { rows: [], error: message('fileEmpty') };
   }
 
   const headerColumns = parseCsvLine(lines[0]).map(col => col.toLowerCase());
   if (!headerColumns.includes('nombre') && !headerColumns.includes('name')) {
-    return { rows: [], error: 'Al CSV le falta la columna "nombre" en la primera fila.' };
+    return { rows: [], error: message('csvNoNameColumn') };
   }
 
   const rows: RawImportRow[] = [];
@@ -156,7 +170,7 @@ function parseRawRows(text: string): { rows: RawImportRow[]; error: string | nul
   }
 
   if (rows.length === 0) {
-    return { rows: [], error: 'El archivo no tiene pruebas.' };
+    return { rows: [], error: message('noTests') };
   }
   return { rows, error: null };
 }
@@ -193,18 +207,18 @@ export function parseImportText(
 
   for (let index = 0; index < rawRows.length; index++) {
     const raw = rawRows[index];
-    const errors: string[] = [];
+    const errors: ImportMessage[] = [];
 
     const name = toSafeString(raw['nombre'] ?? raw['name']);
     if (!name) {
-      errors.push('Falta el nombre.');
+      errors.push(message('missingName'));
     }
 
     const rawPoints = raw['puntos'] ?? raw['points'];
     const pointsNum =
       rawPoints === '' || rawPoints === null || rawPoints === undefined ? NaN : Number(rawPoints);
     if (!Number.isInteger(pointsNum) || pointsNum < 1) {
-      errors.push('Puntos: ingresá un entero de 1 o más.');
+      errors.push(message('badPoints'));
     }
 
     const rawScoring = toSafeString(
@@ -212,13 +226,13 @@ export function parseImportText(
     ).toLowerCase();
     const scoring = SCORING_MAP[rawScoring];
     if (!scoring) {
-      errors.push('Puntaje: usá "proporcional" o "todo_o_nada".');
+      errors.push(message('badScoring'));
     }
 
     const rawVis = toSafeString(raw['visibilidad'] ?? raw['visibility'] ?? 'detalle').toLowerCase();
     const visibility = VISIBILITY_MAP[rawVis];
     if (!visibility) {
-      errors.push('Visibilidad: usá "detalle", "estado" o "puntaje".');
+      errors.push(message('badVisibility'));
     }
 
     let rawMethods = raw['metodos'] ?? raw['methods'];
@@ -232,14 +246,14 @@ export function parseImportText(
     const className = toSafeString(raw['clase'] ?? raw['className'] ?? raw['class']);
     const knownMethods = availableClasses[className];
     if (!knownMethods) {
-      errors.push(`${classLabel}: «${className || '—'}» no existe en el repo.`);
+      errors.push(message('classMissing', { classLabel, className: className || '—' }));
     } else {
       if (methods.length === 0) {
-        errors.push('Faltan los métodos.');
+        errors.push(message('missingMethods'));
       } else {
         const badMethods = methods.filter(m => !knownMethods.includes(m));
         if (badMethods.length > 0) {
-          errors.push(`No existen en ${className}: ${badMethods.join(', ')}.`);
+          errors.push(message('unknownMethods', { className, methods: badMethods.join(', ') }));
         }
       }
     }
@@ -247,7 +261,7 @@ export function parseImportText(
     const ref = toSafeString(raw['ref']);
     if (ref) {
       if (seenRefs.has(ref)) {
-        errors.push(`La referencia «${ref}» está repetida en el archivo.`);
+        errors.push(message('repeatedRef', { ref }));
       } else {
         seenRefs.add(ref);
       }
@@ -295,9 +309,11 @@ export function parseImportText(
 
     const clashingMethods = row.methods.filter(method => claimed.has(`${row.className}|${method}`));
     if (clashingMethods.length > 0) {
-      const existingOwner = claimed.get(`${row.className}|${clashingMethods[0]}`) ?? 'otra prueba';
-      (row.errors as string[]).push(
-        `Solapa con «${existingOwner}»: ${clashingMethods.join(', ')}.`,
+      const existingOwner = claimed.get(`${row.className}|${clashingMethods[0]}`);
+      (row.errors as ImportMessage[]).push(
+        existingOwner === undefined
+          ? message('overlapsUnknown', { methods: clashingMethods.join(', ') })
+          : message('overlaps', { owner: existingOwner, methods: clashingMethods.join(', ') }),
       );
     } else {
       for (const method of row.methods) {
@@ -310,9 +326,9 @@ export function parseImportText(
   const newCount = validRows.filter(row => !row.existingCardUid).length;
   const updateCount = validRows.filter(row => row.existingCardUid !== null).length;
 
-  let parseError: string | null = null;
+  let parseError: ImportMessage | null = null;
   if (existingCards.length + newCount > MAX_TOTAL_TESTS) {
-    parseError = `Con este archivo habría ${existingCards.length + newCount} pruebas y el máximo es ${MAX_TOTAL_TESTS}.`;
+    parseError = message('tooMany', { total: existingCards.length + newCount, max: MAX_TOTAL_TESTS });
   }
 
   return {

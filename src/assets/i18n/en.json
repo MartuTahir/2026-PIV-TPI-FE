@@ -20815,6 +20815,7 @@
     "cards": {
       "sectionTitle": "2. Tests",
       "defaultName": "Test {{ n }}",
+      "unnamed": "Unnamed",
       "copySuffix": " (copy)",
       "add": "Add test",
       "addMaxReached": "At most 100 tests (each one is worth at least 1 point)",
@@ -20916,9 +20917,7 @@
       "pointsSum": "Points add up to {{ total }}: they must add up to exactly 100 to save.",
       "review": "Review",
       "moreErrors": "...and {{ count }} more",
-      "targetChange": "Execution target: {{ from }} → {{ to }} (not in the YAML: assigned in Sandbox on save).",
-      "retiredTitle": "tests/grading.retired.json",
-      "retiredDescription": "Retired tests: their identifier remains reserved and cannot be reused. Sandbox ignores this file."
+      "targetChange": "Execution target: {{ from }} → {{ to }} (not in the YAML: assigned in Sandbox on save)."
     },
     "limitsEdit": {
       "title": "Profile and limits",
@@ -21024,6 +21023,27 @@
         "okButton": "Import {{ count }} {{ testLabel }}",
         "okButtonEmpty": "Import",
         "cancel": "Cancel"
+      },
+      "importErrors": {
+        "fileEmpty": "The file is empty.",
+        "notText": "The file is not text. Use a .json or a .csv file.",
+        "jsonInvalid": "The JSON is not valid: {{ detail }}",
+        "wrongShape": "Expected a list of tests or an object with a \"pruebas\" key.",
+        "noTests": "The file has no tests.",
+        "csvNoNameColumn": "The CSV is missing the \"nombre\" column in its first row.",
+        "tooMany": "With this file there would be {{ total }} tests and the maximum is {{ max }}.",
+        "missingName": "The name is missing.",
+        "badPoints": "Points: enter a whole number of 1 or more.",
+        "badScoring": "Scoring: use \"proporcional\" or \"todo_o_nada\".",
+        "badVisibility": "Visibility: use \"detalle\", \"estado\" or \"puntaje\".",
+        "classMissing": "{{ classLabel }}: «{{ className }}» does not exist in the repo.",
+        "missingMethods": "The methods are missing.",
+        "unknownMethods": "These do not exist in {{ className }}: {{ methods }}.",
+        "repeatedRef": "The reference «{{ ref }}» is repeated in the file.",
+        "overlaps": "Overlaps with «{{ owner }}»: {{ methods }}.",
+        "overlapsUnknown": "Overlaps with another test: {{ methods }}.",
+        "tooLarge": "The file is larger than 1 MB: it does not look like a list of tests.",
+        "unreadable": "The file could not be read."
       },
       "undo": {
         "deleted": "Test «{{ name }}» deleted.",

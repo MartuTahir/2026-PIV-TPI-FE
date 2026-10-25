@@ -29,18 +29,19 @@ function createExistingCard(overrides: Partial<TestCard> = {}): TestCard {
 describe('parseImportText', () => {
   it('rejects binary file containing null character', () => {
     const result = parseImportText('nombre,clase\0bad', MOCK_CLASSES, []);
-    expect(result.parseError).toBe('El archivo no es de texto. Usá un .json o un .csv.');
+    expect(result.parseError).toEqual({ key: 'autoGrading.listTools.importErrors.notText' });
     expect(result.rows).toHaveLength(0);
   });
 
   it('rejects empty text or whitespace with BOM', () => {
     const result = parseImportText('\uFEFF   \n\r\n', MOCK_CLASSES, []);
-    expect(result.parseError).toBe('El archivo está vacío.');
+    expect(result.parseError).toEqual({ key: 'autoGrading.listTools.importErrors.fileEmpty' });
   });
 
   it('rejects invalid JSON syntax', () => {
     const result = parseImportText('{ pruebas: [ }', MOCK_CLASSES, []);
-    expect(result.parseError).toContain('El JSON no es válido');
+    expect(result.parseError?.key).toBe('autoGrading.listTools.importErrors.jsonInvalid');
+    expect(result.parseError?.params?.['detail']).toBeTruthy();
   });
 
   it('rejects JSON without array or pruebas key', () => {
@@ -52,13 +53,13 @@ describe('parseImportText', () => {
 
   it('rejects JSON with empty list', () => {
     const result = parseImportText('{"pruebas": []}', MOCK_CLASSES, []);
-    expect(result.parseError).toBe('El archivo no tiene pruebas.');
+    expect(result.parseError).toEqual({ key: 'autoGrading.listTools.importErrors.noTests' });
   });
 
   it('rejects CSV without nombre in header', () => {
     const csv = 'clase,metodos,puntos\nar.edu.utn.SumaTest,testSumaPositivos,20';
     const result = parseImportText(csv, MOCK_CLASSES, []);
-    expect(result.parseError).toBe('Al CSV le falta la columna "nombre" en la primera fila.');
+    expect(result.parseError).toEqual({ key: 'autoGrading.listTools.importErrors.csvNoNameColumn' });
   });
 
   it('correctly parses valid JSON with pruebas wrapper', () => {
@@ -144,16 +145,22 @@ describe('parseImportText', () => {
     expect(result.rows).toHaveLength(2);
 
     const r1 = result.rows[0];
-    expect(r1.errors).toContain('Falta el nombre.');
-    expect(r1.errors).toContain('Puntos: ingresá un entero de 1 o más.');
-    expect(r1.errors).toContain('Puntaje: usá "proporcional" o "todo_o_nada".');
-    expect(r1.errors).toContain('Visibilidad: usá "detalle", "estado" o "puntaje".');
-    expect(r1.errors).toContain('Clase de test: «ClaseInexistente» no existe en el repo.');
+    expect(r1.errors).toContainEqual({ key: 'autoGrading.listTools.importErrors.missingName' });
+    expect(r1.errors).toContainEqual({ key: 'autoGrading.listTools.importErrors.badPoints' });
+    expect(r1.errors).toContainEqual({ key: 'autoGrading.listTools.importErrors.badScoring' });
+    expect(r1.errors).toContainEqual({ key: 'autoGrading.listTools.importErrors.badVisibility' });
+    expect(r1.errors).toContainEqual({
+      key: 'autoGrading.listTools.importErrors.classMissing',
+      params: { classLabel: 'Clase de test', className: 'ClaseInexistente' },
+    });
 
     const r2 = result.rows[1];
-    expect(r2.errors).toContain('La referencia «r1» está repetida en el archivo.');
-    expect(r2.errors).toContain('Puntos: ingresá un entero de 1 o más.');
-    expect(r2.errors).toContain('No existen en ar.edu.utn.SumaTest: testNoExiste.');
+    expect(r2.errors).toContainEqual({ key: 'autoGrading.listTools.importErrors.repeatedRef', params: { ref: 'r1' } });
+    expect(r2.errors).toContainEqual({ key: 'autoGrading.listTools.importErrors.badPoints' });
+    expect(r2.errors).toContainEqual({
+      key: 'autoGrading.listTools.importErrors.unknownMethods',
+      params: { className: 'ar.edu.utn.SumaTest', methods: 'testNoExiste' },
+    });
   });
 
   it('detects method overlaps with existing tests in the repo', () => {
@@ -173,7 +180,10 @@ describe('parseImportText', () => {
     ]);
 
     const result = parseImportText(json, MOCK_CLASSES, [existing]);
-    expect(result.rows[0].errors).toContain('Solapa con «Existente»: testSumaPositivos.');
+    expect(result.rows[0].errors).toContainEqual({
+      key: 'autoGrading.listTools.importErrors.overlaps',
+      params: { owner: 'Existente', methods: 'testSumaPositivos' },
+    });
   });
 
   it('detects method overlaps between two rows in the same file', () => {
@@ -194,7 +204,10 @@ describe('parseImportText', () => {
 
     const result = parseImportText(json, MOCK_CLASSES, []);
     expect(result.rows[0].errors).toHaveLength(0);
-    expect(result.rows[1].errors).toContain('Solapa con «Primera»: testSumaCero.');
+    expect(result.rows[1].errors).toContainEqual({
+      key: 'autoGrading.listTools.importErrors.overlaps',
+      params: { owner: 'Primera', methods: 'testSumaCero' },
+    });
   });
 
   it('allows idempotent reimporting when matching existing card by ref', () => {
@@ -243,7 +256,10 @@ describe('parseImportText', () => {
     ]);
 
     const result = parseImportText(json, MOCK_CLASSES, existingCards);
-    expect(result.parseError).toBe('Con este archivo habría 101 pruebas y el máximo es 100.');
+    expect(result.parseError).toEqual({
+      key: 'autoGrading.listTools.importErrors.tooMany',
+      params: { total: 101, max: 100 },
+    });
   });
 
   it('generates downloadable JSON and CSV templates', () => {
