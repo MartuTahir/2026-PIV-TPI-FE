@@ -159,3 +159,18 @@
 .submit {
   justify-self: stretch;
 }
+
+/* The operator, spelled between operands and on top of each group's members. */
+.rule-op,
+.group-op {
+  margin: 0;
+  color: var(--tpi-primary);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.group-op {
+  margin-top: var(--space-1);
+}

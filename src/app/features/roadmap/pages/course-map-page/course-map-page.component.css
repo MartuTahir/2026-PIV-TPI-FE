@@ -100,21 +100,14 @@
   font-style: italic;
 }
 
-.connect-banner {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--accent-gold-fill);
-  color: var(--tpi-bg);
-  font-weight: 600;
-  font-size: var(--fs-small);
+/* Connection mode lives in the panel: the type selector takes the row width. */
+.connect-type {
+  width: 100%;
+  margin-top: var(--space-2);
 }
 
-.connect-banner .connect-type {
-  min-width: 12rem;
+.connect-cancel {
+  margin-top: var(--space-2);
 }
 
 .spacer {

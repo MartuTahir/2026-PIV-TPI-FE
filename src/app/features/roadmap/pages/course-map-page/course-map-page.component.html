@@ -54,29 +54,6 @@
       }
     </ul>
     <span class="spacer"></span>
-    @if (connectSourceId()) {
-      <div class="connect-banner" role="group">
-        <span>{{ 'courseMap.connecting' | t }}</span>
-        <generic-select
-          #connectType
-          class="connect-type"
-          variant="native"
-          [label]="'courseMap.edgeType' | t"
-          [options]="relationTypeOptions()"
-          [value]="connectRelationType()"
-          (valueChange)="onRelationTypeChange($event)"
-        />
-        <generic-button
-          iconOnly
-          variant="ghost"
-          size="sm"
-          [ariaLabel]="'courseMap.cancelConnect' | t"
-          (click)="cancelConnectMode()"
-        >
-          <generic-icon name="close" [size]="16" />
-        </generic-button>
-      </div>
-    }
     <generic-button variant="ghost" size="sm" (click)="shortcutsModalOpen.set(true)">
       ? {{ 'courseMap.shortcutsButton' | t }}
     </generic-button>
@@ -594,6 +571,29 @@
 
     <!-- Side Detail and Editing Panel: every action of the map lives here -->
     <aside class="map-side" aria-live="polite">
+      @if (connectSourceId()) {
+        <!-- Connection mode lives in the panel: the toolbar only says what is being looked at. -->
+        <generic-callout tone="warning" density="compact" [title]="'courseMap.connect' | t">
+          <p class="side-text">{{ 'courseMap.connecting' | t }}</p>
+          <generic-select
+            #connectType
+            class="connect-type"
+            variant="native"
+            [label]="'courseMap.edgeType' | t"
+            [options]="relationTypeOptions()"
+            [value]="connectRelationType()"
+            (valueChange)="onRelationTypeChange($event)"
+          />
+          <generic-button
+            class="connect-cancel"
+            variant="secondary"
+            size="sm"
+            (click)="cancelConnectMode()"
+          >
+            {{ 'courseMap.cancelConnect' | t }}
+          </generic-button>
+        </generic-callout>
+      }
       @if (multiOwnerId(); as ownerId) {
         <!-- Multi-selection: the panel builds the rule of the node the plain click selected. -->
         <div class="side-head">

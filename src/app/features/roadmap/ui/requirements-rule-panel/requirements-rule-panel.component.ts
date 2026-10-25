@@ -100,6 +100,10 @@ export type RequirementsRuleOperand = RequirementsRuleRow | RequirementsRuleGrou
         <ul class="picked-list">
           @for (row of rows(); track row.id) {
             <li class="picked-row">
+              <!-- The operator is spelled between operands: a list does not say "and" by itself. -->
+              @if (!$first) {
+                <p class="rule-op">{{ opLabel() }}</p>
+              }
               <div class="picked-main">
                 @if (editing()) {
                   <button
@@ -138,6 +142,7 @@ export type RequirementsRuleOperand = RequirementsRuleRow | RequirementsRuleGrou
 
               @if (asGroup(row); as groupRow) {
                 <!-- What the group holds is read here, never picked one by one: it is one operand. -->
+                <p class="group-op">{{ groupOpLabel(groupRow) }}</p>
                 <ul
                   class="group-members"
                   [attr.aria-label]="
@@ -327,5 +332,19 @@ export class RequirementsRulePanelComponent {
 
   onModeChange(value: string): void {
     this.modeChange.emit(value === 'OR' ? 'OR' : 'AND');
+  }
+
+  /** The root operator, spelled between the operands of the list. */
+  opLabel(): string {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.mode() === 'OR' ? 'requirementsPicker.opOr' : 'requirementsPicker.opAnd',
+    );
+  }
+
+  /** The operator of one group, printed on top of its members. */
+  groupOpLabel(row: RequirementsRuleGroupRow): string {
+    this.i18n.lang();
+    return this.i18n.t(row.op === 'OR' ? 'requirementsPicker.opOr' : 'requirementsPicker.opAnd');
   }
 }
