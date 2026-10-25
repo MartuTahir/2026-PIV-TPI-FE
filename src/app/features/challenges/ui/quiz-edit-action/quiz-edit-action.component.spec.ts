@@ -51,7 +51,7 @@ describe('QuizEditActionComponent', () => {
     const host = element.querySelector('generic-tooltip')!;
     host.dispatchEvent(new Event('mouseenter'));
     TestBed.tick();
-    expect(element.querySelector('[role="tooltip"]')?.textContent).toContain('está archivado');
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('está archivado');
   });
 
   it('lets a keyboard user reach the reason: the anchor around the disabled button is focusable', async () => {
