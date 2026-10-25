@@ -368,6 +368,7 @@ describe('ChallengeCreatePageComponent', () => {
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
       PracticalChallengeType.BugFixing,
       PracticalChallengeType.Refactoring,
+      PracticalChallengeType.ArchitectureAndMicroservicesModeling,
       PracticalChallengeType.BugHunting,
       PracticalChallengeType.CodeCompletion,
     ]);

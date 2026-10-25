@@ -16,6 +16,7 @@ import {
   GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
+import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
@@ -59,7 +60,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
 /**
  * Presentational header component for the professor and student cohort layout.
- * Shows cohort metadata, lifecycle status, role badge, the teaching team and the
+ * Shows cohort metadata, lifecycle status, the teaching team and the
  * student gamification HUD. Occasional administrative actions (assign professors,
  * manage the storefront, and course configuration) live behind the "Manage course" menu so the
  * header stays a compact identity block.
@@ -87,8 +88,6 @@ export class CohortProfessorHeaderComponent {
   readonly studentStats = input<StudentCourseStats | null>(null);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
-  /** i18n key of the role label. */
-  readonly roleLabel = input<string>('courses.roles.professor');
   readonly isGestor = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
 
@@ -219,11 +218,6 @@ export class CohortProfessorHeaderComponent {
 
   private formatDate(dateStr: string): string {
     if (!dateStr) return '—';
-    const parts = dateStr.split('-');
-    if (parts.length === 3) {
-      const [year, month, day] = parts;
-      return `${day}/${month}/${year}`;
-    }
-    return dateStr;
+    return formatIsoDay(dateStr, this.i18n.locale()) ?? dateStr;
   }
 }

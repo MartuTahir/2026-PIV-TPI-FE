@@ -37,8 +37,9 @@ export const BASE_DIFFICULTIES: ReadonlyMap<string, readonly string[]> = new Map
   ['PAR-02', ['low', 'medium', 'high']],
 ]);
 
-export const MIN_LEVEL_CURVE_COUNT = 10;
-/** PRD: the curve of the 10 predefined levels (Tabla 4), at most 10 levels per course (RF-NIV-04). */
+/** Roadmap reads a curve from 1 level; an empty one is rejected before this check. */
+export const MIN_LEVEL_CURVE_COUNT = 1;
+/** PRD: at most 10 levels per course (RF-NIV-04); the seeded curve has the 10 predefined ones (Tabla 4). */
 export const MAX_LEVEL_CURVE_COUNT = 10;
 export const MAX_LEVEL_XP = 1_000_000;
 
@@ -229,6 +230,10 @@ function validateLevelCurve(key: string, value: unknown): string {
     }
 
     indexedEntries.sort((a, b) => a.levelNum - b.levelNum);
+    // Roadmap reads the level from its number and rejects a curve with gaps.
+    if (indexedEntries.some((entry, index) => entry.levelNum !== index + 1)) {
+      return `Los niveles de la curva (${key}) deben numerarse 1, 2, 3… sin saltos.`;
+    }
     xpList = indexedEntries.map(e => e.xp);
   } else {
     return `El formato para la curva de niveles (${key}) debe ser un array o mapa de niveles.`;
@@ -239,6 +244,11 @@ function validateLevelCurve(key: string, value: unknown): string {
   }
   if (xpList.length > MAX_LEVEL_CURVE_COUNT) {
     return `La curva de niveles (${key}) permite como máximo ${MAX_LEVEL_CURVE_COUNT} niveles.`;
+  }
+
+  // Roadmap treats a curve that does not start at 0 as unavailable.
+  if (xpList[0] !== 0) {
+    return `El nivel 1 de la curva (${key}) debe empezar en 0 XP.`;
   }
 
   for (let i = 1; i < xpList.length; i++) {

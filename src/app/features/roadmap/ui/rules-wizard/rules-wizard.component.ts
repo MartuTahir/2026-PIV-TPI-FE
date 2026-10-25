@@ -99,6 +99,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       size="md"
       [title]="key('titleFor') | t: { name: subject() }"

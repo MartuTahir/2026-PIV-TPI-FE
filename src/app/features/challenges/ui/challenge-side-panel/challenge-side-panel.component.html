@@ -282,7 +282,7 @@
                     <span class="in-force">{{ 'challengeHistory.current' | t }}</span>
                   }
                   <time class="when" [attr.datetime]="version.createdAt">
-                    {{ version.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                    {{ version.createdAt | localDateTime }}
                   </time>
                 </div>
 

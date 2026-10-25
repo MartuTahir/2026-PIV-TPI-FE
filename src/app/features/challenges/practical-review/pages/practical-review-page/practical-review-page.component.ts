@@ -161,6 +161,12 @@ const TEACHER_PANELS: readonly ReviewPanel[] = [
   },
 ];
 
+/** The attempt being reviewed and the tab it opens on. */
+interface ReviewOpening {
+  readonly attemptId: string | null;
+  readonly tab: string;
+}
+
 /** Without a delivery the teacher only has the grade and the telemetry of the attempt. */
 const TEACHER_PANELS_WITHOUT_DELIVERY: readonly ReviewPanel[] = TEACHER_PANELS.filter(
   panel => panel.id === 'summary' || panel.id === 'telemetry',
@@ -259,21 +265,57 @@ export class PracticalReviewPageComponent {
     if (this.isTeacher) return this.teacherBack().query;
     return this.backUrl() === REVIEW_BACK_URL ? null : { challengeId: this.challengeId() };
   });
-  /** Back to the tracking of the challenge, which needs its cohort; the catalog otherwise. */
+  /**
+   * Back to the student's grade breakdown when the review was opened from it (it sends the
+   * student); else to the tracking of the challenge, which needs its cohort; the catalog otherwise.
+   */
   private readonly teacherBack = computed(() => {
     const challengeId = this.challengeId();
     const cohortId = this.cohortId();
+    const studentId = this.breakdownStudentId();
+    if (challengeId && cohortId && studentId) {
+      return {
+        url: `/courses/${encodeURIComponent(cohortId)}/grades`,
+        query: { studentId, challengeId },
+        labelKey: 'courses.grades.breakdown.backToStudent',
+      };
+    }
     return challengeId && cohortId
-      ? { url: `/challenges/${encodeURIComponent(challengeId)}/tracking`, query: { cohortId } }
-      : { url: '/challenges', query: null };
+      ? {
+          url: `/challenges/${encodeURIComponent(challengeId)}/tracking`,
+          query: { cohortId },
+          labelKey: 'practicalReview.teacher.back',
+        }
+      : { url: '/challenges', query: null, labelKey: 'practicalReview.teacher.back' };
   });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
-  readonly activeTab = linkedSignal<string | null, string>({
-    source: this.attemptId,
-    computation: () => 'summary',
+  /**
+   * The tab a link asks for (`?tab=technical` opens the delivery), only when this viewer has it;
+   * the summary otherwise. Each new attempt opens on it again.
+   */
+  private readonly opening = computed<ReviewOpening>(
+    () => {
+      const tab = this.query().get('tab');
+      const panels = this.isTeacher ? TEACHER_PANELS : STUDENT_PANELS;
+      return {
+        attemptId: this.attemptId(),
+        tab: tab && panels.some(panel => panel.id === tab) ? tab : 'summary',
+      };
+    },
+    { equal: (a, b) => a.attemptId === b.attemptId && a.tab === b.tab },
+  );
+  readonly activeTab = linkedSignal({
+    source: () => ({
+      opening: this.opening(),
+      panels: this.current() ? this.panels() : null,
+    }),
+    computation: ({ opening, panels }, previous): string => {
+      const selected = previous?.source.opening === opening ? previous.value : opening.tab;
+      return !panels || panels.some(panel => panel.id === selected) ? selected : 'summary';
+    },
   });
   readonly backLabelKey = computed(() =>
-    this.isTeacher ? 'practicalReview.teacher.back' : 'practicalReview.back',
+    this.isTeacher ? this.teacherBack().labelKey : 'practicalReview.back',
   );
   /** The panels of this viewer. A teacher sees the delivery only when the attempt has one. */
   readonly panels = computed<readonly ReviewPanel[]>(() => {
@@ -290,9 +332,9 @@ export class PracticalReviewPageComponent {
    * kept per attempt. The teacher route reads the evidence summary on opening anyway: the header
    * names the student from it.
    */
-  readonly telemetryOpen = linkedSignal<string | null, boolean>({
-    source: this.attemptId,
-    computation: () => false,
+  readonly telemetryOpen = linkedSignal<ReviewOpening, boolean>({
+    source: this.opening,
+    computation: opening => opening.tab === 'telemetry',
   });
 
   selectTab(id: string): void {
@@ -316,6 +358,10 @@ export class PracticalReviewPageComponent {
   readonly challengeId = computed(() => this.current()?.challengeId ?? null);
   readonly feedbackState = computed(() => this.reviewData()?.feedbackState);
   readonly cohortId = computed(() => safeId(this.query().get('cohortId')));
+  /** Sent only by the student's grade breakdown, so the teacher can go back to it. */
+  private readonly breakdownStudentId = computed(() =>
+    this.isTeacher ? safeId(this.query().get('studentId')) : null,
+  );
 
   // ---- teacher only: the student's name, read from the evidence summary of the attempt ----
   private readonly evidenceSummary = computed(() => {
@@ -421,13 +467,13 @@ export class PracticalReviewPageComponent {
     }
   });
 
-  /**
-   * The technical reads start only once Motor shows the grade. This is a protection of the
-   * interface (it avoids showing technical detail next to a hidden grade), not a security
-   * control: Practical decides access on its own.
-   */
+  /** Teachers can inspect a saved delivery before grading; students still need a visible grade. */
+  readonly canInspectSubmission = computed(
+    () => this.view() === 'ready' || (this.isTeacher && !!this.current()?.submittedAt),
+  );
+  /** Practical enforces access to the submission independently of Motor's grade visibility. */
   private readonly technicalId = computed(() =>
-    this.view() === 'ready' ? (this.attemptId() ?? undefined) : undefined,
+    this.canInspectSubmission() ? (this.attemptId() ?? undefined) : undefined,
   );
 
   // ---- Practical: submission and code (the correction now comes inside Motor's review) ----
@@ -469,9 +515,9 @@ export class PracticalReviewPageComponent {
         (this.isInline() && this.inlineResultResource.isLoading())),
   );
   readonly submission = this.service.submission(this.technicalId);
-  readonly detailsOpen = linkedSignal<string | null, boolean>({
-    source: this.attemptId,
-    computation: () => false,
+  readonly detailsOpen = linkedSignal<ReviewOpening, boolean>({
+    source: this.opening,
+    computation: opening => opening.tab === 'review',
   });
   /** Keep the read alive after the first expansion, without refetching on every toggle. */
   private readonly aiEvaluationRequested = linkedSignal({
@@ -493,9 +539,9 @@ export class PracticalReviewPageComponent {
     const error = this.aiEvaluation.error();
     return error ? readFailure(error) : null;
   });
-  readonly codeOpen = linkedSignal<string | null, boolean>({
-    source: this.attemptId,
-    computation: () => false,
+  readonly codeOpen = linkedSignal<ReviewOpening, boolean>({
+    source: this.opening,
+    computation: opening => opening.tab === 'technical',
   });
   /** Changes first, as on GitHub; the whole file is read only once the reviewer asks for it. */
   readonly codeView = linkedSignal<string | null, CodeView>({
@@ -528,7 +574,7 @@ export class PracticalReviewPageComponent {
    * feedback lives in the same answer and is shown without opening the code.
    */
   private readonly reviewReadId = computed(() =>
-    this.view() === 'ready' && (this.codeOpen() || this.activeTab() === 'review')
+    this.canInspectSubmission() && (this.codeOpen() || this.activeTab() === 'review')
       ? this.technicalId()
       : undefined,
   );

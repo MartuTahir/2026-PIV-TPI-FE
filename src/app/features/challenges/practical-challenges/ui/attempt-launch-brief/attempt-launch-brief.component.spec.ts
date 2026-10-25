@@ -58,6 +58,25 @@ describe('AttemptLaunchBriefComponent', () => {
     expect(host().querySelector('[data-testid="statement"]')?.textContent).toBe(statement);
   });
 
+  it('renders the statement as Markdown when the challenge type authors it so', () => {
+    fixture.componentRef.setInput('statement', '# Capas\n\n**controller** usa al service');
+    fixture.componentRef.setInput('markdown', true);
+    fixture.detectChanges();
+
+    const statement = host().querySelector('[data-testid="statement"]');
+    expect(statement?.querySelector('h1')?.textContent).toBe('Capas');
+    expect(statement?.querySelector('strong')?.textContent).toBe('controller');
+  });
+
+  it('shows the Markdown markers untouched when the statement is not Markdown', () => {
+    fixture.componentRef.setInput('statement', '# Capas\n\n**controller**');
+    fixture.detectChanges();
+
+    const statement = host().querySelector('[data-testid="statement"]');
+    expect(statement?.querySelector('h1')).toBeNull();
+    expect(statement?.textContent).toBe('# Capas\n\n**controller**');
+  });
+
   it('shows a statement skeleton while it loads', () => {
     fixture.componentRef.setInput('loading', true);
     fixture.detectChanges();

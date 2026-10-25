@@ -81,7 +81,7 @@ describe('validateParameterValue', () => {
   function validLevelMap(count: number): Record<string, number> {
     const map: Record<string, number> = {};
     for (let i = 1; i <= count; i++) {
-      map[`level_${i}`] = i * 1000;
+      map[`level_${i}`] = (i - 1) * 1000;
     }
     return map;
   }
@@ -91,15 +91,32 @@ describe('validateParameterValue', () => {
   });
 
   it('accepts a valid level curve as an array with 10 levels (PAR-09)', () => {
-    const arr = Array.from({ length: 10 }, (_, i) => ({ level: i + 1, xp: (i + 1) * 500 }));
+    const arr = Array.from({ length: 10 }, (_, i) => ({ level: i + 1, xp: i * 500 }));
     expect(validateParameterValue('PAR-09', arr)).toBe('');
   });
 
-  it('rejects a level curve with fewer than 10 levels (PAR-09)', () => {
-    expect(validateParameterValue('PAR-09', validLevelMap(9))).toContain('al menos 10 niveles');
-    expect(validateParameterValue('PAR-09', validLevelMap(5))).toContain('al menos 10 niveles');
+  it('accepts a level curve of any size from 1 to 10 levels (PAR-09)', () => {
+    expect(validateParameterValue('PAR-09', validLevelMap(1))).toBe('');
+    expect(validateParameterValue('PAR-09', validLevelMap(2))).toBe('');
+    expect(validateParameterValue('PAR-09', validLevelMap(5))).toBe('');
+    expect(validateParameterValue('PAR-09', validLevelMap(9))).toBe('');
+  });
+
+  it('rejects an empty level curve (PAR-09)', () => {
     expect(validateParameterValue('PAR-09', [])).toContain('no puede estar vacía');
     expect(validateParameterValue('PAR-09', {})).toContain('no puede estar vacía');
+  });
+
+  it('rejects a level curve whose first level does not start at 0 XP (PAR-09)', () => {
+    expect(validateParameterValue('PAR-09', { level_1: 100, level_2: 200 })).toContain(
+      'debe empezar en 0 XP',
+    );
+  });
+
+  it('rejects a level curve with a gap in the level numbers, as Roadmap does (PAR-09)', () => {
+    expect(validateParameterValue('PAR-09', { level_1: 0, level_2: 100, level_4: 400 })).toContain(
+      'sin saltos',
+    );
   });
 
   it('rejects a level curve with more than 10 levels (PAR-09)', () => {
