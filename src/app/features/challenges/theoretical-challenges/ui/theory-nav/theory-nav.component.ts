@@ -58,6 +58,11 @@ export class TheoryNavComponent {
         href: '/challenges/theoretical/corrections',
       },
       {
+        id: 'appeals',
+        label: this.i18n.t('theoryNav.appeals'),
+        href: '/challenges/theoretical/appeals',
+      },
+      {
         id: 'integrity',
         label: this.i18n.t('theoryNav.integrity'),
         href: '/challenges/theoretical/integrity',

@@ -98,6 +98,18 @@ describe('CohortGradesToolbarComponent', () => {
     expect(requests).toBe(1);
   });
 
+  it('offers the appeals only when the page passes them (HU122)', () => {
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).not.toContain('Apelaciones');
+
+    fixture.componentRef.setInput('appealsLink', '/courses/cohort-1/grades/appeals');
+    fixture.detectChanges();
+
+    const link = host.querySelector('a[href="/courses/cohort-1/grades/appeals"]');
+    expect(link?.textContent).toContain('Apelaciones');
+  });
+
   it('hides the group filter when there is nothing to choose', () => {
     fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
     fixture.detectChanges();

@@ -60,6 +60,7 @@
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
         [correctionsLink]="correctionsLink()"
+        [appealsLink]="appealsLink()"
         [submissionItems]="submissionItems()"
         (submissionsRequested)="openSubmissions($event)"
         (exportRequested)="exportCsv()"

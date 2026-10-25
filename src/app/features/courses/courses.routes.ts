@@ -343,6 +343,22 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        // HU122: the appeals the professor has to resolve, next to the correction queue.
+        path: 'grades/appeals',
+        title: titleOf('courses.routes.gradesAppeals.title'),
+        canMatch: [permissionGuard('correctAttempts')],
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component').then(
+            m => m.AppealQueuePageComponent,
+          ),
+        data: {
+          showTheoryNav: false,
+          title: 'courses.routes.gradesAppeals.title',
+          description: 'courses.routes.gradesAppeals.description',
+        },
+      },
+      {
         // HU111: the professor's question bank of this course, with its editor, inside the course shell.
         path: 'question-bank',
         title: () => inject(I18nPort).t('theoryBankUi.title'),

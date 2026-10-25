@@ -146,6 +146,16 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    // HU122: las apelaciones que el profesor tiene que resolver, sin datos del alumno.
+    path: 'appeals',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('teacherAppeals.title'),
+    loadComponent: () =>
+      import('./pages/appeal-queue-page/appeal-queue-page.component').then(
+        m => m.AppealQueuePageComponent,
+      ),
+  },
+  {
     path: 'integrity',
     canActivate: [localRoleGuard('PROFESSOR')],
     title: () => inject(I18nPort).t('integrity.title'),
