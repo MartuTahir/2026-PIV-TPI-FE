@@ -6,6 +6,7 @@ import { expect, vi } from 'vitest';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { LoggerService } from '../../../../../../core/logger/logger.service';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
@@ -24,7 +25,12 @@ import {
 } from '../../../09-llm-providers/data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { CourseAssignment, CourseDeployment } from '../../data-access/function-models.models';
-import { EmptyChatMessageError } from '../../data-access/chat-stream';
+import {
+  ChatStreamEvent,
+  EmptyChatMessageError,
+  LongChatMessageError,
+  MAX_CHAT_MESSAGE_LENGTH,
+} from '../../data-access/chat-stream';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 
@@ -43,6 +49,7 @@ describe('LlmFunctionsPanelComponent', () => {
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let logger: { warn: ReturnType<typeof vi.fn> };
   let resources: Record<string, FakeResource<unknown>>;
 
   function render(
@@ -108,6 +115,7 @@ describe('LlmFunctionsPanelComponent', () => {
       ),
     };
     toast = { success: vi.fn(), error: vi.fn() };
+    logger = { warn: vi.fn() };
     TestBed.configureTestingModule({
       imports: [LlmFunctionsPanelComponent],
       providers: [
@@ -115,6 +123,7 @@ describe('LlmFunctionsPanelComponent', () => {
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
         { provide: ToastService, useValue: toast },
+        { provide: LoggerService, useValue: logger },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
       ],
     });
@@ -581,6 +590,42 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(state?.sending()).toBe(false);
       // The empty reply bubble is removed; the question stays.
       expect(state?.messages().map(message => message.text)).toEqual(['Hola']);
+      // The provider message is generic, so it is logged and never shown to the administrator.
+      expect(logger.warn).toHaveBeenCalledWith('The provider ended the test chat with an error', {
+        message: 'No se pudo completar la respuesta del proveedor.',
+      });
+    });
+
+    it('stopsAtDone_andIgnoresWhatArrivesAfterwards', () => {
+      render();
+      const stream = new Subject<ChatStreamEvent>();
+      models['chatStream'].mockReturnValue(stream);
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+      stream.next({ type: 'delta', text: 'Hola ' });
+      stream.next({ type: 'done' });
+      stream.next({ type: 'delta', text: 'tarde' });
+
+      const state = panel.chatStates().GENERATOR;
+      expect(state?.messages().map(message => message.text)).toEqual(['Hola', 'Hola ']);
+      expect(state?.sending()).toBe(false);
+    });
+
+    it('stopsAtTheProviderError_andIgnoresWhatArrivesAfterwards', () => {
+      render();
+      const stream = new Subject<ChatStreamEvent>();
+      models['chatStream'].mockReturnValue(stream);
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+      stream.next({ type: 'delta', text: 'parcial' });
+      stream.next({ type: 'error', message: 'No se pudo completar la respuesta del proveedor.' });
+      stream.next({ type: 'delta', text: 'tarde' });
+
+      const state = panel.chatStates().GENERATOR;
+      expect(state?.messages().map(message => message.text)).toEqual(['Hola', 'parcial']);
+      expect(state?.sending()).toBe(false);
     });
 
     it('showsAnHttpFailureAsABanner_andLetsTheAdminTryAgain', () => {
@@ -678,6 +723,20 @@ describe('LlmFunctionsPanelComponent', () => {
       panel.sendChat('Hola');
 
       expect(panel.chatStates().GENERATOR?.error()).toBe('Escribí un mensaje antes de enviarlo.');
+    });
+
+    it('doesNotBlameTheProviderForATooLongMessage', () => {
+      render();
+      models['chatStream'].mockReturnValue(
+        throwError(() => new LongChatMessageError(MAX_CHAT_MESSAGE_LENGTH)),
+      );
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      expect(panel.chatStates().GENERATOR?.error()).toBe(
+        'El mensaje es demasiado largo (máximo 2000 caracteres).',
+      );
     });
 
     it('neverOpensTheChatInACourse', () => {

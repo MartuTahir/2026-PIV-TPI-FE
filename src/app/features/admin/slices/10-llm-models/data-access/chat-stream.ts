@@ -18,6 +18,9 @@ export interface ParsedSse {
   readonly lastType: ChatStreamEvent['type'] | null;
 }
 
+/** Longest test message a chat accepts, front and service alike. */
+export const MAX_CHAT_MESSAGE_LENGTH = 2000;
+
 /** A message was empty: the chat never reaches llm-service. */
 export class EmptyChatMessageError extends Error {
   constructor() {
@@ -26,13 +29,33 @@ export class EmptyChatMessageError extends Error {
   }
 }
 
+/** A message is longer than the chat accepts: it never reaches llm-service. */
+export class LongChatMessageError extends Error {
+  constructor(readonly maxLength: number) {
+    super(`The chat message is longer than ${maxLength} characters`);
+    this.name = 'LongChatMessageError';
+  }
+}
+
 const EVENT_BOUNDARY = /\r?\n\r?\n/;
+const EVENT_FIELD = 'event:';
+const DATA_FIELD = 'data:';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 const tokenCount = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
+
+/**
+ * @param line a complete SSE field line
+ * @param field the field it declares, colon included
+ * @returns its value, without the single space the format allows after the colon
+ */
+function fieldValue(line: string, field: string): string {
+  const value = line.slice(field.length);
+  return value.startsWith(' ') ? value.slice(1) : value;
+}
 
 /**
  * Reads the token usage of a `done` event. llm-service sends no usage today, so a `done` with an
@@ -79,8 +102,15 @@ function deltaText(payload: string): string {
   return payload;
 }
 
+/**
+ * `event` is one of the stream's events, `comment` a block of `:` lines and `blank` the extra
+ * newline of a run of three or more, which the boundary regex leaves empty between blocks.
+ */
+type SseBlockKind = 'event' | 'comment' | 'text' | 'blank';
+
 /** One SSE block split into its fields, before deciding whether it is an event at all. */
 interface SseBlock {
+  readonly kind: SseBlockKind;
   /** The `event:` name, or null when the block has no such field. */
   readonly name: string | null;
   readonly data: readonly string[];
@@ -89,33 +119,39 @@ interface SseBlock {
 }
 
 /**
+ * Reads one block. Only a block that starts with `event:` is an event: llm-service always names
+ * them, so a provider answer that continues after a blank line and happens to contain a line such
+ * as `data:` or `event:` is not swallowed as if it were protocol.
+ *
  * @param block one complete SSE block, without its blank line
- * @returns the fields of the block
+ * @returns the block and its fields
  */
 function readBlock(block: string): SseBlock {
+  if (!block) {
+    return { kind: 'blank', name: null, data: [], raw: block };
+  }
+  const lines = block.split(/\r?\n/);
+  const content = lines.filter(line => line.length > 0);
+  if (!content[0]?.startsWith(EVENT_FIELD)) {
+    return content.every(line => line.startsWith(':'))
+      ? { kind: 'comment', name: null, data: [], raw: block }
+      : { kind: 'text', name: null, data: [], raw: block };
+  }
   let name: string | null = null;
   const data: string[] = [];
-  for (const line of block.split(/\r?\n/)) {
-    if (!line || line.startsWith(':')) {
-      continue;
-    }
-    const separator = line.indexOf(':');
-    const field = separator < 0 ? line : line.slice(0, separator);
-    const value = separator < 0 ? '' : line.slice(separator + 1);
-    if (field === 'event') {
-      name = value.startsWith(' ') ? value.slice(1) : value;
-    } else if (field === 'data') {
-      // llm-service writes `data:` with no separator space, so the value is kept verbatim: a
-      // leading space of the provider text is part of the answer, not SSE formatting.
-      data.push(value);
+  for (const line of lines) {
+    if (line.startsWith(EVENT_FIELD)) {
+      name = fieldValue(line, EVENT_FIELD);
+    } else if (line.startsWith(DATA_FIELD)) {
+      data.push(fieldValue(line, DATA_FIELD));
     }
   }
-  return { name, data, raw: block };
+  return { kind: 'event', name, data, raw: block };
 }
 
 /**
- * @param block the fields of one block
- * @returns the event it describes, or null for comments, unnamed messages and unknown events
+ * @param block the fields of one event block
+ * @returns the event it describes, or null for unknown events
  */
 function toEvent(block: SseBlock): ChatStreamEvent | null {
   const payload = block.data.join('\n');
@@ -134,23 +170,13 @@ function toEvent(block: SseBlock): ChatStreamEvent | null {
 }
 
 /**
- * @param block a block with no fields
- * @returns its text, without the comment lines that the stream may interleave
- */
-function textOnly(block: SseBlock): string {
-  return block.raw
-    .split(/\r?\n/)
-    .filter(line => !line.startsWith(':'))
-    .join('\n');
-}
-
-/**
  * Reads the events of an SSE stream that arrives in chunks. It keeps the incomplete tail so the
  * next chunk can finish it, and tolerates CRLF, comments and multi-line data.
  *
  * llm-service writes the provider text verbatim into `data:`, so a reply with a blank line inside
- * it arrives as a block with no fields at all. That block continues the previous `delta` instead
- * of being dropped: losing half an answer silently is worse than one extra paragraph break.
+ * it arrives as a block with no `event:` field. That block continues the previous `delta` exactly
+ * as it arrived: its line breaks, its `:` lines and any `data:` or `event:` line it quotes are part
+ * of the answer, not protocol. Losing half an answer silently is worse than one extra separator.
  *
  * @param buffer everything received so far that was not parsed yet
  * @param previousType type of the last event of the previous chunk, so text that continues a delta
@@ -167,10 +193,20 @@ export function parseSse(
   let lastType = previousType;
   for (const block of blocks) {
     const read = readBlock(block);
-    if (read.name === null && read.data.length === 0) {
-      const continuation = textOnly(read);
-      if (lastType === 'delta' && continuation.trim()) {
-        events.push({ type: 'delta', text: `\n\n${continuation}` });
+    if (read.kind === 'comment') {
+      continue;
+    }
+    if (read.kind === 'blank') {
+      // A run of three or more line breaks: each extra pair belongs to the answer.
+      if (lastType === 'delta') {
+        events.push({ type: 'delta', text: '\n\n' });
+      }
+      continue;
+    }
+    if (read.kind === 'text') {
+      if (lastType === 'delta' && read.raw.trim()) {
+        events.push({ type: 'delta', text: `\n\n${read.raw}` });
+        lastType = 'delta';
       }
       continue;
     }

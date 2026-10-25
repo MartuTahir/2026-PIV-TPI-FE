@@ -10404,7 +10404,8 @@
           "errorTitle": "The test could not finish",
           "error": "The model could not finish its answer. Try again.",
           "emptyMessage": "Write a message before sending it.",
-          "empty": "The model returned no text."
+          "empty": "The model returned no text.",
+          "tooLong": "The message is too long ({{ max }} characters max)."
         },
         "notOffered": "The provider no longer offers this model",
         "notApplied": "Changes do not apply until you save.",

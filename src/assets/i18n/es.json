@@ -10404,7 +10404,8 @@
           "errorTitle": "No se pudo completar la prueba",
           "error": "No se pudo completar la respuesta del modelo. Reintentá la operación.",
           "emptyMessage": "Escribí un mensaje antes de enviarlo.",
-          "empty": "El modelo no devolvió texto."
+          "empty": "El modelo no devolvió texto.",
+          "tooLong": "El mensaje es demasiado largo (máximo {{ max }} caracteres)."
         },
         "notOffered": "El proveedor ya no ofrece este modelo",
         "notApplied": "Los cambios no se aplican hasta que guardes.",

@@ -148,6 +148,41 @@ describe('LlmChatProbeComponent', () => {
     expect(probe.draft()).toBe('こんにち');
   });
 
+  it('doesNotSendTheEnterThatSafariReportsWhileConfirmingAComposition', () => {
+    const host = render();
+    const sent: string[] = [];
+    probe.send.subscribe(message => sent.push(message));
+    probe.draft.set('こんにち');
+    fixture.detectChanges();
+
+    // Safari: `isComposing` is already false but keyCode is still 229.
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    Object.defineProperty(enter, 'keyCode', { value: 229 });
+    host.querySelector('textarea')?.dispatchEvent(enter);
+
+    expect(sent).toEqual([]);
+    expect(probe.draft()).toBe('こんにち');
+  });
+
+  it('keepsShiftEnterAsALineBreak', () => {
+    const host = render();
+    const sent: string[] = [];
+    probe.send.subscribe(message => sent.push(message));
+    probe.draft.set('Hola');
+    fixture.detectChanges();
+
+    host.querySelector('textarea')?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+
+    expect(sent).toEqual([]);
+  });
+
   it('keepsWritingWhileTheAnswerArrives', () => {
     const host = render({ chat: signals({ sending: signal(true) }) });
     fixture.detectChanges();

@@ -49,9 +49,7 @@
       [showCount]="true"
       [value]="draft()"
       (valueChange)="draft.set($event)"
-      (keydown.enter)="sendOnEnter($event)"
-      (keydown.control.enter)="$event.preventDefault(); submit()"
-      (keydown.meta.enter)="$event.preventDefault(); submit()"
+      (keydown)="onComposerKeydown($event)"
     />
 
     <div class="chat-actions">

@@ -4,7 +4,13 @@ import { Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
-import { ChatStreamEvent, EmptyChatMessageError, parseSse } from './chat-stream';
+import {
+  ChatStreamEvent,
+  EmptyChatMessageError,
+  LongChatMessageError,
+  MAX_CHAT_MESSAGE_LENGTH,
+  parseSse,
+} from './chat-stream';
 import {
   BackupEntry,
   ChatModerationChain,
@@ -257,8 +263,11 @@ export class FunctionModelsService {
    * `evaluator-models`, but llm-service resolves any deployment id; a successful stream also marks
    * the model as verified by chat.
    *
+   * `done` and `error` end the turn: the request is closed there, so a late chunk cannot change an
+   * answer the screen already showed as finished.
+   *
    * @param deploymentId the registered model
-   * @param message what to ask it; an empty message never reaches llm-service
+   * @param message what to ask it; an empty or over-long message never reaches llm-service
    * @returns the provider text as it arrives, then `done` (with token usage if the stream sends it)
    *          or `error` when the provider fails
    */
@@ -267,16 +276,35 @@ export class FunctionModelsService {
     if (!text) {
       return throwError(() => new EmptyChatMessageError());
     }
+    if (text.length > MAX_CHAT_MESSAGE_LENGTH) {
+      return throwError(() => new LongChatMessageError(MAX_CHAT_MESSAGE_LENGTH));
+    }
     return new Observable<ChatStreamEvent>(subscriber => {
       let pending = '';
       let consumed = 0;
       let lastType: ChatStreamEvent['type'] | null = null;
+      let finished = false;
+      /** `done` and `error` end the turn: nothing that arrives afterwards may change the answer. */
+      const completeTurn = (): void => {
+        if (finished) {
+          return;
+        }
+        finished = true;
+        subscriber.complete();
+      };
       const emit = (): void => {
         const parsed = parseSse(pending, lastType);
         pending = parsed.rest;
         lastType = parsed.lastType;
         for (const event of parsed.events) {
+          if (finished) {
+            return;
+          }
           subscriber.next(event);
+          if (event.type !== 'delta') {
+            completeTurn();
+            return;
+          }
         }
       };
       const subscription = this.http
@@ -287,6 +315,9 @@ export class FunctionModelsService {
         )
         .subscribe({
           next: event => {
+            if (finished) {
+              return;
+            }
             if (event.type === HttpEventType.DownloadProgress) {
               // The progress carries the whole text decoded so far: only the new tail is parsed.
               // A shorter report (a redirection, a re-decode) must not move the offset backwards,
@@ -313,8 +344,13 @@ export class FunctionModelsService {
               }
             }
           },
-          error: error => subscriber.error(error),
-          complete: () => subscriber.complete(),
+          error: error => {
+            if (!finished) {
+              finished = true;
+              subscriber.error(error);
+            }
+          },
+          complete: () => completeTurn(),
         });
       return () => subscription.unsubscribe();
     });

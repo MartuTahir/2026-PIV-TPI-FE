@@ -26,6 +26,7 @@ import {
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { LoggerService } from '../../../../../../core/logger/logger.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   DiscoveredModel,
@@ -37,7 +38,13 @@ import {
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { ProviderModelDiscoveryService } from '../../../09-llm-providers/data-access/provider-model-discovery.service';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
-import { ChatStreamEvent, ChatTokens, EmptyChatMessageError } from '../../data-access/chat-stream';
+import {
+  ChatStreamEvent,
+  ChatTokens,
+  EmptyChatMessageError,
+  LongChatMessageError,
+  MAX_CHAT_MESSAGE_LENGTH,
+} from '../../data-access/chat-stream';
 import {
   choicesOf,
   courseChoicesOf,
@@ -121,6 +128,7 @@ export class LlmFunctionsPanelComponent {
   private readonly models = inject(FunctionModelsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
 
@@ -220,8 +228,10 @@ export class LlmFunctionsPanelComponent {
   private readonly chatError = signal<string | null>(null);
   private readonly chatTokens = signal<ChatTokens | null>(null);
   private chatSubscription: Subscription | null = null;
-  /** Turn counter: every question and reply gets its own id. */
+  /** Turn counter: every question and reply gets its own id, and late events from an old one are ignored. */
   private chatTurn = 0;
+  /** `done` and `error` end the turn: nothing that arrives afterwards may change the answer. */
+  private chatFinished = true;
   readonly chatStates = computed<Partial<Record<LlmFunction, FunctionChatState>>>(() => {
     const target = this.chatTarget();
     if (!target) {
@@ -553,6 +563,7 @@ export class LlmFunctionsPanelComponent {
     // Every turn owns its ids: GenericChat tracks by id, and a repeated one would break the log.
     this.chatTurn += 1;
     const turn = this.chatTurn;
+    this.chatFinished = false;
     this.chatMessages.update(current => [
       ...current,
       { id: `chat-question-${turn}`, text, from: 'me' },
@@ -565,16 +576,24 @@ export class LlmFunctionsPanelComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: event => this.applyChatEvent(event),
+        next: event => this.applyChatEvent(event, turn),
         error: (failure: unknown) => {
+          if (turn !== this.chatTurn || this.chatFinished) {
+            return;
+          }
+          this.chatFinished = true;
           this.chatSending.set(false);
           this.chatError.set(this.chatErrorMessage(failure));
           this.removeEmptyReply();
         },
         complete: () => {
+          if (turn !== this.chatTurn || this.chatFinished) {
+            return;
+          }
           // A stream can close without `done` (a proxy timeout, llm-service ending early): the
           // reply must say so instead of leaving an empty bubble forever.
           this.fillEmptyReply();
+          this.chatFinished = true;
           this.chatSending.set(false);
         },
       });
@@ -604,7 +623,10 @@ export class LlmFunctionsPanelComponent {
     );
   }
 
-  private applyChatEvent(event: ChatStreamEvent): void {
+  private applyChatEvent(event: ChatStreamEvent, turn: number): void {
+    if (turn !== this.chatTurn || this.chatFinished) {
+      return;
+    }
     switch (event.type) {
       case 'delta':
         this.chatMessages.update(current => {
@@ -620,9 +642,16 @@ export class LlmFunctionsPanelComponent {
           this.chatTokens.set(event.tokens);
         }
         this.fillEmptyReply();
+        this.chatFinished = true;
         this.chatSending.set(false);
         return;
       case 'error':
+        // The provider message is generic and the backend's text is never shown to a person: it is
+        // logged for diagnosis and the screen keeps the agreed text of the failure.
+        this.logger.warn('The provider ended the test chat with an error', {
+          message: event.message,
+        });
+        this.chatFinished = true;
         this.chatSending.set(false);
         this.chatError.set(this.i18n.t('admin.llm.functions.chat.error'));
         this.removeEmptyReply();
@@ -655,10 +684,16 @@ export class LlmFunctionsPanelComponent {
     if (failure instanceof EmptyChatMessageError) {
       return this.i18n.t('admin.llm.functions.chat.emptyMessage');
     }
+    if (failure instanceof LongChatMessageError) {
+      return this.i18n.t('admin.llm.functions.chat.tooLong', { max: MAX_CHAT_MESSAGE_LENGTH });
+    }
     return this.problemText(toProviderProblem(failure));
   }
 
   private cancelChat(): void {
+    // A new turn invalidates anything still in flight: a late delta must not reach the next chat.
+    this.chatTurn += 1;
+    this.chatFinished = true;
     this.chatSubscription?.unsubscribe();
     this.chatSubscription = null;
     this.chatSending.set(false);

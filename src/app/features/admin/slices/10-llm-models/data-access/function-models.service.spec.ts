@@ -19,7 +19,12 @@ import { caseConverterInterceptor } from '../../../../../core/interceptors/case-
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
-import { ChatStreamEvent, EmptyChatMessageError } from './chat-stream';
+import {
+  ChatStreamEvent,
+  EmptyChatMessageError,
+  LongChatMessageError,
+  MAX_CHAT_MESSAGE_LENGTH,
+} from './chat-stream';
 import { FunctionModelsService } from './function-models.service';
 
 describe('FunctionModelsService', () => {
@@ -305,6 +310,56 @@ describe('FunctionModelsService', () => {
 
     expect(failure).toBeInstanceOf(EmptyChatMessageError);
     http.expectNone(() => true);
+  });
+
+  it('chatStream_rejectsAMessageOverTheLimitWithoutCallingTheBackend', () => {
+    let failure: unknown;
+    service.chatStream('d1', 'x'.repeat(MAX_CHAT_MESSAGE_LENGTH + 1)).subscribe({
+      error: (error: unknown) => {
+        failure = error;
+      },
+    });
+
+    expect(failure).toBeInstanceOf(LongChatMessageError);
+    http.expectNone(() => true);
+  });
+
+  it('chatStream_stopsAtDone_andIgnoresWhatTheBodyCarriesAfterwards', () => {
+    const events: ChatStreamEvent[] = [];
+    let completed = false;
+    service.chatStream('d1', 'Hola').subscribe({
+      next: event => events.push(event),
+      complete: () => (completed = true),
+    });
+
+    http
+      .expectOne('/api/llm/admin/evaluator-models/d1/chat/stream')
+      .flush('event:delta\ndata:a\n\nevent:done\ndata:\n\nevent:delta\ndata:b\n\n');
+
+    expect(events).toEqual([{ type: 'delta', text: 'a' }, { type: 'done' }]);
+    expect(completed).toBe(true);
+  });
+
+  it('chatStream_stopsAtTheProviderError_andIgnoresWhatTheBodyCarriesAfterwards', () => {
+    const events: ChatStreamEvent[] = [];
+    let completed = false;
+    let failed = false;
+    service.chatStream('d1', 'Hola').subscribe({
+      next: event => events.push(event),
+      complete: () => (completed = true),
+      error: () => (failed = true),
+    });
+
+    http
+      .expectOne('/api/llm/admin/evaluator-models/d1/chat/stream')
+      .flush('event:delta\ndata:a\n\nevent:error\ndata:falló\n\nevent:delta\ndata:b\n\n');
+
+    expect(events).toEqual([
+      { type: 'delta', text: 'a' },
+      { type: 'error', message: 'falló' },
+    ]);
+    expect(completed).toBe(true);
+    expect(failed).toBe(false);
   });
 
   it('courseCalls_useTheCoursePath', async () => {

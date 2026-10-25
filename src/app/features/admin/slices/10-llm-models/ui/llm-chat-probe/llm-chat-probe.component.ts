@@ -25,7 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import type { ChatTokens } from '../../data-access/chat-stream';
+import { ChatTokens, MAX_CHAT_MESSAGE_LENGTH } from '../../data-access/chat-stream';
 
 /** Everything the administrator chat of one function shows. */
 export interface FunctionChatState {
@@ -49,9 +49,6 @@ interface ChatQuestion {
   readonly key: string;
   readonly text: string;
 }
-
-/** One test message is short on purpose: it is a connection check, not a conversation. */
-const MAX_CHAT_MESSAGE_LENGTH = 2000;
 
 /**
  * @param messages the conversation so far
@@ -90,6 +87,8 @@ function lastQuestion(messages: readonly GenericChatMessage[]): ChatQuestion | n
 export class LlmChatProbeComponent {
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** The element that scrolls the conversation, found once (see `scrollToLatest`). */
+  private scroller: HTMLElement | null = null;
 
   readonly chat = input.required<FunctionChatState>();
 
@@ -159,21 +158,28 @@ export class LlmChatProbeComponent {
    * The kit's chat scrolls inside a container it does not expose, so that container is found by
    * what it is (the element that actually scrolls) instead of by one of its private class names,
    * which can be renamed without notice and would silence the auto-scroll.
+   *
+   * It is looked up once and reused: the effect runs on every delta, and measuring the whole
+   * subtree and reading its computed styles hundreds of times forces a style and layout recalc.
    */
   private scrollToLatest(): void {
-    const scrollers = Array.from(
-      this.host.nativeElement.querySelectorAll<HTMLElement>('generic-chat *'),
-    );
-    for (const element of scrollers) {
+    if (!this.scroller?.isConnected) {
+      this.scroller = this.findScroller();
+    }
+    if (this.scroller) {
+      this.scroller.scrollTop = this.scroller.scrollHeight;
+    }
+  }
+
+  private findScroller(): HTMLElement | null {
+    const candidates = this.host.nativeElement.querySelectorAll<HTMLElement>('generic-chat *');
+    for (const element of candidates) {
       const overflow = getComputedStyle(element).overflowY;
-      if (
-        (overflow === 'auto' || overflow === 'scroll') &&
-        element.scrollHeight > element.clientHeight
-      ) {
-        element.scrollTop = element.scrollHeight;
-        return;
+      if (overflow === 'auto' || overflow === 'scroll') {
+        return element;
       }
     }
+    return null;
   }
 
   submit(): void {
@@ -185,14 +191,17 @@ export class LlmChatProbeComponent {
   }
 
   /**
-   * Enter sends the message, except while an input method is composing it: there Enter confirms
-   * the composition and must not send half a word.
+   * Enter sends the message. Shift + Enter keeps its native meaning (a line break), and an input
+   * method keeps it too: while composing, Enter confirms the composition instead of sending.
    *
    * @param event the keydown that asked to send
    */
-  sendOnEnter(event: Event): void {
-    const keyboard = event as KeyboardEvent;
-    if (keyboard.isComposing) {
+  onComposerKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.shiftKey) {
+      return;
+    }
+    // Safari reports the Enter that confirms a composition with `isComposing` false and keyCode 229.
+    if (event.isComposing || event.keyCode === 229) {
       return;
     }
     event.preventDefault();
