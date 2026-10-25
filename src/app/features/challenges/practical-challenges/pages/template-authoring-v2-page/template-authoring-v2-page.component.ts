@@ -880,6 +880,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             <app-rubric-authoring-tab
               [challengeId]="challengeId()"
               [aiEnabled]="rubricAiEnabled()"
+              [language]="language().code"
               [evaluatorIntention]="evaluatorIntention()"
             />
           </section>

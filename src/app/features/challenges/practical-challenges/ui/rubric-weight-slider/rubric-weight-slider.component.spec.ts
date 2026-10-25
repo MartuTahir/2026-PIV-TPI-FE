@@ -1,8 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import { RubricWeightSliderComponent } from './rubric-weight-slider.component';
 
 describe('RubricWeightSliderComponent', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideSpanishI18n()] }));
+
   interface Rendered {
     slider: RubricWeightSliderComponent;
     emitted: number[];
@@ -26,6 +30,15 @@ describe('RubricWeightSliderComponent', () => {
   };
   const key = (name: string): KeyboardEvent =>
     new KeyboardEvent('keydown', { key: name, cancelable: true });
+
+  it('writes the stepper value with the separators of the active language', () => {
+    const fixture = TestBed.createComponent(RubricWeightSliderComponent);
+    fixture.componentRef.setInput('label', 'Correctness');
+    fixture.componentRef.setInput('layout', 'stepper');
+    fixture.componentRef.setInput('value', 90.91);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('90,91');
+  });
 
   it('exposes the weight as an accessible slider with the name shown once', () => {
     const { root } = create(50);
@@ -80,5 +93,44 @@ describe('RubricWeightSliderComponent', () => {
     expect(editableTrack?.getAttribute('aria-readonly')).toBeNull();
     expect(lockedTrack?.getAttribute('aria-readonly')).toBe('true');
     expect(lockedTrack?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  describe('stepper layout', () => {
+    const createStepper = (value: number, disabled = false): Rendered => {
+      const fixture = TestBed.createComponent(RubricWeightSliderComponent);
+      fixture.componentRef.setInput('label', 'Correctness');
+      fixture.componentRef.setInput('layout', 'stepper');
+      fixture.componentRef.setInput('downLabel', 'Bajar el peso de Correctness');
+      fixture.componentRef.setInput('upLabel', 'Subir el peso de Correctness');
+      fixture.componentRef.setInput('value', value);
+      fixture.componentRef.setInput('share', 33);
+      fixture.componentRef.setInput('disabled', disabled);
+      const emitted: number[] = [];
+      fixture.componentInstance.valueChange.subscribe(next => emitted.push(next));
+      fixture.detectChanges();
+      return {
+        slider: fixture.componentInstance,
+        emitted,
+        root: fixture.nativeElement as HTMLElement,
+      };
+    };
+
+    it('moves the weight 5 points with the buttons and shows the resulting share', () => {
+      const { root, emitted } = createStepper(50);
+
+      root.querySelector<HTMLButtonElement>('[aria-label="Subir el peso de Correctness"]')?.click();
+      root.querySelector<HTMLButtonElement>('[aria-label="Bajar el peso de Correctness"]')?.click();
+
+      expect(emitted).toEqual([55, 45]);
+      expect(root.querySelector('[role="slider"]')?.textContent).toContain('33');
+    });
+
+    it('locks both buttons when read-only and at the ends of the range', () => {
+      const locked = createStepper(50, true).root;
+      const atEnd = createStepper(100).root;
+
+      expect(locked.querySelectorAll<HTMLButtonElement>('button')[0].disabled).toBe(true);
+      expect(atEnd.querySelectorAll<HTMLButtonElement>('button')[1].disabled).toBe(true);
+    });
   });
 });
