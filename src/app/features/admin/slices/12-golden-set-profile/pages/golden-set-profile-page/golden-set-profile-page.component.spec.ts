@@ -436,14 +436,19 @@ describe('GoldenSetProfilePageComponent', () => {
     );
   });
 
-  it('links to the calibration runs and to the governance, styled as kit buttons', () => {
+  it('links to the calibration screens that remain, styled as kit buttons', () => {
     const { fixture } = setup();
 
     const runs = host(fixture).querySelector('a[href="/admin/llm/golden-set/runs"]');
-    const governance = host(fixture).querySelector('a[href="/admin/llm/golden-set/governance"]');
+    const templates = host(fixture).querySelector(
+      'a[href="/admin/llm/golden-set/rubric-templates"]',
+    );
+    const cases = host(fixture).querySelector('a[href="/admin/llm/golden-set/cases"]');
 
     expect(runs?.classList.contains('tpi-btn')).toBe(true);
-    expect(governance?.classList.contains('tpi-btn')).toBe(true);
+    expect(templates?.classList.contains('tpi-btn')).toBe(true);
+    expect(cases?.classList.contains('tpi-btn')).toBe(true);
+    expect(host(fixture).querySelector('a[href="/admin/llm/golden-set/governance"]')).toBeNull();
   });
 
   it('shows the profile inside a kit card, without the loading or an empty state', () => {

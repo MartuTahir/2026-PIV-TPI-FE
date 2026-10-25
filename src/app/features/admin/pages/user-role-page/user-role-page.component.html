@@ -9,7 +9,7 @@
     <ng-container [ngTemplateOutlet]="picker" />
     <ng-container ngProjectAs="[panelActions]">
       <generic-button variant="ghost" [disabled]="loading()" (click)="cancelled.emit()">
-        Cancelar
+        {{ 'common.actions.cancel' | t }}
       </generic-button>
       <ng-container [ngTemplateOutlet]="saveButton" />
     </ng-container>
@@ -29,7 +29,7 @@
   <generic-radio-group
     class="roles"
     [name]="'user-role-' + id()"
-    label="Elegí el nuevo rol para este usuario."
+    [label]="'admin.userRole.pick' | t"
     [options]="roleOptions()"
     [value]="selectedRole() ?? undefined"
     (valueChange)="onRoleChange($event)"

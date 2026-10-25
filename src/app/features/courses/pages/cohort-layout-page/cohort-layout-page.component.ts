@@ -338,7 +338,15 @@ export class CohortLayoutPageComponent {
   /** Opens the course in Adventure Mode (the 3D roadmap) without going back to the list. */
   openRoadmap(cohortId: string): void {
     if (!cohortId) return;
-    void this.router.navigate(['/roadmap/play', cohortId]);
+    const rawRoadmap: unknown = this.router.parseUrl(this.router.url).queryParams['roadmap'];
+    const roadmapId = typeof rawRoadmap === 'string' && rawRoadmap ? rawRoadmap : undefined;
+    const rawGroup: unknown = this.router.parseUrl(this.router.url).queryParams['group'];
+    const groupId = typeof rawGroup === 'string' && rawGroup ? rawGroup : undefined;
+    const queryParams = {
+      ...(roadmapId ? { roadmap: roadmapId } : {}),
+      ...(groupId ? { group: groupId } : {}),
+    };
+    void this.router.navigate(['/roadmap/play', cohortId], { queryParams });
   }
 
   openAssignModal(): void {

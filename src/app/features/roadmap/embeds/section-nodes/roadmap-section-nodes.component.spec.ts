@@ -1325,6 +1325,38 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.retriesFromMotor()).toBe(4);
   });
 
+  it('keeps the retries of the node selected last when an earlier read answers late', () => {
+    const nodes = store()
+      .sections()
+      .flatMap(section =>
+        section.activities
+          .filter(isEditableActivity)
+          .filter(node => !!node.challengeId)
+          .map(node => ({ section, node })),
+      );
+    const [first, second] = nodes;
+    if (!first || !second) throw new Error('the seed needs two nodes with a challenge');
+
+    const firstRead = new Subject<{ retries: number }[]>();
+    const secondRead = new Subject<{ retries: number }[]>();
+    const challenges = TestBed.inject(ChallengesService);
+    vi.spyOn(challenges, 'getChallengeVersions').mockImplementation(
+      challengeId =>
+        (challengeId === first.node.challengeId ? firstRead : secondRead) as unknown as ReturnType<
+          ChallengesService['getChallengeVersions']
+        >,
+    );
+
+    const component = firstNodeWhere(a => a.id === first.node.id).fixture.componentInstance;
+    component.editNode(first.section.id, first.node);
+    component.editNode(second.section.id, second.node);
+
+    secondRead.next([{ retries: 5 }]);
+    firstRead.next([{ retries: 9 }]);
+
+    expect(component.retriesFromMotor()).toBe(5);
+  });
+
   describe('dependency focus (what a node needs, shown on hover or focus)', () => {
     /** A unit with three nodes or more, where the third one requires only the first one. */
     function unitWithRule(): { fixture: Fixture; section: Section; rows: HTMLElement[] } {

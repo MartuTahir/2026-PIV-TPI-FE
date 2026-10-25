@@ -132,7 +132,6 @@ const EXPECTED: Record<Role, Capability[]> = {
     'startInstitutionalCalibration',
     'manageBadges',
     'readGoalContributors',
-    'governAiCalibration',
     'manageTerms',
     'editCourseCatalog',
     'createSubject',
@@ -545,14 +544,12 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     });
   }
 
-  it('keeps the calibration governance and the rubric templates on the ADMIN role', () => {
+  it('keeps rubric templates on the ADMIN role', () => {
     const gestor = permissionsFor('GESTOR', 'ready', ['llm.calibrations.read', 'llm.rubric.read']);
-    expect(gestor.can('governAiCalibration')).toBe(false);
     expect(gestor.can('viewAiRubricTemplates')).toBe(false);
     expect(gestor.can('viewAiCalibration')).toBe(true);
     TestBed.resetTestingModule();
     const admin = permissionsFor('ADMIN', 'ready', []);
-    expect(admin.can('governAiCalibration')).toBe(true);
     expect(admin.can('viewAiRubricTemplates')).toBe(true);
   });
 

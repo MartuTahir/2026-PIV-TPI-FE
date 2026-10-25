@@ -221,6 +221,7 @@
               (openHistory)="openDrawerHistory($event)"
               (tracking)="openDrawerTracking($event)"
               (edit)="openPanelEdit($event)"
+              (editQuestions)="openQuestionsEditor($event)"
               (preview)="openDrawerDetails($event)"
               (publish)="requestPublish($event)"
               (remove)="openDelete($event)"
@@ -282,6 +283,8 @@
               (retryVersions)="versionsResource.reload()"
               (publish)="requestPublish($event)"
               (content)="openContent($event)"
+              [quizEdit]="selectedQuizEdit()"
+              (editQuestions)="openQuestionsEditor($event)"
               (openFull)="openDetail($event)"
               (remove)="openDelete($event)"
             />

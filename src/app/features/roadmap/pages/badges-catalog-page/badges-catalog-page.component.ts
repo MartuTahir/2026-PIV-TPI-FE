@@ -33,10 +33,14 @@ import {
   GenericText,
   GenericTextarea,
   GenericTitle,
+  ThemeService as UiThemeService,
 } from '@2026-p4-fe/ui';
 
+import { VisionService } from '../../../../core/a11y/vision.service';
+import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
@@ -54,11 +58,14 @@ import {
 } from '../../data-access/badges/badges.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
+import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
+import { insignia3dImageOf } from '../../ui/badge-icons/insignia-3d';
+import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
@@ -121,6 +128,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericCard,
     GenericConfirmModal,
     GenericEmptyState,
+    HelpHintComponent,
     GenericInput,
     GenericSelect,
     GenericSpinner,
@@ -134,7 +142,12 @@ function createErrorKey(err: unknown, editing = false): string {
   styleUrl: './badges-catalog-page.component.css',
 })
 export class BadgesCatalogPageComponent {
+  protected readonly help = BADGES_CATALOG_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
+  private readonly uiTheme = inject(UiThemeService);
+  private readonly accent = inject(AccentService);
+  private readonly vision = inject(VisionService);
+  private readonly roadmapTheme = inject(RoadmapThemeService);
   private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);
   /** A student sees «Mis insignias» instead of the catalog. */
@@ -468,6 +481,16 @@ export class BadgesCatalogPageComponent {
 
   protected genericIcon(code: string): GenericIcon {
     return GENERIC_ICONS[code];
+  }
+
+  protected insigniaImage(code: string): string | undefined {
+    const themeKey = [
+      this.uiTheme.theme(),
+      this.accent.active(),
+      this.vision.mode(),
+      this.roadmapTheme.environment(),
+    ].join('|');
+    return insignia3dImageOf(code, themeKey);
   }
 
   protected criterionLabel(c: BadgeCriterion): string {

@@ -1,4 +1,4 @@
-<div class="otp" role="group" aria-label="Código de verificación">
+<div class="otp" role="group" [attr.aria-label]="'admin.otp.label' | t">
   @for (box of boxes; track $index) {
   <input
     #digitBox

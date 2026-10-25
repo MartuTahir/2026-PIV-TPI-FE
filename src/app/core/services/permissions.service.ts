@@ -112,13 +112,6 @@ const RULES = {
    * (`requireHumanAdmin`). PROFESSOR holds the code and still gets 403, so both are required.
    */
   startInstitutionalCalibration: ['ADMIN'],
-  /**
-   * The calibration governance (audit trail, drafts, verification policy). llm-service asks the
-   * human ADMIN role there (`requireHumanAdmin`), not `llm.calibrations.read` as profile and runs
-   * do, so the PROFESSOR and GESTOR packs that hold that code would only get 403s. The rubric
-   * templates are the same (`requireHumanAdminOrTemplateManager`): both stay on the role.
-   */
-  governAiCalibration: ['ADMIN'],
   /** Publishing/scheduling terms-of-service versions; GESTOR has no access at all (DEC-T07). */
   manageTerms: ['ADMIN'],
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */

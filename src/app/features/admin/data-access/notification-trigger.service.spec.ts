@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   CreateNotificationTriggerRequest,
   NotificationTrigger,
@@ -16,8 +17,10 @@ class HttpGenericServiceStub {
   reloadCalled = false;
   postEndpoint = '';
   postBody: unknown = null;
+  postContext: HttpContext | undefined;
   patchEndpoint = '';
   patchBody: unknown = null;
+  patchContext: HttpContext | undefined;
 
   resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
     const res = urlOrRequestFn();
@@ -39,14 +42,16 @@ class HttpGenericServiceStub {
     } as unknown as HttpResourceRef<T | undefined>;
   }
 
-  post<T>(endpoint: string, body: unknown): Observable<T> {
+  post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.postEndpoint = endpoint;
+    this.postContext = options?.context;
     this.postBody = body;
     return of(body as T);
   }
 
-  patch<T>(endpoint: string, body: unknown): Observable<T> {
+  patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.patchEndpoint = endpoint;
+    this.patchContext = options?.context;
     this.patchBody = body;
     return of(body as T);
   }
@@ -71,6 +76,28 @@ describe('NotificationTriggerService', () => {
   it('delegates reload() to triggersResource.reload()', () => {
     service.reload();
     expect(httpStub.reloadCalled).toBe(true);
+  });
+
+  it('creates a trigger without the global error toast, because the modal shows the failure', () => {
+    service.createTrigger({
+      triggerId: 'NUEVO_DESAFIO',
+      triggerName: 'Aviso de desafío',
+      templateId: 'TPL_DESAFIO',
+      status: 'ACTIVO',
+      channel: 'IN_APP',
+      modificationReason: 'Alta de disparador',
+    });
+
+    expect(httpStub.postContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('updates a trigger without the global error toast, because the screens show the failure', () => {
+    service.updateTrigger('CURSO_PUBLICADO', {
+      status: 'INACTIVO',
+      modificationReason: 'Pausa',
+    });
+
+    expect(httpStub.patchContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends POST request to /notifications/admin/notification-triggers on createTrigger()', () => {

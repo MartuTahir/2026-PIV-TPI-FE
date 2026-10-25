@@ -238,7 +238,7 @@ describe('LlmProvidersPanelComponent', () => {
     panel.add(NEW_GROQ);
 
     expect(service['create']).not.toHaveBeenCalled();
-    expect(panel.drawerError()?.title).toBe('La clave no es válida (422)');
+    expect(panel.drawerError()?.title).toBe('La clave no es válida');
     expect(panel.drawerError()?.body).toBe(
       'No se guardó nada. Revisá la clave e intentá de nuevo.',
     );
@@ -276,7 +276,7 @@ describe('LlmProvidersPanelComponent', () => {
 
     panel.add(NEW_GROQ);
 
-    expect(panel.drawerError()?.title).toBe('La clave no es válida (422)');
+    expect(panel.drawerError()?.title).toBe('La clave no es válida');
     expect(panel.drawerError()?.body).toBe(
       'No se guardó nada. Revisá la clave e intentá de nuevo.',
     );
@@ -326,7 +326,7 @@ describe('LlmProvidersPanelComponent', () => {
     panel.add(NEW_GROQ);
 
     expect(panel.drawerError()).toEqual({
-      title: 'El vault no responde (503)',
+      title: 'El vault no responde',
       body: 'No se guardó nada. Probá de nuevo en unos minutos.',
     });
     expect(status.reload).toHaveBeenCalled();
@@ -421,7 +421,7 @@ describe('LlmProvidersPanelComponent', () => {
       {
         status: 400,
         detail: 'worker internals',
-        expected: 'Ocurrió un error inesperado. Probá de nuevo.',
+        expected: 'No pudimos quitar el proveedor. Actualizá la lista y volvé a intentar.',
       },
     ];
 
@@ -437,6 +437,71 @@ describe('LlmProvidersPanelComponent', () => {
         failure.expected,
       ]);
     });
+  });
+
+  it('aGenericFailureOfEachActionSaysWhatFailedAndNeverItsDetail', () => {
+    render();
+    const generic = (): HttpErrorResponse => problem(400, { detail: 'worker internals' });
+
+    service['testNew'].mockReturnValueOnce(throwError(generic));
+    panel.openAdd();
+    panel.testNew({ providerKey: 'openai-compatible', configuration: {}, secrets: {} });
+    expect(panel.drawerError()?.body).toBe(
+      'No pudimos probar la conexión con el proveedor. Revisá la URL y la clave, y volvé a intentar.',
+    );
+
+    service['create'].mockReturnValueOnce(throwError(generic));
+    panel.openAdd();
+    panel.add(NEW_GROQ);
+    expect(panel.drawerError()?.body).toBe(
+      'No pudimos guardar el proveedor. Revisá los datos ingresados y volvé a intentar.',
+    );
+
+    service['update'].mockReturnValueOnce(throwError(generic));
+    panel.onAction(GROQ_CARD, 'edit');
+    panel.edit({ displayName: 'Groq', configuration: {} });
+    expect(panel.drawerError()?.body).toBe(
+      'No pudimos guardar el proveedor. Revisá los datos ingresados y volvé a intentar.',
+    );
+
+    service['rotate'].mockReturnValueOnce(throwError(generic));
+    panel.onAction(GROQ_CARD, 'rotate');
+    panel.rotate({ apiKey: 'gsk_new' });
+    expect(panel.drawerError()?.body).toBe(
+      'No pudimos cambiar la clave. La clave actual sigue activa; volvé a intentar en unos minutos.',
+    );
+    expect(panel.drawerError()?.body).not.toContain('worker internals');
+  });
+
+  it('anAgreedErrorTypeShowsItsAgreedTextInsteadOfTheScreenText', () => {
+    render();
+    const denied: ProblemDetails = {
+      type: 'https://tpi.utn.edu.ar/errors/access-denied',
+      title: 'Forbidden',
+      status: 403,
+      detail: 'SECRET: role check failed for user 3fa85f64',
+      instance: '/llm/admin/providers/p1',
+      requestId: 'req-2',
+    };
+    service['update'].mockReturnValue(throwError(() => new ApiError(denied, 'access-denied')));
+    panel.onAction(GROQ_CARD, 'edit');
+
+    panel.edit({ displayName: 'Groq', configuration: {} });
+
+    expect(panel.drawerError()?.body).toBe('No tenés permisos para realizar esta acción.');
+    expect(panel.drawerError()?.body).not.toContain('3fa85f64');
+  });
+
+  it('theTitlesInEnglishDoNotCarryHttpCodes', () => {
+    render(GLOBAL_SCOPE, [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD], 'en');
+    service['create'].mockReturnValue(
+      throwError(() => problem(503, { error: 'secret_store_unavailable' })),
+    );
+    panel.openAdd();
+
+    panel.add(NEW_GROQ);
+
+    expect(panel.drawerError()?.title).toBe('The vault is not responding');
   });
 
   it('aNewUrlIsTestedWithTheStoredKeyRightAfterSaving_andTheNameAloneIsNot', () => {

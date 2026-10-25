@@ -92,6 +92,15 @@ describe('BreadcrumbService', () => {
     expect(service.items().map(item => item.label)).toEqual(['Courses']);
   });
 
+  it('gives the crumb before the current page as the parent, and none on a section home', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses/7/settings');
+    expect(service.parent()).toEqual({ label: 'Cursos', path: '/courses' });
+
+    await router.navigateByUrl('/dashboard');
+    expect(service.parent()).toBeNull();
+  });
+
   it('appends the crumbs a page binds after the route ones', async () => {
     const { service, router } = setup();
     await router.navigateByUrl('/courses');

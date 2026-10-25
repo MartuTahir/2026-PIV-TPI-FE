@@ -1,7 +1,16 @@
 import { Document, isMap, isScalar, isSeq, parseDocument, Scalar } from 'yaml';
 
+/**
+ * `grading.yml` could not be read. `message` is the parser's English text, for diagnostics only:
+ * screens name `line` (1-based) instead, which is `null` when the error has no position, such as
+ * a root that is not a mapping.
+ */
 export class GradingYamlParseError extends Error {
-  constructor(message = 'Invalid YAML document') {
+  constructor(
+    message = 'Invalid YAML document',
+    readonly line: number | null = null,
+    readonly column: number | null = null,
+  ) {
     super(message);
     this.name = 'GradingYamlParseError';
   }
@@ -58,8 +67,11 @@ const GRADING_YAML_OPTIONS = { version: '1.1' } as const;
 export function parseOrThrow(text: string): Document {
   const doc = parseDocument(text, GRADING_YAML_OPTIONS);
   if (doc.errors.length > 0) {
+    const position = doc.errors[0].linePos?.[0];
     throw new GradingYamlParseError(
       doc.errors.map(error => error.message).join('; ') || 'Invalid YAML document',
+      position?.line ?? null,
+      position?.col ?? null,
     );
   }
   if (doc.contents !== null && !isMap(doc.contents)) {

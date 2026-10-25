@@ -91,8 +91,7 @@ export class GoldenSetProfilePageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Governance and templates ask the ADMIN role in llm-service, not the calibration read code. */
-  readonly canGovern = computed(() => this.permissions.can('governAiCalibration'));
+  /** Rubric templates ask the ADMIN role in llm-service, not the calibration read code. */
   readonly canManageTemplates = computed(() => this.permissions.can('viewAiRubricTemplates'));
 
   /** Help of the heading of the page. */

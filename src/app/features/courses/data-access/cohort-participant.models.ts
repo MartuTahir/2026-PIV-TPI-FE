@@ -300,6 +300,86 @@ export function toCohortParticipantsPaginatedResponse(
 export type TranslateFn = (key: string, params?: I18nParams) => string;
 
 /**
+ * Moment of a date value in epoch milliseconds: ISO text, or an epoch number in seconds or
+ * milliseconds (the backend sends both). Null when the value is missing, empty or only spaces, or
+ * is not a date.
+ */
+export function parseInstant(value: string | null | undefined): number | null {
+  if (!value || typeof value !== 'string' || !value.trim()) {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) {
+    const num = Number(trimmed);
+    return num < 1e11 ? num * 1000 : num;
+  }
+  const time = new Date(trimmed).getTime();
+  return Number.isNaN(time) ? null : time;
+}
+
+/** Unit a relative time is told in. */
+export type RelativeTimeUnit = 'minute' | 'hour' | 'day' | 'week';
+
+/**
+ * How far a moment is from now, before any wording: in the future, a few moments ago, a count of
+ * one unit ago, or old enough to be told as a date. Kept apart from the courses wording so the
+ * mechanics can move to a shared helper without changing what the screens say (audit #1314, M-03).
+ */
+export type RelativeTimeSpan =
+  | { readonly kind: 'future' }
+  | { readonly kind: 'moments' }
+  | { readonly kind: 'ago'; readonly unit: RelativeTimeUnit; readonly count: number }
+  | { readonly kind: 'date' };
+
+/**
+ * Weeks after which a moment is told as a date instead of "N weeks ago". A courses policy for now;
+ * it moves to the shared configuration once `core/format` offers relative time (audit #1314).
+ */
+const RELATIVE_TIME_MAX_WEEKS = 4;
+
+/**
+ * Picks the unit and amount for a moment, counting whole units: 59 minutes is still minutes and
+ * 24 hours is one day.
+ *
+ * @param time moment in epoch milliseconds
+ * @param nowMs current moment in epoch milliseconds
+ */
+export function relativeTimeSpan(time: number, nowMs: number): RelativeTimeSpan {
+  const diffMs = nowMs - time;
+  if (diffMs < 0) {
+    return { kind: 'future' };
+  }
+  const minutes = Math.floor(diffMs / 60_000);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  const weeks = Math.floor(days / 7);
+  if (minutes < 1) {
+    return { kind: 'moments' };
+  }
+  if (minutes < 60) {
+    return { kind: 'ago', unit: 'minute', count: minutes };
+  }
+  if (hours < 24) {
+    return { kind: 'ago', unit: 'hour', count: hours };
+  }
+  if (days < 7) {
+    return { kind: 'ago', unit: 'day', count: days };
+  }
+  if (weeks < RELATIVE_TIME_MAX_WEEKS) {
+    return { kind: 'ago', unit: 'week', count: weeks };
+  }
+  return { kind: 'date' };
+}
+
+/** i18n keys of each unit, singular and plural, under `courses.relativeTime`. */
+const RELATIVE_TIME_UNIT_KEYS: Record<RelativeTimeUnit, readonly [string, string]> = {
+  minute: ['minute', 'minutesUnit'],
+  hour: ['hour', 'hoursUnit'],
+  day: ['day', 'daysUnit'],
+  week: ['week', 'weeksUnit'],
+};
+
+/**
  * Formats an ISO datetime string into human-readable relative time in the active language
  * (e.g., "15 minutes ago", "2 hours ago", "—"), using `translate` for the copy.
  */
@@ -309,55 +389,26 @@ export function formatRelativeTime(
   nowMs: number = Date.now(),
   locale = 'es-AR',
 ): string {
-  if (!isoDate || typeof isoDate !== 'string' || !isoDate.trim()) {
+  const time = parseInstant(isoDate);
+  if (time === null) {
     return '—';
   }
-  const trimmed = isoDate.trim();
-  let time: number;
-  if (/^\d+$/.test(trimmed)) {
-    const num = Number(trimmed);
-    time = num < 1e11 ? num * 1000 : num;
-  } else {
-    time = new Date(trimmed).getTime();
+  const span = relativeTimeSpan(time, nowMs);
+  switch (span.kind) {
+    case 'future':
+      return translate('courses.relativeTime.justNow');
+    case 'moments':
+      return translate('courses.relativeTime.moments');
+    case 'ago': {
+      const [singular, plural] = RELATIVE_TIME_UNIT_KEYS[span.unit];
+      return translate('courses.relativeTime.minutes', {
+        count: span.count,
+        unit: translate(`courses.relativeTime.${span.count === 1 ? singular : plural}`),
+      });
+    }
+    case 'date':
+      return formatInstantDay(time, locale) ?? '—';
   }
-  if (Number.isNaN(time)) {
-    return '—';
-  }
-
-  const diffMs = nowMs - time;
-  if (diffMs < 0) {
-    return translate('courses.relativeTime.justNow');
-  }
-
-  const diffSec = Math.floor(diffMs / 1000);
-  const diffMin = Math.floor(diffSec / 60);
-  const diffHours = Math.floor(diffMin / 60);
-  const diffDays = Math.floor(diffHours / 24);
-  const diffWeeks = Math.floor(diffDays / 7);
-
-  const ago = (count: number, singular: string, plural: string): string =>
-    translate('courses.relativeTime.minutes', {
-      count,
-      unit: translate(`courses.relativeTime.${count === 1 ? singular : plural}`),
-    });
-
-  if (diffMin < 1) {
-    return translate('courses.relativeTime.moments');
-  }
-  if (diffMin < 60) {
-    return ago(diffMin, 'minute', 'minutesUnit');
-  }
-  if (diffHours < 24) {
-    return ago(diffHours, 'hour', 'hoursUnit');
-  }
-  if (diffDays < 7) {
-    return ago(diffDays, 'day', 'daysUnit');
-  }
-  if (diffWeeks < 4) {
-    return ago(diffWeeks, 'week', 'weeksUnit');
-  }
-
-  return formatInstantDay(time, locale) ?? '—';
 }
 
 /**

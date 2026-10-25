@@ -73,6 +73,7 @@ describe('AutoGradingPageComponent', () => {
   const timeoutOptionsSignal = signal<number[]>([]);
   const memoryOptionsSignal = signal<number[]>([]);
   const yamlInvalidSignal = signal<boolean>(false);
+  const yamlErrorLineSignal = signal<number | null>(null);
   const cardsSignal = signal<TestCard[]>([]);
   const retiredIdsSignal = signal<string[]>([]);
   const cardErrorsSignal = signal<Record<string, Record<string, string>>>({});
@@ -114,6 +115,7 @@ describe('AutoGradingPageComponent', () => {
     timeoutOptions: timeoutOptionsSignal,
     memoryOptions: memoryOptionsSignal,
     yamlInvalid: yamlInvalidSignal,
+    yamlErrorLine: yamlErrorLineSignal,
     cards: cardsSignal,
     retiredIds: retiredIdsSignal,
     markSaved: markSavedMock,
@@ -144,6 +146,7 @@ describe('AutoGradingPageComponent', () => {
     timeoutOptionsSignal.set([]);
     memoryOptionsSignal.set([]);
     yamlInvalidSignal.set(false);
+    yamlErrorLineSignal.set(null);
     cardsSignal.set([]);
     retiredIdsSignal.set([]);
     suitesUnsupportedSignal.set(false);
@@ -174,7 +177,9 @@ describe('AutoGradingPageComponent', () => {
           'autoGrading.emptyDescription': 'No se encontraron perfiles.',
           'autoGrading.invalidYamlTitle': 'Archivo YAML inválido',
           'autoGrading.invalidYamlDescription':
-            'El archivo tests/grading.yml contiene errores o no es un mapeo válido.',
+            'El archivo tests/grading.yml contiene errores o no es un mapeo válido. Corregilo para continuar.',
+          'autoGrading.invalidYamlAtLine':
+            'El archivo tests/grading.yml tiene un error de formato en la línea {{ line }}. Corregí esa línea en el editor YAML para seguir configurando la corrección.',
           'grading.errors.UNSUPPORTED_PROFILE': 'El perfil no está disponible en el Sandbox.',
           'grading.errors.LIMIT_EXCEEDED': 'Supera el máximo de {{ max }}.',
           'autoGrading.saveBar.profileResetLimits':
@@ -803,9 +808,45 @@ suites:
       expect(callout).not.toBeNull();
       expect(callout?.textContent).toContain('Archivo YAML inválido');
       expect(callout?.textContent).toContain(
-        'El archivo tests/grading.yml contiene errores o no es un mapeo válido.',
+        'El archivo tests/grading.yml contiene errores o no es un mapeo válido. Corregilo para continuar.',
       );
       expect(host.querySelector('app-execution-limits-form')).toBeNull();
+    });
+
+    it('names the line of the YAML error the store found', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      yamlInvalidSignal.set(true);
+      yamlErrorLineSignal.set(4);
+      fixture.detectChanges();
+
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-callout[tone="danger"]',
+      );
+      expect(callout?.textContent).toContain('error de formato en la línea 4');
+      expect(callout?.textContent).not.toContain('no es un mapeo válido');
+    });
+
+    it('names the line of the YAML error a limit change hit, never the parser message', () => {
+      fixture.componentRef.setInput(
+        'gradingYaml',
+        'schemaVersion: 1\nprofile: java21-junit\nlimits:\n  timeoutSec: 60\n memoryMb: 512\n',
+      );
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.detectChanges();
+
+      component.onTimeoutChange(60);
+      fixture.detectChanges();
+
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-callout[tone="danger"]',
+      );
+      expect(callout?.textContent).toContain('error de formato en la línea 5');
+      expect(callout?.textContent).not.toContain('mapping items');
     });
 
     it('reverts store on timeout change, skips emitting, and shows danger callout when gradingYaml is invalid', () => {

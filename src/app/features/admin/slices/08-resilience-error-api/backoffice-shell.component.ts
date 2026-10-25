@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-fe/ui';
+import { GenericNavTabItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RouteTabsComponent } from '../../../../core/layout/route-tabs/route-tabs.component';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -44,42 +45,17 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
 @Component({
   selector: 'app-backoffice-shell',
   standalone: true,
-  imports: [
-    GenericNavTabLink,
-    GenericNavTabs,
-    RouterLink,
-    RouterOutlet,
-    TPipe,
-    AdminNotificationCenterComponent,
-  ],
+  imports: [RouteTabsComponent, RouterOutlet, TPipe, AdminNotificationCenterComponent],
   providers: [BackofficeStatusService, CourseLookupService],
   template: `
-    @if (activeGroup()) {
+    @if (activeGroup() && !onDetail() && tabs().length > 1) {
       <header class="section-header">
-        <!-- One section left to choose from is no choice: the top bar breadcrumb already says where it is.
-             A screen that hangs from a section has no tabs either: its crumb is the way back. -->
-        @if (tabs().length > 1 && !onDetail()) {
-          <generic-nav-tabs
-            [items]="tabs()"
-            [activeId]="activeRoute()"
-            align="center"
-            [navLabel]="'admin.backoffice.nav.sections' | t"
-          >
-            <!-- The kit asks the link template for its own tab class and aria-current. -->
-            <ng-template genericNavTabLink let-item let-active="active">
-              <a
-                class="tpi-tab"
-                [routerLink]="item.href"
-                [attr.aria-current]="active ? 'page' : null"
-              >
-                {{ item.label }}
-                @if (item.count !== undefined) {
-                  <span class="tpi-count">{{ item.count }}</span>
-                }
-              </a>
-            </ng-template>
-          </generic-nav-tabs>
-        }
+        <app-route-tabs
+          [items]="tabs()"
+          [activeId]="activeRoute()"
+          align="center"
+          [navLabel]="'admin.backoffice.nav.sections' | t"
+        />
       </header>
     }
     <app-admin-notification-center />

@@ -28,14 +28,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { errorStatus, userErrorMessage } from '../../../../../../core/http/user-error-message';
 import {
   failureAnswer,
   RubricVersion,
 } from '../../../../../course-calibration/data-access/calibration.models';
-import {
-  emptyTemplateDimensions,
-  RubricTemplatesService,
-} from '../../data-access/rubric-templates.service';
+import { RubricTemplatesService } from '../../data-access/rubric-templates.service';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Where the templates live in the Backoffice, next to the institutional calibration. */
@@ -49,6 +47,7 @@ const LIST_PAGE_SIZE = 8;
 export const TEMPLATE_NAME_MAX = 160;
 
 const NEXT_VERSION = 'next-version';
+const EDIT = 'edit';
 
 function savedView(): ViewMode {
   try {
@@ -151,9 +150,14 @@ export class RubricTemplatesPageComponent {
 
   /** @param template a version @returns the ⋮ entries it allows */
   actionsOf(template: RubricVersion): GenericMenuItem[] {
-    return template.state === 'PUBLISHED'
-      ? [{ id: NEXT_VERSION, label: this.i18n.t('admin.rubricTemplates.nextVersion') }]
-      : [];
+    if (template.state === 'PUBLISHED') {
+      return [{ id: NEXT_VERSION, label: this.i18n.t('admin.rubricTemplates.nextVersion') }];
+    }
+    // llm-service has no DELETE for templates: a draft is edited, never removed from here.
+    if (template.state === 'DRAFT') {
+      return [{ id: EDIT, label: this.i18n.t('admin.rubricTemplates.edit') }];
+    }
+    return [];
   }
 
   /** @param template a version @returns the badge tone that goes with its state text */
@@ -175,26 +179,51 @@ export class RubricTemplatesPageComponent {
   }
 
   onAction(template: RubricVersion, item: GenericMenuItem): void {
+    if (item.id === EDIT) {
+      void this.router.navigateByUrl(this.hrefOf(template));
+      return;
+    }
     if (item.id === NEXT_VERSION) {
-      this.run(this.service.nextVersion(template.id), 'admin.rubricTemplates.errors.nextConflict');
+      // The service does not stop two drafts of the same family: open the one that already
+      // exists instead of asking for another.
+      const draft = this.draftOf(template);
+      if (draft) {
+        void this.router.navigateByUrl(this.hrefOf(draft));
+        return;
+      }
+      this.run(this.service.nextVersion(template.id), {
+        message: 'admin.rubricTemplates.errors.nextConflict',
+      });
     }
   }
 
-  /** Creates a draft with the five dimensions empty and opens it to be written. */
+  /** Creates a draft and opens it to be written: the five dimensions start empty in the editor. */
   create(): void {
     const name = this.name().trim();
     if (!name) {
+      // A previous failure of the list is not about an empty name: it would only confuse.
+      this.error.set(null);
       this.nameError.set(this.i18n.t('admin.rubricTemplates.create.required'));
       return;
     }
-    this.run(this.service.create({ name, dimensions: emptyTemplateDimensions() }));
+    // The name is unique among the templates (409): it is the field that is wrong.
+    this.run(
+      this.service.create(name),
+      { action: () => this.nameError.set(this.i18n.t('admin.rubricTemplates.create.duplicate')) },
+      'admin.rubricTemplates.create.invalid',
+    );
   }
 
   /**
    * @param request the write that creates a version
-   * @param conflictKey what a 409 means for it, when it has its own message
+   * @param conflict what a 409 means for it: its own message, or an action that replaces it
+   * @param invalid message of a rejected body (400/422), when the write explains it on its own
    */
-  private run(request: Observable<RubricVersion>, conflictKey?: string): void {
+  private run(
+    request: Observable<RubricVersion>,
+    conflict?: { message?: string; action?: () => void },
+    invalid?: string,
+  ): void {
     if (this.busy()) {
       return;
     }
@@ -207,17 +236,44 @@ export class RubricTemplatesPageComponent {
       },
       error: (failure: unknown) => {
         this.busy.set(false);
-        const status = failureAnswer(failure)?.status;
-        this.error.set(
-          this.i18n.t(
-            status === 409 && conflictKey
-              ? conflictKey
-              : status === 403
-                ? 'admin.rubricTemplates.errors.forbidden'
-                : 'admin.rubricTemplates.errors.generic',
-          ),
-        );
+        const status = errorStatus(failure) ?? failureAnswer(failure)?.status;
+        if (status === 409 && conflict?.action) {
+          conflict.action();
+          return;
+        }
+        const fallback = this.i18n.t(this.failureKey(status, conflict?.message, invalid));
+        this.error.set(userErrorMessage(failure, this.i18n, fallback));
       },
     });
+  }
+
+  /**
+   * @param status HTTP status of the failed write, when it had one
+   * @param message the write's own message for a 409, when it has one
+   * @param invalid message of a rejected body (400/422), when the write explains it on its own
+   * @returns the i18n key that says what happened
+   */
+  private failureKey(status: number | undefined, message?: string, invalid?: string): string {
+    if (status === 409 && message) {
+      return message;
+    }
+    if ((status === 400 || status === 422) && invalid) {
+      return invalid;
+    }
+    return status === 403
+      ? 'admin.rubricTemplates.errors.forbidden'
+      : 'admin.rubricTemplates.errors.generic';
+  }
+
+  /**
+   * @param template a version @returns the draft of its family, when it already has one
+   *
+   * llm-service does not reject a second draft of the same family, so the page opens the existing
+   * one instead of creating a duplicate.
+   */
+  private draftOf(template: RubricVersion): RubricVersion | undefined {
+    return this.items().find(
+      item => item.family_id === template.family_id && item.state === 'DRAFT',
+    );
   }
 }
