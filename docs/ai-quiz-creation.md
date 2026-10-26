@@ -23,13 +23,13 @@ the professor's decision, from the review step.
 
 ## The flow
 
-| Step | Call | Notes |
-| ---- | ---- | ----- |
-| 1 | `POST /api/llm/v1/courses/{cohort}/generation-requests` (E1) | Same form and payload as the generator. One `Idempotency-Key` per submission |
-| 2 | `GET …/generation-requests/{id}` (E3) | Every 3 s for a minute, then every 10 s (`nextPollDelay`). `FAILED` ends the flow with its `failure_code` |
-| 3 | `GET …/draft` (E4), then `PUT …/draft/questions/{id}/review` (E6) per question | llm-service **does not approve a set with pending questions** (`409 LLM_DRAFT_PENDING_QUESTIONS`), so each question is reviewed one by one before the set |
-| 4 | `POST …/draft/approval` (E8) | Skipped when the draft is already `APPROVED` (a repeated run) |
-| 5 | `POST /api/theoretical-challenge/items?cohortId=` with `origin` | Same conversion as the draft review (`toImportedItem`). HU84: 201 new, 200 already there, so repeating never duplicates |
+| Step | Call                                                                           | Notes                                                                                                                                                     |
+| ---- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | `POST /api/llm/v1/courses/{cohort}/generation-requests` (E1)                   | Same form and payload as the generator. One `Idempotency-Key` per submission                                                                              |
+| 2    | `GET …/generation-requests/{id}` (E3)                                          | Every 3 s for a minute, then every 10 s (`nextPollDelay`). `FAILED` ends the flow with its `failure_code`                                                 |
+| 3    | `GET …/draft` (E4), then `PUT …/draft/questions/{id}/review` (E6) per question | llm-service **does not approve a set with pending questions** (`409 LLM_DRAFT_PENDING_QUESTIONS`), so each question is reviewed one by one before the set |
+| 4    | `POST …/draft/approval` (E8)                                                   | Skipped when the draft is already `APPROVED` (a repeated run)                                                                                             |
+| 5    | `POST /api/theoretical-challenge/items?cohortId=` with `origin`                | Same conversion as the draft review (`toImportedItem`). HU84: 201 new, 200 already there, so repeating never duplicates                                   |
 
 Then the composer adds the bank questions with `addItems`, which already splits the points evenly with
 `rebalancePoints` (the cents that do not divide go to the first questions, so 3 questions are 33,34 +
