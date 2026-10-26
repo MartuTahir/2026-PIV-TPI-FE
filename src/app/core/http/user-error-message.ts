@@ -1,7 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { I18nParams, I18nPort } from '../i18n';
-import { ApiError, errorCodeMessageKey, hasAgreedMessage } from '../models/problem-details.model';
+import {
+  ApiError,
+  errorCodeMessageKey,
+  errorStatusMessageKey,
+  hasAgreedMessage,
+  resolveErrorMessage,
+} from '../models/problem-details.model';
 
 /**
  * Body of a failed request. The auth interceptor turns every `problem+json` answer into an
@@ -60,10 +66,19 @@ export function errorCodeMessage(error: unknown, i18n: I18nPort): string | null 
  * A screen with texts per status (for example a 409 that explains a refusal) checks
  * `errorCodeMessage` first and its status next, and calls this last: generic agreed types such as
  * `conflict` would otherwise replace its more specific text.
+ *
+ * `fallback` is optional: a screen with nothing better to say omits it and gets the agreed text of
+ * the status (`errors.byStatus.*`, `5xx` for 500+) or `errors.unexpected`. An `ApiError` without a
+ * fallback resolves like the interceptor does, so a field-validation answer keeps its own sentence.
  */
-export function userErrorMessage(error: unknown, i18n: I18nPort, fallback: string): string {
+export function userErrorMessage(error: unknown, i18n: I18nPort, fallback?: string): string {
+  if (fallback === undefined && error instanceof ApiError)
+    return resolveErrorMessage(i18n, error.problem, error.slug) ?? error.message;
+  const statusKey = errorStatusMessageKey(errorStatus(error));
   return (
     errorCodeMessage(error, i18n) ??
-    (error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : fallback)
+    (error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : undefined) ??
+    fallback ??
+    i18n.t(i18n.has(statusKey) ? statusKey : 'errors.unexpected')
   );
 }
