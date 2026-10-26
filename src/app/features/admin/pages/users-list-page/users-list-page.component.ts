@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
@@ -138,7 +137,6 @@ function statusValues(raw: string | undefined): string[] {
   imports: [
     AnnouncePaginationDirective,
     LocalDayPipe,
-    NgTemplateOutlet,
     RoleLabelPipe,
     RouterLink,
     GenericAvatar,
