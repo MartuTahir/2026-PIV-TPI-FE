@@ -11953,6 +11953,15 @@
         "courseCol": "Curso",
         "coinsCol": "Moedas disponíveis",
         "livesCol": "Vidas"
+      },
+      "filters": {
+        "label": "Filtragem por data",
+        "from": "Desde",
+        "to": "Até",
+        "reset": "Redefinir para uma semana",
+        "missing": "Preencha a data de início e de término.",
+        "reversed": "A data de término não pode ser anterior à data de início.",
+        "future": "O período não pode incluir datas futuras."
       }
     },
     "teamNames": {

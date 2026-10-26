@@ -11959,6 +11959,15 @@
         "courseCol": "Curso",
         "coinsCol": "Monedas disponibles",
         "livesCol": "Vidas"
+      },
+      "filters": {
+        "label": "Filtrado por fecha",
+        "from": "Desde",
+        "to": "Hasta",
+        "reset": "Restablecer a una semana",
+        "missing": "Completá la fecha de inicio y de fin.",
+        "reversed": "La fecha de fin no puede ser anterior a la de inicio.",
+        "future": "El período no puede incluir fechas futuras."
       }
     }
   },
