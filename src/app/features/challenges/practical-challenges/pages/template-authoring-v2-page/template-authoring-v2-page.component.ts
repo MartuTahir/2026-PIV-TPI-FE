@@ -453,15 +453,17 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               <div class="save-block">
                 @if (activeTab() !== 'execution') {
                   <div class="action-group action-group-save" data-testid="action-group-save">
-                    <generic-button
-                      data-testid="exit-without-saving"
-                      variant="ghost"
-                      size="md"
-                      [disabled]="headerSaving()"
-                      (click)="cancelHeader()"
-                    >
-                      {{ 'practicalAuthoringV2.unsavedLeave.confirm' | t }}
-                    </generic-button>
+                    <generic-tooltip position="bottom" [text]="exitHint()">
+                      <generic-button
+                        data-testid="exit-without-saving"
+                        variant="ghost"
+                        size="md"
+                        [disabled]="headerSaving()"
+                        (click)="cancelHeader()"
+                      >
+                        {{ exitLabel() }}
+                      </generic-button>
+                    </generic-tooltip>
                     <generic-tooltip
                       position="left"
                       [text]="headerHint() ?? ''"
@@ -500,7 +502,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 [disabled]="headerSaving()"
                 (click)="cancelHeader()"
               >
-                {{ 'practicalAuthoringV2.unsavedLeave.confirm' | t }}
+                {{ exitLabel() }}
               </generic-button>
             }
           </div>
@@ -1179,6 +1181,28 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly backTarget = computed<readonly string[] | UrlTree>(() => {
     const returnUrl = this.authoringContext().returnUrl;
     return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+  });
+
+  /**
+   * What the exit button says and promises, from where it leaves to: the course that opened the
+   * editor (the safe return URL) or, opened on its own, the list of challenges. The button closes
+   * the editor, and with unsaved changes the confirmation is asked first.
+   */
+  readonly exitLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.authoringContext().returnUrl
+        ? 'practicalAuthoringV2.exitCourse'
+        : 'practicalAuthoringV2.exitChallenges',
+    );
+  });
+  readonly exitHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.authoringContext().returnUrl
+        ? 'practicalAuthoringV2.exitCourseHint'
+        : 'practicalAuthoringV2.exitChallengesHint',
+    );
   });
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
   private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');

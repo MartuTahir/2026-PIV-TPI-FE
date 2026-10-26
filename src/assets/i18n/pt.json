@@ -23085,7 +23085,11 @@
     "untitledChallenge": "Desafio sem título",
     "tabFocusHint": "Tab move o foco · Ctrl+M para voltar a indentar",
     "statementPreviewTab": "Visualização",
-    "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia."
+    "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia.",
+    "exitCourse": "Voltar ao curso",
+    "exitCourseHint": "Fecha a edição e volta ao curso. Se houver alterações não salvas, pergunta antes.",
+    "exitChallenges": "Voltar aos desafios",
+    "exitChallengesHint": "Fecha a edição e volta à lista de desafios. Se houver alterações não salvas, pergunta antes."
   },
   "sokoban": {
     "routeTitle": "Repositório — Blocos de Código",

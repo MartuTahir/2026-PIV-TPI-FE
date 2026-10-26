@@ -1083,7 +1083,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     expect(host.querySelector('.challenge-heading a')).toBeNull();
     expect(exit.disabled).toBe(false);
-    expect(exit.textContent?.trim()).toBe('Salir sin guardar');
+    expect(exit.textContent?.trim()).toBe('Volver a desafíos');
+    expect(fixture.componentInstance.exitHint()).toContain('listado de desafíos');
 
     exit.click();
     fixture.detectChanges();
@@ -1106,9 +1107,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
     await fixture.whenStable();
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('[data-testid="exit-without-saving"]')!
-      .click();
+    const exitButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '[data-testid="exit-without-saving"]',
+    )!;
+    expect(exitButton.textContent?.trim()).toBe('Volver al curso');
+    expect(fixture.componentInstance.exitHint()).toBe(
+      'Cierra la edición y vuelve al curso. Si hay cambios sin guardar, te pregunta antes.',
+    );
+    exitButton.click();
     fixture.detectChanges();
 
     expect(navigateByUrl).toHaveBeenCalledTimes(1);
@@ -3500,6 +3506,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(fixture.componentInstance.leaveScope()).toBe('files');
         const text = document.body.textContent ?? '';
         expect(text).toContain('¿Salir sin guardar los cambios?');
+        // The dialog still asks to confirm leaving without saving; only the header button changed.
+        expect(text).toContain('Salir sin guardar');
         expect(text).toContain('cambios sin guardar en los archivos: 1');
         expect(text).toContain(
           'Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.',

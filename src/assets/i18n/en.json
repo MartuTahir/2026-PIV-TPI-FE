@@ -23081,7 +23081,11 @@
     "untitledChallenge": "Untitled challenge",
     "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again",
     "statementPreviewTab": "Preview",
-    "statementPreviewEmpty": "Write the statement in Content to see the preview."
+    "statementPreviewEmpty": "Write the statement in Content to see the preview.",
+    "exitCourse": "Back to course",
+    "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
+    "exitChallenges": "Back to challenges",
+    "exitChallengesHint": "Closes the editor and returns to the list of challenges. If there are unsaved changes, it asks first."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
