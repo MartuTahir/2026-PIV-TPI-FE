@@ -16,7 +16,7 @@ import { catchError, filter, map, startWith, switchMap } from 'rxjs/operators';
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../../core/http';
+import { errorStatus, HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -398,9 +398,12 @@ export class ChatDeskComponent {
                 },
                 error: (error: unknown) => {
                   this.admins.set([]);
-                  this.adminDirectoryFailed.set(true);
+                  const isForbidden = errorStatus(error) === 403;
+                  this.adminDirectoryFailed.set(!isForbidden);
                   this.adminDirectoryLoading.set(false);
-                  this.logger.error('Admin directory read failed', error);
+                  if (!isForbidden) {
+                    this.logger.error('Admin directory read failed', error);
+                  }
                 },
               })
           : null;
@@ -479,9 +482,12 @@ export class ChatDeskComponent {
         },
         error: (error: unknown) => {
           this.admins.set([]);
-          this.adminDirectoryFailed.set(true);
+          const isForbidden = errorStatus(error) === 403;
+          this.adminDirectoryFailed.set(!isForbidden);
           this.adminDirectoryLoading.set(false);
-          this.logger.error('Admin directory read failed', error);
+          if (!isForbidden) {
+            this.logger.error('Admin directory read failed', error);
+          }
         },
       });
   }
