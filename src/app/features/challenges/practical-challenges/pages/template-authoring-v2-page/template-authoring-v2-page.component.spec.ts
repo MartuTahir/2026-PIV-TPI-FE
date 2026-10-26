@@ -156,7 +156,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
     memoryOptions: signal([256, 512, 1024]),
     yamlInvalid: signal(false),
     cards: signal([]),
-    retiredIds: signal([]),
     cardErrors: signal({}),
     suitesUnsupported: signal(false),
     canSaveGradingConfig: autoGradingCanSaveSignal,
@@ -165,6 +164,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     markAllTouched: vi.fn(() => autoGradingAllTouchedSignal.set(true)),
     setLanguage: vi.fn(),
     compiledYaml: signal('schemaVersion: 1\nprofile: java21-junit\n'),
+    retiredIds: signal<string[]>([]),
     loadProfiles: vi.fn(),
     applyGradingYaml: vi.fn((yaml: string | null) => {
       if (yaml?.includes('python3-pytest')) {

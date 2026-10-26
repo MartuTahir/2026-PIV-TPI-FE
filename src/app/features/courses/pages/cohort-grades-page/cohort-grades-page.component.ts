@@ -493,6 +493,8 @@ export class CohortGradesPageComponent {
 
   /** Keeps the URL in step with the filter, so a reload or a shared link lands on the same view. */
   setChallengeFilter(challengeId: string): void {
+    // Setting the same value again would only add a navigation nobody asked for.
+    if (challengeId === this.challengeFilter()) return;
     this.challengeFilter.set(challengeId);
     void this.router.navigate([], {
       relativeTo: this.route,
