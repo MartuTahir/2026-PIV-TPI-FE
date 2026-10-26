@@ -1,10 +1,11 @@
-<section class="card" aria-labelledby="hRules" aria-describedby="tipRules">
+<section class="card" aria-labelledby="hRules">
   <div class="cardh">
     <span class="ch-ic" aria-hidden="true">⚙</span>
-    <h2 id="hRules" tabindex="0">{{ 'challengeCreate.rules.title' | t }}</h2>
-    <span class="ch-tip" id="tipRules" role="tooltip">
-      {{ 'challengeCreate.rules.tooltip' | t }}
-    </span>
+    <h2 id="hRules">{{ 'challengeCreate.rules.title' | t }}</h2>
+    <app-field-info
+      [field]="'challengeCreate.rules.title' | t"
+      [text]="'challengeCreate.rules.tooltip' | t"
+    />
     <span class="meta" id="based" hidden></span>
   </div>
   <div class="grid2">
@@ -121,8 +122,13 @@
       <div class="lbl">
         {{ 'challengeCreate.rules.attemptsLabel' | t }}
         <span class="req">*</span>
+        <app-field-info
+          [field]="'challengeCreate.rules.attemptsLabel' | t"
+          [text]="attemptsStepper.summaryKey | t: attemptsStepper.summaryParams"
+        />
       </div>
       <app-number-stepper
+        #attemptsStepper
         [label]="'challengeCreate.rules.attemptsLabel' | t"
         [min]="1"
         [max]="99"
@@ -136,8 +142,15 @@
     </div>
 
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.timeLimitLabel' | t }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.timeLimitLabel' | t }}
+        <app-field-info
+          [field]="'challengeCreate.rules.timeLimitLabel' | t"
+          [text]="timeStepper.summaryKey | t: timeStepper.summaryParams"
+        />
+      </div>
       <app-number-stepper
+        #timeStepper
         [label]="'challengeCreate.rules.timeLimitLabel' | t"
         [min]="1"
         [max]="10080"

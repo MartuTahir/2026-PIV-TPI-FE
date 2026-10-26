@@ -357,7 +357,7 @@
 }
 
 .create-page .rt-top .lbl {
-  cursor: help;
+  cursor: pointer;
 }
 
 .create-page .rt-top .sp {
@@ -526,8 +526,6 @@
   font-size: var(--fs-micro);
   white-space: nowrap;
   color: var(--tpi-text-muted);
-  cursor: help;
-  border-bottom: 1px dotted var(--tpi-border-strong);
 }
 
 .create-page .rt-plain[hidden] {

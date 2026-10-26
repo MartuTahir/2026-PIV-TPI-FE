@@ -11,14 +11,25 @@
   (valueChange)="onTitleInput($event)"
 />
 
-<div class="rt-top" [hidden]="mode() === 'manual'">
+<!-- The label row in both modes, with the field help; the counter and toolbar only for HTML. -->
+<div class="rt-top">
   <span class="lbl" id="tdLbl">
     {{ 'challengeCreate.richText.descriptionLabel' | t }}
     <span class="opt">{{ 'challengeCreate.richText.optional' | t }}</span>
   </span>
+  <app-field-info
+    [field]="'challengeCreate.richText.descriptionLabel' | t"
+    [text]="
+      (mode() === 'manual'
+        ? 'challengeCreate.richText.manualDescriptionHint'
+        : 'challengeCreate.richText.hint'
+      ) | t
+    "
+  />
   <span class="sp"></span>
-  <span class="rt-count" aria-live="polite"></span>
+  <span class="rt-count" aria-live="polite" [hidden]="mode() === 'manual'"></span>
   <div
+    [hidden]="mode() === 'manual'"
     class="rt-bar"
     role="toolbar"
     tabindex="-1"
@@ -220,9 +231,6 @@
 @if (descriptionError() && mode() === 'rich') {
   <div id="challenge-editor-errors" class="err" role="alert">{{ descriptionError() }}</div>
 }
-<div class="hint" role="tooltip" [hidden]="mode() === 'manual'">
-  {{ 'challengeCreate.richText.hint' | t }}
-</div>
 <generic-textarea
   class="field nochg full rt-manual"
   [hidden]="mode() !== 'manual'"
@@ -240,6 +248,3 @@
   (input)="onManualInput()"
   (focus)="onManualInput()"
 />
-<div class="hint" role="tooltip" [hidden]="mode() !== 'manual'">
-  {{ 'challengeCreate.richText.manualDescriptionHint' | t }}
-</div>

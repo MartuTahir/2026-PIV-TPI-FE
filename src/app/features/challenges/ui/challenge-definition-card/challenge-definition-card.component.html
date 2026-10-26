@@ -1,4 +1,4 @@
-<section class="card" aria-labelledby="hChallenge" aria-describedby="tipChallenge">
+<section class="card" aria-labelledby="hChallenge">
   <div class="cardh">
     <span class="ch-ic" aria-hidden="true">✎</span>
     <generic-tooltip [text]="headerTitle() || ('challengeCreate.ui.definition.title' | t)">
@@ -6,15 +6,16 @@
         {{ headerTitle() || ('challengeCreate.ui.definition.title' | t) }}
       </h2>
     </generic-tooltip>
-    <span class="ch-tip" id="tipChallenge" role="tooltip">
-      {{ 'challengeCreate.ui.definition.tooltip' | t }}
-    </span>
-    <span
-      class="rt-plain"
-      [hidden]="!editor.formatHidden()"
-      [attr.title]="'challengeCreate.richText.hiddenFormatTitle' | t"
-    >
+    <app-field-info
+      [field]="'challengeCreate.ui.definition.title' | t"
+      [text]="'challengeCreate.ui.definition.tooltip' | t"
+    />
+    <span class="rt-plain" [hidden]="!editor.formatHidden()">
       {{ 'challengeCreate.richText.hiddenFormat' | t }}
+      <app-field-info
+        [field]="'challengeCreate.richText.hiddenFormat' | t"
+        [text]="'challengeCreate.richText.hiddenFormatTitle' | t"
+      />
     </span>
     <generic-segmented
       class="rt-mode"

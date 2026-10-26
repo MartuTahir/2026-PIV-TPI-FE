@@ -6,13 +6,9 @@
     [value]="displayValue !== null ? '' + displayValue : ''"
     [label]="label() || (labelKey | t)"
     [labelHidden]="true"
-    ariaDescribedBy="attemptsHint"
     [disabled]="disabled()"
     (valueChange)="setValue($event)"
   />
-  <div class="hint" id="attemptsHint" role="tooltip">
-    {{ attemptsHint | t: attemptsHintParams }}
-  </div>
 } @else if (currentKind === 'time') {
   <generic-input
     type="number"
@@ -23,11 +19,9 @@
     [placeholder]="placeholder() || (placeholderKey | t)"
     [label]="'challengeCreate.ui.numberStepper.minutesPerAttempt' | t"
     [labelHidden]="true"
-    ariaDescribedBy="timeHint"
     [disabled]="disabled()"
     (valueChange)="setValue($event)"
   />
-  <div class="hint" id="timeHint" role="tooltip">{{ timeHintKey | t: timeHintParams }}</div>
 } @else {
   <generic-input
     type="number"
