@@ -87,10 +87,15 @@ export class BreadcrumbService {
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
     const routes = this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root));
-    // A page that replaces the shell section also replaces the route titled like it, or the
-    // section would come back after the page's own crumbs.
+    // A page that replaces the shell section also replaces the leading run of route crumbs titled
+    // like it, or the section would come back after the page's own crumbs. The run includes the
+    // child routes without a title of their own, which inherit the parent's. Later routes with
+    // that title, apart from the run, stay.
     const sectionLabel = section ? this.i18n.t(section.labelKey) : undefined;
-    trail.push(...(replaced ? routes.filter(crumb => crumb.label !== sectionLabel) : routes));
+    const runStart = replaced ? routes.findIndex(crumb => crumb.label === sectionLabel) : -1;
+    let runEnd = runStart;
+    while (runEnd >= 0 && routes[runEnd]?.label === sectionLabel) runEnd++;
+    trail.push(...routes.filter((_, index) => index < runStart || index >= runEnd));
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.

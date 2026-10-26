@@ -182,6 +182,63 @@ describe('BreadcrumbService', () => {
       ]);
     });
 
+    it('is dropped only once, so a later route crumb with the same title stays', async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: 'courses',
+              title: 'Cursos',
+              children: [
+                {
+                  path: ':id',
+                  title: 'Detalle',
+                  children: [{ path: 'settings', component: PageStub, title: 'Cursos' }],
+                },
+              ],
+            },
+          ]),
+          provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+        ],
+      });
+      const service = TestBed.inject(BreadcrumbService);
+      await TestBed.inject(Router).navigateByUrl('/courses/7/settings');
+      TestBed.runInInjectionContext(() =>
+        service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'section'),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual([
+        'Programación IV',
+        'Detalle',
+        'Cursos',
+      ]);
+    });
+
+    it('is dropped together with the child routes that inherit its title', async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: 'courses',
+              title: 'Cursos',
+              children: [{ path: ':id/settings', component: PageStub }],
+            },
+          ]),
+          provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+        ],
+      });
+      const service = TestBed.inject(BreadcrumbService);
+      await TestBed.inject(Router).navigateByUrl('/courses/7/settings');
+      TestBed.runInInjectionContext(() =>
+        service.bindPageCrumbs(
+          () => [{ label: 'Cursos' }, { label: 'Programación IV' }],
+          'section',
+        ),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Programación IV']);
+    });
+
     it('is absorbed by the section when no page replaced it', async () => {
       const { service, router } = titled();
       await router.navigateByUrl('/courses/7/settings');
