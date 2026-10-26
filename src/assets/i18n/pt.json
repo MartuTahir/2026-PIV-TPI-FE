@@ -27209,5 +27209,28 @@
       "keepBody": "As novas tentativas deste desafio não podem começar até você aprovar o prompt da rubrica salva.",
       "review": "Revise e aprove"
     }
+  },
+  "sqlSetup": {
+    "validation": {
+      "title": "Complete estes campos antes de salvar",
+      "titleRequired": "Informe o nome do exercício.",
+      "titleTooLong": "O nome permite até 100 caracteres.",
+      "statementRequired": "Escreva o enunciado do exercício.",
+      "schemaRequired": "Complete o esquema inicial do banco.",
+      "schemaTooLong": "O esquema permite até 20.000 caracteres.",
+      "referenceRequired": "Escreva a solução de referência usada na correção.",
+      "referenceTooLong": "A solução de referência permite até 10.000 caracteres.",
+      "verifyRequired": "Escreva a consulta que verifica o estado final após executar a solução.",
+      "verifyTooLong": "A consulta de verificação permite até 10.000 caracteres.",
+      "datasetsInvalid": "A chave precisa de 1 a 5 conjuntos de dados com identificadores únicos válidos.",
+      "seedTooLong": "Cada conjunto permite até 100.000 caracteres de dados iniciais.",
+      "toleranceInvalid": "A tolerância numérica salva deve ser um número maior ou igual a zero.",
+      "schemaRejected": "Revise o esquema inicial: use comandos CREATE, ALTER ou INSERT válidos para o banco do exercício.",
+      "referenceRejected": "Revise a solução de referência: ela deve executar com o tipo de tarefa e os dados iniciais.",
+      "verifyRejected": "Revise a consulta de verificação: deve ser uma única consulta SELECT que leia o estado final e produza o resultado esperado.",
+      "datasetsRejected": "Revise os dados iniciais: eles devem carregar no esquema do exercício.",
+      "rejected": "A configuração não foi salva porque a validação da correção falhou. Revise os campos indicados e salve novamente. O conteúdo foi preservado.",
+      "ddlSchemaHint": "Defina apenas a estrutura inicial, sem incluir as tabelas que o aluno deve criar. O motor atual exige um esquema inicial e não aceita um banco vazio."
+    }
   }
 }
