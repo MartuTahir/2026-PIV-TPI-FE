@@ -109,11 +109,6 @@
   opacity: 0.9;
 }
 
-.results {
-  min-height: 1lh;
-  margin: var(--space-3) 0 0;
-}
-
 .pool {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));

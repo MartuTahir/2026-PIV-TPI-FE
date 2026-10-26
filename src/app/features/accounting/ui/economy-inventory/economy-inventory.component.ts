@@ -482,9 +482,9 @@ export class EconomyInventoryComponent {
   protected readonly hasFilters = computed(() => hasInventoryFilters(this.filters()));
 
   /**
-   * The scope and type filters, each a group of checkboxes of the filters menu. Every option says
-   * how many items it would list with the search and the other group applied, and can be checked
-   * even with none, so a picked option never locks the rest out.
+   * The scope and type filters, each a group of chips. Every option says how many items it would
+   * list with the search and the other group applied, and can be picked even with none, so a
+   * picked option never locks the rest out.
    */
   protected readonly filterMenus = computed((): FilterMenu[] => {
     this.i18n.lang();
@@ -493,20 +493,17 @@ export class EconomyInventoryComponent {
     const scopeCounts = facetCounts(available, filters, 'scopes');
     const kindCounts = facetCounts(available, filters, 'kinds');
     const owned = new Set(available.map(entry => kindOf(entry.item)));
-    const scopes = FILTER_SCOPES.map(({ scope, dividerBefore }) => ({
+    const scopes = FILTER_SCOPES.map(scope => ({
       value: scope,
-      label: this.optionLabel(this.i18n.t(sectionOfScope(scope).labelKey), scopeCounts.get(scope)),
-      dividerBefore,
+      label: this.i18n.t(sectionOfScope(scope).labelKey),
+      count: scopeCounts.get(scope) ?? 0,
     }));
     const kinds = FILTER_KINDS.filter(
       kind => ALWAYS_LISTED_KINDS.includes(kind) || owned.has(kind) || filters.kinds.includes(kind),
     ).map(kind => ({
       value: kind,
-      label: this.optionLabel(
-        this.i18n.t(`accounting.inventory.kinds.${kind}`),
-        kindCounts.get(kind),
-      ),
-      dividerBefore: false,
+      label: this.i18n.t(`accounting.inventory.kinds.${kind}`),
+      count: kindCounts.get(kind) ?? 0,
     }));
     return [
       { id: 'scopes', label: this.i18n.t('accounting.inventory.filters.scopes'), options: scopes },
@@ -514,37 +511,13 @@ export class EconomyInventoryComponent {
     ];
   });
 
-  /** One order at a time, so the menu lists them as radios. */
+  /** One order at a time, so the filters list them as radios. */
   protected readonly sortOptions = computed((): GenericRadioOption[] => {
     this.i18n.lang();
     return INVENTORY_SORTS.map(id => ({
       value: id,
       label: this.i18n.t(`accounting.inventory.filters.sort.${id}`),
     }));
-  });
-
-  /** Filters of the menu in use: each checked scope or type. The search is beside the menu, so
-   * it is not counted. */
-  protected readonly activeFilters = computed(() => {
-    const { scopes, kinds } = this.filters();
-    return scopes.length + kinds.length;
-  });
-
-  /** Accessible name of the menu trigger: "Filtros", plus how many are checked when some are. */
-  protected readonly filtersLabel = computed(() => {
-    this.i18n.lang();
-    const count = this.activeFilters();
-    return count === 0
-      ? this.i18n.t('accounting.inventory.filters.trigger')
-      : this.i18n.t('accounting.inventory.filters.triggerActive', { count });
-  });
-
-  protected readonly resultsLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('accounting.inventory.filters.results', {
-      count: this.shown().length,
-      total: this.available().length,
-    });
   });
 
   /** The picked item with what can be done with it, while it is still there. */
@@ -838,11 +811,6 @@ export class EconomyInventoryComponent {
     const target = this.targetInfo();
     if (!target) return firstFreeSlot(this.layout(), scope);
     return canEquipIn(scope, target.row) ? freeSlotFrom(this.layout(), target) : null;
-  }
-
-  /** Option of a filter menu with the items it would list, e.g. "Prácticos (3)". */
-  private optionLabel(label: string, count = 0): string {
-    return this.i18n.t('accounting.inventory.filters.option', { label, count });
   }
 
   private equipInto(itemId: string, slot: BagSlot): void {

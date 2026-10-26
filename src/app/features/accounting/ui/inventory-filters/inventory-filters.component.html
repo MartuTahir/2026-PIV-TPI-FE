@@ -1,4 +1,4 @@
-<div class="toolbar">
+<div class="top">
   <generic-search-field
     class="search"
     [label]="'accounting.inventory.filters.search' | t"
@@ -7,57 +7,76 @@
     [value]="filters().query"
     (valueChange)="filtersChange.emit({ query: $event })"
   />
-  <generic-popover
-    [triggerLabel]="triggerLabel()"
-    [panelLabel]="'accounting.inventory.filters.menu' | t"
-    placement="bottom"
-    alignment="end"
-    [gap]="2"
-    [width]="288"
+  <button
+    genericButton
+    class="toggle"
+    type="button"
+    variant="ghost"
+    block
+    [attr.aria-expanded]="open()"
+    [attr.aria-label]="
+      activeCount() > 0
+        ? ('accounting.inventory.filters.toggleActive' | t: { count: activeCount() })
+        : null
+    "
+    aria-controls="inventory-filters-column"
+    (click)="toggleColumn()"
   >
-    <!-- The button is named by triggerLabel, which also says the count, so the badge only
-         repeats it for the eye. -->
-    <span popoverTrigger class="filter-trigger">
-      <span class="filter-label">{{ 'accounting.inventory.filters.trigger' | t }}</span>
-      @if (activeCount() > 0) {
-        <generic-badge class="filter-count" tone="gold" size="sm">
-          {{ activeCount() }}
-        </generic-badge>
+    {{ 'accounting.inventory.filters.toggle' | t }}
+    <!-- The name of the button already says how many are checked, so the circle is only for the eye. -->
+    @if (activeCount() > 0) {
+      <span aria-hidden="true">
+        <generic-badge class="count" tone="gold" size="sm">{{ activeCount() }}</generic-badge>
+      </span>
+    }
+  </button>
+</div>
+
+<div class="body" [class.open]="open()">
+  <div class="content">
+    <p class="tpi-sr-only" role="status">
+      @if (total() === 1) {
+        {{ 'common.filters.resultsOne' | t }}
+      } @else {
+        {{ 'common.filters.results' | t: { count: total() } }}
       }
-      <generic-icon name="chevron" [size]="16" aria-hidden="true" />
-    </span>
-    <div class="filter-panel">
+    </p>
+    <ng-content />
+  </div>
+
+  @if (open()) {
+    <aside
+      id="inventory-filters-column"
+      class="filters"
+      [attr.aria-label]="'accounting.inventory.filters.bar' | t"
+    >
       @for (menu of menus(); track menu.id) {
-        <fieldset class="filter-options">
+        <fieldset class="group">
           <legend>{{ menu.label }}</legend>
           @for (option of menu.options; track option.value) {
-            <!-- The line before an option is only visual: the legend already names the group. -->
             <generic-checkbox
-              [class.divided]="option.dividerBefore"
-              [label]="option.label"
-              [checked]="isFiltered(menu.id, option.value)"
+              [label]="
+                'accounting.inventory.filters.option'
+                  | t: { label: option.label, count: option.count }
+              "
+              [checked]="isPicked(menu.id, option.value)"
               (checkedChange)="toggle(menu, option.value, $event)"
             />
           }
         </fieldset>
       }
+
       <generic-radio-group
-        class="filter-sort"
         name="inventory-sort"
         [label]="'accounting.inventory.filters.sortLabel' | t"
         [options]="sortOptions()"
         [value]="sort()"
         (valueChange)="sortChange.emit($event)"
       />
-      <generic-button
-        variant="ghost"
-        size="sm"
-        [block]="true"
-        [disabled]="!hasFilters()"
-        (click)="cleared.emit()"
-      >
+
+      <generic-button variant="ghost" size="sm" [disabled]="!hasFilters()" (click)="cleared.emit()">
         {{ 'accounting.inventory.filters.clear' | t }}
       </generic-button>
-    </div>
-  </generic-popover>
+    </aside>
+  }
 </div>

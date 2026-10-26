@@ -13068,16 +13068,15 @@
           "usesLeft": "Fewest uses left",
           "scope": "Challenge type"
         },
-        "results": "{{ count }} of {{ total }} available items",
         "clear": "Clear filters",
         "noMatchTitle": "No item matches your filters",
         "noMatchDescription": "Try another search or clear the filters to see all your items.",
         "noun": "items",
+        "sortLabel": "Sort by",
+        "bar": "Inventory filters",
         "option": "{{ label }} ({{ count }})",
-        "menu": "Filters and order",
-        "trigger": "Filters",
-        "triggerActive": "Active filters: {{ count }}",
-        "sortLabel": "Sort by"
+        "toggle": "Apply filters",
+        "toggleActive": "Apply filters ({{ count }})"
       },
       "detailTitle": "Selected item",
       "detailClose": "Close the selected item",

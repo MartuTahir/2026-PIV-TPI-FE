@@ -45,16 +45,8 @@ describe('inventory filters', () => {
     expect(ALWAYS_LISTED_KINDS).toEqual(['SHIELD', 'BOOST_XP', 'BOOST_COINS', 'OTHER']);
   });
 
-  it('offers the scopes that cross challenge types first, then a line, then the others', () => {
-    expect(FILTER_SCOPES.map(option => option.scope)).toEqual([
-      'ALL',
-      'NO_EXAMS',
-      'PRACTICAL_ONLY',
-      'THEORETICAL_ONLY',
-    ]);
-    expect(FILTER_SCOPES.filter(option => option.dividerBefore).map(o => o.scope)).toEqual([
-      'PRACTICAL_ONLY',
-    ]);
+  it('offers the scopes that cross challenge types first, then the ones tied to one type', () => {
+    expect(FILTER_SCOPES).toEqual(['ALL', 'NO_EXAMS', 'PRACTICAL_ONLY', 'THEORETICAL_ONLY']);
   });
 
   it('keeps everything while no filter is on', () => {

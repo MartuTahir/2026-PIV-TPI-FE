@@ -13068,16 +13068,15 @@
           "usesLeft": "Menos usos restantes",
           "scope": "Tipo de desafío"
         },
-        "results": "{{ count }} de {{ total }} ítems disponibles",
         "clear": "Limpiar filtros",
         "noMatchTitle": "Ningún ítem coincide con tus filtros",
         "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
         "noun": "ítems",
+        "sortLabel": "Ordenar por",
+        "bar": "Filtros del inventario",
         "option": "{{ label }} ({{ count }})",
-        "menu": "Filtros y orden",
-        "trigger": "Filtros",
-        "triggerActive": "Filtros activos: {{ count }}",
-        "sortLabel": "Ordenar por"
+        "toggle": "Aplicar filtros",
+        "toggleActive": "Aplicar filtros ({{ count }})"
       },
       "detailTitle": "Ítem seleccionado",
       "detailClose": "Cerrar el ítem seleccionado",

@@ -38,14 +38,14 @@ export const ALWAYS_LISTED_KINDS: readonly string[] = [
 ];
 
 /**
- * Scopes offered in the filters menu, in order. The ones that work across challenge types come
- * first; `dividerBefore` marks the first of the ones tied to one type.
+ * Scopes offered in the filters, in order: the ones that work across challenge types first, then
+ * the ones tied to one type.
  */
-export const FILTER_SCOPES: readonly { scope: ItemScope; dividerBefore: boolean }[] = [
-  { scope: 'ALL', dividerBefore: false },
-  { scope: 'NO_EXAMS', dividerBefore: false },
-  { scope: 'PRACTICAL_ONLY', dividerBefore: true },
-  { scope: 'THEORETICAL_ONLY', dividerBefore: false },
+export const FILTER_SCOPES: readonly ItemScope[] = [
+  'ALL',
+  'NO_EXAMS',
+  'PRACTICAL_ONLY',
+  'THEORETICAL_ONLY',
 ];
 
 function isKnownKind(kind: string | undefined): kind is ItemKind {

@@ -1,98 +1,100 @@
+/* Side by side with the backpack the card is as tall as it, so this fills what the card leaves, and
+   it leaves a little room under the title of the card, before the search. */
 :host {
-  display: block;
-}
-
-/* Available items: the search with the menu of filters and order beside it, then the list. */
-.toolbar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-3);
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  margin-top: var(--space-2);
 }
 
-/* The search takes the room the filters menu leaves. */
+/* The search and the button sit on the same tracks as the list and its column, so the button is as
+   wide as the column whether this is open or closed. */
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12.5rem;
+  gap: var(--space-4);
+  align-items: end;
+}
+
 .search {
-  flex: 1 1 14rem;
   min-width: 0;
 }
 
-.results {
-  min-height: 1lh;
-  margin: var(--space-3) 0 0;
+/* The label and the count of the button go to its left side. */
+.toggle {
+  justify-content: flex-start;
 }
 
-/* As wide as the panel it opens ([width]="288") and as high as the search beside it (the kit's
-   38px control height), so the menu keeps its size open and the toolbar lines up. */
-.filter-trigger {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  box-sizing: border-box;
-  inline-size: 18rem;
-  max-inline-size: 100%;
-  block-size: 2.375rem;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-  background: var(--tpi-surface);
-  color: var(--tpi-text);
-  text-align: start;
-}
-
-.toolbar generic-popover:hover .filter-trigger,
-.toolbar generic-popover:focus-within .filter-trigger {
-  border-color: var(--tpi-primary);
-}
-
-.filter-label {
-  flex: none;
-  font-size: var(--fs-small);
-}
-
-.filter-count {
-  flex: none;
-}
-
-/* The chevron goes to the end of the trigger, after the count when there is one. */
-.filter-trigger generic-icon {
-  flex-shrink: 0;
-  margin-inline-start: auto;
-  transform: rotate(90deg);
-}
-
-/* The panel scrolls as a whole, so the search and "Limpiar filtros" stay at its end. */
-.filter-panel {
+.body {
   display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--space-4);
-  max-height: min(32rem, 70vh);
-  padding: var(--space-3);
-  overflow-y: auto;
+  min-height: 0;
 }
 
-.filter-options {
-  display: grid;
+/* With the column open, the list gives it room on its right. */
+.body.open {
+  grid-template-columns: minmax(0, 1fr) 12.5rem;
+}
+
+/* The filters under their titles, in a column on the right with a line between it and the list. */
+.filters {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
   gap: var(--space-3);
-  margin: 0;
-  padding: 0 0 var(--space-4);
-  border: 0;
-  border-bottom: 1px solid var(--tpi-border);
+  min-height: 0;
+  padding-left: var(--space-4);
+  overflow-y: auto;
+  border-left: var(--border-width) solid var(--border-subtle);
 }
 
-.filter-options legend {
-  margin-bottom: var(--space-3);
-  color: var(--tpi-text-secondary);
+.group {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  color: var(--tpi-text);
   font-size: var(--fs-small);
   font-weight: 700;
 }
 
-/* A subtle line that splits the options of a group; only visual, nothing is announced. */
-.filter-options .divided {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border-subtle);
+/* The list and its pager take the rest of the card, as they did under the old bar. */
+.content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: var(--space-3);
 }
 
-.filter-sort {
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--tpi-border);
+@media (width < 900px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+  }
+
+  .body,
+  .body.open {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  .filters {
+    padding-top: var(--space-3);
+    padding-left: 0;
+    overflow-y: visible;
+    border-top: var(--border-width) solid var(--border-subtle);
+    border-left: 0;
+  }
 }
