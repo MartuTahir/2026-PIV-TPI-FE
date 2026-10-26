@@ -23920,7 +23920,9 @@
         "unfeature": "Unfeature",
         "share": "Share",
         "shareCopied": "Post link copied.",
-        "shareFailed": "The link could not be copied. Copy it from the address bar."
+        "shareFailed": "The link could not be copied. Copy it from the address bar.",
+        "images": "Post images",
+        "files": "Post files"
       },
       "search": {
         "label": "Search the forum",
@@ -24665,6 +24667,15 @@
           "loading": "Loading preview",
           "error": "Could not show {{ filename }}. Try downloading it.",
           "thumbnailError": "No preview"
+        },
+        "text": {
+          "copy": "Copy",
+          "copyAria": "Copy the content of {{ filename }}",
+          "copied": "Copied",
+          "copyError": "Could not copy. Download the file to use its content.",
+          "loading": "Loading the file content",
+          "error": "Could not show the file content. Try downloading it.",
+          "truncated": "The file is larger than 1 MB: only its start is shown. Download it to see it all."
         }
       },
       "errors": {
@@ -24743,6 +24754,8 @@
         "add": "Comment",
         "toggleAria": "Comment. Comments: {{ count }}",
         "countAria": "Comments: {{ count }}",
+        "toggleConversationAria": "Comment. Answers and comments: {{ count }}",
+        "countConversationAria": "Answers and comments: {{ count }}",
         "listLabel": "Comments",
         "deleted": "Comment deleted",
         "hidden": "Comment hidden by moderation",
