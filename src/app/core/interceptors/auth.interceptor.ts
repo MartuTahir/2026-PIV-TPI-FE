@@ -16,6 +16,7 @@ import {
   ApiError,
   ErrorTypeSlug,
   errorStatusMessageKey,
+  ProblemDetails,
   problemSlug,
   toProblemDetails,
   resolveErrorMessage,
@@ -211,6 +212,49 @@ function readProblemBody(body: unknown): unknown {
 }
 
 /**
+ * Opts one request out of the automatic `service-unavailable` retry. The retry
+ * re-sends the same request after `Retry-After`, which is safe for reads and
+ * idempotent writes but not for a non-idempotent decision: a lost response is an
+ * uncertain state the caller must present, never a silent second POST.
+ */
+export const SKIP_SERVICE_UNAVAILABLE_RETRY = new HttpContextToken<boolean>(() => false);
+
+/**
+ * Keeps `Retry-After` available to the authoring flows that read it (the silent
+ * polling GET and the opted-out decision) even though the interceptor replaces
+ * the raw `HttpErrorResponse` with an `ApiError`. Scoped to those contexts so the
+ * global error shape and retry policy stay unchanged.
+ */
+function withRetryAfterHeader(
+  problem: ProblemDetails,
+  rawRetryAfter: string | null,
+  request: HttpRequest<unknown>,
+): ProblemDetails {
+  if (
+    rawRetryAfter === null ||
+    (!request.context.get(SKIP_ERROR_TOAST) && !request.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY))
+  ) {
+    return problem;
+  }
+  const numeric = Number(rawRetryAfter);
+  // Retry-After may be delta-seconds or an HTTP-date; round the date up so a
+  // valid server delay is never shortened by the caller's backoff.
+  const delayMs = Number.isFinite(numeric)
+    ? numeric * 1000
+    : Date.parse(rawRetryAfter) - Date.now();
+  if (!Number.isFinite(delayMs) || delayMs < 0) return problem;
+  const headerSeconds = Math.ceil(delayMs / 1000);
+  return {
+    ...problem,
+    // A shorter body extension must not cut a valid header delay.
+    retryAfterSeconds:
+      problem.retryAfterSeconds === undefined
+        ? headerSeconds
+        : Math.max(problem.retryAfterSeconds, headerSeconds),
+  };
+}
+
+/**
  * Branches on the ProblemDetails slug (its `type`, or its `code` when the body has no usable
  * `type`; see `problemSlug`), never on the HTTP status alone —
  * see HANDOFF-frontend.md §0/§1. A 401 always means "go to /login"; a 403
@@ -254,7 +298,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       return throwError(() => error);
     }
     const slug = problemSlug(problem);
-    const apiError = new ApiError(problem, slug, resolveErrorMessage(i18n, problem, slug));
+    const apiError = new ApiError(
+      withRetryAfterHeader(problem, error.headers.get('Retry-After'), currentReq),
+      slug,
+      resolveErrorMessage(i18n, problem, slug),
+    );
 
     switch (slug) {
       case 'session-closed':
@@ -290,16 +338,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         }
         return throwError(() => apiError);
 
-      case 'onboarding-pending':
-        // The OAuth callback finishes linking and decides where to navigate itself.
-        if (
-          !router.url.startsWith('/onboarding') &&
-          !router.url.startsWith('/vinculacion/callback')
-        ) {
+      case 'onboarding-pending': {
+        // The OAuth callback finishes linking and decides where to navigate itself. At boot the
+        // router has not resolved the URL yet (router.url is '/') while the shell's first calls
+        // already fail with this slug, so the browser location is the reliable signal there.
+        const onLinkCallback =
+          router.url.startsWith('/vinculacion/callback') ||
+          window.location.pathname.startsWith('/vinculacion/callback') ||
+          window.location.pathname.startsWith('/onboarding/github/callback');
+        if (!router.url.startsWith('/onboarding') && !onLinkCallback) {
           announceGate('/onboarding', toast, i18n);
           void router.navigateByUrl('/onboarding');
         }
         return throwError(() => apiError);
+      }
 
       case 'terms-pending':
         // Scenario 6: the active version's enforcementDate crosses while the session is
@@ -314,6 +366,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => apiError);
 
       case 'service-unavailable': {
+        if (currentReq.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)) {
+          if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
+            toast.error(apiError.message);
+          }
+          return throwError(() => apiError);
+        }
         if (currentReq.context.get(RETRIED_503)) {
           if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
             toast.error(apiError.message);

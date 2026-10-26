@@ -282,10 +282,12 @@ describe('GeneralSectionCardComponent', () => {
     const component = fixture.componentInstance;
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-repository', label: 'Repositorio de GitHub' },
       { id: 'add-challenge', label: 'Desafío' },
     ]);
     expect(component.contentActionItems(true).map(item => item.id)).toEqual([
       'add-resource',
+      'add-repository',
       'add-challenge',
       'add-subsection',
     ]);

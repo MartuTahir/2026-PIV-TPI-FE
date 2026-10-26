@@ -746,10 +746,41 @@ describe('ParameterCatalogPageComponent', () => {
     pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
 
-    expect(modal()?.parameter()).toEqual({ key: 'PAR-01', value: 10, version: 1 });
+    expect(modal()?.parameter()).toEqual({
+      key: 'PAR-01',
+      value: 10,
+      version: 1,
+      name: 'Intentos diarios',
+      isDynamic: false,
+      valueType: 'INTEGER',
+    });
     expect(
       element().querySelector<HTMLInputElement>('input[aria-label="Nuevo valor numérico"]')?.value,
     ).toBe('10');
+  });
+
+  it('should keep the name, dynamic flag and value type of a dynamic parameter when editing it', async () => {
+    await createFixture();
+
+    fixture.componentInstance.openEditModal({
+      key: 't10.rules.enabled',
+      name: 'Rules enabled',
+      value: true,
+      version: 3,
+      status: 'CONFIRMED',
+      valueType: 'BOOLEAN',
+      dynamic: true,
+    } as never);
+    fixture.detectChanges();
+
+    expect(modal()?.parameter()).toEqual({
+      key: 't10.rules.enabled',
+      name: 'Rules enabled',
+      value: true,
+      version: 3,
+      isDynamic: true,
+      valueType: 'BOOLEAN',
+    });
   });
 
   it('should open the modal for an enabled parameter that was previously external', async () => {

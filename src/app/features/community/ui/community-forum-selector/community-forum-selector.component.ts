@@ -43,11 +43,15 @@ export class CommunityForumSelectorComponent {
 
   readonly forumSelected = output<string>();
 
-  /** Selected forum id, defaulting to the first forum when none is selected or it is no longer listed. */
+  /**
+   * Selected forum id. No selection is the «All forums» view, so no row is current; an id that is
+   * no longer listed falls back to the first forum.
+   */
   readonly resolvedActiveId = computed<string>(() => {
     const selected = this.selectedForumId();
     const list = this.forums();
-    if (selected && list.some(f => f.id === selected)) {
+    if (!selected) return '';
+    if (list.some(f => f.id === selected)) {
       return selected;
     }
     return list[0]?.id ?? '';

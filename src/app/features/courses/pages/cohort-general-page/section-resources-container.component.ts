@@ -29,6 +29,7 @@ import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
+import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
 import {
   contentDetails,
   contentIconName,
@@ -63,6 +64,18 @@ import { PrerequisiteJumpService } from '../../../roadmap/ui/prerequisite-chips/
 /** Focus key of a listed content that has no node in the roadmap. */
 const looseContentKey = (contentId: string): string => `content:${contentId}`;
 
+/** Opened through Courses, by its id: a file or a repository, each in its own viewer. */
+function opensThroughCourses(content: CourseContent): boolean {
+  return content.type === 'FILE' || content.type === 'GITHUB_REPO';
+}
+
+/** How a roadmap node reads a resource: a repository is read in Courses, like a file. */
+function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
+  if (opensThroughCourses(content)) return 'FILE';
+  if (content.type === 'VIDEO_EXTERNAL') return 'VIDEO';
+  return 'LINK';
+}
+
 /**
  * Smart section-level resource loader used by the cohort overview. For whoever edits the course,
  * the resources are the reading nodes of the section's roadmap unit, listed with its challenges.
@@ -76,6 +89,7 @@ const looseContentKey = (contentId: string): string => `content:${contentId}`;
     GenericConfirmModal,
     GenericIcon,
     PrerequisiteChipsComponent,
+    RepositoryFolderTreeComponent,
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
     TPipe,
@@ -448,13 +462,17 @@ export class SectionResourcesContainerComponent {
       return {
         id: content.id,
         title: content.title,
-        kind: content.type === 'FILE' ? 'FILE' : content.type === 'LINK' ? 'LINK' : 'VIDEO',
+        kind: roadmapKindOf(content),
         icon: contentIconName(content),
         detail: htmlPage
           ? this.i18n.t('courses.htmlPage.kind')
           : contentDetails(this.i18n, content),
-        url: content.type === 'FILE' ? null : content.externalUrl,
+        url: opensThroughCourses(content) ? null : content.externalUrl,
         ...(richContentFormat ? { richContentFormat } : {}),
+        // A repository opens its folders under its own row, without leaving the page.
+        ...(content.type === 'GITHUB_REPO'
+          ? { expandable: true, kindLabel: this.i18n.t('courses.resourceList.repositoryUnnamed') }
+          : {}),
       };
     });
   });
@@ -583,12 +601,21 @@ export class SectionResourcesContainerComponent {
   /**
    * Opens a file, or a YouTube or Vimeo video, in the viewer page of the course, with the way back
    * to this page. The viewer shows it inside the page when the browser can, and offers the new tab
-   * and the download.
+   * and the download. A GitHub repository opens in its own browser.
    */
   openFile(content: CourseContent): void {
     // A reading the server locks does not open from the list either.
     const rows = this.resourceEntries().filter(entry => entry.content.id === content.id);
     if (rows.length && rows.every(entry => entry.info?.state === 'blocked')) return;
+    if (content.type === 'GITHUB_REPO') {
+      void this.router.navigate(['/courses', this.courseCohortId(), 'repositories', content.id], {
+        queryParams: {
+          sectionId: content.courseSectionId ?? undefined,
+          returnUrl: this.router.url,
+        },
+      });
+      return;
+    }
     // External links render as anchors that open themselves: opening them here too would double up.
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.

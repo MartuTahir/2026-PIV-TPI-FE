@@ -27,6 +27,7 @@ import {
   ResultBreakdown,
 } from '../../data-access/attempt-feedback.rules';
 import { FeedbackSeverity } from '../../data-access/attempt-feedback.models';
+import { breakdownRowName } from '../../data-access/breakdown-row-name';
 import { findingLocation, findingText } from '../../data-access/finding-text';
 import { breakdownColor } from './breakdown-colors';
 
@@ -113,10 +114,28 @@ export class ResultBreakdownComponent {
   readonly breakdown = input.required<ResultBreakdown>();
   /** Whether the grade was rectified after this correction, so the rows no longer add up to it. */
   readonly rectified = input(false);
+  /**
+   * What the rows are: the correction of the code (`result`, the default) or the evaluation of the
+   * student's use of the AI tutor (`aiUse`), which has its own texts and no account of points.
+   */
+  readonly variant = input<'result' | 'aiUse'>('result');
+
+  /** Prefix of the texts that change with the variant. */
+  readonly textKey = computed(() => (this.variant() === 'aiUse' ? `${KEY}.aiUse` : `${KEY}`));
+
+  /** A column nobody has a value for would only repeat "not available" on every row. */
+  readonly showWeight = computed(() => this.breakdown().rows.some(row => row.weight !== null));
+  readonly showContribution = computed(() =>
+    this.breakdown().rows.some(row => row.contribution !== null || row.cappedByCorrectness),
+  );
 
   readonly columns = computed<ColumnView[]>(() => {
     this.i18n.lang();
-    return COLUMNS.map(key => ({
+    return COLUMNS.filter(
+      key =>
+        (key !== 'weight' || this.showWeight()) &&
+        (key !== 'contribution' || this.showContribution()),
+    ).map(key => ({
       key,
       header: this.t(`columns.${key}`),
       numeric: NUMERIC_COLUMNS.has(key),
@@ -147,9 +166,12 @@ export class ResultBreakdownComponent {
     return total === null ? null : this.regional.number(total, '1.0-1');
   });
 
-  readonly totalLabelKey = computed(() =>
-    this.breakdown().kind === 'dimensions' ? `${KEY}.total.quality` : `${KEY}.total.criteria`,
-  );
+  readonly totalLabelKey = computed(() => {
+    if (this.variant() === 'aiUse') return `${KEY}.aiUse.total`;
+    return this.breakdown().kind === 'dimensions'
+      ? `${KEY}.total.quality`
+      : `${KEY}.total.criteria`;
+  });
 
   isOpen(id: string): boolean {
     return this.openId() === id;
@@ -179,7 +201,9 @@ export class ResultBreakdownComponent {
   }
 
   private viewOf(row: BreakdownRow, index: number): RowView {
-    const name = row.label ?? this.i18n.t(`practicalReview.dimension.${row.dimension ?? ''}`);
+    const name = breakdownRowName(row, dimension =>
+      this.i18n.t(`practicalReview.dimension.${dimension}`),
+    );
     const graded = row.state === 'graded' && row.score !== null;
     const number = (value: number | null): string | null =>
       value === null ? null : this.regional.number(value, '1.0-1');
@@ -317,7 +341,9 @@ export class ResultBreakdownComponent {
         wide: true,
       });
     }
-    facts.push({ label: this.t('facts.contribution'), value: this.accountOf(row), wide: true });
+    if (this.variant() === 'result') {
+      facts.push({ label: this.t('facts.contribution'), value: this.accountOf(row), wide: true });
+    }
     return facts;
   }
 

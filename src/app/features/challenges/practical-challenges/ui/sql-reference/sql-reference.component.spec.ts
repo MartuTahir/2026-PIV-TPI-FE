@@ -79,7 +79,7 @@ describe('SqlReferenceComponent', () => {
 
     const text = textOf(fixture);
     expect(text).toContain('Datos de prueba');
-    expect(text).toContain('Estructura de tablas');
+    expect(text).toContain('Tablas disponibles');
     expect(text).toContain('department');
     expect(text).toContain('employee');
     expect(text).toContain('2 filas');
@@ -143,12 +143,14 @@ describe('SqlReferenceComponent', () => {
     expect(textOf(fixture)).not.toContain('3.00');
   });
 
-  it('folds the whole card with a button that says whether it is open', () => {
+  it('names the table in the badge of the card, or how many there are', () => {
     show([department]);
+    expect(elementOf(fixture).querySelector('generic-badge')?.textContent?.trim()).toBe(
+      'department',
+    );
 
-    const toggle = disclosureToggle(elementOf(fixture));
-    expect(toggle).not.toBeNull();
-    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    show([department, employee]);
+    expect(elementOf(fixture).querySelector('generic-badge')?.textContent?.trim()).toBe('2 tablas');
   });
 
   it('right-aligns the numeric columns and leaves the text ones to the left', () => {
@@ -162,39 +164,40 @@ describe('SqlReferenceComponent', () => {
     expect(aligns[1]).toBe('left');
   });
 
-  it('shows the structure with the full type and the constraints as text badges', () => {
+  it('shows the tables as a diagram to explore, with the schema as SQL under it', () => {
     show([department, employee]);
 
-    clickText('[role="tab"]', 'Estructura de tablas');
+    clickText('[role="tab"]', 'Tablas disponibles');
 
-    const text = textOf(fixture);
-    expect(text).toContain('NVARCHAR(50)');
-    expect(text).toContain('DECIMAL(10,2)');
-    expect(text).toContain('PK');
-    expect(text).toContain('NOT NULL');
-    expect(text).toContain('FK → department.id');
+    expect(textOf(fixture)).toContain('Explorá las tablas');
+    const nodes = elementOf(fixture).querySelectorAll('app-sql-schema-explorer .node');
+    expect(nodes.length).toBe(2);
+    expect(nodes[1].textContent).toContain('Tabla');
+    expect(nodes[1].textContent).toContain('INT · PK');
+    expect(nodes[1].textContent).toContain('INT · FK → department.id');
+    expect(nodes[1].querySelector('generic-icon')).not.toBeNull();
+    const toggle = disclosureToggle(elementOf(fixture));
+    expect(toggle?.textContent).toContain('Ver estructura como SQL');
+    toggle?.click();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('CREATE TABLE department (id INT);');
   });
 
-  it('keeps the note about hidden cases and opens the SQL as text', () => {
+  it('says under the rows that the trial runs on them and the submission on hidden data too', () => {
     show([department]);
 
     expect(textOf(fixture)).toContain(
-      'Probar usa estos datos. Entregar también evalúa casos ocultos.',
+      'Probá tu consulta sobre estos datos. Al entregar también se corrige con otros datos que no ves.',
     );
-    clickText('button', 'Ver SQL');
-
-    expect(textOf(fixture)).toContain('CREATE TABLE department (id INT);');
-    expect(textOf(fixture)).toContain("INSERT INTO department VALUES (1, 'IT');");
   });
 
-  it('without tables (an older back) only offers the SQL as text, and breaks nothing', () => {
+  it('without tables (an older back) shows the schema and the data as SQL, and breaks nothing', () => {
     show(null);
 
     const text = textOf(fixture);
     expect(text).not.toContain('Datos de prueba');
     expect(elementOf(fixture).querySelector('generic-tabs')).toBeNull();
-    expect(text).toContain('Probar usa estos datos.');
-    clickText('button', 'Ver SQL');
-    expect(textOf(fixture)).toContain('CREATE TABLE department (id INT);');
+    expect(text).toContain('CREATE TABLE department (id INT);');
+    expect(text).toContain("INSERT INTO department VALUES (1, 'IT');");
   });
 });
