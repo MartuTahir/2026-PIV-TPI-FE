@@ -241,7 +241,14 @@
             />
 
             <generic-callout tone="danger" [title]="'courses.participants.irreversibleTitle' | t">
-              <p>{{ 'courses.participants.irreversibleBody' | t }}</p>
+              <p>
+                {{
+                  (isStudentParticipant(statusModalParticipant()!)
+                    ? 'courses.participants.irreversibleBody'
+                    : 'courses.participants.irreversibleBodyStaff'
+                  ) | t
+                }}
+              </p>
             </generic-callout>
 
             @if (statusModalError()) {
@@ -332,7 +339,14 @@
             />
 
             <generic-callout tone="info" [title]="'courses.participants.reactivateTitle' | t">
-              <p>{{ 'courses.participants.reactivateConfirmText' | t }}</p>
+              <p>
+                {{
+                  (isStudentParticipant(reactivateModalParticipant()!)
+                    ? 'courses.participants.reactivateConfirmText'
+                    : 'courses.participants.reactivateConfirmTextStaff'
+                  ) | t
+                }}
+              </p>
             </generic-callout>
           </div>
         </generic-confirm-modal>
