@@ -96,11 +96,7 @@ import {
       />
     }
   `,
-  styles: `
-    :host {
-      display: contents;
-    }
-  `,
+  styleUrl: './auction-actions.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionActionsComponent {
