@@ -30,9 +30,11 @@
   </button>
   <!-- The way out is always there: the roadmap it started from, or the home when there is none. -->
   <button
-    genericButton
     type="button"
-    class="pixel-button finish-detail finish-back"
+    genericButton
+    variant="secondary"
+    size="sm"
+    class="finish-back"
     (keydown)="$event.stopPropagation()"
     (click)="back.emit()"
   >
