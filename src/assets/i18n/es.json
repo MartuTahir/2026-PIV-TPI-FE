@@ -13495,6 +13495,12 @@
         "title": "Créditos reservados",
         "step1": "Créditos retenidos mientras una operación de IA está en curso o pendiente de conciliación.",
         "step2": "No son consumo definitivo: al terminar se confirman o se liberan."
+      },
+      "dashboardSummary": {
+        "title": "Resumen de la cohorte",
+        "step1": "El Resumen junta los números de toda la cohorte en cuatro bloques: matrícula, asistencia, avance y XP semanal.",
+        "step2": "Matrícula y asistencia las cuenta Cursos; el avance y la XP los calcula Roadmap, y cada bloque dice a qué fecha están los datos.",
+        "step3": "Si algo no se puede calcular o el grupo es muy chico, ves «No disponible» con el motivo: no significa que valga cero."
       }
     },
     "common": {

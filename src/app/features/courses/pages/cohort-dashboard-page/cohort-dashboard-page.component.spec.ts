@@ -163,6 +163,19 @@ describe('CohortDashboardPageComponent', () => {
     expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
   });
 
+  it('page_header_hasTheHelpOfTheSummaryBesideTheTitleAndNotInsideIt', () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+    http.match(() => true);
+
+    // THEN: the button is named after the topic and sits next to the heading, never inside it
+    const labels = Array.from(
+      el().querySelectorAll('.tab-header-title-row app-help-hint button'),
+    ).map(button => button.getAttribute('aria-label'));
+    expect(labels).toEqual(['Ayuda: Resumen de la cohorte']);
+    expect(el().querySelector('h2 app-help-hint')).toBeNull();
+  });
+
   it('page_roadmapReads_useTheCohortAsTheCourseAndAskTheTwelveWeeksInFull', () => {
     // GIVEN / WHEN
     fixture.detectChanges();

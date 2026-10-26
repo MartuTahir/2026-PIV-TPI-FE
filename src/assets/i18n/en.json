@@ -13495,6 +13495,12 @@
         "title": "Reserved credits",
         "step1": "Credits held while an AI operation is running or awaiting reconciliation.",
         "step2": "They are not final consumption: they are confirmed or released when it finishes."
+      },
+      "dashboardSummary": {
+        "title": "Cohort summary",
+        "step1": "The summary gathers the numbers of the whole cohort in four blocks: enrollment, attendance, progress and weekly XP.",
+        "step2": "Courses counts enrollment and attendance; Roadmap calculates progress and XP, and each block says the date of its data.",
+        "step3": "When something cannot be calculated or the group is too small, you see «Not available» with the reason: it does not mean zero."
       }
     },
     "common": {

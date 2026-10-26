@@ -3,7 +3,9 @@
     headingId="cohort-dashboard-title"
     [heading]="'courses.routes.dashboard.title' | t"
     [description]="'courses.routes.dashboard.description' | t"
-  />
+  >
+    <app-help-hint titleExtra [topic]="help.dashboardSummary" />
+  </app-course-tab-header>
   <div class="sections">
     <app-cohort-courses-summary
       [state]="courses.state()"
