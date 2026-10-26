@@ -83,7 +83,8 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           </div>
 
           <a class="goal-title-link" [routerLink]="link(courseId(), 'goals', goal().goalId)">
-            <h2 class="goal-title">{{ goal().title }}</h2>
+            <!-- ui-review: a long title is cut to two lines; the hover shows it whole and the heading keeps it for screen readers -->
+            <h2 class="goal-title" [attr.title]="goal().title">{{ goal().title }}</h2>
           </a>
           <!-- Benefit and mode are secondary in the preview: one muted line instead of two more chips. -->
           <p class="goal-kind">

@@ -115,7 +115,11 @@ class MockAuthService {
 class MockChatChannelStateService {
   readonly messages = signal<readonly LocalChatMessage[]>([]);
   readonly reportedMessageIds = signal<ReadonlySet<string>>(new Set());
+  readonly clearedReportIds = signal<ReadonlySet<string>>(new Set());
   readonly pendingCount = signal(0);
+  readonly pinnedMessages = signal([]);
+  readonly readState = signal(null);
+  readonly typingUserIds = signal<readonly string[]>([]);
 
   readonly replyTarget = signal<LocalChatMessage | null>(null);
   readonly agentWaiting = signal<ReadonlySet<string>>(new Set());
@@ -128,6 +132,11 @@ class MockChatChannelStateService {
   startReply = vi.fn();
   cancelReply = vi.fn();
   clearLocalMessages = vi.fn();
+  loadPins = vi.fn();
+  setPins = vi.fn();
+  notifyTyping = vi.fn();
+  upsertPoll = vi.fn();
+  upsertAudio = vi.fn();
 }
 
 class MockToastService {
