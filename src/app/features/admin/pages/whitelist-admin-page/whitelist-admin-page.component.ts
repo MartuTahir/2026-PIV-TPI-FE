@@ -657,6 +657,8 @@ export class WhitelistAdminPageComponent {
   /**
    * Loads every request. A failure only says the service is off when the backend answers so
    * (`service-unavailable`); anything else gets its agreed text or the generic retry one.
+   * Any known contract code keeps its agreed text on purpose, whitelist ones included: the
+   * texts are written for the user and never carry the backend `detail`.
    */
   private load(): void {
     this.requests.set(undefined);

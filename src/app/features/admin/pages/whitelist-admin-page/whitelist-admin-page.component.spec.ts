@@ -1308,7 +1308,9 @@ describe('WhitelistAdminPageComponent · requests', () => {
     expect(row().textContent).toContain('request-1@utn.edu.ar');
   });
 
-  it('says the service is unavailable only when the backend answers so', async () => {
+  it('says the service is unavailable only when the backend answers so', () => {
+    // The retry waits on an RxJS timer, which schedules with setInterval.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     const unavailable = {
       type: 'https://tpi.utn.edu.ar/errors/service-unavailable',
       title: 'Service unavailable',
@@ -1319,8 +1321,8 @@ describe('WhitelistAdminPageComponent · requests', () => {
     http
       .expectOne('/api/users/whitelist/requests')
       .flush(unavailable, { status: 503, statusText: 'Service Unavailable', headers });
-    // The interceptor retries a 503 once before giving up.
-    await new Promise(resolve => setTimeout(resolve, 10));
+    // The interceptor retries a 503 once, after the Retry-After delay, before giving up.
+    vi.advanceTimersByTime(1);
     http
       .expectOne('/api/users/whitelist/requests')
       .flush(unavailable, { status: 503, statusText: 'Service Unavailable', headers });
