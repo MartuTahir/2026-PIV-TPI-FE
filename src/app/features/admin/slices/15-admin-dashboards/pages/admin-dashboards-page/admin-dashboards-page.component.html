@@ -1,8 +1,11 @@
 <main class="dashboards-page">
   <header>
-    <generic-title [level]="1">
-      {{ 'admin.dashboards.title' | t }}
-    </generic-title>
+    <div class="title-row">
+      <generic-title [level]="1">
+        {{ 'admin.dashboards.title' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.overview" />
+    </div>
     <p class="dashboards-subtitle">{{ 'admin.dashboards.subtitle' | t }}</p>
   </header>
 

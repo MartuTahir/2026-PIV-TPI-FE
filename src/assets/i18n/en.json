@@ -11966,6 +11966,14 @@
         "missing": "Complete the start and end dates.",
         "reversed": "The end date cannot be earlier than the start date.",
         "future": "The period cannot include future dates."
+      },
+      "help": {
+        "overview": {
+          "title": "General dashboards",
+          "step1": "Dashboards consolidate platform indicators regarding courses, users, and institutional economy.",
+          "step2": "You can narrow the metrics using the date filter to analyze a specific time period.",
+          "step3": "Data updates reactively integrating catalog, identity, and balance services."
+        }
       }
     }
   },

@@ -15,6 +15,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
@@ -23,6 +24,7 @@ import {
   CourseMetricsData,
   UserMetricsData,
 } from '../../data-access/admin-dashboards.models';
+import { ADMIN_DASHBOARDS_HELP_TOPICS } from '../../help-topics';
 
 export type DashboardTab = 'courses' | 'users' | 'accounting';
 
@@ -39,6 +41,7 @@ export type DashboardTab = 'courses' | 'users' | 'accounting';
     GenericTitle,
     TPipe,
     DashboardAccessibleChartComponent,
+    HelpHintComponent,
   ],
   templateUrl: './admin-dashboards-page.component.html',
   styleUrl: './admin-dashboards-page.component.css',
@@ -47,6 +50,8 @@ export type DashboardTab = 'courses' | 'users' | 'accounting';
 export class AdminDashboardsPageComponent {
   private readonly dashboardsService = inject(AdminDashboardsService);
   private readonly i18n = inject(I18nPort);
+
+  protected readonly help = ADMIN_DASHBOARDS_HELP_TOPICS;
 
   readonly selectedTab = signal<DashboardTab>('courses');
 

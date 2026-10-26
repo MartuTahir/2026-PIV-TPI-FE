@@ -9,6 +9,13 @@
   width: 100%;
 }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 .dashboards-subtitle {
   margin: var(--space-1) 0 0;
   color: var(--tpi-text-secondary);

@@ -86,6 +86,15 @@ describe('AdminDashboardsPageComponent', () => {
     expect(component.selectedTab()).toBe('courses');
   });
 
+  it('renders contextual help beside title in title-row and never nested inside generic-title', (): void => {
+    const host = fixture.nativeElement as HTMLElement;
+    const titleRowHelp = host.querySelector('.title-row app-help-hint');
+    const nestedInTitle = host.querySelector('generic-title app-help-hint');
+
+    expect(titleRowHelp).not.toBeNull();
+    expect(nestedInTitle).toBeNull();
+  });
+
   it('should switch tabs and update active tab signal', (): void => {
     component.onTabSelected('users');
     expect(component.selectedTab()).toBe('users');

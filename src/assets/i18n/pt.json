@@ -11966,6 +11966,14 @@
         "missing": "Preencha a data de início e de término.",
         "reversed": "A data de término não pode ser anterior à data de início.",
         "future": "O período não pode incluir datas futuras."
+      },
+      "help": {
+        "overview": {
+          "title": "Painéis gerais",
+          "step1": "Os painéis consolidam os indicadores da plataforma sobre cursos, usuários e economia institucional.",
+          "step2": "Você pode restringir as métricas usando o filtro de datas para analisar um período específico.",
+          "step3": "Os dados são atualizados de forma reativa integrando os serviços de catálogo, identidades e balanços."
+        }
       }
     }
   },
