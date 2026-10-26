@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -5,6 +6,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
+import { ChatPeopleNamesService } from '../../data-access/chat-people-names.service';
 import { ResolvedPersonNameComponent } from './resolved-person-name.component';
 
 const USER_ID = '3f2b8c1e-4a6d-4e8f-9b1a-2c3d4e5f6a7b';
@@ -15,11 +17,28 @@ function card(firstNames: string, lastNames: string): MiniProfile {
 
 describe('ResolvedPersonNameComponent', () => {
   let lookup: (id: string) => Observable<MiniProfile>;
+  let directoryNames: ReturnType<typeof signal<ReadonlyMap<string, string>>>;
+  let asked: string[];
+
+  beforeEach(() => {
+    directoryNames = signal<ReadonlyMap<string, string>>(new Map());
+    asked = [];
+  });
 
   function render(fallback?: string): ComponentFixture<ResolvedPersonNameComponent> {
     TestBed.configureTestingModule({
       imports: [ResolvedPersonNameComponent],
-      providers: [provideSpanishI18n(), { provide: MiniProfileService, useValue: { get: lookup } }],
+      providers: [
+        provideSpanishI18n(),
+        { provide: MiniProfileService, useValue: { get: lookup } },
+        {
+          provide: ChatPeopleNamesService,
+          useValue: {
+            request: (ids: Iterable<string>): number => asked.push(...ids),
+            nameOf: (id: string): string | null => directoryNames().get(id) ?? null,
+          },
+        },
+      ],
     });
     const fixture = TestBed.createComponent(ResolvedPersonNameComponent);
     fixture.componentRef.setInput('userId', USER_ID);
@@ -72,5 +91,25 @@ describe('ResolvedPersonNameComponent', () => {
     lookup = () => of(card('', ''));
 
     expect(text(render('Estudiante 3f2b'))).toBe('Estudiante 3f2b');
+  });
+
+  it('names a person the profile refuses to show, from the chat directory', () => {
+    lookup = () => throwError(() => new Error('403'));
+    const fixture = render();
+
+    expect(text(fixture)).toBe('Persona');
+
+    expect(asked).toEqual([USER_ID]);
+    directoryNames.set(new Map([[USER_ID, 'Profesor 1 Demo']]));
+    fixture.detectChanges();
+
+    expect(text(fixture)).toBe('Profesor 1 Demo');
+  });
+
+  it('does not look anyone up when it was given a real name', () => {
+    lookup = () => of(card('Otro', 'Nombre'));
+
+    expect(text(render('Ana Paz'))).toBe('Ana Paz');
+    expect(asked).toEqual([]);
   });
 });
