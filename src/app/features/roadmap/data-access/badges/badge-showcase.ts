@@ -30,11 +30,14 @@ export function badgeReason(i18n: I18nPort, badge: StudentBadge): string {
 export function badgeDate(i18n: I18nPort, isoDate?: string): string {
   const date = isoDate ? new Date(isoDate) : null;
   if (!date || Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(i18n.lang() === 'en' ? 'en-US' : 'es-AR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date);
+  return new Intl.DateTimeFormat(
+    i18n.lang() === 'en' ? 'en-US' : i18n.lang() === 'pt' ? 'pt-BR' : 'es-AR',
+    {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    },
+  ).format(date);
 }
 
 /**

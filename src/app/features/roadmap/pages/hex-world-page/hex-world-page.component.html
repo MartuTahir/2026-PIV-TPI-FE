@@ -318,6 +318,7 @@
     @if (dialogue(); as talk) {
       <!-- Talking to a character: the dialogue box replaces every other HUD panel -->
       <app-npc-dialogue
+        [class.hud-dialogue-beside-contents]="contentsOpen()"
         [speaker]="talk.character.displayName ?? (talk.character.name | t)"
         [character]="talk.character"
         [look]="currentLayout()?.mentorLook ?? null"

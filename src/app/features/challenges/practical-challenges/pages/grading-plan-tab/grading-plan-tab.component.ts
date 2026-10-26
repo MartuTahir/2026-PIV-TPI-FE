@@ -14,7 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { Subscription, switchMap } from 'rxjs';
+import { Subscription, concat, defer, switchMap, toArray } from 'rxjs';
 
 import {
   GenericBadge,
@@ -24,6 +24,7 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
+  GenericTabs,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -51,6 +52,8 @@ import {
   PLAN_DIMENSIONS,
   PlanDimension,
   PlanPromptEntry,
+  GradingPlanSimulationResponse,
+  PlanSimulationCaseInput,
   adjustPlanWeights,
   newCatalogItem,
   newDimensionItem,
@@ -78,6 +81,7 @@ import {
   PlanParamChange,
 } from '../../ui/grading-plan-item-panel/grading-plan-item-panel.component';
 import { GradingPlanPromptComponent } from '../../ui/grading-plan-prompt/grading-plan-prompt.component';
+import { GradingPlanSimulationComponent } from '../../ui/grading-plan-simulation/grading-plan-simulation.component';
 import { PlanNavComponent } from '../../ui/plan-nav/plan-nav.component';
 import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
 
@@ -109,10 +113,12 @@ interface SummaryLine {
     GenericInput,
     GenericSelect,
     GenericSkeleton,
+    GenericTabs,
     GradingPlanAddDialogComponent,
     GradingPlanInstructionsComponent,
     GradingPlanItemPanelComponent,
     GradingPlanPromptComponent,
+    GradingPlanSimulationComponent,
     HelpHintComponent,
     PlanNavComponent,
     PlanTotalComponent,
@@ -165,6 +171,11 @@ export class GradingPlanTabComponent {
   readonly navCollapsed = signal(false);
   readonly addOpen = signal(false);
   readonly presetKey = signal(CUSTOM_PRESET_KEY);
+  readonly activeView = signal('edit');
+  readonly simulationResult = signal<GradingPlanSimulationResponse | null>(null);
+  readonly simulationLoading = signal(false);
+  readonly simulationFailed = signal(false);
+  private simulationRequest: Subscription | null = null;
   /** Problems the backend found, placed on their rows. */
   private readonly serverIssues = signal<readonly PlanIssue[]>([]);
   /** The backend rejected the plan as a whole, without saying which field. */
@@ -208,6 +219,7 @@ export class GradingPlanTabComponent {
     return draft ? validatePlan(draft, this.context()) : [];
   });
   readonly issues = computed(() => [...this.clientIssues(), ...this.serverIssues()]);
+  readonly planValid = computed(() => this.clientIssues().length === 0);
 
   // Sidebar.
   private readonly groups = computed(() => {
@@ -335,6 +347,13 @@ export class GradingPlanTabComponent {
       { value: CUSTOM_PRESET_KEY, label: this.i18n.t('rubricAuthoring.preset.custom') },
     ];
   });
+  readonly viewTabs = computed(() => {
+    this.i18n.lang();
+    return [
+      { id: 'edit', label: this.i18n.t('rubricAuthoring.gradingPlan.simulation.tabEdit') },
+      { id: 'simulate', label: this.i18n.t('rubricAuthoring.gradingPlan.simulation.tabTest') },
+    ];
+  });
   readonly styleItem = computed(() =>
     this.draft()?.items.find(item => item.refType === 'DIMENSION' && item.refId === 'STYLE'),
   );
@@ -365,7 +384,10 @@ export class GradingPlanTabComponent {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.promptRequest?.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.promptRequest?.unsubscribe();
+      this.simulationRequest?.unsubscribe();
+    });
     // The prompts to review belong to the saved candidate, whenever AI items wait for approval.
     effect(() => {
       const stored = this.stored();
@@ -425,6 +447,31 @@ export class GradingPlanTabComponent {
 
   reload(): void {
     this.state.reload();
+  }
+
+  simulate(cases: readonly PlanSimulationCaseInput[]): void {
+    const document = this.draft();
+    if (!document || this.simulationLoading() || this.clientIssues().length > 0) return;
+    this.simulationRequest?.unsubscribe();
+    this.simulationResult.set(null);
+    this.simulationFailed.set(false);
+    this.simulationLoading.set(true);
+    const submittedDraft = JSON.stringify(document);
+    this.simulationRequest = this.service.simulate(this.challengeId(), document, cases).subscribe({
+      next: result => {
+        if (JSON.stringify(this.draft()) === submittedDraft) this.simulationResult.set(result);
+        this.simulationLoading.set(false);
+      },
+      error: () => {
+        this.simulationLoading.set(false);
+        this.simulationFailed.set(true);
+      },
+    });
+  }
+
+  clearSimulation(): void {
+    this.simulationResult.set(null);
+    this.simulationFailed.set(false);
   }
 
   /** After a conflict: drops the teacher's edits and shows the plan the backend holds. */
@@ -567,11 +614,8 @@ export class GradingPlanTabComponent {
   }
 
   // Prompts.
-  /** The prompt review of an AI item, only while the saved item is the one on screen. */
-  showPrompt(item: GradingPlanItem): boolean {
-    if (item.source !== 'NON_DETERMINISTIC' || !this.pendingItemIds().includes(item.itemId)) {
-      return false;
-    }
+  /** Whether the saved item is the one on screen, so its prompt is what the teacher is reading. */
+  private matchesSaved(item: GradingPlanItem): boolean {
     const saved = this.stored()?.candidate?.document.items.find(
       candidate => candidate.itemId === item.itemId,
     );
@@ -582,39 +626,83 @@ export class GradingPlanTabComponent {
     );
   }
 
-  promptOf(itemId: string): PlanPromptEntry | null {
-    return this.prompts().find(entry => entry.itemId === itemId) ?? null;
-  }
+  /** The AI items of the plan on screen, whose prompts the teacher reviews together. */
+  private readonly reviewItems = computed(() =>
+    (this.draft()?.items ?? []).filter(item => item.source === 'NON_DETERMINISTIC'),
+  );
+
+  /**
+   * The prompt review of the plan: shown while an AI item waits for approval, and only once every
+   * AI item on screen is the saved one, so what is read is what would be approved.
+   */
+  readonly showReview = computed(
+    () =>
+      this.pendingItemIds().length > 0 &&
+      this.reviewItems().length > 0 &&
+      this.reviewItems().every(item => this.matchesSaved(item)),
+  );
+
+  /** The prompts of the AI items, in the order of the plan. */
+  readonly reviewEntries = computed<readonly PlanPromptEntry[]>(() =>
+    this.reviewItems().flatMap(
+      item => this.prompts().find(entry => entry.itemId === item.itemId) ?? [],
+    ),
+  );
+
+  /** The weight of each AI item in the plan, which the review shows instead of its own 100 %. */
+  readonly reviewWeights = computed<ReadonlyMap<string, number>>(
+    () => new Map(this.reviewItems().map(item => [item.itemId, item.weight])),
+  );
 
   retryPrompts(): void {
     this.loadPrompts(this.challengeId(), this.stored());
   }
 
-  approvePrompt(entry: PlanPromptEntry): void {
-    if (this.approving() !== null) return;
+  /** Approves the prompts the teacher read, one after the other, and reads the plan once. */
+  approvePrompts(entries: readonly PlanPromptEntry[]): void {
+    if (this.approving() !== null || entries.length === 0) return;
     const challengeId = this.challengeId();
-    this.approving.set(entry.itemId);
-    this.service
-      .approvePrompt(challengeId, entry.planVersionId, entry.itemId, entry.prompt)
-      .pipe(switchMap(() => this.service.read(challengeId)))
+    this.approving.set(entries[0].itemId);
+    // Lazy, so a failure stops the chain before the next prompt is sent.
+    concat(
+      ...entries.map(entry =>
+        defer(() =>
+          this.service.approvePrompt(challengeId, entry.planVersionId, entry.itemId, entry.prompt),
+        ),
+      ),
+    )
+      .pipe(
+        toArray(),
+        switchMap(() => this.service.read(challengeId)),
+      )
       .subscribe({
         next: state => {
-          // Approval refreshes the saved plan resource with a new object identity. Keep any edits
-          // made before or during that request instead of letting linkedSignal reset the draft.
-          const currentDraft = this.draft();
-          const hasPendingEdits = this.isDirty();
-          this.approving.set(null);
-          this.state.set(state);
-          if (hasPendingEdits && currentDraft) this.draft.set(currentDraft);
+          this.applyReadState(state);
           this.toast.success(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approvedToast'));
         },
         error: () => {
           this.approving.set(null);
           this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approveError'));
-          // The prompt may have changed under the hash that was sent: read it again, never retry it.
+          // The prompt that failed may have changed under the hash that was sent: read the prompts
+          // again, never retry the same one.
           this.loadPrompts(challengeId, this.stored());
+          // Earlier prompts of the chain may already be approved, so the plan is read again too.
+          if (entries.length > 1) {
+            this.service.read(challengeId).subscribe({ next: state => this.applyReadState(state) });
+          }
         },
       });
+  }
+
+  /** The saved plan was read again: take it, but keep the edits made meanwhile. */
+  private applyReadState(state: GradingPlanState): void {
+    // Reading the plan gives the saved resource a new object identity. Keep any edits made before
+    // or during the request instead of letting linkedSignal reset the draft.
+    const currentDraft = this.draft();
+    const hasPendingEdits = this.isDirty();
+    this.approving.set(null);
+    this.state.set(state);
+    if (hasPendingEdits && currentDraft) this.draft.set(currentDraft);
   }
 
   // Helpers for the template.
@@ -676,6 +764,7 @@ export class GradingPlanTabComponent {
   /** Every edit by hand clears what the backend said about the previous version of the draft. */
   private edit(next: GradingPlanDocument): void {
     this.draft.set(next);
+    this.clearSimulation();
     this.serverIssues.set([]);
     this.rejectedAsWhole.set(false);
     this.presetKey.set(CUSTOM_PRESET_KEY);

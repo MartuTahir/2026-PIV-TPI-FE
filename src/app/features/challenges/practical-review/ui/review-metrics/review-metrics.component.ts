@@ -49,6 +49,7 @@ export class ReviewMetricsComponent {
   readonly late = input<boolean | null>(null);
   readonly technicalLoading = input<boolean>(false);
   readonly mode = input<'summary' | 'details'>('summary');
+  readonly showTechnicalQuality = input(true);
 
   readonly visibleMetrics = computed(() =>
     this.metrics().filter(metric => {
@@ -112,7 +113,7 @@ export class ReviewMetricsComponent {
       });
     }
 
-    metrics.push(this.qualityMetric(t));
+    if (this.showTechnicalQuality()) metrics.push(this.qualityMetric(t));
 
     const late = this.late();
     if (late !== null) {

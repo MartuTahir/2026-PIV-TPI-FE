@@ -38,7 +38,10 @@ describe('InvitationListComponent', () => {
     const cards = host().querySelectorAll('article');
     expect(cards.length).toBe(2);
     expect(cards[0].textContent).toContain('Grupo de Telegram de Programación II');
-    expect(cards[0].textContent).toContain('solicitud de ingreso');
+    // The help now lives in the tooltip of the "?" mark.
+    expect(cards[0].querySelector('.help-mark')?.getAttribute('aria-label')).toContain(
+      'solicitud de ingreso',
+    );
     expect(cards[0].textContent).toContain('Hace 4 minutos');
     expect(cards[1].textContent).toContain('Servidor de Discord de Tu curso');
     expect(cards[1].querySelector('app-discord-mark')).not.toBeNull();

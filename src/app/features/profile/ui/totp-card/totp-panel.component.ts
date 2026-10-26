@@ -3,9 +3,11 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
@@ -63,7 +65,7 @@ export class TotpPanelComponent {
 
   /**
    * What the card shows. A mutation answer writes it right away, and each successful read
-   * replaces it. A failed read keeps what was already known: no toast on every visit.
+   * replaces it. A failed read keeps what was already known and warns with a toast.
    */
   protected readonly status = linkedSignal<TotpStatus | undefined, TotpStatus | null>({
     source: () => (this.statusResource.hasValue() ? this.statusResource.value() : undefined),
@@ -77,6 +79,16 @@ export class TotpPanelComponent {
   protected readonly loadFailed = computed(
     () => this.statusResource.status() === 'error' && !this.status(),
   );
+
+  constructor() {
+    // A failed refresh keeps the last known status on screen, so it warns that it may be out of
+    // date. With nothing to show yet the card offers to retry instead.
+    effect(() => {
+      if (this.statusResource.status() === 'error' && untracked(() => this.status())) {
+        this.toast.warning(this.i18n.t('profile.totp.refreshFailed'));
+      }
+    });
+  }
 
   protected startSetup(password: string): void {
     this.run(this.api.setup(password), setup => {

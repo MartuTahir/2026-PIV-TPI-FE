@@ -225,7 +225,7 @@ describe('SectionSettingsPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.textContent).toContain('Programación IV');
-    expect(compiled.textContent).toContain('Configuración de la sección');
+    expect(compiled.textContent).toContain('Editar sección');
     expect(compiled.textContent).toContain('Unidad 1');
     expect(compiled.querySelector('generic-modal')).toBeNull();
     expect(compiled.querySelector('.page-header')?.textContent).not.toContain('Restricciones');

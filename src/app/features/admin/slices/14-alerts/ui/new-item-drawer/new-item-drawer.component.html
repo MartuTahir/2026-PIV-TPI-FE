@@ -1,0 +1,20 @@
+<!-- A drawer like the two forms it leads to, so the step reads as part of the same flow. One click
+     on a card opens its form. -->
+@if (open()) {
+  <generic-drawer
+    [open]="true"
+    side="right"
+    size="sm"
+    [title]="'admin.alerts.newItem.title' | t"
+    [subtitle]="'admin.alerts.newItem.subtitle' | t"
+    [closeLabel]="'admin.alerts.newItem.close' | t"
+    (closed)="close()"
+  >
+    <generic-option-cards
+      name="alerts-new-item"
+      [label]="'admin.alerts.newItem.question' | t"
+      [options]="options()"
+      (valueChange)="choose($event)"
+    />
+  </generic-drawer>
+}

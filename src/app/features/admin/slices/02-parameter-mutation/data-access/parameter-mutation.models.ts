@@ -10,6 +10,16 @@ export interface ParameterToEdit {
   value: unknown;
   /** Current version number, incremented on every change. */
   version: number;
+  /** Parameter name if known. */
+  name?: string;
+  /** True for dynamic parameters created from capabilities or free catalog. */
+  isDynamic?: boolean;
+  /** Expected value type (INTEGER, DECIMAL, BOOLEAN, STRING, ARRAY, OBJECT). */
+  valueType?: string;
+  /** Wire value type alias. */
+  value_type?: string;
+  /** Validation rules or constraints. */
+  constraints?: Record<string, unknown> | null;
 }
 
 /**

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { QuizEditAvailability } from '../../utils/quiz-edit-availability.util';
 import { QuizEditActionComponent } from './quiz-edit-action.component';
+import { tooltipOf } from '../../../../testing/tooltip.testing';
 
 describe('QuizEditActionComponent', () => {
   const setup = async (
@@ -51,7 +52,7 @@ describe('QuizEditActionComponent', () => {
     const host = element.querySelector('generic-tooltip')!;
     host.dispatchEvent(new Event('mouseenter'));
     TestBed.tick();
-    expect(element.querySelector('[role="tooltip"]')?.textContent).toContain('está archivado');
+    expect(tooltipOf(host)?.textContent).toContain('está archivado');
   });
 
   it('lets a keyboard user reach the reason: the anchor around the disabled button is focusable', async () => {

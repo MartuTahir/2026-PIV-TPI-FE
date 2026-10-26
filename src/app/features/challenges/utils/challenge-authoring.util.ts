@@ -33,7 +33,7 @@ export function formatChallengeDate(
   if (!value) return emptyFallback;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return unavailableFallback;
-  return new Intl.DateTimeFormat(lang === 'es' ? 'es-AR' : 'en-GB', {
+  return new Intl.DateTimeFormat(lang === 'es' ? 'es-AR' : lang === 'pt' ? 'pt-BR' : 'en-GB', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

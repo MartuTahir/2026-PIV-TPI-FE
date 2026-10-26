@@ -456,8 +456,15 @@ export class ConsumptionProvidersPageComponent {
   /** Pending debounce for writing the query into the URL; `undefined` when nothing is pending. */
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Filter by live status ('all', 'LIVE', 'DECLARED_ONLY') */
-  readonly statusFilter = computed(() => this.queryParamMap().get('status') ?? 'all');
+  /**
+   * Filter by balance status: `all`, or `DECLARED_ONLY` (the only one llm-service returns today).
+   * A deep link to a state the service cannot return falls back to every provider instead of
+   * leaving the table empty.
+   */
+  readonly statusFilter = computed(() => {
+    const status = this.queryParamMap().get('status');
+    return status === 'DECLARED_ONLY' ? status : 'all';
+  });
 
   /** Sort order */
   readonly sortBy = computed(() => this.queryParamMap().get('sort') ?? DEFAULT_SORT);
@@ -473,6 +480,14 @@ export class ConsumptionProvidersPageComponent {
       if (urlSearch !== this.appliedSearch) {
         this.appliedSearch = urlSearch;
         this.searchTerm.set(urlSearch);
+      }
+    });
+    // A state the service cannot return is removed from the URL, so the filter and the address
+    // never disagree (an old ?status=LIVE keeps showing every provider).
+    effect(() => {
+      const status = this.queryParamMap().get('status');
+      if (status && status !== 'DECLARED_ONLY') {
+        this.navigate({ status: null });
       }
     });
     // The kit marks the sorted column from its own state; the URL (also set by the sort select)
@@ -602,10 +617,6 @@ export class ConsumptionProvidersPageComponent {
       {
         value: 'all',
         label: this.i18n.t('admin.aiConsumption.providers.filters.statusAll'),
-      },
-      {
-        value: 'LIVE',
-        label: this.i18n.t('admin.aiConsumption.providers.status.live'),
       },
       {
         value: 'DECLARED_ONLY',
