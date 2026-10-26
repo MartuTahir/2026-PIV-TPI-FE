@@ -203,8 +203,13 @@ export class RectifyAnswersPageComponent {
 
   readonly bulkDrawerOpen = signal(false);
   readonly bulkConfirmOpen = signal(false);
-  /** After a partial failure the criterion is fixed: the rest must go with the same one. */
-  readonly bulkLocked = computed(() => this.bulkRemainingIds() !== null);
+  /**
+   * Once part of the answers changed, the criterion is fixed: the rest must go with the same one.
+   * If the first batch failed nothing was applied, so the professor can still correct the form.
+   */
+  readonly bulkLocked = computed(
+    () => this.bulkRemainingIds() !== null && (this.bulkResult()?.total ?? 0) > 0,
+  );
   readonly bulkMode = signal<BulkRectifyMode>('FULL_SCORE');
   readonly bulkGrade = signal('');
   readonly bulkReason = signal('');

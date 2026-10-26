@@ -966,6 +966,34 @@ describe('RectifyAnswersPageComponent', () => {
     expect(page.bulkBatchError()).toContain(expected);
   });
 
+  it('no bloquea el formulario si falla la primera tanda y no se aplicó nada', () => {
+    value.set([answer({ correctionId: 'c1', questionId: 7 })]);
+    queryParams.next(convertToParamMap({ question: '7' }));
+    const fixture = render();
+    const page = fixture.componentInstance;
+    page.openBulkDrawer();
+    page.setBulkMode('ZERO');
+    page.setBulkReason('Anulación masiva justificada');
+    const failure: BulkRectifyPartialFailure = {
+      cause: new HttpErrorResponse({ status: 400, error: { code: 'correction.reason.required' } }),
+      partialResponse: { total: 0, updated: 0, unchanged: 0, failed: 0, results: [] },
+      completedIds: [],
+      remainingIds: ['c1'],
+    };
+    service.bulkRectify.mockReturnValue(throwError(() => failure));
+
+    page.confirmBulk();
+    page.submitBulk();
+    fixture.detectChanges();
+
+    expect(page.bulkLocked()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Se aplicaron 0');
+    page.setBulkMode('FULL_SCORE');
+    page.setBulkReason('Motivo corregido y suficiente');
+    expect(page.bulkMode()).toBe('FULL_SCORE');
+    expect(page.bulkReason()).toBe('Motivo corregido y suficiente');
+  });
+
   it('pide confirmar antes de rectificar en masa y no envía si el docente cancela', () => {
     value.set([answer({ correctionId: 'c1', questionId: 7 })]);
     queryParams.next(convertToParamMap({ question: '7' }));

@@ -1,4 +1,5 @@
 <app-page
+  focusTitle
   [title]="'rectifyAnswers.title' | t"
   [subtitle]="'rectifyAnswers.subtitle' | t"
   [backLink]="backTree()"
@@ -316,7 +317,7 @@
         @if (bulkBatchError(); as batchErr) {
           <generic-callout tone="danger" [title]="'rectifyAnswers.bulk.errorsTitle' | t">
             <p>{{ batchErr }}</p>
-            @if (bulkResult(); as partial) {
+            @if (bulkLocked() && bulkResult(); as partial) {
               <p>{{ 'rectifyAnswers.bulk.partialApplied' | t: { count: partial.total } }}</p>
             }
             @if (bulkRemainingIds(); as remaining) {
