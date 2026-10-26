@@ -1,13 +1,10 @@
 import type { AdminCreditAmount } from '../../../../../shared/ai-credits/data-access/ai-credit.models';
-import {
-  creditLabelKey,
-  hasCreditValue,
-} from '../../../../../shared/ai-credits/data-access/ai-credit-format';
+import { hasCreditValue } from '../../../../../shared/ai-credits/data-access/ai-credit-format';
 
 import {
   AdminCreditBalance,
-  AdminCreditSummary,
   AdminCreditTotals,
+  CourseCreditFinance,
 } from './admin-ai-credit.models';
 import { formatUsd } from './decimal-usd';
 
@@ -34,18 +31,18 @@ export const ADMIN_CREDIT_TOTAL_KEYS: readonly (keyof AdminCreditTotals)[] = [
  * as missing and warns about it: a null amount is a contract discrepancy, never a zero.
  * `settlementAdjustments` is nullable by contract, so it is never one.
  *
- * @param summary account as the service answered it.
+ * @param finance money side of the course as the service answered it.
  * @returns the names of the missing fields, `balance.x` or `recordedTotals.x`.
  */
-export function creditSummaryDiscrepancies(summary: AdminCreditSummary): string[] {
+export function creditFinanceDiscrepancies(finance: CourseCreditFinance): string[] {
   const missing: string[] = [];
   for (const key of ADMIN_CREDIT_BALANCE_KEYS) {
-    if (!summary.balance?.[key]) {
+    if (!finance.balance?.[key]) {
       missing.push(`balance.${key}`);
     }
   }
   for (const key of ADMIN_CREDIT_TOTAL_KEYS) {
-    if (key !== 'settlementAdjustments' && !summary.recordedTotals?.[key]) {
+    if (key !== 'settlementAdjustments' && !finance.recordedTotals?.[key]) {
       missing.push(`recordedTotals.${key}`);
     }
   }
@@ -67,24 +64,6 @@ export function creditUsdText(
 ): string {
   const usd = typeof amount === 'string' ? amount : amount?.usd;
   return usd ? formatUsd(usd, locale) : unknown;
-}
-
-/**
- * Translation key of a history label (kind, quality, reservation state) in the admin's own texts.
- * The known values are the ones of the shared credit base; any other one reads as unknown.
- *
- * @param group kind of label.
- * @param value value as the service sent it.
- * @returns the key to translate.
- */
-export function adminCreditLabelKey(
-  group: 'kinds' | 'qualities' | 'reservationStates',
-  value: string | null,
-): string {
-  return creditLabelKey(group, value).replace(
-    /^aiCredits\./,
-    'admin.aiConsumption.credits.labels.',
-  );
 }
 
 /**

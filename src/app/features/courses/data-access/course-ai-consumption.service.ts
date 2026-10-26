@@ -14,7 +14,7 @@ import {
   toArray,
 } from 'rxjs';
 
-import type { CohortParticipant, CohortParticipantPageResponse } from './cohort-participant.models';
+import type { CohortParticipantPageResponse } from './cohort-participant.models';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -249,21 +249,6 @@ function quiet(): HttpContext {
   return new HttpContext().set(SKIP_ERROR_TOAST, true);
 }
 
-/** Whether a participant has a user account, the only kind that can hold an AI budget. */
-function hasAccount(participant: CohortParticipant): boolean {
-  return typeof participant.userId === 'string' && participant.userId.trim() !== '';
-}
-
-/**
- * Whether a participant is an invitation still pending, sent to someone without an account yet:
- * Courses lists it with status `PENDING` and no `user_id` at all. It is left out of the roster; any
- * other participant without an account (a blank id included) is a malformed page.
- */
-export function isPendingInvitation(participant: CohortParticipant): boolean {
-  const userId: unknown = participant.userId;
-  return (userId === undefined || userId === null) && participant.status === 'PENDING';
-}
-
 /** Reject malformed pagination rather than issuing an unbounded or incorrectly scoped scan. */
 function validateRosterPage(
   page: CohortParticipantPageResponse,
@@ -272,7 +257,7 @@ function validateRosterPage(
 ): void {
   if (
     !Array.isArray(page.content) ||
-    page.content.some(student => !hasAccount(student) && !isPendingInvitation(student)) ||
+    page.content.some(student => typeof student.userId !== 'string' || !student.userId.trim()) ||
     page.page !== index ||
     !Number.isSafeInteger(page.totalPages) ||
     page.totalPages < 0 ||
@@ -294,22 +279,16 @@ function rosterSnapshot(
   const collected = [...progress.pages.entries()]
     .sort(([left], [right]) => left - right)
     .flatMap(([, page]) => page.content);
-  const accounts = collected.filter(hasAccount);
-  const students = [...new Map(accounts.map(student => [student.userId, student])).values()];
+  const students = [...new Map(collected.map(student => [student.userId, student])).values()];
   return {
     students,
     expectedCount: first.totalElements,
-    // Only when there are some, so a roster without invitations keeps its former shape.
-    ...(collected.length > accounts.length
-      ? { pendingInvitations: collected.length - accounts.length }
-      : {}),
     pendingPages: progress.pendingPages,
     failedPages: [...progress.failedPages].sort((left, right) => left - right),
-    // Complete counts records, invitations included, and no account repeated.
     complete:
       progress.pendingPages === 0 &&
       progress.failedPages.length === 0 &&
-      students.length === accounts.length &&
+      students.length === first.totalElements &&
       collected.length === first.totalElements,
   };
 }

@@ -16,103 +16,78 @@ import {
   GenericDisclosure,
   GenericEmptyState,
   GenericInput,
-  GenericTabItem,
-  GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { creditRangeIsValid } from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
-import { SearchableSelectComponent } from '../../../../../../shared/ui/searchable-select/searchable-select.component';
-import { getParticipantDisplayName } from '../../../../../courses/data-access/cohort-participant.models';
-import { CourseAiConsumptionService } from '../../../../../courses/data-access/course-ai-consumption.service';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import {
+  creditRangeIsValid,
+  formatCreditDecimal,
+} from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
 
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
-  AdminCreditAccount,
-  AdminCreditCallsQuery,
-  AdminCreditHistoryQuery,
-  AdminCreditHistoryView,
+  AdminCourseCreditQuery,
+  AdminCourseCreditSummary,
   AdminCreditPolicy,
-  AdminCreditRange,
-  AdminCreditSummary,
-  AdminCreditSummaryQuery,
+  CourseCreditGroup,
 } from '../../data-access/admin-ai-credit.models';
 import {
   ADMIN_CREDIT_BALANCE_KEYS,
   ADMIN_CREDIT_TOTAL_KEYS,
   creditBalanceIsZero,
-  creditSummaryDiscrepancies,
+  creditFinanceDiscrepancies,
   creditUsdText,
 } from '../../data-access/admin-ai-credit-format';
-import {
-  AdminAiCreditCursorStore,
-  isCreditAccessDenied,
-  sameCreditQuery,
-} from '../../data-access/admin-ai-credit-cursor.store';
 import { AdminAiCreditsService } from '../../data-access/admin-ai-credits.service';
+import { domainLabel } from '../../data-access/ai-domain-labels';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
+import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { AdminCreditAmountComponent } from '../../ui/admin-credit-amount/admin-credit-amount.component';
 import { AdminCreditTokenUsageComponent } from '../../ui/admin-credit-token-usage/admin-credit-token-usage.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
-import { CreditAccountStatusComponent } from '../../ui/credit-account-status/credit-account-status.component';
-import { CreditCallsListComponent } from '../../ui/credit-calls-list/credit-calls-list.component';
-import { CreditCursorFrameComponent } from '../../ui/credit-cursor-frame/credit-cursor-frame.component';
-import {
-  CreditDetail,
-  CreditDetailDrawerComponent,
-} from '../../ui/credit-detail-drawer/credit-detail-drawer.component';
-import { CreditMovementsListComponent } from '../../ui/credit-movements-list/credit-movements-list.component';
 
-/** Lists of the screen: the two views of the history and the technical detail. */
-type CreditList = 'MOVEMENTS' | 'RESERVATIONS' | 'EVENTS' | 'CALLS';
-
-/** Tabs of the history on the main area. */
-type MainView = 'MOVEMENTS' | 'RESERVATIONS';
-
-/** Tabs of the technical detail. */
-type TechnicalView = 'EVENTS' | 'CALLS';
-
-const TABS_PREFIX = 'ai-credits-history-tabs';
-const TECHNICAL_TABS_PREFIX = 'ai-credits-technical-tabs';
+/** One feature of the course, as the screen lists it. */
+interface FeatureRow {
+  key: string;
+  label: string;
+  attempts: string;
+  tokens: string;
+  cost: string;
+}
 
 /**
- * "Créditos" screen of the AI consumption group: one student account in one course, as the ADMIN
- * credit reads of the llm-service answer it. The contract has no account list, so the admin picks
- * the course and then a student of its roster (Courses). The URL keeps both.
+ * "Créditos" screen of the AI consumption group: the credits of one course, never of a student.
+ * The admin picks the course; the screen shows its accounts added up by the service (balance,
+ * recorded totals and quality) and the physical usage of the period, in total and by feature.
+ * The URL keeps the course.
  *
- * - The summary is current: the period only filters its physical usage.
- * - The history (movements and reservations) and the technical detail (events and physical
- *   attempts) each keep their own cursor and are asked for only when shown: every read is audited.
- * - There is no refresh button: the reads run again when the account or the period changes or
- *   the page opens again, and every failure offers its own retry.
+ * - The balance is current: the period only filters the physical usage.
+ * - The conversion is said in one line from the summary itself; the full policy (formula) is read
+ *   only when its disclosure opens, since every read is audited.
+ * - There is no refresh button: the summary is read again when the course or the period changes,
+ *   and a failure offers its own retry.
  * - Nothing is computed: amounts are the decimal strings the service sent, null is unknown.
  */
 @Component({
   selector: 'app-ai-credits-account-page',
   imports: [
     DatePipe,
+    NgTemplateOutlet,
     GenericButton,
     GenericCallout,
     GenericDisclosure,
     GenericEmptyState,
     GenericInput,
-    GenericTabs,
     GenericTitle,
+    HelpHintComponent,
     CoursePickerComponent,
-    SearchableSelectComponent,
     ConsumptionStateComponent,
-    NgTemplateOutlet,
-    CreditAccountStatusComponent,
     AdminCreditAmountComponent,
     AdminCreditTokenUsageComponent,
-    CreditCursorFrameComponent,
-    CreditMovementsListComponent,
-    CreditCallsListComponent,
-    CreditDetailDrawerComponent,
     TPipe,
   ],
-  providers: [AdminAiCreditCursorStore],
   templateUrl: './ai-credits-account-page.component.html',
   styleUrl: './ai-credits-account-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -122,144 +97,42 @@ export class AiCreditsAccountPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(AdminAiCreditsService);
-  protected readonly cursors = inject(AdminAiCreditCursorStore);
 
+  protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
   protected readonly balanceKeys = ADMIN_CREDIT_BALANCE_KEYS;
   protected readonly totalKeys = ADMIN_CREDIT_TOTAL_KEYS;
-  protected readonly tabsPrefix = TABS_PREFIX;
-  protected readonly technicalTabsPrefix = TECHNICAL_TABS_PREFIX;
 
-  /** Course of the account; empty until the admin picks one. */
+  /** Course on display; empty until the admin picks one. */
   readonly courseCohortId = signal(this.route.snapshot.queryParamMap.get('course') ?? '');
-  /** Student of the account; empty until the admin picks one. */
-  readonly studentId = signal(this.route.snapshot.queryParamMap.get('student') ?? '');
 
   /** Days typed in the period form, applied only when valid. */
   readonly fromDraft = signal('');
   readonly toDraft = signal('');
   /** Whether the typed period is invalid; shown after "Aplicar". */
   readonly rangeError = signal(false);
-  /** Period applied to every read; empty lets each read use its own default. */
-  readonly range = signal<AdminCreditRange>({});
+  /** Period applied to the summary; empty lets the service use the current month. */
+  readonly range = signal<{ from?: string; to?: string }>({});
 
-  /** Tab of the history on display. */
-  readonly mainView = signal<MainView>('MOVEMENTS');
-  /** Whether the technical detail is open, and its tab. */
-  readonly technicalOpen = signal(false);
-  readonly technicalView = signal<TechnicalView>('EVENTS');
-  /** Attempt whose physical attempts the admin opened from a history row. */
-  readonly attemptFilter = signal<string | null>(null);
-  /** Whether the policy disclosure was opened: the policy is read only then. */
+  /** Whether the policy disclosure was opened: the full policy is read only then. */
   readonly policyOpen = signal(false);
 
-  /** Row or attempt in the drawer. */
-  readonly detail = signal<CreditDetail | null>(null);
-
-  /** The account, once both halves are picked. */
-  readonly account = computed<AdminCreditAccount | undefined>(() => {
+  readonly query = computed<AdminCourseCreditQuery | undefined>(() => {
     const courseCohortId = this.courseCohortId();
-    const studentId = this.studentId();
-    return courseCohortId && studentId ? { courseCohortId, studentId } : undefined;
+    return courseCohortId ? { courseCohortId, ...this.range() } : undefined;
   });
 
-  // ── Roster of the course (Courses), for the student picker ──
-  private readonly roster = inject(CourseAiConsumptionService).studentsRosterResource(
-    () => this.courseCohortId() || undefined,
-  );
-
-  readonly rosterLoading = computed(() => this.roster.isLoading());
-  readonly rosterFailed = computed(() => !!this.roster.error());
-
-  /** Students of the course by name; a student without a name is offered as unnamed. */
-  readonly studentOptions = computed(() => {
-    this.i18n.lang();
-    if (this.roster.error() || !this.roster.hasValue()) {
-      return [];
-    }
-    const unnamed = this.i18n.t('admin.aiConsumption.credits.account.unnamedStudent');
-    return (this.roster.value()?.students ?? [])
-      .filter(student => !!student.userId)
-      .map(student => {
-        const name = getParticipantDisplayName(student);
-        return { value: student.userId, label: name === '—' ? unnamed : name };
-      })
-      .sort((a, b) => a.label.localeCompare(b.label, this.i18n.locale()));
-  });
-
-  /** Whether every page of the roster was read, so its counts are final. */
-  private readonly rosterRead = computed(() => {
-    if (this.roster.error() || !this.roster.hasValue() || this.roster.isLoading()) {
-      return false;
-    }
-    const roster = this.roster.value();
-    return !!roster && roster.pendingPages === 0 && roster.failedPages.length === 0;
-  });
-
-  /** Whether the whole roster was read and has no student with an account. */
-  readonly rosterEmpty = computed(() => this.rosterRead() && this.studentOptions().length === 0);
-
-  /** Why the student picker is disabled, as a translation key. */
-  readonly studentDisabledHint = computed(() => {
-    if (!this.courseCohortId()) {
-      return 'admin.aiConsumption.credits.account.pickCourseFirst';
-    }
-    return this.rosterEmpty()
-      ? 'admin.aiConsumption.credits.account.noStudentsWithAccount'
-      : 'admin.aiConsumption.credits.account.loadingStudents';
-  });
+  private readonly summary = this.service.courseSummaryResource(() => this.query());
 
   /**
-   * What the picker leaves out: pending invitations, whose person has no account yet, and pages of
-   * the roster that could not be read.
-   */
-  readonly studentHint = computed(() => {
-    this.i18n.lang();
-    if (this.roster.error() || !this.roster.hasValue()) {
-      return '';
-    }
-    const roster = this.roster.value();
-    const hints: string[] = [];
-    if (roster && roster.failedPages.length > 0) {
-      hints.push(this.i18n.t('admin.aiConsumption.credits.account.studentsIncomplete'));
-    }
-    // A count is said only once every page was read: before that it is not final.
-    const invitations = this.rosterRead() ? (roster?.pendingInvitations ?? 0) : 0;
-    if (invitations > 0) {
-      hints.push(
-        this.i18n.t('admin.aiConsumption.credits.account.pendingInvitations', {
-          count: invitations,
-        }),
-      );
-    }
-    return hints.join(' ');
-  });
-
-  /** Name of the student on display. */
-  readonly studentName = computed(
-    () => this.studentOptions().find(option => option.value === this.studentId())?.label ?? '',
-  );
-
-  // ── Summary ──
-  readonly summaryQuery = computed<AdminCreditSummaryQuery | undefined>(() => {
-    const account = this.account();
-    return account && { ...account, ...this.range() };
-  });
-
-  private readonly summary = this.service.summaryResource(() => this.summaryQuery());
-
-  /**
-   * The summary of the account on display. A failure hides it: a read that failed must not show an
+   * The summary of the course on display. A failure hides it: a read that failed must not show an
    * earlier balance as the current one.
    */
-  readonly summaryData = computed<AdminCreditSummary | undefined>(() => {
+  readonly summaryData = computed<AdminCourseCreditSummary | undefined>(() => {
     if (this.summary.error() || !this.summary.hasValue()) {
       return undefined;
     }
     const value = this.summary.value();
-    const account = this.account();
-    const current =
-      value?.courseCohortId === account?.courseCohortId && value?.studentId === account?.studentId;
-    return account && current ? value : undefined;
+    return value?.courseCohortId === this.courseCohortId() ? value : undefined;
   });
 
   readonly summaryLoading = computed(() => this.summary.isLoading());
@@ -268,23 +141,24 @@ export class AiCreditsAccountPageComponent {
     return error ? toConsumptionProblem(error) : null;
   });
 
-  /** Whether the economic account was never initialized. */
-  readonly uninitialized = computed(
-    () => this.summaryData()?.availability.initializationStatus === 'UNINITIALIZED',
-  );
+  /** Required financial amounts that arrived as null: a contract discrepancy, never a zero. */
+  readonly discrepancies = computed(() => {
+    const summary = this.summaryData();
+    return summary ? creditFinanceDiscrepancies(summary.financial) : [];
+  });
 
-  /**
-   * Whether the amounts can be folded: only for an account never initialized whose amounts are all
-   * exactly zero. Any consumption, reservation, debt or other nonzero amount stays in sight.
-   */
+  /** Whether no student of the course has an economic account yet. */
+  readonly noAccounts = computed(() => this.summaryData()?.financial.studentAccounts === 0);
+
+  /** Whether the balance can be folded: only when every amount is exactly zero. */
   readonly foldAmounts = computed(() => {
     const summary = this.summaryData();
-    return !!summary && this.uninitialized() && creditBalanceIsZero(summary.balance);
+    return !!summary && creditBalanceIsZero(summary.financial.balance);
   });
 
   /** Quality warnings that apply, shown even while the breakdown is closed. */
   readonly qualityWarnings = computed(() => {
-    const quality = this.summaryData()?.financialQuality;
+    const quality = this.summaryData()?.financial.financialQuality;
     if (!quality) {
       return [];
     }
@@ -296,20 +170,46 @@ export class AiCreditsAccountPageComponent {
       warnings.push({ key: 'partial' });
     }
     if (quality.pendingAttempts > 0) {
-      warnings.push({ key: 'pendingWarning', count: quality.pendingAttempts });
+      warnings.push({ key: 'pending', count: quality.pendingAttempts });
     }
     return warnings;
   });
 
-  /** Required financial amounts that arrived as null: a contract discrepancy, never a zero. */
-  readonly discrepancies = computed(() => {
-    const summary = this.summaryData();
-    return summary ? creditSummaryDiscrepancies(summary) : [];
+  /** Physical cost of the period: the full one, or the known part marked incomplete. */
+  readonly physicalCost = computed(() => {
+    this.i18n.lang();
+    const costs = this.summaryData()?.physical.totals.costs;
+    if (!costs) {
+      return null;
+    }
+    const unknown = this.i18n.t('admin.aiConsumption.credits.amount.unknown');
+    return costs.costUsd !== null
+      ? { value: creditUsdText(costs.costUsd, this.i18n.locale(), unknown), complete: true }
+      : { value: creditUsdText(costs.knownCostUsd, this.i18n.locale(), unknown), complete: false };
+  });
+
+  /** The features of the course with usage, as the service listed them. */
+  readonly features = computed<FeatureRow[]>(() => {
+    this.i18n.lang();
+    const groups = this.summaryData()?.physical.domains ?? [];
+    return groups.map(group => this.featureRow(group));
+  });
+
+  /** The conversion in one line, from the summary; a hint to open the policy before it arrives. */
+  readonly policySummary = computed(() => {
+    this.i18n.lang();
+    const policy = this.summaryData()?.policy;
+    return policy
+      ? this.i18n.t('admin.aiConsumption.credits.policy.conversionValue', {
+          factor: formatCreditDecimal(policy.factor, this.i18n.locale()),
+          version: policy.version,
+        })
+      : this.i18n.t('admin.aiConsumption.credits.policy.summary');
   });
 
   // ── Policy ──
   private readonly policy = this.service.policyResource(() => this.policyOpen());
-  readonly policyData = computed(() =>
+  readonly policyData = computed<AdminCreditPolicy | undefined>(() =>
     this.policy.error() || !this.policy.hasValue() ? undefined : this.policy.value(),
   );
   readonly policyLoading = computed(() => this.policy.isLoading());
@@ -318,106 +218,15 @@ export class AiCreditsAccountPageComponent {
     return error ? toConsumptionProblem(error) : null;
   });
 
-  // ── Lists, each asked for only once it is shown for the account and period on display ──
-  private readonly shown = signal<{
-    context: AdminCreditSummaryQuery | undefined;
-    lists: ReadonlySet<CreditList>;
-  }>({ context: undefined, lists: new Set() });
-
-  /** The list visible right now. */
-  readonly visibleLists = computed<CreditList[]>(() => {
-    const lists: CreditList[] = [this.mainView()];
-    if (this.technicalOpen()) {
-      lists.push(this.technicalView());
-    }
-    return lists;
-  });
-
-  readonly mainList = computed(() => this.cursors.history(this.mainView()));
-  readonly eventsList = this.cursors.events;
-  readonly callsList = this.cursors.calls;
-
-  protected readonly mainTabs = computed<GenericTabItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'MOVEMENTS', label: this.i18n.t('admin.aiConsumption.credits.history.movements') },
-      {
-        id: 'RESERVATIONS',
-        label: this.i18n.t('admin.aiConsumption.credits.history.reservations'),
-      },
-    ];
-  });
-
-  protected readonly technicalTabs = computed<GenericTabItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'EVENTS', label: this.i18n.t('admin.aiConsumption.credits.technical.events') },
-      { id: 'CALLS', label: this.i18n.t('admin.aiConsumption.credits.technical.calls') },
-    ];
-  });
-
-  /**
-   * Whether any read of the account was denied (401/403). Then nothing personal may stay on screen,
-   * the open detail included: the lists empty their rows, and the drawer closes.
-   */
-  readonly accessDenied = computed(
-    () =>
-      isCreditAccessDenied(this.summary.error()) ||
-      (['MOVEMENTS', 'RESERVATIONS', 'EVENTS'] as const).some(view =>
-        this.cursors.history(view).denied(),
-      ) ||
-      this.cursors.calls.denied(),
-  );
-
   constructor() {
-    effect(() => {
-      if (this.accessDenied()) {
-        untracked(() => this.detail.set(null));
-      }
-    });
-    // A list loads once it is shown. A new account or period forgets the lists shown before:
-    // only the visible ones load again.
-    effect(() => {
-      const context = this.summaryQuery();
-      const visible = this.visibleLists();
-      untracked(() => {
-        const current = this.shown();
-        const sameContext = sameCreditQuery(current.context, context);
-        const lists = new Set<CreditList>(sameContext ? current.lists : []);
-        visible.forEach(list => lists.add(list));
-        if (!sameContext || lists.size !== current.lists.size) {
-          this.shown.set({ context, lists });
-        }
-      });
-    });
-    effect(() => {
-      const account = this.account();
-      const range = this.range();
-      const shown = this.shown().lists;
-      const attempt = this.attemptFilter();
-      untracked(() => {
-        for (const view of ['MOVEMENTS', 'RESERVATIONS', 'EVENTS'] as const) {
-          this.cursors
-            .history(view)
-            .setQuery(
-              account && shown.has(view) ? this.historyQuery(account, range, view) : undefined,
-            );
-        }
-        this.cursors.calls.setQuery(
-          account && shown.has('CALLS') ? this.callsQuery(account, range, attempt) : undefined,
-        );
-      });
-    });
-    // The URL keeps the account, so a reload or a shared link opens the same one.
+    // The URL keeps the course, so a reload or a shared link opens the same one.
     effect(() => {
       const course = this.courseCohortId() || null;
-      const student = this.studentId() || null;
       untracked(() => {
-        const params = this.route.snapshot.queryParamMap;
-        if (params.get('course') !== course || params.get('student') !== student) {
+        if (this.route.snapshot.queryParamMap.get('course') !== course) {
           void this.router.navigate([], {
             relativeTo: this.route,
-            queryParams: { course, student },
+            queryParams: { course, student: null },
             queryParamsHandling: 'merge',
             replaceUrl: true,
           });
@@ -427,32 +236,12 @@ export class AiCreditsAccountPageComponent {
   }
 
   /**
-   * Picks a course; the student of another course is dropped.
+   * Picks a course.
    *
    * @param courseCohortId course picked; empty for none.
    */
   selectCourse(courseCohortId: string): void {
-    if (courseCohortId === this.courseCohortId()) {
-      return;
-    }
     this.courseCohortId.set(courseCohortId);
-    this.studentId.set('');
-    this.attemptFilter.set(null);
-    this.detail.set(null);
-  }
-
-  /**
-   * Picks a student of the course.
-   *
-   * @param studentId student picked; empty for none.
-   */
-  selectStudent(studentId: string): void {
-    if (studentId === this.studentId()) {
-      return;
-    }
-    this.studentId.set(studentId);
-    this.attemptFilter.set(null);
-    this.detail.set(null);
   }
 
   /** Applies the typed period when both days are valid, or both are empty. */
@@ -464,13 +253,13 @@ export class AiCreditsAccountPageComponent {
       return;
     }
     this.rangeError.set(false);
-    const next: AdminCreditRange = from && to ? { from, to } : {};
-    if (!sameCreditQuery(next, this.range())) {
-      this.range.set(next);
+    const current = this.range();
+    if (current.from !== (from || undefined) || current.to !== (to || undefined)) {
+      this.range.set(from && to ? { from, to } : {});
     }
   }
 
-  /** Goes back to the default period of each read. */
+  /** Goes back to the default period. */
   clearRange(): void {
     this.fromDraft.set('');
     this.toDraft.set('');
@@ -480,14 +269,16 @@ export class AiCreditsAccountPageComponent {
     }
   }
 
-  /**
-   * Reads the summary again after a failure. There is no general refresh: the data is read when the
-   * account or the period changes, and each list retries on its own.
-   */
+  /** Reads the summary again after a failure. */
   reloadSummary(): void {
-    if (this.account()) {
+    if (this.query()) {
       this.summary.reload();
     }
+  }
+
+  /** Reads the policy again after a failure. */
+  retryPolicy(): void {
+    this.policy.reload();
   }
 
   /**
@@ -504,78 +295,28 @@ export class AiCreditsAccountPageComponent {
     ];
   }
 
-  /** Reads the policy again after a failure. */
-  retryPolicy(): void {
-    this.policy.reload();
-  }
-
-  selectMainView(id: string): void {
-    this.mainView.set(id === 'RESERVATIONS' ? 'RESERVATIONS' : 'MOVEMENTS');
-  }
-
-  selectTechnicalView(id: string): void {
-    this.technicalView.set(id === 'CALLS' ? 'CALLS' : 'EVENTS');
-  }
-
-  /**
-   * Opens the physical attempts of the attempt of a history row.
-   *
-   * @param attemptId attempt of the row.
-   */
-  showAttemptCalls(attemptId: string): void {
-    this.detail.set(null);
-    this.attemptFilter.set(attemptId);
-    this.technicalOpen.set(true);
-    this.technicalView.set('CALLS');
-  }
-
-  /** Shows every physical attempt of the account again. */
-  clearAttemptFilter(): void {
-    this.attemptFilter.set(null);
-  }
-
-  /**
-   * Failure of a list, read for the shared state.
-   *
-   * @param error failure of the list.
-   * @returns the failure, or null.
-   */
-  problemOf(error: unknown): ConsumptionProblem | null {
-    return error ? toConsumptionProblem(error) : null;
-  }
-
-  /**
-   * USD of an amount, every decimal the service sent.
-   *
-   * @param usd amount in USD; null when unknown.
-   * @returns the text to show.
-   */
-  usd(usd: string | null | undefined): string {
-    return creditUsdText(
-      usd ?? null,
-      this.i18n.locale(),
-      this.i18n.t('admin.aiConsumption.credits.amount.unknown'),
-    );
-  }
-
-  private historyQuery(
-    account: AdminCreditAccount,
-    range: AdminCreditRange,
-    view: AdminCreditHistoryView,
-  ): AdminCreditHistoryQuery {
-    return { ...account, ...range, view };
-  }
-
-  private callsQuery(
-    account: AdminCreditAccount,
-    range: AdminCreditRange,
-    attempt: string | null,
-  ): AdminCreditCallsQuery {
+  private featureRow(group: CourseCreditGroup): FeatureRow {
+    const locale = this.i18n.locale();
+    const unknown = this.i18n.t('admin.aiConsumption.credits.amount.unknown');
+    const numbers = new Intl.NumberFormat(locale);
+    const { usage, costs } = group.totals;
     return {
-      courseCohortId: account.courseCohortId,
-      financialStudentId: account.studentId,
-      ...range,
-      ...(attempt ? { attemptId: attempt } : {}),
+      key: group.key ?? '',
+      // A feature the screen does not know, or none at all, keeps a neutral label.
+      label: domainLabel(group.key ?? '', this.i18n),
+      attempts: numbers.format(usage.recordedAttempts),
+      tokens:
+        usage.tokensTotal === null
+          ? this.i18n.t('admin.aiConsumption.credits.course.partialValue', {
+              value: numbers.format(usage.knownTokensTotal),
+            })
+          : numbers.format(usage.tokensTotal),
+      cost:
+        costs.costUsd === null
+          ? this.i18n.t('admin.aiConsumption.credits.course.partialValue', {
+              value: creditUsdText(costs.knownCostUsd, locale, unknown),
+            })
+          : creditUsdText(costs.costUsd, locale, unknown),
     };
   }
 }

@@ -11,18 +11,6 @@
       <generic-stat [label]="metric.label" [value]="metric.text" [hint]="metric.hint" />
     }
   </div>
-  <p>
-    {{
-      'admin.aiConsumption.credits.tokens.attempts'
-        | t
-          : {
-              recorded: usage().recordedAttempts,
-              partial: usage().partialAttempts,
-              unknown: usage().unknownAttempts,
-              pending: usage().pendingAttempts,
-            }
-    }}
-  </p>
   @if (usage().hasEstimates || usage().hasLegacyUsage) {
     <div class="badges">
       @if (usage().hasEstimates) {
