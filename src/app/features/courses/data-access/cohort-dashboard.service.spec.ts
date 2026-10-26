@@ -1,14 +1,26 @@
+// @vitest-environment jsdom
+import '@angular/compiler';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   CohortDashboardService,
+  cohortAiSummaryEndpoint,
   cohortProgressEndpoint,
+  cohortRiskEndpoint,
   cohortSummaryEndpoint,
+  cohortSurveyKpiEndpoint,
   cohortXpTimelineEndpoint,
 } from './cohort-dashboard.service';
 
@@ -35,6 +47,60 @@ const WIRE_SUMMARY = {
   attendance: { status: 'OK', classes_given: 12, average_percent: 81.5, flagged_students: 4 },
   last_connection_buckets: null,
   generated_at: '2026-10-22T23:00:00Z',
+};
+
+const WIRE_RISK = {
+  course_id: 'cohort-1',
+  course_approval_rate: 85.0,
+  risk_distribution: {
+    GREEN: 30,
+    YELLOW: 7,
+    RED: 3,
+  },
+};
+
+const WIRE_AI_SUMMARY = {
+  course_cohort_id: 'cohort-1',
+  total_calls: 150,
+  total_prompt_tokens: 35000,
+  total_completion_tokens: 15000,
+  total_tokens: 50000,
+  estimated_cost_usd: 1.25,
+  providers: [
+    {
+      provider: 'OPENAI',
+      calls: 100,
+      prompt_tokens: 25000,
+      completion_tokens: 10000,
+      total_tokens: 35000,
+      estimated_cost_usd: 0.9,
+    },
+    {
+      provider: 'ANTHROPIC',
+      calls: 50,
+      prompt_tokens: 10000,
+      completion_tokens: 5000,
+      total_tokens: 15000,
+      estimated_cost_usd: 0.35,
+    },
+  ],
+};
+
+const WIRE_SURVEY_KPI = {
+  course_id: 'cohort-1',
+  responses: 28,
+  abstentions: 12,
+  satisfied_pct: 92.5,
+  detractor_pct: 5.0,
+  insufficient_sample: false,
+  available_after_course_close: false,
+  distribution: {
+    1: 1,
+    2: 1,
+    3: 2,
+    4: 10,
+    5: 14,
+  },
 };
 
 describe('cohortSummaryEndpoint', () => {
@@ -424,5 +490,115 @@ describe('CohortDashboardService (Roadmap)', () => {
 
     // THEN
     expect((timeline.error() as HttpErrorResponse).status).toBe(403);
+  });
+});
+
+describe('Backoffice and LLM endpoints of the cohort summary', () => {
+  it('cohortRiskEndpoint_cohortId_pointsAtBackofficeTeacherPanel', () => {
+    expect(cohortRiskEndpoint('c-1')).toBe('/backoffice/reports/courses/c-1/teacher');
+    expect(cohortRiskEndpoint('c/1')).toBe('/backoffice/reports/courses/c%2F1/teacher');
+  });
+
+  it('cohortAiSummaryEndpoint_cohortId_pointsAtLlmAiConsumption', () => {
+    expect(cohortAiSummaryEndpoint('c-1')).toBe('/llm/courses/c-1/ai-consumption');
+    expect(cohortAiSummaryEndpoint('c/1')).toBe('/llm/courses/c%2F1/ai-consumption');
+  });
+
+  it('cohortSurveyKpiEndpoint_cohortId_pointsAtBackofficeKpis', () => {
+    expect(cohortSurveyKpiEndpoint('c-1')).toBe('/backoffice/reports/courses/c-1/kpis');
+    expect(cohortSurveyKpiEndpoint('c/1')).toBe('/backoffice/reports/courses/c%2F1/kpis');
+  });
+});
+
+describe('CohortDashboardService (Risk, AI, Survey)', () => {
+  let service: CohortDashboardService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(CohortDashboardService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('riskResource_noCohortYet_sendsNoRequest', () => {
+    const cohortId = signal<string | undefined>(undefined);
+    TestBed.runInInjectionContext(() => service.riskResource(cohortId));
+    TestBed.tick();
+    http.expectNone(() => true);
+  });
+
+  it('riskResource_cohortKnown_readsTheRiskDataWithoutToast', async () => {
+    const cohortId = signal<string | undefined>('cohort-1');
+    const risk = TestBed.runInInjectionContext(() => service.riskResource(cohortId));
+    TestBed.tick();
+
+    const req = http.expectOne('/api/backoffice/reports/courses/cohort-1/teacher');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(WIRE_RISK);
+    await settle();
+
+    const val = risk.value();
+    expect(val?.courseId).toBe('cohort-1');
+    expect(val?.courseApprovalRate).toBe(85.0);
+    expect(val?.riskDistribution?.['GREEN']).toBe(30);
+    expect(val?.riskDistribution?.['RED']).toBe(3);
+  });
+
+  it('aiSummaryResource_noCohortYet_sendsNoRequest', () => {
+    const cohortId = signal<string | undefined>(undefined);
+    TestBed.runInInjectionContext(() => service.aiSummaryResource(cohortId));
+    TestBed.tick();
+    http.expectNone(() => true);
+  });
+
+  it('aiSummaryResource_cohortKnown_readsTheAiSummaryDataWithoutToast', async () => {
+    const cohortId = signal<string | undefined>('cohort-1');
+    const ai = TestBed.runInInjectionContext(() => service.aiSummaryResource(cohortId));
+    TestBed.tick();
+
+    const req = http.expectOne('/api/llm/courses/cohort-1/ai-consumption');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(WIRE_AI_SUMMARY);
+    await settle();
+
+    const val = ai.value();
+    expect(val?.courseCohortId).toBe('cohort-1');
+    expect(val?.totalCalls).toBe(150);
+    expect(val?.estimatedCostUsd).toBe(1.25);
+    expect(val?.providers.length).toBe(2);
+  });
+
+  it('surveyKpiResource_noCohortYet_sendsNoRequest', () => {
+    const cohortId = signal<string | undefined>(undefined);
+    TestBed.runInInjectionContext(() => service.surveyKpiResource(cohortId));
+    TestBed.tick();
+    http.expectNone(() => true);
+  });
+
+  it('surveyKpiResource_cohortKnown_readsTheSurveyKpisWithoutToast', async () => {
+    const cohortId = signal<string | undefined>('cohort-1');
+    const survey = TestBed.runInInjectionContext(() => service.surveyKpiResource(cohortId));
+    TestBed.tick();
+
+    const req = http.expectOne('/api/backoffice/reports/courses/cohort-1/kpis');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(WIRE_SURVEY_KPI);
+    await settle();
+
+    const val = survey.value();
+    expect(val?.courseId).toBe('cohort-1');
+    expect(val?.responses).toBe(28);
+    expect(val?.satisfiedPct).toBe(92.5);
+    expect(val?.distribution[5]).toBe(14);
   });
 });

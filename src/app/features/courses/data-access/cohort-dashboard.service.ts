@@ -4,13 +4,14 @@ import { Injectable, inject } from '@angular/core';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../core/models/api-response.model';
-import { CohortSummary } from './cohort-dashboard.models';
+import { CohortRiskSummary, CohortSummary, CohortSurveyKpi } from './cohort-dashboard.models';
 import {
   RoadmapCohortProgress,
   RoadmapCohortProgressWire,
   RoadmapXpTimeline,
 } from './cohort-progress.models';
 import { XpWeekRange } from './cohort-xp-weeks';
+import type { CourseAiSummary } from './course-ai-consumption.models';
 
 /**
  * Path of the counters of one cohort in Courses, relative to `environment.apiUrl`.
@@ -39,6 +40,33 @@ export const cohortProgressEndpoint = (cohortId: string): string =>
  */
 export const cohortXpTimelineEndpoint = (cohortId: string): string =>
   `/roadmap/courses/${encodeURIComponent(cohortId)}/xp-timeline`;
+
+/**
+ * Path of the teacher panel (risk and approval) of one cohort in Backoffice.
+ *
+ * @param cohortId cohort whose risk is read.
+ * @returns the path of the teacher panel.
+ */
+export const cohortRiskEndpoint = (cohortId: string): string =>
+  `/backoffice/reports/courses/${encodeURIComponent(cohortId)}/teacher`;
+
+/**
+ * Path of the AI consumption summary of one cohort in LLM service.
+ *
+ * @param cohortId cohort whose AI usage is read.
+ * @returns the path of the summary.
+ */
+export const cohortAiSummaryEndpoint = (cohortId: string): string =>
+  `/llm/courses/${encodeURIComponent(cohortId)}/ai-consumption`;
+
+/**
+ * Path of the CSAT/NPS survey KPIs of one cohort in Backoffice.
+ *
+ * @param cohortId cohort whose survey KPIs are read.
+ * @returns the path of the KPIs.
+ */
+export const cohortSurveyKpiEndpoint = (cohortId: string): string =>
+  `/backoffice/reports/courses/${encodeURIComponent(cohortId)}/kpis`;
 
 /**
  * A read whose failure the block of the tab explains by itself, so the global error toast stays
@@ -132,5 +160,45 @@ export class CohortDashboardService {
       },
       { parse: unwrap<RoadmapXpTimeline> },
     );
+  }
+
+  /**
+   * Risk levels, approval rate and student risk metrics of one cohort (Backoffice).
+   *
+   * @param cohortId id of the cohort, or `undefined` while it is not ready to be read.
+   */
+  riskResource(cohortId: () => string | undefined): HttpResourceRef<CohortRiskSummary | undefined> {
+    return this.http.resource<CohortRiskSummary>(() => {
+      const id = cohortId();
+      return id ? quietRead(cohortRiskEndpoint(id)) : undefined;
+    });
+  }
+
+  /**
+   * AI consumption (calls, tokens, estimated cost and provider breakdown) of one cohort (LLM service).
+   *
+   * @param cohortId id of the cohort, or `undefined` while it is not ready to be read.
+   */
+  aiSummaryResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<CourseAiSummary | undefined> {
+    return this.http.resource<CourseAiSummary>(() => {
+      const id = cohortId();
+      return id ? quietRead(cohortAiSummaryEndpoint(id)) : undefined;
+    });
+  }
+
+  /**
+   * CSAT / NPS satisfaction metrics and rating distribution of one cohort (Backoffice).
+   *
+   * @param cohortId id of the cohort, or `undefined` while it is not ready to be read.
+   */
+  surveyKpiResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<CohortSurveyKpi | undefined> {
+    return this.http.resource<CohortSurveyKpi>(() => {
+      const id = cohortId();
+      return id ? quietRead(cohortSurveyKpiEndpoint(id)) : undefined;
+    });
   }
 }

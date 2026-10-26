@@ -14,8 +14,11 @@ import { COHORT_ID_PARAM } from '../../data-access/cohort-membership.guard';
 import { lastIsoWeeksRange, dayInStudentZone } from '../../data-access/cohort-xp-weeks';
 import { errorStatus } from '../../data-access/http-error.utils';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
+import { CohortAiSummaryComponent } from '../../ui/cohort-ai-summary/cohort-ai-summary.component';
 import { CohortCoursesSummaryComponent } from '../../ui/cohort-courses-summary/cohort-courses-summary.component';
 import { CohortProgressSummaryComponent } from '../../ui/cohort-progress-summary/cohort-progress-summary.component';
+import { CohortRiskSummaryComponent } from '../../ui/cohort-risk-summary/cohort-risk-summary.component';
+import { CohortSurveySummaryComponent } from '../../ui/cohort-survey-summary/cohort-survey-summary.component';
 import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
 
 /** Status Courses and Roadmap answer to someone who may not read the summary of the cohort. */
@@ -38,8 +41,11 @@ interface DashboardBlock<T> {
 @Component({
   selector: 'app-cohort-dashboard-page',
   imports: [
+    CohortAiSummaryComponent,
     CohortCoursesSummaryComponent,
     CohortProgressSummaryComponent,
+    CohortRiskSummaryComponent,
+    CohortSurveySummaryComponent,
     CohortXpTimelineComponent,
     CourseTabHeaderComponent,
     HelpHintComponent,
@@ -93,6 +99,24 @@ export class CohortDashboardPageComponent {
   protected readonly xpTimeline = this.blockOf(
     this.dashboard.xpTimelineResource(this.cohortId, () => this.xpRange),
     timeline => timeline.courseId,
+  );
+
+  /** Student risk distribution and course approval rate: Backoffice. */
+  protected readonly risk = this.blockOf(
+    this.dashboard.riskResource(this.cohortId),
+    riskSummary => riskSummary.courseId,
+  );
+
+  /** AI tutor usage (calls, tokens, estimated cost and providers): LLM service. */
+  protected readonly aiSummary = this.blockOf(
+    this.dashboard.aiSummaryResource(this.cohortId),
+    summary => summary.courseCohortId,
+  );
+
+  /** CSAT / NPS satisfaction metrics and rating distribution: Backoffice. */
+  protected readonly survey = this.blockOf(
+    this.dashboard.surveyKpiResource(this.cohortId),
+    survey => survey.courseId,
   );
 
   /**
