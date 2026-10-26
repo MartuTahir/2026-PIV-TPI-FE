@@ -464,4 +464,47 @@ describe('AuctionsManagePageComponent', () => {
       ),
     ).toBe(false);
   });
+
+  describe('view', () => {
+    const VIEW_KEY = 'tpi.view.marketplace.auctions';
+
+    beforeEach(() => localStorage.removeItem(VIEW_KEY));
+    afterEach(() => localStorage.removeItem(VIEW_KEY));
+
+    it('remembers the view chosen with the toggle for the next visit', async () => {
+      await render();
+      await answer();
+
+      buttonNamed('Lista')?.click();
+      fixture.detectChanges();
+
+      expect(element().querySelector('generic-table')).not.toBeNull();
+      expect(localStorage.getItem(VIEW_KEY)).toBe('list');
+    });
+
+    it('opens in the view remembered from a previous visit', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await render();
+      await answer();
+
+      expect(element().querySelector('generic-table')).not.toBeNull();
+      expect(cards()).toEqual([]);
+    });
+
+    it('shows one card skeleton per auction of a page while loading', async () => {
+      await render();
+
+      expect(element().querySelectorAll('[aria-busy="true"] .tpi-skeleton-card').length).toBe(8);
+      await answer();
+    });
+
+    it('shows one row skeleton per auction of a page while loading in the list view', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await render();
+
+      expect(element().querySelectorAll('[aria-busy="true"] generic-skeleton').length).toBe(8);
+      expect(element().querySelector('.tpi-skeleton-card')).toBeNull();
+      await answer();
+    });
+  });
 });
