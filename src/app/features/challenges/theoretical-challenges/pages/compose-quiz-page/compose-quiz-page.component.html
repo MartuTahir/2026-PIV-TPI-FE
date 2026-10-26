@@ -303,7 +303,11 @@
       <generic-button variant="quiet" (click)="requestCloseEditor()">
         {{ 'myQuiz.composer.cancelEdit' | t }}
       </generic-button>
-      <generic-button variant="primary" [disabled]="!editorReady()" (click)="confirmEditor()">
+      <generic-button
+        variant="primary"
+        [disabled]="!editorReady() || editorCourseLoading()"
+        (click)="confirmEditor()"
+      >
         {{ (state.key === null ? 'myQuiz.composer.addToQuiz' : 'myQuiz.composer.keepChanges') | t }}
       </generic-button>
     </ng-container>

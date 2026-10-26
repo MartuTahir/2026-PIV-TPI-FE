@@ -794,6 +794,42 @@ describe('ComposeQuizPageComponent', () => {
       expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(true);
     });
 
+    it('holds the question while the course is read (HU123)', async () => {
+      const course = new Subject<{ id: string; aiEnabled: boolean }>();
+      getCohortById.mockReturnValue(course);
+      await start();
+
+      createOpenAnswer('HTTP no guarda estado.');
+
+      expect(page.editorCourseLoading()).toBe(true);
+      expect(page.selected()).toEqual([]);
+
+      course.next({ id: courseCohortId, aiEnabled: true });
+      course.complete();
+      await fixture.whenStable();
+      TestBed.tick();
+      expect(page.editorCourseLoading()).toBe(false);
+      page.confirmEditor();
+
+      const [draft] = page.selected();
+      expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(true);
+    });
+
+    it('reads the course again each time the editor opens (HU123)', async () => {
+      await start();
+      page.openNewQuestion();
+      fixture.detectChanges();
+      page.closeEditor();
+      getCohortById.mockReturnValue(of({ id: courseCohortId, aiEnabled: true }));
+
+      page.openNewQuestion();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(getCohortById).toHaveBeenCalledTimes(2);
+      expect(page.courseHasAi()).toBe(true);
+    });
+
     it('offers no AI correction in a course without AI and sends nothing about it (HU123)', async () => {
       await start();
 

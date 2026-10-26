@@ -8,6 +8,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -57,7 +58,7 @@ import {
   summarizeImport,
   toImportedItem,
 } from '../../data-access/question-import';
-import { bankUrl } from '../../data-access/course-bank';
+import { bankUrl, cohortHasAi } from '../../data-access/course-bank';
 import {
   DraftQuestionAction,
   DraftQuestionCardComponent,
@@ -209,7 +210,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   <!-- ui-review: the only primary of an approved version; "Aprobar el conjunto" shows in review only. -->
                   <generic-button
                     variant="primary"
-                    [disabled]="importing() || importable().length === 0"
+                    [disabled]="importing() || courseLoading() || importable().length === 0"
                     (click)="confirming.set('import')"
                   >
                     {{
@@ -607,10 +608,18 @@ export class DraftReviewPageComponent {
    * Whether the request's course has AI, which an open question needs to ask the AI correction.
    * Strict: the cohort in context must be this route's course, or the switch would follow a stale one.
    */
-  protected readonly courseHasAi = computed(() => {
-    const cohort = this.course.cohort();
-    return !!cohort && cohort.id === this.cohortId() && cohort.aiEnabled === true;
-  });
+  protected readonly courseHasAi = computed(() =>
+    cohortHasAi(this.course.cohort(), this.cohortId()),
+  );
+
+  /**
+   * Whether the course of the request is still unknown: the import waits for it, so an open
+   * question never goes to the bank before the page knows whether to ask its AI correction. A
+   * failed read does not hold it: the backend then keeps its default for generated questions.
+   */
+  protected readonly courseLoading = computed(
+    () => this.course.cohort()?.id !== this.cohortId() && this.course.error() === null,
+  );
 
   /** The latest version of the draft (E4). */
   protected readonly draftResource = this.generator.draftResource(
@@ -787,7 +796,11 @@ export class DraftReviewPageComponent {
 
   constructor() {
     // The page is outside the course layout, so nobody else puts this course in context.
-    effect(() => this.course.loadCohort(this.cohortId()));
+    // Untracked: loadCohort reads the facade's cohort and error, and a failed read would ask again forever.
+    effect(() => {
+      const cohortId = this.cohortId();
+      untracked(() => this.course.loadCohort(cohortId));
+    });
   }
 
   protected readonly importing = signal(false);
@@ -925,6 +938,10 @@ export class DraftReviewPageComponent {
       next: updated => {
         this.setBusy(question.id, false);
         this.draft.update(current => (current ? withQuestion(current, updated) : current));
+        if (action.kind === 'regenerate') {
+          // A new question takes the place of the old one: it starts with the AI correction on again.
+          this.setAiCorrection(question.id, true);
+        }
         this.unhighlight(question.id);
         this.announcement.set(done);
       },
@@ -1047,7 +1064,10 @@ export class DraftReviewPageComponent {
     const generationRequestId = this.requestId();
     const courseCohortId = this.cohortId();
     const courseHasAi = this.courseHasAi();
-    if (questions.length === 0 || this.importing()) {
+    // HU123: a course without AI says `false` outright; a course that could not be read leaves the
+    // field out, and the backend keeps its default for generated questions.
+    const courseRead = this.course.cohort()?.id === courseCohortId;
+    if (questions.length === 0 || this.importing() || this.courseLoading()) {
       return;
     }
     this.importing.set(true);
@@ -1057,14 +1077,14 @@ export class DraftReviewPageComponent {
       .pipe(
         concatMap(question => {
           // The questions arrive without a category: the professor sorts them from the bank.
-          const request = toImportedItem(
-            question,
-            generationRequestId,
+          const request = toImportedItem(question, generationRequestId, {
             courseCohortId,
-            [],
-            Math.random,
-            courseHasAi ? this.aiCorrectionOf(question.id) : undefined,
-          );
+            aiCorrection: courseHasAi
+              ? this.aiCorrectionOf(question.id)
+              : courseRead
+                ? false
+                : undefined,
+          });
           const result: Observable<ImportResult> = request
             ? this.importer.importItem(request, courseCohortId).pipe(
                 map(({ created, outsideCourse }): ImportResult => ({

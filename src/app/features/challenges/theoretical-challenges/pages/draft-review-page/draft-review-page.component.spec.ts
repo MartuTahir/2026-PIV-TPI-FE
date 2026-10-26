@@ -88,6 +88,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
   let importItem: Mock;
   let cohort: WritableSignal<{ id: string; aiEnabled?: boolean } | null>;
   let loadCohort: Mock;
+  let cohortError: WritableSignal<string | null>;
 
   beforeEach(() => {
     const value = signal<DraftView | undefined>(undefined);
@@ -112,6 +113,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       aiEnabled: true,
     });
     loadCohort = vi.fn();
+    cohortError = signal<string | null>(null);
     TestBed.configureTestingModule({
       imports: [DraftReviewPageComponent],
       providers: [
@@ -122,7 +124,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
           useValue: { ...generator, draftResource: (): FakeDraftResource => resource },
         },
         { provide: QuestionImportService, useValue: { importItem } },
-        { provide: CohortContextFacade, useValue: { cohort, loadCohort } },
+        { provide: CohortContextFacade, useValue: { cohort, loadCohort, error: cohortError } },
       ],
     });
   });
@@ -586,12 +588,8 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       expect(loadCohort).toHaveBeenCalledWith('cohort-1');
     });
 
-    it.each([
-      ['a course without AI', { id: 'cohort-1', aiEnabled: false }],
-      ['another course', { id: 'cohort-2', aiEnabled: true }],
-      ['no course loaded yet', null],
-    ])('offers no switch and imports without the field with %s', (_label, context) => {
-      cohort.set(context);
+    it('offers no switch and imports the open questions with the AI correction off in a course without AI', () => {
+      cohort.set({ id: 'cohort-1', aiEnabled: false });
       importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
       const fixture = render(approvedDraft());
 
@@ -599,8 +597,54 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       importAll(fixture);
 
       const requests = importItem.mock.calls.map(call => call[0] as object);
+      expect(requests[0]).toMatchObject({ aiCorrection: false });
+      expect(requests[1]).toMatchObject({ aiCorrection: false });
+    });
+
+    it.each([
+      ['another course', { id: 'cohort-2', aiEnabled: true }],
+      ['no course loaded yet', null],
+    ])('waits for the course before importing with %s', (_label, context) => {
+      cohort.set(context);
+      const fixture = render(approvedDraft());
+
+      expect(switches(fixture)).toHaveLength(0);
+      const importButton = fixture.debugElement
+        .queryAll(By.directive(GenericButton))
+        .find(candidate =>
+          (candidate.nativeElement as HTMLElement).textContent
+            ?.trim()
+            .startsWith('Importar al banco'),
+        )?.componentInstance as GenericButton;
+      expect(importButton.disabled()).toBe(true);
+      expect(importItem).not.toHaveBeenCalled();
+    });
+
+    it('imports without the field when the course could not be read', () => {
+      cohort.set(null);
+      cohortError.set('No se pudo cargar el curso');
+      importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
+      const fixture = render(approvedDraft());
+
+      importAll(fixture);
+
+      const requests = importItem.mock.calls.map(call => call[0] as object);
       expect(requests[0]).not.toHaveProperty('aiCorrection');
       expect(requests[1]).not.toHaveProperty('aiCorrection');
+    });
+
+    it('turns the AI correction on again for a regenerated question', () => {
+      const regenerated = openQuestion('q-1', 1);
+      generator['regenerateQuestion'].mockReturnValue(of(regenerated));
+      const fixture = render(draftOf([{ ...openQuestion('q-1', 1), reviewStatus: 'PENDING' }]));
+      switches(fixture)[0].checked.set(false);
+      fixture.detectChanges();
+      expect(switches(fixture)[0].checked()).toBe(false);
+
+      cards(fixture)[0].action.emit({ kind: 'regenerate' });
+      fixture.detectChanges();
+
+      expect(switches(fixture)[0].checked()).toBe(true);
     });
   });
 

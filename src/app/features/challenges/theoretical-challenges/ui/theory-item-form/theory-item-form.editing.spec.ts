@@ -712,6 +712,27 @@ describe('AI correction switch of an open answer', () => {
     expect(form.buildRequest()).not.toHaveProperty('aiCorrection');
   });
 
+  it('leaves out a value it never read, so an edit does not overwrite it', () => {
+    const form = open({ item: savedOpen(), courseHasAi: true }).componentInstance;
+    form.statement.set('Explain again');
+
+    expect(form.buildRequest()).not.toHaveProperty('aiCorrection');
+  });
+
+  it('sends a value it never read once the professor changes it', () => {
+    const form = open({ item: savedOpen(), courseHasAi: true }).componentInstance;
+    form.aiCorrection.set(true);
+
+    expect(form.buildRequest().aiCorrection).toBe(true);
+  });
+
+  it('sends the saved value it read on an edit', () => {
+    const form = open({ item: savedOpen(false), courseHasAi: true }).componentInstance;
+    form.statement.set('Explain again');
+
+    expect(form.buildRequest().aiCorrection).toBe(false);
+  });
+
   it('never sends it for another type', () => {
     const form = open({ type: 'TRUE_FALSE', courseHasAi: true }).componentInstance;
     form.statement.set('Is it?');

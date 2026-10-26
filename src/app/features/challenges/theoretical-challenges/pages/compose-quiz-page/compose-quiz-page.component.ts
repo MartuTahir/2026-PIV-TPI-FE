@@ -66,6 +66,7 @@ import {
   PresentationMode,
 } from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
+import { cohortHasAi } from '../../data-access/course-bank';
 import {
   DEFAULT_GRADE_SCALE,
   GradeScale,
@@ -395,12 +396,17 @@ export class ComposeQuizPageComponent {
    * HU123: whether an open question may ask the AI correction. Strict: only an explicit `true` of
    * this same course; while it loads, or if it fails, the switch stays hidden.
    */
-  readonly courseHasAi = computed(() => {
-    const courseId = this.editorCourseId();
-    if (!courseId || !this.editorCourse.hasValue()) return false;
-    const cohort = this.editorCourse.value();
-    return cohort.id === courseId && cohort.aiEnabled === true;
-  });
+  readonly courseHasAi = computed(() =>
+    cohortHasAi(
+      this.editorCourse.hasValue() ? this.editorCourse.value() : null,
+      this.editorCourseId(),
+    ),
+  );
+  /**
+   * HU123: whether the course is still being read. The question waits for it, so an open question
+   * is not added without the switch the professor would have seen.
+   */
+  readonly editorCourseLoading = computed(() => this.editorCourse.isLoading());
   /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
   readonly editorProblems = signal<string[]>([]);
   /** How the quiz list shows: one line per question, or compact cards in a grid. */
@@ -1109,6 +1115,7 @@ export class ComposeQuizPageComponent {
 
   /** Keeps the question in the quiz; it reaches the bank when the quiz is saved. */
   confirmEditor(): void {
+    if (this.editorCourseLoading()) return;
     const state = this.editor();
     const form = this.editorForm();
     if (!state?.type || !form) return;
@@ -1526,10 +1533,15 @@ export class ComposeQuizPageComponent {
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
     this.editorProblems.set([]);
-    this.editorCourseId.set(
+    const courseId =
       readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null).courseCohortId ??
-        undefined,
-    );
+      undefined;
+    if (courseId && courseId === this.editorCourseId()) {
+      // Same course as the last opening: read it again, its AI may have changed meanwhile.
+      this.editorCourse.reload();
+    } else {
+      this.editorCourseId.set(courseId);
+    }
     this.editor.set({ ...state, session: ++this.editorSession });
   }
 

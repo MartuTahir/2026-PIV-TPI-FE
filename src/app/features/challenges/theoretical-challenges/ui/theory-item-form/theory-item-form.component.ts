@@ -858,6 +858,20 @@ export class TheoryItemFormComponent {
   readonly openRubricRef = linkedSignal(() => this.seed().openRubricRef);
   /** Whether the AI suggests a score and feedback for each answer; a new question starts on. */
   readonly aiCorrection = linkedSignal(() => this.seed().aiCorrection);
+
+  /**
+   * Whether the request carries the switch: always on a new question, and on a saved one only when
+   * its value was read or the professor changed it. A question read without the field shows it off,
+   * but sending that `false` would overwrite a value nobody saw; left out, the backend keeps it.
+   */
+  private sendsAiCorrection(): boolean {
+    const item = this.item();
+    return (
+      item === null ||
+      item.aiCorrection !== undefined ||
+      this.aiCorrection() !== this.seed().aiCorrection
+    );
+  }
   /** The default rubric the criterion filled in by itself on a new question, or null. */
   private readonly autoCriterion = signal<{ text: string; ref: RubricRef | null } | null>(null);
 
@@ -1848,7 +1862,7 @@ export class TheoryItemFormComponent {
       payload,
       ...(criterion === undefined ? {} : { criterion }),
       // Without AI the switch is not shown: the field is left out so an update keeps the saved value.
-      ...(type === 'OPEN_ANSWER' && this.courseHasAi()
+      ...(type === 'OPEN_ANSWER' && this.courseHasAi() && this.sendsAiCorrection()
         ? { aiCorrection: this.aiCorrection() }
         : {}),
     };
