@@ -5,11 +5,13 @@ import { GenericBadge, GenericButton, GenericCallout, GenericSkeleton } from '@2
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { PlanPromptEntry } from '../../data-access/grading-plan.models';
-import { promptMarkdown, readablePolicy } from '../../data-access/llm-grading-prompt.markdown';
+import { promptsMarkdown, readablePolicy } from '../../data-access/llm-grading-prompt.markdown';
 
 /**
- * Review of the prompt an AI item will send, read-only, with the action that approves exactly the
- * version on screen. A plan with AI items only activates once each of these is approved.
+ * Review of the prompt the AI items of a plan will send, read-only, with the action that approves
+ * exactly the versions on screen. The backend keeps one prompt per AI item and evaluates each one
+ * on its own, but the teacher reads them together as one text and approves them in one step. A plan
+ * with AI items only activates once each of these is approved.
  */
 @Component({
   selector: 'app-grading-plan-prompt',
@@ -37,8 +39,11 @@ import { promptMarkdown, readablePolicy } from '../../data-access/llm-grading-pr
             {{ 'rubricAuthoring.retry' | t }}
           </generic-button>
         </generic-callout>
-      } @else if (entry(); as current) {
+      } @else if (first(); as current) {
         <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.note' | t }}</p>
+        @if (entries().length > 1) {
+          <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.perItemNote' | t }}</p>
+        }
         @if (translated()) {
           <p class="note">{{ 'llmPromptApproval.policy.note' | t }}</p>
         }
@@ -68,7 +73,7 @@ import { promptMarkdown, readablePolicy } from '../../data-access/llm-grading-pr
               variant="primary"
               size="sm"
               [disabled]="approving()"
-              (click)="approve.emit(current)"
+              (click)="approve.emit(pending())"
             >
               {{
                 (approving()
@@ -86,31 +91,42 @@ import { promptMarkdown, readablePolicy } from '../../data-access/llm-grading-pr
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GradingPlanPromptComponent {
-  /** The prompt of the item, or null while it is not loaded. */
-  readonly entry = input<PlanPromptEntry | null>(null);
+  /** The prompts of every AI item of the plan, in the order of the plan; empty while not loaded. */
+  readonly entries = input<readonly PlanPromptEntry[]>([]);
+  /** The weight each AI item has in the plan, by item id. */
+  readonly weights = input<ReadonlyMap<string, number>>(new Map());
   readonly loading = input(false);
   readonly failed = input(false);
-  /** An approval of this prompt is in flight. */
+  /** The approval of the pending prompts is in flight. */
   readonly approving = input(false);
 
-  readonly approve = output<PlanPromptEntry>();
+  /** The prompts that still wait for approval, which the button approves together. */
+  readonly approve = output<readonly PlanPromptEntry[]>();
   readonly retry = output<void>();
-
-  readonly approved = computed(() => this.entry()?.prompt.approvalStatus === 'APPROVED');
 
   private readonly i18n = inject(I18nPort);
 
-  /** The prompt as one Markdown text, in the language of the screen. */
+  readonly first = computed(() => this.entries()[0] ?? null);
+  readonly pending = computed(() =>
+    this.entries().filter(entry => entry.prompt.approvalStatus !== 'APPROVED'),
+  );
+  readonly approved = computed(() => this.entries().length > 0 && this.pending().length === 0);
+
+  /** The prompts as one Markdown text, in the language of the screen. */
   readonly markdown = computed(() => {
     this.i18n.lang();
-    const current = this.entry();
-    return current ? promptMarkdown(current.prompt, (key, params) => this.i18n.t(key, params)) : '';
+    const entries = this.entries();
+    return promptsMarkdown(
+      entries.map(entry => entry.prompt),
+      (key, params) => this.i18n.t(key, params),
+      index => this.weights().get(entries[index].itemId) ?? null,
+    );
   });
 
   /** The rules on screen are a translation of the original text the model receives. */
   readonly translated = computed(() => {
     this.i18n.lang();
-    const current = this.entry();
+    const current = this.first();
     return (
       !!current &&
       readablePolicy(current.prompt, (key, params) => this.i18n.t(key, params)) !== null

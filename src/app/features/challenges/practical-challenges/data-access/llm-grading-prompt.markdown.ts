@@ -44,6 +44,10 @@ const KNOWN_PLACEHOLDERS: ReadonlySet<string> = new Set([
 
 const BASE_KEY = 'llmPromptApproval.';
 
+/** Line breaks of the Markdown text. */
+const NEW_LINE = String.fromCharCode(10);
+const BLANK_LINE = NEW_LINE + NEW_LINE;
+
 /** @returns the plain-language meaning of a `{{token}}`, or nothing when it is not a known one */
 export function placeholderLabel(token: string, t: PromptTranslate): string {
   if (KNOWN_PLACEHOLDERS.has(token)) {
@@ -86,40 +90,76 @@ function schemaAsksForComments(outputSchemaJson: string): boolean {
  * what is approved is still the backend's own preview, fingerprint included.
  */
 export function promptMarkdown(prompt: PromptText, t: PromptTranslate): string {
+  return promptsMarkdown([prompt], t);
+}
+
+/**
+ * The prompts of several AI items as one text: the rules and the shape of the answer once, then
+ * the criteria of every item in order, and the guidance and the data without repeating any. Each
+ * item is still evaluated with its own prompt; this is how the teacher reads all of them together.
+ * @param prompts the prompts to read, in the order of the plan; the first one gives the rules
+ * @param t translates an i18n key
+ * @param weightOf the weight a prompt's criteria have in the plan; without it each criterion shows
+ *        the weight its own rubric gives it
+ */
+export function promptsMarkdown(
+  prompts: readonly PromptText[],
+  t: PromptTranslate,
+  weightOf?: (index: number) => number | null,
+): string {
   const key = (name: string, params?: Record<string, string | number>): string =>
     t(BASE_KEY + name, params);
-  const rules = readablePolicy(prompt, t) ?? prompt.systemInstructions.trim();
-  const parts = ['# ' + key('document.rules'), rules];
-  const view = promptInputView(prompt.inputJson);
-  if (!view) {
-    return [...parts, '# ' + key('document.criteria'), prettyJson(prompt.inputJson)].join('\n\n');
+  const first = prompts[0];
+  if (!first) return '';
+  const parts = [
+    '# ' + key('document.rules'),
+    readablePolicy(first, t) ?? first.systemInstructions.trim(),
+  ];
+  const views = prompts.map(prompt => promptInputView(prompt.inputJson));
+  const readable = views.flatMap((view, index) => (view ? [{ view, index }] : []));
+  if (readable.length !== views.length) {
+    return [
+      ...parts,
+      '# ' + key('document.criteria'),
+      prompts.map(prompt => prettyJson(prompt.inputJson)).join(BLANK_LINE),
+    ].join(BLANK_LINE);
   }
+  const criteria = readable.flatMap(({ view, index }) =>
+    view.criteria.map(criterion => ({ criterion, weight: weightOf?.(index) ?? criterion.weight })),
+  );
   parts.push(
     '# ' + key('document.criteria'),
-    view.criteria
+    criteria
       .map(
-        (criterion, index) =>
-          `${index + 1}. **${criterion.label}** (${key('criteria.weight', { weight: criterion.weight })}): ${criterion.description}`,
+        ({ criterion, weight }, position) =>
+          `${position + 1}. **${criterion.label}** (${key('criteria.weight', { weight })}): ${criterion.description}`,
       )
-      .join('\n'),
+      .join(NEW_LINE),
   );
-  if (view.privateSections.length > 0) {
-    parts.push(
-      '# ' + key('document.guidance'),
-      ...view.privateSections.map(section => `## ${section.title}\n\n${section.content.trim()}`),
-    );
+  const sections = new Map<string, string>();
+  for (const { view } of readable) {
+    for (const section of view.privateSections) {
+      sections.set(
+        `${section.title}|${section.content}`,
+        `## ${section.title}${BLANK_LINE}${section.content.trim()}`,
+      );
+    }
   }
-  if (view.placeholders.length > 0) {
+  if (sections.size > 0) {
+    parts.push('# ' + key('document.guidance'), ...sections.values());
+  }
+  const placeholders = [...new Set(readable.flatMap(({ view }) => view.placeholders))];
+  if (placeholders.length > 0) {
     parts.push(
       '# ' + key('document.data'),
       key('document.dataBody'),
-      view.placeholders.map(token => `- ${placeholderLabel(token, t) || token}`).join('\n'),
+      placeholders.map(token => `- ${placeholderLabel(token, t) || token}`).join(NEW_LINE),
     );
   }
+  const withComments = prompts.some(prompt => schemaAsksForComments(prompt.outputSchemaJson));
   parts.push(
     '# ' + key('document.format'),
-    key('document.formatBody') +
-      (schemaAsksForComments(prompt.outputSchemaJson) ? ' ' + key('document.formatComments') : ''),
+    key('document.formatBody') + (withComments ? ' ' + key('document.formatComments') : ''),
   );
-  return parts.join('\n\n');
+  return parts.join(BLANK_LINE);
 }

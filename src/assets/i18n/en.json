@@ -21814,6 +21814,7 @@
         "pending": "Needs approval",
         "approved": "Approved",
         "note": "This is what the AI receives to grade. Review it: approving it approves exactly this version.",
+        "perItemNote": "Each criterion is graded on its own: the AI sees only its own, not the others. Here you read them together and approve them in one step.",
         "system": "System instructions",
         "input": "Input data",
         "schema": "Response format",

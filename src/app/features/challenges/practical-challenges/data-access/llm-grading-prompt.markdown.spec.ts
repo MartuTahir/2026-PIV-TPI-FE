@@ -4,6 +4,7 @@ import {
   PromptText,
   placeholderLabel,
   promptMarkdown,
+  promptsMarkdown,
   readablePolicy,
 } from './llm-grading-prompt.markdown';
 
@@ -133,5 +134,44 @@ describe('placeholderLabel', () => {
       'llmPromptApproval.placeholders.refactoring',
     );
     expect(placeholderLabel('something.unknown', t)).toBe('');
+  });
+});
+
+describe('promptsMarkdown', () => {
+  const single = (id: string, label: string): PromptText =>
+    prompt({
+      inputJson: JSON.stringify({
+        criteria: [{ criterion_id: id, label, description: label + ' ok.', weight: 100 }],
+        private_instruction_sections: [{ section_id: 's1', title: 'Tone', content: 'Be kind.' }],
+        submission: { language: '{{attempt.language}}' },
+      }),
+    });
+
+  it('joins the criteria of every prompt and says the rest once', () => {
+    const markdown = promptsMarkdown([single('a', 'Alpha'), single('b', 'Beta')], t);
+
+    expect(markdown).toContain(
+      '1. **Alpha** (llmPromptApproval.criteria.weight:{"weight":100}): Alpha ok.',
+    );
+    expect(markdown).toContain(
+      '2. **Beta** (llmPromptApproval.criteria.weight:{"weight":100}): Beta ok.',
+    );
+    expect(markdown.split('# llmPromptApproval.document.rules').length).toBe(2);
+    expect(markdown.split('## Tone').length).toBe(2);
+    expect(markdown.split('llmPromptApproval.placeholders.attempt_language').length).toBe(2);
+    expect(markdown.split('# llmPromptApproval.document.format').length).toBe(2);
+  });
+
+  it('shows the weight each prompt has in the plan instead of its own', () => {
+    const markdown = promptsMarkdown([single('a', 'Alpha'), single('b', 'Beta')], t, index =>
+      index === 0 ? 70 : null,
+    );
+
+    expect(markdown).toContain('1. **Alpha** (llmPromptApproval.criteria.weight:{"weight":70})');
+    expect(markdown).toContain('2. **Beta** (llmPromptApproval.criteria.weight:{"weight":100})');
+  });
+
+  it('gives nothing without prompts', () => {
+    expect(promptsMarkdown([], t)).toBe('');
   });
 });

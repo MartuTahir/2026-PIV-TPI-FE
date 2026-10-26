@@ -32,10 +32,10 @@ describe('GradingPlanPromptComponent', () => {
     },
   });
 
-  const render = (current: PlanPromptEntry): void => {
+  const render = (current: PlanPromptEntry | readonly PlanPromptEntry[]): void => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     fixture = TestBed.createComponent(GradingPlanPromptComponent);
-    fixture.componentRef.setInput('entry', current);
+    fixture.componentRef.setInput('entries', Array.isArray(current) ? current : [current]);
     fixture.detectChanges();
   };
 
@@ -60,5 +60,75 @@ describe('GradingPlanPromptComponent', () => {
     expect(fixture.componentInstance.translated()).toBe(false);
     expect(text()).toContain('You evaluate repository programming solutions');
     expect(text()).not.toContain('el modelo recibe el texto original en inglés');
+  });
+  describe('with several AI items', () => {
+    const criterion = (id: string, label: string): string =>
+      JSON.stringify({
+        criteria: [{ criterion_id: id, label, description: label + ' ok.', weight: 100 }],
+        private_instruction_sections: [{ section_id: 's', title: 'Tone', content: 'Be kind.' }],
+        submission: { language: '{{attempt.language}}' },
+      });
+    const pair = (): PlanPromptEntry[] => {
+      const first = entry();
+      const second = entry();
+      return [
+        {
+          ...first,
+          itemId: 'names',
+          prompt: { ...first.prompt, inputJson: criterion('names', 'Nombres') },
+        },
+        {
+          ...second,
+          itemId: 'tone',
+          prompt: { ...second.prompt, inputJson: criterion('tone', 'Tono') },
+        },
+      ];
+    };
+
+    it('reads them together, with the weight each one has in the plan and the rules once', () => {
+      render(pair());
+      fixture.componentRef.setInput(
+        'weights',
+        new Map([
+          ['names', 60],
+          ['tone', 40],
+        ]),
+      );
+      fixture.detectChanges();
+
+      const shown = text();
+      expect(shown).toContain('1. **Nombres** (Peso 60 %): Nombres ok.');
+      expect(shown).toContain('2. **Tono** (Peso 40 %): Tono ok.');
+      expect(shown.split('# Reglas de la plataforma').length).toBe(2);
+      expect(shown.split('## Tone').length).toBe(2);
+      expect(shown).toContain('Cada criterio se corrige por separado');
+    });
+
+    it('approves only the prompts that wait, all at once', () => {
+      const [names, tone] = pair();
+      const done = { ...names, prompt: { ...names.prompt, approvalStatus: 'APPROVED' } };
+      render([done, tone]);
+      const approved: (readonly PlanPromptEntry[])[] = [];
+      fixture.componentInstance.approve.subscribe(value => approved.push(value));
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.foot button')
+        ?.click();
+
+      expect(approved).toEqual([[tone]]);
+      expect(fixture.componentInstance.approved()).toBe(false);
+    });
+
+    it('shows as approved, without the button, once none waits', () => {
+      const [names, tone] = pair();
+      const approve = (value: PlanPromptEntry): PlanPromptEntry => ({
+        ...value,
+        prompt: { ...value.prompt, approvalStatus: 'APPROVED' },
+      });
+      render([approve(names), approve(tone)]);
+
+      expect(fixture.componentInstance.approved()).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.foot button')).toBeNull();
+    });
   });
 });

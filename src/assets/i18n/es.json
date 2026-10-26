@@ -21814,6 +21814,7 @@
         "pending": "Falta aprobar",
         "approved": "Aprobado",
         "note": "Esto es lo que recibe la IA para corregir. Revisalo: al aprobarlo se aprueba exactamente esta versión.",
+        "perItemNote": "Cada criterio se corrige por separado: la IA ve solo el suyo, no los demás. Acá los leés juntos y los aprobás de una vez.",
         "system": "Instrucciones del sistema",
         "input": "Datos de entrada",
         "schema": "Formato de la respuesta",
