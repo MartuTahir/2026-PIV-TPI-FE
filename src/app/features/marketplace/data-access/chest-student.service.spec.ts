@@ -225,7 +225,7 @@ describe('ChestStudentService', () => {
   });
 
   describe('trackOrder', () => {
-    it('emits events from SSE stream and completes when confirmed with drawn prize', () => {
+    it('emits the final SSE event and completes when confirmed with drawn prize', () => {
       const events: ChestOrderStatusEvent[] = [];
       let completed = false;
 
@@ -245,8 +245,8 @@ describe('ChestStudentService', () => {
         createdAt: '2026-10-26T12:00:00Z',
       });
 
-      expect(events.length).toBe(1);
-      expect(events[0].status).toBe('PROCESSING');
+      // Non-final events are not emitted: callers only act on the resolution
+      expect(events.length).toBe(0);
 
       // 2. Confirmed event pushed by SSE with drawn prize already present
       stream.next({
@@ -267,9 +267,9 @@ describe('ChestStudentService', () => {
       } as ChestOrderStatusEvent);
       stream.complete();
 
-      expect(events.length).toBe(2);
-      expect(events[1].status).toBe('CONFIRMED');
-      expect(events[1].drawnPrize?.rewardName).toBe('Escudo');
+      expect(events.length).toBe(1);
+      expect(events[0].status).toBe('CONFIRMED');
+      expect(events[0].drawnPrize?.rewardName).toBe('Escudo');
       expect(completed).toBe(true);
 
       // No extra HTTP call was needed because drawnPrize was in the SSE payload
@@ -369,6 +369,38 @@ describe('ChestStudentService', () => {
       expect(events[0].status).toBe('CONFIRMED');
       expect(events[0].drawnPrize?.rewardName).toBe('Poción Épica');
       expect(completed).toBe(true);
+    });
+
+    it('polls alongside an SSE stream that goes quiet after PROCESSING', () => {
+      vi.useFakeTimers();
+      try {
+        const events: ChestOrderStatusEvent[] = [];
+        sub = service.trackOrder('42', { pollIntervalMs: 1000 }).subscribe(ev => events.push(ev));
+
+        stream.next({
+          orderId: '42',
+          courseId: 'COURSE_1',
+          offerId: 0,
+          status: 'PROCESSING',
+          createdAt: '2026-10-26T12:00:00Z',
+        });
+        http.expectNone('/api/market/orders/42');
+
+        vi.advanceTimersByTime(1000);
+        http.expectOne('/api/market/orders/42').flush({
+          order_id: 42,
+          course_id: 'COURSE_1',
+          coin_price: 100,
+          status: 'REJECTED',
+          created_at: '2026-10-26T12:00:00Z',
+          chest_id: 10,
+          order_kind: 'CHEST',
+        });
+
+        expect(events.map(e => e.status)).toEqual(['REJECTED']);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('retries fetching order detail with bounded backoff when initial detail fetch fails', () => {

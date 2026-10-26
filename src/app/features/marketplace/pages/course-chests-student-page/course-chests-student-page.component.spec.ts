@@ -118,6 +118,7 @@ describe('CourseChestsStudentPageComponent', () => {
     const mockChestService = {
       chests: vi.fn().mockReturnValue({
         value: chestsSignal.asReadonly(),
+        hasValue: () => chestsSignal() !== undefined,
         isLoading: isLoadingSignal.asReadonly(),
         error: errorSignal.asReadonly(),
         reload: reloadChestsSpy,
@@ -197,11 +198,22 @@ describe('CourseChestsStudentPageComponent', () => {
   });
 
   it('renders loading state when resource is loading', () => {
+    chestsSignal.set(undefined);
     isLoadingSignal.set(true);
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('.loading-grid')).toBeTruthy();
+  });
+
+  it('keeps the open chest on screen while the catalog reloads', () => {
+    component.selectChest(mockChests[0]);
+    isLoadingSignal.set(true);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.loading-grid')).toBeNull();
+    expect(root.querySelector('.open-view')).toBeTruthy();
   });
 
   it('renders error state with retry on failure', () => {

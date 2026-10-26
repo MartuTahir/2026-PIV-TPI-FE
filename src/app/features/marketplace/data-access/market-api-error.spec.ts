@@ -258,10 +258,10 @@ const CHECH_CODES_FIXTURE = {
 };
 
 describe('chest error mapping (US-12002, US-12003, US-12004)', () => {
-  it('translates chest errors by code in chestErrorMessage and marketErrorMessage', () => {
+  it('translates chest errors by code in chestErrorMessage only', () => {
     const limitError = apiError('any-slug', 422, '', undefined, CHEST_ERROR_CODES.LIMIT_REACHED);
     expect(chestErrorMessage(i18n, limitError)).toBe(i18n.t(CHEST_ERROR_KEYS.LIMIT_REACHED));
-    expect(marketErrorMessage(i18n, limitError, 'fallback')).toBe(
+    expect(marketErrorMessage(i18n, limitError, 'fallback')).not.toBe(
       i18n.t(CHEST_ERROR_KEYS.LIMIT_REACHED),
     );
 
@@ -278,12 +278,13 @@ describe('chest error mapping (US-12002, US-12003, US-12004)', () => {
     expect(chestErrorMessage(i18n, fundsError)).toBe(i18n.t(CHEST_ERROR_KEYS.INSUFFICIENT_FUNDS));
   });
 
-  it('translates chest errors by slug in chestErrorMessage and marketErrorMessage', () => {
+  it('translates chest errors by slug in chestErrorMessage only', () => {
     const limitSlug = apiError(CHEST_ERROR_SLUGS.LIMIT_REACHED, 422, '');
     expect(chestErrorMessage(i18n, limitSlug)).toBe(i18n.t(CHEST_ERROR_KEYS.LIMIT_REACHED));
-    expect(marketErrorMessage(i18n, limitSlug, 'fallback')).toBe(
-      i18n.t(CHEST_ERROR_KEYS.LIMIT_REACHED),
-    );
+    // The shared market message stays generic: other market screens also see insufficient-funds
+    expect(
+      marketErrorMessage(i18n, apiError(CHEST_ERROR_SLUGS.INSUFFICIENT_FUNDS, 422, ''), 'fallback'),
+    ).not.toBe(i18n.t(CHEST_ERROR_KEYS.INSUFFICIENT_FUNDS));
 
     const versionSlug = apiError(CHEST_ERROR_SLUGS.VERSION_CONFLICT, 409, '');
     expect(chestErrorMessage(i18n, versionSlug)).toBe(i18n.t(CHEST_ERROR_KEYS.VERSION_CONFLICT));

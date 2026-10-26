@@ -3,14 +3,17 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import {
   EMPTY,
   Observable,
+  Subject,
   catchError,
   concat,
   concatMap,
+  defer,
   filter,
   interval,
   map,
   merge,
   of,
+  race,
   switchMap,
   retry,
   take,
@@ -215,16 +218,26 @@ export class ChestStudentService {
       return of(event);
     };
 
-    // The stream may go quiet or reconnect forever, so bounded polling always runs alongside it.
-    const streamFinal$ = this.orderStream.watch(id).pipe(
-      map(event => event as ChestOrderStatusEvent),
-      filter(event => isFinalOrderStatus(event.status)),
-      catchError(() => EMPTY),
-    );
-    const pollFinal$ = this.pollOrder(id, pollIntervalMs, maxPollAttempts).pipe(
-      filter(event => isFinalOrderStatus(event.status)),
-    );
+    // The stream may go quiet or reconnect forever, so bounded polling always runs alongside it:
+    // it starts one interval in, or right away when the stream fails.
+    return defer(() => {
+      const streamFailed$ = new Subject<void>();
+      const streamFinal$ = this.orderStream.watch(id).pipe(
+        map(event => event as ChestOrderStatusEvent),
+        filter(event => isFinalOrderStatus(event.status)),
+        catchError(() => {
+          streamFailed$.next();
+          return EMPTY;
+        }),
+      );
+      const pollFinal$ = race(timer(pollIntervalMs), streamFailed$).pipe(
+        take(1),
+        switchMap(() => this.pollOrder(id, pollIntervalMs, maxPollAttempts)),
+        filter(event => isFinalOrderStatus(event.status)),
+      );
 
-    return merge(streamFinal$, pollFinal$).pipe(take(1), switchMap(ensurePrizeIfConfirmed));
+      // Polling subscribes first so it already listens when the stream fails synchronously.
+      return merge(pollFinal$, streamFinal$).pipe(take(1), switchMap(ensurePrizeIfConfirmed));
+    });
   }
 }
