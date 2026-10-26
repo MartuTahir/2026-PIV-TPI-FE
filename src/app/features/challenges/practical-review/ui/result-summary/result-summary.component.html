@@ -74,7 +74,7 @@
           class="experience-bonuses"
           [attr.aria-label]="'practicalReview.resultSummary.adjustmentsLabel' | t"
         >
-          @for (bonus of bonusLabels(); track bonus) {
+          @for (bonus of bonusLabels(); track $index) {
             <li>{{ bonus }}</li>
           }
         </ul>

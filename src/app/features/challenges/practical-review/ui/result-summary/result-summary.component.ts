@@ -74,19 +74,31 @@ export class ResultSummaryComponent {
   readonly experienceBreakdown = input<MotorExperienceBreakdown | null>(null);
   readonly bonusLabels = computed(() => {
     this.i18n.lang();
-    return (this.experienceBreakdown()?.modifiers ?? []).map(modifier => {
+    return (this.experienceBreakdown()?.modifiers ?? []).flatMap(modifier => {
+      if (modifier.type === 'ITEM_XP_BOOST' && modifier.bonusXp === 0) {
+        return [
+          this.t('boostNoGain', {
+            multiplier: this.regional.number(modifier.multiplier, '1.0-2'),
+          }),
+        ];
+      }
+      if (modifier.bonusXp === 0) return [];
       const delta = this.signedXp(modifier.bonusXp);
       if (modifier.type === 'AI_ADJUSTMENT') {
-        return this.t('aiAdjustment', {
-          score: this.regional.number(modifier.aiUsageScore, '1.0-0'),
-          delta,
-        });
+        return [
+          this.t('aiAdjustment', {
+            score: this.regional.number(modifier.aiUsageScore, '1.0-0'),
+            delta,
+          }),
+        ];
       }
-      if (modifier.type === 'CAP') return this.t('capAdjustment', { delta });
-      return this.t('boostBonus', {
-        multiplier: this.regional.number(modifier.multiplier, '1.0-2'),
-        delta,
-      });
+      if (modifier.type === 'CAP') return [this.t('capAdjustment', { delta })];
+      return [
+        this.t('boostBonus', {
+          multiplier: this.regional.number(modifier.multiplier, '1.0-2'),
+          delta,
+        }),
+      ];
     });
   });
   readonly baseExperienceLabel = computed(() => {
