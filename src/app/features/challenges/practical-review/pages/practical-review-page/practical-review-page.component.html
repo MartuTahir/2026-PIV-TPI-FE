@@ -310,9 +310,8 @@
             </p>
           }
         }
-        <!-- With a breakdown, each finding already sits under its own evaluation. -->
-        @if (findings().length > 0 && !breakdown()) {
-          <app-findings-list [groups]="findings()" />
+        @if (remainingFindings().length > 0) {
+          <app-findings-list [groups]="remainingFindings()" />
         }
       </section>
     }

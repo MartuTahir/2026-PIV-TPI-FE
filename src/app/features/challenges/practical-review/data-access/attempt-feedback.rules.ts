@@ -140,10 +140,15 @@ export interface FindingGroup {
   total: number;
 }
 
-/** Findings grouped by dimension, then by severity (errors first). */
-export function groupFindings(correction: Correction): FindingGroup[] {
+/** Findings grouped by dimension and severity, excluding findings already shown elsewhere. */
+export function groupFindings(
+  correction: Correction,
+  displayedFindings: readonly FeedbackItem[] = [],
+): FindingGroup[] {
+  const displayed = new Set(displayedFindings);
   const byDimension = new Map<string, FeedbackItem[]>();
   for (const item of allFindings(correction)) {
+    if (displayed.has(item)) continue;
     const declared = item.dimension ?? '';
     const dimension = (DIMENSION_TYPES as readonly string[]).includes(declared)
       ? declared
@@ -699,7 +704,10 @@ function findingsByDimension(correction: Correction): Map<string, FeedbackItem[]
   return byDimension;
 }
 
-function dimensionBreakdown(correction: Correction): ResultBreakdown | null {
+function dimensionBreakdown(
+  correction: Correction,
+  academicResult: MotorAttemptResult | undefined,
+): ResultBreakdown | null {
   const results = new Map((correction.dimensions ?? []).map(row => [row.dimension, row]));
   const findings = findingsByDimension(correction);
   const rubric = correction.rubric ?? null;
@@ -754,8 +762,8 @@ function dimensionBreakdown(correction: Correction): ResultBreakdown | null {
     kind: 'dimensions',
     rows,
     total: qualityOf(correction),
-    passingThreshold: null,
-    thresholdInclusive: false,
+    passingThreshold: academicResult ? thresholdOf(academicResult) : null,
+    thresholdInclusive: academicResult?.thresholdInclusive === true,
     minimumsMet: threshold === null || correctnessScore === null ? null : !correctnessBelow,
   };
 }
@@ -839,6 +847,7 @@ export function resultBreakdown(
   result: MotorAttemptResult | undefined,
 ): ResultBreakdown | null {
   return (
-    criteriaBreakdown(result, correction) ?? (correction ? dimensionBreakdown(correction) : null)
+    criteriaBreakdown(result, correction) ??
+    (correction ? dimensionBreakdown(correction, result) : null)
   );
 }

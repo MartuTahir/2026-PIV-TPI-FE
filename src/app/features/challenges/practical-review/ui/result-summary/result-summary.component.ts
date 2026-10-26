@@ -79,6 +79,14 @@ export class ResultSummaryComponent {
 
   private readonly threshold = computed(() => this.breakdown()?.passingThreshold ?? null);
 
+  /** Academic score on the bar's 0-100 scale, independent of the technical correction total. */
+  private readonly academicScore = computed(() => {
+    const score = this.score();
+    if (score === null) return this.breakdown()?.total ?? null;
+    const max = this.maxScore() ?? 100;
+    return max > 0 ? (score * 100) / max : null;
+  });
+
   readonly resultValue = computed(() => this.score() ?? this.breakdown()?.total ?? null);
   readonly resultText = computed(() => {
     const value = this.resultValue();
@@ -133,7 +141,7 @@ export class ResultSummaryComponent {
     if (!breakdown) return [];
     const checks: CheckView[] = [];
     const threshold = breakdown.passingThreshold;
-    const total = breakdown.total;
+    const total = this.academicScore();
     if (threshold !== null && total !== null) {
       const over = this.overThreshold();
       const value = this.regional.number(threshold, '1.0-1');
@@ -247,7 +255,7 @@ export class ResultSummaryComponent {
   private overThreshold(): boolean {
     const breakdown = this.breakdown();
     const threshold = breakdown?.passingThreshold ?? null;
-    const total = breakdown?.total ?? null;
+    const total = this.academicScore();
     if (threshold === null || total === null) return false;
     return breakdown?.thresholdInclusive ? total >= threshold : total > threshold;
   }

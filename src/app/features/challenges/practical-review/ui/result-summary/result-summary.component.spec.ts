@@ -91,6 +91,33 @@ describe('ResultSummaryComponent', () => {
     );
   });
 
+  it('checks an inclusive threshold against the scaled academic score, not technical quality', () => {
+    fixture.componentRef.setInput('score', 6);
+    fixture.componentRef.setInput('maxScore', 10);
+    fixture.componentRef.setInput('breakdown', {
+      ...passed,
+      kind: 'dimensions',
+      total: 42,
+      thresholdInclusive: true,
+    });
+    fixture.detectChanges();
+    const threshold = component.checks().find(check => check.key === 'threshold');
+    expect(threshold?.status).toBe('pass');
+    expect(threshold?.value).toBe('60');
+    expect(host.querySelector('.threshold-label')?.textContent).toContain('Para aprobar: 60 o más');
+    expect(host.textContent).toContain('/ 10');
+  });
+
+  it('fails the threshold check when only the technical quality exceeds it', () => {
+    fixture.componentRef.setInput('score', 5);
+    fixture.componentRef.setInput('maxScore', 10);
+    fixture.componentRef.setInput('verdict', 'FAILED');
+    fixture.detectChanges();
+    const threshold = component.checks().find(check => check.key === 'threshold');
+    expect(threshold?.status).toBe('fail');
+    expect(threshold?.value).toBe('50');
+  });
+
   it('names the evaluation that decided a failed verdict and gives no XP', () => {
     fixture.componentRef.setInput('verdict', 'FAILED');
     fixture.componentRef.setInput('experience', 0);

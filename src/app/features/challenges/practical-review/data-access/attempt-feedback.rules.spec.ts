@@ -666,6 +666,53 @@ describe('resultBreakdown', () => {
     expect(style?.findings.map(finding => finding.message)).toEqual(['error', 'info']);
   });
 
+  it('keeps findings without a displayed dimension and excludes only those already in rows', () => {
+    const data = correction({
+      ...dimensions,
+      feedbackItems: [
+        ...(dimensions.feedbackItems ?? []),
+        item({ dimension: null, severity: 'ERROR', message: 'no dimension' }),
+        item({ dimension: 'GENERAL', message: 'explicit general' }),
+        item({ dimension: 'COMPLEXITY', message: 'no row' }),
+      ],
+    });
+    const displayed = resultBreakdown(data, result())?.rows.flatMap(row => row.findings);
+    const groups = groupFindings(data, displayed);
+    expect(groups.map(group => group.dimension)).toEqual(['COMPLEXITY', 'GENERAL']);
+    expect(
+      groups.flatMap(group =>
+        group.buckets.flatMap(bucket => bucket.items.map(finding => finding.message)),
+      ),
+    ).toEqual(['no row', 'no dimension', 'general', 'explicit general']);
+    expect(groups.map(group => group.total)).toEqual([1, 3]);
+  });
+
+  it('keeps all structured findings when named criteria do not display them', () => {
+    const view = resultBreakdown(
+      dimensions,
+      result({ criteria: [{ criterionId: 'design', label: 'Design', score: 80 }] }),
+    );
+    expect(view?.kind).toBe('criteria');
+    const remaining = groupFindings(
+      dimensions,
+      view?.rows.flatMap(row => row.findings),
+    );
+    expect(remaining).toEqual(groupFindings(dimensions));
+  });
+
+  it('preserves the academic threshold and its inclusivity without named criteria', () => {
+    for (const criteria of [[], [{ criterionId: 'tests', label: null, score: 50 }]]) {
+      const view = resultBreakdown(
+        dimensions,
+        result({ approvalThreshold: '6', maxScore: '10', thresholdInclusive: true, criteria }),
+      );
+      expect(view?.kind).toBe('dimensions');
+      expect(view?.passingThreshold).toBe(60);
+      expect(view?.thresholdInclusive).toBe(true);
+      expect(view?.total).toBe(42);
+    }
+  });
+
   it('prefers the named criteria Motor keeps, with their minimums and the threshold', () => {
     const view = resultBreakdown(
       dimensions,

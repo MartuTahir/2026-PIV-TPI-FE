@@ -1015,6 +1015,48 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('practicalReview.technical.evaluatedAt');
   });
 
+  for (const namedCriteria of [false, true]) {
+    it(`keeps residual findings visible with ${namedCriteria ? 'named criteria' : 'dimension rows'}`, async () => {
+      const criteria = namedCriteria
+        ? [{ criterion_id: 'design', label: 'Design', score: 80 }]
+        : [];
+      await openReady(
+        [],
+        review(
+          { criteria },
+          {
+            correction: {
+              ...correction(),
+              feedback_items: [
+                { severity: 'ERROR', dimension: null, message: 'General diagnostic' },
+                {
+                  severity: 'WARNING',
+                  dimension: 'CORRECTNESS',
+                  message: 'Correctness diagnostic',
+                },
+              ],
+            },
+          },
+        ),
+      );
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+      const host = fixture.nativeElement as HTMLElement;
+      const residual = host.querySelector('app-findings-list')?.textContent ?? '';
+      expect(residual).toContain('General diagnostic');
+      if (namedCriteria) {
+        expect(residual).toContain('Correctness diagnostic');
+      } else {
+        expect(residual).not.toContain('Correctness diagnostic');
+        expect(host.querySelector('app-result-breakdown')?.textContent).toContain(
+          'Correctness diagnostic',
+        );
+      }
+    });
+  }
+
   it('shows the refactoring evidence read from Practical to the teacher', async () => {
     challengeBody = { id: 'c1', language: 'JAVA', type: 'REFACTORING' };
     await openTeacher();

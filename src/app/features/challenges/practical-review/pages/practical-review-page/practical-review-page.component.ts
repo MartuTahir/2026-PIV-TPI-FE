@@ -957,9 +957,10 @@ export class PracticalReviewPageComponent {
     const data = this.correctionData();
     return data ? legacyFeedback(data) : [];
   });
-  readonly findings = computed(() => {
+  readonly remainingFindings = computed(() => {
     const data = this.correctionData();
-    return data ? groupFindings(data) : [];
+    const displayed = this.breakdown()?.rows.flatMap(row => row.findings) ?? [];
+    return data ? groupFindings(data, displayed) : [];
   });
   readonly dimensions = computed(() => {
     const data = this.correctionData();
