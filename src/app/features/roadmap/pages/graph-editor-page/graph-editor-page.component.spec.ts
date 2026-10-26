@@ -219,7 +219,8 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     const texts = page.relationRows().map(row => row.text);
     expect(texts).toContain('«Entrega final» requiere «Introducción»');
     expect(texts).toContain('«Lectura extra» y «Cuestionario»: Lectura de apoyo (oculta)');
-    expect((view.nativeElement as HTMLElement).textContent).toContain('Guardar regla');
+    // The inspector shows the node with its two tabs; the unlock tab is the default one.
+    expect((view.nativeElement as HTMLElement).textContent).toContain('Desbloqueo');
   });
 
   it('changes OR to AND in the draft without touching the confirmed arrows, and discards it', () => {
@@ -249,7 +250,8 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
 
   it('refuses D because it is optional and F because it closes a cycle', () => {
     const { page } = mount();
-    const items = page.candidateUnits().flatMap(unit => unit.items);
+    // The canvas of E carries the shared policy's verdict for every node of the course.
+    const items = page.canvas()?.units.flatMap(unit => unit.items) ?? [];
 
     expect(items.find(item => item.id === 'D')?.reasons).toEqual(['optional']);
     expect(items.find(item => item.id === 'F')?.reasons).toEqual(['cycle']);
@@ -260,6 +262,8 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     const { page } = mount();
 
     page.onConnect({ from: 'F', to: 'E' });
+    // The drop preselects the first type that is allowed; the teacher insists on «Requiere».
+    page.setPendingType('REQUIRES');
     page.confirmPending();
 
     expect(page.pending()).not.toBeNull();
@@ -401,8 +405,9 @@ describe('GraphEditorPageComponent «Datos» tab', () => {
     expect(page.dataSaving()).toBe(false);
     expect(page.dataName()).toBe('Entrega integradora');
     expect(page.dataError()).toContain('Los datos no se guardaron');
+    // The error is a short line in the tab, read out by the alert region.
     expect(
-      (view.nativeElement as HTMLElement).querySelector('generic-callout')?.textContent,
+      (view.nativeElement as HTMLElement).querySelector('.tab-body .is-error')?.textContent,
     ).toContain('Los datos no se guardaron');
   });
 
@@ -410,8 +415,8 @@ describe('GraphEditorPageComponent «Datos» tab', () => {
     const { page, sectionsSignal } = mount();
     const reasonsOfD = (): readonly string[] | undefined =>
       page
-        .candidateUnits()
-        .flatMap(unit => unit.items)
+        .canvas()
+        ?.units.flatMap(unit => unit.items)
         .find(item => item.id === 'D')?.reasons;
     expect(reasonsOfD()).toEqual(['optional']);
 
@@ -431,19 +436,24 @@ describe('GraphEditorPageComponent «Datos» tab', () => {
 describe('GraphEditorPageComponent edge editor', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('renders every relation row as a pressed-state button', () => {
+  it('renders every connection of the node as a pressed-state button', () => {
     const { page, view } = mount();
+    // «Conexiones» is folded by default; the rows exist once it is open.
+    page.connectionsOpen.set(true);
+    view.detectChanges();
     const rows = (view.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
       'button[data-relation-key]',
     );
-    expect(rows).toHaveLength(page.relationRows().length);
+    expect(rows).toHaveLength(page.ownerRelationRows().length);
     expect(rows[0].getAttribute('aria-pressed')).toBe('false');
 
+    const key = rows[0].getAttribute('data-relation-key');
     rows[0].click();
     view.detectChanges();
 
-    expect(rows[0].getAttribute('aria-pressed')).toBe('true');
-    expect(page.selectedRelation()?.key).toBe(page.relationRows()[0].relation.key);
+    // Pressing a row opens that relation in the panel, in place of the node view.
+    expect(page.selectedRelation()?.key).toBe(key);
+    expect((view.nativeElement as HTMLElement).querySelector('.edge-editor')).not.toBeNull();
   });
 
   it('saves the label and visibility of an informational relation by its id', () => {
@@ -482,23 +492,28 @@ describe('GraphEditorPageComponent edge editor', () => {
     expect(page.selectedRelation()).toBeNull();
   });
 
-  it('takes a REQUIRES leaf out of the target draft without saving, and opens its rule', () => {
+  it('marks a REQUIRES relation as pending removal without saving, and undoes it exactly', () => {
     const { page, saveRules, updateRelation } = mount();
     page.onSelectNode({ id: 'F' });
     page.selectRelation(relationOf(page, 'A', 'E'));
     expect(page.requiresInDraft()).toBe(true);
 
+    // «Eliminar relación»: the leaf leaves E's draft; the view stays on the relation.
     page.removeRequiresFromDraft();
 
-    expect(page.selectedId()).toBe('E');
-    expect(page.tab()).toBe('rule');
-    expect(page.selectedRelation()).toBeNull();
-    expect(page.leafIds()).toEqual(['B', 'C']);
-    expect(page.dirty()).toBe(true);
+    expect(page.selectedRelation()?.key).toBe(relationOf(page, 'A', 'E').key);
+    expect(page.requiresInDraft()).toBe(false);
+    expect(page.drafts().has('E')).toBe(true);
     expect(saveRules).not.toHaveBeenCalled();
     expect(updateRelation).not.toHaveBeenCalled();
-    // The saved arrow stays until «Guardar regla» is confirmed.
+    // The saved arrow stays until E's rule is saved.
     expect(page.graphEdges()).toContainEqual({ from: 'A', to: 'E' });
+
+    // «Deshacer» restores the exact draft, which equals the saved rule, so nothing is pending.
+    page.undoRemoveRequires();
+
+    expect(page.requiresInDraft()).toBe(true);
+    expect(page.drafts().has('E')).toBe(false);
   });
 
   it('opens the full rule of the target from a REQUIRES relation', () => {
@@ -527,7 +542,10 @@ describe('GraphEditorPageComponent edge editor', () => {
   it('returns focus to the row on Escape', async () => {
     const { page, view } = mount();
     const host = view.nativeElement as HTMLElement;
-    const key = relationOf(page, 'A', 'B').key;
+    // The rows live in the folded «Conexiones» of the selected node (E).
+    page.connectionsOpen.set(true);
+    view.detectChanges();
+    const key = relationOf(page, 'A', 'E').key;
     const row = host.querySelector<HTMLButtonElement>(`[data-relation-key="${CSS.escape(key)}"]`);
     row?.click();
     view.detectChanges();
