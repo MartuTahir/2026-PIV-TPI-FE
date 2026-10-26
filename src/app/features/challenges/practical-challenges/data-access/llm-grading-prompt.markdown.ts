@@ -1,3 +1,4 @@
+import { POLICY_ORIGINAL } from './llm-grading-prompt.policy';
 import { prettyJson, promptInputView } from './llm-grading-prompt.models';
 
 /** Translates an i18n key; the two screens pass their own i18n port. */
@@ -12,17 +13,6 @@ export interface PromptText {
 }
 
 type PolicyBlock = 'base' | 'comments' | 'refactoring';
-
-/**
- * Phrase each block of the platform policy has in the original English text. A translation is only
- * shown when the text the backend sent has exactly the blocks its template version promises, so a
- * text that changed is never shown under a translation that no longer describes it.
- */
-const POLICY_MARKERS: Readonly<Record<PolicyBlock, string>> = {
-  base: 'You evaluate repository programming solutions for Practical Challenges.',
-  comments: 'Include a comments array',
-  refactoring: 'This is a refactoring challenge',
-};
 
 /** The blocks that make up the policy of each template version, in the order the backend joins them. */
 const POLICY_BLOCKS: Readonly<Record<string, readonly PolicyBlock[]>> = {
@@ -56,21 +46,23 @@ export function placeholderLabel(token: string, t: PromptTranslate): string {
   return token.startsWith('refactoring.') ? t(`${BASE_KEY}placeholders.refactoring`) : '';
 }
 
+/** Whitespace is not part of the policy: the backend wraps its text blocks by lines. */
+function collapse(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 /**
  * The platform policy in the language of the screen, or `null` when there is no translation that
- * matches the text received (an unknown template version, or a text that does not have the blocks
- * the version promises). The model always receives the original text; this is only for reading.
+ * says exactly what the text received says: an unknown template version, or any difference with the
+ * original of that version (a rule added, removed or changed). The model always receives the
+ * original text; this is only for reading, so a text that differs is shown as it came.
  */
 export function readablePolicy(prompt: PromptText, t: PromptTranslate): string | null {
   const blocks = POLICY_BLOCKS[prompt.promptTemplateVersion];
   if (!blocks) return null;
-  const present = (Object.keys(POLICY_MARKERS) as PolicyBlock[]).filter(block =>
-    prompt.systemInstructions.includes(POLICY_MARKERS[block]),
-  );
-  if (present.length !== blocks.length || !blocks.every(block => present.includes(block))) {
-    return null;
-  }
-  return blocks.map(block => t(`${BASE_KEY}policy.${block}`).trim()).join('\n\n');
+  const known = collapse(blocks.map(block => POLICY_ORIGINAL[block]).join(' '));
+  if (collapse(prompt.systemInstructions) !== known) return null;
+  return blocks.map(block => t(`${BASE_KEY}policy.${block}`).trim()).join(BLANK_LINE);
 }
 
 /** Whether the response schema asks for comments on lines of the code. */
@@ -109,12 +101,14 @@ export function promptsMarkdown(
 ): string {
   const key = (name: string, params?: Record<string, string | number>): string =>
     t(BASE_KEY + name, params);
-  const first = prompts[0];
-  if (!first) return '';
-  const parts = [
-    '# ' + key('document.rules'),
-    readablePolicy(first, t) ?? first.systemInstructions.trim(),
-  ];
+  if (prompts.length === 0) return '';
+  // Prompts of one plan share their rules; if they ever differ, every distinct text is read.
+  const rules = new Map<string, string>();
+  for (const prompt of prompts) {
+    const text = readablePolicy(prompt, t) ?? prompt.systemInstructions.trim();
+    rules.set(collapse(prompt.systemInstructions), text);
+  }
+  const parts = ['# ' + key('document.rules'), ...rules.values()];
   const views = prompts.map(prompt => promptInputView(prompt.inputJson));
   const readable = views.flatMap((view, index) => (view ? [{ view, index }] : []));
   if (readable.length !== views.length) {

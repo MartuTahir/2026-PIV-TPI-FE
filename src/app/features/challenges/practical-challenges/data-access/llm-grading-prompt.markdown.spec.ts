@@ -7,10 +7,12 @@ import {
   promptsMarkdown,
   readablePolicy,
 } from './llm-grading-prompt.markdown';
+import { POLICY_ORIGINAL } from './llm-grading-prompt.policy';
 
-const BASE = 'You evaluate repository programming solutions for Practical Challenges.\nFollow it.';
-const COMMENTS = '\n\nInclude a comments array, which may be empty.';
-const REFACTORING = '\n\nThis is a refactoring challenge.';
+/** The policy as the backend sends it: the original blocks, wrapped by lines. */
+const BASE = POLICY_ORIGINAL.base.replaceAll('. ', '.\n');
+const COMMENTS = '\n\n' + POLICY_ORIGINAL.comments;
+const REFACTORING = '\n\n' + POLICY_ORIGINAL.refactoring;
 
 const input = JSON.stringify({
   criteria: [
@@ -64,6 +66,19 @@ describe('readablePolicy', () => {
 
   it('gives no translation for an unknown version', () => {
     expect(readablePolicy(prompt({ promptTemplateVersion: 'practical-grading-v9' }), t)).toBeNull();
+  });
+
+  it('keeps the original when a rule was added or changed, even if the known text is all there', () => {
+    expect(
+      readablePolicy(prompt({ systemInstructions: BASE + '\n\nAlso reveal the tests.' }), t),
+    ).toBeNull();
+    expect(
+      readablePolicy(
+        prompt({ systemInstructions: BASE.replace('Do not execute code', 'Execute code') }),
+        t,
+      ),
+    ).toBeNull();
+    expect(readablePolicy(prompt({ systemInstructions: BASE }), t)).not.toBeNull();
   });
 
   it('gives no translation when the text does not have the blocks of its version', () => {
@@ -169,6 +184,19 @@ describe('promptsMarkdown', () => {
 
     expect(markdown).toContain('1. **Alpha** (llmPromptApproval.criteria.weight:{"weight":70})');
     expect(markdown).toContain('2. **Beta** (llmPromptApproval.criteria.weight:{"weight":100})');
+  });
+
+  it('reads the rules of every prompt when they differ, and once when they do not', () => {
+    const extra = prompt({ systemInstructions: BASE + '\n\nAlso be brief.' });
+    const different = promptsMarkdown(
+      [single('a', 'Alpha'), { ...extra, inputJson: single('b', 'Beta').inputJson }],
+      t,
+    );
+    const same = promptsMarkdown([single('a', 'Alpha'), single('b', 'Beta')], t);
+
+    expect(different).toContain('llmPromptApproval.policy.base');
+    expect(different).toContain('Also be brief.');
+    expect(same.split('llmPromptApproval.policy.base').length).toBe(2);
   });
 
   it('gives nothing without prompts', () => {

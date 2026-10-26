@@ -111,6 +111,7 @@
                 <app-grading-feedback
                   [view]="gradingFeedback()"
                   [criteria]="gradingCriteria()"
+                  [showCriteria]="!criteriaInTable()"
                   [editable]="isTeacher"
                   [busy]="feedbackBusy()"
                   [error]="feedbackError()"

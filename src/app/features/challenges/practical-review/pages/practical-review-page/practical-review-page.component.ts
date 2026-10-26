@@ -643,14 +643,35 @@ export class PracticalReviewPageComponent {
     return this.isTeacher ? view : { ...view, draft: null };
   });
   /**
-   * The "Devolución automática" block. The student already reads the grade, the criteria and their
-   * explanations in the breakdown table, so the block only stays for them when the publication
-   * carries observations on lines of their code; the teacher always has it, to edit and publish.
+   * Whether the table already carries the explanation of every criterion of the publication. It
+   * does when the rows are the criteria of the grade; the rows of the engine dimensions do not.
+   */
+  readonly criteriaInTable = computed(() => {
+    const explained = this.gradingFeedback().published?.content.criteria ?? [];
+    const rows = this.breakdown()?.rows ?? [];
+    return explained.every(item =>
+      rows.some(row => row.id === item.criterionId && row.feedback !== null),
+    );
+  });
+
+  /**
+   * The "Devolución automática" block. The table carries the grade and, when its rows are the
+   * criteria of the grade, their explanations. The block stays for the student while the
+   * publication has anything the table does not: a summary, observations on lines of their code,
+   * or explanations of criteria that the table does not show. The teacher always has it, to edit
+   * and publish.
    */
   readonly showGradingFeedback = computed(() => {
     const view = this.gradingFeedback();
     if (!view.published && !view.draft) return false;
-    return this.isTeacher || (view.published?.content.comments.length ?? 0) > 0;
+    if (this.isTeacher) return true;
+    const content = view.published?.content;
+    return (
+      !!content &&
+      ((content.summary ?? '').trim() !== '' ||
+        content.comments.length > 0 ||
+        (content.criteria.length > 0 && !this.criteriaInTable()))
+    );
   });
 
   private readonly gradingFeedbackOpen = computed(() => {
@@ -1041,14 +1062,28 @@ export class PracticalReviewPageComponent {
     return data ? groupFindings(data, displayed) : [];
   });
   /**
+   * The legacy lines of the correction that are not already read elsewhere on the page: the
+   * published summary is shown by the automatic feedback block, so it is not repeated here.
+   */
+  private readonly unreadLegacyLines = computed(() => {
+    if (this.feedback() !== 'legacy') return [];
+    const summary = this.showGradingFeedback()
+      ? this.gradingFeedback().published?.content.summary?.trim()
+      : undefined;
+    return this.legacyLines().filter(line => line.trim() !== summary);
+  });
+
+  /**
    * The "Feedback técnico" block, which only repeats the result when the breakdown table already
    * shows it. It stays while the correction loads or fails, when it has no usable result (pending,
-   * no compile, error) and when it carries findings the table does not show.
+   * no compile, error), when it carries findings the table does not show and when the correction
+   * has legacy text that nothing else on the page says.
    */
   readonly showTechnical = computed(() => {
     if (!this.breakdown() || !this.correctionData()) return true;
     if (this.correctionLoading() || this.inlinePending() || this.correctionFailure()) return true;
-    return this.technical() !== 'completed' || this.remainingFindings().length > 0;
+    if (this.technical() !== 'completed' || this.remainingFindings().length > 0) return true;
+    return this.unreadLegacyLines().length > 0;
   });
   readonly dimensions = computed(() => {
     const data = this.correctionData();

@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { PlanPromptEntry } from '../../data-access/grading-plan.models';
+import { POLICY_ORIGINAL } from '../../data-access/llm-grading-prompt.policy';
 import { GradingPlanPromptComponent } from './grading-plan-prompt.component';
 
 describe('GradingPlanPromptComponent', () => {
@@ -15,8 +16,7 @@ describe('GradingPlanPromptComponent', () => {
       rubricVersionId: 'rubric-1',
       promptTemplateVersion: 'practical-grading-v1',
       previewSha256: 'abc',
-      systemInstructions:
-        'You evaluate repository programming solutions for Practical Challenges.\nFollow it.',
+      systemInstructions: POLICY_ORIGINAL.base,
       inputJson: JSON.stringify({
         criteria: [
           { criterion_id: 'function', label: 'Funcionalidad', description: 'Anda.', weight: 100 },

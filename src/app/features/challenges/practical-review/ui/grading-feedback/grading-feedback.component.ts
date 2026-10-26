@@ -184,6 +184,22 @@ interface ServerCopy {
           </section>
         }
 
+        @if (showCriteria() && criteriaRows().length > 0) {
+          <section aria-labelledby="grading-criteria-title" class="block">
+            <h3 id="grading-criteria-title">
+              {{ 'practicalReview.gradingFeedback.criteriaTitle' | t }}
+            </h3>
+            <dl class="criteria">
+              @for (row of criteriaRows(); track row.criterionId) {
+                <div>
+                  <dt>{{ row.label }}</dt>
+                  <dd class="preserve">{{ row.feedback }}</dd>
+                </div>
+              }
+            </dl>
+          </section>
+        }
+
         @if (comments().length > 0) {
           <section aria-labelledby="grading-comments-title" class="block">
             <h3 id="grading-comments-title">
@@ -362,6 +378,11 @@ export class GradingFeedbackComponent {
   /** Public criteria of the attempt, to show and pick human-readable labels. */
   readonly criteria = input<readonly { criterionId: string; label: string }[]>([]);
   readonly editable = input(false);
+  /**
+   * Whether the explanation of each criterion is listed here. The page turns it off when the
+   * result table above already carries them, so they are not read twice.
+   */
+  readonly showCriteria = input(true);
   readonly busy = input(false);
   readonly error = input<ReviewError | null>(null);
 
