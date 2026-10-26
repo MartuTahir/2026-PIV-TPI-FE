@@ -9,16 +9,14 @@ import {
 } from '@angular/core';
 
 import {
+  GenericCarousel,
+  GenericCarouselOption,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import {
-  DifficultyCarouselComponent,
-  DifficultyOption,
-} from '../difficulty-carousel/difficulty-carousel.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
 
@@ -26,7 +24,7 @@ import { LanguageCatalogService } from '../../practical-challenges/data-access/l
   selector: 'app-challenge-definition-card',
   standalone: true,
   imports: [
-    DifficultyCarouselComponent,
+    GenericCarousel,
     GenericSegmented,
     GenericSelect,
     GenericTooltip,
@@ -116,7 +114,7 @@ export class ChallengeDefinitionCardComponent {
     ];
   });
 
-  readonly difficultyOptions = computed<readonly DifficultyOption[]>(() => {
+  readonly difficultyOptions = computed<GenericCarouselOption[]>(() => {
     this.i18n.lang();
     return [
       { value: 'BASIC', label: this.i18n.t('teacherCatalog.difficulties.BASIC') },

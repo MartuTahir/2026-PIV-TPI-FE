@@ -108,12 +108,16 @@ describe('ChallengeDefinitionCardComponent', () => {
 
   it('picks the difficulty with the carousel, from its arrows and from the keyboard', () => {
     const root = elementOf(fixture);
-    const carousel = root.querySelector<HTMLElement>('app-difficulty-carousel .dcar')!;
-    expect(carousel.getAttribute('data-value')).toBe('MEDIUM');
+    const carousel = root.querySelector<HTMLElement>('generic-carousel [role="listbox"]')!;
+    const selected = (): string | undefined =>
+      carousel.querySelector('[aria-selected="true"]')?.textContent?.trim();
+    expect(carousel.getAttribute('aria-label')).toBe('Dificultad');
+    expect(selected()).toBe('Medio');
 
-    root.querySelector<HTMLButtonElement>('.dc-arrow.next')!.click();
+    root.querySelector<HTMLButtonElement>('generic-carousel .arrow.next')!.click();
     fixture.detectChanges();
     expect(component.difficulty()).toBe('ADVANCED');
+    expect(selected()).toBe('Difícil');
 
     carousel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     fixture.detectChanges();
@@ -124,7 +128,9 @@ describe('ChallengeDefinitionCardComponent', () => {
     fixture.componentRef.setInput('readOnly', true);
     fixture.detectChanges();
 
-    const next = elementOf(fixture).querySelector<HTMLButtonElement>('.dc-arrow.next')!;
+    const next = elementOf(fixture).querySelector<HTMLButtonElement>(
+      'generic-carousel .arrow.next',
+    )!;
     expect(next.disabled).toBe(true);
     expect(component.difficulty()).toBe('MEDIUM');
   });
