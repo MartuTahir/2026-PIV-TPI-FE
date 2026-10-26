@@ -5849,6 +5849,38 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.copilotProposal()).toEqual(ready);
     });
 
+    it('settles a polled READY operation without a snapshot request loop', async () => {
+      const page = openCopilot();
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
+      copilotOperation.set(operation({ status: 'READY', proposalId: ready.proposalId }));
+
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(page.copilotProposal()).toEqual(ready);
+      expect(copilotApi.selectSnapshot).toHaveBeenCalledTimes(1);
+
+      for (let tick = 0; tick < 3; tick += 1) {
+        TestBed.tick();
+        fixture.detectChanges();
+        await settled();
+      }
+
+      expect(page.copilotPhase()).toBe('ready');
+      expect(page.copilotProposal()).toEqual(ready);
+      expect(copilotApi.selectSnapshot).toHaveBeenCalledTimes(1);
+    });
+
     vitestIt.each([
       {
         name: 'stale',

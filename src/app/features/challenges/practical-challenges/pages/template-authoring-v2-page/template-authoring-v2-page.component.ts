@@ -2605,7 +2605,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     });
     effect(() => {
       const operation = this.practicalAuthoringPoller.operation();
-      if (operation) this.applyCopilotOperation(operation);
+      // The proof signals settle to null after the snapshot is verified: reading them
+      // here would rerun this effect with the same READY operation and restart the proof.
+      if (operation) untracked(() => this.applyCopilotOperation(operation));
     });
     effect(() => {
       const proof = this.copilotSnapshotProof();
