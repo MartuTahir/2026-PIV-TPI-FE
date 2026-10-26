@@ -6,6 +6,7 @@ import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import type {
+  CoursePool,
   CourseCreditScope,
   CourseCreditQuery,
   CourseCreditStudentQuery,
@@ -27,6 +28,19 @@ const STUDENTS_PAGE_LIMIT = '100';
 export class CourseAiCreditsService {
   private readonly http = inject(HttpGenericService);
 
+  poolResource(
+    query: () => CourseCreditScope | undefined,
+  ): HttpResourceRef<CoursePool | undefined> {
+    return this.http.resource<CoursePool>(() => {
+      const q = query();
+      return q?.subjectId && q.cohortId
+        ? {
+            url: '/llm/courses/' + encodeURIComponent(q.cohortId) + '/ai-budget/credits',
+            context: this.quiet(),
+          }
+        : undefined;
+    });
+  }
   summaryResource(
     query: () => CourseCreditQuery | undefined,
   ): HttpResourceRef<ProfessorCreditSummary | undefined> {

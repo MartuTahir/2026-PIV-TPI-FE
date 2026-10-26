@@ -10,9 +10,8 @@
     [disabled]="disabled()"
     (valueChange)="setValue($event)"
   />
-  <div class="hint" id="attemptsHint" role="tooltip">
-    {{ attemptsHint | t: attemptsHintParams }}
-  </div>
+  <!-- Read with the field; the visible help of the field is its "i". -->
+  <span class="tpi-sr-only" id="attemptsHint">{{ attemptsHint | t: attemptsHintParams }}</span>
 } @else if (currentKind === 'time') {
   <generic-input
     type="number"
@@ -27,7 +26,7 @@
     [disabled]="disabled()"
     (valueChange)="setValue($event)"
   />
-  <div class="hint" id="timeHint" role="tooltip">{{ timeHintKey | t: timeHintParams }}</div>
+  <span class="tpi-sr-only" id="timeHint">{{ timeHintKey | t: timeHintParams }}</span>
 } @else {
   <generic-input
     type="number"

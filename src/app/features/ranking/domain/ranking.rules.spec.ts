@@ -48,6 +48,10 @@ describe('promotion candidate / regularity risk', () => {
     expect(isCandidatePromotion(row({ zone: 'p90', lostLives: 1, mandatoryPassedPct: 100 }))).toBe(
       false,
     );
+    // A source that does not send lives does not turn a p90 student into a non-candidate.
+    expect(
+      isCandidatePromotion(row({ zone: 'p90', lostLives: null, mandatoryPassedPct: 100 })),
+    ).toBe(true);
     expect(isCandidatePromotion(row({ zone: 'none', lostLives: 0, mandatoryPassedPct: 100 }))).toBe(
       false,
     );

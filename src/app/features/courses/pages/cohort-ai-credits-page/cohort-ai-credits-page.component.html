@@ -4,11 +4,7 @@
     headingId="credits-title"
     [heading]="'courseAiCredits.title' | t"
     [description]="'courseAiCredits.description' | t"
-  >
-    <generic-button actions variant="secondary" (click)="refresh()">
-      {{ 'courseAiCredits.refresh' | t }}
-    </generic-button>
-  </app-course-tab-header>
+  />
   @if (context.cohortId(); as cohort) {
     <app-course-ai-section-nav [cohortId]="cohort" active="credits" />
   }
@@ -23,6 +19,42 @@
       [description]="'aiCredits.errors.authentication' | t"
     />
   } @else {
+    <section aria-labelledby="pool-title">
+      <h2 id="pool-title">{{ 'courseAiCredits.pool.title' | t }}</h2>
+      @if (pool.error(); as error) {
+        <app-error-state
+          [title]="'aiCredits.errors.title' | t"
+          [description]="errorMessage(error)"
+          [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+          (retry)="pool.reload()"
+        />
+      } @else if (pool.isLoading()) {
+        <p role="status">{{ 'aiCredits.loading' | t }}</p>
+      } @else if (pool.value(); as budget) {
+        <div class="balance-metrics">
+          <app-credit-amount
+            [label]="'courseAiCredits.pool.total' | t"
+            [amount]="budget.total ?? null"
+            [exactOnlyWhenFractional]="true"
+          />
+          <app-credit-amount
+            [label]="'courseAiCredits.pool.distributable' | t"
+            [amount]="
+              budget.distributableCredits === undefined || budget.distributableCredits === null
+                ? null
+                : {
+                    credits: budget.distributableCredits,
+                    exactCredits: budget.distributableCredits,
+                  }
+            "
+            [exactOnlyWhenFractional]="true"
+          />
+        </div>
+        @if (!budget.configured) {
+          <p role="status">{{ 'courseAiCredits.pool.unconfigured' | t }}</p>
+        }
+      }
+    </section>
     <section class="course-balance" aria-labelledby="course-balance-title">
       <div class="section-head">
         <h2 id="course-balance-title">{{ 'courseAiCredits.balance.title' | t }}</h2>
@@ -68,19 +100,6 @@
           }
         </div>
         <p>{{ 'courseAiCredits.balance.hint' | t }}</p>
-        <generic-section-card [title]="'courseAiCredits.balance.reservedTitle' | t">
-          <div class="reserved-detail">
-            <div class="stat-help">
-              <app-credit-amount
-                [label]="'aiCredits.balance.reserved' | t"
-                [amount]="data.financial.balance.reserved"
-                [exactOnlyWhenFractional]="true"
-              />
-              <app-help-hint [topic]="help.aiReservedCredits" />
-            </div>
-            <p>{{ 'courseAiCredits.balance.equation' | t }}</p>
-          </div>
-        </generic-section-card>
         @if (hasDebt()) {
           <generic-callout tone="warning" [title]="'aiCredits.debt.title' | t">
             <div class="balance-metrics">
@@ -107,6 +126,7 @@
       [scope]="context.query()"
       [students]="allocationStudents()"
       [canWrite]="context.canWrite()"
+      [poolReady]="poolReady()"
       [rosterComplete]="!roster.error() && roster.value()?.complete === true"
       (saved)="refreshAfterWrite()"
     />
@@ -115,7 +135,10 @@
       aria-labelledby="credit-students-title"
       [attr.aria-busy]="!allLoaded() || cursor.studentsPage.isLoading()"
     >
-      <h2 id="credit-students-title">{{ 'courseAiCredits.students.creditsTitle' | t }}</h2>
+      <div class="title-help">
+        <h2 id="credit-students-title">{{ 'courseAiCredits.students.creditsTitle' | t }}</h2>
+        <app-help-hint [topic]="help.aiStudentCreditColumns" />
+      </div>
       <div class="search">
         <generic-input
           [label]="'courses.aiConsumption.search' | t"
@@ -123,15 +146,30 @@
           [(value)]="search"
         />
       </div>
-      @if (roster.error()) {
-        <generic-callout tone="info">
+      @if (roster.error(); as error) {
+        <generic-callout tone="danger">
           {{ 'courseAiCredits.students.namesUnavailable' | t }}
+          @if (canRetry(error)) {
+            <generic-button
+              action
+              variant="ghost"
+              [disabled]="roster.isLoading()"
+              (click)="retryRoster()"
+            >
+              {{ 'aiCredits.retry' | t }}
+            </generic-button>
+          }
         </generic-callout>
       }
       @if (rosterIncomplete()) {
         <generic-callout tone="info">
           {{ 'courses.aiConsumption.rosterIncompleteTitle' | t }}
-          <generic-button action variant="ghost" (click)="roster.reload()">
+          <generic-button
+            action
+            variant="ghost"
+            [disabled]="roster.isLoading()"
+            (click)="retryRoster()"
+          >
             {{ 'aiCredits.retry' | t }}
           </generic-button>
         </generic-callout>

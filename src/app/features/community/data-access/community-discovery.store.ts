@@ -20,7 +20,7 @@ export interface DiscoverySection {
 
 /**
  * Data of the default state of the community page: «News» (recent) and «Most Rated» (popular) of
- * the selected forum. «Trending Topics» comes from the side store, which already holds the tags with their usage. Nothing is requested while
+ * the selected forum, or of the whole community in the «All forums» view. «Trending Topics» comes from the side store, which already holds the tags with their usage. Nothing is requested while
  * the page shows results instead. Provided by the community page.
  */
 @Injectable()
@@ -61,10 +61,11 @@ export class CommunityDiscoveryStore {
 
   private preview(
     tab: FeedTab,
-  ): { cohortId: string; tab: FeedTab; size: number; forumId: string } | undefined {
+  ): { cohortId: string; tab: FeedTab; size: number; forumId?: string } | undefined {
     const cohortId = this.community.currentCohortId();
+    if (!cohortId || !this.feed.isDiscovery()) return undefined;
+    // No forum selected is the «All forums» view: the sections cover the whole community.
     const forumId = this.community.selectedForum()?.id;
-    if (!cohortId || !forumId || !this.feed.isDiscovery()) return undefined;
     return { cohortId, tab, size: SECTION_SIZE, forumId };
   }
 

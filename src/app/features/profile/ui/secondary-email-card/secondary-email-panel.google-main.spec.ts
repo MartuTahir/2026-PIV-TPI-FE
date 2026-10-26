@@ -72,7 +72,10 @@ describe('SecondaryEmailPanelComponent with Google on the main e-mail', () => {
     expect(toast.success).not.toHaveBeenCalledWith(
       'Guardamos el correo. Quedó verificado con tu cuenta de Google.',
     );
-    expect(text()).toContain('Enviamos un enlace de verificación');
+    expect(toast.success).toHaveBeenCalledWith(
+      expect.any(String),
+      'Enviamos un enlace de verificación a otro@proton.me.',
+    );
   });
 
   it('still ties Google to the backup address when Google is linked with another address', () => {
