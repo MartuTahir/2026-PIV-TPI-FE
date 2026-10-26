@@ -48,8 +48,9 @@ const formatFiles = files.filter(file => /\.(ts|html|css|scss|json|md)$/.test(fi
 // .angular/cache except their own. Stylelint and Prettier share their cache files with
 // `lint:all`, so a commit warms the cache the pre-push run reads. Keep these paths in sync with
 // the `lint:all` script in package.json.
-// The ESLint cache lives only here: typed rules depend on other files, which the cache does not
-// track, so a type change elsewhere can leave a stale pass. `lint:all` runs ESLint cold and catches it.
+// ESLint shares its cache with `lint:all` too. Typed rules depend on other files, which the cache
+// does not track, so a type change elsewhere can leave a stale pass locally. CI starts without
+// the cache folder, runs `lint:all` cold and catches it.
 const ESLINT_CACHE = [
   '--cache',
   '--cache-strategy=content',
