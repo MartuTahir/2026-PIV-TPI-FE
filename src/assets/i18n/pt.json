@@ -812,6 +812,11 @@
     },
     "breakdown": {
       "title": "Como seu resultado foi calculado",
+      "loading": "Carregando os detalhes…",
+      "failed": "Não foi possível carregar os detalhes",
+      "failedBody": "Tente novamente para consultar os critérios e resultados disponíveis.",
+      "unavailable": "Os detalhes não estão disponíveis: nenhum resultado por critério ou dimensão foi informado.",
+      "labelsFailed": "Não foi possível carregar os nomes da rubrica fixada. Tente novamente.",
       "scope": "Cada avaliação tem um peso, um desempenho e uma contribuição para o resultado.",
       "partialScore": "{{ score }} de 100",
       "score": "Pontuação parcial",
@@ -837,7 +842,8 @@
         "pending": "Pendente",
         "pendingReview": "Em revisão docente",
         "notApplicable": "Não se aplica",
-        "notGraded": "Sem nota"
+        "notGraded": "Sem nota",
+        "unavailable": "Indisponível"
       },
       "found": "O que encontramos",
       "noEvidence": "A correção não informou detalhes para esta avaliação.",

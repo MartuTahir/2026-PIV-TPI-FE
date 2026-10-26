@@ -812,6 +812,11 @@
     },
     "breakdown": {
       "title": "How your result was computed",
+      "loading": "Loading the breakdown…",
+      "failed": "We could not load the breakdown",
+      "failedBody": "Try again to read the available criteria and results.",
+      "unavailable": "The breakdown is unavailable: no criterion or dimension results were provided.",
+      "labelsFailed": "We could not load the pinned rubric names. You can retry.",
       "scope": "Each evaluation has a weight, a score and a contribution to the result.",
       "partialScore": "{{ score }} out of 100",
       "score": "Partial score",
@@ -1179,7 +1184,8 @@
         "pending": "Pending",
         "pendingReview": "Under teacher review",
         "notApplicable": "Does not apply",
-        "notGraded": "Not graded"
+        "notGraded": "Not graded",
+        "unavailable": "Unavailable"
       },
       "found": "What we found",
       "noEvidence": "The correction reported no details for this evaluation.",
