@@ -91,6 +91,26 @@
       [improved]="trendCounts().IMPROVED"
     />
 
+    <generic-section-card
+      [title]="'admin.kpiDashboard.title' | t"
+      [headingLevel]="2"
+      [attr.aria-busy]="csatResource.isLoading()"
+    >
+      @if (csatResource.error()) {
+        <generic-callout tone="danger" [title]="'admin.kpiDashboard.loadError.title' | t">
+          <p>{{ 'admin.kpiDashboard.loadError.body' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="csatResource.reload()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (csatResource.hasValue()) {
+        <app-teacher-course-csat [kpi]="csatResource.value()!" />
+      } @else {
+        <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
+        <p class="tpi-sr-only" aria-live="polite">{{ 'admin.kpiDashboard.loading' | t }}</p>
+      }
+    </generic-section-card>
+
     @if (directoryUnavailable()) {
       <generic-callout
         class="names-warning"

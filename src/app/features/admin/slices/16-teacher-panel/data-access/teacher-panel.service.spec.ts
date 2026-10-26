@@ -71,6 +71,22 @@ describe('TeacherPanelService', () => {
     );
   });
 
+  it('csatResource_withoutCourse_staysIdle', () => {
+    service.csatResource(() => undefined);
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
+  it('csatResource_courseChange_encodesCourseAndKeepsFailureLocal', () => {
+    const course = signal<string | undefined>('COURSE/A');
+    service.csatResource(course);
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/backoffice/reports/courses/COURSE%2FA/kpis');
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    course.set('COURSE-B');
+    const changed = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(changed.url).toBe('/backoffice/reports/courses/COURSE-B/kpis');
+  });
+
   it('panelResource_courseChanges_queriesTheNewCourse', () => {
     // GIVEN
     const courseId = signal<string | undefined>('CURS-A');

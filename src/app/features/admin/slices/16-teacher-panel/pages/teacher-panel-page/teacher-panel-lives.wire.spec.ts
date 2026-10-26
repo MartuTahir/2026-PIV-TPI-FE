@@ -93,6 +93,21 @@ describe('TeacherPanelPageComponent lives with hearts from the wire (S3-34, S3-3
 
   function flushBackground(): void {
     httpTesting
+      .match(req => req.url.endsWith('/kpis'))
+      .forEach(req =>
+        req.flush({
+          course_id: 'CURS-1',
+          status: 'NO_DATA',
+          responses: 0,
+          distribution: {},
+          abstentions: null,
+          satisfied_pct: null,
+          detractor_pct: null,
+          insufficient_sample: false,
+          available_after_course_close: false,
+        }),
+      );
+    httpTesting
       .match(req => req.url.startsWith('/api/course/course-cohorts/'))
       .forEach(req =>
         req.flush({
@@ -124,6 +139,20 @@ describe('TeacherPanelPageComponent lives with hearts from the wire (S3-34, S3-3
       });
   }
 
+  async function settleBackground(): Promise<void> {
+    let stable = false;
+    const waiting = TestBed.inject(ApplicationRef)
+      .whenStable()
+      .then(() => {
+        stable = true;
+      });
+    while (!stable) {
+      flushBackground();
+      await new Promise(resolve => setTimeout(resolve));
+    }
+    await waiting;
+  }
+
   async function renderWith(panel: WireTeacherPanel): Promise<void> {
     TestBed.configureTestingModule({
       imports: [TeacherPanelPageComponent],
@@ -149,10 +178,10 @@ describe('TeacherPanelPageComponent lives with hearts from the wire (S3-34, S3-3
     const req = httpTesting.expectOne('/api/backoffice/reports/courses/CURS-1/teacher');
     req.flush(panel);
 
-    await TestBed.inject(ApplicationRef).whenStable();
+    await settleBackground();
     fixture.detectChanges();
     flushBackground();
-    await TestBed.inject(ApplicationRef).whenStable();
+    await settleBackground();
     fixture.detectChanges();
   }
 

@@ -7,6 +7,7 @@ import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.intercep
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
+import { CsatKpi } from '../../15-kpi-dashboard/data-access/csat-kpi.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 import {
   ManualNoticeResult,
@@ -30,6 +31,19 @@ export function courseCohortEndpoint(courseId: string): string {
 export class TeacherPanelService {
   private readonly httpService = inject(HttpGenericService);
   private readonly permissions = inject(PermissionsService);
+
+  /** Course-scoped survey aggregates; failures stay local to the optional CSAT section. */
+  csatResource(courseId: () => string | undefined): HttpResourceRef<CsatKpi | undefined> {
+    return this.httpService.resource<CsatKpi>(() => {
+      const id = courseId()?.trim();
+      return id
+        ? {
+            url: `/backoffice/reports/courses/${encodeURIComponent(id)}/kpis`,
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
+    });
+  }
 
   /**
    * One cohort (T02 `GET /course/course-cohorts/{id}`), to show the course on screen by its name

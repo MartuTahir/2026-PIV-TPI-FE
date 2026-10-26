@@ -1,0 +1,37 @@
+@switch (status()) {
+  @case ('NO_DATA') {
+    <generic-empty-state
+      [title]="'admin.kpiDashboard.noData.title' | t"
+      [description]="'admin.kpiDashboard.noData.description' | t"
+    />
+  }
+  @case ('INSUFFICIENT_SAMPLE') {
+    <generic-callout tone="warning" [title]="'admin.kpiDashboard.insufficientSample.title' | t">
+      <p>{{ 'admin.kpiDashboard.insufficientSample.body' | t }}</p>
+    </generic-callout>
+  }
+  @case ('AVAILABLE_AFTER_COURSE_CLOSE') {
+    <generic-callout tone="info" [title]="'admin.kpiDashboard.availableAfterClose.title' | t">
+      <p>{{ 'admin.kpiDashboard.availableAfterClose.body' | t }}</p>
+    </generic-callout>
+  }
+  @case ('AVAILABLE') {
+    <div class="csat-stats">
+      <generic-stat
+        [label]="'admin.kpiDashboard.kpi.satisfaction.label' | t"
+        [value]="formatPercent(kpi().satisfiedPct)"
+        [hint]="'admin.kpiDashboard.kpi.satisfaction.hint' | t"
+      />
+      <generic-stat
+        [label]="'admin.kpiDashboard.kpi.detractors.label' | t"
+        [value]="formatPercent(kpi().detractorPct)"
+        [hint]="'admin.kpiDashboard.kpi.detractors.hint' | t"
+      />
+      <generic-stat
+        [label]="'admin.kpiDashboard.kpi.responses.label' | t"
+        [value]="formatCount(kpi().responses)"
+        [hint]="'admin.kpiDashboard.kpi.responses.hint' | t"
+      />
+    </div>
+  }
+}

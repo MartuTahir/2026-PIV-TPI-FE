@@ -24,6 +24,7 @@ import {
   spanishSubset,
 } from '../../../../../../core/i18n/i18n-testing';
 import { I18nPort } from '../../../../../../core/i18n';
+import { RegionalFormatService, formatAmount } from '../../../../../../core/format';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -163,6 +164,8 @@ describe('TeacherPanelPageComponent', () => {
   let freshnessReads: TestRequest[];
   /** What those reads are answered with: the stats of the sources, or an error status. */
   let freshness: SourceIngestionStats[] | number;
+  let csat: CsatKpi | number;
+  let csatReads: number;
   const dashboardAlerts = signal<Alert[]>([]);
   const dashboardKpis = signal<CsatKpi[]>([]);
 
@@ -173,6 +176,8 @@ describe('TeacherPanelPageComponent', () => {
     lookups = [];
     freshnessReads = [];
     freshness = [];
+    csat = dashboardKpi('CURS-1');
+    csatReads = 0;
     dashboardAlerts.set([]);
     dashboardKpis.set([]);
     await TestBed.configureTestingModule({
@@ -186,6 +191,7 @@ describe('TeacherPanelPageComponent', () => {
             'admin.backoffice.ingestion.freshnessBadge',
             'admin.teamNames',
             'admin.teacherPanel.page',
+            'admin.kpiDashboard',
             'admin.teacherPanel.summary',
             'admin.teacherPanel.courseForm',
             'admin.teacherPanel.lives',
@@ -195,6 +201,12 @@ describe('TeacherPanelPageComponent', () => {
           ),
         ),
         { provide: Router, useValue: { navigate } },
+        {
+          provide: RegionalFormatService,
+          useValue: {
+            number: (value: number, digits: string): string => formatAmount(value, 'es-AR', digits),
+          },
+        },
         { provide: BackofficeStatusService, useValue: { alerts: dashboardAlerts } },
         { provide: KpiDashboardService, useValue: { courseKpis: dashboardKpis } },
       ],
@@ -211,6 +223,7 @@ describe('TeacherPanelPageComponent', () => {
     answerCohort();
     answerLookups();
     answerFreshness();
+    answerCsat();
     http.verify();
     vi.restoreAllMocks();
     vi.useRealTimers();
@@ -324,6 +337,46 @@ describe('TeacherPanelPageComponent', () => {
     return open.length;
   }
 
+  function answerCsat(): void {
+    http
+      .match(request => /\/reports\/courses\/[^/]+\/kpis$/.test(request.url))
+      .filter(request => !request.cancelled)
+      .forEach(request => {
+        csatReads++;
+        if (typeof csat === 'number') {
+          request.flush({ message: 'unavailable' }, { status: csat, statusText: 'x' });
+        } else {
+          request.flush(csat);
+        }
+      });
+  }
+
+  it('csat_failedLoad_keepsStudentsAndCanRetryIndependently', async () => {
+    csat = 503;
+    openCourse();
+    await answer(panel());
+    expect(element().textContent).toContain('Error al cargar KPIs');
+    expect(fixture.componentInstance.rows().length).toBe(3);
+    csat = {
+      ...dashboardKpi('CURS-1'),
+      status: 'AVAILABLE',
+      responses: 20,
+      satisfiedPct: 85,
+      detractorPct: 10,
+    };
+    fixture.componentInstance.csatResource.reload();
+    await settle();
+    expect(element().textContent).toContain('85,0 %');
+    expect(fixture.componentInstance.rows().length).toBe(3);
+    http.expectNone(PANEL_URL);
+  });
+
+  it('csat_deniedCourse_doesNotReadSurveyAggregates', async () => {
+    openCourse();
+    await fail(403);
+    expect(csatReads).toBe(0);
+  });
+
   /**
    * Waits for the page to be stable while it answers the reads of the freshness. The page sends
    * that read while it settles, and a read nobody answers would keep it from ever being stable.
@@ -335,6 +388,7 @@ describe('TeacherPanelPageComponent', () => {
     });
     while (!stable) {
       answerFreshness();
+      answerCsat();
       await new Promise(resolve => setTimeout(resolve));
     }
     await waiting;
@@ -1093,7 +1147,7 @@ describe('TeacherPanelPageComponent', () => {
         fixture.detectChanges();
         answerMyCourses();
         await readCohortIfAsked();
-        await fixture.whenStable();
+        await whenStableAnsweringFreshness();
         fixture.detectChanges();
         open = http.match(request => request.url.startsWith(PROFILE_URL));
         for (const request of open) {

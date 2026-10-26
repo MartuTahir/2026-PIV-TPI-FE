@@ -24,6 +24,7 @@ import {
   GenericInput,
   GenericLevelBadge,
   GenericProgress,
+  GenericSectionCard,
   GenericSkeleton,
   GenericTable,
   GenericTableAction,
@@ -58,6 +59,7 @@ import {
   toIdentityMap,
 } from '../../data-access/teacher-panel.models';
 import { TeacherPanelService } from '../../data-access/teacher-panel.service';
+import { TeacherCourseCsatComponent } from '../../ui/course-csat/course-csat.component';
 import { TEACHER_PANEL_HELP_TOPICS } from '../../help-topics';
 import {
   DETAIL_ACTION,
@@ -125,6 +127,7 @@ export const SEARCH_MIN_LENGTH = 2;
     GenericEmptyState,
     GenericInput,
     GenericProgress,
+    GenericSectionCard,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
@@ -134,6 +137,7 @@ export const SEARCH_MIN_LENGTH = 2;
     TeacherPanelFilterMenuComponent,
     TeacherPanelLivesHeartsComponent,
     TeacherPanelRiskSummaryComponent,
+    TeacherCourseCsatComponent,
     TeacherPanelStudentComparatorComponent,
     TeacherPanelStudentDetailComponent,
     ManualNoticeModalComponent,
@@ -196,6 +200,16 @@ export class TeacherPanelPageComponent {
   });
 
   readonly panelResource = this.teacherPanel.panelResource(() => this.course());
+
+  /** Stable course identity prevents a panel refresh from starting a second survey request. */
+  private readonly csatCourse = computed(() =>
+    this.panel()?.courseId === this.course() && !isAccessDenied(this.panelResource.error())
+      ? this.course()
+      : undefined,
+  );
+
+  /** Survey data is requested only after course access succeeds, independently of student data. */
+  readonly csatResource = this.teacherPanel.csatResource(() => this.csatCourse());
 
   /**
    * Whether the list of courses is still on its way: not asked for yet by a role that gets one, or
@@ -804,6 +818,7 @@ export class TeacherPanelPageComponent {
    */
   refresh(): void {
     this.panelResource.reload();
+    this.csatResource.reload();
     this.userLookup.retryFailed();
   }
 
@@ -830,5 +845,8 @@ export class TeacherPanelPageComponent {
       return;
     }
     this.panelResource.reload();
+    if (!this.csatResource.isLoading()) {
+      this.csatResource.reload();
+    }
   }
 }
