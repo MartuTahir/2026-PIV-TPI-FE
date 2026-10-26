@@ -33,6 +33,7 @@ import {
 } from '../../ui/quiz-composer/quiz-composer.models';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
+import { AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 
 const challengeId = '11111111-1111-4111-8111-111111111111';
@@ -2006,6 +2007,107 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.editLoad()).toBe('failed');
       expect(page.selected()).toEqual([]);
+    });
+  });
+  describe('create with AI', () => {
+    const aiItems: TheoryItem[] = [firstQuestion, secondQuestion, thirdQuestion].map(item => ({
+      ...item,
+      payload: {},
+      criterion: {},
+    }));
+    const aiResult = (overrides: Partial<AiQuizResult> = {}): AiQuizResult => ({
+      requestId: 'req-1',
+      items: aiItems,
+      imports: aiItems.map((_item, index) => ({
+        position: index + 1,
+        outcome: 'created' as const,
+      })),
+      skipped: 0,
+      ...overrides,
+    });
+    const aiButton = (): HTMLElement | undefined =>
+      [...element.querySelectorAll<HTMLElement>('.head-buttons generic-button')].find(button =>
+        button.textContent?.includes('Crear con IA'),
+      );
+
+    it('offers "Crear con IA" when the quiz is composed for a course', async () => {
+      await start();
+      expect(aiButton()).toBeDefined();
+      expect(page.aiQuizCohortId()).toBe(courseCohortId);
+    });
+
+    it('opens the dialog from its button, and it reads the material of that course', async () => {
+      await start();
+      expect(element.querySelector('app-ai-quiz-dialog')).toBeNull();
+
+      aiButton()?.querySelector('button')?.click();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(page.aiQuizOpen()).toBe(true);
+      expect(element.querySelector('app-ai-quiz-dialog')).not.toBeNull();
+      http
+        .expectOne(
+          candidate =>
+            candidate.url === `/api/llm/v1/courses/${courseCohortId}/generation-material/documents`,
+        )
+        .flush({ items: [] });
+    });
+
+    it('does not offer it without a course: the questions would have nowhere to land', async () => {
+      route.snapshot = { queryParamMap: convertToParamMap({}) };
+      await start();
+      expect(aiButton()).toBeUndefined();
+      expect(page.aiQuizCohortId()).toBeUndefined();
+    });
+
+    it('brings the AI questions in, splits the points to 100,00 and opens the review (CA2, CA7)', async () => {
+      await start();
+      page.onAiQuizCompleted(aiResult());
+      fixture.detectChanges();
+
+      expect(page.step()).toBe('review');
+      expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'bank', 'bank']);
+      // The cents that do not divide go to the first ones, as the composer always does.
+      expect(points()).toEqual(['33,34', '33,33', '33,33']);
+      expect(element.querySelector('.review-facts')?.textContent).toContain('100,00 / 100,00');
+      expect(element.textContent).toContain('Se agregaron 3 preguntas generadas con IA');
+      // Nothing is saved until the professor says so (CA3).
+      expect(compose).not.toHaveBeenCalled();
+    });
+
+    it('says how many questions did not get in, when some were left out or rejected (CA6)', async () => {
+      await start();
+      page.onAiQuizCompleted(
+        aiResult({
+          items: aiItems.slice(0, 2),
+          imports: [
+            { position: 1, outcome: 'created' },
+            { position: 2, outcome: 'existing' },
+            { position: 3, outcome: 'failed', reason: 'rechazada' },
+          ],
+          skipped: 1,
+        }),
+      );
+      fixture.detectChanges();
+      expect(points()).toEqual(['50,00', '50,00']);
+      expect(element.textContent).toContain(
+        'Se agregaron 2 preguntas generadas con IA. 2 no entraron',
+      );
+    });
+
+    it('goes to the review of the draft when the flow leaves it to be reviewed by hand', async () => {
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      await start();
+      page.aiQuizOpen.set(true);
+      page.onAiQuizReviewDraft('req-9');
+      expect(page.aiQuizOpen()).toBe(false);
+      expect(navigate).toHaveBeenCalledWith([
+        '/challenges/theoretical/generator',
+        courseCohortId,
+        'requests',
+        'req-9',
+      ]);
     });
   });
 });

@@ -196,6 +196,31 @@ export class QuestionGeneratorService {
   }
 
   /**
+   * Reads one generation request once (E3). `requestResource` is for a page that shows the status;
+   * the flow that builds a whole quiz follows the request in code, so it needs the value itself.
+   * @param cohortId the course cohort
+   * @param requestId the generation request
+   * @returns the request as it is now
+   */
+  fetchRequest(cohortId: string, requestId: string): Observable<GenerationRequest> {
+    return this.httpService.get<GenerationRequest>(generationRequestPath(cohortId, requestId), {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
+  }
+
+  /**
+   * Reads the latest version of a draft once (E4), for the flow that reviews it in code.
+   * @param cohortId the course cohort
+   * @param requestId the generation request
+   * @returns the draft as it is now
+   */
+  fetchDraft(cohortId: string, requestId: string): Observable<DraftView> {
+    return this.httpService.get<DraftView>(draftPath(cohortId, requestId), {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
+  }
+
+  /**
    * The latest version of the draft of a request, or a given one (E4).
    * @param cohortId the course cohort
    * @param requestId the generation request
