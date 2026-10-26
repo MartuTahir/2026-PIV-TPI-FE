@@ -481,6 +481,30 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowOf('PAR-01')?.textContent).not.toContain('Aún sin conexión');
   });
 
+  it('names a pending area using its readable label instead of its internal code', async () => {
+    await createFixture({
+      value: [{ ...apiParameters[0], readiness: 'PLANNED', ownerMicroservice: 'T10_ROADMAP' }],
+    });
+
+    expect(rowOf('PAR-01')?.textContent).toContain('Esperando a Roadmap y Módulos');
+    expect(rowOf('PAR-01')?.textContent).not.toContain('T10_ROADMAP');
+  });
+
+  it('keeps a pending badge meaningful when the area is missing or unknown', async () => {
+    await createFixture({
+      value: [
+        { ...apiParameters[0], readiness: 'PLANNED' },
+        { ...apiParameters[1], readiness: 'PLANNED', ownerMicroservice: 'UNKNOWN_SERVICE' },
+      ],
+    });
+
+    for (const parameter of apiParameters.slice(0, 2)) {
+      expect(rowOf(parameter.key)?.textContent).toContain('Aún no disponible');
+      expect(rowOf(parameter.key)?.textContent).not.toContain('Esperando a');
+      expect(rowOf(parameter.key)?.textContent).not.toContain('UNKNOWN_SERVICE');
+    }
+  });
+
   it('should not list PAR-27: the system settings screen edits it', async () => {
     await createFixture({
       value: [

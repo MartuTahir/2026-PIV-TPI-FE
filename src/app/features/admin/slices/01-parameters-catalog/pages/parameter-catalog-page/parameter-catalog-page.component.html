@@ -80,10 +80,7 @@
             }
             @if (row['readiness'] === 'PLANNED') {
               <generic-badge tone="gold" size="sm">
-                {{
-                  'admin.backoffice.parameters.catalog.plannedBadge'
-                    | t: { micro: row['ownerMicroservice'] || '' }
-                }}
+                {{ row['plannedLabel'] }}
               </generic-badge>
             }
             @if (row['drift']) {
