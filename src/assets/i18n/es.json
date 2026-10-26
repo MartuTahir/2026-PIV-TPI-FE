@@ -4372,6 +4372,11 @@
         "title": "Modo dislexia",
         "step1": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás."
       },
+      "whitelistRequest": {
+        "title": "Solicitar habilitación",
+        "step1": "Pedís que se habilite el email de un colega o ayudante antes de que se registre.",
+        "step2": "Un administrador o gestor revisa la solicitud. El email tiene que ser institucional."
+      },
       "signOut": {
         "title": "Cerrar sesión",
         "step1": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas.",
@@ -13268,6 +13273,7 @@
         "deactivateDraft": "No se pudo dar de baja el borrador del curso.",
         "createSubject": "Revisá que el backend esté activo y que la institución exista.",
         "loadSubjects": "No se pudieron cargar los cursos bases. Revisá que el backend esté activo.",
+        "loadCohortOptions": "No se pudieron cargar las opciones para crear la cursada. Volvé a intentarlo.",
         "createCourse": "Revisá que el backend esté activo y que los datos del curso sean válidos.",
         "cloneCourse": "No se pudo clonar el curso. Revisá que el backend esté activo y los datos sean válidos.",
         "createCourseForbidden": "Tu rol no puede crear cursos. Pedile a un gestor de tu institución que lo haga.",
@@ -13360,7 +13366,8 @@
       "emptyTitle": "Sin materias",
       "emptyDescription": "No se encontraron materias con el criterio ingresado.",
       "cardMode": {
-        "label": "Abrir cursos en Modo Aventura"
+        "label": "Abrir cursos en Modo Aventura",
+        "hint": "El Modo Aventura abre el mapa 3D interactivo; desactivado muestra el temario directo."
       }
     },
     "studentCard": {
@@ -13881,6 +13888,7 @@
       "activatedBody": "El curso quedó activo y su código de invitación fue generado correctamente.",
       "clonedBody": "Curso clonado exitosamente.",
       "cloneError": "No se pudo clonar el curso.",
+      "cloneOptionsError": "No se pudieron cargar las opciones para clonar el curso. Volvé a intentarlo.",
       "readOnlyArchived": "El curso está archivado: su configuración ya no se puede modificar.",
       "readOnlyAccess": "Tenés acceso de solo lectura en este curso: podés ver su configuración, pero no modificarla.",
       "activationErrors": {
@@ -13983,7 +13991,17 @@
         "cancel": "Seguir editando"
       },
       "aiRequested": "Pedido de IA registrado. La IA se enciende sola cuando la calibración quede activa.",
-      "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa."
+      "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.",
+      "activationReadiness": {
+        "title": "Estado de requisitos para activar",
+        "description": "Revisá las condiciones previas antes de pasar la cohorte a estado Activo.",
+        "datesValid": "Rango de fechas de cursada configurado",
+        "datesInvalid": "Falta definir fechas de inicio y fin válidas",
+        "calibrationApproved": "Calibración de IA aprobada",
+        "calibrationPending": "Calibración de IA pendiente de aprobación",
+        "calibrationNotRequired": "Calibración de IA no requerida (IA desactivada)",
+        "rosterInfo": "Padrón de estudiantes (opcional para activar)"
+      }
     },
     "settingsForm": {
       "identification": "Identificación",
@@ -14972,7 +14990,9 @@
       "memberCount": "{{ count }} integrantes",
       "memberCountOne": "1 integrante",
       "addNoCount": "← Añadir",
-      "removeNoCount": "Quitar →"
+      "removeNoCount": "Quitar →",
+      "inOtherGroup": "Ya en: {{ groups }}",
+      "selectAll": "Todos"
     },
     "professorAssignment": {
       "title": "Asignar profesor",
@@ -24986,7 +25006,6 @@
     "goal": "Meta",
     "courseBuilder": "Constructor del curso",
     "badge": "Insignia",
-    "whitelistRequest": "Solicitar lista blanca",
     "survey": "Responder encuesta",
     "iaAlerts": "Alertas de IA",
     "iaCalibration": "Calibración del curso",
