@@ -42,6 +42,7 @@ import {
   gradeText,
   hasFeedbackContent,
   hasUnpublishedDraft,
+  isFixedPlanSummary,
   rebaseWorkingCopy,
   sameCopy,
   workingCopyOf,
@@ -466,7 +467,7 @@ export class GradingFeedbackComponent {
 
   readonly summaryText = computed(() => {
     const summary = this.source().summary.trim();
-    return summary ? summary : null;
+    return summary && !isFixedPlanSummary(summary) ? summary : null;
   });
   readonly criteriaRows = computed(() =>
     this.source().criteria.map(criterion => ({

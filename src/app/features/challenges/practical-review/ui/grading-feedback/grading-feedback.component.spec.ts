@@ -141,6 +141,24 @@ describe('GradingFeedbackComponent', () => {
     expect(host().textContent).toContain('Extraé la constante repetida.');
   });
 
+  it('does not read the fixed summary of a plan publication', () => {
+    render({
+      published: {
+        ...published,
+        content: {
+          ...published.content,
+          summary:
+            'Automatic evaluation completed. Consult the original criterion breakdown and required minima.',
+        },
+      },
+      draft: null,
+    });
+
+    expect(host().textContent).not.toContain('Automatic evaluation completed');
+    expect(host().textContent).not.toContain('Resumen');
+    expect(host().textContent).toContain('Extraé la constante repetida.');
+  });
+
   it('marks feedback amended by the teacher', () => {
     render({ published: { ...published, teacherModified: true }, draft: null });
 

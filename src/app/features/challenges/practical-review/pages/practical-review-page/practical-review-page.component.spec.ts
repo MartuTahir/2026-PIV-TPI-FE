@@ -2540,6 +2540,31 @@ describe('PracticalReviewPageComponent', () => {
       expect(text().split('Resumen publicado.').length).toBe(2);
     });
 
+    it('does not show the fixed summary of a plan publication, nor its copy in the technical block', async () => {
+      const fixed =
+        'Automatic evaluation completed. Consult the original criterion breakdown and required minima.';
+      await openReady(
+        [],
+        review({}, { correction: { ...correction(), feedback: [fixed], feedback_items: [] } }),
+      );
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: {
+          published: {
+            ...WIRE_FEEDBACK,
+            content: { summary: fixed, criteria: [], comments: [] },
+          },
+          draft: null,
+        },
+      });
+
+      expect(fixture.componentInstance.showGradingFeedback()).toBe(false);
+      expect(fixture.componentInstance.showTechnical()).toBe(false);
+      expect(text()).not.toContain('Automatic evaluation completed');
+    });
+
     it('keeps the published summary for the student even without observations on the code', async () => {
       await openReady();
       await answerStudentDelivery();

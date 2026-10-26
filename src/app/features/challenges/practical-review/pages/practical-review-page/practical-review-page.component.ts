@@ -80,7 +80,11 @@ import {
   ReviewError,
 } from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
-import { editHasChanges, gradingFeedbackOf } from '../../data-access/grading-feedback.rules';
+import {
+  editHasChanges,
+  gradingFeedbackOf,
+  isFixedPlanSummary,
+} from '../../data-access/grading-feedback.rules';
 import { LlmGradingRubricService } from '../../../practical-challenges/data-access/llm-grading-rubric.service';
 import {
   GradingFeedbackComponent,
@@ -668,7 +672,7 @@ export class PracticalReviewPageComponent {
     const content = view.published?.content;
     return (
       !!content &&
-      ((content.summary ?? '').trim() !== '' ||
+      ((!isFixedPlanSummary(content.summary) && (content.summary ?? '').trim() !== '') ||
         content.comments.length > 0 ||
         (content.criteria.length > 0 && !this.criteriaInTable()))
     );
@@ -1070,7 +1074,7 @@ export class PracticalReviewPageComponent {
     const summary = this.showGradingFeedback()
       ? this.gradingFeedback().published?.content.summary?.trim()
       : undefined;
-    return this.legacyLines().filter(line => line.trim() !== summary);
+    return this.legacyLines().filter(line => line.trim() !== summary && !isFixedPlanSummary(line));
   });
 
   /**
