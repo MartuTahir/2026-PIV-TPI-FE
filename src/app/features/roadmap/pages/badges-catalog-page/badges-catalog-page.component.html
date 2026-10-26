@@ -202,6 +202,26 @@
     </generic-callout>
   }
 
+  @if (!loading() && !loadError()) {
+    @if (nodeOptionsFailed()) {
+      <generic-callout
+        id="badge-node-options-error"
+        role="status"
+        tone="warning"
+        [title]="'badges.catalog.nodesLoadErrorTitle' | t"
+      >
+        <p>{{ 'badges.catalog.nodesLoadErrorDescription' | t }}</p>
+        <generic-button action variant="ghost" size="sm" (click)="retry()">
+          {{ 'badges.catalog.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (nodeOptionsLoading()) {
+      <div id="badge-node-options-loading" aria-busy="true">
+        <generic-spinner size="sm" [label]="'badges.catalog.nodesLoading' | t" />
+      </div>
+    }
+  }
+
   @if (loading()) {
     <div class="catalog-loading" aria-busy="true">
       <generic-spinner size="lg" [label]="'badges.catalog.loading' | t" />

@@ -132,7 +132,10 @@ describe('TeacherPanelPageComponent lives with hearts from the wire (S3-34, S3-3
         provideHttpClientTesting(),
         provideRouter([]),
         provideSpanishI18n(),
-        // Shared with the backoffice dashboard; stubbed so the panel only reads its own report.
+        // The page reads both to offer the courses the overview already knows. `BackofficeStatus`
+        // is provided by the admin shell (one instance shared with the counters in the navigation),
+        // so a standalone mount has to stub it; `KpiDashboard` is root-provided, but its resource
+        // would request the platform KPIs and leave the test with an open request.
         { provide: BackofficeStatusService, useValue: { alerts: signal([]) } },
         { provide: KpiDashboardService, useValue: { courseKpis: signal([]) } },
       ],

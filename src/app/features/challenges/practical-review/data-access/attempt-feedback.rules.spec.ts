@@ -700,17 +700,15 @@ describe('resultBreakdown', () => {
     expect(remaining).toEqual(groupFindings(dimensions));
   });
 
-  it('preserves the academic threshold and its inclusivity without named criteria', () => {
-    for (const criteria of [[], [{ criterionId: 'tests', label: null, score: 50 }]]) {
-      const view = resultBreakdown(
-        dimensions,
-        result({ approvalThreshold: '6', maxScore: '10', thresholdInclusive: true, criteria }),
-      );
-      expect(view?.kind).toBe('dimensions');
-      expect(view?.passingThreshold).toBe(60);
-      expect(view?.thresholdInclusive).toBe(true);
-      expect(view?.total).toBe(42);
-    }
+  it('preserves the academic threshold and its inclusivity without criteria', () => {
+    const view = resultBreakdown(
+      dimensions,
+      result({ approvalThreshold: '6', maxScore: '10', thresholdInclusive: true, criteria: [] }),
+    );
+    expect(view?.kind).toBe('dimensions');
+    expect(view?.passingThreshold).toBe(60);
+    expect(view?.thresholdInclusive).toBe(true);
+    expect(view?.total).toBe(42);
   });
 
   it('prefers the named criteria Motor keeps, with their minimums and the threshold', () => {
@@ -752,15 +750,97 @@ describe('resultBreakdown', () => {
       belowMinimum: true,
       feedback: '7 of 14',
     });
-    expect(design).toMatchObject({ grader: 'ai', state: 'pending' });
+    expect(design).toMatchObject({ grader: 'ai', state: 'unavailable' });
   });
 
-  it('falls back to the dimensions while a criterion has no name', () => {
+  it('keeps criteria even when a label is absent', () => {
     const view = resultBreakdown(
       dimensions,
       result({ criteria: [{ criterionId: 'tests', label: null, score: 50 }] }),
     );
-    expect(view?.kind).toBe('dimensions');
+    expect(view?.kind).toBe('criteria');
+    expect(view?.rows[0]).toMatchObject({ label: 'tests', score: 50 });
+  });
+
+  it('joins pinned names by id and preserves incomplete mixed results without calculating numbers', () => {
+    const view = resultBreakdown(
+      undefined,
+      result({
+        criteria: [
+          {
+            criterionId: 'tests',
+            label: 'Tests',
+            source: 'DETERMINISTIC',
+            score: 0,
+            contribution: 0,
+          },
+          { criterionId: 'design', label: ' ', source: 'NON_DETERMINISTIC', score: null },
+        ],
+      }),
+      [
+        {
+          criterionId: 'design',
+          label: 'Pinned design',
+          description: 'Original expectations',
+          weight: '35',
+        },
+      ],
+    );
+    expect(view?.rows).toHaveLength(2);
+    expect(view?.rows[0]).toMatchObject({
+      score: 0,
+      contribution: 0,
+      weight: null,
+      grader: 'automatic',
+    });
+    expect(view?.rows[1]).toMatchObject({
+      label: 'Pinned design',
+      description: 'Original expectations',
+      weight: 35,
+      score: null,
+      contribution: null,
+      minimum: null,
+      grader: 'ai',
+    });
+  });
+
+  it('uses only published criterion identities and pinned weights when numeric results are absent', () => {
+    const view = resultBreakdown(
+      undefined,
+      result(),
+      [
+        { criterionId: 'design', label: 'Pinned design', description: 'Original', weight: 35 },
+        { criterionId: 'unused', label: 'Not evaluated', description: '', weight: 65 },
+      ],
+      {
+        grade: 85,
+        content: {
+          summary: 'Published',
+          criteria: [{ criterionId: 'design', feedback: 'Score 90 in prose' }],
+          comments: [],
+        },
+      },
+    );
+    expect(view?.rows).toHaveLength(1);
+    expect(view?.rows[0]).toMatchObject({
+      label: 'Pinned design',
+      weight: 35,
+      score: null,
+      contribution: null,
+      minimum: null,
+      state: 'unavailable',
+      feedback: 'Score 90 in prose',
+      testsTotal: null,
+    });
+    expect(view?.total).toBeNull();
+  });
+
+  it('does not create result rows from a pinned rubric alone', () => {
+    expect(
+      resultBreakdown(undefined, result(), [
+        { criterionId: 'design', label: 'Design', description: '', weight: 100 },
+      ]),
+    ).toBeNull();
   });
 
   it('returns null when no source can be shown', () => {
@@ -776,5 +856,108 @@ describe('resultBreakdown', () => {
     expect(rubricView(base)?.weights.map(w => w.dimension)).not.toContain('CUSTOM_CRITERIA');
     const withBlock = rubricView({ ...base, weights: { ...base.weights, customCriteria: 10 } });
     expect(withBlock?.weights.at(-1)).toEqual({ dimension: 'CUSTOM_CRITERIA', weight: 10 });
+  });
+});
+
+describe('resultBreakdown with the minimums of the grading plan', () => {
+  const criteria = [
+    { criterionId: 'correctness', score: 100, weight: 40 },
+    { criterionId: 'quiero_queque', score: 67, weight: 60 },
+  ];
+  const plan = (patch: Partial<NonNullable<Correction['gradingPlan']>> = {}) => ({
+    failedMinimumItemIds: ['quiero_queque'],
+    items: [
+      { itemId: 'correctness' },
+      { itemId: 'quiero_queque', minimum: 70, label: 'Cumple lo pedido' },
+    ],
+    ...patch,
+  });
+
+  it('names the criterion under its minimum when Motor sent no minimum for it', () => {
+    const view = resultBreakdown(correction(), result({ criteria }), [], null, plan());
+    const named = view?.rows.find(row => row.id === 'quiero_queque');
+
+    expect(named).toMatchObject({ minimum: 70, belowMinimum: true, label: 'Cumple lo pedido' });
+    expect(view?.rows.find(row => row.id === 'correctness')).toMatchObject({
+      minimum: null,
+      belowMinimum: false,
+      label: 'correctness',
+    });
+  });
+
+  it('keeps what Motor sent for a criterion and adds nothing without a plan', () => {
+    const withMinimum = resultBreakdown(
+      correction(),
+      result({
+        criteria: [{ criterionId: 'quiero_queque', score: 90, minimum: 80, minimumMet: true }],
+      }),
+    );
+    expect(withMinimum?.rows[0]).toMatchObject({ minimum: 80, belowMinimum: false });
+
+    const bare = resultBreakdown(correction(), result({ criteria }));
+    expect(bare?.rows.every(row => row.minimum === null && !row.belowMinimum)).toBe(true);
+  });
+
+  it('reads the plan of the correction itself when no other plan is given', () => {
+    const view = resultBreakdown(correction({ gradingPlan: plan() }), result({ criteria }));
+
+    expect(view?.rows.find(row => row.id === 'quiero_queque')?.belowMinimum).toBe(true);
+  });
+
+  it('does not mark a criterion the plan did not fail', () => {
+    const view = resultBreakdown(
+      correction(),
+      result({ criteria }),
+      [],
+      null,
+      plan({ failedMinimumItemIds: [] }),
+    );
+
+    expect(view?.rows.find(row => row.id === 'quiero_queque')).toMatchObject({
+      minimum: 70,
+      belowMinimum: false,
+    });
+  });
+});
+
+describe('resultBreakdown explanations', () => {
+  const published = {
+    feedbackId: 'f1',
+    grade: 80,
+    origin: 'AUTOMATIC',
+    teacherModified: true,
+    revision: 2,
+    publishedAt: '2026-10-20T12:00:00Z',
+    content: {
+      summary: 'Resumen.',
+      criteria: [{ criterionId: 'design', feedback: 'Texto editado por el docente.' }],
+      comments: [],
+    },
+  };
+
+  it('shows the published explanation when the teacher edited the one Motor kept', () => {
+    const view = resultBreakdown(
+      correction(),
+      result({
+        criteria: [{ criterionId: 'design', score: 80, feedback: 'Texto original de Motor.' }],
+      }),
+      [],
+      published,
+    );
+
+    expect(view?.rows[0].feedback).toBe('Texto editado por el docente.');
+  });
+
+  it('keeps what Motor sent when nothing was published for the criterion', () => {
+    const view = resultBreakdown(
+      correction(),
+      result({
+        criteria: [{ criterionId: 'design', score: 80, feedback: 'Texto original de Motor.' }],
+      }),
+      [],
+      { ...published, content: { ...published.content, criteria: [] } },
+    );
+
+    expect(view?.rows[0].feedback).toBe('Texto original de Motor.');
   });
 });

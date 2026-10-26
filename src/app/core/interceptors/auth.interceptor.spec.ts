@@ -69,6 +69,7 @@ describe('authInterceptor', () => {
   });
 
   afterEach(() => {
+    window.history.pushState({}, '', '/');
     httpTestingController.verify();
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
@@ -170,6 +171,33 @@ describe('authInterceptor', () => {
       '/onboarding/github/callback?code=test-code&state=test-state',
     ])('does not navigate from the OAuth callback %s and propagates the error', callbackUrl => {
       routerSpy.url = callbackUrl;
+      let errorResponse: unknown;
+
+      httpClient.get('/api/notifications/unread-count').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+
+    it('does not navigate when the browser is on the callback and the router has not resolved it yet', () => {
+      routerSpy.url = '/';
+      window.history.pushState({}, '', '/vinculacion/callback?code=test-code&state=test-state');
       let errorResponse: unknown;
 
       httpClient.get('/api/notifications/unread-count').subscribe({
