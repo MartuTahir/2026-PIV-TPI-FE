@@ -41,6 +41,17 @@
   overflow-wrap: anywhere;
 }
 
+/* Both bounds read the same: the kit field stacks its date and time in this narrow column. */
+.window-grid generic-date-time-field ::ng-deep .parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.window-grid generic-date-time-field ::ng-deep .parts > * {
+  width: 100%;
+}
+
 .window-grid > generic-select,
 .window-grid > generic-input,
 .window-grid > generic-date-time-field {
@@ -60,9 +71,23 @@
   min-width: 0;
 }
 
-.rule-options {
-  display: grid;
-  gap: var(--space-1);
+/* The rule of the node: the candidates above, the picked rule below, both full width. */
+.rule-panel {
+  display: block;
+  margin-top: var(--space-3);
+}
+
+/* Opening, finishing and dropping the selection sit above the list, where the mode is read. */
+.rule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+.rule-cancel {
+  justify-self: start;
 }
 
 .field-full {
@@ -70,11 +95,19 @@
   margin-top: var(--space-3);
 }
 
+/* Zoomed text wraps inside its column instead of pushing the field off the drawer. */
 .field-hint {
   margin: var(--space-1) 0 0;
   font-size: var(--fs-micro);
   font-weight: 400;
   opacity: 0.7;
+  overflow-wrap: anywhere;
+}
+
+/* Scope of the panel: one notice at the top, above the tabs. */
+.scope-callout {
+  display: block;
+  margin-bottom: var(--space-3);
 }
 
 .create-challenge {
@@ -143,10 +176,38 @@
 }
 
 .editor-section legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
   padding: 0 var(--space-1);
   font-size: var(--fs-small);
   font-weight: 700;
   color: var(--tpi-primary);
+}
+
+.rules-section > legend {
+  font-size: var(--fs-h3);
+  line-height: 1.3;
+}
+
+.help-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tpi-text-secondary);
+  cursor: help;
+}
+
+.help-icon:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
 
 .challenge-filters {
@@ -222,16 +283,17 @@
 
 .challenge-option:hover,
 .challenge-option.selected {
-  background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
+  /* Neutral surface: the row is a list item, not an action painted in the accent colour. */
+  background: var(--bg-surface);
 }
 
 .challenge-option.selected {
-  border-color: var(--tpi-primary);
-  box-shadow: inset 3px 0 0 var(--tpi-primary);
+  border-color: var(--border-subtle);
+  box-shadow: inset 3px 0 0 var(--accent-primary-fill);
 }
 
 .challenge-option:focus-visible {
-  outline: 2px solid var(--tpi-primary);
+  outline: 2px solid var(--accent-primary-fill);
   outline-offset: -2px;
 }
 
@@ -541,4 +603,46 @@
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+/* The lives policy is a decision of its own: it takes the whole row, never half a column. */
+.lives-field {
+  display: block;
+  min-width: 0;
+}
+
+.lives-field > generic-segmented {
+  display: block;
+  width: 100%;
+}
+
+.lives-field ::ng-deep .tpi-seg {
+  width: 100%;
+}
+
+.lives-field ::ng-deep .tpi-seg button {
+  flex: 1 1 50%;
+  justify-content: center;
+}
+
+/* Market item and its checkbox: the art is decorative, the checkbox carries the name. */
+.item-offers {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.item-offer {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.item-offer > generic-item-icon {
+  flex: 0 0 auto;
+  margin-top: var(--space-1);
+}
+
+.item-offer > generic-checkbox {
+  min-width: 0;
 }

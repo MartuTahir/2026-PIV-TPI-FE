@@ -1,10 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
+  GenericDisclosure,
   GenericEmptyState,
   GenericSkeleton,
   GenericTitle,
@@ -35,7 +35,7 @@ type BadgeTone = 'success' | 'danger' | 'gold' | 'neutral';
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCard,
+    GenericDisclosure,
     GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
@@ -65,6 +65,19 @@ export class StudentStaffPracticalComponent {
 
   /** Asks the page to reload the grade breakdown. */
   readonly retry = output<void>();
+
+  /** One line under the title while the section is closed: practical challenges and attempts. */
+  protected readonly summary = computed<string>(() => {
+    this.i18n.lang();
+    const challenges = this.challenges();
+    if (this.state() !== 'ready' || !challenges || challenges.length === 0) {
+      return '';
+    }
+    return this.i18n.t('dashboard.studentProgress.staff.practical.summary', {
+      challenges: challenges.length,
+      attempts: challenges.reduce((total, challenge) => total + challenge.attempts.length, 0),
+    });
+  });
 
   /** Tone of the badge of a verdict. */
   protected verdictTone(verdict: GradeVerdict | null): BadgeTone {

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, filter, of, switchMap, tap } from 'rxjs';
 
@@ -15,6 +16,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
@@ -23,6 +25,7 @@ import {
   CourseMetricsData,
   UserMetricsData,
 } from '../../data-access/admin-dashboards.models';
+import { ADMIN_DASHBOARDS_HELP_TOPICS } from '../../help-topics';
 
 export type DashboardTab = 'courses' | 'users' | 'accounting';
 
@@ -39,16 +42,20 @@ export type DashboardTab = 'courses' | 'users' | 'accounting';
     GenericTitle,
     TPipe,
     DashboardAccessibleChartComponent,
+    HelpHintComponent,
   ],
   templateUrl: './admin-dashboards-page.component.html',
   styleUrl: './admin-dashboards-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminDashboardsPageComponent {
+  private readonly route = inject(ActivatedRoute);
   private readonly dashboardsService = inject(AdminDashboardsService);
   private readonly i18n = inject(I18nPort);
 
-  readonly selectedTab = signal<DashboardTab>('courses');
+  protected readonly help = ADMIN_DASHBOARDS_HELP_TOPICS;
+
+  readonly selectedTab = signal<DashboardTab>(this.initialTab());
 
   readonly usersLoading = signal(true);
   readonly usersError = signal<string | null>(null);
@@ -207,6 +214,11 @@ export class AdminDashboardsPageComponent {
 
   onTabSelected(tabId: string): void {
     this.selectedTab.set(tabId as DashboardTab);
+  }
+
+  private initialTab(): DashboardTab {
+    const tab = this.route.snapshot.queryParamMap.get('tab');
+    return tab === 'users' || tab === 'accounting' ? tab : 'courses';
   }
 
   setFromDate(value: string): void {

@@ -1,13 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
+  GenericDisclosure,
   GenericEmptyState,
   GenericSkeleton,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -30,10 +29,9 @@ type RiskTone = 'success' | 'gold' | 'danger';
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCard,
+    GenericDisclosure,
     GenericEmptyState,
     GenericSkeleton,
-    GenericTitle,
     TPipe,
   ],
   templateUrl: './student-staff-risk.component.html',
@@ -51,6 +49,22 @@ export class StudentStaffRiskComponent {
 
   /** Asks the page to reload the risk. */
   readonly retry = output<void>();
+
+  /** One line under the title while the section is closed: the level and how many factors back it. */
+  protected readonly summary = computed<string>(() => {
+    this.i18n.lang();
+    const risk = this.risk();
+    if (this.state() !== 'ready' || !risk?.level) {
+      return '';
+    }
+    const level = this.i18n.t(this.levelKey(risk.level));
+    return risk.factors.length === 0
+      ? level
+      : this.i18n.t('dashboard.studentProgress.staff.risk.summary', {
+          level,
+          count: risk.factors.length,
+        });
+  });
 
   /** The instant the risk was computed, short date and time in the active language. */
   protected formatDate(iso: string): string {

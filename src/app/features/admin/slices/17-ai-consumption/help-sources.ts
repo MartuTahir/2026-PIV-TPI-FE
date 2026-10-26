@@ -98,6 +98,15 @@ const SYSTEMS_SLICE = '2026-PIV-TPI-FE@357c69334:src/app/features/admin/slices/1
  * `AI_CONSUMPTION_HELP_TOPICS` and each entry for at least one source: a help without evidence
  * does not compile.
  */
+/** Contract of the course credits (CREDITS_V1) of the llm-service, at the commit it was read. */
+const CREDITS_CONTRACT = 'tpi-llm@876c06d53:docs/contracts/equipos/creditos-estudiantes.md';
+
+/** OpenAPI of the course credit summary (ProfessorCreditSummary, read by ADMIN for any course). */
+const CREDITS_OPENAPI = 'tpi-llm@876c06d53:docs/contracts/llm-service.openapi.yaml';
+
+/** The definitions of the course credits screen, approved by the Tema 07 developer. */
+const CREDITS_OWNER = 'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-26';
+
 export const AI_CONSUMPTION_HELP_SOURCES: Readonly<
   Record<keyof typeof AI_CONSUMPTION_HELP_TOPICS, HelpSources>
 > = {
@@ -151,6 +160,17 @@ export const AI_CONSUMPTION_HELP_SOURCES: Readonly<
     `${FUNDS_SERVICE} (L85-95, L126-129)`,
     `${CONSUMPTION_QUERIES} (L160-166)`,
     SUMMARY_OWNER,
+  ],
+  creditsBalance: [
+    `${CREDITS_CONTRACT} (Resumen: campos y ecuaciones)`,
+    CREDITS_OPENAPI,
+    CREDITS_OWNER,
+  ],
+  creditsCourse: [`${CREDITS_CONTRACT} (API y roles)`, CREDITS_OPENAPI, CREDITS_OWNER],
+  creditsUsage: [
+    `${CREDITS_CONTRACT} (Tokens físicos, costo y calidad)`,
+    CREDITS_OPENAPI,
+    CREDITS_OWNER,
   ],
   systems: [
     'tpi-llm@cd1a9a6a:docs/contracts/llm-service.openapi.yaml (L2607-2611, L6621-6633)',

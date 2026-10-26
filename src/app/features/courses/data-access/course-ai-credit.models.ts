@@ -120,3 +120,43 @@ export interface CourseCreditHistoryQuery extends CourseCreditScope {
   studentId?: string;
   view: CreditHistoryView;
 }
+
+/** Credit-only OpenAPI 4.31.0 projections after case conversion. */
+export interface CoursePool {
+  courseCohortId: string;
+  unit: 'CREDITS';
+  policyVersion: 'CREDITS_V1';
+  version: number;
+  configured: boolean;
+  asOf: string;
+  total: CreditWriteAmount;
+  allocated: CreditWriteAmount;
+  committedOutsideAllocations: CreditWriteAmount;
+  available: CreditWriteAmount;
+  distributableCredits: string;
+}
+export interface CreditWriteAmount {
+  credits: string;
+  exactCredits: string;
+}
+export interface CreditTopUpResult {
+  id: string;
+  source: 'ADMIN_TOP_UP' | 'PROFESSOR_TOP_UP';
+  courseCohortId: string;
+  studentId: string;
+  unit: 'CREDITS';
+  policyVersion: 'CREDITS_V1';
+  delta: CreditWriteAmount;
+  allocated: CreditWriteAmount;
+  reason: string;
+  createdAt: string;
+}
+export interface CreditBulkTopUpResult {
+  operationId: string;
+  courseCohortId: string;
+  unit: 'CREDITS';
+  policyVersion: 'CREDITS_V1';
+  totalDelta: CreditWriteAmount;
+  items: CreditTopUpResult[];
+  coursePool: CoursePool;
+}

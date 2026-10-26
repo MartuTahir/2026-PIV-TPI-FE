@@ -2,6 +2,7 @@
 import '@angular/compiler';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -71,6 +72,10 @@ describe('AdminDashboardsPageComponent', () => {
       imports: [AdminDashboardsPageComponent],
       providers: [
         provideSwitchableI18n(),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: { get: (): null => null } } },
+        },
         { provide: AdminDashboardsService, useValue: fakeDashboardsService },
       ],
     }).compileComponents();
@@ -84,6 +89,52 @@ describe('AdminDashboardsPageComponent', () => {
   it('should create and display title', (): void => {
     expect(component).toBeTruthy();
     expect(component.selectedTab()).toBe('courses');
+  });
+
+  it('renders contextual help beside title in title-row and never nested inside generic-title', (): void => {
+    const host = fixture.nativeElement as HTMLElement;
+    const titleRowHelp = host.querySelector('.title-row app-help-hint');
+    const nestedInTitle = host.querySelector('generic-title app-help-hint');
+
+    expect(titleRowHelp).not.toBeNull();
+    expect(nestedInTitle).toBeNull();
+  });
+
+  it('renders contextual help beside each active dashboard tab header and never inside generic-title', (): void => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    // Courses tab active
+    component.onTabSelected('courses');
+    fixture.detectChanges();
+    const coursesTabHelp = host.querySelector(
+      '#admin-dashboards-panel-courses .title-row app-help-hint',
+    );
+    expect(coursesTabHelp).not.toBeNull();
+    expect(
+      host.querySelector('#admin-dashboards-panel-courses generic-title app-help-hint'),
+    ).toBeNull();
+
+    // Users tab active
+    component.onTabSelected('users');
+    fixture.detectChanges();
+    const usersTabHelp = host.querySelector(
+      '#admin-dashboards-panel-users .title-row app-help-hint',
+    );
+    expect(usersTabHelp).not.toBeNull();
+    expect(
+      host.querySelector('#admin-dashboards-panel-users generic-title app-help-hint'),
+    ).toBeNull();
+
+    // Accounting tab active
+    component.onTabSelected('accounting');
+    fixture.detectChanges();
+    const accountingTabHelp = host.querySelector(
+      '#admin-dashboards-panel-accounting .title-row app-help-hint',
+    );
+    expect(accountingTabHelp).not.toBeNull();
+    expect(
+      host.querySelector('#admin-dashboards-panel-accounting generic-title app-help-hint'),
+    ).toBeNull();
   });
 
   it('should switch tabs and update active tab signal', (): void => {

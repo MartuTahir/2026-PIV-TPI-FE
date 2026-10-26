@@ -417,7 +417,9 @@
       "ROADMAP_UNAVAILABLE": "Não foi possível verificar se você pode iniciar este desafio agora. Tente novamente em alguns minutos.",
       "invalid_amount": "A quantidade de créditos é inválida. Confira o formato e os limites permitidos antes de tentar novamente.",
       "budget_exceeded": "O orçamento disponível não cobre esta operação. Atualize os saldos e confira a quantidade antes de tentar novamente.",
-      "idempotency_conflict": "A referência da operação já pertence a outra solicitação. Atualize os dados e revise a ação antes de enviá-la novamente."
+      "idempotency_conflict": "A referência da operação já pertence a outra solicitação. Atualize os dados e revise a ação antes de enviá-la novamente.",
+      "ROADMAP_PRIMARY_ARCHIVE": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
+      "PRACTICAL_TEST_SOURCE_MISPLACED": "Os testes privados só podem ficar dentro da pasta tests do repositório, não em src/test nem em test. Mova o arquivo para tests/src/test/java/ar/edu/utn/hidden/ e salve novamente."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -9259,11 +9261,125 @@
       }
     },
     "aiConsumption": {
+      "credits": {
+        "title": "Créditos dos alunos do curso",
+        "lead": "Créditos das contas dos alunos de um curso, somados, e o seu uso de IA.",
+        "course": {
+          "picker": "Curso",
+          "emptyTitle": "Escolha um curso",
+          "emptyDescription": "Os créditos do curso são mostrados somados; o detalhe de cada aluno é visto pela equipe docente.",
+          "balanceTitle": "Créditos dos alunos",
+          "accounts": "Contas de alunos inicializadas: {{ count }}",
+          "noAccountsTitle": "Sem contas inicializadas",
+          "noAccounts": "Nenhum aluno do curso tem ainda uma conta de créditos. O uso de IA pode existir mesmo assim: aparece abaixo.",
+          "usageTitle": "Uso de IA no período",
+          "physicalCost": "Custo físico registrado",
+          "costIncomplete": "(subtotal conhecido · incompleto)",
+          "featuresTitle": "Por funcionalidade",
+          "partialValue": "{{ value }} (incompleto)",
+          "columns": {
+            "feature": "Funcionalidade",
+            "attempts": "Tentativas",
+            "tokens": "Tokens",
+            "cost": "Custo físico"
+          }
+        },
+        "period": {
+          "title": "Período",
+          "default": "Sem datas personalizadas",
+          "description": "Filtra o uso de IA; o saldo é sempre o atual.",
+          "from": "De",
+          "to": "Até",
+          "apply": "Aplicar",
+          "clear": "Remover datas",
+          "invalid": "Preencha as duas datas, com «De» anterior ou igual a «Até» e até 366 dias."
+        },
+        "summary": {
+          "asOf": "Saldo consultado: {{ date }} UTC",
+          "discrepancyTitle": "Informação financeira incompleta",
+          "discrepancy": "Não recebemos alguns valores obrigatórios. Não podemos confirmar o saldo completo. Eles não são substituídos por zero.",
+          "amountsTitle": "Ver detalhe financeiro",
+          "amountsSummary": "Todos os valores das contas são zero."
+        },
+        "balance": {
+          "available": "Disponível",
+          "allocated": "Atribuído",
+          "consumed": "Consumido",
+          "reserved": "Reservado",
+          "debt": "Dívida"
+        },
+        "quality": {
+          "estimated": {
+            "true": "Há liquidações estimadas."
+          },
+          "partial": {
+            "true": "Há liquidações com informação parcial."
+          },
+          "pending": "Tentativas pendentes de liquidação: {{ count }}.",
+          "warningTitle": "Avisos de qualidade"
+        },
+        "amount": {
+          "unknown": "Sem dados",
+          "unknownHint": "Informação insuficiente; não significa zero.",
+          "exact": "Exato: {{ value }} créditos · {{ usd }}"
+        },
+        "tokens": {
+          "title": "Tokens",
+          "description": "O que os modelos processaram e geraram para os alunos do curso. Não são créditos nem cobranças.",
+          "period": "Período: {{ from }} a {{ to }} (UTC).",
+          "input": "Tokens de entrada",
+          "output": "Tokens de saída",
+          "total": "Tokens totais",
+          "recorded": "Total informado",
+          "incomplete": "Subtotal conhecido · incompleto",
+          "attempts": "Tentativas registradas: {{ recorded }} · parciais: {{ partial }} · sem evidência: {{ unknown }} · pendentes: {{ pending }}.",
+          "estimates": "Inclui estimativas",
+          "legacy": "Inclui registros históricos"
+        },
+        "policy": {
+          "title": "Como os créditos são calculados",
+          "summary": "Conversão oficial, fórmula e arredondamento. Não pode ser editada.",
+          "conversion": "Conversão",
+          "conversionValue": "1 USD = {{ factor }} créditos",
+          "formula": "Fórmula",
+          "scale": "Precisão",
+          "scaleValue": "{{ scale }} casas decimais nos créditos exatos",
+          "roundingMode": {
+            "FLOOR": "Para baixo",
+            "DOWN": "Em direção ao zero",
+            "CEILING": "Para cima"
+          },
+          "note": "Os créditos representam o orçamento econômico. Os tokens e o custo físico de uma chamada podem diferir da cobrança imputada ao aluno.",
+          "version": "Versão",
+          "roundingOf": {
+            "available": "Arredondamento do disponível",
+            "amounts": "Arredondamento dos valores",
+            "debt": "Arredondamento da dívida"
+          }
+        }
+      },
       "estimated": {
         "title": "Valores estimados",
         "body": "Os custos são calculados através dos tokens e da tabela de preços, podendo diferir da fatura do fornecedor."
       },
       "help": {
+        "creditsBalance": {
+          "title": "O que significa cada valor",
+          "step1": "Disponível: o que as contas ainda têm para usar. Atribuído: o que receberam.",
+          "step2": "Consumido: o que já foi cobrado pelo uso de IA. Reservado: o que fica separado enquanto uma solicitação é resolvida; ainda não é gasto.",
+          "step3": "Dívida: o gasto acima do atribuído."
+        },
+        "creditsCourse": {
+          "title": "Créditos dos alunos do curso",
+          "step1": "Os créditos são o orçamento de assistência com IA dos alunos: 1 USD equivale a 100.000 créditos.",
+          "step2": "Aqui você vê as contas dos alunos somadas, não a bolsa disponível do curso. O detalhe de cada aluno é visto pela equipe docente."
+        },
+        "creditsUsage": {
+          "title": "Uso de IA",
+          "step1": "Os tokens são o que os modelos processaram e geraram; o custo físico é o que o provedor registrou. Nenhum deles é uma cobrança em créditos.",
+          "step2": "Um total incompleto mostra apenas a parte conhecida: o que falta não é zero.",
+          "step3": "Cada tentativa é uma chamada a um modelo; se falhar, pode haver outra tentativa alternativa."
+        },
         "monthSummary": {
           "title": "Resumo do mês",
           "step1": "Quanto a IA gastou no mês escolhido, quanto resta do limite mensal e o saldo dos provedores. Você escolhe o mês atual ou um dos onze anteriores. Os meses são medidos em UTC.",
@@ -10097,6 +10213,7 @@
         "aiDomains": "Funcionalidades",
         "aiTimeseries": "Evolução dos custos",
         "aiUsers": "Consumo por curso",
+        "aiCredits": "Créditos",
         "aiSystems": "Sistemas",
         "alerts": "Alertas e limites",
         "ingestion": "Monitor de dados",
@@ -11094,6 +11211,10 @@
         "save": "Salvar",
         "saveReindex": "Salvar e reindexar",
         "saving": "Salvando…",
+        "noFreeSlot": {
+          "title": "Os 3 espaços de candidato estão ocupados",
+          "body": "Para propor este modelo, descarte um dos candidatos que não estejam avaliando e salve novamente. O avaliador em uso não é alterado."
+        },
         "toast": {
           "saved": "{{ name }} atualizado",
           "savedBody": "Usa-se a partir da próxima resposta.",
@@ -12032,6 +12153,32 @@
         "missing": "Preencha a data de início e de término.",
         "reversed": "A data de término não pode ser anterior à data de início.",
         "future": "O período não pode incluir datas futuras."
+      },
+      "help": {
+        "overview": {
+          "title": "Painéis gerais",
+          "step1": "Os painéis consolidam os indicadores da plataforma sobre cursos, usuários e economia institucional.",
+          "step2": "Você pode restringir as métricas usando o filtro de datas para analisar um período específico.",
+          "step3": "Os dados são atualizados de forma reativa integrando os serviços de catálogo, identidades e balanços."
+        },
+        "coursesOverview": {
+          "title": "Métricas de cursos",
+          "step1": "Reflete o status dos cursos e turmas da plataforma (ativos, planejados e concluídos).",
+          "step2": "Permite avaliar a distribuição acadêmica para planejar a oferta docente e vagas.",
+          "step3": "Os dados são fornecidos pelo catálogo administrativo de cursos e atualizados automaticamente."
+        },
+        "usersOverview": {
+          "title": "Métricas de usuários",
+          "step1": "Mostra o volume total e ativo de contas na plataforma institucional.",
+          "step2": "Detraha a participação por funções (estudantes, professores, gestores) e status da conta.",
+          "step3": "Os dados são fornecidos pelo serviço central de identidades e usuários."
+        },
+        "accountingOverview": {
+          "title": "Métricas de economia",
+          "step1": "Consolida a circulação total de moedas e o saldo de vidas atribuídas na plataforma.",
+          "step2": "Compara os saldos por curso para monitorar a saúde do modelo de recompensas.",
+          "step3": "Integra as transações do razão geral e carteiras administrativas."
+        }
       }
     }
   },
@@ -12262,7 +12409,12 @@
       "emptySearchBody": "Nenhum curso corresponde aos filtros escolhidos.",
       "clearFilters": "Limpar filtros",
       "commission": "Com. {{ commission }}",
-      "noYear": "Outros"
+      "noYear": "Outros",
+      "standings": {
+        "promo": "promovidos",
+        "regular": "regulares",
+        "risk": "em risco"
+      }
     },
     "page": {
       "title": "Classificação",
@@ -12428,6 +12580,12 @@
       "roadmap": {
         "label": "Escopo de classificação",
         "course": "Todo o curso"
+      },
+      "summary": {
+        "label": "Estudantes por zona",
+        "promo": "promovidos",
+        "regular": "regulares",
+        "free": "livres"
       }
     },
     "detail": {
@@ -13200,7 +13358,17 @@
         "verdictPassed": "Aprovado",
         "verdictFailed": "Reprovado",
         "verdictPending": "Pendente",
-        "verdictNone": "Não corrigido"
+        "verdictNone": "Não corrigido",
+        "verdictNotDelivered": "Sem entrega",
+        "drawer": {
+          "gradedButton": "Corrigidos ({{ count }})",
+          "ungradedButton": "Não corrigidos ({{ count }})",
+          "gradedTitle": "Desafios corrigidos",
+          "ungradedTitle": "Desafios não corrigidos",
+          "gradedEmpty": "Ainda não há desafios corrigidos.",
+          "ungradedEmpty": "Não há desafios para corrigir.",
+          "close": "Fechar"
+        }
       },
       "attendance": {
         "title": "Assistência",
@@ -13231,12 +13399,14 @@
         "practical": {
           "title": "Entregas práticas",
           "empty": "Ainda não há entregas práticas deste aluno.",
-          "noAccess": "Somente o professor do curso pode abrir a entrega e a evidência de cada tentativa."
+          "noAccess": "Somente o professor do curso pode abrir a entrega e a evidência de cada tentativa.",
+          "summary": "Desafios: {{ challenges }} · Tentativas: {{ attempts }}"
         },
         "attendanceClasses": {
           "title": "Presença por aula",
           "empty": "Não há presença para mostrar deste aluno.",
-          "cellAria": "Situação do aluno na aula de {{ date }}: {{ status }}"
+          "cellAria": "Situação do aluno na aula de {{ date }}: {{ status }}",
+          "summary": "Aulas: {{ classes }} · Faltas: {{ absences }}"
         },
         "title": "Progresso do aluno",
         "titleNamed": "Progresso de {{ name }}",
@@ -13279,8 +13449,21 @@
             "insufficientSample": "Menos de 3 desafios avaliados",
             "livesExhausted": "Ficou sem vidas",
             "moderatePerformanceGap": "Desempenho um pouco abaixo do esperado"
-          }
+          },
+          "summary": "{{ level }} · Fatores: {{ count }}"
         }
+      },
+      "summary": {
+        "roadmap": "XP: {{ xp }} · Nós: {{ done }} / {{ total }}",
+        "level": "Nível {{ level }} · XP: {{ current }} / {{ required }}",
+        "levelMax": "Nível {{ level }} · Nível máximo",
+        "levelOnly": "Nível {{ level }}",
+        "account": "Moedas: {{ coins }} · Vidas: {{ lives }} / {{ max }}",
+        "grade": "Nota: {{ score }} · Aprovados: {{ passed }} · Reprovados: {{ failed }}",
+        "gradeNoScore": "Aprovados: {{ passed }} · Reprovados: {{ failed }}",
+        "attendance": "Frequência: {{ percent }}% · Faltas: {{ absences }}",
+        "attendanceNoPercent": "Aulas dadas: {{ classes }} · Faltas: {{ absences }}",
+        "ranking": "Posição: {{ position }} / {{ total }} · Percentil: {{ percentile }}"
       }
     }
   },
@@ -13558,6 +13741,18 @@
         "title": "Créditos reservados",
         "step1": "Créditos retidos enquanto uma operação de IA está em andamento ou aguardando conciliação.",
         "step2": "Não são consumo definitivo: ao concluir, são confirmados ou liberados."
+      },
+      "studentProgressStaff": {
+        "title": "Progresso do aluno",
+        "step1": "Aqui você vê como este aluno está indo no curso: seu avanço no mapa, nível, moedas e vidas, nota, frequência e ranking.",
+        "step2": "Cada seção abre com a seta e mostra uma linha com o essencial; você também tem a frequência aula por aula e as entregas práticas.",
+        "step3": "Só o professor do curso pode abrir a entrega e a evidência de cada tentativa."
+      },
+      "aiStudentCreditColumns": {
+        "title": "Colunas de créditos por aluno",
+        "step1": "Atribuídos: o total de créditos que o aluno recebeu, recargas incluídas. Consumidos: o que já gastou usando IA.",
+        "step2": "Disponíveis: o que ainda pode usar; já desconta o consumido e o reservado.",
+        "step3": "Estado: aparece só quando há algo a avisar, como dívida, um limite que o impede ou uma conta não inicializada."
       }
     },
     "common": {
@@ -13579,7 +13774,6 @@
       "ARCHIVED": "Arquivado"
     },
     "list": {
-      "loadingAria": "Carregando cursos",
       "student": {
         "loading": "Carregando seus cursos...",
         "errorTitle": "Erro ao carregar seus cursos",
@@ -13646,7 +13840,8 @@
         "createCourseForbidden": "Seu papel não pode criar cursos. Peça a um gestor da sua instituição que o faça.",
         "createSubjectForbidden": "Sua função não pode criar disciplinas. Peça a um gestor da sua instituição que o faça.",
         "deactivateDraftForbidden": "Você não tem permissão para desativar este rascunho."
-      }
+      },
+      "loadingAria": "Carregando cursos"
     },
     "card": {
       "ranking": "Classificação",
@@ -14339,7 +14534,10 @@
           "title": "Inteligência artificial",
           "on": "IA: habilitada",
           "off": "IA: desabilitada",
-          "pending": "Pedido de IA pendente"
+          "pending": "Pedido de IA pendente",
+          "authoringOn": "Autoria: habilitada",
+          "authoringOff": "Autoria: desabilitada",
+          "authoringNeedsAi": "Autoria: requer IA"
         },
         "advanced": {
           "title": "Configurações avançadas",
@@ -14372,7 +14570,10 @@
         "calibrationPending": "Calibração de IA pendente de aprovação",
         "calibrationNotRequired": "Calibração de IA não necessária (IA desativada)",
         "rosterInfo": "Lista de alunos (opcional para ativar)"
-      }
+      },
+      "authoringSwitch": "Permitir autoria de práticos com IA",
+      "authoringHint": "A autoria usa a IA do curso para gerar propostas de alteração. Para habilitá-la, ative primeiro a IA do curso.",
+      "authoringNeedsAiHint": "A autoria foi salva; para usá-la, ative a IA do curso."
     },
     "settingsForm": {
       "identification": "Identificação",
@@ -14567,7 +14768,8 @@
       "roadmapBadges": "Insígnias do curso",
       "staffActions": "Ações de gestão",
       "manageMarketplace": "Gerenciar vitrine",
-      "dragHint": "Arraste uma unidade para mudar a ordem dela no curso."
+      "dragHint": "Arraste uma unidade para mudar a ordem dela no curso.",
+      "roadmap": "Roadmap"
     },
     "sectionCard": {
       "outOfIndex": "Fora do índice",
@@ -14610,7 +14812,7 @@
       "sectionActions": "Ações da seção {{ title }}",
       "menu": {
         "view": "Ver",
-        "settings": "Configurações",
+        "settings": "Editar",
         "edit": "Editar",
         "unitRules": "Regras da unidade",
         "hide": "Ocultar",
@@ -14971,7 +15173,11 @@
         "CARD": "Cartão",
         "BANNER": "Banner em destaque",
         "COMPACT": "Compacto"
-      }
+      },
+      "descriptionSection": "Descripción",
+      "descriptionSectionHint": "Resumen breve que acompaña el título; se puede plegar.",
+      "contentSection": "Contenido",
+      "contentSectionHint": "Cuerpo de la sección; se puede plegar para no cargar la vista."
     },
     "resourcesEditor": {
       "title": "Recursos da seção",
@@ -19308,7 +19514,8 @@
     "backToArchipelago": "Voltar ao arquipélago",
     "pageHeading": "Unidade de roteiro",
     "castleBackWorlds": "Voltar ao Arquipélago",
-    "castleBackCourses": "Voltar para Meus Cursos"
+    "castleBackCourses": "Voltar para Meus Cursos",
+    "viewChallenge": "Ver desafio"
   },
   "roadmapLabels": {
     "biome": {
@@ -19718,7 +19925,66 @@
     "shortcutConnect": "Unir a outro nó",
     "shortcutEdges": "Atravessar arestas conectadas",
     "shortcutDelete": "Excluir elemento",
-    "shortcutZoom": "Zoom e redefinir"
+    "shortcutZoom": "Zoom e redefinir",
+    "multiTitle": "Prerrequisitos de «{{ name }}»",
+    "multiHint": "Ctrl + clic (o Espacio / Enter sobre un nodo enfocado) suma o quita prerrequisitos. Sin modificador, el clic sigue seleccionando un nodo.",
+    "multiStarted": "Elegí los prerrequisitos de «{{ name }}»: Ctrl + clic, Espacio o Enter sobre un nodo.",
+    "multiNeedsNode": "Elegí primero un nodo: la selección múltiple arma su regla de prerrequisitos.",
+    "multiNotAllowed": "«{{ name }}» no puede ser prerrequisito de este nodo.",
+    "multiAdded": "«{{ name }}» se sumó a los prerrequisitos.",
+    "multiRemoved": "«{{ name }}» salió de los prerrequisitos.",
+    "multiDropped": "{{ n }} prerrequisitos guardados ya no existen: se quitaron de la regla.",
+    "multiCancelled": "Se cerró la selección de prerrequisitos y no se guardó nada.",
+    "multiCancel": "Cancelar la selección",
+    "multiSaved": "La regla de prerrequisitos se guardó.",
+    "multiSaveFailed": "No se pudo guardar la regla de prerrequisitos.",
+    "multiInvalidXp": "Hay un XP mínimo inválido en la regla guardada. Corregilo en los grupos antes de guardar.",
+    "multiCreateRule": "Crear regla",
+    "multiCreateGroup": "Crear grupo de reglas",
+    "multiSelectedOrder": "prerrequisito {{ n }} de la regla",
+    "draggingUnit": "Moviendo la unidad «{{ name }}»",
+    "nodePlaced": "El nodo «{{ name }}» quedó en esta posición",
+    "unitPlaced": "La unidad «{{ name }}» quedó en esta posición",
+    "factNodes": "Nodos",
+    "factVisited": "Visitados",
+    "deleteBlockedTitle": "No se puede borrar este nodo",
+    "deleteBlockedBody": "Dejaría sin camino desde el inicio a: {{ names }}. Conectá ese contenido con el resto del recorrido y volvé a intentar.",
+    "deleteConnectedTitle": "Este nodo está conectado",
+    "deleteConnectedBody": "Es prerrequisito de: {{ names }}. Si lo borrás, se quita esa relación del recorrido.",
+    "deleteChangePrerequisites": "Cambiar prerrequisitos",
+    "deleteBackToPrerequisites": "Volver a seleccionar prerrequisitos",
+    "deleteSure": "¿Estás seguro?",
+    "deleteSureTitle": "¿Borrar y quitar la relación?",
+    "deleteSureBody": "Se va a borrar «{{ name }}» y se quita la relación con {{ names }}.",
+    "hideMapHint": "Ocultar esta ayuda",
+    "edgeTypeChange": "Cambiar el tipo de relación",
+    "legendKinds": "Elementos del grafo",
+    "legendContent": "Contenido",
+    "legendSection": "Sección",
+    "legendUnitsLabel": "Unidades del roadmap",
+    "viewGroup": "Vista del roadmap",
+    "viewMap": "Mapa",
+    "viewMapTitle": "Ver el roadmap como grafo",
+    "viewList": "Lista",
+    "viewListTitle": "Ver el roadmap como lista editable",
+    "listTitle": "Unidades y nodos del roadmap",
+    "listHint": "La lista es la versión accesible del mapa: elegí un nodo para verlo y editarlo en el panel.",
+    "listEmpty": "Este roadmap todavía no tiene unidades.",
+    "listColumnPosition": "N°",
+    "listColumnName": "Nodo",
+    "listColumnType": "Tipo",
+    "listColumnRequirement": "Requisito",
+    "listOpen": "Abrir «{{ name }}»",
+    "listSelected": "En el panel",
+    "listTableCaption": "Nodos de {{ name }}",
+    "shortcutMulti": "Sumar o quitar un nodo de los prerrequisitos",
+    "shortcutKeyClick": "Clic",
+    "shortcutTab": "Recorrer nodos y controles",
+    "shortcutArrows": "Navegar al nodo vecino",
+    "shortcutKeyArrows": "Flechas",
+    "shortcutKeySpace": "Espacio",
+    "shortcutKeyDelete": "Supr",
+    "editRules": "Regras"
   },
   "entityEditor": {
     "challengeSource": "Origem do desafio",
@@ -19727,7 +19993,7 @@
       "new": "Desafio novo"
     },
     "newChallengeTitle": "O novo desafio é criado no Motor",
-    "newChallengeBody": "O formulário de autoria pertence ao Motor: daqui levamos você até ele com o que já escolheu e, ao salvá-lo, ele volta atribuído a este nó. Este painel não edita o desafio.",
+    "newChallengeBody": "Levamos você ao Motor com a configuração que você já escolheu nos painéis. Ao salvar, ele volta atribuído a este nó.",
     "challengeOpening": "Abrindo o editor de desafios…",
     "challengeAuthoringUnavailable": "Você não pode criar desafios com seu papel atual. Pode escolher um existente.",
     "scopeTitle": "Escopo destas alterações",
@@ -19759,7 +20025,7 @@
     "difficulty": "Dificuldade",
     "difficultyXp": "Concede {{ xp }} XP.",
     "allowedItems": "Itens permitidos no desafio",
-    "allowedItemsHint": "Marque os itens do mercado que o aluno pode usar neste desafio. Os itens de vida não se aplicam: são usados fora da tentativa.",
+    "allowedItemsHint": "Marque os itens do mercado que o aluno pode usar neste desafio.",
     "itemLifeNotAllowed": "Consumível fora da tentativa: não é habilitado aqui.",
     "itemEffects": {
       "ABSORB_FAILURE": "Escudo: absorve uma falha",
@@ -19856,7 +20122,9 @@
       "challengeDifficulty": "Dificuldade do Desafio",
       "availability": "Janela de disponibilidade",
       "availabilityState": "Status do nó",
-      "rules": "Regras de desbloqueio"
+      "rules": "Regras de desbloqueio",
+      "lives": "Vidas",
+      "ai": "IA"
     },
     "tabs": {
       "identity": "Identidade",
@@ -19867,7 +20135,7 @@
     "availableFrom": "Disponível em",
     "availableUntil": "Disponível até",
     "date": "Data",
-    "windowHint": "Vazio = sem limite. Fora da janela, o aluno vê o nó, mas não pode começá-lo.",
+    "windowHint": "Fora da disponibilidade o aluno vê o nó, mas não pode iniciá-lo.",
     "windowOrder": "“Desde” deve ser anterior a “até”.",
     "allowedRetries": "Novas tentativas permitidas",
     "allowedRetriesHint": "Vazio = usa o do desafio escolhido. 0 = sem novas tentativas.",
@@ -19909,10 +20177,25 @@
     "removePublishedResourceBody": "Você vai remover {{ name }} desta seção. Esta ação não pode ser desfeita.",
     "removePublishedResourceConfirm": "Excluir recurso",
     "resourceRemovalErrorTitle": "Não foi possível excluir o recurso",
-    "resourceRemovalError": "Não foi possível remover este recurso. Verifique a conexão e tente novamente."
+    "resourceRemovalError": "Não foi possível remover este recurso. Verifique a conexão e tente novamente.",
+    "challengeLimitsHint": "Vazio = usa o do desafio escolhido. 0 tentativas = sem tentativas; tempo vazio = sem limite.",
+    "help": "Ayuda",
+    "helpAbout": "Ayuda sobre: {{ topic }}",
+    "rulesPicker": {
+      "hint": "Los prerrequisitos se eligen en modo selección: cualquier nodo del curso, sin importar la unidad ni el orden, y también una unidad o subsección como elemento. Entrá con «Elegir prerrequisitos».",
+      "unitsLabel": "Elementos que pueden ser prerrequisito",
+      "startSelection": "Elegir prerrequisitos",
+      "finishSelection": "Terminar selección",
+      "cancelSelection": "Descartar la selección",
+      "added": "«{{ name }}» se sumó a la regla.",
+      "removed": "«{{ name }}» salió de la regla.",
+      "selectionMode": "Modo selección activo: elegí los elementos y terminá con «Terminar selección».",
+      "selectionKept": "Selección terminada: lo elegido sigue en la regla, sin guardar todavía.",
+      "selectionCleared": "Se descartó la selección: la regla quedó como estaba."
+    }
   },
   "courseEditor": {
-    "backToCourse": "Voltar para a disciplina",
+    "backToCourse": "Voltar ao curso",
     "newCourse": "Novo curso",
     "nameUnavailable": "Nome da disciplina não disponível",
     "nameUnavailableHint": "Não foi possível carregar o nome da disciplina. Recarregue a página para tentar novamente.",
@@ -19933,9 +20216,9 @@
     "nodeMany": "{{ n }} nós",
     "understood": "Entendido",
     "editInCourse": "↗ Editar os nós na disciplina",
-    "tabNodes": "Visualização de nós",
-    "tabGuide": "Personagem guia",
-    "tabRoadmaps": "Roteiros",
+    "tabNodes": "Grafo",
+    "tabGuide": "Personagem",
+    "tabRoadmaps": "Mapas do curso",
     "otherRoadmap": {
       "title": "Você está editando um roteiro que não é o principal",
       "body": "As mudanças em unidades e nós vão para este roteiro. As unidades não sincronizam com Disciplinas: isso só acontece no principal.",
@@ -19946,7 +20229,8 @@
       "all": "Todos os grupos",
       "emptyTitle": "Este grupo não tem roteiros visíveis",
       "emptyBody": "Este grupo ainda não pode ver nenhum roteiro. Atribua pelo menos um a partir da configuração de visibilidade dos roteiros."
-    }
+    },
+    "tabBadges": "Insígnias"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -20257,8 +20541,8 @@
     "notFound": "Arquipélago não encontrado",
     "backToClasses": "Voltar para Meus cursos",
     "updated": "🗺️ Arquipélago Atualizado",
-    "enterDock": "⛵ ZARPAR PARA ESTA ILHA →",
-    "enterIn": "⛵ ZARPAR / ENTRAR NA ILHA →",
+    "enterDock": "ENTRAR NA ILHA",
+    "enterIn": "ENTRAR NA ILHA",
     "controlsAria": "Controles de diorama",
     "atmosphereAria": "Iluminação do arquipélago",
     "day": "Dia",
@@ -20546,7 +20830,31 @@
       "grouped": "Grupo {{ n }} criado com {{ count }} elementos.",
       "groupRemoved": "Grupo {{ n }} removido; seus elementos permanecem na regra.",
       "groupMarked": "Grupo {{ n }} marcado para agrupamento.",
-      "groupUnmarked": "Grupo {{ n }} desmarcado."
+      "groupUnmarked": "Grupo {{ n }} desmarcado.",
+      "marked": "«{{ name }}» marcado para agrupar.",
+      "unmarked": "«{{ name }}» desmarcado."
+    },
+    "editingTitle": "Selección de prerrequisitos",
+    "editingLead": "El alumno tiene que completar, en este orden:",
+    "editingEmpty": "Todavía no elegiste ningún nodo en el mapa.",
+    "markLeafAria": "Marcar «{{ name }}» para agruparlo con otro elemento",
+    "unmarkLeafAria": "Dejar de marcar «{{ name }}»",
+    "groupKind": "Grupo",
+    "groupMembers": "{{ n }} elementos",
+    "groupMembersLabel": "Elementos del grupo {{ n }}",
+    "previewLabel": "La regla queda:",
+    "tree": {
+      "unitTag": "Unidad",
+      "subsectionTag": "Subsección",
+      "nodeTag": "Nodo",
+      "pickHint": "Clic o Espacio para elegir o quitar",
+      "selectingHint": "Modo selección: un clic en cualquier elemento lo suma o lo quita de la regla; la flecha de una unidad o subsección solo la abre o cierra. Esc sale del modo.",
+      "unitPicked": "{{ n }} en la regla",
+      "leafOrder": "prerrequisito {{ n }} de la regla",
+      "blocked": "No se puede elegir: cerraría un ciclo de prerrequisitos.",
+      "expandAria": "Mostrar el contenido de «{{ name }}»",
+      "collapseAria": "Ocultar el contenido de «{{ name }}»",
+      "collapsedCount": "{{ n }} elementos"
     }
   },
   "inventoryRm": {
@@ -21707,6 +22015,53 @@
     },
     "invalid": "A rubrica tem dados que o corretor não aceita.",
     "invalidDetail": "Confira se os critérios de estilo escolhidos existem para esta linguagem e se, caso Estilo pese na nota, ele tem pelo menos um critério ativo.",
+    "library": {
+      "title": "Meus perfis de rubrica",
+      "intro": "Rubricas personalizadas que você pode reutilizar em desafios da mesma linguagem.",
+      "loading": "Carregando seus perfis…",
+      "loadError": "Não foi possível carregar seus perfis",
+      "loadErrorBody": "Ocorreu um problema temporário. Verifique sua conexão e tente novamente.",
+      "emptyTitle": "Sem perfis salvos",
+      "empty": "Você ainda não tem perfis salvos para {{ language }}.",
+      "listLabel": "Perfis salvos",
+      "inUse": "Em uso neste desafio",
+      "weights": "Correção {{ correctness }}% · Desempenho {{ performance }}% · Complexidade {{ complexity }}% · Estilo {{ style }}%",
+      "apply": "Usar neste desafio",
+      "applying": "Aplicando…",
+      "applyAria": "Usar neste desafio: {{ name }}",
+      "applyingAria": "Aplicando… {{ name }}",
+      "applyBlocked": "Você tem alterações não salvas na rubrica. Salve-as ou descarte-as antes de aplicar um perfil.",
+      "applied": "Perfil “{{ name }}” aplicado. Aplica-se a novas tentativas.",
+      "appliedKeptEdits": "Perfil “{{ name }}” aplicado. Como você tem alterações não salvas no editor, não o recarregamos: salve-as ou descarte-as para ver o perfil.",
+      "applyInvalid": "Não foi possível aplicar o perfil. Ele pode ter sido excluído ou ser de outra linguagem; atualizamos a lista.",
+      "applyError": "Não foi possível aplicar o perfil. Tente novamente.",
+      "deleteAria": "Excluir: {{ name }}",
+      "deleteInUseHint": "Está em uso neste desafio: escolha outra rubrica antes de excluí-lo.",
+      "deleteTitle": "Excluir este perfil?",
+      "deleteMessage": "“{{ name }}” deixará de aparecer na sua biblioteca.",
+      "deleteConfirm": "Excluir perfil",
+      "deleted": "Perfil “{{ name }}” excluído da sua biblioteca.",
+      "deleteInUse": "Não é possível excluir “{{ name }}” porque um dos seus desafios ainda o usa. Escolha outra rubrica nesse desafio e tente novamente.",
+      "deleteMissing": "O perfil “{{ name }}” não está mais na sua biblioteca. Atualizamos a lista.",
+      "deleteError": "Não foi possível excluir “{{ name }}”. Tente novamente.",
+      "saveTitle": "Salvar a rubrica atual na minha biblioteca",
+      "nameLabel": "Nome do perfil",
+      "nameHint": "Obrigatório. Até 100 caracteres. Os pesos e os critérios de estilo são salvos; o desafio só muda quando você aplicar o perfil.",
+      "name": {
+        "required": "Escreva um nome para o perfil.",
+        "tooLong": "O nome pode ter até 100 caracteres.",
+        "duplicate": "Você já tem um perfil com esse nome. Escolha outro."
+      },
+      "block": {
+        "criteria": "Esta rubrica usa critérios personalizados, que ainda não são salvos na biblioteca. Coloque o peso deles em 0 para salvar os pesos e o estilo.",
+        "incomplete": "Atribua peso a pelo menos uma dimensão para poder salvar a rubrica.",
+        "invalid": "Corrija os problemas da rubrica antes de salvá-la na sua biblioteca."
+      },
+      "save": "Salvar na minha biblioteca",
+      "saved": "Perfil “{{ name }}” salvo. Para usá-lo neste desafio, aplique-o a partir da lista.",
+      "saveInvalid": "Não foi possível salvar o perfil. Verifique se o nome não está repetido e se a rubrica é válida.",
+      "saveError": "Não foi possível salvar o perfil. Tente novamente."
+    },
     "areas": {
       "share": "{{ value }} % da nota",
       "shareLabel": "Peso relativo {{ position }}. Fica em {{ value }}% da nota.",
@@ -21804,6 +22159,42 @@
       },
       "preset": {
         "replaces": "Escolher um nível substitui as avaliações do plano. Você pode descartá-lo antes de salvar."
+      },
+      "templates": {
+        "groupBuiltIn": "Níveis predefinidos",
+        "groupMine": "Meus modelos",
+        "save": "Salvar como modelo",
+        "invalidReason": "Corrija os problemas do plano para poder salvá-lo como modelo.",
+        "saved": "Modelo «{{ name }}» salvo",
+        "deleted": "Modelo «{{ name }}» excluído",
+        "applied": "Você carregou o modelo «{{ name }}»: ele substituiu as avaliações, a nota para aprovar e as instruções do plano. Você pode descartá-lo antes de salvar.",
+        "loadError": "Não foi possível carregar seus modelos",
+        "manage": {
+          "title": "Gerenciar meus modelos",
+          "delete": "Excluir modelo {{ name }}",
+          "deleteTitle": "Excluir o modelo «{{ name }}»?",
+          "deleteMessage": "Ele é removido da sua lista e você não poderá mais usá-lo em outros desafios. Não é possível desfazer. O plano que você está editando não muda."
+        },
+        "dialog": {
+          "title": "Salvar como modelo",
+          "description": "O plano completo é salvo: nota para aprovar, avaliações com seus pesos e mínimos, critérios de IA e instruções. É privado e você poderá escolhê-lo em seus outros desafios da mesma linguagem.",
+          "name": "Nome do modelo",
+          "required": "Informe um nome para o modelo.",
+          "tooLong": "O nome pode ter até 100 caracteres.",
+          "clash": "Você já tem um modelo com esse nome em {{ language }}. Escolha outro nome.",
+          "capReached": "Você já tem 50 modelos, o máximo. Exclua um que você não usa ou substitua um usando o mesmo nome.",
+          "overwrite": "Você já tem um modelo com esse nome. Se continuar, o conteúdo dele é substituído pelo plano que você está editando.",
+          "save": "Salvar modelo",
+          "replace": "Substituir modelo"
+        },
+        "errors": {
+          "rejected": "Não foi possível salvar o modelo: o nome não pode se repetir em nenhuma linguagem, o máximo é de 50 modelos e o plano precisa ser válido e não grande demais (até 100.000 caracteres).",
+          "unsupportedLanguage": "Esta linguagem não aceita modelos por enquanto, então não foi possível salvar. Tente com um desafio de outra linguagem.",
+          "notFound": "Esse modelo não existe mais, então não foi possível substituí-lo. Salve-o novamente para criar um novo.",
+          "unexpected": "Não foi possível salvar o modelo. Verifique sua conexão e tente novamente.",
+          "deleteFailed": "Não foi possível excluir o modelo. Tente novamente em alguns segundos.",
+          "deleteNotFound": "Esse modelo não existe mais. Nós o removemos da sua lista."
+        }
       },
       "status": {
         "ok": "Sem problemas para revisar: o plano pode ser salvo.",
@@ -22319,7 +22710,20 @@
     "untitledChallenge": "Desafio sem título",
     "tabFocusHint": "Tab move o foco · Ctrl+M para voltar a indentar",
     "statementPreviewTab": "Visualização",
-    "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia."
+    "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia.",
+    "status": {
+      "new": "Novo",
+      "modified": "Modificado",
+      "deleted": "Excluído",
+      "proposed": "Proposto",
+      "included": "Incluído",
+      "excluded": "Excluído",
+      "hiddenTests": "Ocultos",
+      "hiddenTestsAria": "Contém testes ocultos",
+      "addToAcceptance": "Incluir {{ path }} na aceitação",
+      "removeFromAcceptance": "Remover {{ path }} da aceitação"
+    },
+    "resizeCopilot": "Redimensionar o painel do copiloto de autoria"
   },
   "sokoban": {
     "routeTitle": "Repositório — Blocos de Código",
@@ -26388,7 +26792,7 @@
     },
     "period": {
       "title": "Período de atividade",
-      "description": "Sem datas: tokens do mês atual e todo o histórico. As datas incluem ambos os dias e usam UTC.",
+      "description": "Sem datas: todo o histórico. As datas incluem ambos os dias e usam UTC.",
       "granularity": "Agrupar evolução por",
       "day": "Dia",
       "week": "Semana",
@@ -26456,12 +26860,10 @@
     },
     "activity": {
       "show": "Ver",
-      "usage": "Funcionalidades",
       "movements": "Movimentos de créditos",
       "reservations": "Reservas de créditos",
       "reservationHint": "Saldo separado para solicitações pendentes. Não é uma cobrança: pode ser usado ou liberado ao encerrar a solicitação.",
-      "movementsHint": "Atribuições, recargas, consumos e ajustes registrados.",
-      "periods": "Evolução"
+      "movementsHint": "Atribuições, recargas, consumos e ajustes registrados."
     },
     "summary": {
       "updated": "Atualizado: {{ date }}"
@@ -26469,40 +26871,57 @@
     "balance": {
       "title": "Créditos do curso",
       "hint": "Saldo atual de todas as contas de alunos.",
-      "refreshFailed": "Não foi possível atualizar os créditos. Exibindo os últimos dados obtidos.",
-      "reservedTitle": "Créditos reservados",
-      "equation": "Disponíveis = Atribuídos − Consumidos − Reservados. O cálculo usa valores exatos; por isso, os inteiros exibidos podem não fechar exatamente."
+      "refreshFailed": "Não foi possível atualizar os créditos. Exibindo os últimos dados obtidos."
     },
     "administration": {
-      "title": "Administrar créditos",
-      "all": "Todos os alunos ativos",
+      "title": "Adicionar Créditos",
       "allocation": "Atribuir total",
       "topUp": "Somar recarga",
-      "recipient": "Destinatário",
-      "chooseStudent": "Buscar aluno",
       "operation": "Operação",
-      "amount": "Quantidade de créditos",
-      "amountHint": "Informe um inteiro positivo múltiplo de 10, com até 18 dígitos e sem separadores. Exemplo: 50000.",
-      "reason": "Motivo",
-      "pendingTitle": "Envio aguardando habilitação",
-      "pending": "Você pode preparar uma atribuição ou recarga, mas ainda não enviá-la. A administração de créditos estará disponível em breve.",
+      "amount": "Créditos a adicionar por aluno",
+      "amountHint": "Informe um inteiro positivo múltiplo de 10, com até 13 dígitos e sem separadores. Exemplo: 50000.",
+      "reason": "Comentários",
       "allocationHint": "A atribuição substitui o total atribuído a cada destinatário. Não é somada ao saldo anterior.",
       "topUpHint": "A recarga soma esta quantidade à atribuição vigente do aluno.",
-      "singleTopUp": "As recargas são feitas para um aluno por vez. Escolha um aluno para continuar.",
       "incomplete": "A administração exige a lista completa de alunos. Tente carregá-la novamente antes de continuar.",
       "readOnly": "Você tem permissão de consulta. A administração exige um professor com permissão de escrita.",
-      "review": "Revisar operação",
-      "confirm": "Confirmar",
+      "review": "Revisar recarga",
+      "confirm": "Adicionar Créditos",
       "confirmAllocation": "O total atribuído será de {{ credits }} créditos para {{ count }} aluno(s). Isso substitui a atribuição anterior.",
       "confirmTopUp": "Serão somados {{ credits }} créditos à atribuição vigente do aluno.",
       "success": "Operação confirmada. Atualizando os saldos de créditos.",
       "saving": "Aplicando créditos…",
-      "invalidCredits": "Informe um inteiro positivo múltiplo de 10, com até 18 dígitos e sem separadores.",
-      "reasonRequired": "Informe o motivo da operação.",
-      "recipientRequired": "Escolha um destinatário válido.",
-      "fieldInvalid": "Confira este campo e tente novamente."
+      "invalidCredits": "Informe um inteiro positivo múltiplo de 10, com até 13 dígitos e sem separadores.",
+      "reasonRequired": "Em uma recarga, escreva um comentário.",
+      "reasonTooLong": "Os comentários podem ter até {{ max }} caracteres.",
+      "tooManyRecipients": "Você selecionou {{ count }} alunos e uma operação permite até {{ max }}. Escolha menos destinatários.",
+      "budgetExceeded": "O curso não tem créditos suficientes para esta operação. Ainda podem ser atribuídos {{ available }} créditos; revise a quantidade ou os destinatários.",
+      "recipientRequired": "Escolha pelo menos um aluno.",
+      "fieldInvalid": "Confira este campo e tente novamente.",
+      "recipients": "Destinatários",
+      "noneSelected": "Nenhum aluno selecionado.",
+      "selectedCount": "{{ count }} aluno(s) selecionado(s)",
+      "clearSelection": "Remover todos",
+      "allStudents": "Selecionar todos os alunos ativos da turma ({{ count }})",
+      "search": "Buscar aluno",
+      "searchPlaceholder": "Digite um nome",
+      "noMatches": "Nenhum aluno ativo corresponde à busca.",
+      "moreMatches": "Há mais {{ count }}. Continue digitando para restringir.",
+      "allChosen": "Todos os alunos ativos selecionados ({{ count }})",
+      "moreSelected": "e mais {{ count }}",
+      "remove": "Remover {{ name }}",
+      "incrementHint": "A mesma quantidade é adicionada a cada aluno selecionado. Selecionar todos inclui toda a turma, independentemente da busca ou página.",
+      "confirmIncrement": "{{ count }} destinatário(s) × {{ credits }} Créditos por aluno = {{ total }} Créditos. Motivo: {{ reason }}",
+      "uncertain": "Uma operação aguarda confirmação e pode já ter sido aplicada. Tente novamente a mesma operação para recuperar o resultado. Destinatários, quantidade e motivo ficam protegidos.",
+      "retryOperation": "Revisar e tentar novamente a mesma recarga"
     },
-    "refresh": "Atualizar dados"
+    "refresh": "Atualizar dados",
+    "pool": {
+      "title": "Orçamento da turma",
+      "total": "Orçamento total em Créditos",
+      "distributable": "Créditos disponíveis para distribuir",
+      "unconfigured": "O orçamento da turma ainda não está configurado. As recargas estão indisponíveis."
+    }
   },
   "roadmapSetup": {
     "title": "Configurar roteiros",
@@ -27377,5 +27796,257 @@
     "lead": "Defina o que o aluno deve resolver e como sua resposta será avaliada.",
     "eyebrow": "Desafio prático · SQL Server",
     "loadingEditor": "Carregando o editor…"
+  },
+  "sqlAuthoring": {
+    "title": "Consulta SQL: resposta e dados",
+    "intro": "O servidor executa e corrige o script do aluno em relação a esses dados. Corrigido no dialeto SQL Server (T-SQL).",
+    "kind": "Tipo de exercício",
+    "kindHint": "O que você pede ao aluno: ler dados, modificá-los ou definir tabelas.",
+    "kinds": {
+      "QUERY": "Consulta (SELECT)",
+      "DML": "Dados (INSERIR, ATUALIZAR, EXCLUIR)",
+      "DDL": "Definição (CREATE TABLE…)"
+    },
+    "scoring": "Como é pontuado",
+    "scoringHint": "Um conjunto de dados é avaliado por vez.",
+    "scoringModes": {
+      "ALL_OR_NOTHING": "Tudo ou nada: combine todos os conjuntos",
+      "PROPORTIONAL": "Proporcional: de acordo com os conjuntos corretos"
+    },
+    "schema": "Esquema (tabelas)",
+    "schemaHint": "Apenas CREATE TABLE, CREATE INDEX e ALTER TABLE. O aluno vê junto com o editor.",
+    "datasetsTitle": "Conjuntos de dados",
+    "datasetsHint": "O primeiro é visto pelo aluno ao testar seu script. Os demais ficam ocultos e servem para que não seja possível acertar com valores fixos. Até 5.",
+    "visibleDataset": "Identificador de conjunto visível",
+    "hiddenDataset": "Identificador de conjunto oculto",
+    "seed": "Dados de «{{ id }}» (INSERT)",
+    "addDataset": "Adicionar conjunto oculto",
+    "removeDataset": "Remover conjunto",
+    "reference": "Solução de referência",
+    "referenceHint": "O script que resolve o exercício. A plataforma executa em cada conjunto e compara.",
+    "verifyQuery": "Consulta de verificação",
+    "verifyQueryHint": "Um SELECT do estado final das tabelas: compara-se o que a solução e o script do aluno deixam.",
+    "compareTitle": "Comparação do resultado",
+    "ordered": "A ordem das linhas é importante",
+    "orderedHint": "Se desativado, eles serão comparados como um conjunto.",
+    "columnNames": "Nomes de colunas",
+    "columnNameModes": {
+      "MATCH": "Eles devem combinar",
+      "IGNORE": "São ignorados"
+    },
+    "tolerance": "Tolerância numérica",
+    "toleranceHint": "Diferença máxima aceita entre números. 0 pede igualdade exata.",
+    "starter": "Texto inicial do editor (opcional)",
+    "starterHint": "O que o aluno vê ao abrir o desafio, por exemplo um comentário e um SELECT.",
+    "problems": {
+      "schema": "Escreva o esquema das tabelas.",
+      "reference": "Escreva a solução de referência.",
+      "verifyQuery": "Este tipo de exercício necessita da consulta de verificação.",
+      "datasetCount": "Deve haver entre 1 e 5 conjuntos de dados.",
+      "datasetId": "Os identificadores de conjunto são exclusivos e contêm apenas letras, números, hifens e sublinhados.",
+      "tolerance": "Tolerância numérica é um número maior ou igual a 0."
+    }
+  },
+  "sectionDrawer": {
+    "title": "Editar {{ name }}",
+    "subtitle": "Ajustá la identidad, el mapa y las reglas de la unidad.",
+    "save": "Guardar cambios",
+    "saving": "Guardando…",
+    "tabs": {
+      "identity": "Identidad",
+      "rules": "Reglas"
+    },
+    "map": {
+      "title": "Mapa",
+      "biome": "Bioma",
+      "biomeHint": "Aspecto visual de la unidad en el mapa 2D y el mundo 3D."
+    },
+    "visibility": {
+      "title": "Visibilidad",
+      "summary": "Filtrar por grupo o comisión y por fecha.",
+      "anyGroup": "Cualquier grupo",
+      "hint": "Si elegís un grupo, la sección solo se muestra a sus integrantes. Las fechas limitan cuándo está disponible; podés dejar una o las dos vacías.",
+      "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas."
+    },
+    "rules": {
+      "title": "Reglas de la unidad",
+      "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
+      "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
+      "empty": "Ainda não há outras unidades para escolher."
+    }
+  },
+  "challengePreview": {
+    "title": "Prévia do desafio",
+    "subtitle": "Conteúdo somente leitura. Não inicia tentativas nem consome vidas, moedas ou itens.",
+    "back": "Voltar aos Desafios",
+    "loading": "Carregando a prévia…",
+    "errorTitle": "Não foi possível carregar a prévia",
+    "errorDescription": "Verifique sua conexão e tente novamente.",
+    "retry": "Tentar novamente",
+    "noDescription": "Este desafio não tem descrição.",
+    "noAttempt": "Esta é uma visualização somente leitura: não abre tentativas nem gasta vidas ou moedas.",
+    "theoreticalTitle": "Conteúdo teórico",
+    "questionsCount": "{{ n }} perguntas",
+    "noQuestions": "Este conteúdo ainda não tem perguntas.",
+    "practicalTitle": "Prévia do prático",
+    "practicalBody": "A execução de teste ainda não está disponível. Esta visualização não inicia tentativas nem altera seu progresso.",
+    "yes": "Sim",
+    "no": "Não",
+    "noMaterial": "Sem material vinculado",
+    "noDueDate": "Sem prazo",
+    "fields": {
+      "version": "Versão",
+      "mandatory": "Obrigatório",
+      "retries": "Tentativas",
+      "threshold": "Limite de aprovação",
+      "material": "Material",
+      "dueDate": "Prazo"
+    },
+    "type": {
+      "THEORETICAL": "Teórico",
+      "PRACTICAL": "Prático"
+    },
+    "difficulty": {
+      "BASIC": "Básica",
+      "MEDIUM": "Média",
+      "ADVANCED": "Avançada"
+    },
+    "status": {
+      "DRAFT": "Rascunho",
+      "PUBLISHED": "Publicado",
+      "ARCHIVED": "Arquivado"
+    },
+    "backToRoadmap": "Voltar ao roadmap"
+  },
+  "practicalAuthoringCopilot": {
+    "activator": "Copiloto de autoria",
+    "panelTitle": "Copiloto de autoria",
+    "panelHint": "Gere propostas personalizadas para este desafio.",
+    "phase": {
+      "idle": "Sem proposta",
+      "starting": "Enviando",
+      "active": "Gerando",
+      "ready": "Para revisar",
+      "deciding": "Decidindo",
+      "accepted": "Aceita",
+      "rejected": "Rejeitada",
+      "failed": "Falhou",
+      "expired": "Expirada",
+      "stale": "Desatualizada",
+      "uncertain": "Não aplicado"
+    },
+    "pendingStatus": "Aguardando o copiloto começar a gerar…",
+    "generatingStatus": "O copiloto está gerando uma proposta. Você pode continuar editando; nada é aplicado automaticamente.",
+    "spinnerLabel": "Geração em andamento",
+    "pollingRetry": "Não conseguimos ler o status. Tentando novamente…",
+    "confirmed": {
+      "title": "A aceitação foi confirmada no servidor",
+      "message": "Ela não foi aplicada ao seu rascunho porque o rascunho mudou ou a resposta não coincide. Revise o conteúdo confirmado em somente leitura; não repita a aceitação."
+    },
+    "uncertain": {
+      "title": "Status da decisão",
+      "message": "Nada foi aplicado ao rascunho. Consulte o status do servidor e revise a proposta em somente leitura se necessário; não repita a aceitação automaticamente.",
+      "consult": "Consultar status",
+      "consulting": "Consultando…",
+      "consultedAccepted": "O servidor registrou a aceitação, mas ela não foi aplicada ao rascunho. Revise o conteúdo confirmado e aplique-o manualmente.",
+      "consultedAcceptedReadOnly": "O servidor registrou a aceitação, mas esta leitura mostra a proposta original e não o subconjunto aceito. Nada foi aplicado ao rascunho; não a aplique automaticamente.",
+      "consultedPending": "A proposta ainda está aguardando uma decisão.",
+      "consultedRejected": "O servidor registrou a rejeição. O rascunho não mudou.",
+      "consultFailed": "Não conseguimos consultar o status. Tente novamente mais tarde."
+    },
+    "summary": "Resumo",
+    "filesTitle": "Arquivos propostos",
+    "filesHint": "Escolha os arquivos incluídos. Aceitar não salva: altera o rascunho local.",
+    "selectionCount": "{{ selected }} de {{ total }} arquivos incluídos na aceitação.",
+    "explorerHint": "Proposta em revisão: Enter abre o diff. Nada é salvo até você usar Salvar.",
+    "selectAll": "Selecionar todos",
+    "clearSelection": "Limpar seleção",
+    "kind": {
+      "create": "Novo",
+      "modify": "Modificado",
+      "delete": "Excluído"
+    },
+    "preview": "Pré-visualização",
+    "previewOf": "Ver a alteração de {{ path }}",
+    "includeFile": "Incluir {{ name }}",
+    "previewTitle": "Versão proposta",
+    "previewHint": "Comparação entre seu rascunho e o conteúdo proposto. Ao aceitar, a alteração se combina com suas edições locais e para se elas se sobrepuserem.",
+    "backToEditor": "Voltar ao editor",
+    "recovery": {
+      "checking": "Verificando se este desafio tem uma proposta pendente…",
+      "failedGate": "Não conseguimos verificar se há uma proposta pendente. Tente novamente antes de gerar.",
+      "title": "Verificação pendente",
+      "retry": "Verificar novamente",
+      "failed": "Não conseguimos verificar se este desafio tem uma proposta pendente. Repita a verificação ou recarregue a página mais tarde."
+    },
+    "accept": "Aceitar selecionados",
+    "accepting": "Aceitando…",
+    "reject": "Rejeitar",
+    "rejecting": "Rejeitando…",
+    "noSelection": "Selecione pelo menos um arquivo para aceitar.",
+    "errorTitle": "Não foi possível concluir a operação",
+    "instruction": {
+      "label": "O que você quer alterar?",
+      "hint": "Descreva a alteração sobre a revisão salva. Ela se combina com suas edições locais sem sobrescrevê-las; nada é salvo automaticamente.",
+      "placeholder": "Por exemplo: adicione validação de nulos e um teste para o caso vazio.",
+      "tooLong": "A instrução aceita até {{ max }} caracteres porque o copiloto adiciona as regras de posicionamento. Encurte-a e tente novamente."
+    },
+    "generate": "Gerar proposta",
+    "gate": {
+      "unavailable": "O copiloto não está disponível neste contexto.",
+      "authoringDisabled": "O copiloto não está habilitado para esta comissão.",
+      "draftDirty": "Salve ou descarte as alterações do rascunho antes de gerar.",
+      "saving": "Aguarde o salvamento em andamento terminar antes de gerar.",
+      "conflicts": "Revise os conflitos do rascunho antes de gerar.",
+      "preparing": "Aguarde o repositório e a revisão atual ficarem prontos.",
+      "noRevision": "Ainda não há uma revisão salva para gerar.",
+      "forbidden": "Você não tem permissão para autorar este desafio."
+    },
+    "outcome": {
+      "accepted": "Proposta aceita. As alterações estão no rascunho local; você pode gerar outra sem salvar e usar Salvar quando quiser persistir.",
+      "creationUncertain": "Não conseguimos confirmar se a geração começou. Nada foi aplicado ao rascunho. Tente novamente com a mesma instrução para reaproveitar a tentativa.",
+      "loadingProposal": "Lendo a proposta…",
+      "rejected": "Proposta rejeitada. O rascunho não mudou.",
+      "generationFailed": "A geração falhou. Revise a instrução e tente novamente.",
+      "expired": "A proposta expirou. Gere uma nova.",
+      "cancelled": "A geração foi cancelada. Você pode gerar uma nova proposta.",
+      "stale": "A revisão mudou e a proposta ficou desatualizada. Gere uma nova."
+    },
+    "readOnlyHint": "Conteúdo confirmado pelo servidor. Ele não foi aplicado ao rascunho; copie o que precisar.",
+    "readOnlyUnconfirmedHint": "Visão de somente leitura da proposta original. Não é o conteúdo confirmado pelo servidor nem o subconjunto aceito; não a aplique como se fosse.",
+    "error": {
+      "invalid_authoring_request": "A instrução não é válida.",
+      "authoring_operation_active": "Já existe uma operação ativa para este desafio. Aguarde ela terminar.",
+      "authoring_proposal_pending": "Já existe uma proposta aguardando revisão. Decida-a antes de gerar outra.",
+      "authoring_operation_expired": "A operação expirou. Gere uma nova.",
+      "authoring_proposal_expired": "A proposta expirou. Gere uma nova.",
+      "stale_authoring_proposal": "A revisão salva mudou. Salve e gere uma nova proposta.",
+      "invalid_authoring_change_set": "A proposta não pode ser aplicada ao rascunho atual.",
+      "authoring_base_revision_unavailable": "Não conseguimos ler a revisão salva. Salve e tente novamente.",
+      "idempotency_key_reused": "A tentativa anterior não coincide com esta instrução. Gere uma nova proposta.",
+      "authoring_operation_not_found": "Não encontramos a operação. Gere uma nova proposta.",
+      "authoring_proposal_not_found": "Não encontramos a proposta. Gere uma nova.",
+      "authoring_proposal_decided": "A proposta já foi decidida. Consulte o status dela.",
+      "course_authoring_policy_unavailable": "A política de autoria não está disponível. Tente novamente mais tarde.",
+      "authoring_provider_unavailable": "O provedor do copiloto não está disponível. Tente novamente mais tarde.",
+      "generic": "Não conseguimos concluir a operação do copiloto. Tente novamente mais tarde."
+    },
+    "failure": {
+      "emptySelection": "Selecione pelo menos um arquivo.",
+      "duplicatePath": "O arquivo {{ path }} está repetido.",
+      "unknownPath": "O arquivo {{ path }} não pertence à proposta.",
+      "unsafePath": "O caminho {{ path }} não é seguro.",
+      "pathConflict": "O caminho {{ path }} entra em conflito com outro arquivo.",
+      "missingFile": "O arquivo {{ path }} não está mais no rascunho.",
+      "hashMismatch": "O arquivo {{ path }} mudou desde que a proposta foi gerada.",
+      "invalidChange": "A operação sobre {{ path }} não é válida.",
+      "unexpectedPath": "A resposta incluiu um arquivo que você não selecionou.",
+      "mismatchedChange": "A resposta não coincide com a proposta revisada.",
+      "draftChanged": "Seu rascunho mudou enquanto a decisão estava sendo confirmada. Nada foi aplicado; revise a alteração e tente novamente.",
+      "confirmedDraftChanged": "Seu rascunho mudou durante a aceitação, que já foi confirmada no servidor. Nada foi aplicado; revise o conteúdo confirmado e aplique-o manualmente. Não repita a aceitação.",
+      "acceptDraftDirty": "Não é possível aceitar com alterações não salvas: o rascunho não coincide mais com a proposta. Salve ou descarte suas alterações e revise a proposta novamente.",
+      "validationUnavailable": "Não conseguimos validar os arquivos selecionados neste navegador. Recarregue a página e tente novamente.",
+      "mergeConflict": "O arquivo {{ path }} tem edições locais e propostas que se sobrepõem. Nada foi aplicado: resolva essas linhas manualmente e tente novamente."
+    }
   }
 }
