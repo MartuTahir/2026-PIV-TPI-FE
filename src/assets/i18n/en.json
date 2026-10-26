@@ -6419,6 +6419,8 @@
       },
       "auctions": {
         "title": "Auctions",
+        "rules": "Rules",
+        "baseLabel": "Base",
         "statusLabel": "Status",
         "modeLabel": "Bidding",
         "searchLabel": "Search auctions",

@@ -6419,6 +6419,8 @@
       },
       "auctions": {
         "title": "Leilões",
+        "rules": "Regras",
+        "baseLabel": "Base",
         "statusLabel": "Estado",
         "modeLabel": "Modalidade",
         "searchLabel": "Pesquisar leilões",
