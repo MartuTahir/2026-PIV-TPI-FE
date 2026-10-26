@@ -29,9 +29,12 @@ import {
   isRetentionAlert,
   UserNotificationItem,
 } from '../../data-access/notifications.models';
+import { categoryAccent } from '../../data-access/notification-filter-tabs';
+import { presentedCategory } from '../../data-access/notification-presentation';
 import { absoluteTime, relativeTime } from '../../data-access/notification-time';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
+import { NotificationMuteComponent } from '../notification-mute/notification-mute.component';
 
 /** Ids of the entries of the card menu. */
 const MENU_MARK_READ = 'mark-read';
@@ -54,6 +57,7 @@ const MENU_OPEN = 'open';
     GenericIcon,
     GenericSpinner,
     NotificationIconComponent,
+    NotificationMuteComponent,
     TPipe,
   ],
   template: `
@@ -61,6 +65,7 @@ const MENU_OPEN = 'open';
       class="notification-card"
       [class.urgent]="isUrgent()"
       [class.unread]="!item().isRead"
+      [style.--notice-accent]="accent()"
       tabindex="0"
       role="article"
       [attr.aria-label]="ariaLabel()"
@@ -73,11 +78,16 @@ const MENU_OPEN = 'open';
           <generic-icon [name]="isFinalExpiration() ? 'fire' : 'clock'" [size]="20" />
         </span>
       } @else {
-        <app-notification-icon class="card-icon" size="md" [category]="item().category" />
+        <app-notification-icon class="card-icon" size="md" [category]="iconCategory()" />
       }
 
       <div class="card-content">
-        <h3 class="card-title">{{ visibleTitle() }}</h3>
+        <div class="card-title-row">
+          <h3 class="card-title">{{ visibleTitle() }}</h3>
+          @if (item().category; as category) {
+            <app-notification-mute [category]="category" />
+          }
+        </div>
         <p class="card-body">{{ visibleBody() }}</p>
 
         <div class="card-meta">
@@ -87,7 +97,7 @@ const MENU_OPEN = 'open';
             </generic-badge>
           }
           @if (category(); as categoryName) {
-            <generic-badge class="category-badge" tone="primary" size="sm">
+            <generic-badge class="category-badge" [tone]="badgeTone()" size="sm">
               {{ categoryName }}
             </generic-badge>
           }
@@ -103,9 +113,9 @@ const MENU_OPEN = 'open';
           </div>
         }
 
-        @if (item().isActionable || (isUrgent() && item().targetUrl)) {
+        @if (showsAction() || (isUrgent() && item().targetUrl)) {
           <footer class="card-footer">
-            @if (item().isActionable) {
+            @if (showsAction()) {
               <generic-button
                 variant="primary"
                 size="sm"
@@ -164,8 +174,8 @@ const MENU_OPEN = 'open';
         column-gap: var(--space-4);
         box-sizing: border-box;
         padding: var(--space-4) var(--space-5);
-        border: 1px solid var(--border-subtle);
-        border-inline-start-width: 3px;
+        border: 2px solid var(--notice-accent, var(--border-subtle));
+        padding-inline-start: calc(var(--space-5) + 4px);
         border-radius: var(--radius-card);
         background: var(--bg-surface);
         color: var(--tpi-text);
@@ -176,8 +186,20 @@ const MENU_OPEN = 'open';
         outline: none;
       }
 
+      .notification-card::before {
+        content: '';
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block: 0;
+        width: 4px;
+        background: var(--notice-accent, var(--tpi-primary));
+        border-start-start-radius: inherit;
+        border-end-start-radius: inherit;
+        pointer-events: none;
+      }
+
       .notification-card:hover {
-        border-color: var(--tpi-border);
+        border-color: var(--notice-accent, var(--tpi-border));
       }
 
       .notification-card:focus-visible {
@@ -185,10 +207,14 @@ const MENU_OPEN = 'open';
         outline-offset: 2px;
       }
 
-      /* Unread notices carry the primary edge on the left, as in the design. */
+      /* Unread notices keep the category colour on the left edge. */
       .notification-card.unread {
-        border-inline-start-color: var(--accent-primary);
-        background: color-mix(in srgb, var(--accent-primary) 5%, var(--bg-surface));
+        border-inline-start-color: var(--notice-accent, var(--accent-primary));
+        background: color-mix(
+          in srgb,
+          var(--notice-accent, var(--accent-primary)) 8%,
+          var(--bg-surface)
+        );
       }
 
       .notification-card.urgent {
@@ -218,6 +244,14 @@ const MENU_OPEN = 'open';
       .card-content {
         display: grid;
         gap: var(--space-1);
+        min-width: 0;
+      }
+
+      .card-title-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--space-2);
         min-width: 0;
       }
 
@@ -255,7 +289,7 @@ const MENU_OPEN = 'open';
         height: 0.5rem;
         margin-top: var(--space-2);
         border-radius: 50%;
-        background: var(--accent-primary);
+        background: var(--notice-accent, var(--accent-primary));
       }
 
       .card-menu {
@@ -292,6 +326,14 @@ export class NotificationCardComponent {
 
   /** Notification data item to render. */
   readonly item = input.required<UserNotificationItem>();
+  /** Left edge colour. Alerts stay red even when the server filed them with grades. */
+  protected readonly accent = computed(() => categoryAccent(presentedCategory(this.item())));
+  /** Icon category, same split as the edge colour. */
+  protected readonly iconCategory = computed(() => presentedCategory(this.item()));
+  /** The tag keeps its usual colour, except an alert, which wears its own red. */
+  protected readonly badgeTone = computed(() =>
+    presentedCategory(this.item()) === 'ALERTS' ? 'danger' : 'primary',
+  );
   /** Category name in the active language, shown as a tag when known. */
   readonly category = input<string | null>(null);
 
@@ -314,21 +356,26 @@ export class NotificationCardComponent {
 
   /** Resolved person name for a chat title, when the page already looked it up. */
   readonly senderName = input<string | null>(null);
+  /** Message text the page read from the chat, when the notice itself has none. */
+  readonly detail = input<string | null>(null);
 
   /** The title as a sentence; a title that was only an id still gets a readable label. */
   readonly visibleTitle = computed(() => {
     this.i18n.lang();
-    return (
-      chatNotificationTitle(
-        this.item().title,
-        this.senderName(),
-        this.item().notificationType,
-        this.i18n,
-      ) || this.i18n.t('notifications.untitled')
+    const title = chatNotificationTitle(
+      this.item().title,
+      this.senderName(),
+      this.item().notificationType,
+      this.i18n,
     );
+    return title.length > 0 ? title : this.i18n.t('notifications.untitled');
   });
 
-  readonly visibleBody = computed(() => visibleNoticeBody(this.item().body));
+  readonly visibleBody = computed(() => {
+    const body = visibleNoticeBody(this.item().body);
+    if (body.length > 0) return body;
+    return this.detail()?.trim() ?? '';
+  });
 
   /** How long ago it arrived: "Hace 4 minutos". */
   readonly relativeTime = computed(() =>
@@ -399,15 +446,25 @@ export class NotificationCardComponent {
    * Click handler on the notification card. Clicks on its menu stay in the menu.
    */
   onClick(event?: Event): void {
-    if (isInsideMenu(event)) return;
+    if (isInsideMenu(event) || isInsideAction(event)) return;
     this.handleAction();
+  }
+
+  /** The notice has a button of its own: the server marked it, or sent a label. */
+  showsAction(): boolean {
+    const current = this.item();
+    return (
+      current.isActionable === true ||
+      Boolean(current.actionLabel?.trim()) ||
+      Boolean(current.actionType?.trim())
+    );
   }
 
   /**
    * Keyboard accessibility: Enter or Space triggers the action, except on the menu button.
    */
   onKeyAction(event: Event): void {
-    if (isInsideMenu(event)) return;
+    if (isInsideMenu(event) || isInsideAction(event)) return;
     event.preventDefault();
     this.handleAction();
   }
@@ -478,5 +535,11 @@ export class NotificationCardComponent {
 /** Whether an event started on the card menu, which handles its own clicks and keys. */
 function isInsideMenu(event: Event | undefined): boolean {
   const target = event?.target;
-  return target instanceof Element && target.closest('.card-menu') !== null;
+  return target instanceof Element && target.closest('.card-menu, app-notification-mute') !== null;
+}
+
+/** The action button lives in the footer. A click there must not also open the notice. */
+function isInsideAction(event: Event | undefined): boolean {
+  const target = event?.target;
+  return target instanceof Element && target.closest('.card-footer') !== null;
 }

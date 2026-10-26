@@ -1,3 +1,7 @@
+import type { ItemIconVariant } from '@2026-p4-fe/ui';
+
+import type { ItemIcon } from './item-icon';
+
 /**
  * Closed set of catalog item types a course offer can represent.
  * No additional values are planned by the backend contract.
@@ -63,6 +67,10 @@ export interface CatalogOfferPublishRequest {
   /** Own duration in whole minutes; zero means until the cohort ends. */
   publicationDurationMinutes?: number;
   configuration: CatalogOfferConfiguration;
+  /** Icon shape the professor picked (the kit `tier`); omitted means 1. */
+  iconShape?: number;
+  /** Icon colour the professor picked; omitted means `default`. */
+  iconVariant?: ItemIconVariant;
 }
 
 /**
@@ -81,6 +89,10 @@ export interface CatalogOfferUpdateRequest {
   active?: boolean;
   publicationDurationMinutes?: number;
   restartPublication?: boolean;
+  /** Icon shape; omitted keeps the stored one. Editable even after sales. */
+  iconShape?: number;
+  /** Icon colour; omitted keeps the stored one. */
+  iconVariant?: ItemIconVariant;
 }
 
 /**
@@ -111,6 +123,8 @@ export interface CourseCatalogManageOffer {
   /** Effective publication deadline (UTC when no offset is supplied). */
   publicationExpiresAt?: string;
   configuration: CatalogOfferConfiguration;
+  /** Stored icon; the derived shape and `default` while the backend does not send it. */
+  icon: ItemIcon;
   /** Backend-computed, human-readable summary of the mechanical effect. */
   effectSummary?: string;
   /** Last modification (`yyyy-MM-ddTHH:mm:ss`). */

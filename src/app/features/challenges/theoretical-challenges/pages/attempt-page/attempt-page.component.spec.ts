@@ -442,6 +442,28 @@ describe('AttemptPageComponent', () => {
         expect(page.needsModeChoice()).toBe(true);
       });
 
+      it('leaves a delivered attempt to its unit, or to the home when the unit is unknown', () => {
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const page = render(false);
+
+        page.leaveDelivered();
+        expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+      });
+
+      it('leaves a delivered attempt to the unit it came from', () => {
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1', sectionId: 's1' }) },
+          },
+        });
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const page = render(false);
+
+        page.leaveDelivered();
+
+        expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c1', 's1']);
+      });
+
       it('has none when the attempt does not know its unit', () => {
         render(false);
 
@@ -786,6 +808,70 @@ describe('AttemptPageComponent', () => {
 
       expect(page.saveError()).not.toBe('The request is invalid.');
       expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+    });
+
+    /** A problem with a `code` the shared dictionary has no text for, as the interceptor throws it. */
+    const uncataloged = (status: number): ApiError => {
+      const body: ProblemDetails = {
+        type: 'about:blank',
+        title: 'Internal Server Error',
+        status,
+        detail: 'NullPointerException at AttemptService.save',
+        instance: '/attempts/a1/draft',
+        requestId: 'r1',
+        code: 'THEORY_ATTEMPT_UNCATALOGED',
+      };
+      return new ApiError(body, problemTypeSlug(body));
+    };
+
+    /** The 403 of the agreed `access-denied` type, as the interceptor throws it. */
+    const accessDenied = (): ApiError => {
+      const body: ProblemDetails = {
+        type: 'https://tpi.utn.frc/errors/access-denied',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'Access denied for user 42',
+        instance: '/attempts/a1/draft',
+        requestId: 'r1',
+      };
+      return new ApiError(body, problemTypeSlug(body));
+    };
+
+    it('shows the screen text when the save fails with a code the dictionary does not know', () => {
+      service.saveDraft.mockReturnValue(throwError(() => uncataloged(500)));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(page.saveError()).not.toContain('NullPointerException');
+    });
+
+    it('shows the screen text when the submit fails with a code the dictionary does not know', () => {
+      service.submit.mockReturnValue(throwError(() => uncataloged(500)));
+      const page = render();
+
+      page.submit();
+
+      expect(page.submitError()).toBe('theoretical.attempt.errors.submit');
+    });
+
+    it('shows the screen text when the load fails with a code the dictionary does not know', () => {
+      service.view.mockReturnValue(throwError(() => uncataloged(500)));
+
+      expect(render().loadError()).toBe('theoretical.attempt.errors.generic');
+    });
+
+    it('shows the agreed text of an access-denied save, never its detail', () => {
+      service.saveDraft.mockReturnValue(throwError(() => accessDenied()));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveError()).toBe('No tenés permisos para realizar esta acción.');
+      expect(page.saveError()).not.toContain('user 42');
     });
 
     it('explains a 404 and a 403 on load, not the raw problem', () => {

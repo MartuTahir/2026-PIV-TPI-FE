@@ -141,7 +141,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    */
   readonly saveRequested = output<(saved: boolean) => void>();
 
-  readonly patchError = signal(false);
+  /** Parse error the last limits patch hit, or `null` when it applied. */
+  readonly patchError = signal<GradingYamlParseError | null>(null);
   /** Values of the limits form when it was opened; `null` while the form is closed. */
   private readonly limitsSnapshot = signal<LimitsSnapshot | null>(null);
   /** CI chosen in the form, saved with the rest when the teacher presses Guardar. */
@@ -210,7 +211,19 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     () =>
       this.store.profiles().find(p => p.id === this.store.selectedProfileId())?.displayName ?? null,
   );
-  readonly isYamlInvalid = computed(() => this.store.yamlInvalid() || this.patchError());
+  readonly isYamlInvalid = computed(() => this.store.yamlInvalid() || this.patchError() !== null);
+  /**
+   * What the invalid-YAML callout says: the line of the first syntax error when it has one, the
+   * generic text otherwise. Never the parser message, which is English and technical.
+   */
+  readonly invalidYamlText = computed(() => {
+    this.i18n.lang();
+    const patchError = this.patchError();
+    const line = patchError ? patchError.line : this.store.yamlErrorLine();
+    return line === null
+      ? this.i18n.t('autoGrading.invalidYamlDescription')
+      : this.i18n.t('autoGrading.invalidYamlAtLine', { line });
+  });
 
   /** Sandbox errors of each control of section 1 (HU-8.3-T9). */
   readonly executionErrors = computed(() => {
@@ -460,7 +473,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       }
       previousId = currentId;
       untracked(() => {
-        this.patchError.set(false);
+        this.patchError.set(null);
         this.savedYaml.set(null);
         this.store.reset();
         this.store.setChallengeId(currentId);
@@ -483,7 +496,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       }
       if (yaml !== previousYaml) {
         previousYaml = yaml;
-        this.patchError.set(false);
+        this.patchError.set(null);
         // The echo of our own emit is consumed once, so a later return to that text reloads.
         const isEcho = yaml === this.lastEmittedYaml;
         this.lastEmittedYaml = null;
@@ -499,6 +512,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
     effect(() => {
       const cards = this.store.cards();
+      // Also when only the retired ids change: a save can retire the id of a card edited meanwhile.
+      this.store.retiredIds();
       untracked(() => this.emitCards(cards));
     });
 
@@ -529,7 +544,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   ngOnDestroy(): void {
     this.stopListening?.();
-    this.patchError.set(false);
+    this.patchError.set(null);
     this.store.reset();
   }
 
@@ -629,14 +644,18 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     this.applyTarget(() => {
       this.limitsSnapshot.set(null);
       const compiled = this.yamlToSave();
+      // What the page compares against is the canonical YAML of the form at this moment, not the
+      // patched text that is written: a file with comments or `image` never equals the compiled one.
+      const baseline = this.store.compiledYaml();
+      const sentIds = this.store.cards().map(card => card.id);
       this.lastEmittedYaml = compiled;
       this.gradingYamlChange.emit(compiled);
       this.saveRequested.emit(saved => {
         this.isSaving.set(false);
         if (saved) {
-          // What was just saved is the base to retire ids from, also for cards added this session.
-          this.store.markSaved();
-          this.savedYaml.set(compiled);
+          // What was sent is the base to retire ids from, also for cards added this session.
+          this.store.markSaved(sentIds);
+          this.savedYaml.set(baseline);
           this.justSaved.set(true);
         }
       });
@@ -848,12 +867,12 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         memoryMb,
       });
       this.lastEmittedYaml = patched;
-      this.patchError.set(false);
+      this.patchError.set(null);
       this.gradingYamlChange.emit(patched);
     } catch (error) {
       if (error instanceof GradingYamlParseError) {
         revert();
-        this.patchError.set(true);
+        this.patchError.set(error);
         return;
       }
       throw error;

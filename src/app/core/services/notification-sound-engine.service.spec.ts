@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   AUDIO_COOLDOWN_MS,
-  CUSTOM_SOUNDS_STORAGE_KEY,
   NotificationSoundEngineService,
   playFallbackSynthChime,
   resolveSoundKindFromCategory,
@@ -14,28 +13,10 @@ interface PrivateSoundEngine {
   lastPlayedTimestamp: number;
 }
 
-const storageMap = new Map<string, string>();
-const storageMock = {
-  getItem: (k: string): string | null => storageMap.get(k) ?? null,
-  setItem: (k: string, v: string): void => {
-    storageMap.set(k, v);
-  },
-  removeItem: (k: string): void => {
-    storageMap.delete(k);
-  },
-  clear: (): void => {
-    storageMap.clear();
-  },
-};
-if (typeof globalThis.localStorage === 'undefined') {
-  Object.defineProperty(globalThis, 'localStorage', { value: storageMock, writable: true });
-}
-
 describe('NotificationSoundEngineService', () => {
   let service: NotificationSoundEngineService;
 
   beforeEach(() => {
-    localStorage.removeItem(CUSTOM_SOUNDS_STORAGE_KEY);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [NotificationSoundEngineService],
@@ -45,7 +26,6 @@ describe('NotificationSoundEngineService', () => {
   });
 
   afterEach(() => {
-    localStorage.removeItem(CUSTOM_SOUNDS_STORAGE_KEY);
     service.resetState();
     vi.restoreAllMocks();
   });
@@ -57,11 +37,9 @@ describe('NotificationSoundEngineService', () => {
   it('allows toggling feature flag programmatically', () => {
     service.setCustomSoundsEnabled(false);
     expect(service.customSoundsEnabled()).toBe(false);
-    expect(localStorage.getItem(CUSTOM_SOUNDS_STORAGE_KEY)).toBe('false');
 
     service.setCustomSoundsEnabled(true);
     expect(service.customSoundsEnabled()).toBe(true);
-    expect(localStorage.getItem(CUSTOM_SOUNDS_STORAGE_KEY)).toBe('true');
   });
 
   it('plays sound and suppresses immediate burst within cooldown window', () => {
@@ -107,6 +85,26 @@ describe('NotificationSoundEngineService', () => {
 
   it('supports fallback synth chime without throwing exceptions', () => {
     expect(() => playFallbackSynthChime()).not.toThrow();
+  });
+
+  it('suppresses non-chat audio when the global sound preference is disabled', () => {
+    service.setUserSoundEnabled(false);
+    expect(service.userSoundEnabled()).toBe(false);
+
+    const priv = service as unknown as PrivateSoundEngine;
+    const playSpy = vi.spyOn(priv, 'playCustomAudio');
+
+    expect(service.playSound('CHALLENGES', 'challenge-user-1')).toBe(false);
+    expect(playSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps the chat chime independent from the global sound preference', () => {
+    service.setUserSoundEnabled(false);
+    const priv = service as unknown as PrivateSoundEngine;
+    const playSpy = vi.spyOn(priv, 'playCustomAudio').mockReturnValue(true);
+
+    expect(service.playSound('CHAT_INDIVIDUAL', 'msg-user-1')).toBe(true);
+    expect(playSpy).toHaveBeenCalledWith('CHAT_INDIVIDUAL');
   });
 
   describe('resolveSoundKindFromCategory', () => {

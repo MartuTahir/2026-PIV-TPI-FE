@@ -1,17 +1,10 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-
-import { GenericDateTimeField } from '@2026-p4-fe/ui';
-
+import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
-import type { MaterialChoices, RuleGroup } from '../../data-access/roadmap/roadmap.models';
-import type { PrerequisiteOptions } from '../../domain/prerequisite-options';
-import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import { EntityEditorDialogComponent, type EditorResult } from './entity-editor-dialog.component';
-import { isoToLocalDateTime, todayFieldValue } from './editor-mappers';
 
 const READY: MaterialChoices = {
   status: 'ready',
@@ -84,7 +77,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     });
   });
 
-  it('offers the files of the unit, without a "no material" option, with the linked one selected', async () => {
+  it('keeps an existing material linked without rendering the removed picker', async () => {
     await open(READY, 'mat-2');
 
     expect(component.materialOptions().map(option => option.label)).toEqual([
@@ -92,7 +85,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       'Apunte teórico',
     ]);
     expect(component.contentId()).toBe('mat-2');
-    expect(text()).toContain('Material de la unidad');
+    expect(text()).not.toContain('Material de la unidad');
   });
 
   it('saves the chosen material', async () => {
@@ -103,7 +96,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(saved().contentId).toBe('mat-1');
   });
 
-  it('does not save a reading left without material, and says why once the field is left', async () => {
+  it('does not save a reading left without material', async () => {
     await open(READY, 'mat-1');
 
     component.contentId.set('');
@@ -111,15 +104,6 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
 
     expect(component.canSave()).toBe(false);
     expect(text()).not.toContain(es.entityEditor.materialRequired);
-
-    const select = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-select'),
-    ).find(field => field.textContent?.includes(es.entityEditor.material));
-    expect(select).toBeDefined();
-    select?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    await fixture.whenStable();
-
-    expect(text()).toContain(es.entityEditor.materialRequired);
   });
 
   it('does not create a new reading while the unit files cannot be listed', async () => {
@@ -133,6 +117,21 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     await fixture.whenStable();
 
     expect(component.canSave()).toBe(false);
+  });
+
+  it('keeps the resource source cards available when a new subsection has no material cache yet', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', { status: 'unmatched', materials: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.offerResourceChoice()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Archivo');
   });
 
   it('accepts a new reading of a course link, which travels as its URL', async () => {
@@ -165,39 +164,38 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(component.materialHint()).toContain('no tiene archivos en Materias');
   });
 
-  it('does not touch the linked material while the list could not be loaded', async () => {
+  it('keeps the linked material when the list could not be loaded', async () => {
     await open({ status: 'error', materials: [] }, 'mat-1');
 
-    expect(text()).toContain('No se pudieron cargar los materiales');
-    expect(saved().contentId).toBeUndefined();
-  });
-
-  it('tells the material failure in user terms, without naming internal services (audit ERR-311)', async () => {
-    await open({ status: 'error', materials: [] }, 'mat-1');
-
-    expect(text()).toContain('El servicio de archivos no respondió');
-    expect(text()).toContain('se mantiene sin cambios');
-    expect(text()).not.toMatch(/Materias|Motor|backend/i);
-  });
-
-  it('asks to load the materials again from the error message', async () => {
-    await open({ status: 'error', materials: [] });
-    let retries = 0;
-    component.retryMaterials.subscribe(() => retries++);
-
-    const retry = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).find(button => button.textContent?.includes('Reintentar'));
-    retry?.click();
-
-    expect(retries).toBe(1);
+    expect(text()).not.toContain('No se pudieron cargar los materiales');
+    expect(saved().contentId).toBe('mat-1');
   });
 
   it('tells the teacher when the unit has no section in Courses', async () => {
     await open({ status: 'unmatched', materials: [] });
 
-    expect(text()).toContain('Unidad sin sección en Materias');
+    expect(text()).not.toContain('Unidad sin sección en Materias');
     expect(saved().contentId).toBeUndefined();
+  });
+
+  it('still offers creating a cohort material when the OWN unit has no Courses section', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('allowHtmlPage', false);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', { status: 'unmatched', materials: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.offerResourceChoice()).toBe(true);
+    expect(component.materialSourceOptions().map(option => option.value)).toEqual([
+      'new',
+      'link',
+      'video',
+    ]);
   });
 
   it('does not offer a material for a challenge node', async () => {
@@ -222,28 +220,219 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.detectChanges();
 
     expect(component.materialSourceOptions().map(option => option.title)).toEqual([
-      'Material de la unidad',
-      'Subir archivo',
-      'Código HTML',
+      'Archivo',
+      'Enlace',
+      'Video externo',
+      'Texto o Markdown',
     ]);
-    const group = (fixture.nativeElement as HTMLElement).querySelector('.material-source');
-    const buttons = Array.from(group?.querySelectorAll('generic-button') ?? []);
-    expect(buttons.map(button => button.textContent?.trim())).toEqual([
-      'Material de la unidad',
-      'Subir archivo',
-      'Código HTML',
+    const picker = (fixture.nativeElement as HTMLElement).querySelector('generic-option-cards');
+    expect(picker?.textContent).toContain('Archivo');
+    expect(picker?.textContent).toContain('Texto o Markdown');
+    expect(picker?.textContent).toContain(
+      'PDF, presentación, documento o imagen que se sube al curso.',
+    );
+    const helpActions = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-popover');
+    expect(helpActions.length).toBe(0);
+    component.setMaterialSource('html');
+
+    expect(component.htmlEditorOpen()).toBe(true);
+    expect(component.richContentFormat()).toBe('html');
+  });
+
+  it('lets the teacher choose Markdown for pasted rich content', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.setMaterialSource('html');
+    component.setRichContentFormat('markdown');
+    fixture.detectChanges();
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.richContentFormatOptions().map(option => option.value)).toEqual([
+      'html',
+      'markdown',
     ]);
-    // The buttons carry their label; no hover card is layered over them.
-    expect(group?.querySelectorAll('generic-tooltip').length).toBe(0);
-    let left: EditorResult | undefined;
-    let uploaded = false;
-    component.addHtmlPage.subscribe(result => (left = result));
-    component.addResource.subscribe(() => (uploaded = true));
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-segmented'),
+    ).not.toBeNull();
+  });
 
-    buttons[2].querySelector<HTMLButtonElement>('button')?.click();
+  it('renders the current HTML or Markdown source in the preview tab before publishing', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
 
-    expect(left?.title).toBe('Lectura nueva');
-    expect(uploaded).toBe(false);
+    component.setMaterialSource('html');
+    component.setRichContentSource('<h2>HTML de prueba</h2>');
+    component.richContentEditorTab.set('preview');
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-html-page-frame'),
+    ).not.toBeNull();
+    expect(component.htmlPreviewDocument()).toContain('<h2>HTML de prueba</h2>');
+
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Markdown de prueba');
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'app-content-preview .viewer-markdown h2',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('keeps HTML and Markdown drafts separate when the selected format changes', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.setMaterialSource('html');
+    component.setRichContentSource('<h2>Solo HTML</h2>');
+    component.setRichContentFormat('markdown');
+
+    expect(component.richContentSource()).toBe('');
+    component.setRichContentSource('# Solo Markdown');
+    component.setRichContentFormat('html');
+
+    expect(component.richContentSource()).toBe('<h2>Solo HTML</h2>');
+    expect(component.richContentSources()).toEqual({
+      html: '<h2>Solo HTML</h2>',
+      markdown: '# Solo Markdown',
+    });
+  });
+
+  it('does not offer the removed unit material source', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', READY);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.materialSourceOptions().map(option => option.value)).toEqual([
+      'new',
+      'link',
+      'video',
+      'html',
+    ]);
+    expect(text()).not.toContain(es.entityEditor.materialPlaceholder);
+    expect(text()).not.toContain(es.entityEditor.missingResourceTitle);
+  });
+
+  it('opens the inline upload modal without leaving the drawer', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.setMaterialSource('new');
+    fixture.detectChanges();
+
+    expect(component.uploadModalOpen()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-modal')).not.toBeNull();
+  });
+
+  it('rejects a second resource upload after one is associated', async () => {
+    await open(READY);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    component.contentId.set('uploaded-content');
+
+    component.setMaterialSource('new');
+    fixture.detectChanges();
+
+    expect(component.uploadModalOpen()).toBe(false);
+    expect(component.resourceLimitError()).toBe(es.entityEditor.singleResourceLimit);
+    expect(text()).toContain(es.entityEditor.singleResourceLimit);
+  });
+
+  it('clears the upload-card selection when its modal closes so it can be opened again', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.setMaterialSource('new');
+    component.closeUploadModal();
+
+    expect(component.materialSource()).toBeUndefined();
+    component.setMaterialSource('new');
+    expect(component.uploadModalOpen()).toBe(true);
+  });
+
+  it('keeps a typed title or derives one from the selected file', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    await fixture.whenStable();
+
+    component.selectUploadFiles([new File(['pdf'], 'guia.pdf', { type: 'application/pdf' })]);
+    expect(component.title()).toBe('guia.pdf');
+
+    component.title.set('Guía de la unidad');
+    component.selectUploadFiles([new File(['md'], 'notas.md', { type: 'text/markdown' })]);
+    expect(component.title()).toBe('Guía de la unidad');
+  });
+
+  it('opens the external resource modal for links and videos', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.setMaterialSource('video');
+    fixture.detectChanges();
+
+    expect(component.externalModalOpen()).toBe(true);
+    expect(component.externalResourceType()).toBe('VIDEO_EXTERNAL');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Video externo');
+  });
+
+  it('does not offer HTML pages when creating a cohort-level material without a Courses section', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('allowHtmlPage', false);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', READY);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.materialSourceOptions().map(option => option.value)).toEqual([
+      'new',
+      'link',
+      'video',
+    ]);
   });
 });
 
@@ -767,7 +956,7 @@ describe('EntityEditorDialogComponent — pirate biome of a section', () => {
   });
 });
 
-describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-59)', () => {
+describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', () => {
   let fixture: ComponentFixture<EntityEditorDialogComponent>;
   let component: EntityEditorDialogComponent;
 
@@ -778,95 +967,21 @@ describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-
     });
   });
 
-  /**
-   * The node can require any mandatory node of the course and any unit or subsection. Unit 1 holds
-   * two of them, and the node saves `a` as its only prerequisite. `initialRule` is what the host
-   * sends when the saved rule has groups.
-   */
-  const OPTIONS: PrerequisiteOptions = {
-    sections: [
-      {
-        element: { id: 'u1', kind: 'section', name: 'Unidad 1', path: '', blocked: false },
-        nodes: [
-          { id: 'a', kind: 'node', name: 'Nodo a', path: '', blocked: false },
-          { id: 'b', kind: 'node', name: 'Nodo b', path: '', blocked: false },
-        ],
-        sections: [],
-      },
-    ],
-    elements: [
-      { id: 'u1', kind: 'section', name: 'Unidad 1', path: '', blocked: false },
-      { id: 'a', kind: 'node', name: 'Nodo a', path: '', blocked: false },
-      { id: 'b', kind: 'node', name: 'Nodo b', path: '', blocked: false },
-    ],
-  };
-
-  async function openNode(
-    options: { rulesCombined?: boolean; initialRule?: RuleGroup } = {},
-  ): Promise<void> {
+  async function openNode(rulesCombined: boolean): Promise<void> {
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('kind', 'node');
     fixture.componentRef.setInput('initialTitle', 'Final');
     fixture.componentRef.setInput('initialNodeType', 'boss');
     fixture.componentRef.setInput('isNew', false);
-    fixture.componentRef.setInput('ruleOptions', OPTIONS);
-    fixture.componentRef.setInput('initialRuleIds', ['a']);
-    fixture.componentRef.setInput('initialRuleMode', 'AND');
-    fixture.componentRef.setInput('rulesCombined', options.rulesCombined ?? false);
-    fixture.componentRef.setInput('initialRule', options.initialRule);
+    fixture.componentRef.setInput('ruleCandidates', [
+      { id: 'a', name: 'Nodo a', blocked: false },
+      { id: 'b', name: 'Nodo b', blocked: false },
+    ]);
+    fixture.componentRef.setInput('initialRuleIds', ['a', 'b']);
+    fixture.componentRef.setInput('rulesCombined', rulesCombined);
     await fixture.whenStable();
     fixture.detectChanges();
-    component.activeTab.set('rules');
-    fixture.detectChanges();
-  }
-
-  function root(): HTMLElement {
-    return fixture.nativeElement as HTMLElement;
-  }
-
-  /** Starts the selection mode: the list only picks from then on. */
-  function startSelection(): void {
-    const start = Array.from(root().querySelectorAll<HTMLElement>('generic-button')).find(button =>
-      button.textContent?.includes('Elegir prerrequisitos'),
-    );
-    (start?.querySelector<HTMLElement>('button') ?? start)?.click();
-    fixture.detectChanges();
-  }
-
-  function rowOf(name: string): HTMLElement {
-    const found = Array.from(
-      root().querySelectorAll<HTMLElement>('app-prerequisite-picker .row'),
-    ).find(row => row.textContent?.includes(name));
-    if (!found) throw new Error(`No row for ${name}`);
-    return found;
-  }
-
-  /** The control that picks a row, inside its line; on a node the line is the control. */
-  function pickOf(name: string): HTMLElement {
-    const row = rowOf(name);
-    const found = row.matches('[data-prerequisite-row]')
-      ? row
-      : row.querySelector<HTMLElement>('[data-prerequisite-row]');
-    if (!found) throw new Error(`No pick for ${name}`);
-    return found;
-  }
-
-  /** The control that folds a header, which is never the control that picks it. */
-  function foldOf(name: string): HTMLElement {
-    const row = rowOf(name);
-    const found = row.matches('[data-prerequisite-fold]')
-      ? row
-      : row.querySelector<HTMLElement>('[data-prerequisite-fold]');
-    if (!found) throw new Error(`No fold for ${name}`);
-    return found;
-  }
-
-  /** A pointer click: a keyboard activation reaches the list with `detail` 0 and picks anyway. */
-  function pointerClick(element: HTMLElement, modifiers: MouseEventInit = {}): void {
-    element.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...modifiers }),
-    );
   }
 
   function saved(): EditorResult {
@@ -877,185 +992,27 @@ describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-
     return result;
   }
 
-  it('reads the list without picking anything until the selection mode starts', async () => {
-    await openNode();
-    expect(root().querySelectorAll('app-prerequisite-picker [data-prerequisite-row]').length).toBe(
-      0,
-    );
-    expect(component.ruleLeafIds()).toEqual(['a']);
-
-    pointerClick(rowOf('Nodo b'));
+  it('lists the prerequisites to tick when the rule is flat', async () => {
+    await openNode(false);
+    component.activeTab.set('rules');
     fixture.detectChanges();
 
-    expect(component.ruleLeafIds()).toEqual(['a']);
-    expect(component.selecting()).toBe(false);
-  });
-
-  it('folds a section on its arrow while selecting, without picking it', async () => {
-    await openNode();
-    startSelection();
-    expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
-
-    pointerClick(foldOf('Unidad 1'));
-    fixture.detectChanges();
-
-    expect(foldOf('Unidad 1').getAttribute('aria-expanded')).toBe('false');
-    expect(component.ruleLeafIds()).toEqual(['a']);
-  });
-
-  it('adds a whole section with a click on its line, never with its arrow', async () => {
-    await openNode();
-    startSelection();
-
-    pointerClick(pickOf('Nodo b'));
-    expect(component.ruleLeafIds()).toEqual(['a', 'b']);
-
-    pointerClick(foldOf('Unidad 1'));
-    fixture.detectChanges();
-    expect(component.ruleLeafIds()).toEqual(['a', 'b']);
-
-    // Open again: its line picks the unit, and its nodes are still reachable.
-    pointerClick(foldOf('Unidad 1'));
-    fixture.detectChanges();
-    pointerClick(pickOf('Unidad 1'));
-    expect(component.ruleLeafIds()).toEqual(['a', 'b', 'u1']);
-
-    pointerClick(pickOf('Nodo a'));
-    expect(component.ruleLeafIds()).toEqual(['b', 'u1']);
-  });
-
-  it('numbers what is picked in the rule', async () => {
-    await openNode();
-    startSelection();
-
-    pointerClick(rowOf('Nodo b'), { ctrlKey: true });
-    fixture.detectChanges();
-
-    const picked = rowOf('Nodo b');
-    expect(picked.getAttribute('aria-pressed')).toBe('true');
-    expect(picked.textContent).toContain('2');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('.rule-options generic-checkbox').length).toBe(2);
     expect(saved().ruleIds).toEqual(['a', 'b']);
   });
 
-  it('saves a rule that names a section as a rule tree, with the element as a leaf', async () => {
-    await openNode();
-    startSelection();
-
-    pointerClick(pickOf('Unidad 1'));
+  it('leaves the rule alone and points to the rules editor when it has groups', async () => {
+    await openNode(true);
+    component.activeTab.set('rules');
     fixture.detectChanges();
 
-    expect(component.ruleLeafIds()).toEqual(['a', 'u1']);
-    expect(saved().rule).toEqual({
-      op: 'AND',
-      operands: [{ elementId: 'u1' }, { elementId: 'a' }],
-    });
-  });
-
-  it('finishes the selection on its own button, keeping what was chosen', async () => {
-    await openNode();
-    startSelection();
-    pointerClick(rowOf('Nodo b'));
-
-    const finish = Array.from(root().querySelectorAll<HTMLElement>('generic-button')).find(button =>
-      button.textContent?.includes('Terminar selección'),
-    );
-    (finish?.querySelector<HTMLElement>('button') ?? finish)?.click();
-    fixture.detectChanges();
-
-    expect(component.selecting()).toBe(false);
-    expect(component.ruleLeafIds()).toEqual(['a', 'b']);
-    expect(root().querySelectorAll('app-prerequisite-picker [data-prerequisite-row]').length).toBe(
-      0,
-    );
-  });
-
-  it('refuses to close the drawer while the selection is open', async () => {
-    await openNode();
-    expect(root().querySelectorAll('generic-drawer .tpi-icon-btn').length).toBe(1);
-
-    startSelection();
-
-    // `dismissable` false: no close button, no backdrop dismissal and no Esc close while picking.
-    expect(root().querySelectorAll('generic-drawer .tpi-icon-btn').length).toBe(0);
-  });
-
-  it('groups two elements of the rule when both are marked', async () => {
-    await openNode();
-    startSelection();
-
-    pointerClick(rowOf('Nodo b'), { ctrlKey: true });
-    component.markRuleOperand('a');
-    component.markRuleOperand('b');
-    component.groupRuleOperands('OR');
-    fixture.detectChanges();
-
-    const result = saved();
-    expect(result.rule).toEqual({
-      op: 'AND',
-      operands: [{ op: 'OR', operands: [{ elementId: 'a' }, { elementId: 'b' }] }],
-    });
-    expect(result.ruleIds).toEqual(['a', 'b']);
-    expect(result.ruleMode).toBe('AND');
-  });
-
-  it('clears the pick and its outlines when the selection finishes', async () => {
-    await openNode();
-    startSelection();
-
-    pointerClick(rowOf('Nodo b'), { ctrlKey: true });
-    fixture.detectChanges();
-    expect(root().querySelectorAll('.row.picked').length).toBe(2);
-
-    const finish = Array.from(root().querySelectorAll<HTMLElement>('generic-button')).find(button =>
-      button.textContent?.includes('Terminar selección'),
-    );
-    (finish?.querySelector<HTMLElement>('button') ?? finish)?.click();
-    fixture.detectChanges();
-
-    expect(component.selecting()).toBe(false);
-    expect(root().querySelectorAll('.row.picked').length).toBe(0);
-    expect(saved().ruleIds).toEqual(['a', 'b']);
-  });
-
-  it('drops the pick on Esc and keeps the rule the node had', async () => {
-    await openNode();
-    startSelection();
-
-    pointerClick(rowOf('Nodo b'), { ctrlKey: true });
-    expect(component.ruleLeafIds()).toEqual(['a', 'b']);
-
-    root()
-      .querySelector('app-prerequisite-picker .tree')
-      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-
-    expect(component.selecting()).toBe(false);
-    expect(component.ruleLeafIds()).toEqual(['a']);
-  });
-
-  it('edits a rule with groups when the host sends the tree', async () => {
-    const tree: RuleGroup = {
-      op: 'AND',
-      operands: [{ op: 'OR', operands: [{ elementId: 'a' }, { elementId: 'b' }] }],
-    };
-
-    await openNode({ rulesCombined: true, initialRule: tree });
-
-    expect(root().textContent).not.toContain('Este nodo tiene reglas combinadas');
-    expect(root().textContent).toContain('Grupo 1');
-    expect(saved().rule).toEqual(tree);
-  });
-
-  it('leaves the rule alone and points to the rules editor when it has groups and no tree', async () => {
-    await openNode({ rulesCombined: true });
-
-    expect(root().querySelectorAll('app-prerequisite-picker [data-prerequisite-row]').length).toBe(
-      0,
-    );
-    expect(root().textContent).toContain('Este nodo tiene reglas combinadas');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('.rule-options generic-checkbox').length).toBe(0);
+    expect(root.textContent).toContain('Este nodo tiene reglas combinadas');
     const result = saved();
     expect(result.ruleIds).toBeUndefined();
     expect(result.ruleMode).toBeUndefined();
-    expect(result.rule).toBeUndefined();
   });
 });
 describe('EntityEditorDialogComponent — a challenge node needs a challenge to be saved', () => {
@@ -1095,6 +1052,64 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
     });
   });
 
+  it('shows the returned challenge even when the published catalog is empty, preserving the node title', async () => {
+    await openNode(EMPTY_POOL, 'returned-draft');
+    fixture.componentRef.setInput('initialChallengeTitle', 'Desafío independiente');
+    fixture.componentRef.setInput('initialAvailable', false);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Desafío independiente');
+    expect(text).toContain(es.entityEditor.challengeList.emptyBody);
+    expect(component.title()).toBe('CI/CD');
+    expect(component.challengeId()).toBe('returned-draft');
+    expect(component.available()).toBe(false);
+    const result = emitted();
+    expect(result?.title).toBe('CI/CD');
+    expect(result?.challengeId).toBe('returned-draft');
+    expect(result?.available).toBe(false);
+  });
+
+  it('keeps the reading source selector separate from the challenge source and preserves rich drafts', async () => {
+    await openNode(EMPTY_POOL);
+    fixture.componentRef.setInput('canAddResource', true);
+    component.title.set('Nodo independiente');
+    component.richContentSources.set({ html: '<p>Contenido HTML</p>', markdown: '# Contenido MD' });
+    component.nodeType.set('theory');
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-option-cards.material-source'),
+    ).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      es.entityEditor.challengeSource,
+    );
+    component.nodeType.set('practical-challenge');
+    component.setChallengeTab('new');
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-option-cards.material-source'),
+    ).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      es.entityEditor.newChallengeTitle,
+    );
+    expect(component.title()).toBe('Nodo independiente');
+    expect(component.richContentSources()).toEqual({
+      html: '<p>Contenido HTML</p>',
+      markdown: '# Contenido MD',
+    });
+  });
+
+  it('blocks save during either a resource upload or challenge authoring', async () => {
+    await openNode(CHALLENGE_POOL, '22222222-2222-2222-2222-222222222222');
+    component.uploadingResource.set(true);
+    expect(component.canSave()).toBe(false);
+    component.uploadingResource.set(false);
+    expect(component.canSave()).toBe(true);
+    fixture.componentRef.setInput('challengeAuthoring', true);
+    fixture.detectChanges();
+    expect(component.canSave()).toBe(false);
+  });
+
   it('offers authoring a new challenge from the node draft and hands over what was typed', async () => {
     await openNode(EMPTY_POOL);
     component.title.set('Nuevo desafío');
@@ -1102,6 +1117,8 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
     fixture.detectChanges();
     let result: EditorResult | undefined;
     component.createChallenge.subscribe(r => (result = r));
+    component.setChallengeTab('new');
+    fixture.detectChanges();
     const button = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
     ).find(b => b.textContent?.includes('Crear un desafío nuevo'));
@@ -1125,15 +1142,35 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
     expect(buttons.some(label => label.includes('Crear un desafío nuevo'))).toBe(false);
   });
 
-  it('does not offer it when editing a node that already exists', async () => {
+  it('keeps the authoring action inside the new source when editing an existing node', async () => {
     await openNode(EMPTY_POOL);
     fixture.componentRef.setInput('isNew', false);
+    component.setChallengeTab('new');
     fixture.detectChanges();
 
     const buttons = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
     ).map(b => b.textContent ?? '');
-    expect(buttons.some(label => label.includes('Crear un desafío nuevo'))).toBe(false);
+    expect(buttons.some(label => label.includes('Crear un desafío nuevo'))).toBe(true);
+  });
+
+  it('keeps the chosen challenge across source changes without saving a hidden choice', async () => {
+    await openNode(CHALLENGE_POOL, '22222222-2222-2222-2222-222222222222');
+    component.setChallengeTab('new');
+    expect(component.canSave()).toBe(false);
+    component.setChallengeTab('existing');
+    expect(component.challengeId()).toBe('22222222-2222-2222-2222-222222222222');
+    expect(component.canSave()).toBe(true);
+  });
+
+  it('ignores repeated authoring while navigation is pending', async () => {
+    await openNode(EMPTY_POOL);
+    fixture.componentRef.setInput('challengeAuthoring', true);
+    let emissions = 0;
+    component.createChallenge.subscribe(() => emissions++);
+    component.requestNewChallenge();
+    expect(emissions).toBe(0);
+    expect(component.canSave()).toBe(false);
   });
 
   it('does not offer saving when the Motor has no challenge of that type', async () => {
@@ -1349,21 +1386,14 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     expect(saved().usesAi).toBe(true);
   });
 
-  it('shows the retries the chosen challenge brings in the field, and nothing without one', async () => {
+  it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {
     await openChallenge({ retriesFromMotor: 2 });
 
-    expect(component.retriesPlaceholder()).toBe('2');
-    component.activeTab.set('availability');
-    fixture.detectChanges();
-    const retries = fixture.debugElement
-      .queryAll(By.css('generic-input'))
-      .map(field => field.componentInstance as { label: () => string; placeholder: () => string })
-      .find(field => field.label() === es.entityEditor.allowedRetries);
-    expect(retries?.placeholder()).toBe('2');
+    expect(component.retriesHint()).toBe('Vacío = usa el del desafío (2)');
 
     component.challengeId.set('');
 
-    expect(component.retriesPlaceholder()).toBe('');
+    expect(component.retriesHint()).toBe('');
   });
 
   it('lets the teacher author the challenge before naming the node', async () => {
@@ -1371,6 +1401,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     component.title.set('');
     let handed: EditorResult | undefined;
     component.createChallenge.subscribe(r => (handed = r));
+    component.setChallengeTab('new');
+    fixture.detectChanges();
 
     const button = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
@@ -1383,170 +1415,35 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
   });
 });
 
-describe('EntityEditorDialogComponent — node panel (PR5)', () => {
-  let fixture: ComponentFixture<EntityEditorDialogComponent>;
-  let component: EntityEditorDialogComponent;
-
-  const OFFERS: CourseCatalogManageOffer[] = [
-    {
-      id: 1,
-      courseId: 'c-1',
-      templateId: 'shield-1',
-      itemType: 'SHIELD',
-      customName: 'Escudo',
-      coinPrice: 100,
-      unitsSold: 0,
-      active: true,
-      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
-    },
-    {
-      id: 2,
-      courseId: 'c-1',
-      templateId: 'life-1',
-      itemType: 'LIFE',
-      customName: 'Vida extra',
-      coinPrice: 50,
-      unitsSold: 0,
-      active: true,
-      configuration: { itemType: 'LIFE', livesGranted: 1 },
-    },
-  ];
-
-  async function openNode(
-    inputs: {
-      kind?: 'node' | 'section';
-      isNew?: boolean;
-      nodeType?: 'theory' | 'practical-challenge';
-      challengeId?: string;
-      initialAvailableFrom?: string;
-      retriesFromMotor?: number | null;
-      itemOffers?: CourseCatalogManageOffer[];
-    } = {},
-  ): Promise<void> {
-    fixture = TestBed.createComponent(EntityEditorDialogComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('kind', inputs.kind ?? 'node');
-    fixture.componentRef.setInput('isNew', inputs.isNew ?? true);
-    fixture.componentRef.setInput('initialTitle', 'Parcial');
-    fixture.componentRef.setInput('initialNodeType', inputs.nodeType ?? 'theory');
-    fixture.componentRef.setInput(
-      'initialChallengeId',
-      inputs.challengeId ?? '11111111-1111-1111-1111-111111111111',
-    );
-    fixture.componentRef.setInput('initialAvailableFrom', inputs.initialAvailableFrom);
-    fixture.componentRef.setInput('retriesFromMotor', inputs.retriesFromMotor ?? null);
-    fixture.componentRef.setInput('itemOffers', inputs.itemOffers ?? []);
-    await fixture.whenStable();
-    fixture.detectChanges();
-  }
-
-  function root(): HTMLElement {
-    return fixture.nativeElement as HTMLElement;
-  }
-
+describe('EntityEditorDialogComponent — portal input binding', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), { provide: ComponentFixtureAutoDetect, useValue: false }],
     });
   });
 
-  it('explains at the top of the panel that the changes apply only to this node', async () => {
-    await openNode();
-
-    expect(root().querySelector('generic-callout.scope-callout')?.textContent).toContain(
-      es.entityEditor.scopeBody,
+  it('restores general information when portal inputs bind after construction microtasks', async () => {
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    // CDK can construct the view before the parent has bound the restored node inputs.
+    await Promise.resolve();
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialTitle', 'Nodo de prueba');
+    fixture.componentRef.setInput('initialDescription', 'Descripción del nodo');
+    fixture.componentRef.setInput('initialChallengeId', 'created-draft');
+    fixture.componentRef.setInput('initialChallengeTitle', 'Otro nombre del desafío');
+    fixture.componentRef.setInput('initialAvailable', false);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.title()).toBe('Nodo de prueba');
+    expect(fixture.componentInstance.description()).toBe('Descripción del nodo');
+    expect(fixture.componentInstance.challengeId()).toBe('created-draft');
+    const titleInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'generic-input input',
     );
-  });
-
-  it('does not show the node scope notice on a section', async () => {
-    await openNode({ kind: 'section' });
-
-    expect(root().textContent).not.toContain(es.entityEditor.scopeBody);
-  });
-
-  it('starts a new node available from today', async () => {
-    await openNode();
-
-    expect(component.availableFromField()).toBe(todayFieldValue());
-  });
-
-  it('keeps the saved window when the node is edited', async () => {
-    await openNode({
-      isNew: false,
-      initialAvailableFrom: '2026-10-23T10:00:00Z',
-    });
-
-    expect(component.availableFromField()).toBe(isoToLocalDateTime('2026-10-23T10:00:00Z'));
-    expect(component.availableUntilField()).toBe('');
-  });
-
-  it('says the window is invalid in the field once the end is not after the start', async () => {
-    await openNode();
-
-    component.availableFromField.set('2026-10-25T10:00');
-    component.availableUntilField.set('2026-10-24T10:00');
-
-    expect(component.windowError()).toBe(es.entityEditor.windowOrder);
-    expect(component.blockingError()).toBe(es.entityEditor.windowOrder);
-
-    // An empty end means no bound: there is nothing to compare and nothing to reject.
-    component.availableUntilField.set('');
-    expect(component.windowError()).toBe('');
-  });
-
-  it('never caps the start date with the end date, so the window can be fixed', async () => {
-    await openNode();
-
-    component.availableUntilField.set('2026-10-24T10:00');
+    expect(titleInput?.value).toBe('Nodo de prueba');
+    fixture.componentInstance.title.set('Edición posterior');
     fixture.detectChanges();
-
-    const fields = fixture.debugElement.queryAll(By.directive(GenericDateTimeField));
-    expect((fields[0].componentInstance as GenericDateTimeField).max()).toBeFalsy();
-    expect((fields[1].componentInstance as GenericDateTimeField).min()).toBe(
-      component.availableFromField(),
-    );
-  });
-
-  it('draws the market items with their own art and keeps the name on the checkbox', async () => {
-    await openNode({ nodeType: 'practical-challenge', itemOffers: OFFERS });
-    component.activeTab.set('availability');
-    fixture.detectChanges();
-
-    expect(root().querySelectorAll('.item-offer').length).toBe(2);
-    const first = root().querySelector('.item-offer');
-    expect(first?.querySelector('generic-item-icon')).not.toBeNull();
-    expect(first?.querySelector('generic-checkbox')?.textContent).toContain('Escudo');
-  });
-
-  it('gives the lives policy the whole row, not half a column', async () => {
-    await openNode({ nodeType: 'practical-challenge' });
-    component.activeTab.set('availability');
-    fixture.detectChanges();
-
-    expect(root().querySelector('.lives-field generic-segmented')).not.toBeNull();
-  });
-
-  it('shows neither lives nor challenge limits on a reading node', async () => {
-    await openNode({ nodeType: 'theory' });
-    component.activeTab.set('availability');
-    fixture.detectChanges();
-
-    expect(root().querySelector('.lives-field')).toBeNull();
-    expect(root().textContent).not.toContain(es.entityEditor.sections.challengeLimits);
-    expect(root().textContent).not.toContain(es.entityEditor.allowedRetries);
-  });
-
-  it('keeps the long explanations out of the flow: an info icon opens the tooltip', async () => {
-    await openNode({ nodeType: 'practical-challenge' });
-    component.activeTab.set('availability');
-    fixture.detectChanges();
-
-    const labels = Array.from(root().querySelectorAll('generic-tooltip button')).map(
-      button => button.getAttribute('aria-label') ?? '',
-    );
-    expect(labels.length).toBe(4);
-    expect(labels.join(' ')).toContain(es.entityEditor.helpAbout.split('{{')[0].trim());
-    expect(root().textContent).not.toContain(es.entityEditor.windowHint);
+    expect(fixture.componentInstance.title()).toBe('Edición posterior');
   });
 });

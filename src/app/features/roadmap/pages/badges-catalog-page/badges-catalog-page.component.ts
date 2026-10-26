@@ -1,18 +1,21 @@
 import {
   Component,
+  ChangeDetectionStrategy,
   ElementRef,
   Injector,
   afterNextRender,
   computed,
+  effect,
+  untracked,
   inject,
   linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { type Observable, defer, distinctUntilChanged, skip } from 'rxjs';
+import { type Observable, defer } from 'rxjs';
 
 import {
   GenericBadge,
@@ -30,9 +33,13 @@ import {
   GenericText,
   GenericTextarea,
   GenericTitle,
+  ThemeService as UiThemeService,
 } from '@2026-p4-fe/ui';
 
+import { VisionService } from '../../../../core/a11y/vision.service';
+import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
@@ -50,11 +57,14 @@ import {
 } from '../../data-access/badges/badges.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
+import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
+import { insignia3dImageOf } from '../../ui/badge-icons/insignia-3d';
+import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
@@ -105,6 +115,7 @@ function createErrorKey(err: unknown, editing = false): string {
  */
 @Component({
   selector: 'app-badges-catalog-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     PixelIconComponent,
     StudentBadgesComponent,
@@ -116,6 +127,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericCard,
     GenericConfirmModal,
     GenericEmptyState,
+    HelpHintComponent,
     GenericInput,
     GenericSelect,
     GenericSpinner,
@@ -129,7 +141,12 @@ function createErrorKey(err: unknown, editing = false): string {
   styleUrl: './badges-catalog-page.component.css',
 })
 export class BadgesCatalogPageComponent {
+  protected readonly help = BADGES_CATALOG_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
+  private readonly uiTheme = inject(UiThemeService);
+  private readonly accent = inject(AccentService);
+  private readonly vision = inject(VisionService);
+  private readonly roadmapTheme = inject(RoadmapThemeService);
   private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);
   /** A student sees «Mis insignias» instead of the catalog. */
@@ -148,53 +165,25 @@ export class BadgesCatalogPageComponent {
     return this.paramMap()?.get('id') ?? '';
   });
 
-  private readonly _badges = signal<BadgeCatalog[]>([]);
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal(false);
-  /** The catalog failed to load because the session is gone, so the message says to sign in. */
-  protected readonly loadSessionFailed = signal(false);
-  protected readonly badges = this._badges.asReadonly();
+  private readonly catalog = this.data.catalogResource(() =>
+    !this.isStudent() && this.courseCohortId() ? this.courseCohortId() : undefined,
+  );
+  protected readonly badges = computed(() => (this.catalog.hasValue() ? this.catalog.value() : []));
+  protected readonly loading = computed(() => !this.isStudent() && this.catalog.isLoading());
+  protected readonly loadError = computed(
+    () => !this.isStudent() && (!this.courseCohortId() || !!this.catalog.error()),
+  );
+  protected readonly loadSessionFailed = computed(() => isSessionFailure(this.catalog.error()));
 
   constructor() {
-    this.load();
-    if (this.route.paramMap) {
-      toObservable(this.courseCohortId)
-        .pipe(skip(1), distinctUntilChanged())
-        .subscribe(() => this.load());
-    }
+    effect(() => {
+      const id = this.courseCohortId();
+      if (id && !this.isStudent()) untracked(() => this.store.open(id));
+    });
   }
 
   load(): void {
-    // The student does not read the catalog (it is the professor's): «Mis insignias» loads itself
-    if (this.isStudent()) {
-      this.loading.set(false);
-      return;
-    }
-    const id = this.courseCohortId();
-    if (!id) {
-      this._badges.set([]);
-      this.loading.set(false);
-      this.loadError.set(true);
-      return;
-    }
-    this.loadError.set(false);
-    this.loadSessionFailed.set(false);
-    this.loading.set(true);
-    this.store.open(id);
-    this.data.getCatalog(id).subscribe({
-      next: list => {
-        this._badges.set(list);
-        this.loading.set(false);
-        this.loadError.set(false);
-        this.loadSessionFailed.set(false);
-      },
-      error: (error: unknown) => {
-        this.loadSessionFailed.set(isSessionFailure(error));
-        this._badges.set([]);
-        this.loading.set(false);
-        this.loadError.set(true);
-      },
-    });
+    this.catalog.reload();
   }
 
   protected retry(): void {
@@ -485,6 +474,16 @@ export class BadgesCatalogPageComponent {
 
   protected genericIcon(code: string): GenericIcon {
     return GENERIC_ICONS[code];
+  }
+
+  protected insigniaImage(code: string): string | undefined {
+    const themeKey = [
+      this.uiTheme.theme(),
+      this.accent.active(),
+      this.vision.mode(),
+      this.roadmapTheme.environment(),
+    ].join('|');
+    return insignia3dImageOf(code, themeKey);
   }
 
   protected criterionLabel(c: BadgeCriterion): string {

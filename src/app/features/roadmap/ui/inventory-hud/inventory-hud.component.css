@@ -3,34 +3,10 @@
   gap: var(--space-4);
 }
 
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
 .title {
+  margin: 0;
   font-size: var(--fs-ui);
   letter-spacing: 0.05em;
-}
-
-.lives-block {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.lives-label {
-  font-size: var(--fs-micro);
-  opacity: 0.8;
-}
-
-.tally {
-  margin: 0;
-  font-size: var(--fs-micro);
-  opacity: 0.7;
 }
 
 .stale {
@@ -47,10 +23,15 @@
   opacity: 0.7;
 }
 
-.items {
+.stage {
   display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: minmax(0, 1fr) clamp(20rem, 30%, 27rem);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (width <= 760px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

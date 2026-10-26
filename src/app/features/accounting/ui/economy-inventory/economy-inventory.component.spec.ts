@@ -6,7 +6,6 @@ import { GenericPagination, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
-import { SLOTS_PER_ROW } from '../../data-access/equip-layout';
 import { EconomyInventoryComponent } from './economy-inventory.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
@@ -132,8 +131,18 @@ describe('EconomyInventoryComponent', () => {
     );
   });
 
-  it('counts the slots in use, with as many per row as there are effects', () => {
-    expect(text()).toContain(`3 de 9 ranuras ocupadas · ${SLOTS_PER_ROW} por fila`);
+  it('counts the slots in use, without the total the meter already shows', () => {
+    expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('3 ranuras ocupadas');
+  });
+
+  it('says "1 ranura ocupada" in singular with a single equipped unit', () => {
+    show({
+      ...course,
+      reservedItems: [],
+      equippedItems: [item('shield', { name: 'Escudo', quantity: 1, instanceIds: ['only'] })],
+    });
+
+    expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('1 ranura ocupada');
   });
 
   it('says each row takes the items of its kind and the ones for any challenge', () => {
@@ -293,7 +302,7 @@ describe('EconomyInventoryComponent', () => {
     expect(selection).toHaveBeenCalledTimes(1);
   });
 
-  it('greys out the shield a challenge would not use and says why', () => {
+  it('marks no shield as a spare, even with two of the same effect', () => {
     show({
       ...course,
       unlockedItems: [],
@@ -309,15 +318,16 @@ describe('EconomyInventoryComponent', () => {
       ],
     });
     const filled = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot.tpi-filled'));
-    const spare = filled.filter(slot => slot.classList.contains('spare'));
 
     expect(filled.length).toBe(2);
-    expect(spare.length).toBe(1);
-    expect(spare[0].getAttribute('aria-label')).toContain('de repuesto');
+    expect(filled.some(slot => slot.classList.contains('spare'))).toBe(false);
+    expect(filled.every(slot => !slot.getAttribute('aria-label')?.includes('de repuesto'))).toBe(
+      true,
+    );
 
-    click(spare[0].querySelector<HTMLButtonElement>('generic-item-tile button'));
+    click(filled[0].querySelector<HTMLButtonElement>('generic-item-tile button'));
 
-    expect(popupText()).toContain('De repuesto: en los desafíos se usa antes otro ítem');
+    expect(popupText()).not.toContain('De repuesto');
   });
 
   it('removes an item from its slot with "Quitar", without a remove button on the slot', () => {
@@ -457,6 +467,34 @@ describe('EconomyInventoryComponent', () => {
     click(poolTile('General 20'));
     emit(GenericSearchField, 'valueChange', 'General 2');
     expect(popup()).toBeNull();
+  });
+
+  it('lets the picked item go when a smaller page leaves its tile out, as a resized window does', () => {
+    const many = Array.from({ length: 25 }, (_, i) =>
+      item(`General ${String(i).padStart(2, '0')}`),
+    );
+    show({ ...course, unlockedItems: many, equippedItems: [] });
+    click(poolTile('General 05'));
+    expect(popup()).not.toBeNull();
+
+    // What fitPageToList does when the window shrinks; jsdom has no layout to resize.
+    const screen = fixture.componentInstance as unknown as {
+      pageSize: { set(size: number): void };
+      picked: () => unknown;
+    };
+    screen.pageSize.set(4);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(popup()).toBeNull();
+    expect(screen.picked()).toBeNull();
+  });
+
+  it('marks the popup as a non-modal dialog, since the tiles behind it still respond', () => {
+    click(poolTile('Libro de Signals'));
+
+    expect(popup()?.getAttribute('role')).toBe('dialog');
+    expect(popup()?.hasAttribute('aria-modal')).toBe(false);
   });
 
   it('moves focus into the popup and back to the tile when its close button is pressed', async () => {

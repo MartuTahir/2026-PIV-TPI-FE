@@ -254,6 +254,9 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    */
   readonly readOnly = input(false);
 
+  /** Whether long source lines wrap inside the editor instead of requiring horizontal scrolling. */
+  readonly wordWrap = input(false);
+
   /**
    * Label of the action offered on a selection; null turns the action off.
    */
@@ -434,6 +437,11 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     this.editor?.updateOptions({ readOnly });
   });
 
+  private readonly wordWrapSync = effect(() => {
+    const wordWrap = this.wordWrap();
+    this.editor?.updateOptions({ wordWrap: wordWrap ? 'on' : 'off' });
+  });
+
   ngAfterViewInit(): void {
     const host = this.editorHost()?.nativeElement;
     if (!host) {
@@ -519,6 +527,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       model,
       theme: readDomTheme(),
       readOnly: this.readOnly(),
+      wordWrap: this.wordWrap() ? 'on' : 'off',
       ...(this.ariaLabel() ? { ariaLabel: this.ariaLabel() } : {}),
       minimap: { enabled: false },
       // A growing editor is as tall as its lines: no empty page under the last one.

@@ -25,7 +25,7 @@ const ADVANCED_FIELDS: HelpField[] = [
   'countedAttempt',
   'retryPenaltyPercent',
   'coins',
-  'xpMultiplier',
+  'xp',
   'qualityVariationEnabled',
   'aiAdjustmentEnabled',
   'itemsAllowed',
@@ -73,7 +73,7 @@ describe('FieldHelpService', () => {
     const { help } = setup(null);
 
     const outlined = ADVANCED_FIELDS.filter(
-      field => field !== 'xpMultiplier' && !REWRITTEN_FIELDS.includes(field),
+      field => field !== 'xp' && !REWRITTEN_FIELDS.includes(field),
     );
 
     expect(outlined.filter(field => !help.text(field).includes('Qué hace:'))).toEqual([]);
@@ -99,7 +99,7 @@ describe('FieldHelpService', () => {
     expect(
       ADVANCED_FIELDS.filter(
         field =>
-          field !== 'xpMultiplier' &&
+          field !== 'xp' &&
           !REWRITTEN_FIELDS.includes(field) &&
           !help.text(field).includes('Cuándo:'),
       ),
@@ -154,9 +154,9 @@ describe('FieldHelpService', () => {
   it('explains experience in points, in two steps, without the multiplier wording', () => {
     const { help } = setup();
 
-    expect(help.steps('xpMultiplier')).toEqual([
-      'Puntos de experiencia que recibirá el estudiante como recompensa al aprobar el desafío. Si ingresás 0, no otorgará experiencia.',
-      'Si lo dejás vacío, el desafío otorgará automáticamente la cantidad estándar de experiencia correspondiente a la dificultad elegida.',
+    expect(help.steps('xp')).toEqual([
+      'Regla de recompensa: Fija entrega esta cantidad al aprobar, independientemente del puntaje. Máxima proporcional entrega hasta esta cantidad con puntaje completo y la parte proporcional con un puntaje de aprobación menor.',
+      'Si lo dejás vacío, el desafío otorga la experiencia estándar de la dificultad elegida. El rango permitido depende de la dificultad.',
     ]);
   });
 

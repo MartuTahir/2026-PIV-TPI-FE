@@ -174,6 +174,29 @@ describe('CourseAiModelsComponent', () => {
     expect(byKey('GENERATOR').source).toBe('GLOBAL');
   });
 
+  it('everyPerCourseFunctionShowsTheKeyThatAnswersIt_notOnlyTheTutor', () => {
+    const models = render();
+    fixture.componentRef.setInput('activations', [
+      activation({ function: 'moderator', mine: false, ownerUserId: 'u2' }),
+      activation({
+        function: 'evaluator',
+        model: {
+          modelDeploymentId: 'k2',
+          modelId: 'claude-haiku-5-5',
+          credentialId: 'cr1',
+          credentialName: 'Mi Anthropic',
+        },
+      }),
+    ]);
+    fixture.detectChanges();
+
+    const byKey = (key: string): CourseFunctionState =>
+      models.cards().find(card => card.spec.key === key)!.state;
+    expect(byKey('MODERATOR').assignedLabel).toBe('Con la key personal de otro docente');
+    expect(byKey('EVALUATOR').assignedLabel).toBe('Con tu key personal');
+    expect(byKey('EVALUATOR').currentProvider).toBe('Mi Anthropic');
+  });
+
   it('anUnavailablePersonalKeyFallsBackToThePlatformModel', () => {
     const models = render();
     fixture.componentRef.setInput('activations', [

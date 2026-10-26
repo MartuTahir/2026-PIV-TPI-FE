@@ -1,17 +1,19 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { type Observable, of } from 'rxjs';
+import { type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   ALL_NOTIFICATION_CATEGORIES,
+  type DiscordUserOAuthResponse,
   type TelegramBindCodeResponse,
   type UpdatePersonalPreferencesRequest,
   type UserExternalAccountView,
 } from '../../data-access/models/personal-preferences.model';
+import { NotificationPreferencesService } from '../../data-access/services/notification-preferences.service';
 import { PersonalPreferencesService } from '../../data-access/services/personal-preferences.service';
 import { NotificationChannelsComponent } from './notification-channels.component';
 
@@ -20,7 +22,6 @@ const LINKED: UserExternalAccountView = {
   telegram_linked: true,
   telegram_chat_id_masked: '123***789',
   discord_linked: true,
-  discord_webhook_url_masked: 'https://discord.com/api/webhooks/123/abc***',
   available_categories: ALL_NOTIFICATION_CATEGORIES,
   telegram_categories: ['GRADES', 'CHALLENGES'],
   discord_categories: ['ALERTS'],
@@ -33,7 +34,6 @@ const UNLINKED: UserExternalAccountView = {
   telegram_linked: false,
   telegram_chat_id_masked: null,
   discord_linked: false,
-  discord_webhook_url_masked: null,
   telegram_categories: [],
   discord_categories: [],
 };
@@ -55,6 +55,12 @@ describe('NotificationChannelsComponent', () => {
     }),
     generateTelegramBindCode: (): Observable<TelegramBindCodeResponse> =>
       of({ deep_link: 'https://t.me/tpi_bot?start=code', expires_at: '2026-10-20T12:00:00Z' }),
+    issueDiscordOAuth: (): Observable<DiscordUserOAuthResponse> =>
+      of({
+        authorize_url: 'https://discord.com/oauth2/authorize?state=u1',
+        expires_at: '2026-10-20T12:00:00Z',
+      }),
+    confirmDiscordOAuth: vi.fn().mockReturnValue(of(LINKED)),
     updatePreferences: (
       request: UpdatePersonalPreferencesRequest,
     ): Observable<UserExternalAccountView> => {
@@ -65,6 +71,17 @@ describe('NotificationChannelsComponent', () => {
     unlinkDiscord: vi.fn((): Observable<void> => of(undefined)),
   };
   const toast = { info: vi.fn(), success: vi.fn(), error: vi.fn() };
+  let mockWebPreferences: {
+    loadPreferences: ReturnType<typeof vi.fn>;
+    updatePreferences: ReturnType<typeof vi.fn>;
+    isCategoryEnabled: ReturnType<typeof vi.fn>;
+    setCategoryEnabled: ReturnType<typeof vi.fn>;
+    soundEnabled: ReturnType<typeof vi.fn>;
+    setSoundEnabled: ReturnType<typeof vi.fn>;
+    chatSoundEnabled: ReturnType<typeof vi.fn>;
+    setChatSoundEnabled: ReturnType<typeof vi.fn>;
+    categories: ReturnType<typeof signal<Record<string, boolean>>>;
+  };
 
   function host(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -76,11 +93,45 @@ describe('NotificationChannelsComponent', () => {
     reloads = 0;
     service.unlinkTelegram.mockClear();
     service.unlinkDiscord.mockClear();
+    toast.info.mockClear();
+    toast.success.mockClear();
+    toast.error.mockClear();
+
+    mockWebPreferences = {
+      loadPreferences: vi.fn(() =>
+        of({
+          categories: {
+            MENSAJES: true,
+            DESAFIOS: true,
+            NOTAS: true,
+            SUBASTAS: true,
+            SISTEMA: true,
+          },
+          sound_enabled: true,
+        }),
+      ),
+      updatePreferences: vi.fn(payload => of(payload)),
+      isCategoryEnabled: vi.fn(() => true),
+      setCategoryEnabled: vi.fn(),
+      soundEnabled: vi.fn(() => true),
+      setSoundEnabled: vi.fn(),
+      chatSoundEnabled: vi.fn(() => true),
+      setChatSoundEnabled: vi.fn(),
+      categories: signal({
+        MENSAJES: true,
+        DESAFIOS: true,
+        NOTAS: true,
+        SUBASTAS: true,
+        SISTEMA: true,
+      }),
+    };
+
     TestBed.configureTestingModule({
       imports: [NotificationChannelsComponent],
       providers: [
         provideSpanishI18n(),
         { provide: PersonalPreferencesService, useValue: service },
+        { provide: NotificationPreferencesService, useValue: mockWebPreferences },
         { provide: ToastService, useValue: toast },
       ],
     });
@@ -89,13 +140,14 @@ describe('NotificationChannelsComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows both channels with their state and one row per category', () => {
-    expect(host().querySelectorAll('.integration-card').length).toBe(2);
+  it('shows both channels and sound alerts with one row per category', () => {
+    expect(host().querySelectorAll('.integration-card').length).toBe(3);
     expect(host().textContent).toContain('123***789');
+    expect(host().textContent).toContain('Alertas Sonoras');
+    expect(host().textContent).toContain('Sonido del chat');
     expect(host().querySelectorAll('.prefs-row:not(.prefs-head)').length).toBe(
       ALL_NOTIFICATION_CATEGORIES.length,
     );
-    expect(host().textContent).toContain('Siempre activa');
     expect(component.isSelected('telegram', 'GRADES')).toBe(true);
     expect(component.isSelected('discord', 'GRADES')).toBe(false);
   });
@@ -110,19 +162,8 @@ describe('NotificationChannelsComponent', () => {
     component.onSavePreferences();
 
     expect(lastUpdate?.telegram_categories).toEqual(['GRADES', 'CHALLENGES', 'SYSTEM']);
-    expect(lastUpdate?.discord_webhook_url).toBeUndefined();
+    expect(Object.hasOwn(lastUpdate ?? {}, 'discordWebhookUrl')).toBe(false);
     expect(reloads).toBe(1);
-  });
-
-  it('sends a new Discord webhook typed in its card', () => {
-    component.toggleDiscordForm();
-    component.discordWebhookInput.set(' https://discord.com/api/webhooks/new ');
-    fixture.detectChanges();
-    expect(component.isDirty()).toBe(true);
-
-    component.onSavePreferences();
-
-    expect(lastUpdate?.discord_webhook_url).toBe('https://discord.com/api/webhooks/new');
   });
 
   it('discards the local changes', () => {
@@ -151,7 +192,21 @@ describe('NotificationChannelsComponent', () => {
     component.onGenerateTelegramCode();
     fixture.detectChanges();
 
-    expect(host().querySelector('a[href="https://t.me/tpi_bot?start=code"]')).not.toBeNull();
+    expect(host().querySelector('a[href="tg://resolve?domain=tpi_bot&start=code"]')).not.toBeNull();
+  });
+
+  it('opens Discord OAuth and confirms the pasted return URL', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    preferences.set(UNLINKED);
+    fixture.detectChanges();
+
+    component.onLinkDiscord();
+    expect(open).toHaveBeenCalled();
+    expect(component.discordReturnOpen()).toBe(true);
+
+    component.confirmDiscordReturn('https://app.example/cb?state=u1&code=auth');
+    expect(service.confirmDiscordOAuth).toHaveBeenCalledWith({ state: 'u1', code: 'auth' });
+    open.mockRestore();
   });
 
   it('asks before unlinking and unlinks on confirm', () => {
@@ -171,5 +226,67 @@ describe('NotificationChannelsComponent', () => {
 
     expect(component.unlinkConfirmOpen()).toBe(false);
     expect(service.unlinkDiscord).not.toHaveBeenCalled();
+  });
+
+  describe('HU2/29 Web Preferences & Sound Alert Toggles', () => {
+    it('calls updatePreferences on web category toggle and notifies success', () => {
+      component.setWebCategory('CHAT', false);
+
+      expect(mockWebPreferences.setCategoryEnabled).toHaveBeenCalledWith('MENSAJES', false);
+      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith({
+        categories: { MENSAJES: false },
+      });
+      expect(toast.success).toHaveBeenCalled();
+    });
+
+    it('reverts web category and shows error toast when API fails (CA6 / BR-01)', () => {
+      mockWebPreferences.isCategoryEnabled.mockReturnValueOnce(true);
+      mockWebPreferences.updatePreferences.mockReturnValueOnce(
+        throwError(() => new Error('HTTP 500 Server Error')),
+      );
+
+      component.setWebCategory('CHAT', false);
+
+      expect(mockWebPreferences.setCategoryEnabled).toHaveBeenNthCalledWith(1, 'MENSAJES', false);
+      expect(mockWebPreferences.setCategoryEnabled).toHaveBeenNthCalledWith(2, 'MENSAJES', true);
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('saves the chat sound apart from the global sound', () => {
+      component.setChatSoundEnabled(false);
+      expect(mockWebPreferences.setChatSoundEnabled).toHaveBeenCalledWith(false);
+      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith({
+        chat_sound_enabled: false,
+      });
+      expect(mockWebPreferences.setSoundEnabled).not.toHaveBeenCalled();
+    });
+
+    it('puts the chat sound back when it cannot be saved', () => {
+      mockWebPreferences.updatePreferences.mockReturnValueOnce(throwError(() => new Error('down')));
+      component.setChatSoundEnabled(false);
+      expect(mockWebPreferences.setChatSoundEnabled).toHaveBeenLastCalledWith(true);
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('calls updatePreferences on sound toggle and notifies success (CA4)', () => {
+      component.setSoundEnabled(false);
+
+      expect(mockWebPreferences.setSoundEnabled).toHaveBeenCalledWith(false);
+      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith({ sound_enabled: false });
+      expect(toast.success).toHaveBeenCalled();
+    });
+
+    it('reverts sound toggle and shows error toast when API fails (CA6 / BR-01)', () => {
+      mockWebPreferences.soundEnabled.mockReturnValueOnce(true);
+      mockWebPreferences.updatePreferences.mockReturnValueOnce(
+        throwError(() => new Error('Network timeout')),
+      );
+
+      component.setSoundEnabled(false);
+
+      expect(mockWebPreferences.setSoundEnabled).toHaveBeenNthCalledWith(1, false);
+      expect(mockWebPreferences.setSoundEnabled).toHaveBeenNthCalledWith(2, true);
+      expect(toast.error).toHaveBeenCalled();
+    });
   });
 });

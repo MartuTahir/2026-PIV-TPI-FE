@@ -7,8 +7,10 @@ import {
   OnInit,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -39,6 +41,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { appendAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
+import { attachmentPreviewKind } from '../../data-access/attachment-preview';
 import {
   classifyAttachmentUploadError,
   communityAttachmentContentType,
@@ -60,7 +63,6 @@ import {
   UpdatePostRequest,
   VoteValue,
   getAttachmentDisplayName,
-  isImageAttachment,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import {
@@ -83,6 +85,7 @@ import { CommentButtonComponent } from '../../ui/comment-button/comment-button.c
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { CommunityAuthorComponent } from '../../ui/community-author/community-author.component';
 import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
+import { HiddenContentNoticeComponent } from '../../ui/hidden-content-notice/hidden-content-notice.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import {
   PostModerationPanelComponent,
@@ -127,6 +130,7 @@ export const AGENT_MAX_CHECKS = 24;
     CommunityAuthorComponent,
     CommunityMarkdownComponent,
     HelpHintComponent,
+    HiddenContentNoticeComponent,
     PostAttachmentsComponent,
     PostModerationPanelComponent,
     PostAttachmentUploadComponent,
@@ -161,10 +165,8 @@ export class ThreadPageComponent implements OnInit {
   /** Kit tone of a tag, the same one the feed cards give it. */
   readonly tagTone = tagTone;
 
+  /** Signed download URLs already obtained, keyed by attachment id, reused by «Descargar». */
   readonly attachmentUrls = signal<Map<string, string>>(new Map());
-
-  /** Image attachments whose signed URL could not be obtained, so their thumbnail shows an error. */
-  readonly attachmentUrlFailures = signal<ReadonlySet<string>>(new Set());
 
   /** Per-file upload state for the post author, kept separate from persisted attachments. */
   readonly attachmentUploads = signal<AttachmentUploadItem[]>([]);
@@ -326,6 +328,14 @@ export class ThreadPageComponent implements OnInit {
    */
   canReport(authorUserId: string): boolean {
     return canReport(authorUserId, this.viewerContext());
+  }
+
+  /**
+   * Whether moderation hid the answer from this viewer: the backend flags it hidden and sends no
+   * text. Whoever may read it (staff, student moderators, its author) still gets the text.
+   */
+  hiddenFromViewer(answer: ThreadAnswer): boolean {
+    return answer.isHidden && answer.contentMarkdown === null;
   }
 
   /** Gets menu items for post ⋮ dropdown. */
@@ -519,6 +529,11 @@ export class ThreadPageComponent implements OnInit {
 
   /** Comments of the question that are still visible. */
   readonly postCommentCount = computed(() => this.countVisibleComments(this.post()?.comments));
+
+  /** Size of the conversation: the answers plus the visible comments of the post itself. */
+  readonly conversationSize = computed(
+    () => (this.post()?.totalAnswers ?? 0) + this.postCommentCount(),
+  );
 
   /**
    * Whether the viewer can comment the question. Only a locked thread or a read-only community
@@ -1251,6 +1266,44 @@ export class ThreadPageComponent implements OnInit {
       },
       { isBusy: () => this.refreshingAgent() },
     );
+    // A link to an answer or a comment (`#answer-<id>`, `#comment-<id>`): once the thread is on
+    // screen, bring that element into view. The answers are read too, so every page of them that
+    // arrives is searched again.
+    effect(() => {
+      const target = this.pendingReveal();
+      this.answers();
+      if (!target || this.isLoading() || this.hasError() || !this.post()) return;
+      untracked(() => this.revealFragment(target));
+    });
+  }
+
+  /**
+   * Id of the answer or comment the URL points at (its fragment) that is still waiting to be
+   * brought into view. It is cleared once shown, or once there is nowhere left to look for it.
+   */
+  private readonly pendingReveal = signal<string | null>(null);
+
+  /**
+   * Scrolls to the element with that id and gives it the focus, so a screen reader reads it. It
+   * may sit in a page of answers that is not loaded yet: then the next page is read and the
+   * search starts again when it arrives. If it is nowhere, the thread stays at the top.
+   */
+  private revealFragment(id: string): void {
+    afterNextRender(
+      () => {
+        const element = this.document.getElementById(id);
+        if (element) {
+          element.scrollIntoView?.({ block: 'center' });
+          element.focus({ preventScroll: true });
+          this.pendingReveal.set(null);
+        } else if (this.hasMoreAnswers()) {
+          if (!this.isLoadingMore()) this.onLoadMoreAnswers();
+        } else {
+          this.pendingReveal.set(null);
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Whether the user can post answers to this thread. */
@@ -1353,6 +1406,9 @@ export class ThreadPageComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.route.fragment
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(fragment => this.pendingReveal.set(fragment));
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = params.get('postId');
       if (id) {
@@ -1396,7 +1452,6 @@ export class ThreadPageComponent implements OnInit {
           if ((data.agentNotes ?? []).some(note => note.status === 'PENDING')) {
             this.waitForAgent();
           }
-          this.loadAttachmentPreviewUrls(data.attachments ?? []);
         },
         error: err => {
           const cause = communityFailureCause(err);
@@ -1792,24 +1847,31 @@ export class ThreadPageComponent implements OnInit {
   }
 
   /**
-   * Pre-fetches download URLs for image attachments to render inline thumbnails.
+   * The upload answer carries no preview URL, so a just-uploaded image or text file gets one from
+   * the download endpoint (signed the same way). The detail sends it for everything else.
    */
-  private loadAttachmentPreviewUrls(attachments: PostAttachment[]): void {
-    for (const att of attachments) {
-      if (isImageAttachment(att) && !this.attachmentUrls().has(att.id)) {
-        this.communityService
-          .getAttachmentDownloadUrl(att.id)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: res => {
-              this.attachmentUrls.update(map => new Map(map).set(att.id, res.url));
-            },
-            error: () => {
-              this.attachmentUrlFailures.update(ids => new Set(ids).add(att.id));
-            },
-          });
-      }
-    }
+  private loadUploadedAttachmentPreview(attachment: PostAttachment): void {
+    if (attachment.previewUrl || attachmentPreviewKind(attachment.filename) === 'none') return;
+    this.communityService
+      .getAttachmentDownloadUrl(attachment.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => {
+          this.attachmentUrls.update(map => new Map(map).set(attachment.id, res.url));
+          this.post.update(post =>
+            post
+              ? {
+                  ...post,
+                  attachments: post.attachments.map(item =>
+                    item.id === attachment.id ? { ...item, previewUrl: res.url } : item,
+                  ),
+                }
+              : post,
+          );
+        },
+        // Without a URL the file stays a download chip.
+        error: () => undefined,
+      });
   }
 
   /**
@@ -1964,7 +2026,7 @@ export class ThreadPageComponent implements OnInit {
             return { ...post, attachments: [...post.attachments, attachment] };
           });
           this.attachmentUploads.update(items => items.filter(entry => entry.id !== item.id));
-          this.loadAttachmentPreviewUrls([attachment]);
+          this.loadUploadedAttachmentPreview(attachment);
           this.uploadNextAttachment(pending, index + 1, completedCount + 1);
         },
         error: (err: unknown) => {
