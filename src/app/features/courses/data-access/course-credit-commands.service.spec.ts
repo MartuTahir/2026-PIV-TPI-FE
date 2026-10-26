@@ -100,6 +100,46 @@ describe('CourseCreditCommandsService', () => {
     expect(next.request.headers.get('Idempotency-Key')).not.toBe(key);
     next.flush({ policy_version: 'CREDITS_V1' });
   });
+  it('uses one atomic incremental bulk and retains the immutable operation after a timeout', () => {
+    const bulk = { ...command, mode: 'topUp' as const, studentIds: ['b', 'a', 'a'] };
+    service.execute(bulk).subscribe({ error: () => undefined });
+    const first = http.expectOne(base + '/bulk/top-ups/credits');
+    const key = first.request.headers.get('Idempotency-Key');
+    expect(first.request.body).toEqual({
+      student_ids: ['a', 'b'],
+      credits: '50000',
+      reason: command.reason,
+    });
+    first.error(new ProgressEvent('timeout'));
+    let rejected = false;
+    service.execute({ ...bulk, credits: '10' }).subscribe({
+      error: () => {
+        rejected = true;
+      },
+    });
+    expect(rejected).toBe(true);
+    http.expectNone(() => true);
+    expect(service.pending('teacher', 'cohort')?.studentIds).toEqual(['a', 'b']);
+    service.execute(bulk).subscribe();
+    const retry = http.expectOne(base + '/bulk/top-ups/credits');
+    expect(retry.request.headers.get('Idempotency-Key')).toBe(key);
+    retry.flush({ operation_id: key, items: [{ student_id: 'b' }, { student_id: 'a' }] });
+    expect(service.pending('teacher', 'cohort')).toBeUndefined();
+  });
+  it.each([400, 401, 403, 422])('allows correction after a definitive rejection: %s', status => {
+    const topUp = { ...command, mode: 'topUp' as const };
+    service.execute(topUp).subscribe({ error: () => undefined });
+    http.expectOne(base + '/student/top-ups/credits').flush({}, { status, statusText: 'Rejected' });
+    expect(service.pending('teacher', 'cohort')).toBeUndefined();
+  });
+  it('does not automatically retry a conflicting idempotency key', () => {
+    service.execute({ ...command, mode: 'topUp' }).subscribe({ error: () => undefined });
+    http
+      .expectOne(base + '/student/top-ups/credits')
+      .flush({ code: 'LLM_IDEMPOTENCY_KEY_REUSED' }, { status: 409, statusText: 'Conflict' });
+    http.expectNone(() => true);
+    expect(service.pending('teacher', 'cohort')).toBeDefined();
+  });
   it('accepts comments of up to 500 characters, optional in an allocation and required in a top-up', () => {
     for (const mode of ['allocation', 'topUp'] as const) {
       expect(isValidCreditReason('x'.repeat(CREDIT_COMMAND_LIMITS.reason), mode)).toBe(true);
