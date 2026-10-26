@@ -46,13 +46,10 @@ import { communityFailureCause } from '../../data-access/community.errors';
 import {
   AgentNote,
   PostAttachment,
-  FeedItem,
   PostComment,
   PostDetail,
   PostStatus,
   ThreadAnswer,
-  UpdateAnswerRequest,
-  UpdatePostRequest,
   VoteValue,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
@@ -68,8 +65,9 @@ import {
   canEditPost,
   canReport,
 } from '../../data-access/thread-permissions';
-import { acceptsAnswers, moderationErrorKey } from '../../data-access/post-moderation';
+import { acceptsAnswers } from '../../data-access/post-moderation';
 import { AGENT_MAX_CHECKS, ThreadAgentCoordinator } from '../../data-access/thread-agent';
+import { ThreadModerationCoordinator, parseTags } from '../../data-access/thread-moderation';
 import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
 
 export { AGENT_MAX_CHECKS };
@@ -340,20 +338,22 @@ export class ThreadPageComponent implements OnInit {
     return buildAnswerMenuItems(answer, this.post(), this.viewerContext(), key => this.i18n.t(key));
   }
 
+  readonly moderation = inject(ThreadModerationCoordinator);
+
   /** Whether the main post is currently being edited inline. */
-  readonly isEditingPost = signal(false);
+  readonly isEditingPost = this.moderation.isEditingPost;
 
   /** Form fields for editing post. */
-  readonly editPostTitle = signal('');
-  readonly editPostTags = signal('');
-  readonly editPostContent = signal('');
-  readonly editPostReason = signal('');
+  readonly editPostTitle = this.moderation.editPostTitle;
+  readonly editPostTags = this.moderation.editPostTags;
+  readonly editPostContent = this.moderation.editPostContent;
+  readonly editPostReason = this.moderation.editPostReason;
 
   /** Tracks whether submit was attempted for post edit form. */
-  readonly editPostSubmitted = signal(false);
+  readonly editPostSubmitted = this.moderation.editPostSubmitted;
 
   /** Whether post update request is in flight. */
-  readonly isUpdatingPost = signal(false);
+  readonly isUpdatingPost = this.moderation.isUpdatingPost;
 
   /** Whether current editor can edit the post markdown body (author or staff). */
   readonly canEditPostBody = computed(() => {
@@ -419,17 +419,17 @@ export class ThreadPageComponent implements OnInit {
   });
 
   /** ID of answer currently being edited inline, or null. */
-  readonly editingAnswerId = signal<string | null>(null);
+  readonly editingAnswerId = this.moderation.editingAnswerId;
 
   /** Form fields for editing answer. */
-  readonly editAnswerContent = signal('');
-  readonly editAnswerReason = signal('');
+  readonly editAnswerContent = this.moderation.editAnswerContent;
+  readonly editAnswerReason = this.moderation.editAnswerReason;
 
   /** Tracks whether submit was attempted for answer edit form. */
-  readonly editAnswerSubmitted = signal(false);
+  readonly editAnswerSubmitted = this.moderation.editAnswerSubmitted;
 
   /** Whether answer update request is in flight. */
-  readonly isUpdatingAnswer = signal(false);
+  readonly isUpdatingAnswer = this.moderation.isUpdatingAnswer;
 
   /** The answer entity currently being edited. */
   readonly currentEditingAnswer = computed(() => {
@@ -478,19 +478,19 @@ export class ThreadPageComponent implements OnInit {
   });
 
   /** Target being confirmed for deletion. */
-  readonly deleteTarget = signal<{ type: 'post' | 'answer'; id: string } | null>(null);
+  readonly deleteTarget = this.moderation.deleteTarget;
 
   /** Whether the confirm modal is open. */
-  readonly isDeleteConfirmOpen = signal(false);
+  readonly isDeleteConfirmOpen = this.moderation.isDeleteConfirmOpen;
 
   /** ID of the comment whose inline delete confirmation is open (one at a time). */
-  readonly confirmingCommentId = signal('');
+  readonly confirmingCommentId = this.moderation.confirmingCommentId;
 
   /** Failure of the last comment delete attempt, shown in that comment. */
-  readonly commentDeleteFailure = signal<{ commentId: string; message: string } | null>(null);
+  readonly commentDeleteFailure = this.moderation.commentDeleteFailure;
 
   /** Whether deletion request is in flight. */
-  readonly isDeleting = signal(false);
+  readonly isDeleting = this.moderation.isDeleting;
 
   /** Title of the deletion confirm modal. */
   readonly deleteConfirmTitle = computed(() => {
@@ -555,57 +555,29 @@ export class ThreadPageComponent implements OnInit {
   }
 
   private parseTags(tagsStr: string): string[] {
-    return tagsStr
-      .split(',')
-      .map(t => t.trim().replace(/^#+/, ''))
-      .filter(t => t.length > 0);
+    return parseTags(tagsStr);
   }
 
   private postEditTrigger: HTMLElement | null = null;
   private readonly answerEditTriggers = new Map<string, HTMLElement | null>();
 
   isPostEditDirty(): boolean {
-    if (!this.isEditingPost()) return false;
-    const p = this.post();
-    if (!p) return false;
-    const originalTags = p.tags?.map(t => t.name).join(', ') ?? '';
-    const originalContent = p.contentMarkdown ?? '';
-    return (
-      this.editPostTitle() !== p.title ||
-      this.editPostTags() !== originalTags ||
-      this.editPostContent() !== originalContent ||
-      this.editPostReason().trim() !== ''
-    );
+    return this.moderation.isPostEditDirty(this.post());
   }
 
   isAnswerEditDirty(): boolean {
-    const answerId = this.editingAnswerId();
-    if (!answerId) return false;
-    const answer = this.answers().find(a => a.id === answerId);
-    if (!answer) return false;
-    const originalContent = answer.contentMarkdown ?? '';
-    return this.editAnswerContent() !== originalContent || this.editAnswerReason().trim() !== '';
+    return this.moderation.isAnswerEditDirty(this.currentEditingAnswer());
   }
 
   startEditPost(): void {
     const p = this.post();
     if (!p) return;
-    if (this.isEditingPost()) return;
-
-    if (this.isAnswerEditDirty()) {
+    const started = this.moderation.startEditPost(p, () => {
       this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
-      return;
-    }
+    });
+    if (!started) return;
 
     this.postEditTrigger = (this.document.activeElement as HTMLElement) ?? null;
-    this.cancelEditAnswer();
-    this.editPostTitle.set(p.title);
-    this.editPostTags.set(p.tags?.map(t => t.name).join(', ') ?? '');
-    this.editPostContent.set(p.contentMarkdown ?? '');
-    this.editPostReason.set('');
-    this.editPostSubmitted.set(false);
-    this.isEditingPost.set(true);
-
     afterNextRender(
       () => {
         const input =
@@ -619,7 +591,7 @@ export class ThreadPageComponent implements OnInit {
   }
 
   cancelEditPost(): void {
-    this.isEditingPost.set(false);
+    this.moderation.cancelEditPost();
     this.restorePostFocus();
   }
 
@@ -639,63 +611,33 @@ export class ThreadPageComponent implements OnInit {
   submitEditPost(): void {
     this.editPostSubmitted.set(true);
     const issues = this.editPostIssues();
-    if (Object.keys(issues).length > 0) {
-      return;
-    }
+    if (Object.keys(issues).length > 0) return;
 
     const p = this.post();
     if (!p) return;
 
-    this.isUpdatingPost.set(true);
-    const tags = this.parseTags(this.editPostTags());
-    const request: UpdatePostRequest = {
-      title: this.editPostTitle().trim(),
-      tags,
-    };
-
-    if (this.canEditPostBody()) {
-      request.contentMarkdown = this.editPostContent().trim();
-    }
-    if (this.isPostReasonRequired()) {
-      request.reason = this.editPostReason().trim();
-    }
-
-    this.communityService
-      .updatePost(p.id, request)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: updated => {
-          this.post.set(updated);
-          this.isEditingPost.set(false);
-          this.isUpdatingPost.set(false);
-          this.showPageToast('success', this.i18n.t('community.thread.edit.successPost'));
-          this.restorePostFocus();
-        },
-        error: err => {
-          this.isUpdatingPost.set(false);
-          this.showPageToast('error', this.resolveEditError(err));
-        },
-      });
+    this.moderation.submitEditPost(
+      p.id,
+      this.canEditPostBody(),
+      this.isPostReasonRequired(),
+      updated => {
+        this.post.set(updated);
+        this.showPageToast('success', this.i18n.t('community.thread.edit.successPost'));
+        this.restorePostFocus();
+      },
+      msg => {
+        this.showPageToast('error', msg);
+      },
+    );
   }
 
   startEditAnswer(answer: ThreadAnswer): void {
-    if (this.editingAnswerId() === answer.id) return;
-
-    if (
-      this.isPostEditDirty() ||
-      (this.isAnswerEditDirty() && this.editingAnswerId() !== answer.id)
-    ) {
+    const started = this.moderation.startEditAnswer(answer, this.isPostEditDirty(), () => {
       this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
-      return;
-    }
+    });
+    if (!started) return;
 
     this.answerEditTriggers.set(answer.id, (this.document.activeElement as HTMLElement) ?? null);
-    this.cancelEditPost();
-    this.editingAnswerId.set(answer.id);
-    this.editAnswerContent.set(answer.contentMarkdown ?? '');
-    this.editAnswerReason.set('');
-    this.editAnswerSubmitted.set(false);
-
     afterNextRender(
       () => {
         const textarea =
@@ -714,7 +656,7 @@ export class ThreadPageComponent implements OnInit {
 
   cancelEditAnswer(): void {
     const id = this.editingAnswerId();
-    this.editingAnswerId.set(null);
+    this.moderation.cancelEditAnswer();
     if (id) {
       this.restoreAnswerFocus(id);
     }
@@ -736,49 +678,31 @@ export class ThreadPageComponent implements OnInit {
   submitEditAnswer(): void {
     this.editAnswerSubmitted.set(true);
     const issues = this.editAnswerIssues();
-    if (Object.keys(issues).length > 0) {
-      return;
-    }
+    if (Object.keys(issues).length > 0) return;
 
     const answerId = this.editingAnswerId();
     if (!answerId) return;
 
-    this.isUpdatingAnswer.set(true);
-    const request: UpdateAnswerRequest = {
-      contentMarkdown: this.editAnswerContent().trim(),
-    };
-    if (this.isAnswerReasonRequired()) {
-      request.reason = this.editAnswerReason().trim();
-    }
-
-    this.communityService
-      .updateAnswer(answerId, request)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: updated => {
-          this.answers.update(list =>
-            list.map(a => (a.id === answerId ? { ...a, ...updated } : a)),
-          );
-          this.editingAnswerId.set(null);
-          this.isUpdatingAnswer.set(false);
-          this.showPageToast('success', this.i18n.t('community.thread.edit.successAnswer'));
-          this.restoreAnswerFocus(answerId);
-        },
-        error: err => {
-          this.isUpdatingAnswer.set(false);
-          this.showPageToast('error', this.resolveEditError(err));
-        },
-      });
+    this.moderation.submitEditAnswer(
+      answerId,
+      this.isAnswerReasonRequired(),
+      updated => {
+        this.answers.update(list => list.map(a => (a.id === answerId ? { ...a, ...updated } : a)));
+        this.showPageToast('success', this.i18n.t('community.thread.edit.successAnswer'));
+        this.restoreAnswerFocus(answerId);
+      },
+      msg => {
+        this.showPageToast('error', msg);
+      },
+    );
   }
 
   requestDeletePost(post: PostDetail): void {
-    this.deleteTarget.set({ type: 'post', id: post.id });
-    this.isDeleteConfirmOpen.set(true);
+    this.moderation.requestDeletePost(post);
   }
 
   requestDeleteAnswer(answer: ThreadAnswer): void {
-    this.deleteTarget.set({ type: 'answer', id: answer.id });
-    this.isDeleteConfirmOpen.set(true);
+    this.moderation.requestDeleteAnswer(answer);
   }
 
   /** Opens the inline confirmation of a comment, closing any other one. */
@@ -825,192 +749,73 @@ export class ThreadPageComponent implements OnInit {
   }
 
   cancelDelete(): void {
-    this.isDeleteConfirmOpen.set(false);
-    this.deleteTarget.set(null);
+    this.moderation.cancelDelete();
   }
 
   confirmDelete(): void {
-    const target = this.deleteTarget();
-    if (!target || this.isDeleting()) return;
-
-    this.isDeleting.set(true);
-
-    if (target.type === 'post') {
-      this.communityService
-        .deletePost(target.id)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: () => {
-            this.isDeleting.set(false);
-            this.isDeleteConfirmOpen.set(false);
-            this.deleteTarget.set(null);
-            this.post.update(p => (p ? { ...p, isDeleted: true, contentMarkdown: null } : null));
-            this.showPageToast(
-              'success',
-              this.i18n.t('community.thread.deleteConfirm.successPost'),
-            );
-          },
-          error: err => {
-            this.isDeleting.set(false);
-            this.showPageToast('error', this.resolveDeleteError(err));
-          },
-        });
-    } else {
-      this.communityService
-        .deleteAnswer(target.id)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: () => {
-            this.isDeleting.set(false);
-            this.isDeleteConfirmOpen.set(false);
-            this.deleteTarget.set(null);
-            this.answers.update(list =>
-              list.map(a =>
-                a.id === target.id ? { ...a, isDeleted: true, contentMarkdown: null } : a,
-              ),
-            );
-            this.showPageToast(
-              'success',
-              this.i18n.t('community.thread.deleteConfirm.successAnswer'),
-            );
-          },
-          error: err => {
-            this.isDeleting.set(false);
-            this.showPageToast('error', this.resolveDeleteError(err));
-          },
-        });
-    }
+    this.moderation.confirmDelete(
+      _id => {
+        this.post.update(p => (p ? { ...p, isDeleted: true, contentMarkdown: null } : null));
+        this.showPageToast('success', this.i18n.t('community.thread.deleteConfirm.successPost'));
+      },
+      id => {
+        this.answers.update(list =>
+          list.map(a => (a.id === id ? { ...a, isDeleted: true, contentMarkdown: null } : a)),
+        );
+        this.showPageToast('success', this.i18n.t('community.thread.deleteConfirm.successAnswer'));
+      },
+      msg => {
+        this.showPageToast('error', msg);
+      },
+    );
   }
 
-  /** Moderation action waiting for its reason, or `null` while the panel is closed. */
-  readonly moderationAction = signal<PostModerationPanelAction | null>(null);
-
-  /** Whether the moderation action is being sent. */
-  readonly isModerating = signal(false);
-
-  /** i18n key of the failure the last moderation action answered, or `null`. */
-  readonly moderationErrorKey = signal<string | null>(null);
-
-  /** Questions the last duplicate search found, without the post being marked. */
-  readonly duplicateResults = signal<FeedItem[]>([]);
-
-  /** Whether a duplicate search is running. */
-  readonly isSearchingDuplicates = signal(false);
-
-  /** Whether the last duplicate search failed. */
-  readonly duplicateSearchFailed = signal(false);
-
-  /** Search in flight; a newer query replaces it. */
-  private duplicateSearch: Subscription | null = null;
-
-  /** Opens the inline panel of an action, always from an empty state. */
   private openModerationPanel(action: PostModerationPanelAction): void {
-    this.forgetDuplicateSearch();
-    this.moderationErrorKey.set(null);
-    this.moderationAction.set(action);
+    this.moderation.openModerationPanel(action);
   }
 
-  /** Closes the panel without running the action and gives the focus back to the ⋮ menu. */
   cancelModeration(): void {
-    if (this.isModerating()) return;
-    this.closeModerationPanel();
+    this.moderation.cancelModeration();
     this.restorePostFocus();
   }
 
   private closeModerationPanel(): void {
-    this.forgetDuplicateSearch();
-    this.moderationAction.set(null);
-    this.moderationErrorKey.set(null);
+    this.moderation.closeModerationPanel();
   }
 
-  private forgetDuplicateSearch(): void {
-    this.duplicateSearch?.unsubscribe();
-    this.duplicateResults.set([]);
-    this.isSearchingDuplicates.set(false);
-    this.duplicateSearchFailed.set(false);
-  }
-
-  /** Looks for the original question among the cohort's; `''` clears the results. */
   onDuplicateSearch(query: string): void {
-    this.duplicateSearch?.unsubscribe();
-    this.duplicateSearchFailed.set(false);
-    if (!query) {
-      this.duplicateResults.set([]);
-      this.isSearchingDuplicates.set(false);
-      return;
-    }
-    this.isSearchingDuplicates.set(true);
-    this.duplicateSearch = this.communityService
-      .searchPosts(this.cohortId(), query)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: page => {
-          const currentId = this.post()?.id;
-          this.duplicateResults.set(
-            page.items.filter(item => item.id !== currentId && item.status !== 'DUPLICATE'),
-          );
-          this.isSearchingDuplicates.set(false);
-        },
-        error: () => {
-          this.duplicateResults.set([]);
-          this.duplicateSearchFailed.set(true);
-          this.isSearchingDuplicates.set(false);
-        },
-      });
+    this.moderation.onDuplicateSearch(this.cohortId(), query, this.post()?.id);
   }
 
-  /** Runs the pending action with what the moderator wrote in the panel. */
   confirmModeration(submission: ModerationSubmission): void {
-    const action = this.moderationAction();
     const post = this.post();
-    if (!action || !post || this.isModerating()) return;
-
-    this.isModerating.set(true);
-    this.moderationErrorKey.set(null);
-    const isDuplicate = action === 'DUPLICATE';
-    this.communityService
-      .moderate('POST', post.id, {
-        action: action === 'UNFEATURE' ? 'FEATURE' : action,
-        reason: submission.reason,
-        reportId: null,
-        ...(isDuplicate && { canonicalPostId: submission.canonicalPostId }),
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.isModerating.set(false);
-          this.closeModerationPanel();
-          this.toastService.success(
-            this.i18n.t(
-              isDuplicate
-                ? 'community.duplicate.toast'
-                : `community.postModeration.toast.${action}`,
-            ),
-          );
+    if (!post) return;
+    this.moderation.confirmModeration(
+      post,
+      submission,
+      (action, isDuplicate) => {
+        this.toastService.success(
+          this.i18n.t(
+            isDuplicate ? 'community.duplicate.toast' : `community.postModeration.toast.${action}`,
+          ),
+        );
+        this.refreshPostState(post.id);
+        this.focusPostHeading();
+      },
+      (key, is409) => {
+        if (is409) {
           this.refreshPostState(post.id);
-          this.focusPostHeading();
-        },
-        error: err => {
-          this.isModerating.set(false);
-          const base = isDuplicate
-            ? 'community.duplicate.errors.'
-            : 'community.postModeration.errors.';
-          this.moderationErrorKey.set(moderationErrorKey(err, base));
-          if (err instanceof ApiError && err.problem.status === 409) {
-            this.refreshPostState(post.id);
-          }
-        },
-      });
+        }
+      },
+    );
   }
 
-  /** Moves the focus to the title of the question, where the result of the action shows. */
   private focusPostHeading(): void {
     afterNextRender(() => this.document.querySelector<HTMLElement>('#thread-title')?.focus(), {
       injector: this.injector,
     });
   }
 
-  /** Re-reads the post and keeps only the fields a moderation action can change. */
   private refreshPostState(id: string): void {
     this.communityService
       .getPostThread(id, 0, 1)

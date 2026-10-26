@@ -31,5 +31,5 @@ Refactor `ThreadPageComponent` (currently 2,049 lines in `src/app/features/commu
 - [x] **T1:** Attachments coordinator: Extract attachment upload queue, downloads, delete and preview logic into `ThreadAttachmentsCoordinator` with dedicated tests. Wire into `ThreadPageComponent`.
 - [x] **T2:** Reactions coordinator: Extract post/answer voting, answer acceptance and teacher validation into `ThreadReactionsCoordinator` with tests. Wire into `ThreadPageComponent`.
 - [x] **T3:** Agent coordinator: Extract `@agente` mention insertion, note queries and polling loop into `ThreadAgentCoordinator` with tests. Wire into `ThreadPageComponent`.
-- [ ] **T4:** Moderation & Editing coordinator: Extract post/answer edit states, deletion confirmations and moderation submission into `ThreadModerationCoordinator` with tests. Wire into `ThreadPageComponent`.
+- [x] **T4:** Moderation & Editing coordinator: Extract post/answer edit states, deletion confirmations and moderation submission into `ThreadModerationCoordinator` with tests. Wire into `ThreadPageComponent`.
 - [ ] **T5:** Verification: Fast quality checks (`check:fast`, vitest suites, `ui:review`) passing cleanly, commit messages conforming to Conventional Commits with bypass trailer.
