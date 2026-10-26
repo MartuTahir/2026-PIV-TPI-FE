@@ -66,6 +66,13 @@
       <div class="loading-state">
         <generic-skeleton variant="card" />
       </div>
+    } @else if (loadErrorMessage(); as message) {
+      <app-error-state
+        [title]="'marketplace.chests.manage.loadFailedTitle' | t"
+        [description]="message"
+        [retryLabel]="'marketplace.manage.retry' | t"
+        (retry)="chestResource.reload()"
+      />
     } @else if (chest(); as c) {
       @if (c.warnings.length > 0) {
         <generic-callout

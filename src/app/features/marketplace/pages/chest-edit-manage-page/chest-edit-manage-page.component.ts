@@ -19,6 +19,7 @@ import {
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiFieldErrors, CatalogManageService } from '../../data-access/catalog-manage.service';
@@ -28,7 +29,10 @@ import { ChestRequest, ChestWarning } from '../../data-access/chest.models';
 import { FormLeave } from '../../data-access/form-leave';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import {
+  CHEST_ERROR_CODES,
+  CHEST_ERROR_SLUGS,
   chestErrorMessage,
+  extractMarketCode,
   extractMarketSlug,
   isMarketForbidden,
   marketProblemOf,
@@ -48,6 +52,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     GenericCallout,
     GenericConfirmModal,
     GenericSkeleton,
+    ErrorStateComponent,
     PageComponent,
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
@@ -115,6 +120,17 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
       isMarketForbidden(this.offersResource.error()),
   );
 
+  protected readonly loadErrorMessage = computed(() => {
+    const error = this.chestResource.error() ?? this.offersResource.error();
+    return error
+      ? chestErrorMessage(
+          this.i18n,
+          error,
+          this.i18n.t('marketplace.chests.manage.loadFailedTitle'),
+        )
+      : null;
+  });
+
   onSubmit(request: ChestRequest): void {
     const chest = this.chestResource.value();
     if (!chest) return;
@@ -137,8 +153,10 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
       },
       error: err => {
         this.isSubmitting.set(false);
-        const slug = extractMarketSlug(err);
-        if (slug === 'chest-version-conflict') {
+        if (
+          extractMarketSlug(err) === CHEST_ERROR_SLUGS.VERSION_CONFLICT ||
+          extractMarketCode(err) === CHEST_ERROR_CODES.VERSION_CONFLICT
+        ) {
           this.isConflict.set(true);
           return;
         }
@@ -163,6 +181,11 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
   reloadChest(): void {
     this.isConflict.set(false);
     this.chestResource.reload();
+  }
+
+  reloadAll(): void {
+    this.chestResource.reload();
+    this.offersResource.reload();
   }
 
   goBack(): void {

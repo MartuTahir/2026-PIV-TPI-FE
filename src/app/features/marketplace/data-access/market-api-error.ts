@@ -321,14 +321,7 @@ export function hasTechnicalId(text: string): boolean {
  * @returns the message to show
  */
 export function marketErrorMessage(i18n: I18nPort, error: unknown, defaultMessage: string): string {
-  const code = extractMarketCode(error);
-  if (code && CHEST_ERROR_MAP[code]) {
-    return i18n.t(CHEST_ERROR_MAP[code]);
-  }
   const slug = extractMarketSlug(error);
-  if (slug && CHEST_ERROR_MAP[slug]) {
-    return i18n.t(CHEST_ERROR_MAP[slug]);
-  }
   if (slug && GOAL_SLUG_KEYS[slug]) {
     return i18n.t(GOAL_SLUG_KEYS[slug]);
   }

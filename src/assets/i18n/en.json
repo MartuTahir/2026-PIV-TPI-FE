@@ -6801,6 +6801,7 @@
           "selectOfferPlaceholder": "Select offer...",
           "noOffersAvailable": "No equipment or life offers available in this course.",
           "prizeOffer": "Offer",
+          "offerOption": "{{ name }} ({{ price }} coins)",
           "prizeRarity": "Rarity",
           "prizeSuggestedRarity": "Suggested: {{ rarity }}",
           "prizeProbability": "Probability",

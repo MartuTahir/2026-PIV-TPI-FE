@@ -6801,6 +6801,7 @@
           "selectOfferPlaceholder": "Selecionar oferta...",
           "noOffersAvailable": "Não há ofertas de equipamento ou vida disponíveis neste curso.",
           "prizeOffer": "Oferta",
+          "offerOption": "{{ name }} ({{ price }} moedas)",
           "prizeRarity": "Raridade",
           "prizeSuggestedRarity": "Sugerida: {{ rarity }}",
           "prizeProbability": "Probabilidade",

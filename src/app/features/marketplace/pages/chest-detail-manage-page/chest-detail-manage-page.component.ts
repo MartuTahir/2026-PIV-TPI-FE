@@ -16,6 +16,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
@@ -50,6 +51,7 @@ const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
     GenericIcon,
     GenericItemIcon,
     GenericSkeleton,
+    ErrorStateComponent,
     PageComponent,
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
@@ -80,8 +82,10 @@ export class ChestDetailManagePageComponent {
   // Context & permissions
   readonly closed = this.contextService.courseClosed(() => this.courseId());
   readonly courseName = this.contextService.courseName(() => this.courseId());
+  readonly professorReadOnly = this.contextService.professorReadOnly(() => this.courseId());
   readonly canManage = computed(
-    () => !this.closed() && this.permissions.can('manageCourseCatalog'),
+    () =>
+      !this.closed() && !this.professorReadOnly() && this.permissions.can('manageCourseCatalog'),
   );
 
   // Chest resource
@@ -93,6 +97,17 @@ export class ChestDetailManagePageComponent {
   readonly chest = computed(() => this.chestResource.value());
 
   readonly forbidden = computed(() => isMarketForbidden(this.chestResource.error()));
+
+  protected readonly loadErrorMessage = computed(() => {
+    const error = this.chestResource.error();
+    return error
+      ? chestErrorMessage(
+          this.i18n,
+          error,
+          this.i18n.t('marketplace.chests.manage.loadFailedTitle'),
+        )
+      : null;
+  });
 
   protected readonly pageTitle = computed(
     () => this.chest()?.name ?? this.i18n.t('marketplace.chests.manage.detail.titleFallback'),

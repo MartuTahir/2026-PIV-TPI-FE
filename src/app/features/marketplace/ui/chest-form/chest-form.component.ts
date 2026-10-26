@@ -145,7 +145,10 @@ export class ChestFormComponent {
   protected readonly offerSelectOptions = computed<GenericSelectOption[]>(() =>
     this.availableOffers().map(o => ({
       value: String(o.id),
-      label: `${o.name} (${o.coinPrice} monedas)`,
+      label: this.i18n.t('marketplace.chests.manage.form.offerOption', {
+        name: o.name,
+        price: o.coinPrice,
+      }),
     })),
   );
 
@@ -177,7 +180,7 @@ export class ChestFormComponent {
   readonly prizesError = computed(() => {
     const server = this.serverErrors()['prizes'];
     if (server) return server;
-    if (this.submitted() && this.prizes().length === 0) {
+    if (this.submitted() && !this.prizes().some(p => p.sourceOfferId != null)) {
       return this.i18n.t('marketplace.chests.manage.form.noPrizesError');
     }
     return '';

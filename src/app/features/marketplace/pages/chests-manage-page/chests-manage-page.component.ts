@@ -159,6 +159,7 @@ export class ChestsManagePageComponent {
 
   protected onViewModeChange(mode: ViewMode): void {
     this.viewMode.set(mode);
+    this.page.set(0);
   }
 
   protected onStatusChange(status: string): void {

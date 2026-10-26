@@ -103,7 +103,7 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
         {{ announcement() }}
       </div>
 
-      @if (chestsResource.isLoading()) {
+      @if (chestsResource.isLoading() && !chestsResource.hasValue()) {
         <div class="loading-grid">
           @for (_ of [1, 2, 3, 4, 5, 6]; track $index) {
             <generic-skeleton height="260px" />
@@ -465,6 +465,7 @@ export class CourseChestsStudentPageComponent {
         const event = toChestOrderStatusEvent(detail);
         if (event.drawnPrize) {
           this.confirmedPendingPrize.set(null);
+          this.spinning.set(true);
           this.currentNonce++;
           this.round.set({ winner: event.drawnPrize, nonce: this.currentNonce });
         } else {
@@ -485,6 +486,8 @@ export class CourseChestsStudentPageComponent {
   }
 
   onRouletteStopped(winner: OrderChestReward | ChestStudentPrize): void {
+    // Clearing the round keeps a re-created roulette from spinning the same winner again.
+    this.round.set(null);
     this.spinning.set(false);
     const prize = winner as OrderChestReward;
     this.wonPrize.set(prize);

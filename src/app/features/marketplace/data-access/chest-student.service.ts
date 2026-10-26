@@ -1,15 +1,19 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import {
+  EMPTY,
   Observable,
   catchError,
   concat,
   concatMap,
+  filter,
   interval,
   map,
+  merge,
   of,
   switchMap,
   retry,
+  take,
   takeWhile,
   throwError,
   timeout,
@@ -148,11 +152,8 @@ export class ChestStudentService {
   }
 
   /**
-   * Follows a chest purchase order from creation to resolution:
-   * 1. Listens to the SSE order status stream via `OrderStatusStreamService.watch(orderId)`.
-   * 2. If the SSE stream completes with `CONFIRMED` but `drawnPrize` is missing,
-   *    fetches the full order detail once so the drawn prize is guaranteed.
-   * 3. If the SSE stream fails or is closed, falls back transparently to bounded polling.
+   * Fetches the order detail of a confirmed order until it carries the drawn prize, with bounded
+   * backoff; when it never does, emits the confirmed event flagged with `prizePending: true`.
    */
   private resolveConfirmedPrize(
     orderId: string,
@@ -194,7 +195,8 @@ export class ChestStudentService {
    * 2. If the SSE stream completes with `CONFIRMED` but `drawnPrize` is missing,
    *    retries fetching the order detail with bounded backoff. If it still fails,
    *    emits a dedicated final state (`CONFIRMED` with `prizePending: true`).
-   * 3. If the SSE stream fails or is closed, falls back transparently to bounded polling.
+   * 3. Bounded polling runs alongside the stream, so a silent or reconnecting stream cannot
+   *    stall the purchase; the first final status from either source wins.
    */
   trackOrder(
     orderId: string | number,
@@ -213,12 +215,16 @@ export class ChestStudentService {
       return of(event);
     };
 
-    return this.orderStream.watch(id).pipe(
+    // The stream may go quiet or reconnect forever, so bounded polling always runs alongside it.
+    const streamFinal$ = this.orderStream.watch(id).pipe(
       map(event => event as ChestOrderStatusEvent),
-      switchMap(ensurePrizeIfConfirmed),
-      catchError(() =>
-        this.pollOrder(id, pollIntervalMs, maxPollAttempts).pipe(switchMap(ensurePrizeIfConfirmed)),
-      ),
+      filter(event => isFinalOrderStatus(event.status)),
+      catchError(() => EMPTY),
     );
+    const pollFinal$ = this.pollOrder(id, pollIntervalMs, maxPollAttempts).pipe(
+      filter(event => isFinalOrderStatus(event.status)),
+    );
+
+    return merge(streamFinal$, pollFinal$).pipe(take(1), switchMap(ensurePrizeIfConfirmed));
   }
 }
