@@ -47,6 +47,7 @@ import {
 } from '../../data-access/admin-ai-credit-format';
 import {
   AdminAiCreditCursorStore,
+  isCreditAccessDenied,
   sameCreditQuery,
 } from '../../data-access/admin-ai-credit-cursor.store';
 import { AdminAiCreditsService } from '../../data-access/admin-ai-credits.service';
@@ -355,7 +356,25 @@ export class AiCreditsAccountPageComponent {
     ];
   });
 
+  /**
+   * Whether any read of the account was denied (401/403). Then nothing personal may stay on screen,
+   * the open detail included: the lists empty their rows, and the drawer closes.
+   */
+  readonly accessDenied = computed(
+    () =>
+      isCreditAccessDenied(this.summary.error()) ||
+      (['MOVEMENTS', 'RESERVATIONS', 'EVENTS'] as const).some(view =>
+        this.cursors.history(view).denied(),
+      ) ||
+      this.cursors.calls.denied(),
+  );
+
   constructor() {
+    effect(() => {
+      if (this.accessDenied()) {
+        untracked(() => this.detail.set(null));
+      }
+    });
     // A list loads once it is shown. A new account or period forgets the lists shown before:
     // only the visible ones load again.
     effect(() => {

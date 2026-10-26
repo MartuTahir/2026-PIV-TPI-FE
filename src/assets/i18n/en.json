@@ -24946,6 +24946,188 @@
       "categoryAxisLabel": "Categories"
     }
   },
+  "aiCredits": {
+    "title": "Credits",
+    "subtitle": "Credits for AI assistance",
+    "retry": "Retry",
+    "loading": "Loading credits…",
+    "unknown": "Unknown",
+    "unknownHint": "There is insufficient evidence; this does not mean zero.",
+    "exactAmount": "Exact amount: {{ value }} credits",
+    "asOf": "Balance observed: {{ date }} UTC",
+    "updatedAt": "Updated: {{ date }}",
+    "refreshFailed": "We could not update your credits. Showing the latest data received.",
+    "backToCourse": "Back to course",
+    "disabled": {
+      "title": "AI is not enabled for this course",
+      "description": "You can keep using the other course sections."
+    },
+    "balance": {
+      "title": "Current balance",
+      "allocated": "Allocated",
+      "consumed": "Consumed",
+      "reserved": "Reserved",
+      "available": "Available",
+      "debt": "Debt",
+      "commitmentShortfall": "Commitment shortfall",
+      "current": "AI credits are not the course coins.",
+      "notEnforced": "In this course your balance does not limit AI use."
+    },
+    "availability": {
+      "title": "AI assistance availability",
+      "status": {
+        "NOT_ENFORCED": "No credit limit",
+        "INITIALIZATION_REQUIRED": "Account not initialized",
+        "PENDING_COURSE_POOL": "Awaiting course budget",
+        "INSUFFICIENT_BUDGET": "Insufficient balance",
+        "CHECK_ON_REQUEST": "Checked on each request"
+      },
+      "explanation": {
+        "NOT_ENFORCED": "AI assistance in this course is not limited by credits.",
+        "INITIALIZATION_REQUIRED": "Your credit account is not initialized yet. Contact your teaching team.",
+        "PENDING_COURSE_POOL": "Allocation is waiting for the course pool. Contact your teaching team.",
+        "INSUFFICIENT_BUDGET": "The available budget is insufficient for new paid assistance. Contact your teaching team.",
+        "CHECK_ON_REQUEST": "Balance, pricing and capacity are checked when you request assistance. This status does not guarantee the next request can proceed."
+      },
+      "initialization": {
+        "UNINITIALIZED": "Account awaiting initialization.",
+        "PENDING_POOL": "Initialization awaiting course budget.",
+        "READY": "Account initialized."
+      }
+    },
+    "debt": {
+      "title": "Some commitments remain uncovered",
+      "description": "Debt is posted consumption above the allocation. The shortfall also includes reservations: it is not another charge and must not be added to the debt."
+    },
+    "financialQuality": {
+      "title": "Some information is pending or estimated",
+      "summary": "Some usage may still be adjusted when the final information arrives.",
+      "pending": "Pending requests: {{ count }}. Later evidence may adjust credits.",
+      "estimated": "Consumption includes estimated settlements.",
+      "partial": "Consumption includes settlements with partial evidence."
+    },
+    "breakdown": {
+      "title": "Recorded totals",
+      "description": "These amounts are already included in the balance; do not add them again.",
+      "historicalConsumption": "Historical consumption",
+      "settledConsumption": "Settled consumption",
+      "topUps": "Top-ups",
+      "settlementAdjustments": "Settlement adjustments",
+      "unavailable": "A complete adjustment breakdown is unavailable. Net consumption remains the amount shown in the balance."
+    },
+    "tokens": {
+      "title": "Assistance tokens",
+      "assistanceScope": "Includes tutor, agent, RAG and personalized challenge assistance. This is not all your AI usage and does not equal deducted credits.",
+      "period": "Reported period: {{ from }} to {{ to }} (UTC).",
+      "input": "Input tokens",
+      "output": "Output tokens",
+      "total": "Total tokens",
+      "incomplete": "Known subtotal · incomplete",
+      "recorded": "Reported total",
+      "attempts": "Recorded requests: {{ recorded }} · partial: {{ partial }} · unknown: {{ unknown }} · pending: {{ pending }}.",
+      "estimates": "Includes estimates",
+      "legacy": "Includes legacy records"
+    },
+    "usage": {
+      "title": "Your AI usage",
+      "description": "Measured in tokens (pieces of text). They are not credits.",
+      "period": "From {{ from }} to {{ to }}",
+      "input": "What you sent",
+      "output": "What the AI answered",
+      "total": "Total"
+    },
+    "period": {
+      "title": "Activity period",
+      "description": "Filters tokens and history. The balance is always the current one.",
+      "defaultHint": "No dates: current month tokens and full history",
+      "from": "From",
+      "to": "To",
+      "apply": "Apply period",
+      "clear": "Clear dates",
+      "invalid": "Enter both valid dates in order, covering no more than 366 days."
+    },
+    "history": {
+      "title": "History",
+      "movements": "Movements",
+      "reservations": "Reservations",
+      "view": "History presentation",
+      "cards": "Cards",
+      "list": "List",
+      "reservationNotice": "Reservations are not consumption. No retained balance does not prove a refund: the reservation may have been settled.",
+      "emptyTitle": "No records to display",
+      "emptyPage": "This page is empty, but a continuation is available. Select Load more.",
+      "emptyRange": "No records match the selected period. Try other dates or clear them.",
+      "empty": "There are no records in this view yet.",
+      "loaded": "Loaded records: {{ count }}.",
+      "asOf": "Last page observed: {{ date }} UTC. Pages may reflect different moments.",
+      "more": "Load more",
+      "late": "Later evidence"
+    },
+    "direction": {
+      "CREDIT": "Credits returned or added",
+      "DEBIT": "Credits deducted",
+      "NONE": "No posted change",
+      "NOT_POSTED": "Reservation without a posted charge"
+    },
+    "reservation": {
+      "title": "Reservation details",
+      "description": "The reservation is not added to consumption.",
+      "original": "Original reservation",
+      "held": "Currently held",
+      "released": "Recorded release",
+      "unknownRelease": "The released amount is not fully recorded. It is neither reconstructed nor treated as zero.",
+      "closed": "Recorded closure: {{ date }} UTC."
+    },
+    "reservationStates": {
+      "OPEN": "Open",
+      "CLOSED": "Closed",
+      "HELD": "Held",
+      "NO_RETAINED_BALANCE": "No retained balance",
+      "EXPOSED": "Exposed",
+      "CONFIRMED": "Confirmed",
+      "RELEASED": "Released",
+      "unknown": "State lacks sufficient evidence"
+    },
+    "kinds": {
+      "INITIAL_ALLOCATION": "Initial allocation",
+      "TOP_UP": "Top-up",
+      "ALLOCATION": "Allocation change",
+      "HISTORICAL_CONSUMPTION": "Historical consumption",
+      "CONSUMPTION": "Consumption",
+      "ADJUSTMENT": "Adjustment",
+      "RECONCILIATION": "Reconciliation",
+      "SETTLEMENT": "Settlement",
+      "REQUEST_ENVELOPE": "Request reservation",
+      "ATTEMPT_RETENTION": "Assistance retention",
+      "FIXED_RESERVATION": "Operation reservation",
+      "unknown": "Recorded movement"
+    },
+    "qualities": {
+      "CALCULATED": "Calculated",
+      "ESTIMATED": "Estimated",
+      "PARTIAL": "Partial",
+      "UNKNOWN": "Insufficient evidence",
+      "RECORDED": "Recorded",
+      "CURRENT_STATE": "Current state",
+      "PENDING": "Pending",
+      "unknown": "Quality not reported"
+    },
+    "help": {
+      "title": "How are my credits calculated?",
+      "summary": "Budget, reservations and exact amounts.",
+      "models": "Each request may use different models. Processed and generated tokens are physical statistics; models and their fallbacks may deduct different amounts of credits.",
+      "fractions": "You may see zero while keeping a fraction of a credit; the displayed integer does not determine whether you can use AI.",
+      "reservations": "A reservation protects balance before final usage is known. Later information may release balance or cause adjustments. Excluded institutional operations do not deduct this budget."
+    },
+    "errors": {
+      "title": "Credits could not be loaded",
+      "authentication": "Your session is unavailable. Sign in again to view your credits.",
+      "forbidden": "You do not have access to credits for this cohort. Return to the course or contact your teaching team.",
+      "parameters": "The selected period or continuation could not be used. Review the dates; retrying history starts from its first page.",
+      "unavailable": "The service is temporarily unavailable. Try again in a few minutes.",
+      "load": "We could not retrieve the information. Check your connection and retry."
+    }
+  },
   "roadmapSetup": {
     "title": "Configure roadmaps",
     "lead": "Choose who can see each roadmap in the course.",

@@ -393,6 +393,46 @@ describe('AiCreditsAccountPageComponent', () => {
     );
   });
 
+  it('closes an open detail when a later read is denied', async () => {
+    setup({ course: COURSE, student: STUDENT });
+    expectOne('/credits').flush(summary);
+    expectOne('/credits/history').flush(history);
+    await settle();
+    const page = fixture.componentInstance;
+    page.detail.set({ kind: 'movement', item: page.mainList().items()[0] });
+    await settle();
+    expect(page.detail()).not.toBeNull();
+
+    page.selectMainView('RESERVATIONS');
+    step();
+    expectOne('/credits/history').flush({ status: 403 }, { status: 403, statusText: 'Denied' });
+    await settle();
+    expect(page.accessDenied()).toBe(true);
+    expect(page.detail()).toBeNull();
+    expect(text()).not.toContain('admin.aiConsumption.credits.detail.subtitle');
+  });
+
+  it('offers a retry from the first page after a stale cursor on an empty page', async () => {
+    setup({ course: COURSE, student: STUDENT });
+    expectOne('/credits').flush(summary);
+    expectOne('/credits/history').flush({ ...history, items: [], next_cursor: 'stale' });
+    await settle();
+    const list = fixture.componentInstance.mainList();
+    list.more();
+    step();
+    expectOne('/credits/history').flush({ status: 422 }, { status: 422, statusText: 'Invalid' });
+    await settle();
+    expect(text()).toContain('admin.aiConsumption.credits.list.retry');
+
+    list.retry();
+    step();
+    const again = expectOne('/credits/history');
+    expect(again.request.params.has('cursor')).toBe(false);
+    again.flush(history);
+    await settle();
+    expect(list.items()).toHaveLength(history.items.length);
+  });
+
   it('drops the student and the lists when another course is picked', async () => {
     setup({ course: COURSE, student: STUDENT });
     expectOne('/credits').flush(summary);

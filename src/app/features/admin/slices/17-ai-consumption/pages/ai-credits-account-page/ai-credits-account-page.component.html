@@ -370,7 +370,7 @@
 </generic-disclosure>
 
 <app-credit-detail-drawer
-  [detail]="detail()"
+  [detail]="accessDenied() ? null : detail()"
   (closed)="detail.set(null)"
   (attemptRequested)="showAttemptCalls($event)"
 />

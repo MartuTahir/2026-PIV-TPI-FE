@@ -24946,6 +24946,188 @@
       "categoryAxisLabel": "Categorías"
     }
   },
+  "aiCredits": {
+    "title": "Créditos",
+    "subtitle": "Créditos para asistencia con IA",
+    "retry": "Reintentar",
+    "loading": "Cargando créditos…",
+    "unknown": "Sin datos",
+    "unknownHint": "No hay evidencia suficiente; no significa cero.",
+    "exactAmount": "Detalle exacto: {{ value }} créditos",
+    "asOf": "Saldo consultado: {{ date }} UTC",
+    "updatedAt": "Actualizado: {{ date }}",
+    "refreshFailed": "No pudimos actualizar tus créditos. Se muestran los últimos datos obtenidos.",
+    "backToCourse": "Volver al curso",
+    "disabled": {
+      "title": "Este curso no tiene IA habilitada",
+      "description": "Podés seguir usando las demás secciones del curso."
+    },
+    "balance": {
+      "title": "Saldo actual",
+      "allocated": "Asignados",
+      "consumed": "Consumidos",
+      "reserved": "Reservados",
+      "available": "Disponibles",
+      "debt": "Deuda",
+      "commitmentShortfall": "Faltante para cubrir compromisos",
+      "current": "Los créditos de IA no son las monedas del curso.",
+      "notEnforced": "En este curso tu saldo no limita el uso de IA."
+    },
+    "availability": {
+      "title": "Disponibilidad de asistencia con IA",
+      "status": {
+        "NOT_ENFORCED": "Sin límite de créditos",
+        "INITIALIZATION_REQUIRED": "Cuenta sin inicializar",
+        "PENDING_COURSE_POOL": "Pendiente de presupuesto del curso",
+        "INSUFFICIENT_BUDGET": "Saldo insuficiente",
+        "CHECK_ON_REQUEST": "Se verifica en cada solicitud"
+      },
+      "explanation": {
+        "NOT_ENFORCED": "La asistencia con IA de este curso no se limita por créditos.",
+        "INITIALIZATION_REQUIRED": "Tu cuenta de créditos todavía no está inicializada. Consultá al equipo docente.",
+        "PENDING_COURSE_POOL": "La asignación está pendiente de la bolsa del curso. Consultá al equipo docente.",
+        "INSUFFICIENT_BUDGET": "El presupuesto disponible no alcanza para nuevos usos pagos. Consultá al equipo docente.",
+        "CHECK_ON_REQUEST": "Al pedir asistencia se verifican saldo, precio y capacidad. Este estado no garantiza que la próxima solicitud pueda realizarse."
+      },
+      "initialization": {
+        "UNINITIALIZED": "Cuenta pendiente de inicialización.",
+        "PENDING_POOL": "Inicialización pendiente del presupuesto del curso.",
+        "READY": "Cuenta inicializada."
+      }
+    },
+    "debt": {
+      "title": "Hay compromisos pendientes de cubrir",
+      "description": "La deuda corresponde a consumo contabilizado por encima de la asignación. El faltante también contempla reservas: no es otro cargo ni se suma a la deuda."
+    },
+    "financialQuality": {
+      "title": "Hay información pendiente o estimada",
+      "summary": "Algunos consumos todavía pueden ajustarse cuando llegue la información final.",
+      "pending": "Solicitudes pendientes: {{ count }}. La evidencia posterior puede ajustar los créditos.",
+      "estimated": "El consumo incluye liquidaciones estimadas.",
+      "partial": "El consumo incluye liquidaciones con evidencia parcial."
+    },
+    "breakdown": {
+      "title": "Detalle de movimientos acumulados",
+      "description": "Estos importes ya están incluidos en el saldo: no se suman otra vez.",
+      "historicalConsumption": "Consumo histórico",
+      "settledConsumption": "Consumo liquidado",
+      "topUps": "Recargas",
+      "settlementAdjustments": "Ajustes de liquidación",
+      "unavailable": "No hay desglose completo de los ajustes. El consumo neto informado sigue siendo el del saldo."
+    },
+    "tokens": {
+      "title": "Tokens de asistencia",
+      "assistanceScope": "Incluye tutor, agente, RAG y desafío personalizado. No representa todo tu consumo de IA ni equivale a créditos descontados.",
+      "period": "Período informado: {{ from }} al {{ to }} (UTC).",
+      "input": "Tokens de entrada",
+      "output": "Tokens de salida",
+      "total": "Tokens totales",
+      "incomplete": "Subtotal conocido · incompleto",
+      "recorded": "Total informado",
+      "attempts": "Solicitudes registradas: {{ recorded }} · parciales: {{ partial }} · sin evidencia: {{ unknown }} · pendientes: {{ pending }}.",
+      "estimates": "Incluye estimaciones",
+      "legacy": "Incluye registros históricos"
+    },
+    "usage": {
+      "title": "Tu uso de IA",
+      "description": "Medido en tokens (partes de texto). No son créditos.",
+      "period": "Del {{ from }} al {{ to }}",
+      "input": "Lo que enviaste",
+      "output": "Lo que respondió la IA",
+      "total": "Total"
+    },
+    "period": {
+      "title": "Período de actividad",
+      "description": "Filtra los tokens y el historial. El saldo siempre es el actual.",
+      "defaultHint": "Sin fechas: tokens del mes actual e historial completo",
+      "from": "Desde",
+      "to": "Hasta",
+      "apply": "Aplicar período",
+      "clear": "Limpiar fechas",
+      "invalid": "Completá ambas fechas válidas, en orden, con un máximo de 366 días."
+    },
+    "history": {
+      "title": "Historial",
+      "movements": "Movimientos",
+      "reservations": "Reservas",
+      "view": "Presentación del historial",
+      "cards": "Tarjetas",
+      "list": "Lista",
+      "reservationNotice": "Las reservas no son consumos. No tener saldo retenido no demuestra una devolución: también puede haberse liquidado.",
+      "emptyTitle": "No hay registros para mostrar",
+      "emptyPage": "Esta página está vacía, pero hay una continuación disponible. Usá Ver más.",
+      "emptyRange": "No hay registros en el período elegido. Probá con otras fechas o limpialas.",
+      "empty": "Todavía no hay registros en esta vista.",
+      "loaded": "Registros cargados: {{ count }}.",
+      "asOf": "Última página consultada: {{ date }} UTC. Las páginas pueden reflejar momentos distintos.",
+      "more": "Ver más",
+      "late": "Evidencia posterior"
+    },
+    "direction": {
+      "CREDIT": "Créditos a favor",
+      "DEBIT": "Créditos descontados",
+      "NONE": "Sin cambio contabilizado",
+      "NOT_POSTED": "Reserva sin cargo contabilizado"
+    },
+    "reservation": {
+      "title": "Detalle de la reserva",
+      "description": "La reserva no se suma al consumo.",
+      "original": "Reserva original",
+      "held": "Retenido actualmente",
+      "released": "Liberación registrada",
+      "unknownRelease": "El importe liberado no está registrado de forma completa. No se reconstruye ni se interpreta como cero.",
+      "closed": "Cierre registrado: {{ date }} UTC."
+    },
+    "reservationStates": {
+      "OPEN": "Abierta",
+      "CLOSED": "Cerrada",
+      "HELD": "Con retención",
+      "NO_RETAINED_BALANCE": "Sin saldo retenido",
+      "EXPOSED": "Expuesta",
+      "CONFIRMED": "Confirmada",
+      "RELEASED": "Liberada",
+      "unknown": "Estado sin evidencia suficiente"
+    },
+    "kinds": {
+      "INITIAL_ALLOCATION": "Asignación inicial",
+      "TOP_UP": "Recarga",
+      "ALLOCATION": "Cambio de asignación",
+      "HISTORICAL_CONSUMPTION": "Consumo histórico",
+      "CONSUMPTION": "Consumo",
+      "ADJUSTMENT": "Ajuste",
+      "RECONCILIATION": "Conciliación",
+      "SETTLEMENT": "Liquidación",
+      "REQUEST_ENVELOPE": "Reserva de solicitud",
+      "ATTEMPT_RETENTION": "Retención de asistencia",
+      "FIXED_RESERVATION": "Reserva de operación",
+      "unknown": "Movimiento registrado"
+    },
+    "qualities": {
+      "CALCULATED": "Calculado",
+      "ESTIMATED": "Estimado",
+      "PARTIAL": "Parcial",
+      "UNKNOWN": "Sin evidencia suficiente",
+      "RECORDED": "Registrado",
+      "CURRENT_STATE": "Estado actual",
+      "PENDING": "Pendiente",
+      "unknown": "Calidad no informada"
+    },
+    "help": {
+      "title": "¿Cómo se calculan mis créditos?",
+      "summary": "Presupuesto, reservas y detalle exacto.",
+      "models": "Cada solicitud puede usar distintos modelos. Los tokens procesados y generados son estadísticas físicas; los modelos y sus respaldos pueden descontar distintas cantidades de créditos.",
+      "fractions": "Podés ver cero y conservar una fracción de crédito; el entero visible no decide si podés usar IA.",
+      "reservations": "Una reserva protege saldo antes de conocer el consumo definitivo. La información posterior puede liberar saldo o generar ajustes. Las operaciones institucionales excluidas no descuentan este presupuesto."
+    },
+    "errors": {
+      "title": "No se pudieron cargar los créditos",
+      "authentication": "Tu sesión no está disponible. Volvé a iniciar sesión para consultar tus créditos.",
+      "forbidden": "No tenés acceso a los créditos de esta cohorte. Volvé al curso o consultá al equipo docente.",
+      "parameters": "No se pudo usar el período o la continuación solicitada. Revisá las fechas; al reintentar el historial se consulta desde el principio.",
+      "unavailable": "El servicio no está disponible por el momento. Reintentá en unos minutos.",
+      "load": "No pudimos consultar la información. Revisá tu conexión y reintentá."
+    }
+  },
   "roadmapSetup": {
     "title": "Configurar roadmaps",
     "lead": "Elegí quién ve cada roadmap del curso.",

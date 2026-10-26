@@ -11,6 +11,7 @@ import { ConsumptionStateComponent } from '../consumption-state/consumption-stat
 
 const STATUS_UNAUTHENTICATED = 401;
 const STATUS_FORBIDDEN = 403;
+const STATUS_INVALID = 422;
 
 /**
  * Frame of a list read page after page with the cursor of the service: the first load, the
@@ -57,8 +58,16 @@ export class CreditCursorFrameComponent {
   /** Whether nothing arrived yet for the query on display. */
   protected readonly firstLoad = computed(() => this.loading() && this.asOf() === null);
 
-  /** Whether the failure leaves rows on screen. */
-  protected readonly failedWithRows = computed(() => this.problem() !== null && this.count() > 0);
+  /**
+   * Whether the failure is told beside the list, with a retry, instead of the shared state: when
+   * rows stay on screen, and after a 422 (a stale cursor), whose retry starts again from the first
+   * page. The shared state offers no retry for a 422, which would leave the admin stuck after an
+   * empty page.
+   */
+  protected readonly failedWithRows = computed(() => {
+    const problem = this.problem();
+    return problem !== null && (this.count() > 0 || problem.status === STATUS_INVALID);
+  });
 
   /** Whether the failure denies the access, which no retry fixes. */
   protected readonly denied = computed(() => {
