@@ -2,19 +2,14 @@
   <div class="cardh">
     <span class="ch-ic" aria-hidden="true">⚙</span>
     <h2 id="hRules">{{ 'challengeCreate.rules.title' | t }}</h2>
-    <app-field-help class="field-help-slot" placement="right" field="rulesCard" />
+    <app-field-help placement="right" field="rulesCard" />
     <span class="meta" id="based" hidden></span>
   </div>
   <div class="grid2">
     <div class="field">
       <div class="lbl">
         {{ 'challengeCreate.rules.gradingLabel' | t }}
-        <app-field-help
-          id="gradingHelp"
-          class="field-help-slot"
-          placement="right"
-          field="gradingMode"
-        />
+        <app-field-help id="gradingHelp" placement="right" field="gradingMode" />
       </div>
       <generic-select
         [label]="'challengeCreate.rules.gradingLabel' | t"
@@ -35,7 +30,7 @@
     <div class="field">
       <div class="lbl">
         {{ 'challengeCreate.rules.roundingLabel' | t }}
-        <app-field-help class="field-help-slot" placement="right" field="scoreRounding" />
+        <app-field-help placement="right" field="scoreRounding" />
       </div>
       <generic-select
         [label]="'challengeCreate.rules.roundingLabel' | t"
@@ -51,7 +46,7 @@
       <div class="lbl">
         {{ 'challengeCreate.rules.approvalThresholdLabel' | t }}
         <span class="req">*</span>
-        <app-field-help class="field-help-slot" placement="right" field="approvalThreshold" />
+        <app-field-help placement="right" field="approvalThreshold" />
       </div>
       <generic-input
         type="number"
@@ -72,7 +67,7 @@
     <div class="field">
       <div class="lbl">
         {{ 'challengeCreate.rules.coinsLabel' | t }}
-        <app-field-help class="field-help-slot" placement="right" field="coins" />
+        <app-field-help placement="right" field="coins" />
       </div>
       <generic-input
         type="number"
@@ -92,7 +87,7 @@
     <div class="field">
       <div class="lbl">
         {{ xpLabel() }}
-        <app-field-help class="field-help-slot" placement="right" field="xp" />
+        <app-field-help placement="right" field="xp" />
       </div>
       <generic-input
         type="number"
@@ -119,7 +114,7 @@
       <div class="lbl">
         {{ 'challengeCreate.rules.attemptsLabel' | t }}
         <span class="req">*</span>
-        <app-field-help class="field-help-slot" placement="right" field="retries" />
+        <app-field-help placement="right" field="retries" />
       </div>
       <app-number-stepper
         [label]="'challengeCreate.rules.attemptsLabel' | t"
@@ -137,7 +132,7 @@
     <div class="field">
       <div class="lbl">
         {{ 'challengeCreate.rules.timeLimitLabel' | t }}
-        <app-field-help class="field-help-slot" placement="right" field="timeLimitMinutes" />
+        <app-field-help placement="right" field="timeLimitMinutes" />
       </div>
       <app-number-stepper
         [label]="'challengeCreate.rules.timeLimitLabel' | t"
@@ -154,7 +149,7 @@
     <div class="field">
       <div class="lbl">
         {{ 'challengeCreate.rules.itemsLabel' | t }}
-        <app-field-help class="field-help-slot" placement="right" field="itemsAllowed" />
+        <app-field-help placement="right" field="itemsAllowed" />
       </div>
       <generic-switch
         id="itemsSwitch"
@@ -173,7 +168,7 @@
     <div class="field">
       <div class="lbl">
         {{ 'challengeCreate.rules.timeLimitActionLabel' | t }}
-        <app-field-help class="field-help-slot" placement="right" field="onTimeLimit" />
+        <app-field-help placement="right" field="onTimeLimit" />
       </div>
       <generic-select
         [label]="'challengeCreate.rules.timeLimitActionLabel' | t"
@@ -188,7 +183,7 @@
     <div class="field">
       <div class="lbl">
         {{ 'challengeCreate.rules.aiLabel' | t }}
-        <app-field-help class="field-help-slot" placement="right" field="llmAllowed" />
+        <app-field-help placement="right" field="llmAllowed" />
       </div>
       <div class="ai-ctl">
         <generic-filter-chips

@@ -481,49 +481,16 @@
   align-self: flex-start;
 }
 
+/* Notices under a field (theory grading, AI permission and Evaluator): plain text that stays
+   on screen. Field help is the "i" of each label (app-field-help). */
 .create-page .grid2 .hint {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% - 2px);
-  z-index: 30;
   display: block;
-  width: max-content;
-  max-width: min(320px, 100%);
-  padding: 7px 10px;
-  border-radius: 6px;
-  background: var(--tpi-surface-3);
-  border: 1px solid var(--tpi-border-strong);
-  color: var(--tpi-text);
+  margin-top: 4px;
+  color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   font-weight: 400;
   line-height: 1.4;
   white-space: normal;
-  box-shadow: none;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(4px);
-  transition:
-    opacity 0.12s,
-    transform 0.12s,
-    visibility 0s 0.12s;
-  pointer-events: none;
-}
-
-.create-page .grid2 .hint::after {
-  content: '';
-  position: absolute;
-  left: 14px;
-  top: 100%;
-  border: 6px solid transparent;
-  border-top-color: var(--tpi-border-strong);
-}
-
-.create-page .grid2 .field:has(> .lbl:hover) > .hint,
-.create-page .grid2 .field:has(:focus-visible) > .hint {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  transition-delay: 0.25s, 0.25s, 0s;
 }
 
 .create-page .grid2 .hint:empty,

@@ -3,27 +3,6 @@
    preserve its JS-targeted controls and visual priority. */
 /* stylelint-disable no-descending-specificity, no-duplicate-selectors, selector-id-pattern, declaration-no-important, declaration-block-no-duplicate-properties */
 
-/* While AI cannot be turned on, its reason stays visible under the switch instead of a hover tooltip. */
-.create-page .grid2 .hint.hint-notice {
-  position: static;
-  width: auto;
-  max-width: none;
-  margin-top: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--tpi-text-secondary);
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  pointer-events: auto;
-}
-
-.create-page .grid2 .hint.hint-notice::after {
-  content: none;
-}
-
 .create-page .when-row {
   display: grid;
   grid-template-columns: 1fr 104px;
