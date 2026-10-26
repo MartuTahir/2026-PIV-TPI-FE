@@ -3,7 +3,7 @@ import '@angular/compiler';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 try {
@@ -241,5 +241,19 @@ describe('AdminDashboardsPageComponent', () => {
       { label: 'Planned', value: 1 },
       { label: 'Finished', value: 1 },
     ]);
+  });
+
+  it('safely recovers when accounting metrics or course metrics fail, keeping reactive pipeline alive', (): void => {
+    fakeDashboardsService.getAccountingMetrics = (): Observable<never> =>
+      throwError(() => new Error('Accounting unavailable'));
+    fakeDashboardsService.getCourseMetrics = (): Observable<never> =>
+      throwError(() => new Error('Courses unavailable'));
+
+    component.setFromDate('2026-10-01');
+    component.setToDate('2026-10-10');
+    fixture.detectChanges();
+
+    expect(component.accountingMetrics().totalCoins).toBe(0);
+    expect(component.courseMetrics().totalCourses).toBe(0);
   });
 });

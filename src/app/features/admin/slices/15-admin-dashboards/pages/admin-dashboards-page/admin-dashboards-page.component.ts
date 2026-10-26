@@ -115,7 +115,11 @@ export class AdminDashboardsPageComponent {
   readonly courseMetrics = toSignal(
     this.queryRange$.pipe(
       filter((range): range is { from: string; to: string } => range !== null),
-      switchMap(range => this.dashboardsService.getCourseMetrics(range.from, range.to)),
+      switchMap(range =>
+        this.dashboardsService
+          .getCourseMetrics(range.from, range.to)
+          .pipe(catchError(() => of(this.initialCourseMetrics))),
+      ),
     ),
     {
       initialValue: this.initialCourseMetrics,
@@ -153,7 +157,11 @@ export class AdminDashboardsPageComponent {
   readonly accountingMetrics = toSignal(
     this.queryRange$.pipe(
       filter((range): range is { from: string; to: string } => range !== null),
-      switchMap(range => this.dashboardsService.getAccountingMetrics(range.from, range.to)),
+      switchMap(range =>
+        this.dashboardsService
+          .getAccountingMetrics(range.from, range.to)
+          .pipe(catchError(() => of(this.initialAccountingMetrics))),
+      ),
     ),
     {
       initialValue: this.initialAccountingMetrics,
