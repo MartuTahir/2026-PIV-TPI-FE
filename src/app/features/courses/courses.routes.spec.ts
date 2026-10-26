@@ -420,4 +420,11 @@ describe('COURSES_ROUTES', () => {
 
     expect((await loadComponent()) as Type<unknown>).toBe(AccessDeniedPageComponent);
   });
+  it('guards professor credit pages including the agreed student detail URL', async () => {
+    for (const path of ['ai-consumption/credits', 'ai-consumption/credits/students/:studentId']) {
+      const route = (routeAt(':cohortId').children ?? []).find(item => item.path === path);
+      expect(route?.canActivate).toEqual([cohortProfessorGuard, cohortAiEnabledGuard]);
+      expect(await route?.loadComponent?.()).toBeDefined();
+    }
+  });
 });

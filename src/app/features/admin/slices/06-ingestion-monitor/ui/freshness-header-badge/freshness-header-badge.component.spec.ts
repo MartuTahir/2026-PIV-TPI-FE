@@ -10,6 +10,7 @@ import {
   FreshnessHeaderBadgeComponent,
   summarizeFreshness as summarize,
 } from './freshness-header-badge.component';
+import { tooltipOf } from '../../../../../../testing/tooltip.testing';
 
 const spanish = spanishI18n();
 
@@ -240,7 +241,7 @@ describe('FreshnessHeaderBadgeComponent', () => {
     const trigger = element().querySelector('button.trigger');
     trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     fixture.detectChanges();
-    expect(document.querySelector('[role="tooltip"]')).not.toBeNull();
+    expect(tooltipOf(trigger)).not.toBeNull();
 
     // WHEN
     trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -251,7 +252,7 @@ describe('FreshnessHeaderBadgeComponent', () => {
     trigger?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     fixture.detectChanges();
-    expect(document.querySelector('[role="tooltip"]')).not.toBeNull();
+    expect(tooltipOf(trigger)).not.toBeNull();
   });
 
   it('tooltip_triggerFocused_showsTheDetail', () => {
@@ -267,7 +268,7 @@ describe('FreshnessHeaderBadgeComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
+    expect(tooltipOf(element().querySelector('.trigger'))?.textContent).toContain(
       'Todas las fuentes recibieron eventos en los últimos 15 min.',
     );
   });

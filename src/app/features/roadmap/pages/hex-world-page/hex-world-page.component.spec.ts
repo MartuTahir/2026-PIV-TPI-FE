@@ -2,7 +2,9 @@ import { Injectable, Type, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { GenericTooltip } from '@2026-p4-fe/ui';
 import { Observable, Subject, delayWhen, map, of, throwError } from 'rxjs';
 import { HexWorldPageComponent } from './hex-world-page.component';
 import type {
@@ -34,6 +36,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { tooltipOf } from '../../../../testing/tooltip.testing';
 
 /**
  * Engine double shared by the inventory specs. It has to answer `toggleView`, because the page
@@ -2023,9 +2026,16 @@ describe('PlayComponent', () => {
       expect(heading.lastElementChild?.tagName.toLowerCase()).toBe('generic-tooltip');
       expect(heading.lastElementChild?.contains(close)).toBe(true);
       expect(close.getAttribute('aria-label')).toBe('Ocultar la lista de nodos');
-      // Its tooltip asks to open toward the inside of the panel. The kit's overlay may flip it
-      // when there is no room, which depends on the test viewport, so check the request.
-      expect(heading.lastElementChild?.getAttribute('position')).toBe('left');
+      // Its tooltip opens toward the inside of the panel, which clips what leaves it.
+      close.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      // The bubble lives in the CDK overlay and its side is resolved from real geometry (jsdom has
+      // none), so the requested side is what the page controls.
+      const tooltip = fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .find(node => node.nativeElement === heading.lastElementChild);
+      expect(tooltip?.injector.get(GenericTooltip).position()).toBe('left');
+      expect(tooltipOf(close)).not.toBeNull();
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(panel.id).toBe(toggle.getAttribute('aria-controls'));
 
@@ -2494,13 +2504,15 @@ describe('PlayComponent', () => {
       const fixture = await openWorldAs('student', 'stu-01');
       const tip = hudOf(fixture).querySelector('.hud-where generic-tooltip')!;
 
-      const button = tip.querySelector('button')!;
-      button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      tip.querySelector('button')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
 
-      // The kit renders the bubble in an overlay: reach it through the control it describes.
-      const bubble = document.getElementById(button.getAttribute('aria-describedby') ?? '');
-      expect(bubble?.classList).toContain('pos-bottom');
+      // The side the bubble ends on is resolved by the CDK from real geometry, which jsdom lacks.
+      const tooltip = fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .find(node => node.nativeElement === tip);
+      expect(tooltip?.injector.get(GenericTooltip).position()).toBe('bottom');
+      expect(tooltipOf(tip)).not.toBeNull();
     });
 
     it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {

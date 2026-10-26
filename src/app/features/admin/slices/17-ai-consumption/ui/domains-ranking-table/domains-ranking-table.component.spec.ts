@@ -59,7 +59,7 @@ describe('DomainsRankingTableComponent', () => {
 
     expect(rows[0].textContent).toContain('Tutor');
     expect(rows[0].textContent).toContain('US$ 60,00');
-    expect(rows[1].textContent).toContain('Mención / Agente');
+    expect(rows[1].textContent).toContain('Agente');
     expect(rows[1].textContent).toContain('US$ 40,00');
     expect(rows[1].textContent).toContain('5 (1 %)');
   });
