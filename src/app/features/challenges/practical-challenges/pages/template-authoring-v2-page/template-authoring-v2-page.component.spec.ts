@@ -21,6 +21,7 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { tooltipOf } from '../../../../../testing/tooltip.testing';
 
 import {
   BugFixPreview,
@@ -365,6 +366,21 @@ describe('TemplateAuthoringV2PageComponent', () => {
     headers: (): undefined => undefined,
     status: (): string => 'idle',
   };
+  const copilotSnapshotValue = signal<unknown>(undefined);
+  const copilotSnapshotError = signal<unknown>(undefined);
+  const copilotSnapshotLoading = signal(false);
+  const copilotSnapshotResource = {
+    ...resource(),
+    isLoading: (): boolean => copilotSnapshotLoading(),
+    error: (): unknown => copilotSnapshotError(),
+    hasValue: (): boolean => copilotSnapshotValue() !== undefined,
+    value: (): unknown => {
+      if (copilotSnapshotError()) throw new Error('ResourceValueError');
+      return copilotSnapshotValue();
+    },
+    headers: (): undefined => undefined,
+    status: (): string => 'idle',
+  };
   const copilotPoller = {
     operation: copilotOperation.asReadonly(),
     polling: signal(false),
@@ -377,6 +393,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     proposal: copilotProposalResource,
     pendingProposal: copilotPendingProposalResource,
     operation: copilotTrackedOperationResource,
+    snapshot: copilotSnapshotResource,
     selectProposal: vi.fn(),
     clearProposal: vi.fn(),
     reloadProposal: vi.fn(),
@@ -386,6 +403,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     selectOperation: vi.fn(),
     clearOperation: vi.fn(),
     reloadOperation: vi.fn(),
+    selectSnapshot: vi.fn(),
+    clearSnapshot: vi.fn(),
+    reloadSnapshot: vi.fn(),
     createOperation: vi.fn(),
     decideProposal: vi.fn(),
   };
@@ -474,8 +494,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
     copilotApi.selectOperation.mockClear();
     copilotApi.clearOperation.mockClear();
     copilotApi.reloadOperation.mockClear();
+    copilotApi.selectSnapshot.mockClear();
+    copilotApi.clearSnapshot.mockClear();
+    copilotApi.reloadSnapshot.mockClear();
     copilotApi.createOperation.mockClear();
     copilotApi.decideProposal.mockClear();
+    copilotSnapshotValue.set(undefined);
+    copilotSnapshotError.set(undefined);
+    copilotSnapshotLoading.set(false);
+    copilotSnapshotResource.reload.mockClear();
     copilotPendingProposalValue.set(null);
     copilotPendingProposalError.set(undefined);
     copilotPendingProposalLoading.set(false);
@@ -3249,7 +3276,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
         save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
         fixture.detectChanges();
-        const tooltip = host.querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+        const tooltip = tooltipOf(save);
         expect(tooltip).not.toBeNull();
         expect(tooltip?.textContent).toContain('Corregí los problemas de la rúbrica');
         expect(save.getAttribute('aria-describedby')).toBe(tooltip!.id);
@@ -3314,7 +3341,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
         save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
         fixture.detectChanges();
-        const tooltip = host.querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+        const tooltip = tooltipOf(save);
         expect(tooltip).not.toBeNull();
         expect(tooltip?.textContent).toContain(
           'Podés guardar cuando termine de crearse el repositorio.',
@@ -3340,7 +3367,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
         save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
         fixture.detectChanges();
-        expect(host.querySelector('.action-group-save [role="tooltip"]')?.textContent).toContain(
+        expect(tooltipOf(save)?.textContent).toContain(
           'Podés guardar cuando termine de crearse el repositorio.',
         );
         save.click();
@@ -4132,25 +4159,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(host.querySelector('#save-hint')).toBeNull();
       expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
       expect(save.textContent).not.toContain('Sumá 10 puntos');
-      expect(host.querySelector('.action-group-save [role="tooltip"]')).toBeNull();
+      expect(tooltipOf(tooltipHost)).toBeNull();
 
       save.focus();
       fixture.detectChanges();
       expect(document.activeElement).toBe(save);
-      const focusedTooltip = host.querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      const focusedTooltip = tooltipOf(tooltipHost);
       expect(focusedTooltip).not.toBeNull();
       expect(focusedTooltip?.textContent).toContain('Sumá 10 puntos');
       expect(save.getAttribute('aria-describedby')).toBe(focusedTooltip!.id);
 
       save.blur();
       fixture.detectChanges();
-      expect(host.querySelector('.action-group-save [role="tooltip"]')).toBeNull();
+      expect(tooltipOf(tooltipHost)).toBeNull();
 
       tooltipHost!.dispatchEvent(new MouseEvent('mouseenter'));
       fixture.detectChanges();
-      expect(host.querySelector('.action-group-save [role="tooltip"]')?.textContent).toContain(
-        'Sumá 10 puntos',
-      );
+      expect(tooltipOf(tooltipHost)?.textContent).toContain('Sumá 10 puntos');
 
       save.click();
       expect(api.syncTemplate).not.toHaveBeenCalled();
@@ -4230,9 +4255,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
       save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
-      expect(host.querySelector('.action-group-save [role="tooltip"]')?.textContent).toContain(
-        'Hay errores en las pruebas configuradas.',
-      );
+      expect(tooltipOf(save)?.textContent).toContain('Hay errores en las pruebas configuradas.');
       fixture.componentInstance.saveHeader();
       expect(api.syncTemplate).not.toHaveBeenCalled();
 
@@ -4240,7 +4263,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       autoGradingSaveReasonSignal.set(null);
       fixture.detectChanges();
       expect(fixture.componentInstance.canSave()).toBe(true);
-      expect(host.querySelector('.action-group-save [role="tooltip"]')).toBeNull();
+      expect(tooltipOf(save)).toBeNull();
     } finally {
       autoGradingCanSaveSignal.set(true);
       autoGradingSaveReasonSignal.set(null);
@@ -4263,11 +4286,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(fixture.componentInstance.canSave()).toBe(true);
       expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
-      host
-        .querySelector('.save-button')
-        ?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      const save = host.querySelector<HTMLButtonElement>('.save-button')!;
+      save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
-      expect(host.querySelector('.action-group-save [role="tooltip"]')).toBeNull();
+      expect(tooltipOf(save)).toBeNull();
       fixture.componentInstance.saveHeader();
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
     } finally {
@@ -4688,28 +4710,55 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
       return page;
     };
-    const readyProposal = (
+    const readyProposal = async (
       page: TemplateAuthoringV2PageComponent,
       operations: PracticalAuthoringProposal['operations'],
       overrides: Partial<PracticalAuthoringProposal> = {},
-    ): PracticalAuthoringProposal => {
+    ): Promise<PracticalAuthoringProposal> => {
       const ready = proposal(operations, overrides);
+      const operationId = overrides.operationId ?? 'operation-1';
+      copilotSnapshotValue.set(await snapshotFor(page.draftFiles(), { operationId }));
       copilotApi.createOperation.mockReturnValue(
-        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+        of(
+          operation({
+            status: 'READY',
+            proposalId: ready.proposalId,
+            operationId,
+          }),
+        ),
       );
       page.startCopilotGeneration('agregá una validación');
       copilotProposalValue.set(ready);
       TestBed.tick();
       fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+      fixture.detectChanges();
       return ready;
     };
+    const snapshotFor = async (
+      files: readonly { path: string; content: string }[],
+      overrides: Record<string, unknown> = {},
+    ): Promise<Record<string, unknown>> => ({
+      operationId: 'operation-1',
+      challengeId: 'challenge-1',
+      baseRevision: 'rev-1',
+      snapshotSha256: 'a'.repeat(64),
+      files: await Promise.all(
+        files.map(async file => ({
+          path: file.path,
+          content: file.content,
+          sha256: await sha256Hex(file.content),
+        })),
+      ),
+      ...overrides,
+    });
     /** A decision whose response was lost, with the proposal still available for a manual consult. */
     const lostDecision = async (): Promise<{
       page: TemplateAuthoringV2PageComponent;
       ready: PracticalAuthoringProposal;
     }> => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -4726,7 +4775,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       return { page, ready };
     };
 
-    it('discovers the pending proposal with no local tracking and shows it directly', () => {
+    it('discovers the pending proposal with no local tracking and shows it directly', async () => {
       const ready = proposal([
         {
           operation: 'MODIFY',
@@ -4736,12 +4785,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
         },
       ]);
       copilotPendingProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
 
       const page = renderCopilot();
       TestBed.tick();
       fixture.detectChanges();
       TestBed.tick();
       fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
 
       expect(copilotApi.selectPendingProposal).toHaveBeenCalledWith('challenge-1');
       expect(copilotApi.selectOperation).not.toHaveBeenCalled();
@@ -4862,10 +4913,29 @@ describe('TemplateAuthoringV2PageComponent', () => {
       files.set([{ path: 'Main.java', content: MAIN }]);
       TestBed.tick();
       fixture.detectChanges();
-      await settled();
+
+      http
+        .expectOne(
+          '/api/practical-challenge/challenges/challenge-1/authoring/operations/operation-1/snapshot',
+        )
+        .flush({
+          operation_id: 'operation-1',
+          challenge_id: 'challenge-1',
+          base_revision: 'rev-1',
+          snapshot_sha256: 'a'.repeat(64),
+          files: [
+            {
+              path: 'Main.java',
+              content: MAIN,
+              sha256: await sha256Hex(MAIN),
+            },
+          ],
+        });
+      await vi.waitFor(() => expect(fixture.componentInstance.copilotPhase()).toBe('ready'));
+      TestBed.tick();
+      fixture.detectChanges();
 
       expect(fixture.componentInstance.copilotRecoveryPending()).toBe(false);
-      expect(fixture.componentInstance.copilotPhase()).toBe('ready');
       expect(fixture.componentInstance.copilotOpen()).toBe(true);
       expect(fixture.componentInstance.copilotPreviewPath()).toBe('Main.java');
       expect(
@@ -4945,7 +5015,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
-    it('never lets stale local tracking override the discovered proposal', () => {
+    it('never lets stale local tracking override the discovered proposal', async () => {
       const ready = proposal([
         {
           operation: 'MODIFY',
@@ -4955,6 +5025,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         },
       ]);
       copilotPendingProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
       copilotTrackedOperationValue.set(operation({ status: 'GENERATING' }));
       writePracticalAuthoringTracking(storage, null, 'challenge-1', 'operation-1');
 
@@ -4964,8 +5035,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       TestBed.tick();
       fixture.detectChanges();
 
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
       expect(copilotApi.selectOperation).not.toHaveBeenCalled();
-      expect(page.copilotPhase()).toBe('ready');
       expect(page.copilotProposal()).toEqual(ready);
       expect(readPracticalAuthoringTracking(storage, null, 'challenge-1')).toBeNull();
     });
@@ -5055,7 +5126,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.copilotProposal()).toBeNull();
     });
 
-    it('recovers a tracked READY operation when discovery lags behind it', () => {
+    it('recovers a tracked READY operation when discovery lags behind it', async () => {
       const ready = proposal([
         {
           operation: 'MODIFY',
@@ -5064,6 +5135,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           afterContent: AFTER,
         },
       ]);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
       const readyOperation = operation({ status: 'READY', proposalId: ready.proposalId });
       copilotTrackedOperationValue.set(readyOperation);
       writePracticalAuthoringTracking(storage, null, 'challenge-1', readyOperation.operationId);
@@ -5079,9 +5151,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       copilotProposalValue.set(ready);
       TestBed.tick();
       fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
 
       expect(page.copilotOpen()).toBe(true);
-      expect(page.copilotPhase()).toBe('ready');
       expect(page.copilotProposal()).toEqual(ready);
       expect(copilotApi.createOperation).not.toHaveBeenCalled();
       expect(copilotApi.decideProposal).not.toHaveBeenCalled();
@@ -5102,7 +5174,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('remembers the started operation and forgets it after an accepted decision', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5122,12 +5194,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(readPracticalAuthoringTracking(storage, null, 'challenge-1')).toBeNull();
     });
 
-    it('reviews a proposed file in the central editor, not in the sidebar', () => {
+    it('reviews a proposed file in the central editor, not in the sidebar', async () => {
       const page = openCopilot([
         { path: 'Main.java', content: MAIN },
         { path: 'src/old.txt', content: 'old' },
       ]);
-      readyProposal(page, [
+      await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5168,7 +5240,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { path: 'src/main/Main.java', content: 'class Main {}' },
         { path: 'src/test/Main.java', content: 'class Other {}' },
       ]);
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'src/main/Main.java',
@@ -5203,9 +5275,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(host.textContent).toContain(ready.summary);
     });
 
-    it('returns from the proposal diff to the unchanged draft editor', () => {
+    it('returns from the proposal diff to the unchanged draft editor', async () => {
       const page = openCopilot();
-      readyProposal(page, [
+      await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5245,8 +5317,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.copilotGateReason()).toContain('Esperá');
       expect(page.copilotGateReason()).not.toContain('No tenés permiso');
       expect(page.copilotEnabled()).toBe(false);
+      // Only the membership read is the lazy authoring permission; the course is
+      // already read eagerly for the page breadcrumb, outside this gate.
       expect(memberships.getMembership).not.toHaveBeenCalled();
-      expect(coursesApi.getCohortById).not.toHaveBeenCalled();
 
       page.copilotOpen.set(true);
       fixture.detectChanges();
@@ -5390,6 +5463,437 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(third.language).toBe('en');
     });
 
+    it('freezes the complete unsaved draft and sends it with the generate request', () => {
+      const page = openCopilot([
+        { path: 'Main.java', content: MAIN },
+        { path: 'tests/src/test/java/ar/edu/utn/hidden/MainHiddenTest.java', content: '' },
+      ]);
+      page.editContent('class Main { int draft; }', 'Main.java');
+      page.draftFiles.set([{ path: 'Main.java', content: 'class Main { int draft; }' }]);
+      copilotApi.createOperation.mockReturnValue(of(operation()));
+
+      page.startCopilotGeneration('agregá un test privado');
+
+      const [start] = copilotApi.createOperation.mock.calls[0] as [
+        {
+          instruction: string;
+          baseRevision: string;
+          draftFiles: { path: string; content: string }[];
+        },
+      ];
+      expect(start.baseRevision).toBe('rev-1');
+      expect(start.draftFiles).toEqual([
+        { path: 'Main.java', content: 'class Main { int draft; }' },
+      ]);
+    });
+
+    it('keeps the original frozen draft and key for an ambiguous retry after the editor changed', () => {
+      const page = openCopilot();
+      page.editContent('class Main { int first; }', 'Main.java');
+      copilotApi.createOperation.mockReturnValueOnce(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+
+      page.startCopilotGeneration('agregá un test');
+      const first = copilotApi.createOperation.mock.calls[0][0] as {
+        idempotencyKey: string;
+        draftFiles: { path: string; content: string }[];
+      };
+
+      page.editContent('class Main { int second; }', 'Main.java');
+      copilotApi.createOperation.mockReturnValueOnce(of(operation()));
+      page.startCopilotGeneration('agregá un test');
+      const retryAfterEdit = copilotApi.createOperation.mock.calls[1][0] as {
+        idempotencyKey: string;
+        draftFiles: { path: string; content: string }[];
+      };
+      expect(retryAfterEdit.idempotencyKey).toBe(first.idempotencyKey);
+      expect(retryAfterEdit.draftFiles).toEqual(first.draftFiles);
+
+      copilotApi.createOperation.mockReturnValueOnce(of(operation()));
+      page.startCopilotGeneration('otra instrucción');
+      const latest = copilotApi.createOperation.mock.calls[2][0] as {
+        idempotencyKey: string;
+        draftFiles: { path: string; content: string }[];
+      };
+      expect(latest.idempotencyKey).not.toBe(first.idempotencyKey);
+      expect(latest.draftFiles).toEqual([
+        { path: 'Main.java', content: 'class Main { int second; }' },
+      ]);
+    });
+
+    it('proves the live server snapshot against the frozen draft before showing the proposal', async () => {
+      const FROZEN = 'class Main { int frozen; }';
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      page.editContent(FROZEN, 'Main.java');
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(FROZEN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(copilotApi.selectSnapshot).toHaveBeenCalledWith('challenge-1', 'operation-1');
+      expect(page.copilotPhase()).not.toBe('ready');
+      expect(page.copilotProposal()).toBeNull();
+
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: FROZEN }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      // The snapshot proof hashes every file with Web Crypto, so wait for its promise.
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(page.copilotPhase()).toBe('ready');
+      expect(page.copilotProposal()).toEqual(ready);
+    });
+
+    it('fails closed when the server snapshot is not the complete frozen draft', async () => {
+      const FROZEN = 'class Main { int frozen; }';
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      page.editContent(FROZEN, 'Main.java');
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      // The hash proof is asynchronous: wait for the failure it settles, not the tick.
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('failed'));
+
+      expect(page.copilotPhase()).toBe('failed');
+      expect(page.copilotError()).not.toBe('');
+      expect(page.copilotProposal()).toBeNull();
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: FROZEN }]);
+    });
+
+    it('accepts from the generating draft as merge base after a post-generation local edit', async () => {
+      const GENERATION = 'class Main {\n  int accepted = 1;\n  void a() {}\n  void c() {}\n}\n';
+      const CURRENT =
+        'class Main {\n  int accepted = 1;\n  int local = 2;\n  void a() {}\n  void c() {}\n}\n';
+      const PROPOSED =
+        'class Main {\n  int accepted = 1;\n  void a() { int remote; }\n  void c() {}\n}\n';
+      const MERGED =
+        'class Main {\n  int accepted = 1;\n  int local = 2;\n  void a() { int remote; }\n  void c() {}\n}\n';
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      page.editContent(GENERATION, 'Main.java');
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(GENERATION),
+          afterContent: PROPOSED,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: GENERATION }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      // The snapshot proof hashes every file with Web Crypto, so wait for its promise.
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+      expect(page.copilotPhase()).toBe('ready');
+
+      page.editContent(CURRENT, 'Main.java');
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...ready, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(page.copilotError()).toBe('');
+      expect(page.copilotPhase()).toBe('accepted');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MERGED }]);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('keeps a genuine post-generation overlap and applies nothing', async () => {
+      const GENERATION = 'class Main {\n  int value = 1;\n}\n';
+      const CURRENT = 'class Main {\n  int value = 2;\n}\n';
+      const PROPOSED = 'class Main {\n  int value = 3;\n}\n';
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      page.editContent(GENERATION, 'Main.java');
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(GENERATION),
+          afterContent: PROPOSED,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: GENERATION }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      // The snapshot proof hashes every file with Web Crypto, so wait for its promise.
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      page.editContent(CURRENT, 'Main.java');
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+      expect(page.copilotError()).toContain('superponen');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: CURRENT }]);
+    });
+
+    it('recovers the pending proposal with the server generating base without overwriting the draft', async () => {
+      const GENERATION = 'class Main {\n  int accepted = 1;\n  void a() {}\n}\n';
+      const CURRENT = 'class Main {\n  int accepted = 1;\n  int local = 2;\n  void a() {}\n}\n';
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(GENERATION),
+          afterContent: 'class Main {\n  int accepted = 1;\n  void a() { int remote; }\n}\n',
+        },
+      ]);
+      copilotPendingProposalValue.set(ready);
+
+      const page = renderCopilot([{ path: 'Main.java', content: CURRENT }], {
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-1',
+      });
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(copilotApi.selectSnapshot).toHaveBeenCalledWith('challenge-1', 'operation-1');
+      expect(page.copilotPhase()).not.toBe('ready');
+
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: GENERATION }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: CURRENT }]);
+      expect(page.centralPreview()?.original).toBe(GENERATION);
+    });
+
+    it('blocks a recovered proposal when the snapshot cannot be read', async () => {
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: 'a'.repeat(64),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotPendingProposalValue.set(ready);
+      copilotSnapshotError.set(new PracticalAuthoringError(404, 'not found'));
+
+      const page = renderCopilot([{ path: 'Main.java', content: MAIN }], {
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-1',
+      });
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('failed'));
+
+      expect(page.copilotError()).not.toBe('');
+      expect(page.copilotProposal()).toBeNull();
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+    });
+
+    it('sends the clean complete draft and always proves its snapshot before ready', async () => {
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+
+      page.startCopilotGeneration('agregá una validación');
+      const [start] = copilotApi.createOperation.mock.calls[0] as [
+        { draftFiles: { path: string; content: string }[] },
+      ];
+      expect(start.draftFiles).toEqual([{ path: 'Main.java', content: MAIN }]);
+
+      copilotProposalValue.set(ready);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(copilotApi.selectSnapshot).toHaveBeenCalledWith('challenge-1', 'operation-1');
+      expect(page.copilotPhase()).not.toBe('ready');
+
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(page.copilotProposal()).toEqual(ready);
+    });
+
+    it('fails closed when the settled snapshot belongs to another operation', async () => {
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      copilotSnapshotValue.set(
+        await snapshotFor([{ path: 'Main.java', content: MAIN }], {
+          operationId: 'operation-2',
+        }),
+      );
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('failed'));
+
+      expect(page.copilotError()).not.toBe('');
+      expect(page.copilotProposal()).toBeNull();
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when the snapshot shape makes the hash proof impossible', async () => {
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      copilotSnapshotValue.set({
+        operationId: 'operation-1',
+        challengeId: 'challenge-1',
+        baseRevision: 'rev-1',
+        snapshotSha256: 'a'.repeat(64),
+        files: null,
+      });
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('failed'));
+
+      expect(page.copilotError()).not.toBe('');
+      expect(page.copilotProposal()).toBeNull();
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+    });
+
+    it('keeps the tracked operation and retries the snapshot without generating again', async () => {
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      copilotSnapshotError.set(new PracticalAuthoringError(503, 'unavailable'));
+      TestBed.tick();
+      fixture.detectChanges();
+      await settled();
+
+      expect(page.copilotPhase()).toBe('failed');
+      expect(page.copilotRecoveryFailed()).toBe(true);
+      expect(page.copilotRecoveryPending()).toBe(true);
+      expect(page.copilotEnabled()).toBe(false);
+      expect(readPracticalAuthoringTracking(storage, null, 'challenge-1')).not.toBeNull();
+
+      copilotSnapshotError.set(undefined);
+      page.retryCopilotRecovery();
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(copilotApi.reloadSnapshot).toHaveBeenCalled();
+      expect(copilotApi.createOperation).toHaveBeenCalledTimes(1);
+      expect(page.copilotRecoveryFailed()).toBe(false);
+      expect(page.copilotPhase()).toBe('ready');
+      expect(page.copilotProposal()).toEqual(ready);
+    });
+
+    it('settles a polled READY operation without a snapshot request loop', async () => {
+      const page = openCopilot();
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
+      copilotOperation.set(operation({ status: 'READY', proposalId: ready.proposalId }));
+
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(page.copilotProposal()).toEqual(ready);
+      expect(copilotApi.selectSnapshot).toHaveBeenCalledTimes(1);
+
+      for (let tick = 0; tick < 3; tick += 1) {
+        TestBed.tick();
+        fixture.detectChanges();
+        await settled();
+      }
+
+      expect(page.copilotPhase()).toBe('ready');
+      expect(page.copilotProposal()).toEqual(ready);
+      expect(copilotApi.selectSnapshot).toHaveBeenCalledTimes(1);
+    });
+
     vitestIt.each([
       {
         name: 'stale',
@@ -5460,7 +5964,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('accepts a reviewed subset into the draft without saving or syncing', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5486,7 +5990,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('only applies the operations returned by ACCEPT, never the whole proposal', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5520,10 +6024,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
     it('composes two generate+accept cycles on the same file without saving', async () => {
       const BASE = 'class Main {\n  void a() {}\n  void c() {}\n}\n';
       const FIRST = 'class Main {\n  void a() { int local; }\n  void c() {}\n}\n';
-      const SECOND = 'class Main {\n  void a() {}\n  void c() {}\n  void b() {}\n}\n';
+      // Generated from FIRST: keeps the accepted local edit and only adds b.
+      const SECOND = 'class Main {\n  void a() { int local; }\n  void c() {}\n  void b() {}\n}\n';
       const page = openCopilot([{ path: 'Main.java', content: BASE }]);
 
-      const first = readyProposal(page, [
+      const first = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5540,13 +6045,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.isDirty()).toBe(true);
       expect(page.copilotEnabled()).toBe(true);
 
-      const second = readyProposal(
+      const second = await readyProposal(
         page,
         [
           {
             operation: 'MODIFY',
             path: 'Main.java',
-            beforeSha256: await sha256Hex(BASE),
+            beforeSha256: await sha256Hex(FIRST),
             afterContent: SECOND,
           },
         ],
@@ -5576,7 +6081,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         'class Main {\r\n  void a() { int local; } // árbol\r\n  void c() {}\r\n  void b() {}\r\n}\r\n';
       const page = openCopilot([{ path: 'Main.java', content: BASE }]);
 
-      const first = readyProposal(page, [
+      const first = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5590,13 +6095,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
       await page.acceptCopilotProposal(['Main.java']);
       expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: FIRST }]);
 
-      const rejected = readyProposal(
+      const rejected = await readyProposal(
         page,
         [
           {
             operation: 'MODIFY',
             path: 'Main.java',
-            beforeSha256: await sha256Hex(BASE),
+            beforeSha256: await sha256Hex(FIRST),
             afterContent: REJECTED,
           },
         ],
@@ -5606,13 +6111,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
       await page.rejectCopilotProposal();
       expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: FIRST }]);
 
-      const second = readyProposal(
+      const second = await readyProposal(
         page,
         [
           {
             operation: 'MODIFY',
             path: 'Main.java',
-            beforeSha256: await sha256Hex(BASE),
+            beforeSha256: await sha256Hex(FIRST),
             afterContent: SECOND,
           },
         ],
@@ -5638,7 +6143,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const SECOND = 'class Main {\n  void a() { int remote; }\n  void c() {}\n}\n';
       const page = openCopilot([{ path: 'Main.java', content: BASE }]);
 
-      const first = readyProposal(page, [
+      const first = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5651,24 +6156,26 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
       await page.acceptCopilotProposal(['Main.java']);
 
-      readyProposal(
+      await readyProposal(
         page,
         [
           {
             operation: 'MODIFY',
             path: 'Main.java',
-            beforeSha256: await sha256Hex(BASE),
+            beforeSha256: await sha256Hex(FIRST),
             afterContent: SECOND,
           },
         ],
         { proposalId: 'proposal-2', operationId: 'operation-2' },
       );
+      const overlapping = FIRST.replace('int local;', 'int local; int later;');
+      page.editContent(overlapping, 'Main.java');
       await page.acceptCopilotProposal(['Main.java']);
 
       expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
       expect(page.copilotPhase()).toBe('ready');
       expect(page.copilotError()).toContain('se superponen');
-      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: FIRST }]);
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: overlapping }]);
     });
 
     it('shows accepted new, modified and deleted files in the explorer against the saved baseline', async () => {
@@ -5676,7 +6183,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { path: 'Main.java', content: MAIN },
         { path: 'old.txt', content: 'old' },
       ]);
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5727,7 +6234,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { path: 'Main.java', content: MAIN },
         { path: 'old.txt', content: 'old' },
       ]);
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5794,7 +6301,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('sends the rendered ACCEPT from an insecure-context browser without Web Crypto', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5830,7 +6337,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { path: 'Main.java', content: MAIN },
         { path: 'old.txt', content: 'old' },
       ]);
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5888,7 +6395,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('does not overwrite an edit made while the decision is in flight', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5920,7 +6427,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('drops the confirmed hint when a consult returns the original change set', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -5965,7 +6472,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { path: 'Main.java', content: MAIN },
         { path: 'Other.java', content: 'class Other {}' },
       ]);
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6019,7 +6526,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('does not apply a decision that resolves after the page is destroyed', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6047,7 +6554,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('rejects a draft change that lands while the pre-POST hashes are pending', async () => {
       const page = openCopilot();
-      readyProposal(page, [
+      await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6071,7 +6578,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('re-checks the editor context after the deferred pre-POST validation', async () => {
       const page = openCopilot();
-      readyProposal(page, [
+      await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6093,7 +6600,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('ignores an ACCEPT that resolves after the editor context changed', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6118,7 +6625,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('keeps a lost decision uncertain, never retries it and never applies the GET', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6151,7 +6658,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('waits for the consulted proposal reload instead of settling on the cached value', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6200,7 +6707,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('does not settle a manual consult on the cached proposal error', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6237,7 +6744,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('maps an expired proposal found by the consult instead of a generic failure', async () => {
       const page = openCopilot();
-      readyProposal(page, [
+      await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6281,7 +6788,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('maps a stale proposal found by the consult instead of a generic failure', async () => {
       const page = openCopilot();
-      readyProposal(page, [
+      await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6323,7 +6830,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('reports a transient consult failure and lets the professor retry manually', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6445,7 +6952,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('keeps the confirmed acceptance copy instead of the uncertain title', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6480,7 +6987,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('ignores a consulted proposal from another proposal or operation', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6517,7 +7024,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('rejects without touching the draft or saving', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6536,7 +7043,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('rejects with a dirty draft because it never applies local content', async () => {
       const page = openCopilot();
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6564,7 +7071,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('fails closed when a local edit overlaps the selected proposal change', async () => {
       const page = openCopilot();
-      readyProposal(page, [
+      await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6589,7 +7096,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { path: 'Main.java', content: MAIN },
         { path: 'Other.java', content: 'class Other {}' },
       ]);
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'MODIFY',
           path: 'Main.java',
@@ -6978,7 +7485,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { path: 'Main.java', content: MAIN },
         { path: 'Old.java', content: 'class Old {}' },
       ]);
-      const ready = readyProposal(page, [
+      const ready = await readyProposal(page, [
         {
           operation: 'DELETE',
           path: 'Old.java',

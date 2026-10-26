@@ -22777,6 +22777,8 @@
       "confirmedDraftChanged": "Tu borrador cambió durante la aceptación, que ya quedó confirmada en el servidor. No se aplicó nada; revisá el contenido confirmado y aplicalo manualmente. No repitas la aceptación.",
       "acceptDraftDirty": "No se puede aceptar con cambios sin guardar: el borrador ya no coincide con la propuesta. Guardá o descartá tus cambios y volvé a revisar la propuesta.",
       "validationUnavailable": "No pudimos validar los archivos seleccionados en este navegador. Recargá la página y volvé a intentarlo.",
+      "snapshotUnavailable": "No pudimos leer el borrador exacto con el que se generó la propuesta. No se mostró ni se aceptó nada; recargá la página y volvé a intentarlo.",
+      "snapshotMismatch": "El borrador devuelto por el servidor no coincide con el que generó la propuesta. No se mostró ni se aceptó nada; volvé a generar la propuesta.",
       "mergeConflict": "El archivo {{ path }} tiene ediciones locales y propuestas que se superponen. No se aplicó nada: resolvé esas líneas a mano y volvé a intentar."
     }
   },

@@ -22777,6 +22777,8 @@
       "confirmedDraftChanged": "Your draft changed during the acceptance, which the server already confirmed. Nothing was applied; review the confirmed content and apply it manually. Do not retry the acceptance.",
       "acceptDraftDirty": "You cannot accept with unsaved changes: the draft no longer matches the proposal. Save or discard your changes and review the proposal again.",
       "validationUnavailable": "We could not validate the selected files in this browser. Reload the page and try again.",
+      "snapshotUnavailable": "We could not read the exact draft the proposal was generated from. Nothing was shown or accepted; reload the page and try again.",
+      "snapshotMismatch": "The draft returned by the server does not match the one that generated the proposal. Nothing was shown or accepted; generate the proposal again.",
       "mergeConflict": "The file {{ path }} has local edits and proposed edits that overlap. Nothing was applied: resolve those lines by hand and try again."
     }
   },
