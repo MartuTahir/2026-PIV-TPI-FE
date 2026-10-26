@@ -86,7 +86,7 @@ describe('CatalogManageListPageComponent', () => {
         provideRouter([]),
         { provide: CoursesService, useValue: { getMyCohortsResource } },
         { provide: CatalogSummaryService, useValue: { summaryResource } },
-        { provide: MarketplaceService, useValue: { catalog } },
+        { provide: MarketplaceService, useValue: { allOffers: catalog } },
         {
           provide: AccountingService,
           useValue: { userAccounting: { value: signal(undefined), error: signal(undefined) } },

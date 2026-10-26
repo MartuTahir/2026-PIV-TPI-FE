@@ -10,7 +10,7 @@
           <col class="group-col" />
           <col class="status-col" />
           <col class="connection-col" />
-          @if (canEdit()) {
+          @if (showActions()) {
             <col class="actions-col" />
           }
         </colgroup>
@@ -73,7 +73,7 @@
                 </svg>
               </button>
             </th>
-            @if (canEdit()) {
+            @if (showActions()) {
               <th scope="col" class="actions-col">
                 <span class="tpi-sr-only">{{ 'courses.participantsTable.actions' | t }}</span>
               </th>
@@ -269,13 +269,16 @@
                   {{ formatTime(participant) }}
                 </span>
               </td>
-              @if (canEdit()) {
+              @if (showActions()) {
                 <td class="actions-cell">
                   <app-participant-row-actions
                     [name]="getDisplayName(participant)"
+                    [canEdit]="canEdit()"
+                    [canViewProgress]="canViewProgress(participant)"
                     [editing]="activeEditId() === participant.id"
                     [inactive]="isInactive(participant)"
                     [canWithdraw]="canManage(participant)"
+                    (viewProgress)="viewProgress.emit(participant)"
                     (toggleEdit)="toggleEditRow(participant)"
                     (withdraw)="onDeactivateClick(participant)"
                     (reactivate)="onReactivateClick(participant)"

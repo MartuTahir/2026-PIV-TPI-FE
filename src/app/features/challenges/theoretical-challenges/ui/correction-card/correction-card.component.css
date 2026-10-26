@@ -1,0 +1,74 @@
+:host {
+  display: block;
+}
+
+.answer-card {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.answer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.answer-header-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+h3 {
+  margin: 0;
+}
+
+.instructions,
+.rubric {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.answer {
+  padding: 0.75rem;
+  border-left: 3px solid var(--tpi-primary);
+  background: var(--tpi-surface-alt);
+}
+
+.answer-label {
+  font-size: var(--fs-small);
+  text-transform: uppercase;
+  color: var(--tpi-text-secondary);
+}
+
+.answer-text {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+}
+
+.answer-empty {
+  margin: 0.25rem 0 0;
+  font-style: italic;
+  color: var(--tpi-text-secondary);
+}
+
+.reason-row {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.grade-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.answer-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}

@@ -56,7 +56,17 @@ generic-card {
   color: inherit;
 }
 
+/* The title always takes two lines: a short one keeps the space and a long one is cut with an
+   ellipsis, so the cards line up. `2lh` follows the line height of each appearance. An unbroken
+   title wraps before the clamp cuts it. The full title is the heading's tooltip (see the
+   component). The focus ring is drawn on the wrapping link, so this clip never hides it. */
 .goal-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  block-size: 2lh;
   margin: 0;
   font-family: var(--font-retro);
   font-size: var(--fs-h3);

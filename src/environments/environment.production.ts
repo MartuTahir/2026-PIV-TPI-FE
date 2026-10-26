@@ -10,4 +10,7 @@ export const environment = {
   googleClientId: '958751134076-h5d4ra88u93ldbnnlchijd5japgglpa9.apps.googleusercontent.com',
   // Custom sounds for notifications and chat events by microservice
   customNotificationSoundsEnabled: true,
+  // Practical challenge rubric tab edits the hybrid grading plan (`/grading-plan`) instead of the
+  // legacy rubric. Off until the backend ships it; preview it with `npm run dev:grading-plan`.
+  gradingPlanEnabled: true,
 };

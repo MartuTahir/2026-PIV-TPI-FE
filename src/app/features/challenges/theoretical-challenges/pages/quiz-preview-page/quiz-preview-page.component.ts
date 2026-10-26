@@ -4,6 +4,7 @@ import { GenericCallout, GenericPageLoading, GenericSubtitle, GenericTitle } fro
 
 import { gradeScaleOf } from '../../data-access/grade-scale';
 import { TeacherContentViewService } from '../../data-access/teacher-content-view.service';
+import { TPipe } from '../../../../../core/i18n';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 
 /**
@@ -19,26 +20,25 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
     GenericSubtitle,
     GenericTitle,
     TheoryQuestionViewComponent,
+    TPipe,
   ],
   template: `
     <section class="preview-page">
       <header>
-        <generic-title [level]="2">Vista previa</generic-title>
-        <generic-subtitle>
-          Asi lo va a ver el alumno: sin ninguna respuesta marcada.
-        </generic-subtitle>
+        <generic-title [level]="2">{{ 'myQuiz.preview.title' | t }}</generic-title>
+        <generic-subtitle>{{ 'myQuiz.preview.subtitle' | t }}</generic-subtitle>
       </header>
 
       <generic-page-loading
-        title="Buscando el cuestionario..."
+        [title]="'myQuiz.preview.loading' | t"
         [level]="3"
         [loading]="content.isLoading()"
       />
       @if (content.isLoading()) {
         <!-- The page loading above covers the first load. -->
       } @else if (content.error()) {
-        <generic-callout tone="danger" title="No pudimos traer el cuestionario">
-          <p>El cuestionario no existe o no es tuyo.</p>
+        <generic-callout tone="danger" [title]="'myQuiz.preview.errorTitle' | t">
+          <p>{{ 'myQuiz.preview.errorDescription' | t }}</p>
         </generic-callout>
       } @else {
         <div class="questions">

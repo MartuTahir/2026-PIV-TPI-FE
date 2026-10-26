@@ -26,6 +26,12 @@ export class CommentButtonComponent {
   /** Whether the viewer can open the composer; otherwise only the counter is shown. */
   readonly interactive = input(true, { transform: booleanAttribute });
 
+  /**
+   * Wording of the accessible label: `comments` counts only comments; `conversation` is the
+   * post's button, whose number is answers plus comments.
+   */
+  readonly label = input<'comments' | 'conversation'>('comments');
+
   /** Emitted when the viewer asks to open or close the composer. */
   readonly toggled = output<void>();
 }

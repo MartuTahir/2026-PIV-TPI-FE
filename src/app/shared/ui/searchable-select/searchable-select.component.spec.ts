@@ -85,6 +85,89 @@ describe('SearchableSelectComponent', () => {
     }
   });
 
+  describe('when the host narrows the options itself', () => {
+    let queries: string[];
+
+    beforeEach(() => {
+      queries = [];
+      fixture.componentInstance.queryChange.subscribe(query => queries.push(query));
+    });
+
+    it('type_withLocalFilteringOn_tellsTheHostWhatWasTyped', () => {
+      type('prog');
+
+      expect(queries).toEqual(['prog']);
+      expect(options()).toEqual(['Programación II', 'Programación III']);
+    });
+
+    it('type_withLocalFilteringOff_keepsEveryOptionTheHostSent', () => {
+      fixture.componentRef.setInput('filterLocally', false);
+
+      type('zzz');
+
+      expect(queries).toEqual(['zzz']);
+      expect(options()).toEqual(['Programación II', 'Bases de Datos', 'Programación III']);
+    });
+
+    it('pick_afterTyping_tellsTheHostTheSearchEnded', () => {
+      type('bases');
+      queries.length = 0;
+
+      press('Enter');
+
+      expect(picked).toEqual(['c2']);
+      expect(queries).toEqual(['']);
+    });
+
+    it('escape_afterTyping_tellsTheHostTheSearchEnded', () => {
+      type('bases');
+      queries.length = 0;
+
+      press('Escape');
+
+      expect(queries).toEqual(['']);
+    });
+
+    it('close_withNothingTyped_staysSilent', () => {
+      input().click();
+      fixture.detectChanges();
+
+      press('Escape');
+
+      expect(queries).toEqual([]);
+    });
+  });
+
+  it('open_withAHint_hangsTheListFromTheControlAndNotFromTheHint', () => {
+    fixture.componentRef.setInput('hint', 'Una ayuda larga que ocupa varias líneas');
+    fixture.detectChanges();
+
+    input().click();
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const anchor = element.querySelector('.anchor')!;
+    expect(anchor.contains(element.querySelector('.control'))).toBe(true);
+    expect(anchor.contains(element.querySelector('[role="listbox"]'))).toBe(true);
+    expect(anchor.contains(element.querySelector('.field-hint'))).toBe(false);
+  });
+
+  it('open_withADescription_showsItUnderTheLabelOfThatOptionOnly', () => {
+    fixture.componentRef.setInput('options', [
+      { value: 'c1', label: 'Programación II', description: 'Legajo 100' },
+      { value: 'c2', label: 'Bases de Datos' },
+    ]);
+    fixture.detectChanges();
+
+    input().click();
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const items = element.querySelectorAll('[role="option"]');
+    expect(items[0].querySelector('.option-description')?.textContent?.trim()).toBe('Legajo 100');
+    expect(items[1].querySelector('.option-description')).toBeNull();
+  });
+
   it('click_opensTheWholeList', () => {
     input().click();
     fixture.detectChanges();

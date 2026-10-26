@@ -20,7 +20,6 @@ import { CoursesService } from '../../courses/data-access/courses.service';
 import { ProfileService } from '../../profile/data-access/profile.service';
 import { paginateAll } from './paginate-all';
 import {
-  AttemptStatus,
   ChallengeCourseAssignment,
   CourseAttempt,
   RoadmapChallengeCourseDto,
@@ -280,23 +279,6 @@ export class StudentAttemptsService {
       },
       { parse: parseAttemptsPage },
     );
-  }
-
-  /**
-   * Imperative fetch for attempts with optional status filter.
-   */
-  getAttempts(
-    courseId: string,
-    challengeId: string,
-    status?: AttemptStatus,
-  ): Observable<CourseAttempt[]> {
-    const params = new URLSearchParams();
-    if (status) {
-      params.set('status', status);
-    }
-    const query = params.toString();
-    const endpoint = `/engine-challenge/courses/${encodeURIComponent(courseId)}/challenges/${encodeURIComponent(challengeId)}/attempts`;
-    return this.httpService.get<CourseAttempt[]>(query ? `${endpoint}?${query}` : endpoint);
   }
 
   /**
