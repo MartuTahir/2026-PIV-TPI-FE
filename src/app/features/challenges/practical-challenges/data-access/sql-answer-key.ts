@@ -39,11 +39,13 @@ export interface SqlAnswerKeyDraft {
 }
 
 /**
- * Tells whether the setup asks for a verification query: only a query task offers it.
+ * Tells whether a kind grades the state the script leaves instead of the rows it returns, so its
+ * key needs a verification query. The backend rejects a data or definition key without one
+ * (`SqlKind.needsVerifyQuery`, `SqlKeyValidator`); a query does not use it.
  * @param kind exercise kind
- * @returns true for a query
+ * @returns true for data and definition exercises
  */
-export const asksVerifyQuery = (kind: SqlKind): boolean => kind === 'QUERY';
+export const asksVerifyQuery = (kind: SqlKind): boolean => kind !== 'QUERY';
 
 /**
  * Tells whether the setup asks for the rows of the dataset: a query runs on them, while a task
@@ -84,8 +86,7 @@ export const toSqlAnswerKeyFile = (key: SqlAnswerKeyDraft): string => {
     schema: key.schema,
     datasets: key.datasets.map(dataset => ({ id: dataset.id.trim(), seed: dataset.seed })),
     reference: key.reference,
-    // Written whenever it has text, so a key that already had one never loses it.
-    ...(key.verifyQuery.trim() ? { verify_query: key.verifyQuery } : {}),
+    ...(asksVerifyQuery(key.kind) ? { verify_query: key.verifyQuery } : {}),
     compare: {
       ordered: key.ordered,
       column_names: key.columnNames,

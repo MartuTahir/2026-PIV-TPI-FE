@@ -1212,8 +1212,18 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     () => this.titleEditor.title() ?? this.challengeDetail()?.title ?? '',
   );
 
-  /** Name of the SQL challenge as the professor edits it; a saved name starts it again. */
-  readonly sqlTitle = linkedSignal(() => this.loadedSqlTitle());
+  /** Whether the professor typed a name since the last save, which no late read may replace. */
+  private readonly sqlTitleTyped = signal(false);
+
+  /**
+   * Name of the SQL challenge as the professor edits it. A new loaded name (the engine answering
+   * after the detail, or a save) starts it again, unless the professor already typed one.
+   */
+  readonly sqlTitle = linkedSignal<string, string>({
+    source: this.loadedSqlTitle,
+    computation: (loaded, previous) =>
+      previous && untracked(this.sqlTitleTyped) ? previous.value : loaded,
+  });
 
   /** Whether the edited name differs from the saved one. */
   readonly sqlTitleDirty = computed(() => this.sqlTitle().trim() !== this.loadedSqlTitle().trim());
@@ -1223,6 +1233,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @param title the name typed in the wizard
    */
   onSqlTitle(title: string): void {
+    this.sqlTitleTyped.set(true);
     this.sqlTitle.set(title);
     this.contentSaved.set(false);
   }
@@ -2348,6 +2359,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       next: () => {
         this.savingContent.set(false);
         this.contentSaved.set(true);
+        // The saved name is the loaded one from now on: the next read may bring it in.
+        this.sqlTitleTyped.set(false);
         // The saved copy is now the baseline for future removals, and the local
         // draft is redundant.
         this.originalPaths.set(new Set(this.draft().map(file => file.path)));

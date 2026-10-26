@@ -32,7 +32,7 @@ describe('SQL answer key', () => {
     });
   });
 
-  it('writes the verify query whenever it has text, and the typed tolerance', () => {
+  it('writes the verify query of data and definition exercises and the typed tolerance', () => {
     const key = {
       ...validQuery,
       kind: 'DML' as const,
@@ -72,18 +72,17 @@ describe('SQL answer key', () => {
     expect(fromSqlAnswerKeyFile('{"kind":"DDL"}')?.datasets).toEqual([{ id: 'visible', seed: '' }]);
   });
 
-  it('writes no verify query while it is empty, whatever the kind', () => {
-    const body = JSON.parse(toSqlAnswerKeyFile({ ...validQuery, kind: 'DDL' })) as Record<
-      string,
-      unknown
-    >;
+  it('leaves the verify query out of a query, which does not use it', () => {
+    const body = JSON.parse(
+      toSqlAnswerKeyFile({ ...validQuery, verifyQuery: 'SELECT 1' }),
+    ) as Record<string, unknown>;
     expect(body['verify_query']).toBeUndefined();
   });
 
-  it('asks for the verification query and the dataset rows only for a query', () => {
-    expect(asksVerifyQuery('QUERY')).toBe(true);
-    expect(asksVerifyQuery('DML')).toBe(false);
-    expect(asksVerifyQuery('DDL')).toBe(false);
+  it('asks for the verification query of data and definition tasks, and the rows of a query', () => {
+    expect(asksVerifyQuery('QUERY')).toBe(false);
+    expect(asksVerifyQuery('DML')).toBe(true);
+    expect(asksVerifyQuery('DDL')).toBe(true);
     expect(asksDatasetRows('QUERY')).toBe(true);
     expect(asksDatasetRows('DML')).toBe(false);
     expect(asksDatasetRows('DDL')).toBe(false);

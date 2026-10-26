@@ -154,14 +154,16 @@ describe('SqlSetupWizardComponent', () => {
     expect(elementOf(fixture).querySelector('[aria-required="true"], [required]')).toBeNull();
   });
 
-  it('offers the verification query and the dataset rows only for a query', async () => {
+  it('asks a query for its dataset rows and not for a verification query', async () => {
     buttonWithText('Corrección', 'generic-list-item button').click();
     await settle();
-    expect(textOf(fixture)).toContain('Consulta de verificación');
+    expect(textOf(fixture)).not.toContain('Consulta de verificación');
     buttonWithText('Tablas y datos', 'generic-list-item button').click();
     await settle();
     expect(textOf(fixture)).toContain('Conjuntos de datos');
+  });
 
+  it('asks data and definition tasks for the verification query the backend needs', async () => {
     for (const kind of ['DML', 'DDL'] as const) {
       fixture.componentRef.setInput('keyDraft', { ...complete, kind });
       buttonWithText('Tablas y datos', 'generic-list-item button').click();
@@ -169,7 +171,7 @@ describe('SqlSetupWizardComponent', () => {
       expect(textOf(fixture)).not.toContain('Conjuntos de datos');
       buttonWithText('Corrección', 'generic-list-item button').click();
       await settle();
-      expect(textOf(fixture)).not.toContain('Consulta de verificación');
+      expect(textOf(fixture)).toContain('Consulta de verificación');
     }
   });
 

@@ -38,7 +38,7 @@ import {
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
-import { toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
+import { emptySqlAnswerKey, toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 import { ChallengesService } from '../../../data-access/challenges.service';
@@ -2270,6 +2270,73 @@ describe('ChallengeContentPageComponent', () => {
       expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
       expect(page.contentError()).toContain('El desafío cambió mientras lo editabas');
     });
+
+    describe('when the engine answers after the detail', () => {
+      const lateVersions = signal<unknown[] | undefined>(undefined);
+
+      beforeEach(() => {
+        lateVersions.set(undefined);
+        engineStub.getChallengeVersionsResource.mockReturnValueOnce({
+          ...resourceStub,
+          hasValue: (): boolean => lateVersions() !== undefined,
+          value: (): unknown => lateVersions(),
+        });
+        fixture.destroy();
+        fixture = TestBed.createComponent(ChallengeContentPageComponent);
+      });
+
+      it('keeps the name the professor already typed', () => {
+        seedSql([]);
+        const page = fixture.componentInstance;
+        expect(page.sqlTitle()).toBe('Suma');
+
+        page.onSqlTitle('Nombre nuevo');
+        lateVersions.set([{ ...engineVersion, title: 'Clientes' }]);
+        fixture.detectChanges();
+
+        expect(page.sqlTitle()).toBe('Nombre nuevo');
+        expect(page.sqlTitleDirty()).toBe(true);
+      });
+
+      it('takes the name of the engine while nothing was typed', () => {
+        seedSql([]);
+        const page = fixture.componentInstance;
+
+        lateVersions.set([{ ...engineVersion, title: 'Clientes' }]);
+        fixture.detectChanges();
+
+        expect(page.sqlTitle()).toBe('Clientes');
+        expect(page.sqlTitleDirty()).toBe(false);
+      });
+    });
+
+    it.each(['DML', 'DDL'] as const)(
+      'sends the verification query of a new %s exercise, which the backend requires',
+      kind => {
+        seedSql([]);
+        const page = fixture.componentInstance;
+        page.onSqlKey({
+          ...emptySqlAnswerKey(),
+          kind,
+          schema: 'CREATE TABLE a (id INT);',
+          reference: 'INSERT INTO a VALUES (1);',
+          verifyQuery: 'SELECT id FROM a',
+        });
+        page.saveSqlSetup();
+
+        const [files] = serviceStub.syncTemplate.mock.calls[0] as [
+          { path: string; content: string }[],
+        ];
+        const key = JSON.parse(
+          files.find(file => file.path === 'tests/answer-key.yml')!.content,
+        ) as {
+          kind: string;
+          verify_query?: string;
+        };
+        expect(key.kind).toBe(kind);
+        expect(key.verify_query).toBe('SELECT id FROM a');
+      },
+    );
 
     it('hands the challenge over in SQL whatever language the form held', () => {
       setChallenge('challenge-1', 'course-1', undefined, ChallengeType.SqlQuery);

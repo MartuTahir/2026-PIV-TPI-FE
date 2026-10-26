@@ -62,7 +62,7 @@ interface SetupStepItem {
  * Setup of an SQL challenge in three steps, as the mock lays it out: what the student has to solve
  * (name, statement, kind of task and the text the editor starts with), the tables and data it
  * works on (the rows only for a query), and how it is graded (reference solution, the verification
- * query of a query and the comparison rules). The steps can be visited in any order from the list
+ * query that data and definition tasks need, and the comparison rules). The steps can be visited in any order from the list
  * beside the card, and nothing is required: saving sends whatever the professor wrote. "Vista del
  * alumno" shows what the student will read. It only emits changes: the page keeps the working copy
  * and saves it.
@@ -175,7 +175,7 @@ export class SqlSetupWizardComponent {
     }));
   });
 
-  /** The verification query is offered only for a query task. */
+  /** Data and definition tasks are graded on the state they leave, read by a verification query. */
   protected readonly verifyAsked = computed(() => asksVerifyQuery(this.keyDraft().kind));
 
   /** The rows of the dataset are asked only for a query: INSERT and CREATE tasks do without. */

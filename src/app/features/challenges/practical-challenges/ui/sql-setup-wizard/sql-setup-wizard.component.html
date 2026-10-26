@@ -89,9 +89,10 @@
                 />
               </div>
 
-              <!-- The options sit centred under the card and stack on a phone. -->
-              <div class="field kinds">
+              <!-- The options share the width of the card in equal columns and stack on a phone. -->
+              <div class="field">
                 <generic-radio-group
+                  class="radio-columns"
                   name="sql-kind"
                   [orientation]="narrow() ? 'vertical' : 'horizontal'"
                   [label]="'sqlSetup.kind.label' | t"

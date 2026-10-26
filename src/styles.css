@@ -253,6 +253,16 @@ generic-tabs[align='start'] .tpi-tabs {
   justify-content: flex-start;
 }
 
+/* ui-kit#273: a horizontal radio group with `radio-columns` gives each option an equal column of
+   one row that fills the width, until GenericRadioGroup offers it. Below a phone width the host
+   switches the group to vertical, where this rule no longer applies. */
+generic-radio-group.radio-columns .tpi-radio-group.is-horizontal {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-3) var(--space-5);
+}
+
 /* Every tooltip speaks in the UI face (Chakra Petch in arcade, Inter in sober): the kit only sets
    it on the rail ones, and the general tooltip would otherwise inherit its container's font. */
 .tpi-ui-tooltip,
