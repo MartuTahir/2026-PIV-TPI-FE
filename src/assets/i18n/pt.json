@@ -9126,6 +9126,8 @@
       "emptyEnabled": "Ainda não há e-mails ativados.",
       "pageStatus": "Página {{ page }} de {{ pages }} · {{ count }} e-mails",
       "noun": "e-mails",
+      "nounRequests": "solicitações",
+      "requestsRange": "Mostrando {{ from }}–{{ to }} de {{ total }} solicitações",
       "approveNote": "Após a aprovação, o e-mail é habilitado como",
       "approve": "Aprovar",
       "reject": "Rejeitar",
@@ -9338,7 +9340,9 @@
           "funded": "Contribuído",
           "consumed": "Consumido",
           "remaining": "Restante",
-          "noFunds": "Nenhum fundo aportado"
+          "noFunds": "Nenhum fundo aportado",
+          "undeclaredOne": "1 fornecedor com uso não tem fundos declarados: seu consumo não tem saldo do qual ser descontado.",
+          "undeclaredMany": "{{ count }} fornecedores com uso não têm fundos declarados: seu consumo não tem saldo do qual ser descontado."
         },
         "empty": {
           "title": "Nenhum consumo este mês",

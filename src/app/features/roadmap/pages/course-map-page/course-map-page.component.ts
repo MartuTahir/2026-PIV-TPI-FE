@@ -376,7 +376,7 @@ function linesFor(s: string, untitled: string): string[] {
     TPipe,
   ],
   templateUrl: './course-map-page.component.html',
-  styleUrl: './course-map-page.component.css',
+  styleUrls: ['./course-map-page.component.css', './course-map-page.panel.css'],
 })
 export class CourseMapPageComponent {
   protected readonly kindLabel = ENTITY_KIND_LABEL;
