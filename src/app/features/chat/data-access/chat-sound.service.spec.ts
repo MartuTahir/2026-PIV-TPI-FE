@@ -1,34 +1,15 @@
 import '@angular/compiler';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { NotificationSoundEngineService } from '../../../core/services/notification-sound-engine.service';
+import { NotificationPreferencesResponse } from '../../notifications/data-access/models/notification-preferences.model';
+import { NotificationPreferencesService } from '../../notifications/data-access/services/notification-preferences.service';
 import { ChatMuteService } from './chat-mute.service';
-import {
-  CHAT_AUDIO_PLAYER,
-  CHAT_SOUND_STORAGE_KEY,
-  ChatSoundService,
-  defaultWebAudioChime,
-} from './chat-sound.service';
-
-const storageMap = new Map<string, string>();
-const storageMock = {
-  getItem: (k: string): string | null => storageMap.get(k) ?? null,
-  setItem: (k: string, v: string): void => {
-    storageMap.set(k, v);
-  },
-  removeItem: (k: string): void => {
-    storageMap.delete(k);
-  },
-  clear: (): void => {
-    storageMap.clear();
-  },
-};
-if (typeof globalThis.localStorage === 'undefined') {
-  Object.defineProperty(globalThis, 'localStorage', { value: storageMock, writable: true });
-}
+import { CHAT_AUDIO_PLAYER, ChatSoundService, defaultWebAudioChime } from './chat-sound.service';
 
 describe('ChatSoundService (HU-15: Sonido al recibir un mensaje)', () => {
   let service: ChatSoundService;
@@ -37,8 +18,12 @@ describe('ChatSoundService (HU-15: Sonido al recibir un mensaje)', () => {
   let soundEngineMock: { playSound: ReturnType<typeof vi.fn> };
   const currentUserSignal = signal<{ id: string } | null>({ id: 'user-ana' });
 
+  const preferenceSound = signal(true);
+  let lastPayload: unknown = null;
+
   beforeEach(() => {
-    localStorage.clear();
+    preferenceSound.set(true);
+    lastPayload = null;
     audioPlayerMock = vi.fn();
     muteServiceMock = {
       isMuted: vi.fn((_channelId: string): boolean => false),
@@ -58,6 +43,25 @@ describe('ChatSoundService (HU-15: Sonido al recibir un mensaje)', () => {
         {
           provide: NotificationSoundEngineService,
           useFactory: (): null => null,
+        },
+        {
+          provide: NotificationPreferencesService,
+          useValue: {
+            // The global sound stays on: the chat follows its own switch.
+            soundEnabled: signal(true).asReadonly(),
+            chatSoundEnabled: preferenceSound.asReadonly(),
+            setChatSoundEnabled: (enabled: boolean): void => preferenceSound.set(enabled),
+            updatePreferences: (payload: {
+              chat_sound_enabled?: boolean;
+            }): Observable<NotificationPreferencesResponse> => {
+              lastPayload = payload;
+              return of({
+                categories: {},
+                sound_enabled: true,
+                chat_sound_enabled: preferenceSound(),
+              });
+            },
+          },
         },
       ],
     });
@@ -116,12 +120,16 @@ describe('ChatSoundService (HU-15: Sonido al recibir un mensaje)', () => {
   it('disables sound when user sound preference is turned off', () => {
     service.setSoundEnabled(false);
     expect(service.soundEnabled()).toBe(false);
-    expect(localStorage.getItem(CHAT_SOUND_STORAGE_KEY)).toBe('false');
 
     const played = service.onIncomingMessage('channel-1', 'user-beto', 'msg-104');
 
     expect(played).toBe(false);
     expect(audioPlayerMock).not.toHaveBeenCalled();
+  });
+
+  it('saves the chat sound on its own flag, not on the global one', () => {
+    service.setSoundEnabled(false);
+    expect(lastPayload).toEqual({ chat_sound_enabled: false });
   });
 
   it('re-enabling sound allows audio chime to play again', () => {

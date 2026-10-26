@@ -37,7 +37,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError, hasAgreedMessage } from '../../../../core/models/problem-details.model';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { cohortExportFileName } from '../../data-access/cohort-export-file-name';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -106,7 +106,8 @@ interface InvitationRow {
 export class CohortInvitationsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
-  private readonly persistBlob = inject(BLOB_SAVER);
+  /** Saves the generated files: the shared download of core (audit #1314, B-02). */
+  private readonly exportService = inject(ExportService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
 
@@ -214,7 +215,7 @@ export class CohortInvitationsPageComponent {
   readonly rows = computed<InvitationRow[]>(() => {
     const now = this.now();
     const lang = this.i18n.lang();
-    const locale = lang === 'es' ? 'es-AR' : 'en';
+    const locale = lang === 'es' ? 'es-AR' : lang === 'pt' ? 'pt-BR' : 'en';
     return this.entries().map(entry => ({
       entry,
       studentNumber: entry.studentNumber ?? '—',
@@ -448,7 +449,7 @@ export class CohortInvitationsPageComponent {
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: blob =>
-          this.persistBlob(
+          this.exportService.saveBlob(
             blob,
             cohortExportFileName(
               this.i18n.t('cohort.invitations.exportFileName'),

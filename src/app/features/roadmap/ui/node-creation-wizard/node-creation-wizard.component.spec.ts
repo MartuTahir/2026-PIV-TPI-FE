@@ -1,5 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
+import type {
+  CourseContent,
+  CourseContentDraft,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -8,6 +13,7 @@ import {
 import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
+import type { NodeWizardDraft } from '../../data-access/node-draft/node-draft.storage';
 import type { Section } from '../../data-access/roadmap/roadmap.models';
 
 const UNITS: Section[] = [
@@ -63,6 +69,111 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
   function text(fixture: ComponentFixture<NodeCreationWizardComponent>): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
+
+  it('switches challenge source without creating anything and keeps the existing choice', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    component.nodeType.set('theoretical-challenge');
+    component.name.set('Prueba');
+    component.challengeId.set(POOL.THEORETICAL.challenges[0].challengeId);
+    component.goToStep('detail');
+    let emissions = 0;
+    component.completed.subscribe(() => emissions++);
+    component.createChallenge.subscribe(() => emissions++);
+    component.setChallengeTab('new');
+    fixture.detectChanges();
+    expect(text(fixture)).toContain(es.entityEditor.newChallengeTitle);
+    expect(component.canCreate()).toBe(false);
+    component.create();
+    expect(emissions).toBe(0);
+    component.setChallengeTab('existing');
+    expect(component.canCreate()).toBe(true);
+    expect(component.challengeId()).toBe(POOL.THEORETICAL.challenges[0].challengeId);
+  });
+
+  it('hands off the complete assistant draft without requiring a name or valid limit first', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    component.nodeType.set('practical-challenge');
+    component.position.set('__start');
+    component.description.set('Enunciado independiente');
+    component.allowedRetriesField.set('valor pendiente');
+    component.availableFromField.set('2026-10-24T10:30');
+    component.timeLimitField.set('30');
+    component.ruleIds.set(['u2']);
+    component.ruleMode.set('OR');
+    component.livesPolicy.set('RECOVERY');
+    component.usesAi.set(true);
+    let draft: NodeWizardDraft | undefined;
+    component.createChallenge.subscribe(value => (draft = value));
+    component.requestNewChallenge();
+    expect(draft).toMatchObject({
+      sectionId: 'u1',
+      nodeType: 'practical-challenge',
+      name: '',
+      description: 'Enunciado independiente',
+      position: '__start',
+      allowedRetriesField: 'valor pendiente',
+      timeLimitField: '30',
+      availableFromField: '2026-10-24T10:30',
+      ruleIds: ['u2'],
+      ruleMode: 'OR',
+      livesPolicy: 'RECOVERY',
+      usesAi: true,
+    });
+    fixture.destroy();
+    const restored = TestBed.createComponent(NodeCreationWizardComponent);
+    restored.componentRef.setInput('sections', UNITS);
+    restored.componentRef.setInput('initialDraft', draft);
+    restored.detectChanges();
+    expect(restored.componentInstance.activeStepId()).toBe('detail');
+    expect(restored.componentInstance.allowedRetriesField()).toBe('valor pendiente');
+    expect(restored.componentInstance.ruleIds()).toEqual(['u2']);
+    expect(restored.componentInstance.position()).toBe('__start');
+    expect(restored.componentInstance.name()).toBe('');
+  });
+
+  it('does not author without permission, while saving or during pending navigation', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    component.nodeType.set('practical-challenge');
+    let emissions = 0;
+    component.createChallenge.subscribe(() => emissions++);
+    component.requestNewChallenge();
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    fixture.componentRef.setInput('saving', true);
+    component.requestNewChallenge();
+    fixture.componentRef.setInput('saving', false);
+    fixture.componentRef.setInput('challengeAuthoring', true);
+    component.requestNewChallenge();
+    expect(emissions).toBe(0);
+  });
+
+  it('updates the returned challenge without renaming the node and keeps draft challenges unavailable', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    component.nodeType.set('theoretical-challenge');
+    component.name.set('Prueba');
+    let draft: NodeWizardDraft | undefined;
+    component.createChallenge.subscribe(value => (draft = value));
+    component.requestNewChallenge();
+    fixture.componentRef.setInput('initialDraft', {
+      ...draft,
+      challengeId: 'new-challenge',
+      available: false,
+    });
+    fixture.detectChanges();
+    let result: NodeWizardResult | undefined;
+    component.completed.subscribe(value => (result = value));
+    component.create();
+    expect(result?.node).toMatchObject({
+      name: 'Prueba',
+      challengeId: 'new-challenge',
+      available: false,
+    });
+  });
 
   it('starts on the kind step and shows the node steps', async () => {
     const fixture = await create();
@@ -650,5 +761,80 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.create();
 
     expect(result?.node.usesAi).toBe(false);
+  });
+  describe('uploading material directly from the wizard (HU-69, #582)', () => {
+    it('offers the segmented toggle between existing and upload when cohort and section are set', async () => {
+      const fixture = await readingOfU1();
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.theory-source-toggle generic-segmented')).not.toBeNull();
+    });
+
+    it('links the uploaded content directly, enables review and displays in review step', async () => {
+      const fixture = await readingOfU1();
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      const uploaded: CourseContent = {
+        id: 'new-uploaded-content-1',
+        courseCohortId: 'cohort-1',
+        courseSectionId: 'section-1',
+        type: 'FILE',
+        title: 'Teoría de grafos.pdf',
+        externalUrl: null,
+        fileName: 'grafos.pdf',
+        contentType: 'application/pdf',
+        size: 2048,
+        status: 'READY',
+        createdDatetime: '2026-10-24T10:00:00Z',
+      };
+
+      fixture.componentRef.setInput('uploadedContent', uploaded);
+      fixture.detectChanges();
+
+      expect(component.contentId()).toBe('new-uploaded-content-1');
+      expect(component.name()).toBe('Teoría de grafos.pdf');
+      expect(component.hasMaterial()).toBe(true);
+      expect(component.materialTitle()).toBe('Teoría de grafos.pdf');
+
+      component.goToStep('review');
+      fixture.detectChanges();
+
+      expect(component.activeStepId()).toBe('review');
+      expect(text(fixture)).toContain('Teoría de grafos.pdf');
+
+      let emitted: NodeWizardResult | undefined;
+      component.completed.subscribe(r => {
+        emitted = r;
+      });
+      component.create();
+
+      expect(emitted?.node.contentId).toBe('new-uploaded-content-1');
+      expect(emitted?.node.name).toBe('Teoría de grafos.pdf');
+    });
+
+    it('emits the upload request with the selected course section', async () => {
+      const fixture = await readingOfU1();
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      const draft: CourseContentDraft = {
+        type: 'LINK',
+        title: 'Reference',
+        url: 'https://example.com',
+      };
+      let emitted: SectionContentPublishRequest | undefined;
+      component.contentUploadRequested.subscribe(request => (emitted = request));
+
+      component.onContentUploadRequested(draft);
+
+      expect(emitted).toEqual({ draft, courseSectionId: 'section-1' });
+    });
   });
 });

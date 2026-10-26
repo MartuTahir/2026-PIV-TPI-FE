@@ -7,6 +7,7 @@ import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { GoogleLinkApi } from '../../data-access/google-link.api';
+import { AccountLinksState } from '../../data-access/account-links.state';
 import { ProfileService } from '../../data-access/profile.service';
 import { GoogleAccountCardComponent } from './google-account-card.component';
 import { GoogleAccountPanelComponent } from './google-account-panel.component';
@@ -64,6 +65,8 @@ describe('GoogleAccountPanelComponent', () => {
         { provide: ToastService, useValue: toast },
       ],
     });
+    // The profile page seeds the shared state with the `/me` it already read.
+    TestBed.inject(AccountLinksState).seed(me(profileAnswer));
     fixture = TestBed.createComponent(GoogleAccountPanelComponent);
     fixture.detectChanges();
   }
@@ -85,9 +88,9 @@ describe('GoogleAccountPanelComponent', () => {
   beforeEach(() => TestBed.resetTestingModule());
   afterEach(() => fixture?.destroy());
 
-  it('reads the profile once and shows the card without a link', () => {
+  it('shows the profile the page already read, without reading it again', () => {
     create({ secondaryEmail: null, googleLinked: false });
-    expect(profile.me).toHaveBeenCalledTimes(1);
+    expect(profile.me).not.toHaveBeenCalled();
     expect(text()).toContain('Vincular Google');
   });
 
@@ -96,7 +99,7 @@ describe('GoogleAccountPanelComponent', () => {
     pick('ada@gmail.com');
     expect(api.request).toHaveBeenCalledWith(expect.any(String), false);
     expect(text()).toContain('Código');
-    expect(profile.me).toHaveBeenCalledTimes(1);
+    expect(profile.me).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -157,6 +160,7 @@ describe('GoogleAccountPanelComponent', () => {
     card().codeSubmit.emit('123456');
     fixture.detectChanges();
     expect(api.confirm).toHaveBeenCalledWith('123456');
+    expect(profile.me).toHaveBeenCalledOnce();
     expect(toast.success).toHaveBeenCalledWith('Google quedó vinculado.');
     expect(text()).toContain('ada@gmail.com');
     expect(text()).toContain('Desvincular');
@@ -202,6 +206,7 @@ describe('GoogleAccountPanelComponent', () => {
     card().unlinkConfirm.emit();
     fixture.detectChanges();
     expect(api.unlink).toHaveBeenCalledTimes(1);
+    expect(profile.me).toHaveBeenCalledOnce();
     expect(text()).toContain('Vincular Google');
     expect(toast.success).toHaveBeenCalledWith('Desvinculamos Google.');
   });

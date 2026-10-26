@@ -1,9 +1,20 @@
+import type { GenericIconName } from '@2026-p4-fe/ui';
+
+import { formatRelativeTime } from '../../../core/format';
+import {
+  attachmentIcon,
+  attachmentPreviewKind,
+  formatFileSize,
+  safePreviewUrl,
+} from './attachment-preview';
 import { UserVote } from './community.models';
+
 import {
   DEFAULT_FEED_PAGE_SIZE,
   DEFAULT_FEED_TAB,
   FEED_PAGE_SIZES,
   FEED_TABS,
+  FeedAttachment,
   FeedPost,
   FeedTab,
   PostType,
@@ -40,6 +51,8 @@ export interface FeedCard {
   createdAgo: string;
   score: number;
   answersCount: number;
+  /** Name of the forum when displayed across all forums. */
+  forumTitle?: string;
   /** The viewer's vote; 0 while the backend does not send it. */
   myVote: UserVote;
   /** Plain-text start of the body, or null to show none. */
@@ -50,6 +63,25 @@ export interface FeedCard {
   postType: PostType;
   /** A locked post takes no votes. */
   isLocked: boolean;
+  /** Images shown complete in the card gallery, in upload order. */
+  images: FeedCardImage[];
+  /** Every other attachment, shown as a chip. */
+  files: FeedCardFile[];
+}
+
+/** An image of the card gallery: its file name is also its alt text. */
+export interface FeedCardImage {
+  id: string;
+  name: string;
+  url: string;
+}
+
+/** A file chip of the card: the size is already formatted. */
+export interface FeedCardFile {
+  id: string;
+  name: string;
+  size: string;
+  icon: GenericIconName;
 }
 
 interface ParamReader {
@@ -123,7 +155,12 @@ export function capExcerpt(text: string, max = MAX_CARD_EXCERPT): string {
  * @param locale the active locale, e.g. `es-AR`
  * @returns the parts the card shows
  */
-export function toFeedCard(post: FeedPost, now: Date, locale: string): FeedCard {
+export function toFeedCard(
+  post: FeedPost,
+  now: Date,
+  locale: string,
+  forumTitle?: string,
+): FeedCard {
   return {
     id: post.id,
     title: post.title,
@@ -138,41 +175,50 @@ export function toFeedCard(post: FeedPost, now: Date, locale: string): FeedCard 
     createdAgo: relativeTime(post.createdAt, now, locale),
     score: post.score,
     answersCount: post.answersCount,
+    forumTitle,
     myVote: post.myVote ?? 0,
     excerpt: post.excerpt?.trim() ? capExcerpt(post.excerpt) : null,
     authorUserId: post.author.userId,
     postType: post.postType,
     isLocked: post.status === 'LOCKED',
+    ...splitAttachments(post.attachments ?? []),
   };
 }
 
-const MINUTE = 60;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-const WEEK = 7 * DAY;
-const MONTH = 30 * DAY;
-const YEAR = 365 * DAY;
-
 /**
  * How long ago something happened ("hace 2 horas", "ayer"), in the given locale.
+ * Delegated to core/format/formatRelativeTime to eliminate duplicate relative time implementations.
+ *
  * @param iso the instant, ISO 8601
  * @param now the instant to measure from
  * @param locale the active locale
  * @returns the text, or empty for an unreadable date
  */
 export function relativeTime(iso: string, now: Date, locale: string): string {
-  const then = Date.parse(iso);
-  if (Number.isNaN(then)) return '';
-  // A server clock slightly ahead of the browser must not read as the future.
-  const elapsed = Math.max((now.getTime() - then) / 1000, 0);
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  if (elapsed < MINUTE) return format.format(0, 'second');
-  if (elapsed < HOUR) return format.format(-Math.floor(elapsed / MINUTE), 'minute');
-  if (elapsed < DAY) return format.format(-Math.floor(elapsed / HOUR), 'hour');
-  if (elapsed < WEEK) return format.format(-Math.floor(elapsed / DAY), 'day');
-  if (elapsed < MONTH) return format.format(-Math.floor(elapsed / WEEK), 'week');
-  if (elapsed < YEAR) return format.format(-Math.floor(elapsed / MONTH), 'month');
-  return format.format(-Math.floor(elapsed / YEAR), 'year');
+  return formatRelativeTime(iso, { now, locale });
+}
+
+/**
+ * Splits the attachments of a post into gallery images and file chips. An image without a usable
+ * preview URL becomes a chip, so the card never draws a broken image.
+ */
+function splitAttachments(attachments: FeedAttachment[]): Pick<FeedCard, 'images' | 'files'> {
+  const images: FeedCardImage[] = [];
+  const files: FeedCardFile[] = [];
+  for (const attachment of attachments) {
+    const url = safePreviewUrl(attachment.previewUrl);
+    if (url && attachmentPreviewKind(attachment.filename) === 'image') {
+      images.push({ id: attachment.id, name: attachment.filename, url });
+    } else {
+      files.push({
+        id: attachment.id,
+        name: attachment.filename,
+        size: formatFileSize(attachment.fileSize),
+        icon: attachmentIcon(attachment.filename),
+      });
+    }
+  }
+  return { images, files };
 }
 
 function isFeedTab(value: string | null): value is FeedTab {

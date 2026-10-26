@@ -1,4 +1,4 @@
-import { DOCUMENT, DatePipe } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,8 +7,10 @@ import {
   OnInit,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -30,6 +32,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -38,6 +41,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { appendAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
+import { attachmentPreviewKind } from '../../data-access/attachment-preview';
 import {
   classifyAttachmentUploadError,
   communityAttachmentContentType,
@@ -53,21 +57,27 @@ import {
   FeedItem,
   PostComment,
   PostDetail,
-  PostModerationAction,
   PostStatus,
   ThreadAnswer,
   UpdateAnswerRequest,
   UpdatePostRequest,
   VoteValue,
   getAttachmentDisplayName,
-  isImageAttachment,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import {
-  acceptsAnswers,
-  availableStatusActions,
-  moderationErrorKey,
-} from '../../data-access/post-moderation';
+  DUPLICATE_ITEM_ID,
+  MODERATION_ITEM_PREFIX,
+  ThreadViewerContext,
+  buildAnswerMenuItems,
+  buildPostMenuItems,
+  canDeleteAnswer,
+  canDeletePost,
+  canEditAnswer,
+  canEditPost,
+  canReport,
+} from '../../data-access/thread-permissions';
+import { acceptsAnswers, moderationErrorKey } from '../../data-access/post-moderation';
 import { VoteState, applyVote, voteErrorKey } from '../../data-access/post-votes';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
@@ -75,6 +85,7 @@ import { CommentButtonComponent } from '../../ui/comment-button/comment-button.c
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { CommunityAuthorComponent } from '../../ui/community-author/community-author.component';
 import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
+import { HiddenContentNoticeComponent } from '../../ui/hidden-content-notice/hidden-content-notice.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import {
   PostModerationPanelComponent,
@@ -95,17 +106,11 @@ export const AGENT_MAX_CHECKS = 24;
  * Container page displaying a complete community question thread,
  * its answers with accepted solution marking, and an answer submission form.
  */
-/** Prefix of the menu item ids that run a status action on the post. */
-const MODERATION_ITEM_PREFIX = 'moderate:';
-
-/** Menu item id that opens the mark-as-duplicate panel. */
-const DUPLICATE_ITEM_ID = 'duplicate';
-
 @Component({
   selector: 'app-thread-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     RouterLink,
     TPipe,
     GenericBadge,
@@ -125,6 +130,7 @@ const DUPLICATE_ITEM_ID = 'duplicate';
     CommunityAuthorComponent,
     CommunityMarkdownComponent,
     HelpHintComponent,
+    HiddenContentNoticeComponent,
     PostAttachmentsComponent,
     PostModerationPanelComponent,
     PostAttachmentUploadComponent,
@@ -159,10 +165,8 @@ export class ThreadPageComponent implements OnInit {
   /** Kit tone of a tag, the same one the feed cards give it. */
   readonly tagTone = tagTone;
 
+  /** Signed download URLs already obtained, keyed by attachment id, reused by «Descargar». */
   readonly attachmentUrls = signal<Map<string, string>>(new Map());
-
-  /** Image attachments whose signed URL could not be obtained, so their thumbnail shows an error. */
-  readonly attachmentUrlFailures = signal<ReadonlySet<string>>(new Set());
 
   /** Per-file upload state for the post author, kept separate from persisted attachments. */
   readonly attachmentUploads = signal<AttachmentUploadItem[]>([]);
@@ -237,6 +241,24 @@ export class ThreadPageComponent implements OnInit {
   /** Tracks in-flight votes on answers by their ID. */
   readonly votingAnswerIds = signal<Set<string>>(new Set());
 
+  /** Double-click guard for validating the main post. */
+  readonly isValidatingPost = signal(false);
+
+  /** Tracks in-flight validations on answers by their ID. */
+  readonly validatingAnswerIds = signal<Set<string>>(new Set());
+
+  /** Whether the user has permission to validate content officially in this cohort. */
+  readonly canValidateOfficially = computed(() => {
+    const p = this.post();
+    if (!p || p.status === 'LOCKED' || this.store.isReadOnly()) return false;
+    return this.store.me()?.permissions.canValidateOfficially ?? false;
+  });
+
+  /** Whether the main post can be officially validated (must be a challenge resolution). */
+  readonly canValidatePost = computed(
+    () => this.post()?.postType === 'CHALLENGE_RESOLUTION' && this.canValidateOfficially(),
+  );
+
   /** Current cohort ID resolved from store or route tree. */
   readonly cohortId = computed(
     () =>
@@ -271,47 +293,33 @@ export class ThreadPageComponent implements OnInit {
     return role === 'PROFESSOR' || role === 'ADMIN' || role === 'GESTOR';
   });
 
+  /** Context snapshot for thread action and permission evaluation. */
+  readonly viewerContext = computed<ThreadViewerContext>(() => ({
+    userId: this.currentUserId(),
+    cohortRole: this.cohortRole(),
+    isStaff: this.isStaff(),
+    isReadOnly: this.isReadOnly(),
+    permissions: this.store.me()?.permissions,
+  }));
+
   /** Whether user can edit the post. */
   canEditPost(post: PostDetail): boolean {
-    if (post.isDeleted || this.isReadOnly()) return false;
-    const isPostAuthor = post.authorUserId === this.currentUserId();
-    if (isPostAuthor) {
-      return post.status !== 'LOCKED';
-    }
-    if (this.isStaff()) {
-      return true;
-    }
-    if (this.store.me()?.permissions.canEditTagsAndTitles) {
-      return true;
-    }
-    return false;
+    return canEditPost(post, this.viewerContext());
   }
 
   /** Whether user can delete the post. */
   canDeletePost(post: PostDetail): boolean {
-    if (post.isDeleted || this.isReadOnly()) return false;
-    const isPostAuthor = post.authorUserId === this.currentUserId();
-    return isPostAuthor || this.isStaff();
+    return canDeletePost(post, this.viewerContext());
   }
 
   /** Whether user can edit an answer. */
   canEditAnswer(answer: ThreadAnswer): boolean {
-    if (answer.isDeleted || this.isReadOnly()) return false;
-    const isAnswerAuthor = answer.authorUserId === this.currentUserId();
-    if (isAnswerAuthor) {
-      return this.post()?.status !== 'LOCKED';
-    }
-    if (this.isStaff()) {
-      return true;
-    }
-    return false;
+    return canEditAnswer(answer, this.post(), this.viewerContext());
   }
 
   /** Whether user can delete an answer. */
   canDeleteAnswer(answer: ThreadAnswer): boolean {
-    if (answer.isDeleted || this.isReadOnly()) return false;
-    const isAnswerAuthor = answer.authorUserId === this.currentUserId();
-    return isAnswerAuthor || this.isStaff();
+    return canDeleteAnswer(answer, this.viewerContext());
   }
 
   /**
@@ -319,92 +327,25 @@ export class ThreadPageComponent implements OnInit {
    * reports in a read-only community, and reporting your own content makes no sense.
    */
   canReport(authorUserId: string): boolean {
-    if (this.isReadOnly() || !this.store.me()) return false;
-    return authorUserId !== this.currentUserId();
+    return canReport(authorUserId, this.viewerContext());
+  }
+
+  /**
+   * Whether moderation hid the answer from this viewer: the backend flags it hidden and sends no
+   * text. Whoever may read it (staff, student moderators, its author) still gets the text.
+   */
+  hiddenFromViewer(answer: ThreadAnswer): boolean {
+    return answer.isHidden && answer.contentMarkdown === null;
   }
 
   /** Gets menu items for post ⋮ dropdown. */
   getPostMenuItems(post: PostDetail): GenericMenuItem[] {
-    const items: GenericMenuItem[] = [];
-    if (this.canEditPost(post)) {
-      items.push({
-        id: 'edit',
-        label: this.i18n.t('community.thread.actions.edit'),
-      });
-    }
-    if (this.canDeletePost(post)) {
-      items.push({
-        id: 'delete',
-        label: this.i18n.t('community.thread.actions.delete'),
-        danger: true,
-      });
-    }
-    for (const action of this.getStatusActions(post)) {
-      items.push({
-        id: `${MODERATION_ITEM_PREFIX}${action}`,
-        label: this.i18n.t(`community.thread.actions.${action.toLowerCase()}`),
-      });
-    }
-    if (this.canFeature(post)) {
-      items.push({
-        id: `${MODERATION_ITEM_PREFIX}${post.isFeatured ? 'UNFEATURE' : 'FEATURE'}`,
-        label: this.i18n.t(`community.thread.actions.${post.isFeatured ? 'unfeature' : 'feature'}`),
-      });
-    }
-    if (this.canMarkDuplicate(post)) {
-      items.push({
-        id: DUPLICATE_ITEM_ID,
-        label: this.i18n.t('community.thread.actions.duplicate'),
-      });
-    }
-    return items;
-  }
-
-  /** Whether the viewer can feature the question, or take the feature off. */
-  private canFeature(post: PostDetail): boolean {
-    return (
-      (this.store.me()?.permissions.canFeaturePosts ?? false) &&
-      post.postType === 'QUESTION' &&
-      !post.isDeleted &&
-      !this.store.isReadOnly()
-    );
-  }
-
-  /** Whether the viewer can mark the post as a duplicate of another question. */
-  private canMarkDuplicate(post: PostDetail): boolean {
-    return (
-      (this.store.me()?.permissions.canMarkDuplicates ?? false) &&
-      post.postType === 'QUESTION' &&
-      post.status !== 'DUPLICATE' &&
-      !post.isDeleted &&
-      !this.store.isReadOnly()
-    );
-  }
-
-  /** State changes the viewer can apply to the post, by permission and current status. */
-  private getStatusActions(post: PostDetail): PostModerationAction[] {
-    const permissions = this.store.me()?.permissions;
-    if (!permissions || post.isDeleted || this.store.isReadOnly()) return [];
-    return availableStatusActions(post.status, permissions);
+    return buildPostMenuItems(post, this.viewerContext(), key => this.i18n.t(key));
   }
 
   /** Gets menu items for answer ⋮ dropdown. */
   getAnswerMenuItems(answer: ThreadAnswer): GenericMenuItem[] {
-    const items: GenericMenuItem[] = [];
-    if (this.canEditAnswer(answer)) {
-      items.push({
-        id: 'edit',
-        label: this.i18n.t('community.thread.actions.edit'),
-      });
-    }
-    if (this.canDeleteAnswer(answer)) {
-      items.push({
-        id: 'delete',
-        label: this.i18n.t('community.thread.actions.delete'),
-        danger: true,
-      });
-    }
-    return items;
+    return buildAnswerMenuItems(answer, this.post(), this.viewerContext(), key => this.i18n.t(key));
   }
 
   /** Whether the main post is currently being edited inline. */
@@ -588,6 +529,11 @@ export class ThreadPageComponent implements OnInit {
 
   /** Comments of the question that are still visible. */
   readonly postCommentCount = computed(() => this.countVisibleComments(this.post()?.comments));
+
+  /** Size of the conversation: the answers plus the visible comments of the post itself. */
+  readonly conversationSize = computed(
+    () => (this.post()?.totalAnswers ?? 0) + this.postCommentCount(),
+  );
 
   /**
    * Whether the viewer can comment the question. Only a locked thread or a read-only community
@@ -1281,7 +1227,7 @@ export class ThreadPageComponent implements OnInit {
   /** Whether the current viewer is the author of this post. */
   readonly isAuthor = computed(() => {
     const p = this.post();
-    return !!p && p.authorUserId === this.currentUserId();
+    return p?.authorUserId === this.currentUserId();
   });
 
   /** Upload is restricted to the post author while both community and post accept changes. */
@@ -1319,6 +1265,44 @@ export class ThreadPageComponent implements OnInit {
         }
       },
       { isBusy: () => this.refreshingAgent() },
+    );
+    // A link to an answer or a comment (`#answer-<id>`, `#comment-<id>`): once the thread is on
+    // screen, bring that element into view. The answers are read too, so every page of them that
+    // arrives is searched again.
+    effect(() => {
+      const target = this.pendingReveal();
+      this.answers();
+      if (!target || this.isLoading() || this.hasError() || !this.post()) return;
+      untracked(() => this.revealFragment(target));
+    });
+  }
+
+  /**
+   * Id of the answer or comment the URL points at (its fragment) that is still waiting to be
+   * brought into view. It is cleared once shown, or once there is nowhere left to look for it.
+   */
+  private readonly pendingReveal = signal<string | null>(null);
+
+  /**
+   * Scrolls to the element with that id and gives it the focus, so a screen reader reads it. It
+   * may sit in a page of answers that is not loaded yet: then the next page is read and the
+   * search starts again when it arrives. If it is nowhere, the thread stays at the top.
+   */
+  private revealFragment(id: string): void {
+    afterNextRender(
+      () => {
+        const element = this.document.getElementById(id);
+        if (element) {
+          element.scrollIntoView?.({ block: 'center' });
+          element.focus({ preventScroll: true });
+          this.pendingReveal.set(null);
+        } else if (this.hasMoreAnswers()) {
+          if (!this.isLoadingMore()) this.onLoadMoreAnswers();
+        } else {
+          this.pendingReveal.set(null);
+        }
+      },
+      { injector: this.injector },
     );
   }
 
@@ -1422,6 +1406,9 @@ export class ThreadPageComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.route.fragment
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(fragment => this.pendingReveal.set(fragment));
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = params.get('postId');
       if (id) {
@@ -1434,8 +1421,11 @@ export class ThreadPageComponent implements OnInit {
     });
   }
 
+  private threadLoadSub?: Subscription;
+
   /**
-   * Loads the thread data and its answers from the backend.
+   * Loads the thread data and its answers from the backend, cancelling any in-flight request
+   * to eliminate response races.
    */
   loadThread(id = this.postId()): void {
     if (!id) {
@@ -1444,11 +1434,14 @@ export class ThreadPageComponent implements OnInit {
       return;
     }
 
+    // Cancel in-flight thread loading request
+    this.threadLoadSub?.unsubscribe();
+
     this.isLoading.set(true);
     this.hasError.set(false);
     this.loadFailureCause.set(null);
 
-    this.communityService
+    this.threadLoadSub = this.communityService
       .getPostThread(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -1459,7 +1452,6 @@ export class ThreadPageComponent implements OnInit {
           if ((data.agentNotes ?? []).some(note => note.status === 'PENDING')) {
             this.waitForAgent();
           }
-          this.loadAttachmentPreviewUrls(data.attachments ?? []);
         },
         error: err => {
           const cause = communityFailureCause(err);
@@ -1674,6 +1666,99 @@ export class ThreadPageComponent implements OnInit {
   }
 
   /**
+   * Returns whether a validation request is currently in flight for a given answer ID.
+   */
+  isValidatingAnswer(answerId: string): boolean {
+    return this.validatingAnswerIds().has(answerId);
+  }
+
+  /**
+   * Toggles the teacher validation state of the main post with double-click guard.
+   */
+  onToggleValidatePost(): void {
+    const post = this.post();
+    if (!post || this.isValidatingPost() || !this.canValidatePost()) {
+      return;
+    }
+
+    const nextState = !post.isTeacherValidated;
+    this.isValidatingPost.set(true);
+
+    const call$ = nextState
+      ? this.communityService.validatePost(post.id)
+      : this.communityService.invalidatePost(post.id);
+
+    call$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.isValidatingPost.set(false);
+        this.post.update(p => (p ? { ...p, isTeacherValidated: nextState } : null));
+      },
+      error: err => {
+        this.isValidatingPost.set(false);
+        this.toastService.error(this.resolveValidateError(err));
+      },
+    });
+  }
+
+  /**
+   * Toggles the teacher validation state of an answer with double-click guard.
+   */
+  onToggleValidateAnswer(answer: ThreadAnswer): void {
+    if (this.isValidatingAnswer(answer.id) || !this.canValidateOfficially()) {
+      return;
+    }
+
+    const nextState = !answer.isTeacherValidated;
+    this.validatingAnswerIds.update(ids => new Set(ids).add(answer.id));
+
+    const call$ = nextState
+      ? this.communityService.validateAnswer(answer.id)
+      : this.communityService.invalidateAnswer(answer.id);
+
+    call$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.validatingAnswerIds.update(ids => {
+          const next = new Set(ids);
+          next.delete(answer.id);
+          return next;
+        });
+        this.answers.update(list =>
+          list.map(a => (a.id === answer.id ? { ...a, isTeacherValidated: nextState } : a)),
+        );
+      },
+      error: err => {
+        this.validatingAnswerIds.update(ids => {
+          const next = new Set(ids);
+          next.delete(answer.id);
+          return next;
+        });
+        this.toastService.error(this.resolveValidateError(err));
+      },
+    });
+  }
+
+  /**
+   * Resolves a user-facing error message for failed teacher validation operations.
+   */
+  private resolveValidateError(error: unknown): string {
+    if (error instanceof ApiError) {
+      const type = error.problem.type ?? '';
+      const slug = type.split('/').pop() ?? '';
+      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
+      if (slug === 'conflict' || error.problem.status === 409) {
+        return this.i18n.t('community.thread.errors.locked');
+      }
+      if (slug === 'access-denied' || error.problem.status === 403) {
+        return this.i18n.t('community.thread.errors.accessDenied');
+      }
+    }
+    return this.i18n.t('community.thread.errors.validateFailed');
+  }
+
+  /**
    * Resolves a user-facing error message for failed solution acceptance.
    */
   private resolveAcceptError(error: unknown): string {
@@ -1762,24 +1847,31 @@ export class ThreadPageComponent implements OnInit {
   }
 
   /**
-   * Pre-fetches download URLs for image attachments to render inline thumbnails.
+   * The upload answer carries no preview URL, so a just-uploaded image or text file gets one from
+   * the download endpoint (signed the same way). The detail sends it for everything else.
    */
-  private loadAttachmentPreviewUrls(attachments: PostAttachment[]): void {
-    for (const att of attachments) {
-      if (isImageAttachment(att) && !this.attachmentUrls().has(att.id)) {
-        this.communityService
-          .getAttachmentDownloadUrl(att.id)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: res => {
-              this.attachmentUrls.update(map => new Map(map).set(att.id, res.url));
-            },
-            error: () => {
-              this.attachmentUrlFailures.update(ids => new Set(ids).add(att.id));
-            },
-          });
-      }
-    }
+  private loadUploadedAttachmentPreview(attachment: PostAttachment): void {
+    if (attachment.previewUrl || attachmentPreviewKind(attachment.filename) === 'none') return;
+    this.communityService
+      .getAttachmentDownloadUrl(attachment.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => {
+          this.attachmentUrls.update(map => new Map(map).set(attachment.id, res.url));
+          this.post.update(post =>
+            post
+              ? {
+                  ...post,
+                  attachments: post.attachments.map(item =>
+                    item.id === attachment.id ? { ...item, previewUrl: res.url } : item,
+                  ),
+                }
+              : post,
+          );
+        },
+        // Without a URL the file stays a download chip.
+        error: () => undefined,
+      });
   }
 
   /**
@@ -1934,7 +2026,7 @@ export class ThreadPageComponent implements OnInit {
             return { ...post, attachments: [...post.attachments, attachment] };
           });
           this.attachmentUploads.update(items => items.filter(entry => entry.id !== item.id));
-          this.loadAttachmentPreviewUrls([attachment]);
+          this.loadUploadedAttachmentPreview(attachment);
           this.uploadNextAttachment(pending, index + 1, completedCount + 1);
         },
         error: (err: unknown) => {

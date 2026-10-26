@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { MachineSkin, calculatorCasing } from '../machine-skin';
 import { MechanicSound } from '../mechanic-sound';
 
@@ -246,6 +246,7 @@ export class CalculatorPadComponent {
   protected readonly saved = signal('');
 
   private readonly sound = inject(MechanicSound);
+  private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
   private readonly lcd = viewChild.required<ElementRef<HTMLElement>>('lcd');
@@ -338,7 +339,7 @@ export class CalculatorPadComponent {
   private confirmAnswer(): void {
     if (this.locked()) return;
     const text = this.display().replace(/\.$/, '');
-    this.saved.set('Respuesta guardada: ' + text);
+    this.saved.set(this.i18n.t('pads.saved', { text }));
     this.blink();
     this.sound.doubleBeep();
     // Number('-0') is -0, and `|| 0` turns it into a plain zero.

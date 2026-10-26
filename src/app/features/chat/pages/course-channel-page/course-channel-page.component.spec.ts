@@ -2,9 +2,10 @@ import '@angular/compiler';
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, Observable, Subject, of } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -27,7 +28,9 @@ import {
   CourseChannel,
   LocalChatMessage,
 } from '../../data-access/chat.models';
+import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { ChatService } from '../../data-access/chat.service';
+import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
 import { CourseChannelPageComponent } from './course-channel-page.component';
 
 class MockChatService {
@@ -56,6 +59,7 @@ class MockChatService {
   });
 
   readonly reload = vi.fn();
+  readonly clearRoom = vi.fn((): Observable<void> => of(undefined));
 
   readonly conversationRows = signal<readonly Conversation[]>([]);
   readonly conversations = {
@@ -110,7 +114,12 @@ class MockAuthService {
 
 class MockChatChannelStateService {
   readonly messages = signal<readonly LocalChatMessage[]>([]);
+  readonly reportedMessageIds = signal<ReadonlySet<string>>(new Set());
+  readonly clearedReportIds = signal<ReadonlySet<string>>(new Set());
   readonly pendingCount = signal(0);
+  readonly pinnedMessages = signal([]);
+  readonly readState = signal(null);
+  readonly typingUserIds = signal<readonly string[]>([]);
 
   readonly replyTarget = signal<LocalChatMessage | null>(null);
   readonly agentWaiting = signal<ReadonlySet<string>>(new Set());
@@ -122,10 +131,22 @@ class MockChatChannelStateService {
   sendMessage = vi.fn();
   startReply = vi.fn();
   cancelReply = vi.fn();
+  clearLocalMessages = vi.fn();
+  loadPins = vi.fn();
+  setPins = vi.fn();
+  notifyTyping = vi.fn();
+  upsertPoll = vi.fn();
+  upsertAudio = vi.fn();
 }
 
 class MockToastService {
   readonly error = vi.fn();
+  readonly success = vi.fn();
+}
+
+class MockChatPanelDataService {
+  readonly refreshUnread = vi.fn();
+  readonly courses = vi.fn(() => []);
 }
 
 class MockChatStompService {
@@ -159,6 +180,7 @@ describe('CourseChannelPageComponent', () => {
   let channelState: MockChatChannelStateService;
   let stomp: MockChatStompService;
   let toast: MockToastService;
+  let panelData: MockChatPanelDataService;
   let queryParams: BehaviorSubject<ParamMap>;
 
   beforeEach(async () => {
@@ -167,6 +189,7 @@ describe('CourseChannelPageComponent', () => {
     channelState = new MockChatChannelStateService();
     stomp = new MockChatStompService();
     toast = new MockToastService();
+    panelData = new MockChatPanelDataService();
     queryParams = new BehaviorSubject(convertToParamMap({}));
 
     await TestBed.configureTestingModule({
@@ -190,6 +213,7 @@ describe('CourseChannelPageComponent', () => {
         { provide: ChatChannelStateService, useValue: channelState },
         { provide: ChatStompService, useValue: stomp },
         { provide: ToastService, useValue: toast },
+        { provide: ChatPanelDataService, useValue: panelData },
       ],
     }).compileComponents();
 
@@ -508,6 +532,49 @@ describe('CourseChannelPageComponent', () => {
       'No se pudo cambiar el silencio del chat. Intentá de nuevo.',
     );
     expect(muteButton()?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  describe('clear chat', () => {
+    const clearButton = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'button.channel__clear',
+      );
+    const confirmClear = (): void => {
+      const confirm = fixture.debugElement.query(By.directive(ChatClearConfirmComponent))
+        .componentInstance as ChatClearConfirmComponent;
+      confirm.confirmed.emit();
+      fixture.detectChanges();
+    };
+
+    it('asks before clearing and does not call the server on the first click', () => {
+      clearButton()?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.confirmingClear()).toBe(true);
+      expect(chatService.clearRoom).not.toHaveBeenCalled();
+    });
+
+    it('clears the room, empties the thread, reloads the history and the unread count', () => {
+      chatService.reload.mockClear();
+
+      confirmClear();
+
+      expect(chatService.clearRoom).toHaveBeenCalledWith('channel-1');
+      expect(channelState.clearLocalMessages).toHaveBeenCalled();
+      expect(chatService.reload).toHaveBeenCalled();
+      expect(panelData.refreshUnread).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('Vaciaste el chat');
+    });
+
+    it('keeps the thread and tells the person when the clear fails', () => {
+      chatService.clearRoom.mockReturnValueOnce(throwError(() => new Error('nope')));
+
+      confirmClear();
+
+      expect(channelState.clearLocalMessages).not.toHaveBeenCalled();
+      expect(panelData.refreshUnread).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith('No se pudo vaciar el chat. Intentá de nuevo.');
+    });
   });
 
   it('shows a send error for any other broker rejection', () => {

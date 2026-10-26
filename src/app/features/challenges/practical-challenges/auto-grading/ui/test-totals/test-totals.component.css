@@ -6,8 +6,9 @@
 
 .test-totals-counters {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1, 0.25rem);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1, 0.25rem) var(--space-4, 1rem);
 }
 
 .test-totals-counts {
@@ -42,6 +43,11 @@
   margin: 0;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+/* The Sandbox line takes its own row under the counts and the points. */
+.test-totals-counters .test-totals-overlaps {
+  flex-basis: 100%;
 }
 
 .test-totals-split {

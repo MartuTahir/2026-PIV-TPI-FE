@@ -149,6 +149,7 @@ const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
         <!-- ui-review: per-row menu (pending offers hide/dismiss, resolved offers restore); the kit's [actions] is fixed per table -->
         <ng-template genericTableCell="actions" let-row>
           <generic-dropdown
+            align="right"
             [iconOnly]="true"
             [label]="'community.moderation.actions.menu' | t"
             [items]="actionsFor(row)"

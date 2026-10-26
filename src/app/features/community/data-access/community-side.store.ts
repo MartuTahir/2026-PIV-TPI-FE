@@ -68,8 +68,9 @@ export class CommunitySideStore {
     const raw = valueOf(this.statsResource);
     if (!raw) return null;
     return {
-      posts: raw.posts,
-      questionsUnanswered: raw.questionsUnanswered,
+      // The back sends null (never 0) when an indicator cannot be computed, e.g. a community without posts.
+      posts: raw.posts ?? 0,
+      questionsUnanswered: raw.questionsUnanswered ?? 0,
       activeParticipants: raw.activeParticipants_7d ?? raw.activeParticipants7d ?? 0,
       medianFirstResponseSeconds: raw.medianFirstResponseSeconds ?? null,
     };

@@ -29,6 +29,30 @@ describe('zones on the wire (HU-58)', () => {
     expect(unit.parentSectionId).toBeUndefined();
     expect(unit.subsections?.[0].parentSectionId).toBe('u2');
   });
+
+  it('reads the Courses section a unit or a zone mirrors, and none for the roadmap own', () => {
+    const unit = backendSectionToSection({
+      id: 'u2',
+      name: 'Condicionales',
+      sortOrder: 2,
+      nodes: [],
+      courseSectionId: 'courses-u2',
+      subsections: [
+        {
+          id: 'z1',
+          name: 'Bosque',
+          sortOrder: 1,
+          nodes: [],
+          parentSectionId: 'u2',
+          courseSectionId: 'courses-z1',
+        },
+        { id: 'z2', name: 'Cueva', sortOrder: 2, nodes: [], parentSectionId: 'u2' },
+      ],
+    });
+
+    expect(unit.courseSectionId).toBe('courses-u2');
+    expect(unit.subsections?.map(zone => zone.courseSectionId)).toEqual(['courses-z1', undefined]);
+  });
 });
 
 describe('InMemoryRoadmapAdapter zones (HU-58)', () => {

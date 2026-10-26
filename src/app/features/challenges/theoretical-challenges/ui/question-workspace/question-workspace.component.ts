@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { GenericDrawer, GenericPagination } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../../core/i18n';
 import { TheoryItemType } from '../../data-access/theory-bank.models';
 import {
   QUESTION_TYPE_PAGE_SIZE,
@@ -19,7 +20,13 @@ import {
   selector: 'app-question-workspace',
   // OverlayFocusDirective is not named in the template: its selector takes the <generic-drawer>
   // below by itself, and check-overlay-focus-coverage fails the build when the import is missing.
-  imports: [GenericDrawer, GenericPagination, OverlayFocusDirective, QuestionTypePickerComponent],
+  imports: [
+    GenericDrawer,
+    GenericPagination,
+    OverlayFocusDirective,
+    QuestionTypePickerComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-drawer
@@ -57,6 +64,13 @@ import {
             [pageSizeOptions]="[]"
             [total]="choices().length"
             [noun]="typesNoun()"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
           />
         }
         @if (value()) {

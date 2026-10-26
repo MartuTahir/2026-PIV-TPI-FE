@@ -1,5 +1,10 @@
 import { EvidenceFlag } from '../evidence-panel.models';
-import { evidenceReviewSignals, evidenceReviewSignalTone } from './evidence-review-signals';
+import {
+  evidenceReviewSignals,
+  evidenceReviewSignalTone,
+  evidenceSignalCategory,
+  evidenceSignalSections,
+} from './evidence-review-signals';
 
 describe('evidenceReviewSignals', () => {
   it('uses neutral information up to one signal, warning from two and danger above five', () => {
@@ -23,7 +28,15 @@ describe('evidenceReviewSignals', () => {
     ]);
     expect(result.count).toBe(4);
     expect(result.eventCount).toBe(3);
-    expect(result.groups).toEqual([
+    expect(
+      result.groups.map(({ code, labelKey, count, eventCount, eventIds }) => ({
+        code,
+        labelKey,
+        count,
+        eventCount,
+        eventIds,
+      })),
+    ).toEqual([
       {
         code: 'PASTE_BURST_VS_AI',
         labelKey: 'pasteBurstVsAi',
@@ -40,10 +53,43 @@ describe('evidenceReviewSignals', () => {
         eventIds: [],
       },
     ]);
+    expect(result.groups[0].flags.length).toBe(2);
   });
 
   it('does not invent suspicion and gives unknown signals a human fallback', () => {
     expect(evidenceReviewSignals([])).toEqual({ count: 0, eventCount: 0, groups: [] });
     expect(evidenceReviewSignals([flag('FUTURE_SIGNAL', [])]).groups[0].labelKey).toBe('unknown');
+  });
+
+  it('keeps connection and integrity notes out of the behavior signals that set the priority', () => {
+    const sections = evidenceSignalSections([
+      flag('EXTERNAL_PASTE', ['a']),
+      flag('SUDDEN_COMPLETION', ['b']),
+      flag('UNEXPLAINED_GAP', []),
+      flag('CLOCK_SKEW', ['c']),
+      flag('EGRESS_BLOCKED', ['d']),
+      flag('CHAIN_BREAK', ['e']),
+    ]);
+    expect(sections.review.groups.map(group => group.code)).toEqual([
+      'EXTERNAL_PASTE',
+      'SUDDEN_COMPLETION',
+    ]);
+    expect(sections.integrity.groups.map(group => group.code)).toEqual(['CHAIN_BREAK']);
+    expect(sections.technical.groups.map(group => group.code)).toEqual([
+      'UNEXPLAINED_GAP',
+      'CLOCK_SKEW',
+      'EGRESS_BLOCKED',
+    ]);
+  });
+
+  it('trusts the category the backend sends and falls back to the code, then to a review signal', () => {
+    expect(evidenceSignalCategory({ ...flag('CLOCK_SKEW', []), category: 'REVIEW_SIGNAL' })).toBe(
+      'REVIEW_SIGNAL',
+    );
+    expect(evidenceSignalCategory(flag('CLOCK_SKEW', []))).toBe('TECHNICAL_NOTE');
+    expect(evidenceSignalCategory(flag('FUTURE_SIGNAL', []))).toBe('REVIEW_SIGNAL');
+    expect(evidenceSignalCategory({ ...flag('CLOCK_SKEW', []), category: 'NOPE' })).toBe(
+      'TECHNICAL_NOTE',
+    );
   });
 });

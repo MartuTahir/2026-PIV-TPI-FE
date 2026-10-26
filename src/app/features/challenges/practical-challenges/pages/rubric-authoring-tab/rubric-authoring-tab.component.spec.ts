@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -7,7 +8,13 @@ import { afterEach, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
 
+import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
+import {
+  LlmGradingPrompt,
+  PROMPT_APPROVAL_REQUIRED_CODE,
+} from '../../data-access/llm-grading-prompt.models';
 import {
   GradingEvaluator,
   LlmGradingRubric,
@@ -30,6 +37,7 @@ import {
 import { RubricDocument } from '../../data-access/rubric-document.models';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
+import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
 import { RubricAuthoringTabComponent } from './rubric-authoring-tab.component';
 
 describe('RubricAuthoringTabComponent', () => {
@@ -73,6 +81,29 @@ describe('RubricAuthoringTabComponent', () => {
     rubricVersion: 2,
     promptTemplateVersion: 'practical-grading-v1',
   };
+  /** Preview the backend answers while the saved prompt still waits for the creator. */
+  const pendingPrompt: LlmGradingPrompt = {
+    rubricVersionId: 'version-1',
+    promptTemplateVersion: 'practical-grading-v1',
+    previewSha256: 'a'.repeat(64),
+    systemInstructions: 'You evaluate repository programming solutions.',
+    inputJson: JSON.stringify({
+      criteria: [
+        {
+          criterion_id: 'functional_correctness',
+          label: 'Functional correctness',
+          description: 'Satisfy the stated requirements.',
+          weight: 70,
+        },
+      ],
+      private_instruction_sections: [],
+      submission: { files: [{ path: '{{attempt.file_path}}' }] },
+    }),
+    outputSchemaJson: JSON.stringify({ required: ['criteria', 'summary'] }),
+    approvalStatus: 'PENDING',
+    approvedBy: null,
+    approvedAt: null,
+  };
   let api: {
     document: FakeResource;
     catalog: FakeResource;
@@ -90,16 +121,22 @@ describe('RubricAuthoringTabComponent', () => {
     evaluator: ReturnType<typeof vi.fn>;
     attemptCriteria: ReturnType<typeof vi.fn>;
     readRubric: ReturnType<typeof vi.fn>;
+    readPrompt: ReturnType<typeof vi.fn>;
+    approvePrompt: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
     selectEvaluator: ReturnType<typeof vi.fn>;
   };
   let fixture: ComponentFixture<RubricAuthoringTabComponent>;
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  const render = (aiEnabled = false): void => {
+  const render = (...args: [aiEnabled?: boolean, evaluatorIntention?: string | null]): void => {
     fixture = TestBed.createComponent(RubricAuthoringTabComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
-    fixture.componentRef.setInput('aiEnabled', aiEnabled);
+    const enabled = args.length > 0 ? args[0] : false;
+    fixture.componentRef.setInput('aiEnabled', enabled);
+    if (args[1] !== undefined) {
+      fixture.componentRef.setInput('evaluatorIntention', args[1]);
+    }
     fixture.detectChanges();
   };
 
@@ -125,6 +162,8 @@ describe('RubricAuthoringTabComponent', () => {
       evaluator: vi.fn(() => evaluatorResource),
       attemptCriteria: vi.fn(() => resource()),
       readRubric: vi.fn(() => of(null)),
+      readPrompt: vi.fn(() => of(pendingPrompt)),
+      approvePrompt: vi.fn(() => of({ ...pendingPrompt, approvalStatus: 'APPROVED' })),
       save: vi.fn(() => of(storedLlmRubric)),
       selectEvaluator: vi.fn(() => of({ challengeId: 'challenge-1', evaluator: 'LLM' })),
     };
@@ -494,7 +533,7 @@ describe('RubricAuthoringTabComponent', () => {
 
       render(true);
 
-      expect(host().querySelector('.evaluator generic-segmented')).not.toBeNull();
+      expect(host().querySelector('.rubric-tab > .evaluator generic-segmented')).not.toBeNull();
       expect(host().querySelector('app-rubric-editor')).not.toBeNull();
       expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
     });
@@ -557,7 +596,11 @@ describe('RubricAuthoringTabComponent', () => {
       expect(host().textContent).toContain('Revisá la rúbrica LLM antes de activarla');
     });
 
-    it('activates LLM once the teacher saves the rubric being prepared', () => {
+    const approvalModal = (): LlmPromptApprovalModalComponent =>
+      fixture.debugElement.query(By.directive(LlmPromptApprovalModalComponent))
+        .componentInstance as LlmPromptApprovalModalComponent;
+
+    it('asks for the prompt approval, and only then activates LLM, once the prepared rubric is saved', () => {
       evaluatorResource = evaluatorOf('INTERNAL');
       render(true);
       fixture.componentInstance.confirmLlm();
@@ -566,25 +609,131 @@ describe('RubricAuthoringTabComponent', () => {
         .componentInstance as LlmGradingRubricTabComponent;
 
       llmTab.saved.emit(storedLlmRubric);
+      fixture.detectChanges();
 
+      expect(fixture.componentInstance.approvalOpen()).toBe(true);
+      expect(fixture.componentInstance.approvalIntent()).toBe('activate');
+      expect(llm.readPrompt).toHaveBeenCalledWith('challenge-1');
+      expect(llm.selectEvaluator).not.toHaveBeenCalled();
+
+      approvalModal().reviewed.set(true);
+      approvalModal().approve();
+      fixture.detectChanges();
+
+      expect(llm.approvePrompt).toHaveBeenCalledWith('challenge-1', {
+        rubricVersionId: 'version-1',
+        previewSha256: 'a'.repeat(64),
+      });
       expect(llm.selectEvaluator).toHaveBeenCalledWith('challenge-1', 'LLM');
       expect(evaluatorResource.set).toHaveBeenCalledWith({
         challengeId: 'challenge-1',
         evaluator: 'LLM',
       });
       expect(fixture.componentInstance.preparingLlm()).toBe(false);
+      expect(fixture.componentInstance.approvalOpen()).toBe(false);
       expect(toast.success).toHaveBeenCalledWith(
         'Evaluador LLM activado para los intentos nuevos.',
       );
     });
 
-    it('does not touch the evaluator when a rubric is saved outside an activation', () => {
+    it('asks for the approval, without touching the evaluator, when a rubric is saved on LLM', () => {
       evaluatorResource = evaluatorOf('LLM');
       render(true);
 
       fixture.componentInstance.llmRubricSaved();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.approvalOpen()).toBe(true);
+      expect(fixture.componentInstance.approvalIntent()).toBe('keep');
+      expect(llm.selectEvaluator).not.toHaveBeenCalled();
+
+      fixture.componentInstance.promptApproved();
 
       expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.approvalPending()).toBe(false);
+    });
+
+    it('does not open the pop-up for a prompt that was already approved', () => {
+      evaluatorResource = evaluatorOf('LLM');
+      llm.readPrompt.mockReturnValue(of({ ...pendingPrompt, approvalStatus: 'APPROVED' }));
+      render(true);
+
+      fixture.componentInstance.llmRubricSaved();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.approvalOpen()).toBe(false);
+      expect(fixture.componentInstance.approvalPending()).toBe(false);
+      expect(llm.approvePrompt).not.toHaveBeenCalled();
+    });
+
+    it('keeps saying that approval is pending after the teacher leaves the pop-up', () => {
+      evaluatorResource = evaluatorOf('LLM');
+      render(true);
+      fixture.componentInstance.llmRubricSaved();
+      fixture.detectChanges();
+
+      approvalModal().dismiss();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.approvalOpen()).toBe(false);
+      expect(fixture.componentInstance.approvalPending()).toBe(true);
+      expect(host().textContent).toContain('Falta aprobar el prompt');
+      expect(host().textContent).toContain('no pueden empezar hasta que apruebes');
+
+      fixture.componentInstance.reviewPrompt();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.approvalOpen()).toBe(true);
+    });
+
+    it('reviews the prompt, then retries, when the evaluator switch asks for the approval', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      llm.readRubric.mockReturnValue(of(storedLlmRubric));
+      llm.selectEvaluator.mockReturnValueOnce(
+        throwError(
+          () =>
+            new LlmRubricWriteError(409, 'Approval required', {
+              code: PROMPT_APPROVAL_REQUIRED_CODE,
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+      render(true);
+
+      fixture.componentInstance.confirmLlm();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.approvalOpen()).toBe(true);
+      expect(fixture.componentInstance.approvalIntent()).toBe('activate');
+      expect(fixture.componentInstance.preparingLlm()).toBe(true);
+      expect(fixture.componentInstance.evaluatorFailure()).toBeNull();
+      expect(llm.selectEvaluator).toHaveBeenCalledTimes(1);
+
+      approvalModal().reviewed.set(true);
+      approvalModal().approve();
+
+      expect(llm.selectEvaluator).toHaveBeenCalledTimes(2);
+      expect(fixture.componentInstance.preparingLlm()).toBe(false);
+    });
+
+    it('clears the pending notice when the teacher goes back to INTERNAL', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      render(true);
+      fixture.componentInstance.confirmLlm();
+      fixture.componentInstance.llmRubricSaved();
+      fixture.detectChanges();
+      approvalModal().dismiss();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.approvalPending()).toBe(true);
+
+      fixture.componentInstance.chooseEvaluator('INTERNAL');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.approvalPending()).toBe(false);
+      expect(fixture.componentInstance.preparingLlm()).toBe(false);
     });
 
     it('leaves a preparation without writing anything when INTERNAL is chosen again', () => {
@@ -611,6 +760,7 @@ describe('RubricAuthoringTabComponent', () => {
       fixture.componentInstance.confirmLlm();
 
       fixture.componentInstance.llmRubricSaved();
+      fixture.componentInstance.promptApproved();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.preparingLlm()).toBe(false);
@@ -653,6 +803,19 @@ describe('RubricAuthoringTabComponent', () => {
       expect(fixture.componentInstance.evaluatorLoading()).toBe(true);
       expect(host().querySelector('app-rubric-editor')).toBeNull();
       expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+      expect(host().querySelector('.evaluator generic-segmented')).not.toBeNull();
+    });
+
+    it('keeps a way to change evaluators when the internal rubric fails to load', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      api.document = resource();
+      api.document.error.mockReturnValue(new Error('offline'));
+
+      render(true);
+
+      expect(host().querySelector('app-rubric-editor')).toBeNull();
+      expect(host().querySelector('.evaluator generic-segmented')).not.toBeNull();
+      expect(host().querySelector('generic-callout')).not.toBeNull();
     });
 
     it('shows neither editor while the course has not said whether it has AI', () => {
@@ -678,6 +841,7 @@ describe('RubricAuthoringTabComponent', () => {
       expect(host().querySelector('app-rubric-editor')).toBeNull();
       expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
       expect(host().querySelector('generic-callout')).not.toBeNull();
+      expect(host().querySelector('.evaluator generic-segmented')).not.toBeNull();
       expect(fixture.componentInstance.canSaveChanges()).toBe(false);
     });
 
@@ -769,5 +933,275 @@ describe('RubricAuthoringTabComponent', () => {
       llmTab.saving.set(true);
       expect(fixture.componentInstance.isSaving()).toBe(true);
     });
+
+    describe('evaluator intention from creation flow', () => {
+      it('asks for the cost confirmation before anything changes', () => {
+        evaluatorResource = evaluatorOf('INTERNAL');
+        render(true, 'LLM');
+
+        expect(fixture.componentInstance.costOpen()).toBe(true);
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(fixture.componentInstance.selection()).toBe('INTERNAL');
+        expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+        expect(llm.readRubric).not.toHaveBeenCalled();
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      });
+
+      it('activates LLM only after the confirmation and once the rubric is saved', () => {
+        evaluatorResource = evaluatorOf('INTERNAL');
+        render(true, 'LLM');
+
+        fixture.componentInstance.confirmLlm();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.costOpen()).toBe(false);
+        expect(fixture.componentInstance.preparingLlm()).toBe(true);
+        expect(fixture.componentInstance.showLlm()).toBe(true);
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+
+        const llmTab = fixture.debugElement.query(By.directive(LlmGradingRubricTabComponent))
+          .componentInstance as LlmGradingRubricTabComponent;
+        llmTab.saved.emit(storedLlmRubric);
+
+        expect(fixture.componentInstance.approvalOpen()).toBe(true);
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+
+        fixture.componentInstance.promptApproved();
+
+        expect(llm.selectEvaluator).toHaveBeenCalledWith('challenge-1', 'LLM');
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(toast.success).toHaveBeenCalledWith(
+          'Evaluador LLM activado para los intentos nuevos.',
+        );
+      });
+
+      it('keeps the internal evaluator when the teacher cancels, and does not ask again', () => {
+        evaluatorResource = evaluatorOf('INTERNAL');
+        render(true, 'LLM');
+
+        fixture.componentInstance.cancelLlm();
+        fixture.detectChanges();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.costOpen()).toBe(false);
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(fixture.componentInstance.selection()).toBe('INTERNAL');
+        expect(host().querySelector('app-rubric-editor')).not.toBeNull();
+        expect(llm.readRubric).not.toHaveBeenCalled();
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      });
+
+      it('waits for the evaluator in force before asking', () => {
+        const loaded = signal<unknown>(undefined);
+        evaluatorResource = {
+          ...resource(),
+          hasValue: vi.fn(() => loaded() !== undefined),
+          value: vi.fn(() => loaded()),
+        };
+        render(true, 'LLM');
+        expect(fixture.componentInstance.costOpen()).toBe(false);
+
+        loaded.set({ challengeId: 'challenge-1', evaluator: 'INTERNAL' });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.costOpen()).toBe(true);
+      });
+
+      it('does not ask when the evaluator in force cannot be read', () => {
+        evaluatorResource = { ...resource(), error: vi.fn(() => new Error('down')) };
+        render(true, 'LLM');
+
+        expect(fixture.componentInstance.costOpen()).toBe(false);
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+      });
+
+      it('ignores the LLM intention when the course does not have AI enabled', () => {
+        evaluatorResource = evaluatorOf('INTERNAL');
+        render(false, 'LLM');
+
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(fixture.componentInstance.showLlm()).toBe(false);
+        expect(host().querySelector('.evaluator generic-segmented')).toBeNull();
+        expect(host().querySelector('app-rubric-editor')).not.toBeNull();
+        expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      });
+
+      it('ignores the LLM intention while AI permission is undefined and stays off if denied', () => {
+        evaluatorResource = evaluatorOf('INTERNAL');
+        render(undefined, 'LLM');
+
+        expect(fixture.componentInstance.aiPending()).toBe(true);
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(host().querySelector('app-rubric-editor')).toBeNull();
+        expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+
+        fixture.componentRef.setInput('aiEnabled', false);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(fixture.componentInstance.showLlm()).toBe(false);
+        expect(host().querySelector('app-rubric-editor')).not.toBeNull();
+        expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      });
+
+      it('does not change default behavior when no intention is given', () => {
+        evaluatorResource = evaluatorOf('INTERNAL');
+        render(true, undefined);
+
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(fixture.componentInstance.selection()).toBe('INTERNAL');
+        expect(fixture.componentInstance.showLlm()).toBe(false);
+        expect(host().querySelector('app-rubric-editor')).not.toBeNull();
+        expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      });
+
+      it('does not enter preparation if the challenge already has LLM evaluator', () => {
+        evaluatorResource = evaluatorOf('LLM');
+        render(true, 'LLM');
+
+        expect(fixture.componentInstance.preparingLlm()).toBe(false);
+        expect(fixture.componentInstance.costOpen()).toBe(false);
+        expect(fixture.componentInstance.evaluator()).toBe('LLM');
+        expect(fixture.componentInstance.selection()).toBe('LLM');
+        expect(fixture.componentInstance.showLlm()).toBe(true);
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      });
+    });
+  });
+  describe('evaluation plan layout', () => {
+    it('keeps the evaluator switch above the editor, outside its sidebar', () => {
+      evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'INTERNAL' });
+
+      render(true);
+
+      expect(host().querySelector('.rubric-tab > .evaluator generic-segmented')).not.toBeNull();
+      expect(host().querySelector('app-rubric-editor .evaluator-nav')).toBeNull();
+      expect(host().querySelectorAll('.evaluator').length).toBe(1);
+    });
+
+    it('keeps the same evaluator switch when the editor swaps to LLM', () => {
+      evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'INTERNAL' });
+      llm.rubric = vi.fn(() => resource(storedLlmRubric));
+      render(true);
+      const before = host().querySelector('.evaluator generic-segmented');
+
+      evaluatorResource.value.mockReturnValue({ challengeId: 'challenge-1', evaluator: 'LLM' });
+      fixture.componentInstance.selection.set('LLM');
+      fixture.componentInstance.chooseEvaluator('LLM');
+      fixture.componentInstance.confirmLlm();
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-llm-grading-rubric-tab')).not.toBeNull();
+      expect(host().querySelectorAll('.evaluator').length).toBe(1);
+      expect(host().querySelector('.evaluator generic-segmented')).toBe(before);
+    });
+
+    it('keeps the evaluator switch above the LLM rubric too', () => {
+      evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'LLM' });
+      llm.rubric = vi.fn(() => resource(storedLlmRubric));
+
+      render(true);
+
+      expect(host().querySelectorAll('.evaluator').length).toBe(1);
+      expect(host().querySelector('.rubric-tab > .evaluator generic-segmented')).not.toBeNull();
+    });
+
+    it('switching the selected item keeps pendingChanges', () => {
+      render();
+      editor().changeArea('performance', 100);
+      fixture.detectChanges();
+      const pending = fixture.componentInstance.pendingChanges();
+
+      host().querySelectorAll<HTMLElement>('app-plan-nav .row')[3].click();
+      fixture.detectChanges();
+
+      expect(pending).toBe(1);
+      expect(fixture.componentInstance.pendingChanges()).toBe(pending);
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('LLM mode lists criteria and the instructions row', () => {
+      evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'LLM' });
+      llm.rubric = vi.fn(() => resource(storedLlmRubric));
+
+      render(true);
+
+      const rows = host().querySelectorAll('app-llm-grading-rubric-tab app-plan-nav .row');
+      expect(rows.length).toBe(storedLlmRubric.criteria.length + 1);
+      expect(rows[rows.length - 1].textContent).toContain('Instrucciones para la IA');
+    });
+  });
+});
+
+describe('RubricAuthoringTabComponent with the grading plan flag on', () => {
+  const plan = {
+    candidate: null,
+    active: null,
+    pendingPromptItemIds: [] as string[],
+  };
+  const resource = (value: unknown): object => ({
+    hasValue: () => value !== undefined,
+    value: () => value,
+    error: () => undefined,
+    reload: vi.fn(),
+    set: vi.fn(),
+  });
+  const legacy = {
+    select: vi.fn((_id?: string) => undefined),
+    document: resource(undefined),
+    catalog: resource(undefined),
+  };
+  const llm = { evaluator: vi.fn((_id?: () => unknown) => resource(undefined)) };
+  const planApi = {
+    state: vi.fn(() => resource(plan)),
+    catalog: vi.fn(() => resource(undefined)),
+    presets: vi.fn(() => resource(undefined)),
+    save: vi.fn(() => of(plan)),
+  };
+  let fixture: ComponentFixture<RubricAuthoringTabComponent>;
+
+  beforeEach(() => {
+    legacy.select.mockClear();
+    llm.evaluator.mockClear();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: GRADING_PLAN_ENABLED, useValue: true },
+        { provide: RubricAuthoringService, useValue: legacy },
+        { provide: LlmGradingRubricService, useValue: llm },
+        { provide: GradingPlanService, useValue: planApi },
+        { provide: ToastService, useValue: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } },
+        provideSpanishI18n(),
+        provideFakeLanguageCatalog(),
+      ],
+    });
+    fixture = TestBed.createComponent(RubricAuthoringTabComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentRef.setInput('aiEnabled', true);
+    fixture.detectChanges();
+  });
+
+  it('edits the plan, with no evaluator switch and no legacy request', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-grading-plan-tab')).not.toBeNull();
+    expect(host.querySelector('.evaluator')).toBeNull();
+    expect(host.querySelector('app-rubric-editor')).toBeNull();
+    expect(legacy.select.mock.calls.every(([id]) => id === undefined)).toBe(true);
+    const evaluatorIds = llm.evaluator.mock.calls as unknown as (() => unknown)[][];
+    expect(evaluatorIds.every(([id]) => id() === undefined)).toBe(true);
+  });
+
+  it('keeps the public API the page header uses, answered by the plan', () => {
+    const tab = fixture.componentInstance;
+    // An untouched starting plan is not a change: nothing to save and no exit guard.
+    expect(tab.pendingChanges()).toBe(0);
+    expect(tab.isDirty()).toBe(false);
+    expect(tab.isSaving()).toBe(false);
+    expect(tab.canSaveChanges()).toBe(false);
+    // The header save of another tab's edits must not write the untouched starting plan.
+    planApi.save.mockClear();
+    tab.saveChanges();
+    expect(planApi.save).not.toHaveBeenCalled();
   });
 });

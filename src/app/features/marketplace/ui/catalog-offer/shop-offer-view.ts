@@ -3,7 +3,8 @@ import {
   MarketplaceOffer,
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
-import { CatalogOfferView, TYPE_KINDS, TYPE_TONES, clamp } from './catalog-offer-view';
+import { itemIconOf } from '../../data-access/item-icon';
+import { CatalogOfferView, TYPE_KINDS, TYPE_TONES } from './catalog-offer-view';
 import { formatPublicationExpiry } from '../../data-access/offer-detail.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
 
@@ -16,21 +17,6 @@ export interface ShopOffer {
   readonly unavailable: boolean;
   /** Coins the student still needs for it; 0 when affordable or when the balance is unknown. */
   readonly lack: number;
-}
-
-function tierOf(offer: MarketplaceOffer): number {
-  const config = offer.configuration;
-  switch (offer.itemType) {
-    case 'SHIELD':
-      return clamp(config?.charges ?? 1, 4);
-    case 'LIFE':
-      return clamp(config?.livesGranted ?? 1, 3);
-    case 'BOOST_XP':
-    case 'BOOST_COINS': {
-      const multiplier = config?.multiplier ?? 1;
-      return multiplier <= 1.25 ? 1 : multiplier <= 1.75 ? 2 : 3;
-    }
-  }
 }
 
 function stockOf(
@@ -72,6 +58,7 @@ export function toShopOffer(
   const unavailable = !soldOut && !isMarketplaceOfferAvailable(offer);
   const stock = stockOf(i18n, offer, soldOut);
   const expiry = formatPublicationExpiry(i18n, offer.publicationExpiresAt);
+  const icon = itemIconOf(offer.itemType, offer, offer.configuration);
   return {
     offer,
     soldOut,
@@ -85,7 +72,8 @@ export function toShopOffer(
       price: offer.coinPrice,
       tone: TYPE_TONES[offer.itemType],
       kind: TYPE_KINDS[offer.itemType],
-      tier: tierOf(offer),
+      tier: icon.shape,
+      variant: icon.variant,
       state: 'ACTIVE',
       statusLabel: '',
       paused: false,

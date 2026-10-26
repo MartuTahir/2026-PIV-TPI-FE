@@ -259,36 +259,34 @@ describe('NotesStripComponent', () => {
     expect(selected).toHaveBeenCalledExactlyOnceWith('own');
   });
 
-  it.each([false, true])(
-    'uses a translated, muted, native own placeholder (English: %s)',
-    english => {
-      const { fixture, element } = setup(english);
-      fixture.componentRef.setInput('ownEmpty', true);
-      fixture.detectChanges();
-      const own = element.querySelector<HTMLButtonElement>('[data-note-author="own"]')!;
-      const preview = own.querySelector('.note-preview')!;
-      expect(preview.textContent?.trim()).toBe(english ? 'Your note...' : 'Tu nota...');
-      expect(preview.classList.contains('note-placeholder')).toBe(true);
-      expect(styleValue(preview, 'color')).toBe('var(--tpi-text-secondary)');
-      expect(styleValue(preview, 'background')).toBe('var(--tpi-surface)');
-      expect(styleValue(preview, 'font-size')).toBe('var(--fs-micro)');
-      expect(own.disabled).toBe(false);
-      expect(own.tabIndex).toBe(0);
-      expect(own.getAttribute('aria-label')).toContain(
-        english ? 'Create your note' : 'Crear tu nota',
-      );
-      const selected = vi.fn();
-      fixture.componentInstance.selectNote.subscribe(selected);
-      own.focus();
-      expect(document.activeElement).toBe(own);
-      own.click();
-      own.dispatchEvent(new PointerEvent('click', { pointerType: 'touch' }));
-      expect(selected.mock.calls).toEqual([['own'], ['own']]);
-      const external = element.querySelector('[data-note-author="peer"] .note-preview')!;
-      expect(external.classList.contains('note-placeholder')).toBe(false);
-      expect(styleValue(external, 'color')).toBe('var(--tpi-text)');
-    },
-  );
+  it.each([false, true])('uses a translated lighter own placeholder (English: %s)', english => {
+    const { fixture, element } = setup(english);
+    fixture.componentRef.setInput('ownEmpty', true);
+    fixture.detectChanges();
+    const own = element.querySelector<HTMLButtonElement>('[data-note-author="own"]')!;
+    const preview = own.querySelector('.note-preview')!;
+    expect(preview.textContent?.trim()).toBe(english ? 'Your note...' : 'Tu nota...');
+    expect(preview.classList.contains('note-placeholder')).toBe(true);
+    expect(styleValue(preview, 'color')).toBe('var(--note-bubble-ink)');
+    expect(styleValue(preview, 'background')).toBe('var(--note-bubble-empty)');
+    expect(styleValue(preview, 'border-style')).toBe('');
+    expect(styleValue(preview, 'font-size')).toBe('var(--fs-micro)');
+    expect(own.disabled).toBe(false);
+    expect(own.tabIndex).toBe(0);
+    expect(own.getAttribute('aria-label')).toContain(
+      english ? 'Create your note' : 'Crear tu nota',
+    );
+    const selected = vi.fn();
+    fixture.componentInstance.selectNote.subscribe(selected);
+    own.focus();
+    expect(document.activeElement).toBe(own);
+    own.click();
+    own.dispatchEvent(new PointerEvent('click', { pointerType: 'touch' }));
+    expect(selected.mock.calls).toEqual([['own'], ['own']]);
+    const external = element.querySelector('[data-note-author="peer"] .note-preview')!;
+    expect(external.classList.contains('note-placeholder')).toBe(false);
+    expect(styleValue(external, 'color')).toBe('var(--note-bubble-ink)');
+  });
 
   it('does not mute a published own note or show an empty placeholder without confirmed absence', () => {
     const { fixture, element } = setup();
@@ -303,7 +301,7 @@ describe('NotesStripComponent', () => {
     fixture.detectChanges();
     expect(own().textContent?.trim()).toBe('Active note');
     expect(own().classList.contains('note-placeholder')).toBe(false);
-    expect(styleValue(own(), 'color')).toBe('var(--tpi-text)');
+    expect(styleValue(own(), 'color')).toBe('var(--note-bubble-ink)');
   });
 
   it('keeps English accessible labels without helper copy, counters, lifetime labels or self captions', () => {

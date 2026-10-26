@@ -131,8 +131,22 @@ describe('EconomyInventoryComponent', () => {
     );
   });
 
-  it('counts the slots in use', () => {
-    expect(text()).toContain('3 de 9 ranuras ocupadas');
+  it('counts the slots in use, without the total the meter already shows', () => {
+    expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('3 ranuras ocupadas');
+  });
+
+  it('says "1 ranura ocupada" in singular with a single equipped unit', () => {
+    show({
+      ...course,
+      reservedItems: [],
+      equippedItems: [item('shield', { name: 'Escudo', quantity: 1, instanceIds: ['only'] })],
+    });
+
+    expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('1 ranura ocupada');
+  });
+
+  it('says each row takes the items of its kind and the ones for any challenge', () => {
+    expect(rows()[0].textContent).toContain('Ítems de Prácticos o generales');
   });
 
   it('has three rows of three slots: Prácticos, Teóricos and Accesorios', () => {
@@ -288,6 +302,34 @@ describe('EconomyInventoryComponent', () => {
     expect(selection).toHaveBeenCalledTimes(1);
   });
 
+  it('marks no shield as a spare, even with two of the same effect', () => {
+    show({
+      ...course,
+      unlockedItems: [],
+      equippedItems: [
+        item('shields', {
+          name: 'Escudo',
+          effect: 'ABSORB_FAILURE',
+          quantity: 2,
+          remainingUses: 1,
+          instanceIds: ['new', 'old'],
+          instanceCreated: { new: '2026-10-20T10:00:00Z', old: '2026-10-19T10:00:00Z' },
+        }),
+      ],
+    });
+    const filled = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot.tpi-filled'));
+
+    expect(filled.length).toBe(2);
+    expect(filled.some(slot => slot.classList.contains('spare'))).toBe(false);
+    expect(filled.every(slot => !slot.getAttribute('aria-label')?.includes('de repuesto'))).toBe(
+      true,
+    );
+
+    click(filled[0].querySelector<HTMLButtonElement>('generic-item-tile button'));
+
+    expect(popupText()).not.toContain('De repuesto');
+  });
+
   it('removes an item from its slot with "Quitar", without a remove button on the slot', () => {
     expect(host.querySelector('.tpi-slot-x')).toBeNull();
 
@@ -425,6 +467,34 @@ describe('EconomyInventoryComponent', () => {
     click(poolTile('General 20'));
     emit(GenericSearchField, 'valueChange', 'General 2');
     expect(popup()).toBeNull();
+  });
+
+  it('lets the picked item go when a smaller page leaves its tile out, as a resized window does', () => {
+    const many = Array.from({ length: 25 }, (_, i) =>
+      item(`General ${String(i).padStart(2, '0')}`),
+    );
+    show({ ...course, unlockedItems: many, equippedItems: [] });
+    click(poolTile('General 05'));
+    expect(popup()).not.toBeNull();
+
+    // What fitPageToList does when the window shrinks; jsdom has no layout to resize.
+    const screen = fixture.componentInstance as unknown as {
+      pageSize: { set(size: number): void };
+      picked: () => unknown;
+    };
+    screen.pageSize.set(4);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(popup()).toBeNull();
+    expect(screen.picked()).toBeNull();
+  });
+
+  it('marks the popup as a non-modal dialog, since the tiles behind it still respond', () => {
+    click(poolTile('Libro de Signals'));
+
+    expect(popup()?.getAttribute('role')).toBe('dialog');
+    expect(popup()?.hasAttribute('aria-modal')).toBe(false);
   });
 
   it('moves focus into the popup and back to the tile when its close button is pressed', async () => {

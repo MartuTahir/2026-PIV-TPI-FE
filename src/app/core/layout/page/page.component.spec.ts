@@ -1,0 +1,167 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Params, UrlTree, provideRouter } from '@angular/router';
+import { describe, expect, it } from 'vitest';
+
+import { provideSpanishI18n } from '../../i18n/i18n-testing';
+import { BreadcrumbService, PageCrumb } from '../breadcrumb/breadcrumb.service';
+import { PageComponent } from './page.component';
+
+@Component({
+  imports: [PageComponent],
+  template: `
+    <app-page
+      [title]="title()"
+      [subtitle]="subtitle()"
+      [backLink]="backLink()"
+      [backLabel]="backLabel()"
+      [backQueryParams]="backQueryParams()"
+      [focusTitle]="focusTitle()"
+    >
+      <div actions><button type="button" class="test-action">Crear</button></div>
+      <p class="test-body">Contenido principal</p>
+    </app-page>
+  `,
+})
+class TestHostComponent {
+  readonly title = signal('Página de prueba');
+  readonly subtitle = signal<string | undefined>(undefined);
+  readonly backLink = signal<string | readonly unknown[] | UrlTree | undefined>(undefined);
+  readonly backLabel = signal<string | undefined>(undefined);
+  readonly backQueryParams = signal<Params | null>(null);
+  readonly focusTitle = signal(false);
+}
+
+describe('PageComponent', () => {
+  let fixture: ComponentFixture<TestHostComponent>;
+  let host: TestHostComponent;
+  let element: HTMLElement;
+  const parentCrumb = signal<PageCrumb | null>(null);
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    parentCrumb.set(null);
+
+    TestBed.configureTestingModule({
+      imports: [TestHostComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        {
+          provide: BreadcrumbService,
+          useValue: {
+            parent: parentCrumb,
+          },
+        },
+      ],
+    });
+
+    fixture = TestBed.createComponent(TestHostComponent);
+    host = fixture.componentInstance;
+    element = fixture.nativeElement as HTMLElement;
+  });
+
+  it('renders exactly one h1 with the title text and matching aria-labelledby on the section', () => {
+    host.title.set('Mis Cursos');
+    fixture.detectChanges();
+
+    const titles = element.querySelectorAll('generic-title');
+    expect(titles).toHaveLength(1);
+    expect(titles[0].textContent?.trim()).toBe('Mis Cursos');
+
+    const heading = element.querySelector('generic-title [role="heading"]');
+    expect(heading?.getAttribute('aria-level')).toBe('1');
+    expect(element.querySelectorAll('[aria-level="1"]')).toHaveLength(1);
+
+    const section = element.querySelector('section.page');
+    expect(section).not.toBeNull();
+    expect(section?.getAttribute('aria-labelledby')).toBe(titles[0].getAttribute('id'));
+  });
+
+  it('shows no back link on a section home', () => {
+    parentCrumb.set(null);
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-back-link')).toBeNull();
+    expect(element.querySelector('a.back')).toBeNull();
+  });
+
+  it('links back to the parent crumb with its label and accessible name', () => {
+    parentCrumb.set({ label: 'Usuarios', path: '/admin/users' });
+    fixture.detectChanges();
+
+    const link = element.querySelector<HTMLAnchorElement>('app-back-link a.back');
+    expect(link).not.toBeNull();
+    expect(link?.getAttribute('href')).toBe('/admin/users');
+    expect(link?.textContent).toContain('Usuarios');
+    expect(link?.getAttribute('aria-label')).toBe('Volver a Usuarios');
+  });
+
+  it('explicit backLink keeps its query and does not borrow the parent name when backLabel is omitted', () => {
+    parentCrumb.set({ label: 'Consumo IA', path: '/admin/ai-consumption' });
+    host.backLink.set(['/admin', 'ai-consumption']);
+    host.backQueryParams.set({ period: '7d', tab: 'costs' });
+    fixture.detectChanges();
+
+    const link = element.querySelector<HTMLAnchorElement>('app-back-link a.back');
+    expect(link).not.toBeNull();
+    expect(link?.getAttribute('href')).toBe('/admin/ai-consumption?period=7d&tab=costs');
+    expect(link?.textContent).toContain('Volver');
+    expect(link?.textContent).not.toContain('Consumo IA');
+    expect(link?.hasAttribute('aria-label')).toBe(false);
+  });
+
+  it('explicit backLink uses custom backLabel when provided', () => {
+    parentCrumb.set({ label: 'Consumo IA', path: '/admin/ai-consumption' });
+    host.backLink.set(['/admin', 'custom-dest']);
+    host.backLabel.set('Panel anterior');
+    fixture.detectChanges();
+
+    const link = element.querySelector<HTMLAnchorElement>('app-back-link a.back');
+    expect(link).not.toBeNull();
+    expect(link?.getAttribute('href')).toBe('/admin/custom-dest');
+    expect(link?.textContent).toContain('Panel anterior');
+    expect(link?.getAttribute('aria-label')).toBe('Volver a Panel anterior');
+  });
+
+  it('renders subtitle when provided, and omits it when undefined', () => {
+    fixture.detectChanges();
+    expect(element.querySelector('generic-subtitle')).toBeNull();
+
+    host.subtitle.set('Subtítulo explicativo');
+    fixture.detectChanges();
+
+    const subtitleEl = element.querySelector('generic-subtitle');
+    expect(subtitleEl).not.toBeNull();
+    expect(subtitleEl?.textContent?.trim()).toBe('Subtítulo explicativo');
+  });
+
+  it('projects actions and default body content into the page', () => {
+    fixture.detectChanges();
+
+    const actionBtn = element.querySelector('.actions .test-action');
+    expect(actionBtn).not.toBeNull();
+    expect(actionBtn?.textContent?.trim()).toBe('Crear');
+
+    const body = element.querySelector('p.test-body');
+    expect(body).not.toBeNull();
+    expect(body?.textContent?.trim()).toBe('Contenido principal');
+  });
+
+  it('leaves the focus where it is unless the screen asks for the title', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element.contains(document.activeElement)).toBe(false);
+  });
+
+  it('moves the focus to the title when the screen asks for it', async () => {
+    host.focusTitle.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const title = element.querySelector('generic-title');
+    expect(title?.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(title);
+  });
+});

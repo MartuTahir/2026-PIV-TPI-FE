@@ -15,9 +15,9 @@ import {
   GenericSegmentedOption,
   GenericStatusIcon,
   GenericSwitch,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { CriterionDraft, CriterionSupport } from '../../data-access/rubric-draft';
@@ -56,7 +56,7 @@ let nextRowId = 0;
     GenericSegmented,
     GenericStatusIcon,
     GenericSwitch,
-    GenericTooltip,
+    HelpHintComponent,
     RubricParamFieldComponent,
     TPipe,
   ],
@@ -70,16 +70,12 @@ let nextRowId = 0;
           [disabled]="disabled() || !isSupported()"
           (checkedChange)="toggle($event)"
         />
-        <generic-tooltip [text]="criterion().description" position="left">
-          <generic-button
-            variant="quiet"
-            size="sm"
-            [iconOnly]="true"
-            [ariaLabel]="'rubricAuthoring.criterion.info' | t: { name: criterion().name }"
-          >
-            <generic-status-icon tone="info" [size]="16" />
-          </generic-button>
-        </generic-tooltip>
+        <app-help-hint
+          [title]="criterion().name"
+          [steps]="helpSteps()"
+          [buttonLabel]="'rubricAuthoring.criterion.info' | t: { name: criterion().name }"
+          placement="left"
+        />
       </div>
 
       <p class="criterion-brief">{{ brief() }}</p>
@@ -116,7 +112,7 @@ let nextRowId = 0;
           }
           @if (criterion().params.length > 0) {
             <generic-button
-              variant="link"
+              variant="quiet"
               size="sm"
               [ariaExpanded]="adjustOpen()"
               [ariaControls]="panelId"
@@ -196,6 +192,7 @@ export class RubricCriterionRowComponent {
 
   /** First sentence of the description: the rest is in the tooltip. */
   readonly brief = computed(() => this.criterion().description.split(/(?<=[.!?])\s/)[0]);
+  readonly helpSteps = computed(() => [this.criterion().description]);
 
   readonly importanceValue = computed(() => this.draft().importance ?? EXACT_IMPORTANCE);
 

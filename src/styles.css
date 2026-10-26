@@ -110,6 +110,21 @@ select {
   border: 1px solid var(--border-control);
 }
 
+/* The search bar is a fixed-height flex row and the input used to fill that height.
+   Body line-height (1.6) then left the caret sitting on the top of the box. The bar
+   already centers its children, so the input only needs to be as tall as its text. */
+generic-search-field .tpi-search-bar .tpi-search-input {
+  height: auto;
+  line-height: 1.2;
+}
+
+/* The full-screen chat is a modal owned by the dropdown. Hide that dropdown
+   without detaching it, or the dialog goes with it. Message menus stay. */
+.cdk-overlay-pane.chat-dropdown-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* Links that no component styles: underlined, so colour is not the only cue (WCAG 1.4.1). */
 a {
   color: var(--link-color);

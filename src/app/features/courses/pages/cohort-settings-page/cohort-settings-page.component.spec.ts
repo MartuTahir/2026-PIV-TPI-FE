@@ -76,6 +76,15 @@ class CoursesServiceStub {
   cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<{ id: string }>>(() =>
     of({ id: 'cohort-2' }),
   );
+  getInstitutionByName = vi.fn<(name: string) => Observable<{ id: string; name: string }>>(() =>
+    of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' }),
+  );
+  getCourseBasesByInstitution = vi.fn<
+    (institutionId: string) => Observable<{ id: string; name: string }[]>
+  >(() => of([{ id: 'base-1', name: 'Programación IV' }]));
+  getAssignableProfessors = vi.fn<() => Observable<{ id: string; name: string }[]>>(() =>
+    of([{ id: 'prof-1', name: 'Prof. Paz' }]),
+  );
   readonly gitValue = signal<CohortGitConfigResponse | undefined>(undefined);
   readonly gitLoading = signal(false);
   readonly gitError = signal<unknown>(null);
@@ -527,6 +536,33 @@ describe('CohortSettingsPageComponent', () => {
 
     expect(created.componentInstance.gitLinkResult()).toBeNull();
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('starts the GitHub App installation and redirects in the same tab', () => {
+    const redirectUrl = 'https://github.com/apps/piv/installations/new';
+    service.startCohortGithubInstallation.mockReturnValue(
+      of({ flowId: 'flow-1', redirectUrl, expiresAt: '2026-10-22T12:00:00Z' }),
+    );
+    const redirect = vi.spyOn(component, 'redirect').mockImplementation(() => undefined);
+
+    component.startGitLink('cohort-1');
+
+    expect(service.startCohortGithubInstallation).toHaveBeenCalledWith('cohort-1');
+    expect(redirect).toHaveBeenCalledWith(redirectUrl);
+    expect(component.gitLinking()).toBe(true);
+  });
+
+  it('explains a forbidden installation start without leaving the screen', () => {
+    service.startCohortGithubInstallation.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 403 })),
+    );
+    const redirect = vi.spyOn(component, 'redirect').mockImplementation(() => undefined);
+
+    component.startGitLink('cohort-1');
+
+    expect(redirect).not.toHaveBeenCalled();
+    expect(component.gitLinking()).toBe(false);
+    expect(component.gitLinkError()).toBe('courses.settingsForm.gitStartErrors.forbidden');
   });
 
   it('feeds the integrations summary from the canonical Git state', async () => {
@@ -1157,6 +1193,62 @@ describe('CohortSettingsPageComponent', () => {
       component.onHeaderAction({ id: 'clone', label: 'Clonar curso' });
 
       expect(open).toHaveBeenCalled();
+    });
+  });
+
+  describe('clone form options', () => {
+    const NOTICE =
+      'La lista de materias o de docentes no se pudo cargar. Para clonar el curso no hace falta.';
+
+    it('opens the clone form with the subjects and professors', () => {
+      component.openCloneModal();
+      fixture.detectChanges();
+
+      expect(component.isCloneModalOpen()).toBe(true);
+      expect(component.availableCourseBases()).toEqual([{ id: 'base-1', name: 'Programación IV' }]);
+      expect(component.availableProfessors()).toEqual([{ id: 'prof-1', name: 'Prof. Paz' }]);
+      expect(text()).not.toContain(NOTICE);
+    });
+
+    it('still opens the clone form when an option list fails, and says so', () => {
+      service.getAssignableProfessors.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+
+      component.openCloneModal();
+      fixture.detectChanges();
+
+      expect(component.isCloneModalOpen()).toBe(true);
+      expect(component.availableProfessors()).toEqual([]);
+      expect(text()).toContain(NOTICE);
+    });
+
+    it('says so too when the subjects fail', () => {
+      service.getCourseBasesByInstitution.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 503 })),
+      );
+
+      component.openCloneModal();
+
+      expect(component.isCloneModalOpen()).toBe(true);
+      expect(component.availableCourseBases()).toEqual([]);
+      expect(component.cloneOptionsError()).not.toBe('');
+    });
+
+    it('loads the options again from the form, which stays open', () => {
+      service.getAssignableProfessors.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      component.openCloneModal();
+      fixture.detectChanges();
+
+      component.reloadCloneOptions();
+      fixture.detectChanges();
+
+      expect(component.availableProfessors()).toEqual([{ id: 'prof-1', name: 'Prof. Paz' }]);
+      expect(component.cloneOptionsError()).toBe('');
+      expect(text()).not.toContain(NOTICE);
+      expect(component.isCloneModalOpen()).toBe(true);
     });
   });
 

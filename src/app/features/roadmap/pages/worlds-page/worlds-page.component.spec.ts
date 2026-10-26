@@ -13,6 +13,7 @@ import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
+import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -29,6 +30,7 @@ interface WorldsInternals {
   lockMessage(sectionId: string): string | null;
   docking: WritableSignal<boolean>;
   enter(): void;
+  selectRoadmap(roadmapId: string): void;
 }
 
 /** Callbacks the page hands to the 3D engine on `init`. */
@@ -40,6 +42,7 @@ interface EngineCallbacks {
 
 describe('WorldsComponent (island map)', () => {
   const mock3d = {
+    setSelectedSection: vi.fn(),
     init: vi.fn(),
     sailToward: vi.fn(),
     sailYDock: vi.fn(),
@@ -58,6 +61,7 @@ describe('WorldsComponent (island map)', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    routeRoadmapId = null;
     vi.clearAllMocks();
   });
   afterEach(() => {
@@ -68,6 +72,7 @@ describe('WorldsComponent (island map)', () => {
 
   // Course id in the simulated route; a test can change it before the page is created.
   let routeCourseId = COURSE_SEED_ID;
+  let routeRoadmapId: string | null = null;
 
   interface CreateOptions {
     /** Whether the browser supports WebGL (the test environment has none by itself). */
@@ -78,6 +83,8 @@ describe('WorldsComponent (island map)', () => {
     /** Roadmap adapter; the in-memory one answers at once with the seed course. */
     port?: new () => InMemoryRoadmapAdapter;
     beforeCreate?: () => void;
+    /** Session role as `AuthService.roles()` reports it; a student unless a test says otherwise. */
+    role?: string;
   }
 
   async function create({
@@ -87,6 +94,7 @@ describe('WorldsComponent (island map)', () => {
     cachedCohort = null,
     port = InMemoryRoadmapAdapter,
     beforeCreate = (): void => undefined,
+    role = 'student',
   }: CreateOptions = {}): Promise<ComponentFixture<WorldsPageComponent>> {
     routeCourseId = COURSE_SEED_ID;
     if (webgl) {
@@ -110,14 +118,17 @@ describe('WorldsComponent (island map)', () => {
               paramMap: {
                 get: (k: string): string | null => (k === 'id' ? routeCourseId : null),
               },
+              queryParamMap: {
+                get: (k: string): string | null => (k === 'roadmap' ? routeRoadmapId : null),
+              },
             },
           },
         },
         {
           provide: AuthService,
           useValue: {
-            currentUser: signal({ id: 'student-1', role: 'student' }),
-            roles: computed(() => 'student'),
+            currentUser: signal({ id: 'student-1', role }),
+            roles: computed(() => role),
           },
         },
       ],
@@ -146,12 +157,40 @@ describe('WorldsComponent (island map)', () => {
     expect(document.documentElement.dataset['theme']).toBe(before);
   });
 
-  it('leads back to Mis cursos in Courses, where the roadmap is entered from', async () => {
+  it('leads back to the course that opened the archipelago', async () => {
     const fixture = await create();
     const back = fixture.debugElement.query(By.css('a.worlds-back')).nativeElement as HTMLElement;
 
-    expect(back.getAttribute('href')).toBe('/courses');
+    expect(back.getAttribute('href')).toBe(`/courses/${COURSE_SEED_ID}`);
     expect(back.getAttribute('aria-label')).toContain('Mis cursos');
+  });
+
+  describe('link to the student inventory (HU-35)', () => {
+    function inventoryLink(
+      fixture: ComponentFixture<WorldsPageComponent>,
+    ): HTMLAnchorElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+        '.worlds-hud-right app-inventory-link a',
+      );
+    }
+
+    it('lets a student open the inventory of this course without typing the address', async () => {
+      const fixture = await create();
+
+      expect(inventoryLink(fixture)?.getAttribute('href')).toBe(
+        `/roadmap/student/inventory?course=${COURSE_SEED_ID}`,
+      );
+      expect(inventoryLink(fixture)?.textContent?.trim()).toBe('Inventario');
+    });
+
+    it.each(['teacher', 'admin', 'gestor'])(
+      'is not offered to a %s, whom the inventory page would only show a notice',
+      async role => {
+        const fixture = await create({ role });
+
+        expect(fixture.debugElement.query(By.css('app-inventory-link'))).toBeNull();
+      },
+    );
   });
 
   it('titles the archipelago with the course name from Courses', async () => {
@@ -242,6 +281,7 @@ describe('WorldsComponent (island map)', () => {
     fixture.detectChanges();
 
     expect(mock3d.sailToward).toHaveBeenCalledWith(open.id);
+    expect(mock3d.setSelectedSection).toHaveBeenLastCalledWith(open.id);
     expect(text(fixture)).toContain(open.name);
     expect(text(fixture)).toContain('ENTRAR A LA ISLA');
   });
@@ -618,6 +658,99 @@ describe('WorldsComponent (island map)', () => {
       expect(text(fixture)).toContain('Elegí tu comisión');
       expect(text(fixture)).not.toContain('No pudimos cargar el archipiélago');
       expect(groupSelect(fixture)).not.toBeNull();
+    });
+  });
+
+  describe('non-primary roadmap selection (T-62.5 / D-2)', () => {
+    it('opens store with roadmap id and preserves ?roadmap when navigating to a unit', async () => {
+      routeRoadmapId = 'r-practice';
+      const fixture = await create();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
+
+      expect(comp.store.roadmapId()).toBe('r-practice');
+
+      const [open] = comp.store.sections();
+      callbacks.onSelect(open.id);
+      comp.enter();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', COURSE_SEED_ID, open.id], {
+        queryParams: { roadmap: 'r-practice' },
+      });
+    });
+
+    /** Student roadmap list with two choices, so the selector can switch between them. */
+    function twoRoadmapChoices(): void {
+      vi.spyOn(TestBed.inject(CourseRoadmapsService), 'listResource').mockReturnValue({
+        value: signal([
+          { roadmapId: 'r-a', name: 'A' },
+          { roadmapId: 'r-b', name: 'B' },
+        ]),
+      } as unknown as ReturnType<CourseRoadmapsService['listResource']>);
+    }
+
+    it('enters a unit of the roadmap picked in the selector, not of the initial one', async () => {
+      routeRoadmapId = 'r-a';
+      const fixture = await create({ beforeCreate: twoRoadmapChoices });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
+
+      comp.selectRoadmap('r-b');
+      await fixture.whenStable();
+      const [open] = comp.store.sections();
+      callbacks.onSelect(open.id);
+      comp.enter();
+
+      expect(navigateSpy).toHaveBeenLastCalledWith(['/roadmap/play', COURSE_SEED_ID, open.id], {
+        queryParams: { roadmap: 'r-b' },
+      });
+    });
+
+    it('reloads the roadmap picked in the selector when the course is updated', async () => {
+      routeRoadmapId = 'r-a';
+      const fixture = await create({ beforeCreate: twoRoadmapChoices });
+      await fixture.whenStable();
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      comp.selectRoadmap('r-b');
+      const openSpy = vi.spyOn(comp.store, 'open');
+
+      TestBed.inject(SyncChannelService).broadcast({
+        type: 'course_updated',
+        courseId: COURSE_SEED_ID,
+      });
+
+      expect(openSpy).toHaveBeenCalledWith(COURSE_SEED_ID, 'r-b');
+    });
+
+    it('defaults to primary roadmap (null) when query param is absent', async () => {
+      routeRoadmapId = null;
+      const fixture = await create();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
+
+      expect(comp.store.roadmapId()).toBeNull();
+
+      const [open] = comp.store.sections();
+      callbacks.onSelect(open.id);
+      comp.enter();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', COURSE_SEED_ID, open.id], {
+        queryParams: undefined,
+      });
     });
   });
 });

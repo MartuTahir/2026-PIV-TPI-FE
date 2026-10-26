@@ -24,7 +24,7 @@ export interface DropUnit {
 
 /** What dropping a node on a point does. */
 export type DropPlan =
-  /** Dropped on a sibling of its own unit: swap places and rules. */
+  /** Dropped on a sibling of its own unit: swap places. */
   | { kind: 'swap'; sectionId: string; targetNodeId: string }
   /** Dropped inside another unit: move the node there. */
   | { kind: 'move'; sectionId: string; targetSectionId: string }

@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 
-import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -71,6 +71,13 @@ const REQUIREMENT_TONES: Readonly<Record<RequirementState, GenericStatusTone>> =
   unknown: 'info',
 };
 
+/** i18n key of a failure to start the GitHub App installation. */
+function gitStartErrorKey(status: number): string {
+  if (status === 403) return 'courses.settingsForm.gitStartErrors.forbidden';
+  if (status === 409) return 'courses.settingsForm.gitStartErrors.conflict';
+  return 'courses.settingsForm.gitStartErrors.generic';
+}
+
 /** Reads the Git link result from the callback query; unknown values are ignored. */
 function gitLinkResultFrom(query: ParamMap): GitLinkResult | null {
   const status = query.get('git');
@@ -128,6 +135,11 @@ function activationErrorKey(error: HttpErrorResponse): string {
  */
 function configurationErrorMessage(error: unknown, i18n: I18nPort): string {
   return courseCodeMessage(error, i18n) ?? i18n.t(configurationErrorKey(error));
+}
+
+/** Message for a failed clone operation, distinct from saving configuration. */
+function cloneErrorMessage(error: unknown, i18n: I18nPort): string {
+  return courseCodeMessage(error, i18n) ?? i18n.t('courses.settings.cloneError');
 }
 
 /** Key for a configuration failure without a known code, by status and legacy detail wording. */
@@ -295,6 +307,55 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
         </generic-callout>
       }
 
+      @if (isDraft() && canActivate()) {
+        <generic-callout tone="info" [title]="'courses.settings.activationReadiness.title' | t">
+          <p class="activation-readiness-desc">
+            {{ 'courses.settings.activationReadiness.description' | t }}
+          </p>
+          <ul
+            class="activation-readiness-list"
+            [attr.aria-label]="'courses.settings.activationReadiness.title' | t"
+          >
+            <li class="readiness-item" [class.is-valid]="datesValid()">
+              <generic-status-icon [tone]="datesValid() ? 'success' : 'warning'" [size]="16" />
+              <span>
+                {{
+                  (datesValid()
+                    ? 'courses.settings.activationReadiness.datesValid'
+                    : 'courses.settings.activationReadiness.datesInvalid'
+                  ) | t
+                }}
+              </span>
+            </li>
+            @if (aiEnabled()) {
+              <li class="readiness-item" [class.is-valid]="calibrationRequirement() === 'met'">
+                <generic-status-icon
+                  [tone]="calibrationRequirement() === 'met' ? 'success' : 'warning'"
+                  [size]="16"
+                />
+                <span>
+                  {{
+                    (calibrationRequirement() === 'met'
+                      ? 'courses.settings.activationReadiness.calibrationApproved'
+                      : 'courses.settings.activationReadiness.calibrationPending'
+                    ) | t
+                  }}
+                </span>
+              </li>
+            } @else {
+              <li class="readiness-item is-valid">
+                <generic-status-icon tone="success" [size]="16" />
+                <span>{{ 'courses.settings.activationReadiness.calibrationNotRequired' | t }}</span>
+              </li>
+            }
+            <li class="readiness-item is-info">
+              <generic-status-icon tone="info" [size]="16" />
+              <span>{{ 'courses.settings.activationReadiness.rosterInfo' | t }}</span>
+            </li>
+          </ul>
+        </generic-callout>
+      }
+
       @if (cohort(); as current) {
         <app-cohort-settings-form
           [settings]="settings()"
@@ -319,7 +380,10 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
             [readOnly]="readOnlyReason() !== ''"
             [unsavedChanges]="hasUnsavedChanges()"
             [result]="gitLinkResult()"
+            [linking]="gitLinking()"
+            [linkError]="gitLinkError()"
             (linkedChange)="gitConnected.set($event)"
+            (linkRequested)="startGitLink(current.id)"
           />
           <app-course-alert-rules
             settingsIntegrations
@@ -509,6 +573,8 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
           [cloneOriginCohort]="cohortAsItem()"
           [submitting]="isCloning()"
           [requestError]="cloneError()"
+          [loadError]="cloneOptionsError()"
+          (loadRetried)="reloadCloneOptions()"
           (cloneSubmitted)="onCloneSubmitted($event)"
           (cancelled)="closeCloneModal()"
         />
@@ -547,6 +613,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly gitLinkResult = signal<GitLinkResult | null>(null);
   /** Canonical linked state published by the Git panel, counted in the integrations summary. */
   readonly gitConnected = signal(false);
+  readonly gitLinking = signal(false);
+  readonly gitLinkError = signal('');
   readonly isSaving = signal(false);
   readonly saveSuccess = signal(false);
   readonly saveError = signal('');
@@ -623,6 +691,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly cloneSuccess = signal('');
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
   readonly availableProfessors = signal<ProfessorOption[]>([]);
+  /** Shown in the clone form when its subject or professor list failed to load. */
+  readonly cloneOptionsError = signal('');
 
   // Deactivate Draft state
   readonly isDeleteModalOpen = signal(false);
@@ -659,6 +729,11 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
 
   readonly isDraft = computed(() => this.cohort()?.status === 'DRAFT');
   readonly isActive = computed(() => this.cohort()?.status === 'ACTIVE');
+
+  readonly datesValid = computed(() => {
+    const c = this.cohort();
+    return !!c?.startDate && !!c?.endDate && endsAfter(c.endDate, c.startDate);
+  });
 
   /** Entries of the header's "Más acciones" menu. */
   readonly headerMenuItems = computed<GenericMenuItem[]>(() => {
@@ -788,6 +863,28 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     }
   }
 
+  /**
+   * Starts the GitHub App installation and navigates in the same tab; the backend callback
+   * returns to this screen with `?git=...`. Linking stays on until the browser leaves.
+   */
+  startGitLink(cohortId: string): void {
+    if (this.gitLinking()) return;
+    this.gitLinking.set(true);
+    this.gitLinkError.set('');
+    this.service.startCohortGithubInstallation(cohortId).subscribe({
+      next: response => this.redirect(response.redirectUrl),
+      error: (error: unknown) => {
+        this.gitLinking.set(false);
+        this.gitLinkError.set(gitStartErrorKey(errorStatus(error)));
+      },
+    });
+  }
+
+  /** Navigates in the same tab; kept apart so tests can replace the navigation. */
+  redirect(url: string): void {
+    window.location.assign(url);
+  }
+
   activateCohort(): void {
     const currentCohort = this.cohort();
     if (!currentCohort || this.activationDisabled()) return;
@@ -854,21 +951,39 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     const current = this.cohort();
     if (!current) return;
     this.cloneError.set('');
+    this.loadCloneOptions().subscribe(() => this.isCloneModalOpen.set(true));
+  }
+
+  /** Asks for the clone form options again; the form stays open. */
+  reloadCloneOptions(): void {
+    this.loadCloneOptions().subscribe();
+  }
+
+  /**
+   * Subjects and professors for the clone form. A failure does not block the clone, which does
+   * not need them: the lists stay empty and `cloneOptionsError` says why.
+   */
+  private loadCloneOptions(): Observable<void> {
+    this.cloneOptionsError.set('');
+    const failed = (): Observable<never[]> => {
+      this.cloneOptionsError.set(this.i18n.t('courses.cohortForm.optionsLoadError'));
+      return of([]);
+    };
 
     const bases$ = this.service.getInstitutionByName(DEFAULT_INSTITUTION_NAME).pipe(
       switchMap((institution: { id: string }) =>
         this.service.getCourseBasesByInstitution(institution.id),
       ),
-      catchError(() => of([] as CourseBaseResponse[])),
+      catchError(failed),
     );
+    const profs$ = this.service.getAssignableProfessors().pipe(catchError(failed));
 
-    const profs$ = this.service.getProfessors().pipe(catchError(() => of([] as ProfessorOption[])));
-
-    forkJoin({ bases: bases$, profs: profs$ }).subscribe(({ bases, profs }) => {
-      this.availableCourseBases.set(bases);
-      this.availableProfessors.set(profs);
-      this.isCloneModalOpen.set(true);
-    });
+    return forkJoin({ bases: bases$, profs: profs$ }).pipe(
+      map(({ bases, profs }) => {
+        this.availableCourseBases.set(bases);
+        this.availableProfessors.set(profs);
+      }),
+    );
   }
 
   closeCloneModal(): void {
@@ -892,7 +1007,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           void this.router.navigate(['/courses', cloned.id, 'general']);
         },
         error: (error: unknown) => {
-          this.cloneError.set(configurationErrorMessage(error, this.i18n));
+          this.cloneError.set(cloneErrorMessage(error, this.i18n));
         },
       });
   }

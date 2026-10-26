@@ -1,15 +1,17 @@
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { IaGovernanceService } from './ia-governance.service';
 
 class HttpGenericServiceStub {
   lastRequest: string | HttpResourceRequest | undefined = undefined;
   patchEndpoint = '';
   patchBody: unknown = null;
+  patchOptions: { context?: HttpContext } | undefined = undefined;
 
   resource<T>(
     urlOrRequestFn: () => string | HttpResourceRequest | undefined,
@@ -28,9 +30,10 @@ class HttpGenericServiceStub {
     } as unknown as HttpResourceRef<T | undefined>;
   }
 
-  patch<T>(endpoint: string, body: unknown): Observable<T> {
+  patch<T>(endpoint: string, body: unknown, options?: { context?: HttpContext }): Observable<T> {
     this.patchEndpoint = endpoint;
     this.patchBody = body;
+    this.patchOptions = options;
     return of(undefined as T);
   }
 }
@@ -90,5 +93,11 @@ describe('IaGovernanceService', () => {
     service.markAlertAsRead('alert-1').subscribe();
 
     expect(httpStub.patchEndpoint).toBe('/notifications/ia-governance/alerts/alert-1/read');
+  });
+
+  it('skips the global toast on a failed mark, since the page shows its own error', () => {
+    service.markAlertAsRead('alert-1').subscribe();
+
+    expect(httpStub.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });

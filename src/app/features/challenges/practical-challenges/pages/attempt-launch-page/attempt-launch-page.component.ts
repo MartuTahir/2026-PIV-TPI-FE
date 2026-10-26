@@ -1,4 +1,4 @@
-import { formatDate } from '@angular/common';
+import { NgTemplateOutlet, formatDate } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
@@ -20,11 +20,9 @@ import {
   AppearanceService,
   ThemeService,
   PaletteService,
-  GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
-  GenericSkeleton,
+  GenericStatusLabel,
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../../core/accent/accent.service';
@@ -42,6 +40,7 @@ import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-l
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import {
   RunCommandResult,
@@ -51,15 +50,25 @@ import {
 } from '../../data-access/run-command';
 import { ViewportService } from '../../data-access/viewport.service';
 import { knownWorkspaceStatus, sessionPollIntervalMs } from '../../data-access/workspace-status';
-import {
-  AttemptLaunchBriefComponent,
-  LaunchBriefChip,
-  challengeBriefChips,
-} from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
+import { AttemptLaunchBriefComponent } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { LaunchFlowComponent, LaunchShellOption } from '../../ui/launch-flow/launch-flow.component';
 import { LaunchHelpComponent } from '../../ui/launch-help/launch-help.component';
+import {
+  LaunchBriefChip,
+  LaunchHeroComponent,
+  LaunchTrailStep,
+  challengeBriefChips,
+} from '../../ui/launch-hero/launch-hero.component';
 import { WorkspaceChipComponent } from '../../ui/workspace-chip/workspace-chip.component';
+
+/** Session status tones mapped to the tones of the kit status label. */
+const STATUS_LABEL_TONES = {
+  neutral: 'neutral',
+  success: 'success',
+  gold: 'warning',
+  danger: 'danger',
+} as const;
 
 /**
  * How often the desktop session status is read while the page is open (SWF-005). While the
@@ -80,41 +89,35 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
  *
  * The title and the statement come from the attempt detail and the facts from the challenge; none
  * of them is needed to launch, so a failed read only hides them.
+ *
+ * Top to bottom: the challenge (hero and statement), the launch panel with the session status in
+ * its header, and the help.
  */
 @Component({
   selector: 'app-attempt-launch-page',
   imports: [
     AttemptLaunchBriefComponent,
     DesktopOnlyNoticeComponent,
-    GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCard,
-    GenericSkeleton,
+    GenericStatusLabel,
     LaunchFlowComponent,
     LaunchHelpComponent,
+    LaunchHeroComponent,
+    NgTemplateOutlet,
     TPipe,
     WorkspaceChipComponent,
   ],
   template: `
-    <section class="launch">
-      <header class="launch-head">
-        <h1 class="launch-title">
-          @if (titleLoading()) {
-            <span class="sr-only">{{ 'attemptLaunch.title' | t }}</span>
-            <generic-skeleton variant="title" />
-          } @else {
-            {{ title() }}
-          }
-        </h1>
-        <p class="launch-intro">{{ 'attemptLaunch.guideIntro' | t }}</p>
-      </header>
-
-      @if (roadmapLink) {
-        <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
-          {{ 'attemptLaunch.backToRoadmap' | t }}
-        </generic-button>
-      }
+    <section class="page launch">
+      <app-launch-hero
+        [heading]="title()"
+        [titleLoading]="titleLoading()"
+        [chips]="chips()"
+        [chipsLoading]="chipsLoading()"
+        [hasRoadmap]="roadmapLink !== null"
+        (trailClick)="goTo($event)"
+      />
 
       @if (!isDesktop()) {
         <app-desktop-only-notice />
@@ -124,109 +127,110 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
         </generic-callout>
       } @else {
         <app-attempt-launch-brief
-          [chips]="chips()"
           [deadlineText]="deadlineText()"
           [statement]="statement()"
+          [markdown]="statementIsMarkdown()"
           [loading]="detailLoading()"
           [failed]="detailFailed()"
-          [chipsLoading]="chipsLoading()"
         />
 
         @if (firstLanguageDownload()) {
-          <p role="status">{{ 'attemptLaunch.firstLanguageDownload' | t }}</p>
+          <p class="launch-note" role="status">{{ 'attemptLaunch.firstLanguageDownload' | t }}</p>
         }
-        <div class="launch-cols">
-          <div class="launch-flow">
-            @if (failure(); as fail) {
-              <generic-callout tone="danger" [title]="'attemptLaunch.requestFailedTitle' | t">
-                <p>{{ fail.message }}</p>
-              </generic-callout>
-            }
 
-            @if (workspaceFailed()) {
-              <generic-callout tone="danger" [title]="'workspaceStatus.failedTitle' | t">
-                <p>{{ 'workspaceStatus.failedBody' | t }}</p>
-                <generic-button
-                  #startAgainButton
-                  action
-                  variant="primary"
-                  size="sm"
-                  (click)="startAgain()"
-                  data-testid="workspace-start-again"
-                >
-                  {{ 'workspaceStatus.failedAction' | t }}
-                </generic-button>
-                <generic-button
-                  action
-                  variant="secondary"
-                  size="sm"
-                  [disabled]="checkingWorkspace()"
-                  (click)="recheckWorkspace()"
-                  data-testid="workspace-recheck"
-                >
-                  {{
-                    (checkingWorkspace()
-                      ? 'workspaceStatus.failedChecking'
-                      : 'workspaceStatus.failedRecheck'
-                    ) | t
-                  }}
-                </generic-button>
-              </generic-callout>
-            }
+        @if (failure(); as fail) {
+          <generic-callout tone="danger" [title]="'attemptLaunch.requestFailedTitle' | t">
+            <p>{{ fail.message }}</p>
+          </generic-callout>
+        }
 
-            <!--
-              A failed repository is final for this attempt (C3): there is nothing to launch, so
-              the flow gives way to the callout above instead of inviting a code that cannot work.
-            -->
-            @if (!workspaceFailed()) {
-              <app-launch-flow
-                [state]="launchState()"
-                [shell]="shell()"
-                [shells]="shells()"
-                [pullCommand]="pullCommand()"
-                [runCommand]="runCommand()"
-                [code]="visibleCode()"
-                [canRequest]="canRequest()"
-                (requestCode)="requestCode()"
-                (shellChange)="shell.set($event)"
-                (codeExpired)="timerExpired.set(true)"
-              />
-            }
+        <!--
+          A failed repository is final for this attempt (C3): there is nothing to launch, so the
+          panel gives way to the callout instead of inviting a code that cannot work. The session
+          status stays visible next to it.
+        -->
+        @if (workspaceFailed()) {
+          <generic-callout tone="danger" [title]="'workspaceStatus.failedTitle' | t">
+            <p>{{ 'workspaceStatus.failedBody' | t }}</p>
+            <generic-button
+              #startAgainButton
+              action
+              variant="primary"
+              size="sm"
+              (click)="startAgain()"
+              data-testid="workspace-start-again"
+            >
+              {{ 'workspaceStatus.failedAction' | t }}
+            </generic-button>
+            <generic-button
+              action
+              variant="secondary"
+              size="sm"
+              [disabled]="checkingWorkspace()"
+              (click)="recheckWorkspace()"
+              data-testid="workspace-recheck"
+            >
+              {{
+                (checkingWorkspace()
+                  ? 'workspaceStatus.failedChecking'
+                  : 'workspaceStatus.failedRecheck'
+                ) | t
+              }}
+            </generic-button>
+          </generic-callout>
+          <ng-container [ngTemplateOutlet]="sessionStatus" />
+        } @else {
+          <app-launch-flow
+            [state]="launchState()"
+            [shell]="shell()"
+            [shells]="shells()"
+            [pullCommand]="pullCommand()"
+            [runCommand]="runCommand()"
+            [code]="visibleCode()"
+            [canRequest]="canRequest()"
+            (requestCode)="requestCode()"
+            (shellChange)="shell.set($event)"
+            (codeExpired)="timerExpired.set(true)"
+          >
+            <div launchStatus>
+              <ng-container [ngTemplateOutlet]="sessionStatus" />
+            </div>
+          </app-launch-flow>
+        }
 
-            <app-launch-help [troubles]="troubles()" [diagnostics]="diagnostics" />
-          </div>
-
-          <aside class="launch-aside" aria-labelledby="launch-how-title">
-            <generic-card>
-              <div class="how">
-                <h2 id="launch-how-title" class="how-title">{{ 'attemptLaunch.howTitle' | t }}</h2>
-                <p class="how-text">{{ 'attemptLaunch.howBody' | t }}</p>
-                <!--
-                  Only the status sentence goes in the live region: the last signal time and the
-                  deadline change on their own and must never be announced.
-                -->
-                <div class="how-status">
-                  <p class="how-label">{{ 'attemptLaunch.statusTitle' | t }}</p>
-                  <div aria-live="polite">
-                    <generic-badge [tone]="statusView().tone" data-testid="session-status">
-                      {{ statusView().label }}
-                    </generic-badge>
-                  </div>
-                  @if (workspaceStatus(); as workspace) {
-                    <app-workspace-chip [status]="workspace" />
-                  }
-                  <!-- Outside the live region on purpose: it changes on its own and is never announced. -->
-                  @if (lastSignalText(); as lastSignal) {
-                    <p class="how-signal" data-testid="last-signal">
-                      {{ 'attemptLaunch.lastSignal' | t: { time: lastSignal } }}
-                    </p>
-                  }
-                </div>
-              </div>
-            </generic-card>
-          </aside>
-        </div>
+        <app-launch-help
+          [troubles]="troubles()"
+          [diagnostics]="diagnostics"
+          [showPairing]="pairingApplies()"
+          [pairingCode]="pairingCode()"
+        />
       }
+
+      <ng-template #sessionStatus>
+        <div class="launch-status">
+          <p class="tpi-sr-only">{{ 'attemptLaunch.statusTitle' | t }}</p>
+          <!--
+            Only the status sentence goes in the live region: the last signal time and the
+            deadline change on their own and must never be announced.
+          -->
+          <div class="status-pill" aria-live="polite" [attr.data-tone]="statusTone()">
+            <generic-status-label
+              [label]="statusView().label"
+              [tone]="statusTone()"
+              data-testid="session-status"
+            />
+          </div>
+          @if (workspaceStatus(); as workspace) {
+            <app-workspace-chip [status]="workspace" />
+          }
+          <!-- Outside the live region on purpose: it changes on its own and is never announced. -->
+          @if (lastSignalText(); as lastSignal) {
+            <p class="launch-signal" data-testid="last-signal">
+              {{ 'attemptLaunch.lastSignal' | t: { time: lastSignal } }}
+            </p>
+          }
+        </div>
+      </ng-template>
     </section>
   `,
   styleUrl: './attempt-launch-page.component.css',
@@ -265,6 +269,15 @@ export class AttemptLaunchPageComponent {
   }
 
   /**
+   * Follows a place of the trail: the courses, or the unit the challenge was opened from.
+   * @param step the place the student picked
+   */
+  goTo(step: LaunchTrailStep): void {
+    const link = step === 'roadmap' ? this.roadmapLink : ['/courses'];
+    if (link) void this.router.navigate(link);
+  }
+
+  /**
    * A failed repository consumed nothing, so the way to retry is a new attempt opened from the
    * challenge itself: this leads to the unit it was opened from, or to the courses when unknown.
    */
@@ -280,12 +293,6 @@ export class AttemptLaunchPageComponent {
    */
   recheckWorkspace(): void {
     this.statusResource.reload();
-  }
-
-  /** Returns to the unit (roadmap world) the challenge was opened from. */
-  backToRoadmap(): void {
-    const link = this.roadmapLink;
-    if (link) void this.router.navigate(link);
   }
 
   readonly shells = computed((): readonly LaunchShellOption[] => {
@@ -405,6 +412,10 @@ export class AttemptLaunchPageComponent {
   });
   readonly titleLoading = computed(() => this.isDesktop() && this.detailLoading());
   readonly statement = computed(() => this.attemptDetail()?.statement ?? null);
+  /** The challenge type authors its statement as Markdown, so the brief renders it. */
+  readonly statementIsMarkdown = computed(() =>
+    rendersStatementAsMarkdown(this.challengeDetail()?.type),
+  );
   /** Language, difficulty and modality as chips; empty until the challenge is read. */
   readonly languageCatalog = inject(LanguageCatalogService);
   readonly firstLanguageDownload = computed(() => {
@@ -454,7 +465,9 @@ export class AttemptLaunchPageComponent {
     this.i18n.lang();
     return describeSessionStatus(this.i18n, this.status() ?? { session: 'NONE' });
   });
-  /** The deadline as a sentence ("Plazo: 30/10, 08:39 · faltan 17 días 4 h"), not a countdown. */
+  /** Tone of the session status in the kit status label. */
+  protected readonly statusTone = computed(() => STATUS_LABEL_TONES[this.statusView().tone]);
+  /** When the deadline falls and the time left ("30/10, 08:39 · faltan 17 días 4 h"), not a countdown. */
   readonly deadlineText = computed(() => {
     this.i18n.lang();
     const deadline = this.status()?.deadline;
@@ -462,7 +475,7 @@ export class AttemptLaunchPageComponent {
     if (!deadline || left === null) {
       return null;
     }
-    return this.i18n.t('attemptLaunch.deadlineSummary', {
+    return this.i18n.t('attemptLaunch.deadlineValue', {
       date: formatDate(deadline, 'dd/MM, HH:mm', this.i18n.locale()),
       left: formatTimeLeft(this.i18n, left),
     });
@@ -498,6 +511,14 @@ export class AttemptLaunchPageComponent {
       hasCode: this.visibleCode() !== null,
       codeExpired: this.codeExpired(),
     }),
+  );
+  /** Linking an app that is already open only helps while a code is, or can be, requested. */
+  readonly pairingApplies = computed(() =>
+    (['empty', 'live', 'expired'] as const).some(state => state === this.launchState()),
+  );
+  /** The code to type in an app that is already open: only a live one. */
+  readonly pairingCode = computed(() =>
+    this.launchState() === 'live' ? (this.visibleCode()?.code ?? null) : null,
   );
   /**
    * The one-line `docker run` with the current code, the reason it could not be built, or null

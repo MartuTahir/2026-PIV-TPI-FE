@@ -1,16 +1,19 @@
 import { computed, linkedSignal, Signal, WritableSignal } from '@angular/core';
 
+import { I18nPort } from '../../../../../core/i18n';
 import {
-  humanizeEntryKey,
+  entryLabelOf,
   ownValue,
   PARAMETER_VALUE_DISPLAY,
   ParameterValueDisplay,
+  unitOf,
 } from '../../01-parameters-catalog/data-access/parameter-value-labels';
 import { orderKeys } from '../../01-parameters-catalog/data-access/parameter-value-view';
 import {
   BASE_DIFFICULTIES,
   MAX_LEVEL_CURVE_COUNT,
   MIN_LEVEL_CURVE_COUNT,
+  validateDynamicParameterValue,
   validateParameterValue,
 } from './parameter-value.validator';
 
@@ -31,6 +34,11 @@ export type DeleteBlockReason = 'base-difficulty' | 'first-level';
 export interface ParameterValueSource {
   readonly key: string;
   readonly value: unknown;
+  readonly name?: string;
+  readonly isDynamic?: boolean;
+  readonly valueType?: string;
+  readonly value_type?: string;
+  readonly constraints?: Record<string, unknown> | null;
 }
 
 /** An option the user is adding on top of the existing ones, before saving. */
@@ -73,9 +81,16 @@ export interface ParameterValueDraft {
   readonly parameterDisplay: Signal<ParameterValueDisplay>;
   readonly unitLabel: Signal<string>;
   readonly prefixLabel: Signal<string>;
+  readonly isDynamic: Signal<boolean>;
   readonly isPar15: Signal<boolean>;
+  readonly parameterName: Signal<string>;
   readonly isNumericScalar: Signal<boolean>;
   readonly isStringScalar: Signal<boolean>;
+  readonly isBooleanScalar: Signal<boolean>;
+  readonly booleanScalarValue: Signal<boolean>;
+  /** Dynamic ARRAY/OBJECT parameters are kept as JSON rather than guessed object fields. */
+  readonly isJsonStructure: Signal<boolean>;
+  readonly jsonValueText: WritableSignal<string>;
   readonly isObjectRecord: Signal<boolean>;
   readonly numericScalarValue: Signal<number | ''>;
   readonly stringScalarValue: Signal<string>;
@@ -94,6 +109,9 @@ export interface ParameterValueDraft {
   readonly objectFields: Signal<readonly ObjectField[]>;
   /** Problem of the value, shown once errors are on; empty when there is none. */
   readonly valueError: Signal<string>;
+  /** Translation key for errors driven by a dynamic parameter's declared contract. */
+  readonly valueErrorKey: Signal<string>;
+  readonly hasValueError: Signal<boolean>;
   /** Problems of the added options: missing or repeated names, missing values. */
   readonly extrasError: Signal<string>;
 
@@ -112,6 +130,8 @@ export interface ParameterValueDraft {
   setExtraValue(id: number, value: number | undefined): void;
   /** Replaces a scalar value (number, text or PAR-15 option). */
   setValue(value: unknown): void;
+  setBooleanValue(value: boolean): void;
+  setJsonValueText(value: string): void;
   setObjectField(key: string, value: number | undefined): void;
 }
 
@@ -121,12 +141,40 @@ export interface ParameterValueDraft {
  *
  * @param source The parameter being edited.
  * @param showErrors Whether problems are reported yet (after the first save attempt).
+ * @param i18n Translation port: the labels of the platform's options, the units and the
+ *   messages follow the active language; the name of an option a user adds is kept as typed.
  */
 export function createParameterValueDraft(
   source: Signal<ParameterValueSource>,
   showErrors: Signal<boolean>,
+  i18n: I18nPort,
 ): ParameterValueDraft {
   const draftValue = linkedSignal<unknown>(() => source().value);
+  const isDynamic = computed(() => source().isDynamic === true);
+  const declaredValueType = computed(() => source().valueType ?? source().value_type ?? '');
+  const parameterName = computed(() => {
+    const name = source().name?.trim();
+    return name === undefined || name === '' ? source().key : name;
+  });
+  const isJsonStructure = computed(() => {
+    if (!isDynamic()) return false;
+    const valueType = declaredValueType().toUpperCase();
+    const value = source().value;
+    return (
+      ['ARRAY', 'OBJECT'].includes(valueType) ||
+      (valueType === '' && (Array.isArray(value) || isRecord(value)))
+    );
+  });
+  const jsonValueText = linkedSignal(() =>
+    isJsonStructure() ? (JSON.stringify(source().value, null, 2) ?? '') : '',
+  );
+  const parsedJsonValue = computed(() => {
+    try {
+      return { valid: true, value: JSON.parse(jsonValueText()) as unknown };
+    } catch {
+      return { valid: false, value: undefined };
+    }
+  });
   const extras = linkedSignal<ParameterValueSource, ExtraOption[]>({
     source,
     computation: () => [],
@@ -140,13 +188,18 @@ export function createParameterValueDraft(
   );
 
   const extraRows = computed<readonly ExtraRow[]>(() => {
+    i18n.lang();
     const draft = draftValue();
     const existing = isRecord(draft) ? Object.keys(draft) : [];
     const lastLevel = Math.max(0, ...existing.map(levelNumber));
     return extras().map((extra, index) => {
       if (hasFixedNames()) {
         const level = lastLevel + index + 1;
-        return { ...extra, key: `level_${level}`, label: `Nivel ${level}` };
+        return {
+          ...extra,
+          key: `level_${level}`,
+          label: i18n.t('admin.parameterValues.level', { n: level }),
+        };
       }
       const name = extra.name.trim().replace(/\s+/g, ' ');
       return { ...extra, key: name.toLowerCase().replace(/ /g, '_'), label: name };
@@ -154,6 +207,9 @@ export function createParameterValueDraft(
   });
 
   const finalValue = computed(() => {
+    if (isJsonStructure()) {
+      return parsedJsonValue().value;
+    }
     const draft = draftValue();
     if (!isRecord(draft) || extras().length === 0) {
       return draft;
@@ -170,8 +226,24 @@ export function createParameterValueDraft(
 
   // The kind of control follows the type of the current value, not of the draft,
   // so clearing a field never swaps the control under the user's cursor.
-  const isNumericScalar = computed(() => typeof source().value === 'number');
-  const isStringScalar = computed(() => typeof source().value === 'string');
+  const isNumericScalar = computed(() => {
+    if (!isDynamic()) return typeof source().value === 'number';
+    const valueType = declaredValueType().toUpperCase();
+    return (
+      ['INTEGER', 'DECIMAL'].includes(valueType) ||
+      (valueType === '' && typeof source().value === 'number')
+    );
+  });
+  const isStringScalar = computed(() => {
+    if (!isDynamic()) return typeof source().value === 'string';
+    const valueType = declaredValueType().toUpperCase();
+    return valueType === 'STRING' || (valueType === '' && typeof source().value === 'string');
+  });
+  const isBooleanScalar = computed(() => {
+    if (!isDynamic()) return false;
+    const valueType = declaredValueType().toUpperCase();
+    return valueType === 'BOOLEAN' || (valueType === '' && typeof source().value === 'boolean');
+  });
   const isObjectRecord = computed(() => isRecord(source().value));
 
   const totalLevelsCount = computed(() => {
@@ -196,8 +268,8 @@ export function createParameterValueDraft(
     if (!isRecord(draft)) {
       return [];
     }
+    i18n.lang();
     const display = parameterDisplay();
-    const entryLabels = display.entryLabels ?? {};
     let keys = Object.keys(draft);
     if (isLevelCurve()) {
       keys = [...keys].sort((a, b) => levelNumber(a) - levelNumber(b));
@@ -209,46 +281,70 @@ export function createParameterValueDraft(
     }
     return keys.map(key => ({
       key,
-      label: ownValue(entryLabels, key) ?? humanizeEntryKey(key),
+      label: entryLabelOf(i18n, display, key),
       value: draft[key],
     }));
   });
 
   const extrasError = computed(() => {
     if (!showErrors()) return '';
+    i18n.lang();
     const draft = draftValue();
-    const entryLabels = parameterDisplay().entryLabels ?? {};
+    const display = parameterDisplay();
     const taken = new Set<string>();
     if (isRecord(draft)) {
       for (const key of Object.keys(draft)) {
         taken.add(key.toLowerCase());
-        taken.add((ownValue(entryLabels, key) ?? humanizeEntryKey(key)).toLowerCase());
+        taken.add(entryLabelOf(i18n, display, key).toLowerCase());
       }
     }
     for (const row of extraRows()) {
-      if (!row.key) return 'Poné un nombre a cada opción nueva.';
+      if (!row.key) return i18n.t('admin.parameterValues.errors.extraNameRequired');
       if (taken.has(row.key) || taken.has(row.label.toLowerCase())) {
-        return `Ya existe una opción llamada "${row.label}".`;
+        return i18n.t('admin.parameterValues.errors.extraDuplicate', { name: row.label });
       }
       taken.add(row.key);
       taken.add(row.label.toLowerCase());
-      if (!isFiniteNumber(row.value)) return 'Completá el valor de cada opción nueva.';
+      if (!isFiniteNumber(row.value)) {
+        return i18n.t('admin.parameterValues.errors.extraValueRequired');
+      }
     }
     return '';
   });
 
+  const valueErrorKey = computed(() => {
+    if (!showErrors() || !isDynamic()) return '';
+    const valueType = declaredValueType().toUpperCase();
+    if (isJsonStructure()) {
+      if (jsonValueText().trim() === '') {
+        return 'courses.parameters.dynamicValue.errors.required';
+      }
+      if (!parsedJsonValue().valid) {
+        return 'courses.parameters.invalidJson';
+      }
+    }
+    const value = finalValue();
+    if (value === undefined || value === null || (value === '' && valueType !== 'STRING')) {
+      return 'courses.parameters.dynamicValue.errors.required';
+    }
+    return validateDynamicParameterValue(valueType, value, source().constraints);
+  });
+
   const valueError = computed(() => {
     if (!showErrors()) return '';
+    if (isDynamic()) return '';
+    i18n.lang();
     const draft = draftValue();
     if (draft === undefined || draft === null || draft === '') {
-      return 'El valor es obligatorio.';
+      return i18n.t('admin.parameterValues.errors.valueRequired');
     }
     if (isRecord(draft) && Object.values(draft).some(entry => !isFiniteNumber(entry))) {
-      return 'Completá todos los campos con un número.';
+      return i18n.t('admin.parameterValues.errors.fieldsNeedNumber');
     }
     // An unfinished added option is reported by `extrasError`; validating it here would repeat it.
-    return extrasError() ? '' : validateParameterValue(source().key, finalValue());
+    return extrasError() ? '' : validateParameterValue(source().key, finalValue(), i18n);
   });
+  const hasValueError = computed(() => Boolean(valueError() || valueErrorKey()));
 
   function deleteBlockReason(key: string): DeleteBlockReason | null {
     if (!canAddOptions()) {
@@ -309,11 +405,20 @@ export function createParameterValueDraft(
     extraRows,
     finalValue,
     parameterDisplay,
-    unitLabel: computed(() => parameterDisplay().unit ?? ''),
+    unitLabel: computed(() => {
+      i18n.lang();
+      return unitOf(i18n, parameterDisplay()) ?? '';
+    }),
     prefixLabel: computed(() => parameterDisplay().prefix ?? ''),
+    isDynamic,
     isPar15: computed(() => source().key === 'PAR-15'),
+    parameterName,
     isNumericScalar,
     isStringScalar,
+    isBooleanScalar,
+    booleanScalarValue: computed(() => draftValue() === true),
+    isJsonStructure,
+    jsonValueText,
     isObjectRecord,
     numericScalarValue: computed(() => {
       const draft = draftValue();
@@ -332,13 +437,13 @@ export function createParameterValueDraft(
     hasValidLevelCount,
     objectFields,
     valueError,
+    valueErrorKey,
+    hasValueError,
     extrasError,
 
     labelOf(key: string): string {
       const added = extraRows().find(row => row.key === key);
-      return (
-        added?.label ?? ownValue(parameterDisplay().entryLabels ?? {}, key) ?? humanizeEntryKey(key)
-      );
+      return added?.label ?? entryLabelOf(i18n, parameterDisplay(), key);
     },
     canDeleteField,
     isFixedField,
@@ -362,6 +467,12 @@ export function createParameterValueDraft(
     },
     setValue(value: unknown): void {
       draftValue.set(value);
+    },
+    setBooleanValue(value: boolean): void {
+      draftValue.set(value);
+    },
+    setJsonValueText(value: string): void {
+      jsonValueText.set(value);
     },
     setObjectField(key: string, value: number | undefined): void {
       const draft = draftValue();

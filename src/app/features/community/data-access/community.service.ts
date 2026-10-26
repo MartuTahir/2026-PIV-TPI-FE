@@ -22,6 +22,8 @@ import {
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
+  ModerationAuditPage,
+  ModerationAuditQuery,
   PostComment,
   PostDetail,
   PostAttachment,
@@ -158,7 +160,32 @@ export class CommunityService {
   }
 
   /**
-   * Activity numbers of a cohort. The side block shows its own failure, so there is no global toast.
+   * One page of the cohort moderation audit log, newest first.
+   *
+   * @param query Signal emitting the audit query, or `undefined` to keep it idle.
+   * @returns Resource with the requested page of audit entries.
+   */
+  moderationAuditPage(
+    query: () => ModerationAuditQuery | undefined,
+  ): HttpResourceRef<ModerationAuditPage | undefined> {
+    return this.http.resource<ModerationAuditPage>(() => {
+      const current = query();
+      if (!current) return undefined;
+      let params = new HttpParams().set('page', current.page).set('size', current.size);
+      if (current.action) params = params.set('action', current.action);
+      if (current.moderatorUserId) {
+        params = params.set('moderator_user_id', current.moderatorUserId);
+      }
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/moderation-audit`,
+        params,
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
+   * Activity numbers of a cohort (`/summary`, open to any member). The side block shows its own failure, so there is no global toast.
    *
    * @param cohortId Signal with the cohort, or `undefined` to keep it idle.
    * @returns Resource with the stats.
@@ -168,7 +195,7 @@ export class CommunityService {
       const current = cohortId();
       if (!current) return undefined;
       return {
-        url: `${COMMUNITY_BASE}/cohorts/${current}/stats`,
+        url: `${COMMUNITY_BASE}/cohorts/${current}/summary`,
         params: new HttpParams(),
         context: INLINE_FAILURE.context,
       };
@@ -335,6 +362,29 @@ export class CommunityService {
   }
 
   /**
+   * Reactive resource tracking the thread of a post, automatically reloading when the
+   * query signal changes and preventing response races.
+   *
+   * @param query Signal returning the postId and optional page/size, or undefined when idle.
+   * @returns Resource exposing value, status, isLoading and error signals.
+   */
+  postThreadResource(
+    query: () => { postId: string; page?: number; size?: number } | undefined,
+  ): HttpResourceRef<PostDetail | undefined> {
+    return this.http.resource<PostDetail>(() => {
+      const current = query();
+      if (!current?.postId) return undefined;
+      let params = new HttpParams();
+      if (current.page !== undefined) params = params.set('page', current.page);
+      if (current.size !== undefined) params = params.set('size', current.size);
+      return {
+        url: `${COMMUNITY_BASE}/posts/${current.postId}`,
+        params,
+      };
+    });
+  }
+
+  /**
    * Retrieves the full thread of a post with ordered answers.
    */
   getPostThread(postId: string, page = 0, size = 50): Observable<PostDetail> {
@@ -384,6 +434,33 @@ export class CommunityService {
   deleteAttachment(attachmentId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/attachments/${attachmentId}`);
   }
+  /**
+   * Officially validates a post (challenge resolution) as teacher/docente.
+   */
+  validatePost(postId: string): Observable<void> {
+    return this.http.post<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`, null);
+  }
+
+  /**
+   * Removes official teacher validation from a post.
+   */
+  invalidatePost(postId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`);
+  }
+
+  /**
+   * Officially validates an answer as teacher/docente.
+   */
+  validateAnswer(answerId: string): Observable<void> {
+    return this.http.post<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`, null);
+  }
+
+  /**
+   * Removes official teacher validation from an answer.
+   */
+  invalidateAnswer(answerId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`);
+  }
 
   /**
    * Requests a one-minute Garage URL for a supported attachment. This authenticated request is
@@ -403,7 +480,8 @@ export class CommunityService {
   /**
    * PUTs only the file bytes to the signed storage URL. A standalone XHR is used because browser
    * fetch has no upload progress events. Credentials are disabled and no application HTTP client,
-   * interceptor, cookie, or Authorization header is involved in this cross-origin request.
+   * interceptor, or Authorization header is involved. The platform edge rewrites signed URLs to its
+   * same-origin /_s3/ proxy, which strips cookies before forwarding to storage.
    *
    * @param uploadUrl Signed URL returned by the community API.
    * @param file Original file selected by the user.
@@ -417,7 +495,9 @@ export class CommunityService {
     onProgress: (percent: number) => void,
   ): Observable<void> {
     return new Observable<void>(subscriber => {
-      if (new URL(uploadUrl).origin === globalThis.location?.origin) {
+      // Same-origin is allowed only through the edge's /_s3/ storage proxy, which strips cookies.
+      const target = new URL(uploadUrl, globalThis.location?.href);
+      if (target.origin === globalThis.location?.origin && !target.pathname.startsWith('/_s3/')) {
         subscriber.error(new Error('Attachment storage URL must use a separate origin'));
         return;
       }

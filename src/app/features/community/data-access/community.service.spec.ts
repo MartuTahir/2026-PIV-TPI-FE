@@ -22,6 +22,7 @@ import {
   CohortMe,
   FeedPage,
   Forum,
+  ModerationAuditQuery,
   PostComment,
   PostDetail,
   TagResponse,
@@ -601,6 +602,18 @@ describe('CommunityService', () => {
     expect(xhrConstructor).not.toHaveBeenCalled();
   });
 
+  it('uploads through the same-origin storage proxy, which strips cookies before storage', () => {
+    vi.stubGlobal('XMLHttpRequest', MockUploadXhr);
+    const proxiedUrl = `${globalThis.location.origin}/_s3/community-attachments/pending/a?X-Amz-Signature=x`;
+
+    service
+      .uploadAttachmentBytes(proxiedUrl, new File(['code'], 'Main.java'), 'text/x-java', vi.fn())
+      .subscribe();
+
+    expect(MockUploadXhr.last.method).toBe('PUT');
+    expect(MockUploadXhr.last.url).toBe(proxiedUrl);
+  });
+
   it('confirms an uploaded object against its post and upload id', () => {
     const attachment = {
       id: 'attachment-1',
@@ -752,6 +765,62 @@ describe('CommunityService', () => {
     });
   });
 
+  it('validates a post with POST /community/posts/{postId}/validation', () => {
+    httpMock.post.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.validatePost('p-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.post).toHaveBeenCalledWith('/community/posts/p-1/validation', null);
+    expect(completed).toBe(true);
+  });
+
+  it('invalidates a post with DELETE /community/posts/{postId}/validation', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.invalidatePost('p-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/posts/p-1/validation');
+    expect(completed).toBe(true);
+  });
+
+  it('validates an answer with POST /community/answers/{answerId}/validation', () => {
+    httpMock.post.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.validateAnswer('a-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.post).toHaveBeenCalledWith('/community/answers/a-1/validation', null);
+    expect(completed).toBe(true);
+  });
+
+  it('invalidates an answer with DELETE /community/answers/{answerId}/validation', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.invalidateAnswer('a-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/answers/a-1/validation');
+    expect(completed).toBe(true);
+  });
+
   describe('side column resources', () => {
     type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
 
@@ -759,7 +828,7 @@ describe('CommunityService', () => {
     const requestOf = (call: number): (() => Request) =>
       httpMock.resource.mock.calls[call][0] as () => Request;
 
-    it('asks for the stats of the cohort without a toast', () => {
+    it('asks for the summary of the cohort without a toast', () => {
       const cohortId = signal<string | undefined>(undefined);
       service.stats(cohortId);
 
@@ -767,7 +836,7 @@ describe('CommunityService', () => {
 
       cohortId.set(mockCohortId);
       const request = requestOf(0)();
-      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/stats`);
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/summary`);
       expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
@@ -799,6 +868,48 @@ describe('CommunityService', () => {
       expect(request?.params.get('size')).toBe('3');
       expect(request?.params.has('forum_id')).toBe(false);
       expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+  });
+
+  describe('moderation audit resource', () => {
+    type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
+
+    const requestOf = (call: number): (() => Request) =>
+      httpMock.resource.mock.calls[call][0] as () => Request;
+
+    it('asks for the moderation audit page with pagination and optional filters without a toast', () => {
+      const query = signal<ModerationAuditQuery | undefined>(undefined);
+      service.moderationAuditPage(query);
+
+      expect(requestOf(0)()).toBeUndefined();
+
+      query.set({
+        cohortId: mockCohortId,
+        page: 0,
+        size: 10,
+        action: 'HIDE_CONTENT',
+        moderatorUserId: 'mod-1',
+      });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/moderation-audit`);
+      expect(request?.params.get('page')).toBe('0');
+      expect(request?.params.get('size')).toBe('10');
+      expect(request?.params.get('action')).toBe('HIDE_CONTENT');
+      expect(request?.params.get('moderator_user_id')).toBe('mod-1');
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('omits action and moderator when filters are empty', () => {
+      const query = signal<ModerationAuditQuery | undefined>(undefined);
+      service.moderationAuditPage(query);
+
+      query.set({ cohortId: mockCohortId, page: 2, size: 20 });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/moderation-audit`);
+      expect(request?.params.get('page')).toBe('2');
+      expect(request?.params.get('size')).toBe('20');
+      expect(request?.params.has('action')).toBe(false);
+      expect(request?.params.has('moderator_user_id')).toBe(false);
     });
   });
 });

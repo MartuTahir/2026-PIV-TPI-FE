@@ -30,11 +30,14 @@ export function badgeReason(i18n: I18nPort, badge: StudentBadge): string {
 export function badgeDate(i18n: I18nPort, isoDate?: string): string {
   const date = isoDate ? new Date(isoDate) : null;
   if (!date || Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(i18n.lang() === 'en' ? 'en-US' : 'es-AR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date);
+  return new Intl.DateTimeFormat(
+    i18n.lang() === 'en' ? 'en-US' : i18n.lang() === 'pt' ? 'pt-BR' : 'es-AR',
+    {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    },
+  ).format(date);
 }
 
 /**
@@ -49,6 +52,7 @@ export function badgeShowcaseItem(
   i18n: I18nPort,
   badge: StudentBadge,
   earned: boolean,
+  imageUrl?: string,
 ): GenericAchievementBadge {
   const reason = badgeReason(i18n, badge);
   const date = earned ? badgeDate(i18n, badge.grantedIn) : '';
@@ -57,6 +61,8 @@ export function badgeShowcaseItem(
   return {
     id: badge.badgeId,
     label: badge.name,
+    imageUrl,
+    imageAlt: '',
     art: insigniaArtOf(badge.code),
     // Badges sharing an art (bronze, silver and gold milestones) differ by their own color
     color: insigniaColorOf(badge.code),

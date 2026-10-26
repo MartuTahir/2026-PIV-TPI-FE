@@ -26,6 +26,7 @@ import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { generateIdempotencyKey } from '../../../02-parameter-mutation/data-access/idempotency-key';
 import {
   Alert,
+  AlertPageQuery,
   AlertNotificationRequest,
   AlertStatus,
   AlertThreshold,
@@ -42,6 +43,10 @@ import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/ale
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
 import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-alert-drawer.component';
 import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-alerts-list.component';
+import {
+  NewAlertItemDrawerComponent,
+  NewAlertItemKind,
+} from '../../ui/new-item-drawer/new-item-drawer.component';
 import { ALERTS_HELP_TOPICS } from '../../help-topics';
 
 /**
@@ -65,6 +70,7 @@ import { ALERTS_HELP_TOPICS } from '../../help-topics';
     AlertThresholdTableComponent,
     ManualAlertDrawerComponent,
     ManualAlertsListComponent,
+    NewAlertItemDrawerComponent,
     TPipe,
   ],
   templateUrl: './alerts-page.component.html',
@@ -107,7 +113,7 @@ export class AlertsPageComponent {
       {
         id: 'manual',
         label: this.i18n.t('admin.alerts.manual.list.tab'),
-        count: this.manualAlerts().length,
+        count: this.summary()?.manualAlerts,
       },
     ];
   });
@@ -117,8 +123,41 @@ export class AlertsPageComponent {
 
   /** Reactive resources. The course filter of the alerts tab narrows the list on the client. */
   readonly thresholdsResource = this.alertsService.thresholdsResource();
-  readonly alertsResource = this.alertsService.alertsResource(this.statusFilter);
-  readonly manualAlertsResource = this.alertsService.manualAlertsResource();
+  readonly alertQuery = signal<AlertPageQuery>(
+    { page: 0, size: 6 },
+    {
+      equal: (a, b) =>
+        a.page === b.page &&
+        a.size === b.size &&
+        a.status === b.status &&
+        a.courseId === b.courseId &&
+        Boolean(a.platform) === Boolean(b.platform) &&
+        (a.q ?? '') === (b.q ?? '') &&
+        Boolean(a.globalMatch) === Boolean(b.globalMatch) &&
+        (a.indicators?.length ?? 0) === (b.indicators?.length ?? 0) &&
+        (a.courses?.length ?? 0) === (b.courses?.length ?? 0),
+    },
+  );
+  readonly manualPage = signal(0);
+  readonly alertsResource = this.alertsService.alertsPage(
+    this.alertQuery,
+    computed(() => this.activeTab() === 'alerts'),
+  );
+  readonly manualQuery = computed(() => ({ page: this.manualPage(), size: 10 }));
+  readonly manualAlertsResource = this.alertsService.manualAlertsPage(
+    this.manualQuery,
+    computed(() => this.activeTab() === 'manual'),
+  );
+  readonly summaryResource = this.alertsService.summaryResource();
+  readonly summary = computed(() =>
+    this.summaryResource.hasValue() ? this.summaryResource.value() : undefined,
+  );
+  readonly alertsTotal = computed(() =>
+    this.alertsResource.hasValue() ? this.alertsResource.value().totalElements : 0,
+  );
+  readonly manualTotal = computed(() =>
+    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value().totalElements : 0,
+  );
 
   /** Thresholds list */
   // value() throws while a resource is in error (Angular 22): read it only when there is one.
@@ -128,12 +167,12 @@ export class AlertsPageComponent {
 
   /** Alerts list */
   readonly alerts = computed<Alert[]>(() =>
-    this.alertsResource.hasValue() ? this.alertsResource.value() : [],
+    this.alertsResource.hasValue() ? this.alertsResource.value().content : [],
   );
 
   /** Manual alerts already sent (#11865), newest first. */
   readonly manualAlerts = computed<ManualAlert[]>(() =>
-    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value() : [],
+    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value().content : [],
   );
 
   /** Who wrote each manual alert, by user id: the list never shows the id. */
@@ -157,15 +196,16 @@ export class AlertsPageComponent {
    */
   readonly isLoading = computed(
     () =>
-      (this.thresholdsResource.isLoading() && !this.thresholdsResource.hasValue()) ||
-      (this.alertsResource.isLoading() && !this.alertsResource.hasValue()) ||
-      (this.activeTab() === 'manual' &&
-        this.manualAlertsResource.isLoading() &&
-        !this.manualAlertsResource.hasValue()),
+      this.activeTab() === 'thresholds' &&
+      this.thresholdsResource.isLoading() &&
+      !this.thresholdsResource.hasValue(),
   );
 
   /** Mutation in progress */
   readonly isMutating = signal<boolean>(false);
+
+  /** "New" chooser drawer control */
+  readonly isNewItemOpen = signal<boolean>(false);
 
   /** Modal control */
   readonly isModalOpen = signal<boolean>(false);
@@ -213,9 +253,7 @@ export class AlertsPageComponent {
   });
 
   /** Total active alerts count */
-  readonly activeAlertsCount = computed(
-    () => this.alerts().filter(a => a.status === 'ACTIVE').length,
-  );
+  readonly activeAlertsCount = computed(() => this.summary()?.activeAlerts);
 
   constructor() {
     // A course is shown by its name: ask for the name of each one the page lists.
@@ -234,11 +272,17 @@ export class AlertsPageComponent {
     });
     // The manual alerts list names their authors.
     effect(() => this.userLookup.request(this.manualAlerts().map(alert => alert.createdBy)));
+    effect(() => {
+      if (this.manualAlertsResource.hasValue()) {
+        const last = Math.max(0, Math.ceil(this.manualTotal() / 10) - 1);
+        if (this.manualPage() > last) this.manualPage.set(last);
+      }
+    });
     // The backend evaluates the thresholds on its own schedule: the page only reads the result
     // again, silently, so what the admin sees is always current. No button, no message.
-    pollEvery(() => this.reloadAll(), {
+    pollEvery(() => this.refreshVisible(), {
       isBusy: () =>
-        this.thresholdsResource.isLoading() ||
+        this.summaryResource.isLoading() ||
         this.alertsResource.isLoading() ||
         this.manualAlertsResource.isLoading(),
     });
@@ -252,6 +296,26 @@ export class AlertsPageComponent {
   selectTab(id: string): void {
     if (id === 'thresholds' || id === 'alerts' || id === 'manual') {
       this.activeTab.set(id);
+      if (id === 'thresholds') this.thresholdsResource.reload();
+    }
+  }
+
+  /** Opens the drawer that asks what to create (the single "New" button). */
+  openNewItem(): void {
+    this.isNewItemOpen.set(true);
+  }
+
+  closeNewItem(): void {
+    this.isNewItemOpen.set(false);
+  }
+
+  /** Swaps the chooser for the form of the picked kind, which keeps its own behaviour. */
+  startNewItem(kind: NewAlertItemKind): void {
+    this.closeNewItem();
+    if (kind === 'alert') {
+      this.openManualAlert();
+    } else if (kind === 'threshold') {
+      this.openCreateModal();
     }
   }
 
@@ -411,7 +475,9 @@ export class AlertsPageComponent {
         );
         // The new alert is listed in its own tab: show it there.
         this.activeTab.set('manual');
+        this.manualPage.set(0);
         this.manualAlertsResource.reload();
+        this.summaryResource.reload();
       },
       error: (err: unknown) => {
         this.isSendingManualAlert.set(false);
@@ -423,9 +489,10 @@ export class AlertsPageComponent {
     });
   }
 
-  reloadAll(): void {
-    this.thresholdsResource.reload();
-    this.alertsResource.reload();
-    this.manualAlertsResource.reload();
+  /** Poll counters and the visible window, never configuration or hidden histories. */
+  refreshVisible(): void {
+    this.summaryResource.reload();
+    if (this.activeTab() === 'alerts') this.alertsResource.reload();
+    if (this.activeTab() === 'manual') this.manualAlertsResource.reload();
   }
 }

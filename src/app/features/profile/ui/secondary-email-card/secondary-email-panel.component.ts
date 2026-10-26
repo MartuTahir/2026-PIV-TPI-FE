@@ -21,6 +21,9 @@ const ERROR_KEYS: Record<string, string> = {
 /**
  * Owns the backup-email requests. The profile page is not assembled here;
  * this panel is what gets mounted later, and it keeps the card free of HTTP.
+ * It does not read the profile on creation: the profile page seeds the shared
+ * state with the `/me` it already loaded, and this panel reloads it only after
+ * its own changes.
  */
 @Component({
   selector: 'app-secondary-email-panel',
@@ -55,10 +58,6 @@ export class SecondaryEmailPanelComponent {
   protected readonly unlinkRequired = signal(false);
   protected readonly outcome = signal<SecondaryEmailResult | null>(null);
   private pendingEmail = '';
-
-  constructor() {
-    this.reload();
-  }
 
   request(email: string, acceptGoogleUnlink = false): void {
     this.pendingEmail = email;

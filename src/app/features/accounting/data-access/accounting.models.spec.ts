@@ -11,6 +11,13 @@ describe('ITEM_SCOPE_SECTIONS', () => {
     expect(red).toEqual(['PRACTICAL_ONLY']);
   });
 
+  it('paints Teóricos green, a fill that does not change hue with the palette', () => {
+    const theory = sections.find(section => section.scope === 'THEORETICAL_ONLY');
+
+    expect(theory?.tone).toBe('success');
+    expect(theory?.appearance).toBe('solid');
+  });
+
   it('gives every category a distinct tone + appearance, except accessories, which share the general gold', () => {
     const look = (scope: string): string => {
       const section = sections.find(candidate => candidate.scope === scope);

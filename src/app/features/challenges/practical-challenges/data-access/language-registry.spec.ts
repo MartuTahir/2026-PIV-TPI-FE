@@ -49,6 +49,29 @@ describe('language registry', () => {
     expect(monacoLanguageForPath('Main.java')).toBe('java');
   });
 
+  it('resolves frontend paths to their Monaco language identifiers', () => {
+    const frontendLanguages = [
+      ['frontend/src/Main.java', 'java'],
+      ['frontend/package.json', 'json'],
+      ['frontend/angular.json', 'json'],
+      ['frontend/src/main.ts', 'typescript'],
+      ['frontend/src/app/app.component.ts', 'typescript'],
+      ['frontend/src/main.js', 'javascript'],
+      ['frontend/src/index.html', 'html'],
+      ['frontend/src/styles.css', 'css'],
+      ['frontend/src/styles.scss', 'scss'],
+      ['frontend/README.md', 'markdown'],
+      ['frontend/config.yml', 'yaml'],
+      ['frontend/config.yaml', 'yaml'],
+      ['frontend/src/assets/logo.xml', 'xml'],
+      ['frontend/src/generated.asset', 'plaintext'],
+    ] as const;
+
+    for (const [path, language] of frontendLanguages) {
+      expect(monacoLanguageForPath(path)).toBe(language);
+    }
+  });
+
   it('lays out an SQL challenge as a statement, a starter and no project', () => {
     const sql = languageDefinition('SQL');
     expect(sql.label).toBe('SQL');

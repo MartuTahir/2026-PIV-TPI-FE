@@ -6,6 +6,12 @@ import { inject, signal } from '@angular/core';
 import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
+import type {
+  CourseContent,
+  CourseContentDraft,
+} from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
 
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -48,6 +54,26 @@ let wireSections: BackendGraphViewSection[] | null = null;
 /** Makes the next graph read fail, to exercise the map's fallback to the section DTOs. */
 let graphFails = false;
 let graphReads = 0;
+let publishResult: Observable<CourseContent>;
+let publishCourseContent: (
+  courseCohortId: string,
+  draft: CourseContentDraft,
+  courseSectionId?: string,
+) => Observable<CourseContent>;
+
+const uploadedCourseContent: CourseContent = {
+  id: 'content-uploaded-1',
+  courseCohortId: COURSE_SEED_ID,
+  courseSectionId: 'section-1',
+  type: 'FILE',
+  title: 'apunte.pdf',
+  externalUrl: null,
+  fileName: 'apunte.pdf',
+  contentType: 'application/pdf',
+  size: 1024,
+  status: 'READY',
+  createdDatetime: '2026-10-24T10:00:00Z',
+};
 
 /**
  * The open roadmap as `GET /roadmaps/{id}/graph` carries it, with the positions the teacher saved
@@ -134,6 +160,8 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     wireSections = null;
     graphFails = false;
     graphReads = 0;
+    publishResult = of(uploadedCourseContent);
+    publishCourseContent = vi.fn(() => publishResult);
   });
   afterEach(() => {
     localStorage.clear();
@@ -146,6 +174,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         provideSpanishI18n(),
+        {
+          provide: CohortGroupsService,
+          useValue: { listGroups: () => ({ value: signal([]), error: () => undefined }) },
+        },
         // The map opens the Motor preview when the staff enters a challenge node.
         { provide: RoadmapRoleService, useValue: { role: (): string => 'TEACHER' } },
         // The map reads its nodes, positions and relations from the graph view (T-18.5).
@@ -156,6 +188,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
           useValue: {
             getCohortById: (): Observable<object> => of({ courseBaseName: 'Programación IV' }),
           },
+        },
+        {
+          provide: CourseContentService,
+          useValue: { publish: publishCourseContent },
         },
         {
           provide: ChallengePoolStore,
@@ -193,6 +229,35 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(kinds).toContain('section');
     expect(kinds).toContain('node');
     expect(component.edges().length).toBeGreaterThan(0);
+  });
+
+  it('publishes uploaded content in the page container and returns the confirmed content', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const file = new File(['content'], 'apunte.pdf', { type: 'application/pdf' });
+    const draft: CourseContentDraft = { type: 'FILE', title: 'apunte.pdf', file };
+
+    component.onAssistantContentUpload({ draft, courseSectionId: 'section-1' });
+    fixture.detectChanges();
+
+    expect(publishCourseContent).toHaveBeenCalledWith(COURSE_SEED_ID, draft, 'section-1');
+    expect(component.uploadedContent()).toEqual(uploadedCourseContent);
+    expect(component.contentUploadPending()).toBe(false);
+  });
+
+  it('keeps raw backend details out of content upload errors', async () => {
+    publishResult = throwError(() => ({ status: 500, error: { detail: 'internal stack trace' } }));
+    const fixture = await create();
+    const component = fixture.componentInstance;
+
+    component.onAssistantContentUpload({
+      draft: { type: 'LINK', title: 'Guía', url: 'https://example.test' },
+      courseSectionId: 'section-1',
+    });
+
+    expect(component.contentUploadError()).not.toContain('internal stack trace');
+    expect(component.contentUploadError()).not.toBeNull();
+    expect(component.contentUploadPending()).toBe(false);
   });
 
   it('leaves the units to Courses: none is created, edited or removed from the map (T-37.1)', async () => {
@@ -425,14 +490,23 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const buttonsOf = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement[] =>
       Array.from(dialogOf(fixture)?.querySelectorAll<HTMLButtonElement>('button') ?? []);
 
-    const deleteButton = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement => {
-      const button = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.side-actions button',
-        ),
-      ).find(b => b.textContent?.trim() === 'Borrar');
-      if (!button) throw new Error('delete button not rendered');
-      return button;
+    const menuTrigger = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement => {
+      const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.side-primary generic-dropdown button',
+      );
+      if (!trigger) throw new Error('actions menu not rendered');
+      return trigger;
+    };
+
+    /** Opens the "more actions" menu of the selected node and returns its delete entry. */
+    const deleteButton = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLElement => {
+      menuTrigger(fixture).click();
+      fixture.detectChanges();
+      const item = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+        entry => entry.textContent?.trim() === 'Borrar',
+      );
+      if (!item) throw new Error('delete entry not rendered in the menu');
+      return item;
     };
 
     it('asks first, names the node and removes nothing yet', async () => {
@@ -519,12 +593,12 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(dialogOf(fixture)).toBeNull();
     });
 
-    it('gives the focus back to the delete button when it is cancelled', async () => {
+    it('gives the focus back to the actions menu when it is cancelled', async () => {
       const { fixture } = await withSelectedNode();
-      const trigger = deleteButton(fixture);
+      const trigger = menuTrigger(fixture);
       trigger.focus();
 
-      trigger.click();
+      deleteButton(fixture).click();
       fixture.detectChanges();
       expect(dialogOf(fixture)).not.toBeNull();
 
@@ -557,9 +631,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const [a, b, target] = ids.slice(-3);
 
     component.select(target);
+    component.requirementsSectionOpen.set(true);
     fixture.detectChanges();
     const rulesButton = Array.from(
-      root.querySelectorAll<HTMLElement>('.side-actions generic-button'),
+      root.querySelectorAll<HTMLElement>('.side-fold-body generic-button'),
     ).find(button => button.textContent?.includes('Reglas'));
     rulesButton?.click();
     fixture.detectChanges();
@@ -735,26 +810,57 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     function seedWithSubsection(): void {
       const seed = roadmapSeed();
       seed.sections[0].subsections = [
-        { id: 'sub-1', name: 'Bosque de práctica', xpThreshold: 0, order: 99, activities: [] },
+        {
+          id: 'sub-1',
+          name: 'Bosque de práctica',
+          xpThreshold: 0,
+          order: 99,
+          activities: [],
+          parentSectionId: seed.sections[0].id,
+        },
       ];
       localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
     }
 
-    it('lists the subsections of the selected unit, each with its own add-a-challenge button', async () => {
+    /** The "Subsections" list of the open panel. */
+    function subsectionList(fixture: ComponentFixture<CourseMapPageComponent>, of: string) {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        `section[aria-label="Subsecciones de ${of}"]`,
+      );
+    }
+
+    /** A button of the side panel by its text. */
+    function buttonByText(
+      fixture: ComponentFixture<CourseMapPageComponent>,
+      text: string,
+    ): HTMLButtonElement | undefined {
+      return [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ].find(button => button.textContent?.trim() === text);
+    }
+
+    it('lists the subsections of the selected unit, and a row opens one', async () => {
       seedWithSubsection();
       const fixture = await create();
       const component = fixture.componentInstance;
-      const root = fixture.nativeElement as HTMLElement;
-
-      component.select(component.sections()[0]?.id ?? '');
+      const unit = component.sections()[0];
+      component.select(unit.id);
       fixture.detectChanges();
 
-      const list = root.querySelector('.side-subsections');
-      expect(list?.getAttribute('aria-label')).toBe('Subsecciones de la unidad');
-      expect(list?.textContent).toContain('Bosque de práctica · Nodos: 0');
-      expect(list?.querySelector('button')?.getAttribute('aria-label')).toBe(
-        'Agregar un desafío a la subsección Bosque de práctica',
-      );
+      const list = subsectionList(fixture, unit.name);
+      expect(list?.querySelector('h3')?.textContent).toContain('Subsecciones (1)');
+      expect(list?.textContent).toContain('Bosque de práctica');
+      expect(list?.textContent).toContain('Nodos: 0 · Subsecciones: 0');
+
+      list?.querySelector<HTMLButtonElement>('button.row')?.click();
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(component.selected()?.id).toBe('sub-1');
+      expect(root.querySelector('.side-head')?.textContent).toContain('Subsección');
+      expect(root.textContent).toContain(`Volver a ${unit.name}`);
+      // A zone is not managed in Courses, a unit is
+      expect(root.textContent).not.toContain('Las unidades se gestionan en Materias');
     });
 
     it('creates the challenge inside the subsection, not in its unit', async () => {
@@ -763,12 +869,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       const component = fixture.componentInstance;
       const unitId = component.sections()[0]?.id ?? '';
       const unitNodesBefore = component.store.sectionById(unitId)?.activities.length;
-      component.select(unitId);
+      component.select('sub-1');
       fixture.detectChanges();
 
-      (fixture.nativeElement as HTMLElement)
-        .querySelector<HTMLButtonElement>('.side-subsections button')
-        ?.click();
+      buttonByText(fixture, '+ Nodo en esta subsección')?.click();
       component.onSave({
         title: 'Quiz del bosque',
         description: '',
@@ -783,14 +887,18 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(component.store.sectionById(unitId)?.activities.length).toBe(unitNodesBefore);
     });
 
-    it('shows no subsection list for a unit without them', async () => {
+    it('says a unit has no subsections yet, and still offers to add one', async () => {
       const fixture = await create();
       const component = fixture.componentInstance;
+      const unit = component.sections()[0];
 
-      component.select(component.sections()[0]?.id ?? '');
+      component.select(unit.id);
       fixture.detectChanges();
 
-      expect((fixture.nativeElement as HTMLElement).querySelector('.side-subsections')).toBeNull();
+      const list = subsectionList(fixture, unit.name);
+      expect(list?.textContent).toContain('Subsecciones (0)');
+      expect(list?.textContent).toContain('Todavía no tiene subsecciones.');
+      expect(buttonByText(fixture, '+ Subsección')).toBeTruthy();
     });
 
     /** The seed course with a zone that has a challenge in its second unit. */
@@ -839,10 +947,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       component.select(unitId);
       fixture.detectChanges();
 
-      [...root.querySelectorAll<HTMLButtonElement>('button')]
-        .find(button => button.textContent?.trim() === '+ Zona')
-        ?.click();
+      buttonByText(fixture, '+ Subsección')?.click();
       fixture.detectChanges();
+      expect(component.zoneParent()).toBe(unitId);
+      expect(root.querySelector('form[aria-label]')).toBeTruthy();
       component.zoneDraft.set('Cueva de integración');
       component.saveNewZone(unitId, new Event('submit'));
       fixture.detectChanges();
@@ -885,12 +993,12 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(offered).not.toContain('zone-1');
     });
 
-    it('opens the rules editor of a zone from its row and saves its rule', async () => {
-      const { unitId } = seedWithZoneNode();
+    it('opens the rules editor of a zone from its panel and saves its rule', async () => {
+      seedWithZoneNode();
       const fixture = await create();
       const component = fixture.componentInstance;
       const firstUnit = component.sections()[0].id;
-      component.select(unitId);
+      component.select('zone-1');
       fixture.detectChanges();
 
       (fixture.nativeElement as HTMLElement)
@@ -906,12 +1014,12 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(component.zoneRulesFor()).toBeNull();
     });
 
-    it('creates a zone inside a zone from the zone row, and draws it as a group too', async () => {
-      const { unitId } = seedWithZoneNode();
+    it('creates a zone inside a zone from its panel, and draws it as a group too', async () => {
+      seedWithZoneNode();
       const fixture = await create();
       const component = fixture.componentInstance;
       const root = fixture.nativeElement as HTMLElement;
-      component.select(unitId);
+      component.select('zone-1');
       fixture.detectChanges();
 
       root
@@ -926,9 +1034,179 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       const inner = component.store.sectionById('zone-1')?.subsections ?? [];
       expect(inner.map(zone => zone.name)).toEqual(['Claro del bosque']);
       expect(component.groupBounds().map(group => group.id)).toContain(inner[0].id);
-      expect(root.querySelector('.side-subsections-inner')?.textContent).toContain(
+      expect(subsectionList(fixture, 'Bosque de práctica')?.textContent).toContain(
         'Claro del bosque',
       );
+      expect(root.textContent).toContain('Subsecciones (1)');
+    });
+
+    it('renames a zone from its panel, keeping the rest of it', async () => {
+      seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      component.select('zone-1');
+      fixture.detectChanges();
+
+      buttonByText(fixture, 'Editar nombre')?.click();
+      fixture.detectChanges();
+      expect(component.zoneRename()).toEqual({ id: 'zone-1', draft: 'Bosque de práctica' });
+      component.zoneRename.set({ id: 'zone-1', draft: 'Bo' });
+      component.saveZoneRename(new Event('submit'));
+      expect(component.zoneError()).toBe('Entre 3 y 80 caracteres');
+
+      component.zoneRename.set({ id: 'zone-1', draft: 'Bosque encantado' });
+      component.saveZoneRename(new Event('submit'));
+      fixture.detectChanges();
+
+      const zone = component.store.sectionById('zone-1');
+      expect(zone?.name).toBe('Bosque encantado');
+      expect(zone?.activities.map(a => a.id)).toEqual(['zone-node']);
+      expect(component.zoneRename()).toBeNull();
+    });
+
+    it('deletes a zone after asking, and goes back to the section that held it', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      component.select('zone-1');
+      fixture.detectChanges();
+
+      buttonByText(fixture, 'Borrar')?.click();
+      fixture.detectChanges();
+      expect(component.zoneRemoveTarget()).toEqual({
+        id: 'zone-1',
+        label: 'Bosque de práctica',
+        parentId: unitId,
+      });
+      expect(component.store.sectionById('zone-1')).toBeTruthy();
+
+      component.confirmRemoveZone();
+      fixture.detectChanges();
+
+      expect(component.store.sectionById('zone-1')).toBeUndefined();
+      expect(component.store.sectionById(unitId)?.subsections ?? []).toEqual([]);
+      expect(component.selected()?.id).toBe(unitId);
+    });
+
+    it('does not delete a zone that still holds zones: the inner ones go first', async () => {
+      seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      component.select('zone-1');
+      component.openNewZone('zone-1');
+      component.zoneDraft.set('Claro del bosque');
+      component.saveNewZone('zone-1', new Event('submit'));
+      fixture.detectChanges();
+
+      expect(buttonByText(fixture, 'Borrar')?.disabled).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'primero borrá las subsecciones que tiene adentro',
+      );
+      component.requestRemoveZone('zone-1');
+      expect(component.zoneRemoveTarget()).toBeNull();
+    });
+
+    it('offers neither renaming nor deleting a unit: units are managed in Courses', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      expect(buttonByText(fixture, 'Editar nombre')).toBeUndefined();
+      expect(buttonByText(fixture, 'Borrar')).toBeUndefined();
+      component.requestRemoveZone(unitId);
+      expect(component.zoneRemoveTarget()).toBeNull();
+    });
+
+    it('leaves the name and the removal of a subsection made in General to General', async () => {
+      const seed = roadmapSeed();
+      seed.sections[0].subsections = [
+        {
+          id: 'from-courses',
+          name: 'Práctica guiada',
+          xpThreshold: 0,
+          order: 1,
+          activities: [],
+          parentSectionId: seed.sections[0].id,
+          courseSectionId: 'courses-practice',
+        },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      component.select('from-courses');
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Esta subsección viene de General',
+      );
+      expect(buttonByText(fixture, 'Editar nombre')).toBeUndefined();
+      expect(buttonByText(fixture, 'Borrar')).toBeUndefined();
+      // Everything else of a zone stays: its challenges, its rules and its own subsections
+      expect(buttonByText(fixture, '+ Nodo en esta subsección')).toBeTruthy();
+      expect(buttonByText(fixture, 'Reglas')).toBeTruthy();
+      expect(buttonByText(fixture, '+ Subsección')).toBeTruthy();
+      component.openZoneRename('from-courses');
+      component.requestRemoveZone('from-courses');
+      expect(component.zoneRename()).toBeNull();
+      expect(component.zoneRemoveTarget()).toBeNull();
+    });
+  });
+
+  describe('side panel of a selected node (M-11)', () => {
+    async function withNodeSelected(): Promise<{
+      fixture: ComponentFixture<CourseMapPageComponent>;
+      component: CourseMapPageComponent;
+      root: HTMLElement;
+    }> {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const activity = component.sections()[0]?.activities[0];
+      if (!activity) throw new Error('seed section without activities');
+      component.select(activity.id);
+      fixture.detectChanges();
+      return { fixture, component, root: fixture.nativeElement as HTMLElement };
+    }
+
+    it('leads with one primary action and keeps the rest in a menu', async () => {
+      const { component, root } = await withNodeSelected();
+
+      const primary = Array.from(root.querySelectorAll('.side-primary generic-button')).map(
+        button => button.textContent?.trim(),
+      );
+      expect(primary[0]).toBeTruthy();
+      expect(primary.length).toBeLessThanOrEqual(2);
+      expect(root.querySelector('.side-primary generic-dropdown')).not.toBeNull();
+      // The old pile of equal buttons is gone
+      expect(root.querySelectorAll('.side-actions generic-button').length).toBe(0);
+      expect(component.nodeMenuItems().map(item => item.id)).toContain('connect');
+    });
+
+    it('puts the destructive action last in the menu and marks it as danger', async () => {
+      const { component } = await withNodeSelected();
+
+      const items = component.nodeMenuItems();
+      expect(items.at(-1)).toMatchObject({ id: 'delete', danger: true });
+      expect(items.filter(item => item.danger).length).toBe(1);
+    });
+
+    it('folds the requirements and the location until they are asked for', async () => {
+      const { component, root } = await withNodeSelected();
+
+      expect(component.requirementsSectionOpen()).toBe(false);
+      expect(component.locationSectionOpen()).toBe(false);
+      expect(root.querySelectorAll('.map-side generic-disclosure').length).toBe(2);
+      // The unit the node lives in stays visible while the section is folded
+      expect(component.selectedUnitName()).not.toBe('');
+    });
+
+    it('builds the requirements link as a URL with query params, not an encoded path', async () => {
+      const { component } = await withNodeSelected();
+
+      const url = component.requirementsLink('node', 'node-1').toString();
+      expect(url).toContain('/requirements?owner=node&id=node-1&returnUrl=');
+      expect(url).not.toContain('%3F');
     });
   });
 
