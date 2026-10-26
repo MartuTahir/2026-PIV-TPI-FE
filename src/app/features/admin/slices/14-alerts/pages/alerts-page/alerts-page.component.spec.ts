@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal, WritableSignal } from '@angular/core';
+import { computed, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -17,6 +17,7 @@ import {
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
 import { AlertsPageComponent } from './alerts-page.component';
+import { NewAlertItemKind } from '../../ui/new-item-drawer/new-item-drawer.component';
 
 class AlertsServiceStub {
   readonly thresholdsSignal: WritableSignal<AlertThreshold[]> = signal<AlertThreshold[]>([
@@ -42,10 +43,10 @@ class AlertsServiceStub {
     ({
       value: this.thresholdsSignal,
       isLoading: this.thresholdsLoading,
-      hasValue: () => true,
+      hasValue: (): boolean => true,
       error: signal(null),
       status: signal('resolved'),
-      reload: () => {
+      reload: (): boolean => {
         this.thresholdReloads++;
         return true;
       },
@@ -126,6 +127,42 @@ class AlertsServiceStub {
         return true;
       },
     }) as unknown as HttpResourceRef<ManualAlert[] | undefined>;
+
+  readonly alertsPage = (): object => {
+    const resource = this.alertsResource();
+    return {
+      ...resource,
+      value: computed(() => ({
+        content: resource.value(),
+        page: 0,
+        size: 6,
+        totalElements: resource.value()?.length ?? 0,
+      })),
+    };
+  };
+  readonly manualAlertsPage = (): object => {
+    const resource = this.manualAlertsResource();
+    return {
+      ...resource,
+      value: computed(() => ({
+        content: resource.value(),
+        page: 0,
+        size: 10,
+        totalElements: resource.value()?.length ?? 0,
+      })),
+    };
+  };
+  summaryReloads = 0;
+  readonly summaryResource = (): object => ({
+    value: computed(() => ({ activeAlerts: 1, manualAlerts: this.manualValue()?.length ?? 0 })),
+    hasValue: (): boolean => true,
+    isLoading: signal(false),
+    error: signal(null),
+    reload: (): boolean => {
+      this.summaryReloads++;
+      return true;
+    },
+  });
 
   createManualAlert = vi.fn((_request: ManualAlertRequest, _key: string): Observable<ManualAlert> =>
     of({ noticesCount: 2 } as ManualAlert),
@@ -320,12 +357,12 @@ describe('AlertsPageComponent', () => {
         button => button.textContent?.trim(),
       );
 
-      expect(labels).toEqual(['Nueva alerta', 'Nuevo umbral']);
+      expect(labels).toEqual(['Nuevo']);
       expect(root.textContent).not.toContain('Ejecutar evaluación');
       expect('triggerEvaluation' in component).toBe(false);
     });
 
-    it('reads the thresholds and the alerts again every 5 seconds, silently', () => {
+    it('polls counters only on the thresholds tab without downloading histories', () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       const polled = TestBed.createComponent(AlertsPageComponent);
       polled.detectChanges();
@@ -335,8 +372,9 @@ describe('AlertsPageComponent', () => {
       vi.advanceTimersByTime(5000);
       polled.detectChanges();
 
-      expect(service.alertReloads).toBe(before.alerts + 1);
-      expect(service.thresholdReloads).toBe(before.thresholds + 1);
+      expect(service.alertReloads).toBe(before.alerts);
+      expect(service.summaryReloads).toBeGreaterThan(0);
+      expect(service.thresholdReloads).toBe(before.thresholds);
       const root = polled.nativeElement as HTMLElement;
       expect(root.querySelector('generic-skeleton')).toBeNull();
       expect(root.textContent).not.toMatch(/Actualizad|segundos|Evaluando/);
@@ -618,19 +656,89 @@ describe('AlertsPageComponent', () => {
     expect(component.feedbackError()).not.toContain('notification_worker_password=secret');
   });
 
-  it('shows Nuevo umbral button on thresholds tab and hides it on alerts tab', () => {
-    component.activeTab.set('thresholds');
-    fixture.detectChanges();
+  it('headerButton_everyTab_rendersSingleNewButton', () => {
+    // GIVEN
     const root = fixture.nativeElement as HTMLElement;
-    const findNuevoUmbral = () =>
-      Array.from(root.querySelectorAll('.header-actions generic-button')).find(btn =>
-        btn.textContent?.includes('Nuevo umbral'),
+    const labels = (): (string | undefined)[] =>
+      Array.from(root.querySelectorAll('.header-actions generic-button')).map(btn =>
+        btn.textContent?.trim(),
       );
-    expect(findNuevoUmbral()).toBeDefined();
 
-    component.activeTab.set('alerts');
+    // WHEN / THEN
+    for (const tab of ['thresholds', 'alerts', 'manual'] as const) {
+      component.activeTab.set(tab);
+      fixture.detectChanges();
+      expect(labels()).toEqual(['Nuevo']);
+    }
+  });
+
+  it('openNewItem_whenTriggeredFromHeaderButton_opensChooserWithoutOpeningForms', () => {
+    // GIVEN
+    const root = fixture.nativeElement as HTMLElement;
+
+    // WHEN
+    root.querySelector<HTMLButtonElement>('.header-actions generic-button button')?.click();
     fixture.detectChanges();
-    expect(findNuevoUmbral()).toBeUndefined();
+
+    // THEN
+    expect(component.isNewItemOpen()).toBe(true);
+    expect(root.querySelector('app-new-alert-item-drawer generic-drawer')).not.toBeNull();
+    expect(component.isManualAlertOpen()).toBe(false);
+    expect(component.isModalOpen()).toBe(false);
+  });
+
+  it('startNewItem_whenThresholdChosen_swapsChooserForThresholdForm', () => {
+    // GIVEN
+    component.openNewItem();
+
+    // WHEN
+    component.startNewItem('threshold');
+
+    // THEN
+    expect(component.isNewItemOpen()).toBe(false);
+    expect(component.isModalOpen()).toBe(true);
+    expect(component.selectedThreshold()).toBeNull();
+    expect(component.activeTab()).toBe('thresholds');
+    expect(component.isManualAlertOpen()).toBe(false);
+  });
+
+  it('startNewItem_whenAlertChosen_swapsChooserForManualAlertForm', () => {
+    // GIVEN
+    component.openNewItem();
+
+    // WHEN
+    component.startNewItem('alert');
+
+    // THEN
+    expect(component.isNewItemOpen()).toBe(false);
+    expect(component.isManualAlertOpen()).toBe(true);
+    expect(component.isModalOpen()).toBe(false);
+  });
+
+  it('startNewItem_whenInvalidKindProvided_doesNotOpenAnyForm', () => {
+    // GIVEN
+    component.openNewItem();
+
+    // WHEN
+    component.startNewItem('invalid' as unknown as NewAlertItemKind);
+
+    // THEN
+    expect(component.isNewItemOpen()).toBe(false);
+    expect(component.isManualAlertOpen()).toBe(false);
+    expect(component.isModalOpen()).toBe(false);
+  });
+
+  it('closeNewItem_whenInvoked_closesChooserAndOpensNoForm', () => {
+    // GIVEN
+    component.openNewItem();
+
+    // WHEN
+    component.closeNewItem();
+
+    // THEN
+    expect(component.isNewItemOpen()).toBe(false);
+    expect(component.isManualAlertOpen()).toBe(false);
+    expect(component.isModalOpen()).toBe(false);
   });
 
   describe('manual alert (#11865)', () => {
@@ -645,10 +753,7 @@ describe('AlertsPageComponent', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
     function openDrawer(): void {
-      const button = Array.from(root().querySelectorAll('generic-button')).find(
-        candidate => candidate.textContent?.trim() === 'Nueva alerta',
-      );
-      button?.querySelector('button')?.click();
+      component.startNewItem('alert');
       fixture.detectChanges();
     }
 

@@ -8,7 +8,7 @@
     </generic-title>
     @if (snapshot(); as data) {
       <div class="context">
-        <span>{{ data.challenge.title }}</span>
+        <span>{{ data.challenge.title || ('submissionTracking.unknownTitle' | t) }}</span>
         <generic-badge tone="neutral" appearance="outline">
           {{ 'teacherCatalog.version' | t: { version: data.challenge.currentVersion ?? '—' } }}
         </generic-badge>
@@ -31,8 +31,8 @@
   } @else if (resource.isLoading()) {
     <generic-skeleton variant="card" />
   } @else if (resource.error()) {
-    <generic-callout tone="danger" [title]="'submissionTracking.errorTitle' | t">
-      <p>{{ errorKey() | t }}</p>
+    <generic-callout tone="danger" [title]="'submissionTracking.loadErrorTitle' | t">
+      <p>{{ errorMessage() }}</p>
       <generic-button variant="ghost" (click)="resource.reload()">
         {{ 'submissionTracking.retry' | t }}
       </generic-button>

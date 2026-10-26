@@ -5,7 +5,10 @@ import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { AuctionListItem } from './auction-manage.models';
 import {
   AUCTION_OPEN_NOW_AVAILABLE,
+  auctionActionsFor,
+  auctionIsOver,
   auctionLotSummary,
+  auctionMenuItems,
   auctionStatusFamily,
   auctionStatusGroup,
   compareAuctionsBySchedule,
@@ -16,11 +19,29 @@ import {
   toAuctionCardView,
 } from './auction-manage-view';
 
+/** `dd/MM/yyyy HH:mm` a person reads, in the runner's zone, for a tpi-market UTC date-time. */
+function localText(utc: string): string {
+  const date = new Date(`${utc}Z`);
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return (
+    `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
 function auction(partial: Partial<AuctionListItem>): AuctionListItem {
   return { id: 'a', status: 'DRAFT', mode: 'VISIBLE', ...partial };
 }
 
 describe('auction-manage-view', () => {
+  it('counts the ended and the cancelled auctions as over', () => {
+    expect(auctionIsOver('ENDED')).toBe(true);
+    expect(auctionIsOver('CANCELLED')).toBe(true);
+    expect(auctionIsOver('DRAFT')).toBe(false);
+    expect(auctionIsOver('SCHEDULED')).toBe(false);
+    expect(auctionIsOver('OPEN')).toBe(false);
+  });
+
   it('groups the settlement steps with the closed and deserted auctions as ended', () => {
     expect(auctionStatusGroup('DRAFT')).toBe('DRAFT');
     expect(auctionStatusGroup('SCHEDULED')).toBe('SCHEDULED');
@@ -125,9 +146,13 @@ describe('auction-manage-view', () => {
       expect(auctionLotSummary(i18n, undefined)).toBe('');
     });
   });
-  it('writes a local date-time as day/month/year without shifting its zone', () => {
-    expect(formatAuctionDateTime('2026-10-28T09:05:00')).toBe('28/10/2026 09:05');
-    expect(formatAuctionDateTime('2026-12-31T23:30:00Z')).toBe('31/12/2026 23:30');
+  it('writes a tpi-market UTC date-time as day/month/year in the local zone', () => {
+    expect(formatAuctionDateTime('2026-10-28T09:05:00')).toBe(localText('2026-10-28T09:05:00'));
+    expect(formatAuctionDateTime('2026-12-31T23:30:00Z')).toBe(localText('2026-12-31T23:30:00'));
+    // Argentina is UTC-3 all year: 12:00 UTC is 09:00 there.
+    if (new Date(2026, 9, 28).getTimezoneOffset() === 180) {
+      expect(formatAuctionDateTime('2026-10-28T12:00:00')).toBe('28/10/2026 09:00');
+    }
     expect(formatAuctionDateTime('not a date')).toBe('');
     expect(formatAuctionDateTime(null)).toBe('');
   });
@@ -138,6 +163,20 @@ describe('auction-manage-view', () => {
     beforeEach(() => {
       TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
       i18n = TestBed.inject(I18nPort);
+    });
+
+    it('draws the icon frozen in the lot, or the shape of its strength without one', () => {
+      const stored = toAuctionCardView(
+        i18n,
+        auction({ lot: { itemType: 'SHIELD', iconShape: 4, iconVariant: 'amber' } }),
+      );
+      const legacy = toAuctionCardView(
+        i18n,
+        auction({ lot: { itemType: 'SHIELD', configuration: { charges: 2 } } }),
+      );
+
+      expect(stored.itemIcon).toEqual({ shape: 4, variant: 'amber' });
+      expect(legacy.itemIcon).toEqual({ shape: 2, variant: 'default' });
     });
 
     it('says a duration in days and hours', () => {
@@ -164,6 +203,31 @@ describe('auction-manage-view', () => {
       expect(actions('CANCELLED')).toEqual([]);
     });
 
+    it('gives the card and the row the same buttons and menu for each state', () => {
+      const of = (status: AuctionListItem['status'], readOnly = false): object =>
+        auctionActionsFor(toAuctionCardView(i18n, auction({ status })), readOnly);
+
+      expect(of('DRAFT')).toEqual({ buttons: ['schedule'], menu: ['edit', 'discard'] });
+      expect(of('SCHEDULED')).toEqual({ buttons: ['detail', 'cancel'], menu: [] });
+      expect(of('OPEN')).toEqual({ buttons: ['detail', 'cancel'], menu: [] });
+      expect(of('CLOSED')).toEqual({ buttons: ['detail'], menu: [] });
+      expect(of('CANCELLED')).toEqual({ buttons: ['detail'], menu: [] });
+      // A read-only professor only opens the detail, even of a draft.
+      expect(of('DRAFT', true)).toEqual({ buttons: ['detail'], menu: [] });
+      // Once tpi-market can open a draft right away, "Abrir ahora" comes first.
+      expect(
+        auctionActionsFor({ canOpenNow: true, canSchedule: true, canCancel: false }, false),
+      ).toEqual({ buttons: ['openNow', 'schedule'], menu: ['edit', 'discard'] });
+    });
+
+    it('names the menu entries, the discard one as destructive', () => {
+      expect(auctionMenuItems(i18n, ['edit', 'discard'])).toEqual([
+        { id: 'edit', label: 'Editar' },
+        { id: 'discard', label: 'Descartar borrador', danger: true },
+      ]);
+      expect(auctionMenuItems(i18n, [])).toEqual([]);
+    });
+
     it('hides the bids of a blind auction until it ends', () => {
       const open = toAuctionCardView(
         i18n,
@@ -171,7 +235,8 @@ describe('auction-manage-view', () => {
       );
       expect(open.bidAmount).toBeNull();
       expect(open.bidText).toBe('Oculta hasta el cierre');
-      expect(open.endsAt).toBe('2026-10-30T18:00:00');
+      // The countdown gets the instant with its zone, so it does not read the UTC digits as local.
+      expect(open.endsAt).toBe('2026-10-30T18:00:00.000Z');
 
       const visible = toAuctionCardView(
         i18n,
@@ -210,7 +275,7 @@ describe('auction-manage-view', () => {
       );
       expect(closed.bidLabel).toBe('Oferta ganadora');
       expect(closed.bidAmount).toBe(500);
-      expect(closed.timeText).toBe('Cerró el 15/10/2026 18:00');
+      expect(closed.timeText).toBe(`Cerró el ${localText('2026-10-15T18:00:00')}`);
       expect(closed.endsAt).toBeNull();
 
       expect(toAuctionCardView(i18n, auction({ status: 'MARKED_DESERTED' })).bidText).toBe(
@@ -224,7 +289,7 @@ describe('auction-manage-view', () => {
           i18n,
           auction({ status: 'SCHEDULED', scheduledStartAt: '2026-10-28T09:00:00' }),
         ).timeText,
-      ).toBe('Abre el 28/10/2026 09:00');
+      ).toBe(`Abre el ${localText('2026-10-28T09:00:00')}`);
       expect(toAuctionCardView(i18n, auction({ status: 'DRAFT' })).timeText).toBe('Sin programar');
     });
 

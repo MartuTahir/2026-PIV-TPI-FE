@@ -1,9 +1,12 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -30,10 +33,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { API } from '../../../../core/config/api.config';
+import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
+import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { AdminUser } from '../../data-access/admin-users.model';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
 import {
@@ -82,21 +88,26 @@ interface StatusMeta {
 
 /** Only the states that need attention carry warm colour; the normal state is green. */
 const STATUS_META: Record<string, StatusMeta> = {
-  ACTIVE: { label: 'Activo', tone: 'success', appearance: 'soft' },
-  PENDING_EMAIL: { label: 'Pendiente de email', tone: 'gold', appearance: 'soft' },
-  PENDING_COURSE: { label: 'Pendiente de curso', tone: 'gold', appearance: 'soft' },
-  DEACTIVATED: { label: 'Desactivado', tone: 'neutral', appearance: 'outline' },
+  ACTIVE: { label: 'admin.usersList.status.ACTIVE', tone: 'success', appearance: 'soft' },
+  PENDING_EMAIL: {
+    label: 'admin.usersList.status.PENDING_EMAIL',
+    tone: 'gold',
+    appearance: 'soft',
+  },
+  PENDING_COURSE: {
+    label: 'admin.usersList.status.PENDING_COURSE',
+    tone: 'gold',
+    appearance: 'soft',
+  },
+  DEACTIVATED: {
+    label: 'admin.usersList.status.DEACTIVATED',
+    tone: 'neutral',
+    appearance: 'outline',
+  },
 };
 
-const PROFILE_ITEM: GenericMenuItem = { id: 'profile', label: 'Ver perfil' };
-
-/** Constant arrays: a new one per change detection pass would re-render the dropdown every time. */
-const VIEW_MENU: GenericMenuItem[] = [PROFILE_ITEM];
-const EDIT_MENU: GenericMenuItem[] = [
-  PROFILE_ITEM,
-  { id: 'role', label: 'Cambiar rol' },
-  { id: 'delete', label: 'Eliminar', danger: true },
-];
+/** Ids of the row menu; the labels come from the dictionary, see `menus`. */
+type RowAction = 'profile' | 'role' | 'delete';
 
 /** Query params that `updateParams` may write; `null` removes the param from the URL. */
 type ParamsPatch = Partial<
@@ -129,16 +140,16 @@ function statusValues(raw: string | undefined): string[] {
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    DatePipe,
-    NgTemplateOutlet,
-    RouterLink,
+    LocalDayPipe,
     RoleLabelPipe,
+    RouterLink,
     GenericAvatar,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDropdown,
     UserDeleteDialogComponent,
+    UserMiniProfileComponent,
     UserRolePageComponent,
     UserCreatePageComponent,
     GenericEmptyState,
@@ -155,6 +166,8 @@ function statusValues(raw: string | undefined): string[] {
 })
 export class UsersListPageComponent {
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly perms = inject(PermissionsService);
@@ -170,6 +183,15 @@ export class UsersListPageComponent {
   readonly dir = input<string>();
 
   protected readonly users = httpResource<AdminUser[]>(() => API.users);
+  protected readonly errorMessage = computed(() => {
+    const error: unknown = this.users.error();
+    if (!error) return '';
+    const status = httpStatusOf(error) ?? 0;
+    this.i18n.lang();
+    if (status === 0) return this.i18n.t('admin.usersList.errors.network');
+    if (status >= 500) return this.i18n.t('admin.usersList.errors.server');
+    return this.i18n.t('admin.usersList.errors.generic');
+  });
   /** User whose role is being changed in the side panel; `null` hides the panel. */
   protected readonly roleUser = signal<AdminUser | null>(null);
   /** The new-admin form is open in the side panel; it replaces a role panel and vice versa. */
@@ -179,10 +201,37 @@ export class UsersListPageComponent {
 
   protected readonly skeletonRows = SKELETON_ROWS;
   protected readonly pageSize = DEFAULT_PAGE_SIZE;
-  protected readonly statusOptions = STATUS_ORDER.map(status => ({
-    value: status,
-    label: STATUS_META[status].label,
-  }));
+  protected readonly statusOptions = computed(() => {
+    this.i18n.lang();
+    return STATUS_ORDER.map(status => ({
+      value: status,
+      label: this.i18n.t(STATUS_META[status].label),
+    }));
+  });
+
+  /**
+   * Constant arrays per language: a new one per change detection pass would re-render the
+   * dropdown every time.
+   */
+  private readonly menus = computed(() => {
+    this.i18n.lang();
+    const profile: GenericMenuItem = {
+      id: 'profile' satisfies RowAction,
+      label: this.i18n.t('admin.usersList.menu.profile'),
+    };
+    return {
+      view: [profile],
+      edit: [
+        profile,
+        { id: 'role' satisfies RowAction, label: this.i18n.t('admin.usersList.menu.role') },
+        {
+          id: 'delete' satisfies RowAction,
+          label: this.i18n.t('admin.usersList.menu.delete'),
+          danger: true,
+        },
+      ],
+    };
+  });
 
   protected readonly roleOptions = computed(() => {
     this.i18n.lang();
@@ -294,6 +343,9 @@ export class UsersListPageComponent {
     return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
   });
 
+  /** Which photo urls load: an expired or unreachable one leaves the initials instead of a broken image. */
+  private readonly photos = new PhotoLoadState();
+
   /** The pagination only shows up when the results do not fit in one page. */
   protected readonly showPager = computed(() => this.filtered().length > DEFAULT_PAGE_SIZE);
 
@@ -309,15 +361,29 @@ export class UsersListPageComponent {
         this.searchText.set(urlQuery);
       }
     });
+    // Only the rows on screen are probed; the avatar draws a photo once its url is known to load.
+    effect(() => {
+      if (!this.users.hasValue()) return;
+      for (const user of this.pageRows()) this.photos.preload(user.avatarUrl);
+    });
+  }
+
+  /** The photo of an account once it loads, or nothing (the initials) while it loads or if it fails. */
+  protected avatarSrc(user: AdminUser): string | undefined {
+    return this.photos.srcFor(user.avatarUrl);
   }
 
   protected statusMeta(status: AccountStatus): StatusMeta {
-    return STATUS_META[status] ?? { label: status, tone: 'neutral', appearance: 'outline' };
+    const meta = STATUS_META[status] as StatusMeta | undefined;
+    // An unknown status the backend adds later shows as typed instead of a missing key.
+    return meta
+      ? { ...meta, label: this.i18n.t(meta.label) }
+      : { label: status, tone: 'neutral', appearance: 'outline' };
   }
 
   /** Everyone can open a profile; changing a role or deleting needs the right over that account. */
   protected menuFor(user: AdminUser): GenericMenuItem[] {
-    return this.perms.canEditUser(user) ? EDIT_MENU : VIEW_MENU;
+    return this.perms.canEditUser(user) ? this.menus().edit : this.menus().view;
   }
 
   protected ariaSort(key: SortKey): 'ascending' | 'descending' | null {
@@ -393,8 +459,27 @@ export class UsersListPageComponent {
   }
 
   protected onRoleSaved(): void {
-    this.roleUser.set(null);
+    this.closeRole();
     this.users.reload();
+  }
+
+  /**
+   * Closes the role drawer. The menu item that opened it is gone by then, so the focus goes back
+   * to the menu button of the same row instead of falling to the page body.
+   */
+  protected closeRole(): void {
+    const id = this.roleUser()?.id;
+    this.roleUser.set(null);
+    if (!id) return;
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            `tr[data-user-id="${CSS.escape(id)}"] generic-dropdown button`,
+          )
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   private updateParams(patch: ParamsPatch): void {

@@ -16,7 +16,6 @@ import {
 } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../core/models';
 import {
@@ -55,7 +54,6 @@ const ROSTER_PAGE_SIZE = 100;
 @Injectable({ providedIn: 'root' })
 export class CohortGradesService {
   private readonly http = inject(HttpGenericService);
-  private readonly i18n = inject(I18nPort);
   private readonly quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
   /** Gradebook of the cohort; reloads when the context changes. */
@@ -75,6 +73,32 @@ export class CohortGradesService {
     return rxResource({
       params: () => ({ context: context() }),
       stream: ({ params }) => (params.context ? this.loadBreakdown(params.context) : of(undefined)),
+    });
+  }
+
+  /**
+   * Grade breakdown of one student for the staff view. Motor needs the challenges of the course, so
+   * Roadmap is asked first; a cohort without a roadmap has nothing to grade and Motor is not asked,
+   * the same rule as the gradebook matrix.
+   *
+   * @param ref cohort and student; `undefined` keeps the resource idle.
+   */
+  studentBreakdown(
+    ref: () => { cohortId: string; studentId: string } | undefined,
+  ): ResourceRef<CourseGradeBreakdown | undefined> {
+    return rxResource({
+      params: () => ({ ref: ref() }),
+      stream: ({ params }) => {
+        const target = params.ref;
+        if (!target) {
+          return of(undefined);
+        }
+        return this.roadmapColumns(target.cohortId).pipe(
+          switchMap(columns =>
+            columns.length ? this.loadBreakdown({ ...target, columns }) : of(undefined),
+          ),
+        );
+      },
     });
   }
 
@@ -105,11 +129,7 @@ export class CohortGradesService {
       switchMap(({ columns, students }) =>
         this.matrix(context.cohortId, columns).pipe(
           map(matrix => ({
-            columns: gradedColumns(
-              columns,
-              matrix,
-              this.i18n.t('courses.grades.table.untitledChallenge'),
-            ),
+            columns: gradedColumns(columns, matrix),
             students,
             matrix,
           })),

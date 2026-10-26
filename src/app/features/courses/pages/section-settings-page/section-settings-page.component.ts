@@ -17,6 +17,7 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
+  GenericMenuItem,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
@@ -142,18 +143,9 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
               [section]="current"
               [saving]="isSaving()"
               [requestError]="saveError()"
-              [contents]="sectionContents()"
-              [contentsLoading]="contentResource.isLoading()"
-              [uploadingContent]="isPublishingContent()"
-              [contentRequestError]="contentFeedback()"
-              [initialTab]="initialTab()"
               (saved)="save($event)"
               (cancelled)="goBack()"
-              (fileSelected)="publishFile($event)"
-              (externalSubmitted)="publishExternal($event)"
-              (contentDeleteRequested)="askDeleteContent($event)"
-              (htmlPageRequested)="openHtmlPageEditor()"
-              (activeTabChanged)="setResourcesTabActive($event)"
+              (addContent)="handleAddContent($event)"
             />
           } @else {
             <generic-callout tone="neutral" [title]="'courses.sectionSettings.readOnlyTitle' | t">
@@ -484,11 +476,21 @@ export class SectionSettingsPageComponent {
       )
       .subscribe({
         next: () => {
+          this.sectionsService.invalidateListingCache();
           this.goBack();
         },
         error: (error: HttpErrorResponse) =>
           this.saveError.set(settingsErrorMessage(error, this.i18n)),
       });
+  }
+
+  handleAddContent(item: GenericMenuItem): void {
+    const section = this.section();
+    const cohortId = this.facade.cohort()?.id ?? section?.courseCohortId;
+    if (!cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'general'], {
+      queryParams: { sectionId: section?.id, action: item.id },
+    });
   }
 
   /** «Código HTML»: writes an HTML page for this section, coming back here once saved. */

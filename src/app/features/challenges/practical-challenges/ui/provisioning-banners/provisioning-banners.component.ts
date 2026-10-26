@@ -46,16 +46,29 @@ import { ChallengeProvisioningStatus } from '../../data-access/challenge-authori
           id="provisioning-banner"
           tone="danger"
           [live]="false"
-          [title]="'challengeProvisioning.failedTitle' | t"
+          [title]="
+            (errorCode() === 'not-found'
+              ? 'challengeProvisioning.notFoundTitle'
+              : errorCode() === 'access-denied'
+                ? 'challengeProvisioning.accessDeniedTitle'
+                : 'challengeProvisioning.failedTitle'
+            ) | t
+          "
         >
-          <p>
-            {{
-              (retryable()
-                ? 'challengeProvisioning.failedBody'
-                : 'challengeProvisioning.failedBodyFinal'
-              ) | t
-            }}
-          </p>
+          @if (errorCode() === 'not-found') {
+            <p>{{ 'challengeProvisioning.notFound' | t }}</p>
+          } @else if (errorCode() === 'access-denied') {
+            <p>{{ 'challengeProvisioning.accessDenied' | t }}</p>
+          } @else {
+            <p>
+              {{
+                (retryable()
+                  ? 'challengeProvisioning.failedBody'
+                  : 'challengeProvisioning.failedBodyFinal'
+                ) | t
+              }}
+            </p>
+          }
           @if (errorCode(); as code) {
             <p>{{ 'challengeProvisioning.errorCode' | t: { code: code } }}</p>
           }
@@ -133,7 +146,7 @@ import { ChallengeProvisioningStatus } from '../../data-access/challenge-authori
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProvisioningBannersComponent {
-  readonly status = input.required<ChallengeProvisioningStatus>();
+  readonly status = input.required<ChallengeProvisioningStatus | null>();
   readonly retryable = input(true);
   readonly errorCode = input<string | null>(null);
   readonly retrying = input(false);
@@ -153,7 +166,7 @@ export class ProvisioningBannersComponent {
   private readonly retryButton = viewChild<GenericButton, ElementRef<HTMLElement>>('retryButton', {
     read: ElementRef,
   });
-  private previous: ChallengeProvisioningStatus | undefined;
+  private previous: ChallengeProvisioningStatus | null | undefined;
   private retryRequested = false;
 
   constructor() {

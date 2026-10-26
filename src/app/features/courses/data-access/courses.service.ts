@@ -3,7 +3,7 @@ import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, errorStatus } from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
 import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -13,7 +13,7 @@ import {
   CreateCourseBaseRequest,
   InstitutionResponse,
 } from './course-base.models';
-import { CohortGitConfigResponse } from './cohort-git.models';
+import { CohortGitConfigResponse, CohortGitInstallationStartResponse } from './cohort-git.models';
 import {
   CohortParticipant,
   CohortParticipantPageResponse,
@@ -80,14 +80,24 @@ export class CoursesService {
   private readonly i18n = inject(I18nPort, { optional: true });
 
   /** Retrieves the active Institution used to create Course Bases. */
-  getInstitutionByName(name: string): Observable<InstitutionResponse> {
-    return this.httpService.get<InstitutionResponse>('/course/institution', { params: { name } });
+  getInstitutionByName(
+    name: string,
+    options: { quiet?: boolean } = {},
+  ): Observable<InstitutionResponse> {
+    return this.httpService.get<InstitutionResponse>('/course/institution', {
+      params: { name },
+      ...(options.quiet ? inlineErrorOptions() : {}),
+    });
   }
 
   /** Retrieves the list of active Course Bases for a given institution. */
-  getCourseBasesByInstitution(institutionId: string): Observable<CourseBaseResponse[]> {
+  getCourseBasesByInstitution(
+    institutionId: string,
+    options: { quiet?: boolean } = {},
+  ): Observable<CourseBaseResponse[]> {
     return this.httpService.get<CourseBaseResponse[]>(
       `/course/course-base/institution/${institutionId}`,
+      options.quiet ? inlineErrorOptions() : undefined,
     );
   }
 
@@ -185,10 +195,46 @@ export class CoursesService {
   }
 
   /**
+   * Declarative query resource with the safe Git configuration of a cohort.
+   * A 409 means "not linked yet" and is a valid initial state, so the request
+   * skips the generic error toast and lets the screen explain it inline.
+   */
+  getCohortGitConfigResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<CohortGitConfigResponse | undefined> {
+    return this.httpService.resource<CohortGitConfigResponse>(() => {
+      const id = cohortId();
+      if (!id) {
+        return undefined;
+      }
+      return {
+        url: `/course/course-cohorts/${encodeURIComponent(id)}/git`,
+        ...inlineErrorOptions(),
+      };
+    });
+  }
+
+  /**
+   * Starts the GitHub App installation flow for a cohort. The caller navigates
+   * to the returned `redirectUrl` in the same tab; GitHub returns to the
+   * backend callback, which redirects back to the cohort settings screen.
+   */
+  startCohortGithubInstallation(cohortId: string): Observable<CohortGitInstallationStartResponse> {
+    return this.httpService.post<CohortGitInstallationStartResponse, Record<string, never>>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/git/installations/github/start`,
+      {},
+      inlineErrorOptions(),
+    );
+  }
+
+  /**
    * Retrieves available professors for cohort assignment.
    * Queries GET /api/users on the User/Identity microservice via the API gateway.
+   * Every caller shows the failure next to its form, so the global toast is skipped.
    */
-  getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
+  getProfessors(
+    options: { quiet?: boolean } = {},
+  ): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
     return this.httpService
       .get<
         {
@@ -200,7 +246,7 @@ export class CoursesService {
           role?: string;
           accountStatus?: string;
         }[]
-      >('/users')
+      >('/users', options.quiet !== false ? inlineErrorOptions() : undefined)
       .pipe(
         map(users =>
           users
@@ -218,6 +264,21 @@ export class CoursesService {
             }),
         ),
       );
+  }
+
+  /**
+   * Professors the cohort form can offer. GET /api/users is the ADMIN/GESTOR directory, so a
+   * professor is refused it by design (403) and can only assign themselves: that answer is an
+   * empty list, not a failure. Any other error still reaches the caller, which must show it.
+   */
+  getAssignableProfessors(): Observable<
+    { id: string; name: string; email?: string; role?: string }[]
+  > {
+    return this.getProfessors().pipe(
+      catchError((error: unknown) =>
+        errorStatus(error) === 403 ? of([]) : throwError(() => error),
+      ),
+    );
   }
 
   /**
@@ -368,6 +429,9 @@ export class CoursesService {
                 professorRole: match.professorRole,
                 invitationCode: match.invitationCode,
                 settings: match.settings,
+                aiEnabled: match.aiEnabled,
+                authoringEnabled: match.authoringEnabled,
+                calibrationStatus: match.calibrationStatus,
                 shortDescription: match.shortDescription ?? match.courseBaseShortDescription,
                 longDescription: match.longDescription ?? match.courseBaseLongDescription,
                 courseBaseShortDescription: match.courseBaseShortDescription,

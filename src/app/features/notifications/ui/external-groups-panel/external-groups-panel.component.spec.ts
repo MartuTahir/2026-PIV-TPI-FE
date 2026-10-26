@@ -14,23 +14,23 @@ import { ExternalGroupsService } from '../../data-access/services/external-group
 import { ExternalGroupsPanelComponent } from './external-groups-panel.component';
 
 const readyView: ExternalGroupView = {
-  telegramJoinUrl: 'https://t.me/piv',
-  discordJoinUrl: 'https://discord.gg/piv',
-  telegramReady: true,
-  discordReady: true,
-  discordBotReady: true,
+  telegram_join_url: 'https://t.me/piv',
+  discord_join_url: 'https://discord.gg/piv',
+  telegram_ready: true,
+  discord_ready: true,
+  discord_bot_ready: true,
   status: 'ACTIVE',
 };
 
 const closedView: ExternalGroupView = {
-  telegramJoinUrl: 'https://t.me/piv',
-  discordJoinUrl: 'https://discord.gg/piv',
-  telegramReady: true,
-  discordReady: true,
-  discordBotReady: true,
+  telegram_join_url: 'https://t.me/piv',
+  discord_join_url: 'https://discord.gg/piv',
+  telegram_ready: true,
+  discord_ready: true,
+  discord_bot_ready: true,
   status: 'CLOSED',
-  closedAt: '2026-10-19T20:00:00Z',
-  closedBy: 'docente-1',
+  closed_at: '2026-10-19T20:00:00Z',
+  closed_by: 'docente-1',
 };
 
 describe('ExternalGroupsPanelComponent', () => {
@@ -38,8 +38,8 @@ describe('ExternalGroupsPanelComponent', () => {
   let component: ExternalGroupsPanelComponent;
   const view = signal<ExternalGroupView | undefined>(readyView);
   const bind: TelegramBindCodeResponse = {
-    deepLink: 'https://t.me/bot?start=abc',
-    expiresAt: '2026-10-08T12:00:00Z',
+    deep_link: 'https://t.me/tpi_bot?start=abc',
+    expires_at: '2026-10-08T12:00:00Z',
   };
   let reloadSpy = vi.fn();
   let closeCampaignSpy = vi.fn();
@@ -75,8 +75,8 @@ describe('ExternalGroupsPanelComponent', () => {
     purgeSpy = vi.fn().mockReturnValue(of(readyView));
     issueDiscordInviteSpy = vi.fn().mockReturnValue(
       of({
-        inviteUrl: 'https://discord.com/oauth2/authorize?state=s1',
-        expiresAt: '2026-10-25T12:00:00Z',
+        invite_url: 'https://discord.com/oauth2/authorize?state=s1',
+        expires_at: '2026-10-25T12:00:00Z',
       }),
     );
     confirmDiscordInviteSpy = vi.fn().mockReturnValue(of(readyView));
@@ -138,7 +138,7 @@ describe('ExternalGroupsPanelComponent', () => {
   });
 
   it('hides a join link when that network is not ready', async () => {
-    view.set({ ...readyView, telegramReady: false, discordReady: false });
+    view.set({ ...readyView, telegram_ready: false, discord_ready: false });
     await create(false);
 
     expect(host().querySelector('a')).toBeNull();
@@ -147,10 +147,15 @@ describe('ExternalGroupsPanelComponent', () => {
   it('lets a docente edit the invite urls, save, and open the Telegram bind link', async () => {
     await create(true);
 
-    expect(host().textContent).toContain('Invitación de Telegram');
-    expect(host().textContent).toContain('Invitación de Discord');
+    expect(host().textContent).toContain('Bot de Telegram');
+    expect(host().textContent).toContain('Bot de Discord');
+    expect(host().textContent).toContain('Enlace para que entren los alumnos');
+    expect(host().textContent).toContain('Tema de avisos');
+    expect(host().textContent).toContain('Hilo de avisos');
+    expect(host().textContent).toContain('Configurar los bots del curso');
     expect(host().textContent).toContain('Invitar bot a Discord');
     expect(host().textContent).toContain('Guardar grupos');
+    expect(host().textContent).toContain('Actualizar estado');
 
     const bindButton = [...host().querySelectorAll('button, generic-button')].find(element =>
       element.textContent?.includes('Generar bind-code'),
@@ -163,9 +168,8 @@ describe('ExternalGroupsPanelComponent', () => {
     const deepLink = [...host().querySelectorAll('a')].find(link =>
       link.textContent?.includes('Vincular bot de Telegram'),
     );
-    expect(deepLink?.getAttribute('href')).toBe(bind.deepLink);
-    expect(deepLink?.getAttribute('target')).toBe('_blank');
-    expect(deepLink?.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(deepLink?.getAttribute('href')).toBe('tg://resolve?domain=tpi_bot&start=abc');
+    expect(deepLink?.getAttribute('target')).toBeNull();
   });
 
   it('sends the six docente fields when the form is saved', async () => {
@@ -183,12 +187,12 @@ describe('ExternalGroupsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(payload).toEqual({
-      telegramInviteUrl: 'https://t.me/piv',
-      telegramThreadId: null,
-      discordInviteUrl: 'https://discord.gg/piv',
-      discordThreadId: null,
-      discordThreadName: null,
-      discordChannelId: null,
+      telegram_invite_url: 'https://t.me/piv',
+      telegram_thread_id: null,
+      discord_invite_url: 'https://discord.gg/piv',
+      discord_thread_id: null,
+      discord_thread_name: null,
+      discord_channel_id: null,
     });
   });
 
@@ -220,7 +224,7 @@ describe('ExternalGroupsPanelComponent', () => {
     await fixture.whenStable();
     expect(host().textContent).not.toContain('Cerrar campaña');
 
-    view.set({ ...readyView, telegramReady: false, discordReady: false });
+    view.set({ ...readyView, telegram_ready: false, discord_ready: false });
     fixture.detectChanges();
     await fixture.whenStable();
     expect(host().textContent).not.toContain('Cerrar campaña');
@@ -321,7 +325,7 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(confirmDiscordInviteSpy).toHaveBeenCalledWith('course-1', {
       state: 's1',
       code: 'c1',
-      guildId: '123456789012345678',
+      guild_id: '123456789012345678',
     });
     expect(component.discordReturnOpen()).toBe(false);
     open.mockRestore();

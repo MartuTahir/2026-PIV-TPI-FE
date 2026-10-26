@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -6,6 +5,7 @@ import { filter, map } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericSpinner,
@@ -16,6 +16,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { injectCourseName } from '../../data-access/course-name';
+import { roadmapFailureStatus } from '../../data-access/load-failure';
 import {
   type CourseMentor,
   CourseMentorService,
@@ -23,14 +24,19 @@ import {
 } from '../../data-access/mentor/course-mentor.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapCourseStatusComponent } from '../../embeds/course-status/roadmap-course-status.component';
+import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { MentorEditorComponent } from '../../ui/mentor-editor/mentor-editor.component';
+import { StreakComponent } from '../../ui/streak/streak.component';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /** Tabs of the course editor (T-69.2), plus the roadmaps of the course (T-57.3). */
-type EditorTab = 'nodes' | 'roadmaps' | 'guide';
+type EditorTab = 'nodes' | 'roadmaps' | 'guide' | 'badges';
 
 /** Child route of the roadmaps tab (T-57.3). */
 const ROADMAPS_PATH = 'roadmaps';
+
+/** Child route of the badges tab; it reuses the existing badge catalog page. */
+const BADGES_PATH = 'badges';
 
 /** Value of `?tab=` that opens the guide tab. */
 const GUIDE_TAB_PARAM = 'guia';
@@ -53,8 +59,11 @@ const GUIDE_TAB_PARAM = 'guia';
     RouterLink,
     RouterOutlet,
     RoadmapCourseStatusComponent,
+    LevelHudComponent,
     MentorEditorComponent,
+    StreakComponent,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericSpinner,
@@ -118,13 +127,19 @@ export class CourseEditorPageComponent {
    */
   readonly activeTab = computed<EditorTab>(() => {
     if (this.guideQuery()) return 'guide';
-    return this.childPath() === ROADMAPS_PATH ? 'roadmaps' : 'nodes';
+    if (this.childPath() === ROADMAPS_PATH) return 'roadmaps';
+    if (this.childPath() === BADGES_PATH) return 'badges';
+    return 'nodes';
   });
+
+  /** Tab whose route panel is in the outlet; the guide has its own panel. */
+  readonly outletTab = computed(() => (this.activeTab() === 'guide' ? 'nodes' : this.activeTab()));
 
   readonly tabs = computed(() => [
     { id: 'nodes', label: this.i18n.t('courseEditor.tabNodes') },
     { id: 'guide', label: this.i18n.t('courseEditor.tabGuide') },
     { id: 'roadmaps', label: this.i18n.t('courseEditor.tabRoadmaps') },
+    { id: 'badges', label: this.i18n.t('courseEditor.tabBadges') },
   ]);
 
   /**
@@ -142,9 +157,10 @@ export class CourseEditorPageComponent {
       });
       return;
     }
-    // Back to the primary roadmap's map from the roadmaps tab; a non-primary one stays open.
+    // Back to the primary roadmap's map from a child page; a non-primary one stays open.
     const keepRoadmap = id === 'nodes' && this.childPath() !== ROADMAPS_PATH;
-    void this.router.navigate([id === 'roadmaps' ? ROADMAPS_PATH : 'map'], {
+    const path = id === 'roadmaps' ? ROADMAPS_PATH : id === 'badges' ? BADGES_PATH : 'map';
+    void this.router.navigate([path], {
       relativeTo: this.route,
       queryParams: { tab: null, roadmap: keepRoadmap ? this.roadmapId() : null },
       queryParamsHandling: 'merge',
@@ -165,9 +181,12 @@ export class CourseEditorPageComponent {
     stream: ({ params }) => this.mentors.fetch(params),
   });
 
-  /** What the course has saved; Hernán's defaults if it cannot be read. */
+  /**
+   * What the course has saved. Null while it loads and when it cannot be read: showing Hernán's
+   * defaults then would let the teacher save over a customised guide they never saw.
+   */
   readonly mentor = computed<CourseMentor | null>(() => {
-    if (this.mentorResource.isLoading()) return null;
+    if (this.mentorResource.isLoading() || this.mentorResource.error()) return null;
     return this.mentorResource.hasValue() ? this.mentorResource.value() : DEFAULT_COURSE_MENTOR;
   });
 
@@ -192,10 +211,22 @@ export class CourseEditorPageComponent {
       },
       error: (error: unknown) => {
         this.mentorSaving.set(false);
-        const forbidden = error instanceof HttpErrorResponse && error.status === 403;
-        this.mentorError.set(
-          this.i18n.t(forbidden ? 'mentorEditor.errorForbidden' : 'mentorEditor.errorSave'),
-        );
+        const status = roadmapFailureStatus(error);
+        const key =
+          status === 403
+            ? 'errorForbidden'
+            : status === 401
+              ? 'errorSession'
+              : status === 400 || status === 422
+                ? 'errorValidation'
+                : status === 429
+                  ? 'errorLimited'
+                  : status === 0
+                    ? 'errorNetwork'
+                    : status !== undefined && status >= 500
+                      ? 'errorUnavailable'
+                      : 'errorSave';
+        this.mentorError.set(this.i18n.t('mentorEditor.' + key));
       },
     });
   }

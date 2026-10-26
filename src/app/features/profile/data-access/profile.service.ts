@@ -9,6 +9,7 @@ import { MeResponse, PublicProfile } from '../../../core/models/auth.model';
 import {
   CreateWhitelistRequest,
   WhitelistRequest,
+  WhitelistRequestsSummary,
 } from '../../admin/data-access/admin-users.model';
 import { ProfileDetails, UpdateProfileDetailsRequest } from './profile-details.models';
 import {
@@ -104,9 +105,15 @@ export class ProfileService {
     );
   }
 
-  /** Another user's public profile: first name, last name, GitHub handle, avatar. */
-  getPublicProfile(id: string): Observable<PublicProfile> {
-    return this.httpService.get<PublicProfile>(API.profile(id));
+  /**
+   * Another user's public profile: first name, last name, GitHub handle, avatar.
+   *
+   * @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
+   */
+  getPublicProfile(id: string, options: { quiet?: boolean } = {}): Observable<PublicProfile> {
+    return this.httpService.get<PublicProfile>(API.profile(id), {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
+    });
   }
 
   /**
@@ -182,6 +189,18 @@ export class ProfileService {
    */
   whitelistRequests(): Observable<WhitelistRequest[]> {
     return this.httpService.get<WhitelistRequest[]>(API.whitelistRequests);
+  }
+
+  /**
+   * Per-status counts of the whitelist review queue, so the admin profile can show how many
+   * requests are pending without downloading the queue. ADMIN/GESTOR only. The page shows its
+   * own failure state, so the interceptor does not toast it.
+   */
+  whitelistRequestsSummaryResource(): HttpResourceRef<WhitelistRequestsSummary | undefined> {
+    return this.httpService.resource<WhitelistRequestsSummary>(() => ({
+      url: API.whitelistRequestsSummary,
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    }));
   }
 
   /** Active enrollments of the signed-in student (STUDENT only). */

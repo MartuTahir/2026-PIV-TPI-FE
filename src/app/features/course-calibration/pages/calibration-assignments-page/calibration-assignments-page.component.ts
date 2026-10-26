@@ -26,9 +26,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CourseEvaluationStatusService } from '../../data-access/course-calibration-api';
 
-/** @param id a challenge, attempt or run id @returns its first eight characters */
-const shortId = (id: string | null | undefined): string => (id ? id.slice(0, 8) : '—');
-
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
@@ -100,15 +97,30 @@ export class CalibrationAssignmentsPageComponent {
     ];
   });
 
-  readonly assignmentRows = computed<GenericTableRow[]>(() =>
-    this.assignmentItems().map(item => ({
-      id: `${item.challenge_id}:${item.calibration_run_id}`,
-      challenge: shortId(item.challenge_id),
-      run_id: item.calibration_run_id,
-      run: shortId(item.calibration_run_id),
-      locked: item.locked_at ? this.date(item.locked_at) : '',
-    })),
-  );
+  /**
+   * One row per challenge. The backend sends only ids, so the challenge cell holds its place in the
+   * list (the column header says what it counts) and the run is a link: never a piece of an id.
+   * TODO(G-CHALLENGE): show the challenge title once the assignments endpoint sends it.
+   */
+  readonly assignmentRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return this.assignmentItems().map((item, index) => {
+      // The link names its challenge for assistive technology; a title replaces the number later.
+      const challengeName = this.i18n.t('courses.calibration.assignments.challengeNumber', {
+        n: index + 1,
+      });
+      return {
+        id: `${item.challenge_id}:${item.calibration_run_id}`,
+        challenge: index + 1,
+        run_id: item.calibration_run_id,
+        run: this.i18n.t('courses.calibration.assignments.openRun'),
+        run_label: this.i18n.t('courses.calibration.assignments.openRunFor', {
+          challenge: challengeName,
+        }),
+        locked: item.locked_at ? this.date(item.locked_at) : '',
+      };
+    });
+  });
 
   readonly pendingColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -123,11 +135,12 @@ export class CalibrationAssignmentsPageComponent {
     ];
   });
 
+  /** Each waiting attempt holds its place in the list: the backend sends only its id. */
   readonly pendingRows = computed<GenericTableRow[]>(() => {
     const now = this.now();
-    return this.pendingItems().map(item => ({
+    return this.pendingItems().map((item, index) => ({
       id: item.id,
-      attempt: shortId(item.attempt_id),
+      attempt: index + 1,
       state: item.state,
       reason: item.reason ?? '—',
       queued: this.date(item.queued_at),

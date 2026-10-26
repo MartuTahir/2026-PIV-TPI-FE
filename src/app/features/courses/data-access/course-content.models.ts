@@ -1,13 +1,31 @@
 /**
  * Models and pure helpers for the academic content of a cohort (tpi-course):
- * files, links and external videos, in the cohort itself or in one of its sections.
+ * files, links, external videos and public GitHub repositories, in the cohort itself
+ * or in one of its sections.
  *
  * The backend speaks snake_case; the global case converter interceptor translates
  * the fields to and from the camelCase names used here.
  */
 
-/** Kind of content: a file stored in the object storage, or an external address. */
-export type CourseContentType = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL';
+/**
+ * Kind of content: a file stored in the object storage, an external address, or a public
+ * GitHub repository pinned to one commit.
+ */
+export type CourseContentType = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
+
+/** The commit a GITHUB_REPO content is pinned to; what students browse is that commit. */
+export interface CourseContentRepository {
+  owner: string;
+  name: string;
+  /** Branch, tag or commit the teacher published; a refresh follows it. */
+  ref: string;
+  commitSha: string;
+  description: string | null;
+  /** True when GitHub returned the tree cut or the backend kept only part of it. */
+  treeTruncated: boolean;
+  /** PRIVATE when it was published with a teacher's token: its files live only in the platform. */
+  visibility?: 'PUBLIC' | 'PRIVATE';
+}
 
 /** PENDING while the file is being uploaded; READY once it is available. */
 export type CourseContentStatus = 'PENDING' | 'READY';
@@ -20,8 +38,10 @@ export interface CourseContent {
   courseSectionId: string | null;
   type: CourseContentType;
   title: string;
-  /** Only for LINK and VIDEO_EXTERNAL. */
+  /** For LINK and VIDEO_EXTERNAL; for GITHUB_REPO, the repository at its pinned commit. */
   externalUrl: string | null;
+  /** Only for GITHUB_REPO. */
+  repository?: CourseContentRepository | null;
   /** Only for FILE. */
   fileName: string | null;
   /** Only for FILE. */
@@ -37,7 +57,7 @@ export interface CreateCourseContentRequest {
   type: CourseContentType;
   title: string;
   courseSectionId?: string;
-  /** Required for LINK and VIDEO_EXTERNAL. */
+  /** Required for LINK, VIDEO_EXTERNAL and GITHUB_REPO. */
   externalUrl?: string;
   /** Required for FILE. */
   fileName?: string;
@@ -45,6 +65,10 @@ export interface CreateCourseContentRequest {
   contentType?: string;
   /** Required for FILE, in bytes. */
   size?: number;
+  /** Only for GITHUB_REPO, to publish a private one: the backend uses it once and never keeps it. */
+  repositoryToken?: string;
+  /** Only for GITHUB_REPO: files or folders to publish; absent for the whole repository. */
+  includePaths?: string[];
 }
 
 /** Where and how the browser uploads the bytes of a file. */
@@ -73,6 +97,16 @@ export interface CourseContentDraft {
   title: string;
   file?: File;
   url?: string;
+  /** GitHub token of a private repository; sent once, never stored here either. */
+  repositoryToken?: string;
+  /** Files or folders of a repository to publish; absent or empty for all of it. */
+  includePaths?: string[];
+}
+
+/** Content and destination selected in a presentation component and handled by its container. */
+export interface SectionContentPublishRequest {
+  draft: CourseContentDraft;
+  courseSectionId: string;
 }
 
 /** Largest file the backend accepts, in bytes. */
@@ -102,6 +136,7 @@ const FILE_TYPES: readonly { mime: string; extensions: readonly string[] }[] = [
   },
   { mime: 'text/csv', extensions: ['csv'] },
   { mime: 'text/plain', extensions: ['txt'] },
+  { mime: 'text/markdown', extensions: ['md', 'markdown'] },
   { mime: 'image/png', extensions: ['png'] },
   { mime: 'image/jpeg', extensions: ['jpg', 'jpeg'] },
   { mime: 'image/webp', extensions: ['webp'] },
@@ -145,6 +180,29 @@ export function validateContentFile(file: File): string {
   }
   if (file.size > MAX_CONTENT_FILE_BYTES) {
     return 'courses.content.errors.fileTooLarge';
+  }
+  return '';
+}
+
+const GITHUB_HOSTS = new Set(['github.com', 'www.github.com']);
+
+/**
+ * Checks the address of a GitHub repository: a web address on github.com with an owner and a
+ * repository (`https://github.com/{owner}/{repo}`, optionally `/tree/{ref}`). This is only for
+ * UX: the backend parses it again, resolves it and rejects private or missing repositories.
+ *
+ * @returns the i18n key of an error message (it takes the `maxLength` param), or an empty
+ * string when the address looks like a repository
+ */
+export function validateGithubRepositoryUrl(raw: string): string {
+  const urlError = validateExternalUrl(raw);
+  if (urlError) {
+    return urlError;
+  }
+  const url = new URL(raw.trim());
+  const [owner, repository] = url.pathname.split('/').filter(Boolean);
+  if (!GITHUB_HOSTS.has(url.host.toLowerCase()) || !owner || !repository) {
+    return 'courses.content.errors.repositoryUrl';
   }
   return '';
 }
@@ -195,6 +253,9 @@ export function contentIconName(item: CourseContent): 'pdf' | 'video' | 'link' |
       return 'video';
     case 'LINK':
       return 'link';
+    // The kit has no repository icon: a repository reads as a folder of files.
+    case 'GITHUB_REPO':
+      return 'folder';
     case 'FILE':
       return item.contentType === 'application/pdf' ? 'pdf' : 'folder';
   }
@@ -209,6 +270,32 @@ export function formatFileSize(bytes: number): string {
   }
   const format = (value: number): string => value.toFixed(1).replace('.', ',');
   return bytes < megabyte ? `${format(bytes / kilobyte)} KB` : `${format(bytes / megabyte)} MB`;
+}
+
+/** `owner/name` of a published repository, or null when the content is not one. */
+/** A fine-grained or a classic GitHub personal access token, as the backend accepts it. */
+const GITHUB_TOKEN = /^(github_pat_\w{22,240}|ghp_[A-Za-z0-9]{36,240})$/;
+
+/**
+ * Checks the token pasted for a private repository. Blank is valid: a public repository needs none.
+ *
+ * @returns An i18n key with the error, or '' when it can be sent.
+ */
+export function validateGithubToken(raw: string): string {
+  const value = raw.trim();
+  return !value || GITHUB_TOKEN.test(value) ? '' : 'courses.content.errors.repositoryToken';
+}
+
+/** True for a repository published with a token, whose files only the platform keeps. */
+export function isPrivateRepository(content: CourseContent): boolean {
+  return content.type === 'GITHUB_REPO' && content.repository?.visibility === 'PRIVATE';
+}
+
+export function repositoryName(content: CourseContent): string | null {
+  const repository = content.repository;
+  return content.type === 'GITHUB_REPO' && repository
+    ? `${repository.owner}/${repository.name}`
+    : null;
 }
 
 /** Host of an external address, to show next to its title; the whole value if it is not parseable. */

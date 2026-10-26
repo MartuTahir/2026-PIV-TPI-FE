@@ -9,6 +9,16 @@ import type {
 } from '../data-access/roadmap/roadmap.models';
 import type { AttachmentType } from '../domain/world-gen/world-types';
 import type { Biome } from '../data-access/roadmap/biomes';
+import type { GenericIconName } from '@2026-p4-fe/ui';
+
+/** Never a decorative name (trophy, medal…): GenericIcon hides those in the sober appearance. */
+export const NODE_TYPE_LIST_ICON: Record<NodeType, GenericIconName> = {
+  theory: 'book',
+  'theoretical-challenge': 'quiz',
+  'practical-challenge': 'swords',
+  boss: 'survey',
+  milestone: 'star',
+};
 
 /** Biome of a section (3D world setting), as the teacher sees it in the list editor; the label is a dictionary key. */
 export const BIOME_LABEL: Record<Biome, { icon: string; label: string }> = {

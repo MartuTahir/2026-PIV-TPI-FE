@@ -14,9 +14,7 @@
     <p class="nodes-hint">{{ 'roadmapNodes.notInRoadmap' | t }}</p>
   }
 
-  @let focus = dependencyFocus();
-  <!-- Positioning box of the dependency links drawn while a node is hovered or focused. -->
-  <div class="node-list" #nodeList>
+  <div class="node-list">
     <ul>
       @for (row of rows(); track rowKey(row)) {
         @let node = row.kind === 'node' ? row.node : null;
@@ -31,13 +29,17 @@
           [class.dragging]="canWrite() && !!dragRow() && rowKey(dragRow()!) === rowKey(row)"
           [class.drop-before]="canWrite() && dropKey() === rowKey(row) && dropBefore()"
           [class.drop-after]="canWrite() && dropKey() === rowKey(row) && !dropBefore()"
-          [draggable]="canWrite() && !isDropping()"
+          [draggable]="canWrite() && !isCreatingNode()"
+          [attr.tabindex]="canWrite() && node ? 0 : null"
+          [attr.aria-keyshortcuts]="canWrite() && node ? 'Alt+ArrowUp Alt+ArrowDown' : null"
           (mousedown)="canWrite() && onRowMouseDown($event)"
           (dragstart)="canWrite() && onRowDragStart($event, row)"
           (dragover)="canWrite() && onRowDragOver($event, row)"
-          (drop)="canWrite() && un && onRowDrop(un.id, row)"
+          (drop)="canWrite() && un && onRowDrop(un.id, row, $event)"
           (dragend)="canWrite() && onRowDragEnd()"
           [attr.data-row-key]="rowKey(row)"
+          [attr.id]="node ? 'roadmap-node-' + node.id : null"
+          tabindex="-1"
         >
           <span class="node-icon" aria-hidden="true">
             <generic-icon [name]="iconOf(row)" [size]="20" />
@@ -50,8 +52,15 @@
                 class="node-title-link"
                 variant="link"
                 size="sm"
-                [attr.aria-label]="'roadmapNodes.openFileAria' | t: { title: resource.title }"
-                (click)="openResource.emit(resource.id)"
+                [attr.aria-label]="
+                  expands(resource)
+                    ? null
+                    : ('roadmapNodes.openFileAria' | t: { title: resource.title })
+                "
+                [attr.aria-expanded]="
+                  expands(resource) ? expandedResources().has(resource.id) : null
+                "
+                (click)="pickResource(resource)"
               >
                 {{ node?.name ?? resource.title }}
               </button>
@@ -75,12 +84,21 @@
               <span class="node-title">{{ node?.name }}</span>
             }
             @if (node) {
-              <span class="node-type">{{ nodeTypeLabel[node.type] | t }}</span>
-            }
-            @if (role === 'focus' && focus && focus.prerequisites.length > 0) {
-              <span class="dependency-summary" aria-hidden="true">
-                {{ dependencySummary() }}
+              <span class="node-type">
+                {{ nodeTypeLabel[node.type] | t }}
+                @if (resource?.kindLabel; as kind) {
+                  · {{ kind }}
+                }
               </span>
+            } @else if (resource?.kindLabel; as kind) {
+              <span class="node-type node-kind">{{ kind }}</span>
+            }
+            @if (node && prerequisiteChips().get(node.id); as dependencies) {
+              <app-prerequisite-chips
+                [prerequisites]="dependencies.chips"
+                [modeKey]="dependencies.modeKey"
+                (chosen)="goToPrerequisite($event)"
+              />
             }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
@@ -105,12 +123,12 @@
                   (itemSelect)="onMoveMenuPick($event, row)"
                 />
               }
-              @if (resource?.htmlPage) {
+              @if (resource?.richContentFormat) {
                 <generic-button
                   variant="ghost"
                   size="sm"
                   [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
-                  (click)="editHtmlPage.emit(resource!.id)"
+                  (click)="editRichContent(row, resource!.richContentFormat)"
                 >
                   {{ 'roadmapNodes.editHtml' | t }}
                 </generic-button>
@@ -138,14 +156,18 @@
               </generic-button>
             </span>
           }
+          @if (resource && expands(resource) && expandedResources().has(resource.id)) {
+            <div class="node-detail">
+              <ng-container
+                *ngTemplateOutlet="resourceDetail(); context: { $implicit: resource }"
+              />
+            </div>
+          }
         </li>
       } @empty {
         <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
       }
     </ul>
-    @if (focus) {
-      <app-node-dependency-links [layout]="dependencyLayout()" />
-    }
   </div>
 </section>
 
@@ -177,21 +199,29 @@
       [initialAllowedRetries]="e.allowedRetries"
       [initialTimeLimitMinutes]="e.timeLimitMinutes"
       [initialItemEffects]="e.allowedItemEffects"
+      [itemOffers]="itemOffers()"
       [initialUsesAi]="e.usesAi ?? false"
+      [openRichContentFormat]="e.richContentFormat ?? null"
       [aiEnabled]="aiEnabled()"
       [materials]="store.materialChoicesOf(e.sectionId)"
+      [courseCohortId]="store.courseCohortId()"
+      [courseSectionId]="courseSectionId()"
       [challengePool]="challengePoolStore.catalog()"
       [isNew]="e.isNew"
       [canCreateChallenge]="canAuthorChallenges()"
+      [challengeAuthoring]="challengeAuthoring()"
       [hideNodeType]="
         e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
       "
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
-      [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
-      [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
+      [ruleOptions]="editingRuleOptions()"
+      [initialRuleIds]="e.ruleIds ?? (e.nodeId ? savedPrerequisitesOf(e.nodeId) : [])"
+      [initialRuleMode]="e.ruleMode ?? (e.nodeId ? savedModeOf(e.nodeId) : 'AND')"
+      [initialRule]="e.nodeId ? savedRuleOf(e.nodeId) : undefined"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
       [retriesFromMotor]="retriesFromMotor()"
       [canAddResource]="canLeaveToCreate()"
+      [allowHtmlPage]="canAddHtmlPage()"
       [pendingLink]="e.pendingLink ?? null"
       (cancelled)="cancelEditing()"
       (retryMaterials)="store.loadMaterials()"
@@ -202,6 +232,7 @@
       (addResource)="leaveToAddResource($event)"
       (addHtmlPage)="leaveToAddResource($event, 'html')"
       (materialLinked)="confirmMaterialLinked()"
+      (resourceUploaded)="onResourceUploaded()"
     />
   }
 
@@ -209,9 +240,15 @@
     <app-node-creation-wizard
       [sections]="store.sections()"
       [initialSectionId]="sectionId"
+      [initialDraft]="wizardDraft()"
+      [canCreateChallenge]="canAuthorChallenges()"
+      [challengeAuthoring]="challengeAuthoring()"
+      (createChallenge)="onWizardCreateChallenge($event)"
       [challengePool]="challengePoolStore.catalog()"
       [materialsOf]="materialsOf"
       [aiEnabled]="aiEnabled()"
+      [courseCohortId]="store.courseCohortId() ?? ''"
+      [courseSectionId]="courseSectionId()"
       [saving]="wizardSaving()"
       (cancelled)="closeWizard()"
       (retryChallengePool)="challengePoolStore.reload()"

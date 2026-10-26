@@ -97,6 +97,7 @@ describe('DomainsRankingPageComponent', () => {
       providers: [
         provideRouter([
           { path: 'admin/ai-consumption/domains', component: DomainsRankingPageComponent },
+          { path: 'admin/ai-consumption/domains/:domain', children: [] },
         ]),
         provideSwitchableI18n(),
         { provide: AiConsumptionService, useValue: mockService },
@@ -108,14 +109,14 @@ describe('DomainsRankingPageComponent', () => {
     i18n.t = (key, params): string => untracked(() => translate(key, params));
   });
 
-  it('renders ranking title, help-hint, search, table and chart in order by default', async () => {
+  it('renders ranking title, help-hint, search and table by default', async () => {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
 
     const host = harness.routeNativeElement!;
-    expect(host.textContent).toContain('Consumo por dominio');
+    expect(host.textContent).toContain('Consumo por funcionalidad');
     const help = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
-    expect(help?.getAttribute('aria-label')).toBe('Ayuda: Consumo por dominio');
+    expect(help?.getAttribute('aria-label')).toBe('Ayuda: Consumo por funcionalidad');
     expect(help?.closest('h1, legend, label, [role="heading"]')).toBeNull();
     expect(host.querySelector('.page-subtitle')).toBeNull();
     expect(host.textContent).not.toContain('Atribución del gasto de IA');
@@ -123,10 +124,9 @@ describe('DomainsRankingPageComponent', () => {
     expect(host.querySelector('generic-search-field')).not.toBeNull();
 
     const table = host.querySelector('app-domains-ranking-table');
-    const chart = host.querySelector('app-domain-cost-share-chart');
     expect(table).not.toBeNull();
-    expect(chart).not.toBeNull();
-    expect(table!.compareDocumentPosition(chart!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The share chart lives in the month summary, not here.
+    expect(host.querySelector('app-domain-cost-ranking')).toBeNull();
     expect(host.querySelector('app-domains-ranking-cards')).toBeNull();
   });
 
@@ -175,25 +175,52 @@ describe('DomainsRankingPageComponent', () => {
     expect(router.url).toContain('to=2026-10-15');
   });
 
-  it('opens and closes the domain detail drawer', async () => {
+  it('opens the detail page of a domain, keeping the period, filters and view', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains?from=2026-10-01&to=2026-10-07&view=cards',
+      DomainsRankingPageComponent,
+    );
+    const router = TestBed.inject(Router);
+
+    component.openDetail('tutor');
+    await harness.fixture.whenStable();
+
+    expect(router.url).toBe(
+      '/admin/ai-consumption/domains/tutor?from=2026-10-01&to=2026-10-07&view=cards',
+    );
+  });
+
+  it('carries the typed search term to the detail page', async () => {
     harness = await RouterTestingHarness.create();
     const component = await harness.navigateByUrl(
       '/admin/ai-consumption/domains',
       DomainsRankingPageComponent,
     );
+    const router = TestBed.inject(Router);
 
-    expect(component.isDrawerOpen()).toBe(false);
-
+    component.searchTerm.set(' tut ');
     component.openDetail('tutor');
-    expect(component.isDrawerOpen()).toBe(true);
-    expect(component.selectedDomain()).toBe('tutor');
+    await harness.fixture.whenStable();
 
-    component.closeDrawer();
-    expect(component.isDrawerOpen()).toBe(false);
-    expect(component.selectedDomain()).toBeNull();
+    expect(router.url).toBe('/admin/ai-consumption/domains/tutor?q=tut');
   });
 
-  it('lists the ten domains: the ones with usage first, the rest in zero', async () => {
+  it('ignores a domain the service does not measure', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
+    const router = TestBed.inject(Router);
+
+    component.openDetail('unknown');
+    await harness.fixture.whenStable();
+
+    expect(router.url).toBe('/admin/ai-consumption/domains');
+  });
+
+  it('lists every domain: the ones with usage first, the rest in zero', async () => {
     harness = await RouterTestingHarness.create();
     const component = await harness.navigateByUrl(
       '/admin/ai-consumption/domains',
@@ -219,9 +246,9 @@ describe('DomainsRankingPageComponent', () => {
 
     const text = harness.routeNativeElement!.textContent;
     expect(text).toContain('RAG');
-    expect(text).toContain('Moderador');
+    expect(text).toContain('Clasificador del tutor');
     expect(text).toContain('Plataforma');
-    expect(text).toContain('Sin dominio informado');
+    expect(text).toContain('Sin funcionalidad informada');
   });
 
   it('keeps the empty state when no domain had calls, instead of ten rows in zero', async () => {
@@ -234,7 +261,7 @@ describe('DomainsRankingPageComponent', () => {
 
     expect(component.usedItems().length).toBe(0);
     expect(harness.routeNativeElement!.textContent).toContain('No hay consumo registrado');
-    expect(harness.routeNativeElement!.textContent).not.toContain('Moderador');
+    expect(harness.routeNativeElement!.textContent).not.toContain('Clasificador del tutor');
   });
 
   it('renders empty state when there are no domain items', async () => {
@@ -284,17 +311,20 @@ describe('DomainsRankingPageComponent', () => {
       DomainsRankingPageComponent,
     );
 
-    expect(component.filteredItems().length).toBe(10);
+    expect(component.filteredItems().length).toBe(AI_DOMAINS.length);
 
     component.onSearchChange('tutor');
-    expect(component.filteredItems().length).toBe(1);
-    expect(component.filteredItems()[0].domain).toBe('tutor');
+    expect(component.filteredItems().map(item => item.domain)).toEqual([
+      'tutor',
+      'evaluator',
+      'moderation',
+    ]);
 
     component.onSearchChange('inexistente');
     expect(component.filteredItems().length).toBe(0);
 
     component.onSearchChange('');
-    expect(component.filteredItems().length).toBe(10);
+    expect(component.filteredItems().length).toBe(AI_DOMAINS.length);
   });
   it('reapplies the same search to translated labels when the language changes', async () => {
     harness = await RouterTestingHarness.create();

@@ -17,8 +17,8 @@ import {
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { CeilingUsageComponent } from '../../ui/ceiling-usage/ceiling-usage.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
-import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
 import { FundsBalanceComponent } from '../../ui/funds-balance/funds-balance.component';
+import { DomainCostRankingComponent } from '../../ui/domain-cost-ranking/domain-cost-ranking.component';
 import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.component';
 
 /**
@@ -30,6 +30,8 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
  *   the query follows it. Courses without AI are always left out, as in the cost over time.
  * - The month goes to the service as the dates of its first and last day in UTC, except the current
  *   month, which needs none: the service measures it up to today by its own clock.
+ * - The cost against the ceiling opens the data as a strip; under it the ranking of the cost by
+ *   function is the focus and the calls, tokens and provider balance sit beside it.
  * - The data lives under `app-consumption-state`, which owns loading, failure with retry and the
  *   empty month (no calls).
  * - The screen opens with its own title, the only `h1` of the page: neither the shell nor the tab
@@ -41,7 +43,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
   imports: [
     CeilingUsageComponent,
     ConsumptionStateComponent,
-    EstimatedAmountsNoteComponent,
+    DomainCostRankingComponent,
     FundsBalanceComponent,
     GenericSelect,
     GenericTitle,
@@ -52,26 +54,27 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
   template: `
     <section class="summary" [attr.aria-busy]="summary.isLoading()">
       <header>
-        <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-        <div class="title-row">
-          <generic-title [level]="1">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
-          <app-help-hint [topic]="help.monthSummary" />
+        <div class="head-row">
+          <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+          <div class="title-row">
+            <generic-title [level]="1">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
+            <app-help-hint [topic]="help.monthSummary" />
+          </div>
+          <fieldset class="filters">
+            <legend class="tpi-sr-only">
+              {{ 'admin.aiConsumption.summary.filters.label' | t }}
+            </legend>
+            <span class="filter-label" aria-hidden="true">
+              {{ 'admin.aiConsumption.summary.filters.month' | t }}
+            </span>
+            <generic-select
+              [ariaLabel]="'admin.aiConsumption.summary.filters.month' | t"
+              [options]="monthOptions()"
+              [(value)]="selectedMonth"
+            />
+          </fieldset>
         </div>
-        <p class="description">{{ 'admin.aiConsumption.summary.description' | t }}</p>
       </header>
-
-      <fieldset class="filters">
-        <legend class="tpi-sr-only">
-          {{ 'admin.aiConsumption.summary.filters.label' | t }}
-        </legend>
-        <generic-select
-          [label]="'admin.aiConsumption.summary.filters.month' | t"
-          [options]="monthOptions()"
-          [(value)]="selectedMonth"
-        />
-      </fieldset>
-
-      <app-estimated-amounts-note />
 
       <app-consumption-state
         [loading]="summary.isLoading()"
@@ -79,17 +82,24 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
         [empty]="isEmpty()"
         emptyTitleKey="admin.aiConsumption.summary.empty.title"
         emptyDescriptionKey="admin.aiConsumption.summary.empty.description"
-        (retry)="summary.reload()"
+        (retry)="retry()"
       >
         @if (data(); as current) {
           <div class="blocks">
-            <app-month-metrics [month]="current.month" />
             <app-ceiling-usage
               [usedPct]="current.month.ceilingUsedPct"
               [costUsd]="current.month.costUsd"
               [ceilingUsd]="current.month.ceilingUsd"
             />
-            <app-funds-balance [balance]="current.balance" />
+            <div class="body" [class.split]="domainItems()">
+              @if (domainItems(); as items) {
+                <app-domain-cost-ranking [items]="items" />
+              }
+              <div class="column">
+                <app-month-metrics [month]="current.month" />
+                <app-funds-balance [balance]="current.balance" />
+              </div>
+            </div>
           </div>
         }
       </app-consumption-state>
@@ -119,6 +129,19 @@ export class AiConsumptionSummaryComponent {
   private readonly filters = computed(() => filtersForMonth(this.selectedMonth(), false, this.now));
 
   protected readonly summary = this.service.summaryResource(() => this.filters());
+
+  /** Cost per domain of the same month, for the ranking; a failure only leaves the ranking out. */
+  protected readonly domains = this.service.domainsResource(() => this.filters());
+  protected readonly domainItems = computed(() => {
+    const items = this.domains.hasValue() ? this.domains.value()?.items : undefined;
+    return items?.length ? items : undefined;
+  });
+
+  /** Retry of the summary also asks again for the ranking, which a failure leaves out. */
+  protected retry(): void {
+    this.summary.reload();
+    this.domains.reload();
+  }
 
   /** The months the admin can pick, in the language of the user. */
   protected readonly monthOptions = computed<GenericSelectOption[]>(() =>

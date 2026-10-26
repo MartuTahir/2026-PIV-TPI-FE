@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -113,9 +114,10 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     const tabs = [...page.querySelectorAll<HTMLElement>('[role="tab"]')];
 
     expect(tabs.map(t => t.textContent?.trim())).toEqual([
-      'Vista de nodos',
-      'Personaje guía',
-      'Roadmaps',
+      'Grafo',
+      'Personaje',
+      'Mapas del curso',
+      'Insignias',
     ]);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(page.textContent).toContain('map view');
@@ -124,7 +126,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(mentors.fetch).not.toHaveBeenCalled();
     // The nodes are still edited in the course, where it leads back
     expect(links).not.toContain(`/teacher/course/${COURSE_SEED_ID}/list`);
-    expect(page.textContent).toContain('Volver a la materia');
+    expect(page.textContent).toContain('Volver al curso');
     expect(page.textContent).toContain('Editar los nodos en la materia');
     expect(links).toContain(`/courses/${COURSE_SEED_ID}/general`);
   });
@@ -143,13 +145,34 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(nodes?.textContent).toContain('map view');
   });
 
+  it("does not offer Hernán's defaults when the guide cannot be read: shows an error with a retry (audit ERR-288)", async () => {
+    mentors.fetch.mockReturnValueOnce(throwError(() => ({ status: 500 })));
+    const page = await open(COURSE_SEED_ID, '?tab=guia');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(page.querySelector('app-mentor-editor')).toBeNull();
+    expect(page.textContent).toContain('No pudimos cargar el personaje guía del curso');
+    expect(page.textContent).toContain('Reintentar');
+
+    // The retry asks again and, once it answers, the saved guide shows up
+    const retry = [...page.querySelectorAll<HTMLElement>('#course-editor-panel-guide button')].find(
+      button => button.textContent?.includes('Reintentar'),
+    );
+    retry?.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(page.querySelector<HTMLInputElement>('app-mentor-editor input')?.value).toBe('Marta');
+  });
+
   it('puts the way back to the course above the head, and the nodes link only on the nodes view', async () => {
     const page = await open(COURSE_SEED_ID);
     const bar = (): HTMLElement => page.querySelector<HTMLElement>('.editor-tabbar')!;
     const back = (): HTMLElement | null => page.querySelector<HTMLElement>('app-back-link');
 
     expect(bar().querySelector('[role="tablist"]')).not.toBeNull();
-    expect(back()?.textContent).toContain('Volver a la materia');
+    expect(back()?.textContent).toContain('Volver al curso');
     expect(back()?.nextElementSibling?.classList.contains('editor-head')).toBe(true);
     expect(bar().textContent).toContain('Editar los nodos en la materia');
     expect(page.querySelector('.editor-head')?.textContent).not.toContain('Editar los nodos');
@@ -158,7 +181,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    expect(back()?.textContent).toContain('Volver a la materia');
+    expect(back()?.textContent).toContain('Volver al curso');
     expect(bar().textContent).not.toContain('Editar los nodos en la materia');
   });
 
@@ -200,6 +223,40 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(page.mentorSaving()).toBe(false);
   });
 
+  it.each([
+    [401, 'sesión'],
+    [403, 'profesor a cargo'],
+    [422, 'Revisá el nombre'],
+    [429, 'demasiadas solicitudes'],
+  ])(
+    'explains an intercepted guide-save error %s and keeps the form recoverable',
+    async (status, message) => {
+      await open(COURSE_SEED_ID, '?tab=guia');
+      mentors.save.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                status: Number(status),
+                type: 'about:blank',
+                title: 'PRIVATE',
+                detail: 'PRIVATE',
+                instance: '/test',
+                requestId: 'test-request',
+              },
+              null,
+            ),
+        ),
+      );
+      const page = harness.fixture.debugElement.query(By.directive(CourseEditorPageComponent))
+        .componentInstance as CourseEditorPageComponent;
+      page.saveMentor(SAVED);
+      expect(page.mentorError()).toContain(String(message));
+      expect(page.mentorError()).not.toContain('PRIVATE');
+      expect(page.mentorSaving()).toBe(false);
+    },
+  );
+
   it('syncs the units with Courses on entering, like the course content', async () => {
     const page = await open(COURSE_SEED_ID);
 
@@ -211,7 +268,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     const page = await open(COURSE_SEED_ID, '/roadmaps');
     const tabs = [...page.querySelectorAll<HTMLElement>('[role="tab"]')];
 
-    expect(tabs[2].textContent?.trim()).toBe('Roadmaps');
+    expect(tabs[2].textContent?.trim()).toBe('Mapas del curso');
     expect(tabs[2].getAttribute('aria-selected')).toBe('true');
     expect(tabs[0].getAttribute('aria-selected')).toBe('false');
     expect(page.querySelector('#course-editor-panel-roadmaps')?.textContent).toContain(

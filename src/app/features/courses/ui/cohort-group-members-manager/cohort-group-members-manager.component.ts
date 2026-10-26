@@ -36,7 +36,11 @@ interface ParticipantOption {
   disabled?: boolean;
 }
 
-/** Transfer-style shuttle editor for the students of one cohort group (Moodle style). */
+/**
+ * Workspace of the selected cohort group: its header (name, member count and the projected
+ * `[groupActions]`), one search over the cohort students and a transfer-style shuttle between
+ * the group members and the available students (Moodle style).
+ */
 @Component({
   selector: 'app-cohort-group-members-manager',
   standalone: true,
@@ -53,33 +57,46 @@ interface ParticipantOption {
   template: `
     <section class="manager" [attr.aria-labelledby]="'group-title-' + group().id">
       <header class="manager-header">
-        <div>
-          <span class="eyebrow">{{ 'courses.groupMembers.eyebrow' | t }}</span>
-          <h2 [id]="'group-title-' + group().id">{{ group().name }}</h2>
+        <div class="manager-heading">
+          <h3 class="manager-title" [id]="'group-title-' + group().id">{{ group().name }}</h3>
+          <p class="manager-count">
+            {{
+              (headerCount() === 1
+                ? 'courses.groupMembers.memberCountOne'
+                : 'courses.groupMembers.memberCount'
+              ) | t: { count: headerCount() }
+            }}
+          </p>
         </div>
-        <generic-badge tone="cyan" appearance="outline" size="sm">
-          {{ 'courses.groupMembers.membersOnPage' | t: { count: memberOptions().length } }}
-        </generic-badge>
+        <ng-content select="[groupActions]" />
       </header>
 
-      <div class="search-row">
-        <generic-search-field
-          class="search-field"
-          [label]="'courses.groupMembers.search' | t"
-          [placeholder]="'courses.groupMembers.searchPlaceholder' | t"
-          [clearLabel]="'courses.groupMembers.searchClear' | t"
-          [value]="searchDraft()"
-          (valueChange)="onSearchInput($event)"
-        />
-      </div>
+      <generic-search-field
+        class="search-field"
+        [label]="'courses.groupMembers.search' | t"
+        [placeholder]="'courses.groupMembers.searchPlaceholder' | t"
+        [clearLabel]="'courses.groupMembers.searchClear' | t"
+        [value]="searchDraft()"
+        (valueChange)="onSearchInput($event)"
+      />
 
       <div class="transfer-grid">
         <section class="participant-panel" aria-labelledby="current-members-title">
           <div class="panel-heading">
-            <div class="heading-title-group">
-              <h3 id="current-members-title">{{ 'courses.groupMembers.members' | t }}</h3>
+            <div class="panel-heading-title">
+              <h4 id="current-members-title">{{ 'courses.groupMembers.members' | t }}</h4>
               <generic-badge tone="neutral" size="sm">{{ memberOptions().length }}</generic-badge>
             </div>
+            @if (memberOptions().length > 0) {
+              <div class="panel-selection-toggle">
+                <generic-checkbox
+                  [label]="'courses.groupMembers.selectAll' | t"
+                  [checked]="allMembersSelected()"
+                  [disabled]="busy()"
+                  (checkedChange)="toggleAllMembers($event)"
+                />
+              </div>
+            }
           </div>
           @if (memberOptions().length > 0) {
             <div class="participant-options">
@@ -101,33 +118,57 @@ interface ParticipantOption {
           }
         </section>
 
-        <div class="transfer-actions" [attr.aria-label]="'courses.groupMembers.actionsAria' | t">
+        <div
+          class="transfer-actions"
+          role="group"
+          [attr.aria-label]="'courses.groupMembers.actionsAria' | t"
+        >
           <generic-button
+            class="add-action"
             variant="primary"
             size="sm"
             [disabled]="!canWrite() || busy() || selectedCandidateIds().size === 0"
             (click)="addSelected()"
           >
-            {{ 'courses.groupMembers.add' | t: { count: selectedCandidateIds().size } }}
+            @if (selectedCandidateIds().size > 0) {
+              {{ 'courses.groupMembers.add' | t: { count: selectedCandidateIds().size } }}
+            } @else {
+              {{ 'courses.groupMembers.addNoCount' | t }}
+            }
           </generic-button>
           <generic-button
+            class="remove-action"
             variant="secondary"
             size="sm"
             [disabled]="!canWrite() || busy() || selectedMemberIds().size === 0"
             (click)="removeSelected()"
           >
-            {{ 'courses.groupMembers.remove' | t: { count: selectedMemberIds().size } }}
+            @if (selectedMemberIds().size > 0) {
+              {{ 'courses.groupMembers.remove' | t: { count: selectedMemberIds().size } }}
+            } @else {
+              {{ 'courses.groupMembers.removeNoCount' | t }}
+            }
           </generic-button>
         </div>
 
         <section class="participant-panel" aria-labelledby="available-students-title">
           <div class="panel-heading">
-            <div class="heading-title-group">
-              <h3 id="available-students-title">{{ 'courses.groupMembers.available' | t }}</h3>
+            <div class="panel-heading-title">
+              <h4 id="available-students-title">{{ 'courses.groupMembers.available' | t }}</h4>
               <generic-badge tone="neutral" size="sm">
                 {{ candidateOptions().length }}
               </generic-badge>
             </div>
+            @if (candidateOptions().length > 0) {
+              <div class="panel-selection-toggle">
+                <generic-checkbox
+                  [label]="'courses.groupMembers.selectAll' | t"
+                  [checked]="allCandidatesSelected()"
+                  [disabled]="busy()"
+                  (checkedChange)="toggleAllCandidates($event)"
+                />
+              </div>
+            }
           </div>
           @if (candidateOptions().length > 0) {
             <div class="participant-options">
@@ -171,49 +212,66 @@ interface ParticipantOption {
             [pageSizeOptions]="[]"
             [total]="totalElements()"
             [noun]="'courses.groupMembers.paginationNoun' | t"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
           />
         </fieldset>
       }
     </section>
   `,
   styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+
     .manager {
       display: grid;
-      gap: 1.25rem;
-      padding: 1.25rem;
+      gap: var(--space-4);
+      padding: var(--space-5);
       border: 1px solid var(--tpi-border);
-      border-radius: 12px;
+      border-radius: var(--radius-card);
       background: var(--tpi-surface);
+      container-type: inline-size;
     }
 
     .manager-header,
-    .search-row,
     .panel-heading {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
+      gap: var(--space-4);
     }
 
-    .manager-header h2,
-    .panel-heading h3 {
+    .manager-header {
+      justify-content: space-between;
+    }
+
+    .manager-heading {
+      display: grid;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
+    .manager-title,
+    .panel-heading h4 {
       margin: 0;
       color: var(--tpi-text);
+      overflow-wrap: anywhere;
     }
 
-    .eyebrow {
-      color: var(--tpi-primary);
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
+    .manager-title {
+      font-size: var(--fs-h2);
     }
 
-    .search-row {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      width: 100%;
+    .manager-count {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
     }
 
     .search-field {
@@ -222,64 +280,70 @@ interface ParticipantOption {
 
     .transfer-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-      gap: 1rem;
+      grid-template-columns: minmax(0, 38fr) auto minmax(0, 62fr);
+      gap: var(--space-4);
       align-items: stretch;
     }
 
     .participant-panel {
       min-height: 20rem;
-      padding: 1rem;
+      padding: var(--space-4);
       overflow: auto;
       border: 1px solid var(--tpi-border);
-      border-radius: 8px;
+      border-radius: var(--radius-control);
       background: var(--tpi-bg);
     }
 
     .participant-options {
       display: grid;
-      gap: 0.5rem;
-    }
-
-    .heading-title-group {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
 
     .panel-heading {
-      margin-bottom: 1rem;
-      padding-bottom: 0.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-2);
+      margin-bottom: var(--space-4);
+      padding-bottom: var(--space-3);
       border-bottom: 1px solid var(--tpi-border);
     }
 
-    .panel-heading h3 {
-      font-size: 0.95rem;
+    .panel-heading-title {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
     }
 
-    .panel-heading span {
-      color: var(--tpi-text-secondary);
-      font-size: 0.8rem;
+    .panel-selection-toggle {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+    }
+
+    .panel-heading h4 {
+      font-size: var(--fs-ui);
     }
 
     .transfer-actions {
       display: flex;
       flex-direction: column;
       justify-content: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
 
     .pagination {
       min-width: 0;
       margin: 0;
-      padding: 1rem 0 0;
+      padding: var(--space-4) 0 0;
       border: 0;
       border-top: 1px solid var(--tpi-border);
     }
 
-    @media (max-width: 52rem) {
-      .manager-header,
-      .search-row {
+    /* The workspace shares the row with the groups navigator, so it stacks by its own width. */
+    @container (max-width: 40rem) {
+      .manager-header {
         align-items: stretch;
         flex-direction: column;
       }
@@ -289,7 +353,7 @@ interface ParticipantOption {
       }
 
       .transfer-actions {
-        flex-direction: row;
+        flex-flow: row wrap;
         justify-content: center;
       }
 
@@ -311,6 +375,8 @@ export class CohortGroupMembersManagerComponent {
   readonly canWrite = input(false);
   readonly busy = input(false);
   readonly availableGroups = input<readonly CohortGroup[]>([]);
+  /** Members of the whole group when the page knows it; otherwise the members on this page. */
+  readonly memberCount = input<number | null>(null);
 
   readonly searchChange = output<string>();
   readonly addParticipants = output<readonly string[]>();
@@ -339,6 +405,7 @@ export class CohortGroupMembersManagerComponent {
       .flatMap(participant => this.toOption(participant, false)),
   );
 
+  readonly headerCount = computed(() => this.memberCount() ?? this.memberOptions().length);
   constructor() {
     effect(() => this.searchDraft.set(this.search()));
     effect(() => {
@@ -386,6 +453,42 @@ export class CohortGroupMembersManagerComponent {
     );
   }
 
+  readonly allMembersSelected = computed(() => {
+    const options = this.memberOptions();
+    if (options.length === 0) return false;
+    const selected = this.selectedMemberIds();
+    return options.every(o => selected.has(o.value));
+  });
+
+  readonly allCandidatesSelected = computed(() => {
+    const options = this.candidateOptions().filter(o => !o.disabled);
+    if (options.length === 0) return false;
+    const selected = this.selectedCandidateIds();
+    return options.every(o => selected.has(o.value));
+  });
+
+  toggleAllMembers(checked: boolean): void {
+    if (checked) {
+      const all = new Set(this.memberOptions().map(o => o.value));
+      this.selectedMemberIds.set(all);
+    } else {
+      this.selectedMemberIds.set(new Set());
+    }
+  }
+
+  toggleAllCandidates(checked: boolean): void {
+    if (checked) {
+      const all = new Set(
+        this.candidateOptions()
+          .filter(o => !o.disabled)
+          .map(o => o.value),
+      );
+      this.selectedCandidateIds.set(all);
+    } else {
+      this.selectedCandidateIds.set(new Set());
+    }
+  }
+
   addSelected(): void {
     const participantIds = [...this.selectedCandidateIds()];
     if (participantIds.length > 0 && !this.busy()) this.addParticipants.emit(participantIds);
@@ -411,15 +514,20 @@ export class CohortGroupMembersManagerComponent {
     if (!participant.id) return [];
     const email =
       cohortParticipantEmail(participant) ?? this.i18n.t('courses.groupMembers.noEmail');
-    const groupNames = (participant.groups ?? []).map(g => g.name).filter(Boolean);
-    const groupInfo =
-      groupNames.length > 0 ? groupNames.join(', ') : this.i18n.t('courses.groupMembers.noGroup');
+    const currentGroupId = this.group().id;
+    const otherGroups = (participant.groups ?? [])
+      .filter(g => g.id !== currentGroupId && g.name)
+      .map(g => g.name);
+    const otherGroupText =
+      otherGroups.length > 0
+        ? ` • ${this.i18n.t('courses.groupMembers.inOtherGroup', { groups: otherGroups.join(', ') })}`
+        : '';
 
     return [
       {
         value: participant.id,
         label: cohortParticipantName(participant),
-        description: `${email} • ${groupInfo}`,
+        description: `${email}${otherGroupText}`,
         disabled,
       },
     ];

@@ -1,21 +1,86 @@
 <section class="invitations-page">
-  <header class="page-header">
-    <div class="page-titles">
-      <h1>{{ 'cohort.invitations.title' | t }}</h1>
-      <p class="page-subtitle">
-        {{ 'cohort.invitations.subtitle' | t }}
-      </p>
-    </div>
-    <div class="header-actions">
-      <generic-button
-        type="button"
-        variant="ghost"
-        size="sm"
-        [disabled]="isExporting()"
-        (click)="exportReport()"
-      >
-        {{ (isExporting() ? 'cohort.invitations.exporting' : 'cohort.invitations.export') | t }}
-      </generic-button>
+  <!-- No title of its own: the module header above (Participantes + tabs) gives the context. -->
+  @if (actionMessage(); as message) {
+    <generic-callout [tone]="message.tone" [title]="message.title">
+      <p>{{ message.text }}</p>
+    </generic-callout>
+  }
+
+  @if (summary(); as counters) {
+    <!-- Context in one compact line, not a dashboard: numbers first, then what they count. -->
+    <p class="summary-line">
+      @for (stat of summaryStats(); track stat.id; let first = $first) {
+        @if (!first) {
+          <span class="summary-separator" aria-hidden="true">·</span>
+        }
+        <span class="summary-item">
+          <strong>{{ stat.value }}</strong>
+          {{ stat.label }}
+        </span>
+      }
+      @if (counters.registrationAlertDays && counters.unfinishedAfterAlertDays > 0) {
+        <span class="summary-separator" aria-hidden="true">·</span>
+        <span class="summary-item summary-warning">
+          <strong>{{ counters.unfinishedAfterAlertDays }}</strong>
+          {{
+            'cohort.invitations.summary.stats.unfinished'
+              | t: { days: counters.registrationAlertDays }
+          }}
+        </span>
+      }
+    </p>
+  }
+
+  <!-- Same toolbar as Participantes: search, filters, then the actions. -->
+  <div class="toolbar">
+    <generic-search-field
+      class="search-box"
+      [label]="'cohort.invitations.search' | t"
+      [placeholder]="'cohort.invitations.searchPlaceholder' | t"
+      [clearLabel]="'cohort.invitations.searchClear' | t"
+      [value]="search()"
+      (valueChange)="onSearchChange($event)"
+    />
+    <generic-popover
+      [(open)]="filtersOpen"
+      [triggerLabel]="filtersButtonLabel()"
+      [panelLabel]="'cohort.invitations.filtersTitle' | t"
+      placement="bottom"
+      alignment="end"
+      [width]="320"
+    >
+      <span popoverTrigger class="filters-trigger">
+        <generic-icon name="sliders" [size]="14" label="" />
+        {{ 'cohort.invitations.filtersButton' | t }}
+        @if (statusFilter() !== 'ALL') {
+          <generic-badge tone="primary" size="sm">1</generic-badge>
+        }
+      </span>
+      <div class="filters-panel">
+        <generic-select
+          [label]="'cohort.invitations.status.label' | t"
+          [options]="statusOptions()"
+          [value]="statusFilter()"
+          (valueChange)="onStatusChange($event)"
+        />
+        <!-- The filter applies as soon as it changes; "Listo" only closes the panel. -->
+        <div class="filters-actions">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [disabled]="statusFilter() === 'ALL'"
+            (click)="onStatusChange('ALL')"
+          >
+            {{ 'cohort.invitations.clearFilters' | t }}
+          </generic-button>
+          <generic-button variant="secondary" size="sm" (click)="filtersOpen.set(false)">
+            {{ 'cohort.invitations.filtersDone' | t }}
+          </generic-button>
+        </div>
+      </div>
+    </generic-popover>
+    <!-- Same place as Import/Export in Participantes: the one primary action, the rest in a menu. -->
+    <div class="toolbar-actions">
       @if (canWrite()) {
         <generic-button
           type="button"
@@ -27,79 +92,19 @@
           {{ 'cohort.invitations.sendToNotInvited' | t }}
         </generic-button>
       }
-      <generic-button type="button" variant="ghost" size="sm" (click)="reload()">
-        {{ 'cohort.invitations.refresh' | t }}
-      </generic-button>
+      <generic-dropdown
+        [label]="'cohort.invitations.moreActions' | t"
+        align="right"
+        [items]="headerMenuItems()"
+        (itemSelect)="onHeaderAction($event)"
+      />
     </div>
-  </header>
-
-  @if (actionMessage(); as message) {
-    <generic-callout [tone]="message.tone" [title]="message.title">
-      <p>{{ message.text }}</p>
-    </generic-callout>
-  }
-
-  @if (summary(); as counters) {
-    <section class="summary" [attr.aria-label]="'cohort.invitations.summary.label' | t">
-      <p class="summary-total">
-        <strong>{{ counters.total }}</strong>
-        {{ 'cohort.invitations.summary.people' | t }}
-      </p>
-      @if (summaryItems().length > 0) {
-        <ul class="summary-list">
-          @for (item of summaryItems(); track item.status) {
-            <li class="summary-item">
-              <generic-badge [tone]="item.tone" appearance="solid" size="sm">
-                {{ item.label }}
-              </generic-badge>
-              <span class="summary-count">{{ item.count }}</span>
-            </li>
-          }
-        </ul>
-      }
-      <p class="summary-note">
-        @if (counters.expiredCount > 0) {
-          <span>
-            {{ 'cohort.invitations.summary.expired' | t: { count: counters.expiredCount } }}
-          </span>
-        }
-        @if (counters.registrationAlertDays) {
-          <span>
-            {{
-              'cohort.invitations.summary.unfinished'
-                | t
-                  : {
-                      count: counters.unfinishedAfterAlertDays,
-                      days: counters.registrationAlertDays,
-                    }
-            }}
-          </span>
-        }
-      </p>
-    </section>
-  }
-
-  <div class="toolbar">
-    <generic-search-field
-      [showLabel]="true"
-      [label]="'cohort.invitations.search' | t"
-      [placeholder]="'cohort.invitations.searchPlaceholder' | t"
-      [clearLabel]="'cohort.invitations.searchClear' | t"
-      [value]="search()"
-      (valueChange)="onSearchChange($event)"
-    />
-    <generic-select
-      [label]="'cohort.invitations.status.label' | t"
-      [options]="statusOptions()"
-      [value]="statusFilter()"
-      (valueChange)="onStatusChange($event)"
-    />
   </div>
 
   <p class="tpi-sr-only" role="status">
     {{ isLoading() ? ('cohort.invitations.loadingDescription' | t) : '' }}
   </p>
-  <main class="panel-section">
+  <section class="panel-section">
     @if (isLoading()) {
       <div class="loading-skeleton">
         <generic-skeleton variant="title" aria-hidden="true" />
@@ -143,22 +148,24 @@
         [pageSize]="pageSize()"
         rowKey="id"
       >
+        <ng-template genericTableCell="participant" let-row>
+          <generic-cell-name [name]="$any(row['name'])" [sub]="$any(row['identity'])" />
+        </ng-template>
         <ng-template genericTableCell="status" let-row>
-          <generic-badge [tone]="toneOfRow(row)" appearance="solid" size="sm">
+          <generic-badge [tone]="toneOfRow(row)" size="sm">
             {{ row['status'] }}
           </generic-badge>
         </ng-template>
         <ng-template genericTableCell="actions" let-row>
           @if (canWrite() && row['canResend']) {
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="isLoadingActions()"
-              [ariaLabel]="'cohort.invitations.resendFor' | t: { email: row['email'] }"
-              (click)="resend(row)"
-            >
-              {{ 'cohort.invitations.resend' | t }}
-            </generic-button>
+            <!-- Row actions in a ⋮ menu, like Participantes. -->
+            <generic-dropdown
+              iconOnly
+              align="right"
+              [label]="'cohort.invitations.rowActionsAria' | t: { email: row['email'] }"
+              [items]="rowMenuItems()"
+              (itemSelect)="resend(row)"
+            />
           } @else {
             <span class="muted">—</span>
           }
@@ -179,10 +186,11 @@
           [pageSize]="pageSize()"
           [total]="totalElements()"
           (pageChange)="page.set($event)"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
         />
       }
     }
-  </main>
+  </section>
 
   <generic-modal
     [(open)]="confirmSendOpen"

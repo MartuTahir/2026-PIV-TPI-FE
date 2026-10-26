@@ -29,7 +29,7 @@ import {
   formFromAuction,
   toAuctionPatch,
   toLaunchRequest,
-  withSeconds,
+  toAuctionStart,
 } from '../../data-access/auction-form';
 import { AuctionResponse } from '../../data-access/auction-manage.models';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
@@ -45,6 +45,8 @@ import {
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
+
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /**
  * Creates an auction (`manage/:courseId/auctions/new`) or edits a draft or a scheduled one
@@ -163,6 +165,8 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
   /** Set on the edit route only. */
   readonly auctionId = input<string | undefined>(undefined);
@@ -196,11 +200,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   private readonly created = signal<AuctionResponse | null>(null);
   readonly saveError = signal<string | null>(null);
 
-  protected readonly sectionLink = computed(() => [
-    '/marketplace/manage',
-    this.courseId(),
-    'auctions',
-  ]);
+  protected readonly sectionLink = computed(() => this.link(this.courseId(), 'auctions'));
 
   protected readonly subtitle = computed(() => {
     this.i18n.lang();
@@ -322,7 +322,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
             return versionOf(auction).pipe(
               switchMap(version =>
                 this.service.schedule(course, auction.id, {
-                  scheduledStartAt: withSeconds(value.start),
+                  scheduledStartAt: toAuctionStart(value.start),
                   version,
                 }),
               ),
@@ -360,7 +360,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
         return this.i18n.t('marketplace.professor.auctions.toasts.opened');
       case 'SCHEDULED':
         return this.i18n.t('marketplace.professor.auctions.toasts.scheduled', {
-          date: formatAuctionDateTime(withSeconds(value.start)),
+          date: formatAuctionDateTime(toAuctionStart(value.start)),
         });
       default:
         return this.i18n.t(

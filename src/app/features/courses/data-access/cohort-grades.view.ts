@@ -1,5 +1,4 @@
 import { CohortParticipant, isParticipantInactive } from './cohort-participant.models';
-import { csvDocument } from './csv';
 import {
   CourseGradeBreakdown,
   CourseGradeChallenge,
@@ -7,6 +6,7 @@ import {
   CourseGradeMatrixCell,
   CourseGradeStatus,
   GradeCellState,
+  GradeContentType,
   GradebookCell,
   GradebookColumn,
   GradebookFilters,
@@ -24,6 +24,21 @@ const nonBlank = (value: string | null | undefined): string | null => {
 const byOrder = <T extends { sortOrder?: number | null }>(a: T, b: T): number =>
   (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER);
 
+/** Maps a roadmap node type to Motor's challenge content type when known. */
+export function roadmapNodeContentType(type: string | null | undefined): GradeContentType | null {
+  switch (type?.trim().toUpperCase()) {
+    case 'PRACTICAL_CHALLENGE':
+    case 'PRACTICAL':
+      return 'PRACTICAL';
+    case 'THEORETICAL_CHALLENGE':
+    case 'THEORETICAL':
+    case 'EXAM':
+      return 'THEORETICAL';
+    default:
+      return null;
+  }
+}
+
 /**
  * Challenge columns of a cohort, in roadmap order (section, then node). A challenge placed in
  * several nodes keeps its first position and is mandatory when any of its nodes is.
@@ -36,19 +51,21 @@ export function gradebookColumns(roadmap: GradebookRoadmapDto | null): Gradebook
       if (!challengeId) {
         continue;
       }
+      const contentType = roadmapNodeContentType(node.type);
       const known = columns.get(challengeId);
       if (known) {
         known.mandatory ||= node.mandatory === true;
+        known.contentType ??= contentType;
         continue;
       }
       columns.set(challengeId, {
         challengeId,
-        // Never the id: a nameless node is named "untitled challenge" by gradedColumns.
-        title: nonBlank(node.name) ?? '',
+        title: nonBlank(node.name) ?? challengeId,
         sectionId: section.id,
         sectionName: section.name?.trim() ?? '',
         mandatory: node.mandatory === true,
         approvalThreshold: null,
+        ...(contentType ? { contentType } : {}),
       });
     }
   }
@@ -57,12 +74,12 @@ export function gradebookColumns(roadmap: GradebookRoadmapDto | null): Gradebook
 
 /**
  * Columns Motor can grade. Motor drops drafts and challenges it cannot show, so a roadmap
- * node pointing to one of those is not a column; Motor's title and threshold win.
+ * node pointing to one of those is not a column; Motor's title, content type and threshold win.
  */
 export function gradedColumns(
   columns: GradebookColumn[],
   matrix: CourseGradeMatrix | null,
-  untitled: string,
+  untitled = '',
 ): GradebookColumn[] {
   if (!matrix) {
     return [];
@@ -72,10 +89,12 @@ export function gradedColumns(
     .filter(column => graded.has(column.challengeId))
     .map(column => {
       const challenge = graded.get(column.challengeId);
+      const contentType = challenge?.contentType ?? column.contentType ?? null;
       return {
         ...column,
         title: nonBlank(challenge?.title) ?? nonBlank(column.title) ?? untitled,
         approvalThreshold: challenge?.approvalThreshold ?? null,
+        ...(contentType ? { contentType } : {}),
       };
     });
 }
@@ -177,13 +196,14 @@ export function filterGradebookRows(
   filters: GradebookFilters,
 ): GradebookRow[] {
   const query = searchable(filters.search.trim());
+  const challengeId = filters.challengeId ?? '';
   return rows.filter(
     row =>
       (!query ||
         searchable(row.student.fullName).includes(query) ||
         searchable(row.student.studentNumber ?? '').includes(query)) &&
       (!filters.groupId || row.student.groupIds.includes(filters.groupId)) &&
-      (!filters.status || row.status === filters.status),
+      (!challengeId || row.cells.some(cell => cell.challengeId === challengeId)),
   );
 }
 
@@ -228,6 +248,12 @@ export interface GradebookCsvLabels {
   courseStatus: Record<CourseGradeStatus, string>;
 }
 
+/** Spreadsheets in es-AR split on `;`, since the decimal separator is the comma. */
+const CSV_SEPARATOR = ';';
+
+const csvField = (value: string): string =>
+  /[";\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+
 /**
  * The rows the professor is looking at (every page, current filters) as CSV: one column per
  * challenge with the counted score, or the state when there is no score. Starts with a BOM so
@@ -253,5 +279,9 @@ export function gradebookCsv(
     formatGradeScore(row.finalScore, locale) ?? '',
     labels.courseStatus[row.status],
   ]);
-  return csvDocument([header, ...lines]);
+  return (
+    '﻿' +
+    [header, ...lines].map(line => line.map(csvField).join(CSV_SEPARATOR)).join('\r\n') +
+    '\r\n'
+  );
 }

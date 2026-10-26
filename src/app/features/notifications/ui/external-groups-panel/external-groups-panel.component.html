@@ -1,8 +1,8 @@
 @if (courseId()) {
-  <section class="panel" [attr.aria-label]="'notifications.externalGroups.title' | t">
+  <section class="panel" [attr.aria-label]="heading()">
     <div class="panel-header">
       <div class="panel-header-title">
-        <h3 class="panel-title">{{ 'notifications.externalGroups.title' | t }}</h3>
+        <h3 class="panel-title">{{ heading() }}</h3>
         @if (isCampaignClosed()) {
           <generic-badge tone="neutral" size="sm">
             {{ 'notifications.externalGroups.statusClosed' | t }}
@@ -70,18 +70,19 @@
           [bind]="bindResult()"
           [discordInvite]="discordInvite()"
           [invitingDiscord]="invitingDiscord()"
-          [initialTelegramUrl]="groupsResource.value()?.telegramJoinUrl ?? ''"
-          [initialTelegramThreadId]="groupsResource.value()?.telegramThreadId ?? null"
-          [initialDiscordUrl]="groupsResource.value()?.discordJoinUrl ?? ''"
-          [initialDiscordThreadId]="groupsResource.value()?.discordThreadId ?? null"
-          [initialDiscordThreadName]="groupsResource.value()?.discordThreadName ?? null"
-          [initialDiscordChannelId]="groupsResource.value()?.discordChannelId ?? null"
-          [discordGuildId]="groupsResource.value()?.discordGuildId ?? null"
-          [discordBotReady]="groupsResource.value()?.discordBotReady ?? false"
+          [initialTelegramUrl]="groupsResource.value()?.telegram_join_url ?? ''"
+          [initialTelegramThreadId]="groupsResource.value()?.telegram_thread_id ?? null"
+          [initialDiscordUrl]="groupsResource.value()?.discord_join_url ?? ''"
+          [initialDiscordThreadId]="groupsResource.value()?.discord_thread_id ?? null"
+          [initialDiscordThreadName]="groupsResource.value()?.discord_thread_name ?? null"
+          [initialDiscordChannelId]="groupsResource.value()?.discord_channel_id ?? null"
+          [discordGuildId]="groupsResource.value()?.discord_guild_id ?? null"
+          [discordBotReady]="groupsResource.value()?.discord_bot_ready ?? false"
           [discordChannels]="discordChannels()"
           (saved)="save($event)"
           (requestBindCode)="requestBindCode()"
           (requestDiscordInvite)="requestDiscordInvite()"
+          (requestRefresh)="refreshStatus()"
         />
       }
     }
@@ -115,13 +116,18 @@
     <app-discord-return-drawer
       [open]="discordReturnOpen()"
       [busy]="confirmingDiscord()"
-      [expiresAt]="discordInvite()?.expiresAt ?? null"
+      [expiresAt]="discordInvite()?.expires_at ?? null"
       [errorKey]="discordReturnError()"
       (confirmed)="confirmDiscordReturn($event)"
       (reopen)="reopenDiscordAuthorize()"
       (closed)="onDiscordReturnClosed()"
     />
 
-    <app-notification-guide-drawer [(open)]="guideOpen" (closed)="onGuideClosed()" />
+    <app-notification-guide-drawer
+      [(open)]="guideOpen"
+      topic="invitations"
+      [forProfessor]="canConfigure()"
+      (closed)="onGuideClosed()"
+    />
   </section>
 }

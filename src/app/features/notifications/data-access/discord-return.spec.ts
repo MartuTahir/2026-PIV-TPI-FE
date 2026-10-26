@@ -6,7 +6,7 @@ describe('parseDiscordReturn', () => {
       parseDiscordReturn('https://app.example/cb?state=abc&guild_id=123456789012345678'),
     ).toEqual({
       state: 'abc',
-      guildId: '123456789012345678',
+      guild_id: '123456789012345678',
       code: null,
     });
   });
@@ -14,7 +14,7 @@ describe('parseDiscordReturn', () => {
   it('reads state and code from an identify redirect', () => {
     expect(parseDiscordReturn('https://app.example/cb?state=s1&code=def')).toEqual({
       state: 's1',
-      guildId: null,
+      guild_id: null,
       code: 'def',
     });
   });
@@ -22,7 +22,7 @@ describe('parseDiscordReturn', () => {
   it('treats a bare snowflake as the guild and keeps the issued state', () => {
     expect(parseDiscordReturn('123456789012345678', 'issued')).toEqual({
       state: 'issued',
-      guildId: '123456789012345678',
+      guild_id: '123456789012345678',
       code: null,
     });
   });
@@ -30,7 +30,7 @@ describe('parseDiscordReturn', () => {
   it('reads a query string without a host', () => {
     expect(parseDiscordReturn('state=s&guild_id=1&code=c')).toEqual({
       state: 's',
-      guildId: '1',
+      guild_id: '1',
       code: 'c',
     });
   });

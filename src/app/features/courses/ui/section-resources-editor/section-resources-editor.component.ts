@@ -23,7 +23,11 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CourseContent, contentTypeLabel } from '../../data-access/course-content.models';
+import {
+  CONTENT_FILE_ACCEPT,
+  CourseContent,
+  contentTypeLabel,
+} from '../../data-access/course-content.models';
 import { isHtmlPage } from '../../data-access/html-page';
 
 export interface ExternalContentFormValue {
@@ -33,8 +37,19 @@ export interface ExternalContentFormValue {
 }
 
 /** Presentational resource manager for a course section. */
-/** What the form adds: a file, a link, an external video, or an HTML page written apart. */
-type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
+/**
+ * What the form adds: a file, a link, an external video, a public GitHub repository, or an HTML
+ * page written apart.
+ */
+type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO' | 'HTML_PAGE';
+
+const RESOURCE_KINDS: readonly ResourceKind[] = [
+  'FILE',
+  'LINK',
+  'VIDEO_EXTERNAL',
+  'GITHUB_REPO',
+  'HTML_PAGE',
+];
 
 @Component({
   selector: 'app-section-resources-editor',
@@ -94,6 +109,11 @@ type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
             <generic-button variant="primary" (click)="htmlPageRequested.emit()">
               {{ 'courses.resourcesEditor.writeHtml' | t }}
             </generic-button>
+          } @else if (selectedType() === 'GITHUB_REPO') {
+            <p class="hint">{{ 'courses.resourcesEditor.repositoryHint' | t }}</p>
+            <generic-button variant="primary" (click)="repositoryRequested.emit()">
+              {{ 'courses.resourcesEditor.chooseRepository' | t }}
+            </generic-button>
           } @else {
             <generic-input
               [label]="'courses.sectionForm.title' | t"
@@ -124,7 +144,7 @@ type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
         <div class="file-picker-content">
           <generic-import-button
             [label]="'courses.resourcesEditor.selectFile' | t"
-            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.png,.jpg,.jpeg,.webp"
+            [accept]="fileAccept"
             [multiple]="false"
             (filesSelected)="selectFiles($event)"
           />
@@ -150,49 +170,51 @@ type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
         </generic-button>
       </generic-modal>
 
-      <section
-        class="list"
-        aria-labelledby="published-resources-title"
-        [attr.aria-busy]="loading()"
-      >
-        <h3 id="published-resources-title">{{ 'courses.resourcesEditor.published' | t }}</h3>
-        @if (loading()) {
-          <div class="loading">
-            <generic-spinner [label]="'courses.resourcesEditor.loading' | t" />
-          </div>
-        } @else if (contents().length === 0) {
-          <generic-empty-state
-            [title]="'courses.resourcesEditor.emptyTitle' | t"
-            [description]="'courses.resourcesEditor.emptyDescription' | t"
-          />
-        } @else {
-          <ul>
-            @for (content of contents(); track content.id) {
-              <li>
-                <div>
-                  <strong>{{ content.title }}</strong>
-                  <span>{{ contentLabel(content) | t }} · {{ content.status }}</span>
-                </div>
-                <div class="resource-actions">
-                  @if (content.externalUrl; as url) {
-                    <a [href]="url" target="_blank" rel="noopener noreferrer">
-                      {{ 'courses.resourcesEditor.open' | t }}
-                      <span class="sr-only">{{ content.title }}</span>
-                    </a>
-                  }
-                  <generic-button
-                    variant="danger"
-                    size="sm"
-                    (click)="deleteRequested.emit(content.id)"
-                  >
-                    {{ 'courses.links.delete' | t }}
-                  </generic-button>
-                </div>
-              </li>
-            }
-          </ul>
-        }
-      </section>
+      @if (!creationOnly()) {
+        <section
+          class="list"
+          aria-labelledby="published-resources-title"
+          [attr.aria-busy]="loading()"
+        >
+          <h3 id="published-resources-title">{{ 'courses.resourcesEditor.published' | t }}</h3>
+          @if (loading()) {
+            <div class="loading">
+              <generic-spinner [label]="'courses.resourcesEditor.loading' | t" />
+            </div>
+          } @else if (contents().length === 0) {
+            <generic-empty-state
+              [title]="'courses.resourcesEditor.emptyTitle' | t"
+              [description]="'courses.resourcesEditor.emptyDescription' | t"
+            />
+          } @else {
+            <ul>
+              @for (content of contents(); track content.id) {
+                <li>
+                  <div>
+                    <strong>{{ content.title }}</strong>
+                    <span>{{ contentLabel(content) | t }} · {{ content.status }}</span>
+                  </div>
+                  <div class="resource-actions">
+                    @if (content.externalUrl; as url) {
+                      <a [href]="url" target="_blank" rel="noopener noreferrer">
+                        {{ 'courses.resourcesEditor.open' | t }}
+                        <span class="sr-only">{{ content.title }}</span>
+                      </a>
+                    }
+                    <generic-button
+                      variant="danger"
+                      size="sm"
+                      (click)="deleteRequested.emit(content.id)"
+                    >
+                      {{ 'courses.links.delete' | t }}
+                    </generic-button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
     </section>
   `,
   styles: `
@@ -299,15 +321,24 @@ type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionResourcesEditorComponent {
+  /** Same list the upload is validated against, so the picker never offers a file it will refuse. */
+  protected readonly fileAccept = CONTENT_FILE_ACCEPT;
+
   readonly contents = input<readonly CourseContent[]>([]);
   readonly loading = input(false);
   readonly uploading = input(false);
   readonly requestError = input('');
+  /** Hides the cohort resource catalogue when this editor is used to finish a roadmap draft. */
+  readonly creationOnly = input(false);
+  /** HTML pages require a Courses section and are unavailable for cohort-level materials. */
+  readonly allowHtmlPage = input(true);
   readonly fileSelected = output<File>();
   readonly externalSubmitted = output<ExternalContentFormValue>();
   readonly deleteRequested = output<string>();
   /** «Código HTML»: the page that writes an HTML page for the section takes over. */
   readonly htmlPageRequested = output<void>();
+  /** «Repositorio de GitHub»: the page that chooses what students see of it takes over. */
+  readonly repositoryRequested = output<void>();
 
   private readonly i18n = inject(I18nPort);
 
@@ -319,17 +350,19 @@ export class SectionResourcesEditorComponent {
   readonly resourceTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
-      ...(['FILE', 'LINK', 'VIDEO_EXTERNAL'] as const).map(value => ({
+      ...(['FILE', 'LINK', 'VIDEO_EXTERNAL', 'GITHUB_REPO'] as const).map(value => ({
         value,
         label: this.i18n.t(contentTypeLabel(value)),
       })),
-      { value: 'HTML_PAGE', label: this.i18n.t('courses.resourcesEditor.htmlType') },
+      ...(this.allowHtmlPage()
+        ? [{ value: 'HTML_PAGE', label: this.i18n.t('courses.resourcesEditor.htmlType') }]
+        : []),
     ];
   });
 
   setSelectedType(value: string): void {
-    if (value === 'FILE' || value === 'LINK' || value === 'VIDEO_EXTERNAL' || value === 'HTML_PAGE')
-      this.selectedType.set(value);
+    const kind = RESOURCE_KINDS.find(candidate => candidate === value);
+    if (kind) this.selectedType.set(kind);
   }
 
   /** i18n key of what a published content is: an HTML page reads as such, not as a file. */
@@ -365,7 +398,7 @@ export class SectionResourcesEditorComponent {
 
   submitExternal(): void {
     const type = this.selectedType();
-    if (type === 'FILE' || type === 'HTML_PAGE') return;
+    if (type === 'FILE' || type === 'HTML_PAGE' || type === 'GITHUB_REPO') return;
     this.externalSubmitted.emit({
       type,
       title: this.title().trim(),

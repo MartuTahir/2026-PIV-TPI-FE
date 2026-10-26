@@ -40,10 +40,10 @@ export const OWNER_MICROSERVICE_KEYS: readonly LocalizedOption[] = [
   { value: 'T01_USERS', labelKey: 'admin.backoffice.parameters.create.services.t01' },
   { value: 'T02_COURSES', labelKey: 'admin.backoffice.parameters.create.services.t02' },
   { value: 'T03_CHALLENGES', labelKey: 'admin.backoffice.parameters.create.services.t03' },
-  { value: 'T05_PRACTICALS', labelKey: 'admin.backoffice.parameters.create.services.t05' },
+  { value: 'T05_PRACTICES', labelKey: 'admin.backoffice.parameters.create.services.t05' },
   { value: 'T07_LLM', labelKey: 'admin.backoffice.parameters.create.services.t07' },
-  { value: 'T08_BANK', labelKey: 'admin.backoffice.parameters.create.services.t08' },
-  { value: 'T09_MARKETPLACE', labelKey: 'admin.backoffice.parameters.create.services.t09' },
+  { value: 'T08_ACCOUNTING', labelKey: 'admin.backoffice.parameters.create.services.t08' },
+  { value: 'T09_MARKET', labelKey: 'admin.backoffice.parameters.create.services.t09' },
   { value: 'T10_ROADMAP', labelKey: 'admin.backoffice.parameters.create.services.t10' },
   { value: 'T12_BACKOFFICE', labelKey: 'admin.backoffice.parameters.create.services.t12' },
 ];
@@ -63,3 +63,28 @@ export const VALUE_TYPE_KEYS: readonly LocalizedOption[] = [
   { value: 'OBJECT', labelKey: 'admin.backoffice.parameters.create.valueTypes.object' },
   { value: 'ARRAY', labelKey: 'admin.backoffice.parameters.create.valueTypes.array' },
 ];
+
+export interface ParameterCapability {
+  param_key: string;
+  name: string;
+  description?: string;
+  parameter_type: ParameterClassification;
+  value_type: ParameterValueType;
+  default_value: unknown;
+  validation_rules?: Record<string, unknown> | null;
+  readiness: 'READY' | 'PLANNED';
+  status: string;
+  drift: boolean;
+}
+
+export interface ParameterRejection {
+  param_key: string;
+  code: string;
+}
+
+export interface MicroserviceCapabilitiesResponse {
+  owner_microservice: string;
+  catalog_version: number | null;
+  parameters: ParameterCapability[];
+  rejected?: ParameterRejection[];
+}

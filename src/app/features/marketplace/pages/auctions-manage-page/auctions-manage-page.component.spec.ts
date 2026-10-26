@@ -2,9 +2,10 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -13,10 +14,12 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
-import { marketHeaderDataDouble } from '../../data-access/market-header-data.testing';
+import { toMarketDateTime } from '../../data-access/goal-closes-at';
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { AuctionsManagePageComponent } from './auctions-manage-page.component';
 
 const BASE = '/api/market/courses/C1/auctions';
+const VIEW_KEY = 'tpi.view.marketplace.auctions';
 
 const SHIELD_LOT = {
   template_id: 'shield',
@@ -112,7 +115,6 @@ describe('AuctionsManagePageComponent', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         courseMarketContextDouble(signal(false), { readOnly }),
-        marketHeaderDataDouble(),
       ],
     }).compileComponents();
     TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
@@ -146,6 +148,7 @@ describe('AuctionsManagePageComponent', () => {
     } finally {
       TestBed.resetTestingModule();
       readOnly.set(false);
+      localStorage.removeItem(VIEW_KEY);
     }
   });
 
@@ -160,17 +163,47 @@ describe('AuctionsManagePageComponent', () => {
     return Array.from(element().querySelectorAll<HTMLElement>('app-auction-card'));
   }
 
+  function rows(): HTMLElement[] {
+    return Array.from(element().querySelectorAll<HTMLElement>('app-auction-row'));
+  }
+
+  function rowOf(name: string): HTMLElement {
+    const row = rows().find(candidate => candidate.textContent?.includes(name));
+    if (!row) throw new Error(`No row for ${name}`);
+    return row;
+  }
+
   function names(): string[] {
     return cards().map(card => card.querySelector('h2')?.textContent?.trim() ?? '');
   }
 
-  function radioLabels(legend: string): string[] {
-    const group = Array.from(element().querySelectorAll('generic-radio-group')).find(
-      candidate => candidate.querySelector('legend')?.textContent?.trim() === legend,
+  /** The chips of the filter named `label`; the filters popover is opened to reach them. */
+  function filterChips(label: string): HTMLButtonElement[] {
+    const frame = fixture.debugElement.query(By.directive(ManageMarketFrameComponent));
+    (frame.componentInstance as ManageMarketFrameComponent).filtersOpen.set(true);
+    fixture.detectChanges();
+    const group = Array.from(
+      document.body.querySelectorAll<HTMLElement>('.filters-panel [role="group"]'),
+    ).find(candidate => candidate.getAttribute('aria-label') === label);
+    if (!group) throw new Error(`No ${label} filter`);
+    return Array.from(group.querySelectorAll<HTMLButtonElement>('button'));
+  }
+
+  /** Visible chip labels of the filter named `label`. */
+  function filterLabels(label: string): string[] {
+    return filterChips(label).map(
+      chip => chip.textContent?.replace(/[ \t\r\n]+/g, ' ').trim() ?? '',
     );
-    return Array.from(group?.querySelectorAll('label.tpi-radio') ?? []).map(label =>
-      textOf(label as HTMLElement).trim(),
+  }
+
+  /** Presses the chip whose label starts with `option` in the filter named `label`. */
+  function pickFilter(label: string, option: string): void {
+    const chip = filterChips(label).find(candidate =>
+      candidate.textContent?.trim().startsWith(option),
     );
+    if (!chip) throw new Error(`No ${option} option in ${label}`);
+    chip.click();
+    fixture.detectChanges();
   }
 
   function buttonNamed(label: string, root: ParentNode = element()): HTMLButtonElement | undefined {
@@ -195,10 +228,30 @@ describe('AuctionsManagePageComponent', () => {
     const create = Array.from(element().querySelectorAll('a')).find(
       link => link.textContent?.trim() === 'Nueva subasta',
     );
-    expect(create?.getAttribute('href')).toBe('/marketplace/manage/C1/auctions/new');
+    expect(create?.getAttribute('href')).toBe('/courses/C1/market/auctions/new');
     expect(
       element().querySelector('generic-view-toggle [role="group"]')?.getAttribute('aria-label'),
     ).toBe('Vista de las subastas');
+  });
+
+  it('counts the filters of the popover on its button, not the search, and clears only them', async () => {
+    await render();
+    await answer();
+    const page = fixture.componentInstance;
+    const badge = (): string | undefined =>
+      element().querySelector('.filters-trigger generic-badge')?.textContent?.trim();
+
+    page.searchQuery.set('turbo');
+    fixture.detectChanges();
+    expect(badge()).toBeUndefined();
+
+    pickFilter('Modalidad', 'Puja ciega');
+    expect(badge()).toBe('1');
+
+    page.clearPanelFilters();
+    fixture.detectChanges();
+    expect(badge()).toBeUndefined();
+    expect(page.searchQuery()).toBe('turbo');
   });
 
   it('lists open, scheduled, draft and ended auctions, next to open or close first', async () => {
@@ -214,7 +267,7 @@ describe('AuctionsManagePageComponent', () => {
     expect(element().querySelector('p.count[role="status"]')?.textContent?.trim()).toBe(
       '4 subastas',
     );
-    expect(radioLabels('Estado')).toEqual([
+    expect(filterLabels('Estado')).toEqual([
       'Todas (4)',
       'En curso (1)',
       'Programadas (1)',
@@ -222,7 +275,7 @@ describe('AuctionsManagePageComponent', () => {
       'Finalizadas (1)',
       'Canceladas (0)',
     ]);
-    expect(radioLabels('Modalidad')).toEqual(['Todas (4)', 'Puja visible (3)', 'Puja ciega (1)']);
+    expect(filterLabels('Modalidad')).toEqual(['Todas (4)', 'Puja visible (3)', 'Puja ciega (1)']);
     // A blind auction never shows its bids; a visible one shows the best.
     expect(cardOf('Turbo de XP').textContent).toContain('Oculta hasta el cierre');
     expect(cardOf('Escudo del final').textContent).toContain('260');
@@ -285,17 +338,35 @@ describe('AuctionsManagePageComponent', () => {
     const first = Array.from(element().querySelectorAll('a')).find(
       link => link.textContent?.trim() === 'Crear la primera subasta',
     );
-    expect(first?.getAttribute('href')).toBe('/marketplace/manage/C1/auctions/new');
+    expect(first?.getAttribute('href')).toBe('/courses/C1/market/auctions/new');
   });
 
-  it('offers no "Abrir ahora" while tpi-market has no endpoint to open a draft', async () => {
-    await render();
-    await answer();
+  /** Opens the page in the cards or the list view, as remembered from a previous visit. */
+  function rememberView(view: 'cards' | 'list'): void {
+    localStorage.setItem(VIEW_KEY, view);
+  }
 
-    const draft = cardOf('Turbo de XP');
-    expect(buttonNamed('Abrir ahora', draft)).toBeUndefined();
-    expect(buttonNamed('Programar', draft)).toBeDefined();
-  });
+  /** The card or the row of the auction `name`, whichever view is shown. */
+  function itemOf(name: string): HTMLElement {
+    const item = Array.from(
+      element().querySelectorAll<HTMLElement>('app-auction-card, app-auction-row'),
+    ).find(candidate => candidate.textContent?.includes(name));
+    if (!item) throw new Error(`No auction ${name}`);
+    return item;
+  }
+
+  it.each(['cards', 'list'] as const)(
+    'offers no "Abrir ahora" in the %s view while tpi-market has no endpoint to open a draft',
+    async view => {
+      rememberView(view);
+      await render();
+      await answer();
+
+      const draft = itemOf('Turbo de XP');
+      expect(buttonNamed('Abrir ahora', draft)).toBeUndefined();
+      expect(buttonNamed('Programar', draft)).toBeDefined();
+    },
+  );
 
   it('cancels a scheduled auction only after the destructive confirmation', async () => {
     await render();
@@ -400,24 +471,121 @@ describe('AuctionsManagePageComponent', () => {
     page.scheduleAt.set('2026-10-28T09:00');
     page.confirmSchedule();
     const request = http.expectOne(`${BASE}/draft-1/schedule`);
-    expect(request.request.body).toEqual({ scheduled_start_at: '2026-10-28T09:00:00', version: 1 });
+    expect(request.request.body).toEqual({
+      scheduled_start_at: toMarketDateTime('2026-10-28T09:00'),
+      version: 1,
+    });
     request.flush({ id: 'draft-1', status: 'SCHEDULED', mode: 'BLIND', version: 2 });
     TestBed.tick();
     flushReloads();
     await settle();
   });
 
-  it('offers no actions to a read-only professor', async () => {
-    readOnly.set(true);
-    await render();
-    await answer();
+  it.each(['cards', 'list'] as const)(
+    'offers no actions to a read-only professor in the %s view',
+    async view => {
+      rememberView(view);
+      readOnly.set(true);
+      await render();
+      await answer();
 
-    expect(buttonNamed('Abrir ahora')).toBeUndefined();
-    expect(buttonNamed('Cancelar subasta')).toBeUndefined();
-    expect(
-      Array.from(element().querySelectorAll('a')).some(
-        link => link.textContent?.trim() === 'Nueva subasta',
-      ),
-    ).toBe(false);
+      expect(itemOf('Escudo rúnico x3')).toBeDefined();
+      expect(buttonNamed('Programar')).toBeUndefined();
+      expect(buttonNamed('Cancelar subasta')).toBeUndefined();
+      expect(
+        Array.from(element().querySelectorAll('a')).some(
+          link => link.textContent?.trim() === 'Nueva subasta',
+        ),
+      ).toBe(false);
+    },
+  );
+
+  describe('view', () => {
+    beforeEach(() => localStorage.removeItem(VIEW_KEY));
+    afterEach(() => localStorage.removeItem(VIEW_KEY));
+
+    it('remembers the view chosen with the toggle for the next visit', async () => {
+      await render();
+      await answer();
+
+      buttonNamed('Lista')?.click();
+      fixture.detectChanges();
+
+      expect(rows().length).toBe(4);
+      expect(localStorage.getItem(VIEW_KEY)).toBe('list');
+    });
+
+    it('opens in the view remembered from a previous visit', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await render();
+      await answer();
+
+      expect(rows().length).toBe(4);
+      expect(cards()).toEqual([]);
+    });
+
+    it('lists the same auctions as rows, in the same order, with no table', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await render();
+      await answer();
+
+      const list = element().querySelector('ul.auctions-list');
+      expect(list?.getAttribute('aria-label')).toBe('Subastas');
+      expect(element().querySelector('generic-table')).toBeNull();
+      expect(rows().map(row => row.querySelector('h2')?.textContent?.trim())).toEqual([
+        'Escudo del final',
+        'Escudo rúnico x3',
+        'Turbo de XP',
+        'Escudo de laboratorio',
+      ]);
+      expect(rowOf('Escudo de laboratorio').textContent).toContain('Oferta ganadora');
+    });
+
+    it('cancels from a row through the same destructive confirmation as the card', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await render();
+      await answer();
+
+      buttonNamed('Cancelar subasta', rowOf('Escudo rúnico x3'))?.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.cancelOpen()).toBe(true);
+      expect(text()).toContain('¿Cancelar la subasta?');
+
+      fixture.componentInstance.confirmCancel();
+      const request = http.expectOne(`${BASE}/scheduled-1/cancel`);
+      expect(request.request.body).toEqual({ version: 2 });
+      request.flush({ id: 'scheduled-1', status: 'CANCELLED', mode: 'VISIBLE', version: 3 });
+      TestBed.tick();
+      flushReloads();
+      await settle();
+    });
+
+    it('schedules a draft from its row', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await render();
+      await answer();
+
+      buttonNamed('Programar', rowOf('Turbo de XP'))?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.scheduleOpen()).toBe(true);
+      expect(fixture.componentInstance.target()?.id).toBe('draft-1');
+    });
+
+    it('shows one card skeleton per auction of a page while loading', async () => {
+      await render();
+
+      expect(element().querySelectorAll('[aria-busy="true"] .tpi-skeleton-card').length).toBe(8);
+      await answer();
+    });
+
+    it('shows one row skeleton per auction of a page while loading in the list view', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await render();
+
+      expect(element().querySelectorAll('[aria-busy="true"] generic-skeleton').length).toBe(8);
+      expect(element().querySelector('.tpi-skeleton-card')).toBeNull();
+      await answer();
+    });
   });
 });

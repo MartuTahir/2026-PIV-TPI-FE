@@ -68,6 +68,9 @@
         </div>
       </generic-callout>
     } @else if (activeTab() === 'courses') {
+      <generic-title [level]="2" class="tpi-sr-only">
+        {{ 'admin.kpiDashboard.tabs.courses' | t }}
+      </generic-title>
       @if (courseKpis().length > 0) {
         <ul class="course-cards">
           @for (entry of courseKpis(); track entry.courseId) {
@@ -152,6 +155,20 @@
             [value]="formatCount(kpi.abstentions)"
             [hint]="'admin.kpiDashboard.kpi.abstentions.hint' | t"
           />
+          @if (kpi.nps) {
+            <app-kpi-stat-card
+              [label]="'admin.kpiDashboard.kpi.nps.label' | t"
+              [value]="formatNps(kpi.nps.score)"
+              [hint]="'admin.kpiDashboard.kpi.nps.hint' | t"
+            />
+          }
+          @if (kpi.participation) {
+            <app-kpi-stat-card
+              [label]="'admin.kpiDashboard.kpi.participation.label' | t"
+              [value]="formatPercent(kpi.participation.ratePct)"
+              [hint]="'admin.kpiDashboard.kpi.participation.hint' | t"
+            />
+          }
         </div>
 
         @if (!insufficientSample() && !availableAfterCourseClose()) {

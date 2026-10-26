@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericIconButton,
+  GenericSkeleton,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -22,7 +29,9 @@ import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component'
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIconButton,
     GenericSkeleton,
+    GenericTooltip,
     DiscordMarkComponent,
     TelegramMarkComponent,
     TPipe,
@@ -63,9 +72,20 @@ import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component'
               </span>
               <div class="invitation-text">
                 <p class="invitation-eyebrow">{{ courseName(invitation) }}</p>
-                <h3 class="invitation-title">{{ title(invitation) }}</h3>
-                <p class="invitation-help">{{ help(invitation) }}</p>
-                @if (invitation.invitedAt; as invitedAt) {
+                <h3 class="invitation-title">
+                  {{ title(invitation) }}
+                  <generic-tooltip [text]="help(invitation)">
+                    <button
+                      genericIconButton
+                      type="button"
+                      class="help-mark"
+                      [attr.aria-label]="help(invitation)"
+                    >
+                      ?
+                    </button>
+                  </generic-tooltip>
+                </h3>
+                @if (invitation.invited_at; as invitedAt) {
                   <time class="invitation-time" [attr.datetime]="invitedAt">
                     {{ when(invitedAt) }}
                     <span class="tpi-sr-only">{{ fullDate(invitedAt) }}</span>
@@ -160,8 +180,29 @@ import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component'
     }
 
     .invitation-title {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
       font-size: var(--fs-ui);
       font-weight: 700;
+    }
+
+    .help-mark {
+      display: inline-grid;
+      place-items: center;
+      flex: none;
+      width: 1.25rem;
+      height: 1.25rem;
+      padding: 0;
+      border: 1px solid var(--tpi-border);
+      border-radius: 50%;
+      background: transparent;
+      color: var(--tpi-text-secondary);
+      font: inherit;
+      font-size: var(--fs-micro);
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
     }
 
     .invitation-help {
@@ -216,7 +257,7 @@ export class InvitationListComponent {
   }
 
   protected courseName(invitation: ExternalInvitation): string {
-    const name = invitation.courseName?.trim();
+    const name = invitation.course_name?.trim();
     return name !== undefined && name.length > 0
       ? name
       : this.i18n.t('notifications.invitations.unnamedCourse');

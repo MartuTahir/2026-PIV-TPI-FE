@@ -22,22 +22,17 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
-  GenericTabItem,
-  GenericTabs,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CourseContent } from '../../data-access/course-content.models';
 import {
+  SectionContentFormat,
   SectionDisplayStyle,
   SectionResponse,
   SectionSettingsRequest,
 } from '../../data-access/section.models';
-import {
-  ExternalContentFormValue,
-  SectionResourcesEditorComponent,
-} from '../section-resources-editor/section-resources-editor.component';
+import { contentActionItems } from '../section-content-actions/section-content-actions';
 
 /** Longest `description` the backend accepts (`@Size(max = 1000)`); rich HTML goes in `settings.content.html`. */
 export const SECTION_DESCRIPTION_MAX_LENGTH = 1000;
@@ -96,9 +91,7 @@ export interface TinyMceEditorConfig {
     GenericInput,
     GenericSelect,
     GenericSwitch,
-    GenericTabs,
     GenericTextarea,
-    SectionResourcesEditorComponent,
     FormsModule,
     EditorComponent,
     TPipe,
@@ -106,62 +99,82 @@ export interface TinyMceEditorConfig {
   providers: [{ provide: TINYMCE_SCRIPT_SRC, useValue: '/tinymce/tinymce.min.js' }],
   template: `
     <section class="settings-editor" [attr.aria-label]="'courses.sectionEditor.aria' | t">
-      <nav class="editor-navigation" [attr.aria-label]="'courses.sectionEditor.aria' | t">
-        <generic-tabs
-          [tabs]="editorTabs()"
-          [activeId]="activeTab()"
-          (activeIdChange)="setActiveTab($event)"
-        />
-        <generic-dropdown
-          [label]="'courses.sectionEditor.more' | t"
-          [items]="moreItems()"
-          align="right"
-        />
-      </nav>
+      @if (!embedded()) {
+        <div class="editor-navigation" [attr.aria-label]="'courses.sectionEditor.aria' | t">
+          <generic-dropdown
+            [label]="'courses.contentActions.add' | t"
+            [items]="addContentItems()"
+            (itemSelect)="addContent.emit($event)"
+          />
+          <generic-dropdown
+            [label]="'courses.sectionEditor.more' | t"
+            [items]="moreItems()"
+            align="right"
+          />
+        </div>
+      }
 
-      @if (activeTab() === 'resources') {
-        <app-section-resources-editor
-          [contents]="contents()"
-          [loading]="contentsLoading()"
-          [uploading]="uploadingContent()"
-          [requestError]="contentRequestError()"
-          (fileSelected)="fileSelected.emit($event)"
-          (externalSubmitted)="externalSubmitted.emit($event)"
-          (deleteRequested)="contentDeleteRequested.emit($event)"
-          (htmlPageRequested)="htmlPageRequested.emit()"
-        />
-      } @else {
-        <form class="editor-form" (submit)="submit($event)" novalidate>
-          @if (requestError()) {
-            <generic-callout tone="danger" [title]="'courses.sectionEditor.saveErrorTitle' | t">
-              <p>{{ requestError() }}</p>
-            </generic-callout>
-          }
+      <form class="editor-form" (submit)="submit($event)" novalidate>
+        @if (requestError()) {
+          <generic-callout tone="danger" [title]="'courses.sectionEditor.saveErrorTitle' | t">
+            <p>{{ requestError() }}</p>
+          </generic-callout>
+        }
 
-          <generic-disclosure
-            [title]="'courses.sectionEditor.identification' | t"
-            [summary]="'courses.sectionEditor.identificationHint' | t"
-            [open]="true"
-          >
-            <div class="group-content">
-              <generic-input
-                [label]="'courses.sectionForm.title' | t"
-                [value]="title()"
-                [error]="titleError()"
-                [disabled]="saving()"
-                (valueChange)="title.set($event)"
-              />
-              <generic-textarea
-                [label]="'courses.sectionEditor.summary' | t"
-                [hint]="'courses.sectionEditor.summaryHelp' | t"
-                [rows]="3"
-                [showCount]="true"
-                [maxLength]="descriptionMaxLength"
-                [disabled]="saving()"
-                [value]="description()"
-                [error]="descriptionError()"
-                (valueChange)="setDescription($event)"
-              />
+        <generic-disclosure
+          [title]="'courses.sectionEditor.identification' | t"
+          [summary]="'courses.sectionEditor.identificationHint' | t"
+          [open]="true"
+        >
+          <div class="group-content">
+            <generic-input
+              [label]="'courses.sectionForm.title' | t"
+              [value]="title()"
+              [error]="titleError()"
+              [disabled]="saving()"
+              (valueChange)="title.set($event)"
+            />
+            <generic-switch
+              [label]="'courses.sectionForm.visible' | t"
+              [disabled]="saving()"
+              [checked]="isVisible()"
+              (checkedChange)="isVisible.set($event)"
+            />
+          </div>
+        </generic-disclosure>
+
+        <generic-disclosure
+          [title]="'courses.sectionEditor.descriptionSection' | t"
+          [summary]="'courses.sectionEditor.descriptionSectionHint' | t"
+        >
+          <div class="group-content">
+            <generic-textarea
+              [label]="'courses.sectionEditor.summary' | t"
+              [hint]="'courses.sectionEditor.summaryHelp' | t"
+              [rows]="3"
+              [showCount]="true"
+              [maxLength]="descriptionMaxLength"
+              [disabled]="saving()"
+              [value]="description()"
+              [error]="descriptionError()"
+              (valueChange)="setDescription($event)"
+            />
+          </div>
+        </generic-disclosure>
+
+        <generic-disclosure
+          [title]="'courses.sectionEditor.contentSection' | t"
+          [summary]="'courses.sectionEditor.contentSectionHint' | t"
+        >
+          <div class="group-content">
+            <generic-select
+              [label]="'courses.sectionEditor.format' | t"
+              [options]="formatOptions()"
+              [value]="contentFormat()"
+              [disabled]="saving()"
+              (valueChange)="setContentFormat($event)"
+            />
+            @if (contentFormat() === 'HTML') {
               <label class="rich-text-label" for="section-content-editor">
                 {{ 'courses.sectionEditor.content' | t }}
               </label>
@@ -175,72 +188,85 @@ export interface TinyMceEditorConfig {
                 (ngModelChange)="contentHtml.set($event)"
               />
               <p class="field-help">{{ 'courses.sectionEditor.descriptionHelp' | t }}</p>
-              <generic-switch
-                [label]="'courses.sectionForm.visible' | t"
+            } @else {
+              <generic-textarea
+                id="section-content-editor"
+                [label]="'courses.sectionEditor.content' | t"
                 [disabled]="saving()"
-                [checked]="isVisible()"
-                (checkedChange)="isVisible.set($event)"
+                [value]="contentHtml()"
+                (valueChange)="contentHtml.set($event)"
+                [rows]="12"
+              />
+              <p class="field-help">
+                {{
+                  (contentFormat() === 'MARKDOWN'
+                    ? 'courses.sectionEditor.markdownHelp'
+                    : 'courses.sectionEditor.plainTextHelp'
+                  ) | t
+                }}
+              </p>
+            }
+          </div>
+        </generic-disclosure>
+
+        <generic-disclosure
+          [title]="'courses.sectionEditor.presentation' | t"
+          [summary]="'courses.sectionEditor.presentationHint' | t"
+        >
+          <div class="group-content">
+            <div class="settings-grid">
+              <generic-select
+                [label]="'courses.sectionEditor.design' | t"
+                [options]="displayOptions()"
+                [value]="displayStyle()"
+                [disabled]="saving()"
+                (valueChange)="setDisplayStyle($event)"
+              />
+              <generic-input
+                [label]="'courses.sectionEditor.accentColor' | t"
+                type="color"
+                [value]="accentColor()"
+                [disabled]="saving()"
+                (valueChange)="accentColor.set($event)"
+              />
+              <generic-input
+                [label]="'courses.sectionEditor.icon' | t"
+                placeholder="book"
+                [value]="icon()"
+                [disabled]="saving()"
+                (valueChange)="icon.set($event)"
               />
             </div>
-          </generic-disclosure>
-
-          <generic-disclosure
-            [title]="'courses.sectionEditor.presentation' | t"
-            [summary]="'courses.sectionEditor.presentationHint' | t"
-          >
-            <div class="group-content">
-              <div class="settings-grid">
-                <generic-select
-                  [label]="'courses.sectionEditor.design' | t"
-                  [options]="displayOptions()"
-                  [value]="displayStyle()"
-                  [disabled]="saving()"
-                  (valueChange)="setDisplayStyle($event)"
-                />
-                <generic-input
-                  [label]="'courses.sectionEditor.accentColor' | t"
-                  type="color"
-                  [value]="accentColor()"
-                  [disabled]="saving()"
-                  (valueChange)="accentColor.set($event)"
-                />
-                <generic-input
-                  [label]="'courses.sectionEditor.icon' | t"
-                  placeholder="book"
-                  [value]="icon()"
-                  [disabled]="saving()"
-                  (valueChange)="icon.set($event)"
-                />
-              </div>
-              <div class="switch-grid">
-                <generic-switch
-                  [label]="'courses.sectionEditor.collapsible' | t"
-                  [disabled]="saving()"
-                  [checked]="collapsible()"
-                  (checkedChange)="setCollapsible($event)"
-                />
-                <generic-switch
-                  [label]="'courses.sectionEditor.collapsedByDefault' | t"
-                  [disabled]="saving() || !collapsible()"
-                  [checked]="collapsedByDefault()"
-                  (checkedChange)="collapsedByDefault.set($event)"
-                />
-                <generic-switch
-                  [label]="'courses.sectionEditor.showDescription' | t"
-                  [disabled]="saving()"
-                  [checked]="showDescription()"
-                  (checkedChange)="showDescription.set($event)"
-                />
-                <generic-switch
-                  [label]="'courses.sectionEditor.showActivityCount' | t"
-                  [disabled]="saving()"
-                  [checked]="showActivityCount()"
-                  (checkedChange)="showActivityCount.set($event)"
-                />
-              </div>
+            <div class="switch-grid">
+              <generic-switch
+                [label]="'courses.sectionEditor.collapsible' | t"
+                [disabled]="saving()"
+                [checked]="collapsible()"
+                (checkedChange)="setCollapsible($event)"
+              />
+              <generic-switch
+                [label]="'courses.sectionEditor.collapsedByDefault' | t"
+                [disabled]="saving() || !collapsible()"
+                [checked]="collapsedByDefault()"
+                (checkedChange)="collapsedByDefault.set($event)"
+              />
+              <generic-switch
+                [label]="'courses.sectionEditor.showDescription' | t"
+                [disabled]="saving()"
+                [checked]="showDescription()"
+                (checkedChange)="showDescription.set($event)"
+              />
+              <generic-switch
+                [label]="'courses.sectionEditor.showActivityCount' | t"
+                [disabled]="saving()"
+                [checked]="showActivityCount()"
+                (checkedChange)="showActivityCount.set($event)"
+              />
             </div>
-          </generic-disclosure>
+          </div>
+        </generic-disclosure>
 
+        @if (!embedded()) {
           <div class="actions">
             <generic-button
               type="button"
@@ -254,8 +280,8 @@ export interface TinyMceEditorConfig {
               {{ (saving() ? 'courses.common.saving' : 'courses.sectionForm.saveChanges') | t }}
             </generic-button>
           </div>
-        </form>
-      }
+        }
+      </form>
     </section>
   `,
   styles: `
@@ -269,11 +295,12 @@ export interface TinyMceEditorConfig {
       background: var(--tpi-surface);
     }
     .editor-navigation {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: end;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       gap: 0.5rem;
       margin: -0.35rem 0 1.25rem;
+      padding-bottom: 0.75rem;
       border-bottom: 2px solid var(--tpi-border);
     }
     .editor-form {
@@ -329,19 +356,11 @@ export class SectionSettingsEditorComponent {
   readonly section = input.required<SectionResponse>();
   readonly saving = input(false);
   readonly requestError = input('');
-  readonly contents = input<readonly CourseContent[]>([]);
-  readonly contentsLoading = input(false);
-  readonly uploadingContent = input(false);
-  readonly contentRequestError = input('');
-  readonly initialTab = input<'settings' | 'resources'>('settings');
+  /** Inside a drawer: it keeps the form only, and the host draws the single save/cancel footer. */
+  readonly embedded = input(false);
   readonly saved = output<SectionEditorValue>();
   readonly cancelled = output<void>();
-  readonly fileSelected = output<File>();
-  readonly externalSubmitted = output<ExternalContentFormValue>();
-  readonly contentDeleteRequested = output<string>();
-  /** «Código HTML» in the resources: the page opens the HTML page editor. */
-  readonly htmlPageRequested = output<void>();
-  readonly activeTabChanged = output<'settings' | 'resources'>();
+  readonly addContent = output<GenericMenuItem>();
 
   private readonly i18n = inject(I18nPort);
 
@@ -350,6 +369,9 @@ export class SectionSettingsEditorComponent {
   /** Rich HTML body; falls back to the legacy HTML description so nothing is lost on first save. */
   readonly contentHtml = linkedSignal(
     () => this.section().settings.content.html || this.section().description || '',
+  );
+  readonly contentFormat = linkedSignal<SectionContentFormat>(
+    () => this.section().settings.content.format ?? 'HTML',
   );
   readonly isVisible = linkedSignal(() => this.section().isVisible);
   readonly titleError = signal('');
@@ -370,18 +392,10 @@ export class SectionSettingsEditorComponent {
   readonly showActivityCount = linkedSignal(
     () => this.section().settings.presentation.showActivityCount,
   );
-  readonly activeTab = linkedSignal(() => this.initialTab());
 
-  readonly editorTabs = computed<GenericTabItem[]>(() => {
+  readonly addContentItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
-    return [
-      { id: 'settings', label: this.i18n.t('courses.sectionEditor.tabs.settings') },
-      {
-        id: 'resources',
-        label: this.i18n.t('courses.sectionEditor.tabs.resources'),
-        icon: 'upload',
-      },
-    ];
+    return contentActionItems(true, key => this.i18n.t(key), true);
   });
   readonly moreItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
@@ -398,6 +412,17 @@ export class SectionSettingsEditorComponent {
       id,
       label: this.i18n.t(`courses.sectionEditor.moreItems.${key}`),
       disabled: true,
+    }));
+  });
+  readonly formatOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    // PLAIN_TEXT is not offered for new content, but a section that already has it must keep a
+    // matching option instead of handing the select a value it does not list.
+    const formats: SectionContentFormat[] = ['HTML', 'MARKDOWN'];
+    if (this.section().settings.content.format === 'PLAIN_TEXT') formats.push('PLAIN_TEXT');
+    return formats.map(value => ({
+      value,
+      label: this.i18n.t(`courses.sectionEditor.formatOptions.${value}`),
     }));
   });
   readonly displayOptions = computed<GenericSelectOption[]>(() => {
@@ -463,18 +488,20 @@ export class SectionSettingsEditorComponent {
 
   setDescription(value: string): void {
     this.description.set(value);
-  }
-
-  setActiveTab(value: string): void {
-    if (value === 'settings' || value === 'resources') {
-      this.activeTab.set(value);
-      this.activeTabChanged.emit(value);
+    if (!this.contentHtml() || this.contentHtml() === this.section().description) {
+      this.contentHtml.set(value);
     }
   }
 
   setDisplayStyle(value: string): void {
     if (value === 'CARD' || value === 'BANNER' || value === 'COMPACT') {
       this.displayStyle.set(value);
+    }
+  }
+
+  setContentFormat(value: string): void {
+    if (value === 'HTML' || value === 'MARKDOWN' || value === 'PLAIN_TEXT') {
+      this.contentFormat.set(value);
     }
   }
 
@@ -485,10 +512,19 @@ export class SectionSettingsEditorComponent {
 
   submit(event: SubmitEvent): void {
     event.preventDefault();
+    const value = this.collect();
+    if (value) this.saved.emit(value);
+  }
+
+  /**
+   * Current form value, or `null` while the title or the description is invalid. The drawer that
+   * embeds the form uses it for its single save button.
+   */
+  collect(): SectionEditorValue | null {
     const title = this.title().trim();
     if (!title) {
       this.titleError.set(this.i18n.t('courses.sectionForm.errors.titleRequired'));
-      return;
+      return null;
     }
     this.titleError.set('');
     const description = this.description().trim();
@@ -498,21 +534,25 @@ export class SectionSettingsEditorComponent {
           max: SECTION_DESCRIPTION_MAX_LENGTH,
         }),
       );
-      return;
+      return null;
     }
     this.descriptionError.set('');
-    this.saved.emit({
+    return {
       title,
       description,
       isVisible: this.isVisible(),
       settings: this.currentSettings(),
-    });
+    };
   }
 
   private currentSettings(): SectionSettingsRequest {
     return {
       schemaVersion: 1,
-      content: { format: 'HTML', html: this.contentHtml() },
+      content: {
+        format: this.contentFormat(),
+        // Backend accepts empty string for sections without introductory body text (DEFAULT_SECTION_SETTINGS.content.html = '').
+        html: this.contentHtml().trim() || this.description().trim() || '',
+      },
       presentation: {
         displayStyle: this.displayStyle(),
         accentColor: this.accentColor(),

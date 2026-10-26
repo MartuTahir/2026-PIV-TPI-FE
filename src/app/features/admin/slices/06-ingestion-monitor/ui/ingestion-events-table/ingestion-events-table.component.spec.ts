@@ -58,8 +58,6 @@ describe('IngestionEventsTableComponent', () => {
         entityId: null,
         scope: '',
         scopeKind: '',
-        courseId: null,
-        courseHint: '',
       },
     ]);
   });
@@ -197,7 +195,7 @@ describe('IngestionEventsTableComponent', () => {
     // THEN
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('generic-tooltip')).toBeNull();
-    expect(element.querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
   });
 
   it('render_emptyEvents_showsEmptyStateAndNoRows', () => {
@@ -287,8 +285,6 @@ describe('IngestionEventsTableComponent', () => {
       expect(scopeCells(element)).toEqual(['Programación IV - 2026']);
       const [row] = component.rows();
       expect(row['scopeKind']).toBe('COURSE');
-      expect(row['courseId']).toBe(courseId);
-      expect(row['courseHint']).toBe('');
       expect(element.querySelector('tbody .cell-course')?.textContent?.trim()).toBe(
         'Programación IV - 2026',
       );
@@ -297,17 +293,18 @@ describe('IngestionEventsTableComponent', () => {
       expect(element.querySelector('generic-tooltip')).toBeNull();
     });
 
-    it('render_courseScopeWithoutName_showsUnnamedCourseWithTheIdInATooltip', () => {
+    it('render_courseScopeWithoutName_showsUnnamedCourseAndNeverTheId', () => {
       // GIVEN / WHEN
       const element = render([courseEvent]);
 
       // THEN
-      expect(scopeCells(element)[0]).toContain('Curso sin nombre');
-      expect(element.querySelector('table')?.textContent).not.toContain(courseId);
-      expect(component.rows()[0]['courseHint']).toBe(`Id del curso: ${courseId}`);
-      const tooltip = element.querySelector('tbody generic-tooltip');
-      expect(tooltip).not.toBeNull();
-      expect(tooltip?.querySelector('button.tpi-badge')).not.toBeNull();
+      expect(scopeCells(element)).toEqual(['Curso sin nombre']);
+      expect(element.querySelector('tbody .cell-course')?.textContent?.trim()).toBe(
+        'Curso sin nombre',
+      );
+      expect(element.textContent).not.toContain(courseId);
+      expect(element.querySelector('generic-tooltip')).toBeNull();
+      expect(element.querySelector('tbody generic-badge')).toBeNull();
     });
 
     it('rows_courseNameArrivesLater_replacesTheUnnamedLabel', () => {
@@ -330,8 +327,6 @@ describe('IngestionEventsTableComponent', () => {
       const [row] = component.rows();
       expect(row['scope']).toBe('Curso sin nombre');
       expect(row['scopeKind']).toBe('COURSE');
-      expect(row['courseId']).toBeNull();
-      expect(row['courseHint']).toBe('');
       expect(element.querySelector('generic-tooltip')).toBeNull();
     });
 
@@ -347,7 +342,6 @@ describe('IngestionEventsTableComponent', () => {
       const [row] = component.rows();
       expect(row['scope']).toBe('');
       expect(row['scopeKind']).toBe('');
-      expect(row['courseId']).toBeNull();
     });
 
     it('render_mixedEvents_marksTheMissingScopeAsNoData', () => {
@@ -431,8 +425,8 @@ describe('IngestionEventsTableComponent', () => {
         'Platform / Global',
         'Unnamed course',
       ]);
-      expect(component.rows()[1]['courseHint']).toBe('Course id: C-404');
       const table = (fixture.nativeElement as HTMLElement).querySelector('table');
+      expect(table?.textContent).not.toContain('C-404');
       expect(table?.textContent).toContain('Platform / Global');
       expect(table?.textContent).not.toContain('Plataforma / Global');
     });

@@ -75,8 +75,8 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
 
 /**
  * Rules editor of a node or a unit, opened from it: what has to be completed before. The caller
- * passes the candidates (for a node, the nodes above it in its unit; for a unit, the units before
- * it — see `nodeRuleCandidates` / `unitRuleCandidates`) and the saved rule. Three steps:
+ * passes the candidates (for a node, every other mandatory node of the roadmap; for a unit, the
+ * units before it — see `nodeRuleCandidates` / `unitRuleCandidates`) and the saved rule. Three steps:
  * prerequisites, «todos / cualquiera» (only with two or more, skipped otherwise) and review.
  * With nothing to require it only says so. A node rule can also hold groups, each with its own
  * «todos / cualquiera» (`A y (B o C)`, one level of nesting): they are added, ticked and removed
@@ -99,6 +99,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       size="md"
       [title]="key('titleFor') | t: { name: subject() }"

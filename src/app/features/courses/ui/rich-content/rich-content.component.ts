@@ -6,80 +6,9 @@ import {
   input,
   ViewEncapsulation,
 } from '@angular/core';
-import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
+import { type SafeHtml } from '@angular/platform-browser';
 
-const BLOCKED_TAGS = [
-  'script',
-  'iframe',
-  'object',
-  'embed',
-  'base',
-  'meta',
-  'link',
-  'style',
-  'form',
-];
-
-const DANGEROUS_PROTOCOLS = ['javascript:', 'vbscript:', 'data:'];
-
-/**
- * Removes the parts of authored HTML that can run code or break page integrity
- * (script, style, form, embed-like tags, `on*` event handlers, `srcdoc`, and
- * dangerous protocol URLs like `javascript:`, `vbscript:`, `data:` including obfuscated variants)
- * while keeping safe markup that the course editor can produce
- * (buttons, tables, code samples, styled blocks, media, ...).
- */
-export function cleanRichHtml(html: string): string {
-  if (!html || typeof DOMParser === 'undefined') return html ?? '';
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll(BLOCKED_TAGS.join(',')).forEach(node => node.remove());
-  doc.body.querySelectorAll('*').forEach(element => {
-    // Enforce rel="noopener noreferrer" on target="_blank" links to prevent tabnabbing
-    if (element.tagName.toLowerCase() === 'a' && element.getAttribute('target') === '_blank') {
-      element.setAttribute('rel', 'noopener noreferrer');
-    }
-    for (const attr of Array.from(element.attributes)) {
-      const name = attr.name.toLowerCase();
-      // Normalize value by stripping whitespace and control characters (e.g. &#x09; / tabs)
-      // eslint-disable-next-line no-control-regex
-      const normalizedValue = attr.value.replace(/[\s\u0000-\u001F]/g, '').toLowerCase();
-
-      // Block inline event handlers (onclick, onload, onerror, etc.)
-      if (name.startsWith('on')) {
-        element.removeAttribute(attr.name);
-        continue;
-      }
-
-      // Block srcdoc attributes which allow arbitrary HTML/script execution
-      if (name === 'srcdoc') {
-        element.removeAttribute(attr.name);
-        continue;
-      }
-
-      // Check URL attributes for dangerous protocols (javascript:, vbscript:, data:)
-      const isUrlAttr =
-        name === 'href' ||
-        name === 'src' ||
-        name === 'action' ||
-        name === 'formaction' ||
-        name === 'xlink:href';
-
-      const isSafeImageDataUrl =
-        element.tagName.toLowerCase() === 'img' &&
-        name === 'src' &&
-        normalizedValue.startsWith('data:image/');
-
-      if (
-        isUrlAttr &&
-        !isSafeImageDataUrl &&
-        DANGEROUS_PROTOCOLS.some(proto => normalizedValue.startsWith(proto))
-      ) {
-        element.removeAttribute(attr.name);
-      }
-    }
-  });
-  return doc.body.innerHTML;
-}
+import { RichHtmlSanitizer } from '../../../../core/ui/html-sanitize/html-sanitize';
 
 /**
  * Renders HTML authored in the course rich-text editor (section and subsection descriptions)
@@ -207,12 +136,10 @@ export function cleanRichHtml(html: string): string {
   `,
 })
 export class RichContentComponent {
-  private readonly sanitizer = inject(DomSanitizer);
+  private readonly richHtml = inject(RichHtmlSanitizer);
 
   /** Authored HTML to render. */
   readonly html = input<string>('');
 
-  readonly safeHtml = computed<SafeHtml>(() =>
-    this.sanitizer.bypassSecurityTrustHtml(cleanRichHtml(this.html())),
-  );
+  readonly safeHtml = computed<SafeHtml>(() => this.richHtml.trust(this.html()));
 }

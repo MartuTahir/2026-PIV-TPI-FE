@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { cleanRichHtml, RichContentComponent } from './rich-content.component';
+import { cleanRichHtml } from '../../../../core/ui/html-sanitize/html-sanitize';
+import { RichContentComponent } from './rich-content.component';
 
 describe('RichContentComponent', () => {
   let fixture: ComponentFixture<RichContentComponent>;
@@ -30,6 +31,71 @@ describe('RichContentComponent', () => {
 
     expect(host.querySelector('p')?.getAttribute('style')).toContain('color');
     expect(host.querySelector('a')?.getAttribute('href')).toBe('https://example.org');
+  });
+
+  it('keeps whitelisted inline styles and discards unsafe or unapproved declarations', () => {
+    const kept = cleanRichHtml('<p style="color:red">text</p>');
+    expect(kept).toContain('style="color: red"');
+    expect(kept).toContain('text');
+
+    const unsafeUrl = cleanRichHtml('<p style="background:url(x)">text</p>');
+    expect(unsafeUrl).not.toContain('style');
+    expect(unsafeUrl).toBe('<p>text</p>');
+
+    const unapprovedProp = cleanRichHtml('<p style="position:fixed">text</p>');
+    expect(unapprovedProp).not.toContain('style');
+    expect(unapprovedProp).toBe('<p>text</p>');
+  });
+
+  it('filters mixed style declarations leaving only safe whitelisted ones', () => {
+    const mixed = cleanRichHtml(
+      '<div style="color: red; position: fixed; background: url(evil.png); font-size: 14px; margin-top: 8px; border-radius: 4px; padding: 2px 4px; max-width: 100%">content</div>',
+    );
+    expect(mixed).toContain('color: red');
+    expect(mixed).toContain('font-size: 14px');
+    expect(mixed).toContain('margin-top: 8px');
+    expect(mixed).toContain('border-radius: 4px');
+    expect(mixed).toContain('padding: 2px 4px');
+    expect(mixed).toContain('max-width: 100%');
+    expect(mixed).not.toContain('position');
+    expect(mixed).not.toContain('evil.png');
+  });
+
+  it('discards style declarations with code execution vectors or backslashes', () => {
+    const badStyles = cleanRichHtml(
+      '<span style="color: red; width: expression(alert(1)); @import url(styles.css); text-align: -moz-binding; letter-spacing: behavior; font-family: \\\\">test</span>',
+    );
+    expect(badStyles).toContain('style="color: red"');
+    expect(badStyles).not.toContain('expression');
+    expect(badStyles).not.toContain('@import');
+    expect(badStyles).not.toContain('-moz-binding');
+    expect(badStyles).not.toContain('behavior');
+    expect(badStyles).not.toContain('\\');
+  });
+
+  it('blocks external image functions and border-image properties in inline styles', () => {
+    const borderImageSource = cleanRichHtml(
+      '<p style=\'border-image-source:image-set("http://x" 1x)\'>text</p>',
+    );
+    expect(borderImageSource).toBe('<p>text</p>');
+
+    const borderImageUrl = cleanRichHtml('<p style="border-image:url(a)">text</p>');
+    expect(borderImageUrl).toBe('<p>text</p>');
+
+    const borderImageSlice = cleanRichHtml('<p style="border-image-slice:10">text</p>');
+    expect(borderImageSlice).toBe('<p>text</p>');
+
+    const bgColorImageSet = cleanRichHtml('<p style="background-color:image-set(...)">text</p>');
+    expect(bgColorImageSet).toBe('<p>text</p>');
+
+    const colorSrc = cleanRichHtml('<p style="color:src(x)">text</p>');
+    expect(colorSrc).toBe('<p>text</p>');
+
+    const safeBorder = cleanRichHtml('<p style="border:1px solid red">text</p>');
+    expect(safeBorder).toContain('style="border: 1px solid red"');
+
+    const safeBorderRadius = cleanRichHtml('<p style="border-radius:4px">text</p>');
+    expect(safeBorderRadius).toContain('style="border-radius: 4px"');
   });
 
   it('strips scripts, inline handlers and javascript urls', () => {

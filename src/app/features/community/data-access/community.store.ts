@@ -34,17 +34,26 @@ export class CommunityStore {
     return color && HEX_COLOR.test(color) ? color : null;
   });
 
+  /**
+   * Whether the viewer teaches the cohort (professor, gestor or admin). A student moderator may
+   * hold moderation permissions, but forum tools stay with the teaching staff.
+   */
+  readonly isStaff = computed(() => {
+    const role = this.me()?.cohortRole;
+    return role === 'PROFESSOR' || role === 'ADMIN' || role === 'GESTOR';
+  });
+
   /** Whether the user can create official forums in this cohort. */
-  readonly canCreateForums = computed(
-    () => (this.me()?.permissions.canCreateForums ?? false) && !this.isReadOnly(),
-  );
+  readonly canCreateForums = computed(() => this.canManageForums() && !this.isReadOnly());
 
   /**
    * Whether the user's role may create and edit forums, regardless of the community state.
    * Archiving the cohort makes it read-only, but the page still needs to explain why the
    * controls are unavailable instead of hiding them, so this ignores `isReadOnly`.
    */
-  readonly canManageForums = computed(() => this.me()?.permissions.canCreateForums === true);
+  readonly canManageForums = computed(
+    () => this.isStaff() && this.me()?.permissions.canCreateForums === true,
+  );
 
   /** Whether the user can create posts / ask questions in this cohort. */
   readonly canCreatePosts = computed(
@@ -66,8 +75,8 @@ export class CommunityStore {
   readonly selectedForum = computed(() => {
     const forums = this.forums();
     const selectedId = this.selectedForumId();
-    const match = selectedId ? forums.find(f => f.id === selectedId) : undefined;
-    return match ?? this.fallbackForum(forums);
+    if (!selectedId) return null;
+    return forums.find(f => f.id === selectedId) ?? null;
   });
 
   setCohortId(cohortId: string): void {
@@ -135,7 +144,7 @@ export class CommunityStore {
 
   private resolveSelectedId(forums: Forum[], candidateId: string | null): string | null {
     if (candidateId && forums.some(f => f.id === candidateId)) return candidateId;
-    return this.fallbackForum(forums)?.id ?? null;
+    return null;
   }
 
   private fallbackForum(forums: Forum[]): Forum | null {

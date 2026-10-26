@@ -10,6 +10,7 @@ import {
   Connection,
   CourseMaterials,
   CourseSummary,
+  MaterialSection,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -192,6 +193,20 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(section));
   }
 
+  updateSectionVisibility(
+    courseCohortId: string,
+    sectionId: string,
+    isVisible: boolean,
+  ): Observable<Section> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section)
+      return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
+    section.visible = isVisible;
+    this.save(roadmap);
+    return of(structuredClone(section));
+  }
+
   removeSection(courseCohortId: string, sectionId: string): Observable<void> {
     const roadmap = this.roadmapOf(courseCohortId);
     if (!roadmap) return of(void 0);
@@ -229,6 +244,21 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (i < 0 || j < 0 || j >= arr.length) return of(void 0);
     [arr[i], arr[j]] = [arr[j], arr[i]];
     arr.forEach((u, idx) => (u.order = idx + 1));
+    this.save(roadmap);
+    return of(void 0);
+  }
+
+  reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) return of(void 0);
+    const idMap = new Map(orderedIds.map((id, index) => [id, index + 1]));
+    for (const section of roadmap.sections) {
+      const order = idMap.get(section.id);
+      if (order !== undefined) {
+        section.order = order;
+      }
+    }
+    roadmap.sections.sort((a, b) => a.order - b.order);
     this.save(roadmap);
     return of(void 0);
   }
@@ -281,7 +311,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     const section = roadmap && this.section(roadmap, sectionId);
     if (roadmap && section) {
       section.activities = section.activities.filter(a => a.id !== activityId);
-      // Logical removal of the node â†’ also the connections touching it (mirrors DELETE /nodos/{id}).
+      // Logical removal of the node → also the connections touching it (mirrors DELETE /nodos/{id}).
       roadmap.connections = roadmap.connections.filter(
         c => c.nodeOriginId !== activityId && c.nodeDestinationId !== activityId,
       );
@@ -367,7 +397,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
    */
   override listSectionMaterials(
     _courseCohortId: string,
-    sections: Pick<Section, 'id' | 'name'>[],
+    sections: MaterialSection[],
   ): Observable<Record<string, SectionMaterials>> {
     const bySection: Record<string, SectionMaterials> = {};
     for (const section of sections) {
@@ -660,7 +690,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
 
   /**
    * Mirrors the backend's `GraphService.updateRules`: validates every prerequisite first (same
-   * roadmap â†’ 400 `node.prerequisite-invalid`; no cycle â†’ 409 `node.prerequisite-cycle`) and only
+   * roadmap → 400 `node.prerequisite-invalid`; no cycle → 409 `node.prerequisite-cycle`) and only
    * then saves the mode and leaves exactly the requested prerequisites. Kept edges keep their id.
    */
   updateRules(
@@ -1169,7 +1199,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Can `toId` be reached from `fromId` following `connections` (DFS)? Connecting originâ†’destination
+   * Can `toId` be reached from `fromId` following `connections` (DFS)? Connecting origin→destination
    * closes a cycle exactly when destination already reaches origin — preventive feedback in the
    * front before the backend's rejection (`DetectorCiclos`), see the graphic editor prompt.
    */
@@ -1222,7 +1252,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   /**
    * Compatibility with roadmaps saved before this editor: without `connections` and with
    * nodes without `positionX`/`positionY`. Assigns them the default grid and persists, so the
-   * migration runs only once (checklist: "old nodes â†’ non-overlapping default position").
+   * migration runs only once (checklist: "old nodes → non-overlapping default position").
    */
   private migrate(rm: Roadmap): Roadmap {
     rm.connections ??= [];

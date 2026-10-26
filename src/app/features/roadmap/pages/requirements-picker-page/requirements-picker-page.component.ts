@@ -16,11 +16,15 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericIcon,
   GenericInput,
   GenericPageLoading,
+  GenericSegmented,
+  type GenericSegmentedOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -90,11 +94,14 @@ const ROOT_GROUP = 0;
   imports: [
     BackLinkComponent,
     ErrorStateComponent,
+    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericIcon,
     GenericInput,
     GenericPageLoading,
+    GenericSegmented,
     GenericTitle,
     RequirementsCanvasComponent,
     RouterLink,
@@ -141,13 +148,49 @@ export class RequirementsPickerPageComponent {
     return course ? `/roadmap/teacher/course/${course}/map` : '/roadmap/teacher';
   });
 
-  readonly heading = computed(() =>
+  /** First part of the title ("Prerrequisitos del nodo"); the name goes apart, highlighted. */
+  readonly headingPrefix = computed(() =>
     this.i18n.t(
       this.owner() === 'section'
-        ? 'requirementsPicker.headingUnit'
-        : 'requirementsPicker.headingNode',
-      { name: this.canvas()?.ownerName ?? '' },
+        ? 'requirementsPicker.headingUnitPrefix'
+        : 'requirementsPicker.headingNodePrefix',
     ),
+  );
+
+  /** Name of the node or unit whose rule is being edited. */
+  readonly ownerName = computed(() => this.canvas()?.ownerName ?? '');
+
+  /** All / any of the marked elements, as the options of the selector at the top of the rule. */
+  readonly rootOpOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'AND', label: this.i18n.t('requirementsPicker.opAnd') },
+      { value: 'OR', label: this.i18n.t('requirementsPicker.opOr') },
+    ];
+  });
+
+  /** How the marked elements combine at the root of the rule. */
+  readonly rootOp = computed(() => this.draft().op);
+
+  /** The all / any choice only means something with two or more elements at the root. */
+  readonly rootOperandCount = computed(() => this.draft().operands.length);
+
+  /**
+   * The rule in words only adds something when it is not just a list: groups, or "any of them".
+   * A plain list already says it all, so the summary stays out of sight (but still announced).
+   */
+  readonly showsSummary = computed(
+    () =>
+      this.groupViews().some(group => group.id !== ROOT_GROUP) ||
+      (this.rootOperandCount() > 1 && this.rootOp() === 'OR'),
+  );
+
+  /**
+   * The groups are the advanced part of the rule: they stay folded until the rule already has one,
+   * so a teacher who only marks elements never has to read about them.
+   */
+  readonly advancedOpen = linkedSignal(() =>
+    this.groupViews().some(group => group.id !== ROOT_GROUP),
   );
 
   readonly subtitle = computed(() =>
@@ -198,7 +241,7 @@ export class RequirementsPickerPageComponent {
     };
   });
 
-  /** Elements the owner may require: only the ones that come before it, never itself. */
+  /** Elements the owner may require: any mandatory node but itself, or the previous units. */
   private readonly selectableIds = computed(() => {
     const canvas = this.canvas();
     if (!canvas) return new Set<string>();
@@ -238,8 +281,9 @@ export class RequirementsPickerPageComponent {
     if (this.owner() === 'section') {
       canvas.units.forEach(unit => map.set(unit.id, { name: unit.name, unitName: '' }));
     } else {
-      const unit = canvas.units[0];
-      unit?.items.forEach(item => map.set(item.id, { name: item.name, unitName: unit.name }));
+      canvas.units.forEach(unit =>
+        unit.items.forEach(item => map.set(item.id, { name: item.name, unitName: unit.name })),
+      );
     }
     return map;
   });
@@ -391,6 +435,11 @@ export class RequirementsPickerPageComponent {
     this.markedGroups.set(this.markedGroups().filter(id => id !== groupId));
     this.announcement.set(this.i18n.t('requirementsPicker.announce.groupRemoved', { n: groupId }));
     this.focusHeading('requirements-groups-title');
+  }
+
+  /** The all / any selector of the rule: combines the marked elements at the root. */
+  setRootOp(value: string): void {
+    this.setOp(ROOT_GROUP, value === 'OR' ? 'OR' : 'AND');
   }
 
   setOp(groupId: number, op: PrerequisiteMode): void {

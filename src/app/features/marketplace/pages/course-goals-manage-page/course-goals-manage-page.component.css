@@ -9,11 +9,6 @@
   gap: var(--page-gap);
 }
 
-.search {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
 .count {
   margin: 0;
   color: var(--tpi-text-secondary);
@@ -42,13 +37,26 @@
   outline-offset: 3px;
 }
 
+/* Three columns on a wide desktop (a page of 6 cards fits in two rows), two on a laptop, one on a phone. */
 .goals-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+@media (width <= 80rem) {
+  .goals-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 48rem) {
+  .goals-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .goal-item {
@@ -56,22 +64,43 @@
   min-width: 0;
 }
 
-/* Same list as the offers list view: one row per line. */
+/*
+ * One row per line, with the gap of the offers list. The list owns the tracks of its rows
+ * (ui/goal-row, a subgrid of each item): art, title, facts and actions. The facts and the
+ * actions size to the widest row of the page, so a page of read-only goals gives the title the
+ * room a draft's four buttons would take, and every row lines up. Only the art and the title
+ * have a floor (on a narrow list the title's is a share), so the tracks fit any width; the
+ * rows stack below 60rem (container query of ui/goal-row against this list).
+ * Keep in sync with `.auctions-list` (auctions-manage-page) and ui/auction-row.
+ */
 .goals-list {
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
+  grid-template-columns: 4rem minmax(min(12rem, 40%), 1fr) repeat(2, minmax(0, max-content));
+  gap: var(--space-3) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.goals-list > li {
+/* Each item (and each skeleton) takes the whole line; an item passes the tracks on to its row. */
+.goals-list > * {
+  grid-column: 1 / -1;
   min-width: 0;
 }
 
+.goals-list > li {
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
 .pager {
-  display: flex;
-  justify-content: center;
   padding-block: var(--space-2);
+}
+
+/* The kit pager is an inline-size container with no intrinsic width: it needs the full row, or it
+   collapses into its narrow layout and stacks the page buttons. */
+.pager generic-pagination {
+  display: block;
+  width: 100%;
 }

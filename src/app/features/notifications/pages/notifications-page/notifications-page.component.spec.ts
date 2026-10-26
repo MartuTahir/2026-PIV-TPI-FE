@@ -70,6 +70,17 @@ class HttpStub {
     return of(body as T);
   }
 
+  /** Idle resource for the queries the page pulls in (system settings, managed cohorts). */
+  resource(): unknown {
+    return {
+      value: signal(undefined),
+      hasValue: () => false,
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: vi.fn(),
+    };
+  }
+
   patch<T>(): Observable<T> {
     return of(undefined as T);
   }
@@ -128,7 +139,7 @@ describe('NotificationsPageComponent', () => {
             snapshot: { queryParamMap: queryParams.value },
           },
         },
-        { provide: ToastService, useValue: { info: (): string => '' } },
+        { provide: ToastService, useValue: { info: (): string => '', warning: (): string => '' } },
         {
           provide: PersonalPreferencesService,
           useValue: {
@@ -176,7 +187,7 @@ describe('NotificationsPageComponent', () => {
         error: (): undefined => undefined,
         reload: (): void => undefined,
       }),
-      accept: vi.fn().mockReturnValue(of({ inviteUrl: 'https://t.me/+curso' })),
+      accept: vi.fn().mockReturnValue(of({ invite_url: 'https://t.me/+curso' })),
       decline: vi.fn().mockReturnValue(of(undefined)),
       reloads: 0,
     };
@@ -306,20 +317,18 @@ describe('NotificationsPageComponent', () => {
     expect(extras['queryParamsHandling']).toBe('merge');
   });
 
-  it('says nothing matches the filters and offers to clear them', () => {
+  it('says there are no unread notifications and nothing else', () => {
     create({ unread: '1' });
 
-    expect(host().textContent).toContain('Ninguna notificación coincide');
-    fixture.componentInstance.clearFilters();
-    const [, extras] = router.navigate.mock.calls.at(-1) as [unknown[], Record<string, unknown>];
-    expect((extras['queryParams'] as Record<string, unknown>)['unread']).toBeNull();
+    expect(host().textContent).toContain('No tienen notificaciones sin leer');
+    expect(host().textContent).not.toContain('Limpiar filtros');
   });
 
-  it('offers a clear button next to the filters while one is in use', () => {
+  it('does not offer a clear button next to the filters', () => {
     http.items = [notification('a')];
     create({ unread: '1' });
 
-    expect(host().querySelector('app-notification-filters .filters-clear')).not.toBeNull();
+    expect(host().querySelector('app-notification-filters .filters-clear')).toBeNull();
   });
 
   it('shows the plain empty state when there are no filters', () => {
@@ -354,16 +363,16 @@ describe('NotificationsPageComponent', () => {
 
   describe('invitations tab', () => {
     const telegram: ExternalInvitation = {
-      courseId: 'course-1',
-      courseName: 'Programación II',
+      course_id: 'course-1',
+      course_name: 'Programación II',
       channel: 'TELEGRAM',
-      inviteUrl: 'https://t.me/+curso',
-      invitedAt: new Date().toISOString(),
+      invite_url: 'https://t.me/+curso',
+      invited_at: new Date().toISOString(),
     };
     const discord: ExternalInvitation = {
       ...telegram,
       channel: 'DISCORD',
-      inviteUrl: 'https://discord.gg/curso',
+      invite_url: 'https://discord.gg/curso',
     };
 
     function tabIds(): string[] {

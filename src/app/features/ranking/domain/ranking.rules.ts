@@ -8,6 +8,7 @@ import {
   RankingRow,
   TiebreakCriterion,
 } from '../data-access/ranking.models';
+import { compareText } from '../../../core/format';
 
 /** RF-RNK-09: the P90/P10 percentiles are only activated with 10 or more enrolled. */
 const MIN_ENROLLED_PERCENTILES = 10;
@@ -28,7 +29,12 @@ type RiskData = Pick<RankingRow, 'zone' | 'mandatoryPassedPct'>;
  * Without lost-lives data (`null`) nobody is a candidate: unknown is not a clean record.
  */
 export function isCandidatePromotion(row: PromotionData): boolean {
-  return row.zone === 'p90' && row.lostLives === 0 && row.mandatoryPassedPct >= 100;
+  // An absent lives count means the source did not send it, not that a life was lost.
+  return (
+    row.zone === 'p90' &&
+    (row.lostLives === null || row.lostLives === 0) &&
+    row.mandatoryPassedPct >= 100
+  );
 }
 
 /**
@@ -217,12 +223,13 @@ function oneDecimal(value: number): number {
 /**
  * Ranking of the groups of a course: each group with the average XP of all its members and the
  * average grade of those that have one, by XP or by grade (then by the other metric, then by name),
- * each group with a place of its own. A group with no member in the ranking is left out.
+ * each group with a place of its own. `locale` orders the names; the default language when omitted. A group with no member in the ranking is left out.
  */
 export function rankGroups(
   rows: readonly RankingRow[],
   groups: readonly RankingGroupMembers[],
   order: RankingOrder,
+  locale?: string,
 ): RankedGroup[] {
   const byId = new Map(rows.map(row => [row.studentId, row]));
   const built = groups.flatMap(group => {
@@ -250,7 +257,7 @@ export function rankGroups(
     const first = order === 'SCORE' ? byScore(a, b) : b.avgXp - a.avgXp;
     if (first !== 0) return first;
     const second = order === 'SCORE' ? b.avgXp - a.avgXp : byScore(a, b);
-    return second || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    return second || compareText(a.name, b.name, locale, { sensitivity: 'base' });
   });
   return built.map((group, i) => ({ ...group, position: i + 1 }));
 }

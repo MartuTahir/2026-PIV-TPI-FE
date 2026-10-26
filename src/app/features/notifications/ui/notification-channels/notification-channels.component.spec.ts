@@ -19,24 +19,24 @@ import { PersonalPreferencesService } from '../../data-access/services/personal-
 import { NotificationChannelsComponent } from './notification-channels.component';
 
 const LINKED: UserExternalAccountView = {
-  userId: 'user-123',
-  telegramLinked: true,
-  telegramChatIdMasked: '123***789',
-  discordLinked: true,
-  availableCategories: ALL_NOTIFICATION_CATEGORIES,
-  telegramCategories: ['GRADES', 'CHALLENGES'],
-  discordCategories: ['ALERTS'],
-  linkedAt: '2026-10-01T10:00:00Z',
-  updatedAt: '2026-10-15T15:00:00Z',
+  user_id: 'user-123',
+  telegram_linked: true,
+  telegram_chat_id_masked: '123***789',
+  discord_linked: true,
+  available_categories: ALL_NOTIFICATION_CATEGORIES,
+  telegram_categories: ['GRADES', 'CHALLENGES'],
+  discord_categories: ['ALERTS'],
+  linked_at: '2026-10-01T10:00:00Z',
+  updated_at: '2026-10-15T15:00:00Z',
 };
 
 const UNLINKED: UserExternalAccountView = {
   ...LINKED,
-  telegramLinked: false,
-  telegramChatIdMasked: null,
-  discordLinked: false,
-  telegramCategories: [],
-  discordCategories: [],
+  telegram_linked: false,
+  telegram_chat_id_masked: null,
+  discord_linked: false,
+  telegram_categories: [],
+  discord_categories: [],
 };
 
 describe('NotificationChannelsComponent', () => {
@@ -55,11 +55,11 @@ describe('NotificationChannelsComponent', () => {
       },
     }),
     generateTelegramBindCode: (): Observable<TelegramBindCodeResponse> =>
-      of({ deepLink: 'https://t.me/tpi_bot?start=code', expiresAt: '2026-10-20T12:00:00Z' }),
+      of({ deep_link: 'https://t.me/tpi_bot?start=code', expires_at: '2026-10-20T12:00:00Z' }),
     issueDiscordOAuth: (): Observable<DiscordUserOAuthResponse> =>
       of({
-        authorizeUrl: 'https://discord.com/oauth2/authorize?state=u1',
-        expiresAt: '2026-10-20T12:00:00Z',
+        authorize_url: 'https://discord.com/oauth2/authorize?state=u1',
+        expires_at: '2026-10-20T12:00:00Z',
       }),
     confirmDiscordOAuth: vi.fn().mockReturnValue(of(LINKED)),
     updatePreferences: (
@@ -79,6 +79,9 @@ describe('NotificationChannelsComponent', () => {
     setCategoryEnabled: ReturnType<typeof vi.fn>;
     soundEnabled: ReturnType<typeof vi.fn>;
     setSoundEnabled: ReturnType<typeof vi.fn>;
+    chatSoundEnabled: ReturnType<typeof vi.fn>;
+    setChatSoundEnabled: ReturnType<typeof vi.fn>;
+    categories: ReturnType<typeof signal<Record<string, boolean>>>;
   };
 
   function host(): HTMLElement {
@@ -113,6 +116,15 @@ describe('NotificationChannelsComponent', () => {
       setCategoryEnabled: vi.fn(),
       soundEnabled: vi.fn(() => true),
       setSoundEnabled: vi.fn(),
+      chatSoundEnabled: vi.fn(() => true),
+      setChatSoundEnabled: vi.fn(),
+      categories: signal({
+        MENSAJES: true,
+        DESAFIOS: true,
+        NOTAS: true,
+        SUBASTAS: true,
+        SISTEMA: true,
+      }),
     };
 
     TestBed.configureTestingModule({
@@ -134,6 +146,7 @@ describe('NotificationChannelsComponent', () => {
     expect(host().querySelectorAll('.integration-card').length).toBe(3);
     expect(host().textContent).toContain('123***789');
     expect(host().textContent).toContain('Alertas Sonoras');
+    expect(host().textContent).toContain('Sonido del chat');
     expect(host().querySelectorAll('.prefs-row:not(.prefs-head)').length).toBe(
       ALL_NOTIFICATION_CATEGORIES.length,
     );
@@ -150,7 +163,7 @@ describe('NotificationChannelsComponent', () => {
 
     component.onSavePreferences();
 
-    expect(lastUpdate?.telegramCategories).toEqual(['GRADES', 'CHALLENGES', 'SYSTEM']);
+    expect(lastUpdate?.telegram_categories).toEqual(['GRADES', 'CHALLENGES', 'SYSTEM']);
     expect(Object.hasOwn(lastUpdate ?? {}, 'discordWebhookUrl')).toBe(false);
     expect(reloads).toBe(1);
   });
@@ -181,7 +194,7 @@ describe('NotificationChannelsComponent', () => {
     component.onGenerateTelegramCode();
     fixture.detectChanges();
 
-    expect(host().querySelector('a[href="https://t.me/tpi_bot?start=code"]')).not.toBeNull();
+    expect(host().querySelector('a[href="tg://resolve?domain=tpi_bot&start=code"]')).not.toBeNull();
   });
 
   it('opens Discord OAuth and confirms the pasted return URL', () => {
@@ -253,6 +266,22 @@ describe('NotificationChannelsComponent', () => {
 
       expect(mockWebPreferences.setCategoryEnabled).toHaveBeenNthCalledWith(1, 'MENSAJES', false);
       expect(mockWebPreferences.setCategoryEnabled).toHaveBeenNthCalledWith(2, 'MENSAJES', true);
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('saves the chat sound apart from the global sound', () => {
+      component.setChatSoundEnabled(false);
+      expect(mockWebPreferences.setChatSoundEnabled).toHaveBeenCalledWith(false);
+      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith({
+        chat_sound_enabled: false,
+      });
+      expect(mockWebPreferences.setSoundEnabled).not.toHaveBeenCalled();
+    });
+
+    it('puts the chat sound back when it cannot be saved', () => {
+      mockWebPreferences.updatePreferences.mockReturnValueOnce(throwError(() => new Error('down')));
+      component.setChatSoundEnabled(false);
+      expect(mockWebPreferences.setChatSoundEnabled).toHaveBeenLastCalledWith(true);
       expect(toast.error).toHaveBeenCalled();
     });
 

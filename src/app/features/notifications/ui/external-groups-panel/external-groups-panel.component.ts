@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -66,7 +67,9 @@ export class ExternalGroupsPanelComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly courseId = input('');
+  readonly courseName = input('');
   readonly canConfigure = input(false);
+  readonly refreshed = output<void>();
 
   readonly groupsResource = this.groupsApi.watch(this.courseId);
   readonly saving = signal(false);
@@ -85,19 +88,24 @@ export class ExternalGroupsPanelComponent {
   readonly purging = signal(false);
   readonly guideOpen = signal(false);
 
+  readonly heading = computed(() => {
+    this.i18n.lang();
+    const name = this.courseName().trim();
+    return name.length > 0 ? name : this.i18n.t('notifications.externalGroups.title');
+  });
   readonly groupStatus = computed(() => this.groupsResource.value()?.status ?? 'ACTIVE');
   readonly isCampaignClosed = computed(() => this.groupStatus() === 'CLOSED');
-  readonly closedAt = computed(() => this.groupsResource.value()?.closedAt ?? null);
+  readonly closedAt = computed(() => this.groupsResource.value()?.closed_at ?? null);
   readonly hasActiveChannels = computed(() => {
     const g = this.groupsResource.value();
-    return (g?.telegramReady ?? false) || (g?.discordReady ?? false);
+    return (g?.telegram_ready ?? false) || (g?.discord_ready ?? false);
   });
   readonly telegramJoinUrl = computed(() => joinUrl(this.groupsResource.value(), 'telegram'));
   readonly discordJoinUrl = computed(() => joinUrl(this.groupsResource.value(), 'discord'));
 
   constructor() {
     effect(() => {
-      const guildId = this.groupsResource.value()?.discordGuildId;
+      const guildId = this.groupsResource.value()?.discord_guild_id;
       const courseId = this.courseId();
       if (!guildId || !courseId || !this.canConfigure()) {
         return;
@@ -124,6 +132,15 @@ export class ExternalGroupsPanelComponent {
 
   openGuide(): void {
     this.guideOpen.set(true);
+  }
+
+  /** Reloads the group status and asks the course list to refresh its badges. */
+  refreshStatus(): void {
+    this.groupsResource.reload();
+    if (this.groupsResource.value()?.discord_guild_id) {
+      this.loadChannels();
+    }
+    this.refreshed.emit();
   }
 
   onGuideClosed(): void {
@@ -192,7 +209,8 @@ export class ExternalGroupsPanelComponent {
         } catch {
           // ignore
         }
-        openExternal(result.inviteUrl);
+        openExternal(result.invite_url);
+        openExternal(result.invite_url);
       },
       error: () => {
         this.invitingDiscord.set(false);
@@ -202,7 +220,7 @@ export class ExternalGroupsPanelComponent {
   }
 
   reopenDiscordAuthorize(): void {
-    const url = this.discordInvite()?.inviteUrl;
+    const url = this.discordInvite()?.invite_url;
     if (url) {
       const courseId = this.courseId();
       if (courseId) {
@@ -223,7 +241,7 @@ export class ExternalGroupsPanelComponent {
     if (!courseId || !issued || this.confirmingDiscord()) {
       return;
     }
-    const fallbackState = extractStateFromAuthorizeUrl(issued.inviteUrl);
+    const fallbackState = extractStateFromAuthorizeUrl(issued.invite_url);
     const parsed = parseDiscordReturn(pasted, fallbackState);
     if (!parsed.state || !parsed.code) {
       this.discordReturnError.set('notifications.discordReturn.invalidBot');
@@ -237,6 +255,7 @@ export class ExternalGroupsPanelComponent {
         code: parsed.code,
         guildId: parsed.guildId ?? undefined,
       })
+      .confirmDiscordInvite(courseId, { state: parsed.state, guild_id: parsed.guild_id })
       .subscribe({
         next: () => {
           this.confirmingDiscord.set(false);
@@ -353,9 +372,9 @@ function joinUrl(
     return null;
   }
   if (network === 'telegram') {
-    return view.telegramReady && view.telegramJoinUrl ? view.telegramJoinUrl : null;
+    return view.telegram_ready && view.telegram_join_url ? view.telegram_join_url : null;
   }
-  return view.discordReady && view.discordJoinUrl ? view.discordJoinUrl : null;
+  return view.discord_ready && view.discord_join_url ? view.discord_join_url : null;
 }
 
 function openExternal(url: string): void {

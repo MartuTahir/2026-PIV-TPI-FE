@@ -4,6 +4,8 @@ import {
   choicesOf,
   COURSE_FUNCTIONS,
   courseChoicesOf,
+  EvaluatorDeployment,
+  freeEvaluatorSlot,
   fitsKind,
   FUNCTIONS,
   ModelChoice,
@@ -23,8 +25,10 @@ describe('function models', () => {
   it('theGeneratorIsAChatFunctionOnlyThePlatformAssigns', () => {
     expect(FUNCTIONS.map(fn => fn.key)).toEqual([
       'TUTOR',
+      'AGENT',
       'MODERATOR',
       'EVALUATOR',
+      'OPEN_ANSWER_GRADER',
       'GENERATOR',
       'AUTHORING',
       'PRACTICAL_GRADER',
@@ -34,8 +38,10 @@ describe('function models', () => {
     expect(FUNCTIONS.find(fn => fn.key === 'PRACTICAL_GRADER')?.kind).toBe('chat');
     expect(COURSE_FUNCTIONS.map(fn => fn.key)).toEqual([
       'TUTOR',
+      'AGENT',
       'MODERATOR',
       'EVALUATOR',
+      'OPEN_ANSWER_GRADER',
       'AUTHORING',
       'PRACTICAL_GRADER',
       'EMBEDDING',
@@ -207,6 +213,33 @@ describe('function models', () => {
         ['openai/gpt-oss-120b', ['TUTOR', 'GENERATOR']],
         ['claude-haiku-5-5', []],
       ]);
+    });
+  });
+
+  describe('freeEvaluatorSlot', () => {
+    const held = (id: string, candidateSlot: number | null): EvaluatorDeployment => ({
+      id,
+      credentialId: 'p1',
+      credentialName: 'Groq',
+      modelId: id,
+      state: 'ENABLED',
+      createdAt: '2026-10-26T12:00:00Z',
+      candidateSlot,
+    });
+
+    it('isTheFirstSlotNoCandidateHolds', () => {
+      expect(freeEvaluatorSlot([], null)).toBe(1);
+      expect(freeEvaluatorSlot([held('a', 1), held('b', 3)], null)).toBe(2);
+      expect(freeEvaluatorSlot([held('a', null)], null)).toBe(1);
+    });
+
+    it('neverIsTheSlotOfTheEvaluatorInUse_evenWhenTheListMissesIt', () => {
+      expect(freeEvaluatorSlot([], held('active', 1))).toBe(2);
+      expect(freeEvaluatorSlot([held('a', 2)], held('active', 1))).toBe(3);
+    });
+
+    it('isNullWhenTheThreeSlotsAreTaken', () => {
+      expect(freeEvaluatorSlot([held('a', 1), held('b', 2)], held('active', 3))).toBeNull();
     });
   });
 });

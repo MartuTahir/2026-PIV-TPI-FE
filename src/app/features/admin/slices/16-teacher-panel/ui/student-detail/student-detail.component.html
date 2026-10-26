@@ -27,6 +27,17 @@
           <!-- The id is an internal code that tells a teacher nothing, so it is never shown. -->
           <p class="muted">{{ 'admin.teacherPanel.detail.noAccount' | t }}</p>
         }
+        @if (canOpenProgress()) {
+          <generic-button
+            class="progress-link"
+            variant="secondary"
+            size="sm"
+            type="button"
+            (click)="openProgress.emit()"
+          >
+            {{ 'admin.teacherPanel.detail.openProgress' | t }}
+          </generic-button>
+        }
       </section>
 
       <section class="block" aria-labelledby="detail-challenges">
@@ -55,32 +66,66 @@
             {{ student.attempts }} {{ 'admin.teacherPanel.detail.totalAttempts' | t }}
           </span>
         </p>
-        <p class="muted">
-          {{ 'admin.teacherPanel.detail.livesExhaustedPrefix' | t
-          }}{{ student.livesExhaustedText }}.
-        </p>
+        @if (student.lives !== null && student.maxLives !== null) {
+          <div class="lives-loss-indicator">
+            <generic-badge
+              [tone]="
+                student.livesExhausted > 0 || student.lives === 0
+                  ? 'danger'
+                  : student.lives < student.maxLives
+                    ? 'gold'
+                    : 'neutral'
+              "
+            >
+              <generic-icon
+                [name]="student.livesExhausted > 0 || student.lives === 0 ? 'heart-empty' : 'heart'"
+                [size]="12"
+              />
+              {{ 'admin.teacherPanel.detail.livesExhaustedPrefix' | t
+              }}{{ student.livesExhaustedText }}.
+            </generic-badge>
+          </div>
+        } @else if (student.livesExhausted > 0) {
+          <div class="lives-loss-indicator">
+            <generic-badge tone="danger">
+              <generic-icon name="heart-empty" [size]="12" />
+              {{ 'admin.teacherPanel.detail.livesExhaustedPrefix' | t
+              }}{{ student.livesExhaustedText }}.
+            </generic-badge>
+          </div>
+        } @else {
+          <!-- A missing balance or maximum only means the panel did not report it: the lives of a
+               cohort always resolve (its own PAR-12, the global one or the factory default). -->
+          <p class="muted lives-unavailable">
+            {{ 'admin.teacherPanel.detail.livesUnavailable' | t }}
+          </p>
+        }
       </section>
 
       <section class="block wide" aria-labelledby="detail-risk">
         <h3 id="detail-risk">{{ 'admin.teacherPanel.detail.riskSection' | t }}</h3>
-        <p>
+        <div class="risk-meta-row">
           <generic-badge [tone]="student.riskTone">{{ student.riskWords }}</generic-badge>
-        </p>
-        <p class="trend" [attr.data-trend]="student.evolution.trend">
-          <span aria-hidden="true">{{ student.evolution.symbol }}</span>
-          {{ student.evolution.words }}
-          @if (student.evolution.from) {
-            <span class="muted">
-              ({{ student.evolution.from }}
-              <generic-icon name="arrow-right" [size]="12" />
-              <span class="tpi-sr-only">{{ 'admin.teacherPanel.detail.movedTo' | t }}</span>
-              {{ student.evolution.to }})
-            </span>
-          }
-        </p>
-        <p class="muted">
-          {{ 'admin.teacherPanel.detail.comparedPrefix' | t }}{{ student.computedAt }}.
-        </p>
+          <div class="trend" [attr.data-trend]="student.evolution.trend">
+            @if (student.evolution.trend === 'SAME') {
+              <generic-badge tone="neutral">{{ student.evolution.words }}</generic-badge>
+            } @else {
+              <span aria-hidden="true">{{ student.evolution.symbol }}</span>
+              {{ student.evolution.words }}
+              @if (student.evolution.from && student.evolution.from !== student.evolution.to) {
+                <span class="muted">
+                  ({{ student.evolution.from }}
+                  <generic-icon name="arrow-right" [size]="12" />
+                  <span class="tpi-sr-only">{{ 'admin.teacherPanel.detail.movedTo' | t }}</span>
+                  {{ student.evolution.to }})
+                </span>
+              }
+            }
+          </div>
+          <span class="muted risk-computed">
+            {{ 'admin.teacherPanel.detail.comparedPrefix' | t }}{{ student.computedAt }}.
+          </span>
+        </div>
         @if (student.factorList.length > 0) {
           <ul class="factors">
             @for (factor of student.factorList; track factor) {

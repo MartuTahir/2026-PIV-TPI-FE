@@ -11,9 +11,11 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { switchMap } from 'rxjs';
+import { filter, switchMap } from 'rxjs';
+import { NavigationStart, Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -25,8 +27,10 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   LlmScope,
   needsKey,
@@ -40,6 +44,7 @@ import {
 } from '../../data-access/llm-provider.models';
 import { FIXED_DESTINATIONS, hostOf } from '../../data-access/llm-provider-presets';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
+import { LLM_PROVIDERS_HELP_TOPICS } from '../../help-topics';
 import {
   LlmProviderCardComponent,
   ProviderCardAction,
@@ -54,6 +59,18 @@ import { LlmProviderDetailDrawerComponent } from '../../ui/llm-provider-detail-d
 import { LlmRemoveProviderModalComponent } from '../../ui/llm-remove-provider-modal/llm-remove-provider-modal.component';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { KeyFundsDrawerComponent } from '../../../17-ai-consumption/ui/key-funds-drawer/key-funds-drawer.component';
+
+/** What the admin was doing when a call failed: it picks the screen text of the failure. */
+type ProviderAction = ProviderDrawerMode | 'test' | 'remove';
+
+/** Screen text of a failure with no more specific explanation, per action. */
+const FAILURE_KEYS: Readonly<Record<ProviderAction, string>> = {
+  add: 'admin.llm.providers.errors.saveFailed',
+  edit: 'admin.llm.providers.errors.saveFailed',
+  rotate: 'admin.llm.providers.errors.rotateFailed',
+  test: 'admin.llm.providers.errors.testFailed',
+  remove: 'admin.llm.providers.errors.removeFailed',
+};
 
 /**
  * Open overlay: the read-only detail, a drawer (add, edit, rotate) or the remove confirmation.
@@ -133,6 +150,7 @@ const ONNX_PROTOCOL = 'onnx-local';
     GenericPagination,
     GenericSkeleton,
     GenericViewToggle,
+    HelpHintComponent,
     KeyFundsDrawerComponent,
     LlmProviderCardComponent,
     LlmProviderDetailDrawerComponent,
@@ -149,6 +167,8 @@ export class LlmProvidersPanelComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router, { optional: true });
+  private scopePath: string | undefined;
 
   readonly scope = input.required<LlmScope>();
   /** "Ir a Modelos LLM" from the remove confirmation. */
@@ -158,6 +178,7 @@ export class LlmProvidersPanelComponent {
 
   readonly cards = this.service.cardsResource(() => this.scope());
   private readonly keyFunds = viewChild.required(KeyFundsDrawerComponent);
+  private readonly providerCards = viewChildren(LlmProviderCardComponent);
   readonly protocols = this.service.protocolsResource(() => this.scope());
   readonly status = this.service.statusResource(() => this.scope());
 
@@ -185,6 +206,9 @@ export class LlmProvidersPanelComponent {
   readonly isCourse = computed(() => this.scope().kind === 'course');
   /** Copy of the panel for each scope: platform, course keys or the teacher's own keys. */
   readonly copy = computed(() => PANEL_COPY[this.scope().kind]);
+  /** What this list is, behind the "i" beside the title (the scope picks the topic). */
+  readonly introHelp = computed(() => LLM_PROVIDERS_HELP_TOPICS[this.scope().kind]);
+  readonly vaultHelp = LLM_PROVIDERS_HELP_TOPICS.vault;
   readonly vaultDown = computed(() => this.status.value()?.reachable === false);
   readonly total = computed(() => this.cards.value().length);
   readonly visible = computed(() =>
@@ -246,6 +270,38 @@ export class LlmProvidersPanelComponent {
     return overlay?.kind === 'remove' ? overlay.usages : [];
   });
 
+  constructor() {
+    this.router?.events
+      ?.pipe(
+        filter(event => event instanceof NavigationStart),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.closePanels());
+
+    effect(() => {
+      const path = LlmProvidersService.basePath(this.scope());
+      if (this.scopePath !== undefined && this.scopePath !== path) {
+        untracked(() => {
+          this.closePanels();
+          this.tests.set({});
+        });
+      }
+      this.scopePath = path;
+    });
+  }
+
+  /** Remove route-local overlays before navigation, including a reused course panel. */
+  private closePanels(): void {
+    for (const card of this.providerCards()) {
+      card.closeMenu();
+    }
+    this.overlay.set(null);
+    this.drawerTest.set(null);
+    this.drawerError.set(null);
+    this.fieldErrors.set({});
+    this.keyFunds().close();
+  }
+
   /**
    * @param key protocol key
    * @returns the installed protocol, if known
@@ -277,6 +333,7 @@ export class LlmProvidersPanelComponent {
 
   /** @param mode cards or list, remembered for this screen */
   setMode(mode: ViewMode): void {
+    this.closePanels();
     this.mode.set(mode);
     try {
       localStorage.setItem(VIEW_KEY, mode);
@@ -347,7 +404,7 @@ export class LlmProvidersPanelComponent {
         error: (failure: unknown) => {
           const problem = toProviderProblem(failure);
           this.drawerTest.set({ status: 'error', message: this.shortReason(problem) });
-          this.showDrawerProblem(problem, 'add');
+          this.showDrawerProblem(problem, 'add', failure, 'test');
         },
       });
   }
@@ -459,7 +516,7 @@ export class LlmProvidersPanelComponent {
             return;
           }
           this.overlay.set(null);
-          this.toastProblem(problem);
+          this.toastProblem(problem, failure, 'remove');
           if (problem.status === 404) {
             this.refresh();
           }
@@ -522,10 +579,15 @@ export class LlmProvidersPanelComponent {
     if (problem.status === 422 && mode === 'add') {
       this.drawerTest.set({ status: 'error', message: this.shortReason(problem) });
     }
-    this.showDrawerProblem(problem, mode);
+    this.showDrawerProblem(problem, mode, failure, mode);
   }
 
-  private showDrawerProblem(problem: ProviderProblem, mode: ProviderDrawerMode): void {
+  private showDrawerProblem(
+    problem: ProviderProblem,
+    mode: ProviderDrawerMode,
+    failure: unknown,
+    action: ProviderAction,
+  ): void {
     if (problem.error === 'credential_duplicated') {
       const field = problem.field === 'baseUrl' ? 'baseUrl' : 'displayName';
       this.fieldErrors.set({
@@ -539,17 +601,22 @@ export class LlmProvidersPanelComponent {
     }
     if (problem.status === 404) {
       this.overlay.set(null);
-      this.toastProblem(problem);
+      this.toastProblem(problem, failure, action);
       this.refresh();
       return;
     }
-    this.drawerError.set(this.drawerProblem(problem, mode));
+    this.drawerError.set(this.drawerProblem(problem, mode, failure, action));
     if (problem.error === 'secret_store_unavailable') {
       this.status.reload();
     }
   }
 
-  private drawerProblem(problem: ProviderProblem, mode: ProviderDrawerMode): DrawerError {
+  private drawerProblem(
+    problem: ProviderProblem,
+    mode: ProviderDrawerMode,
+    failure: unknown,
+    action: ProviderAction,
+  ): DrawerError {
     if (problem.error === 'secret_store_unavailable') {
       return {
         title: this.i18n.t('admin.llm.providers.errors.vaultDownTitle'),
@@ -571,11 +638,17 @@ export class LlmProvidersPanelComponent {
             body: this.i18n.t('admin.llm.providers.errors.rejectedBody'),
           };
     }
-    return { title: this.i18n.t('admin.llm.common.failedTitle'), body: this.generic(problem) };
+    return {
+      title: this.i18n.t('admin.llm.common.failedTitle'),
+      body: this.generic(problem, failure, action),
+    };
   }
 
-  private toastProblem(problem: ProviderProblem): void {
-    this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), this.generic(problem));
+  private toastProblem(problem: ProviderProblem, failure: unknown, action: ProviderAction): void {
+    this.toast.error(
+      this.i18n.t('admin.llm.common.failedTitle'),
+      this.generic(problem, failure, action),
+    );
   }
 
   private shortReason(problem: ProviderProblem): string {
@@ -587,8 +660,12 @@ export class LlmProvidersPanelComponent {
       : this.i18n.t('admin.llm.providers.errors.unreachableShort');
   }
 
-  /** Safe, localized fallback for failures that do not have a recognized client-side explanation. */
-  private generic(problem: ProviderProblem): string {
+  /**
+   * Safe, localized text for failures that do not have a recognized client-side explanation: the
+   * text of the contract code or of an agreed type, else what failed for this action. Never the
+   * backend `detail`.
+   */
+  private generic(problem: ProviderProblem, failure: unknown, action: ProviderAction): string {
     if (problem.status === 429) {
       return this.i18n.t('admin.llm.common.rateLimited');
     }
@@ -598,6 +675,6 @@ export class LlmProvidersPanelComponent {
     if (problem.status === 404) {
       return this.i18n.t('admin.llm.providers.errors.providerNotFound');
     }
-    return this.i18n.t('admin.llm.common.unexpected');
+    return userErrorMessage(failure, this.i18n, this.i18n.t(FAILURE_KEYS[action]));
   }
 }

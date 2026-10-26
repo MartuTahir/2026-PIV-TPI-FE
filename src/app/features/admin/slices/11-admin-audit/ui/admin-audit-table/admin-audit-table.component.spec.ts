@@ -231,6 +231,7 @@ describe('AdminAuditTableComponent', () => {
       'Usuario',
       'Evento',
       'Recurso y detalle',
+      'Acciones',
     ]);
   });
 
@@ -442,13 +443,14 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     const element = render([change]);
 
     // WHEN
-    const button = element.querySelector<HTMLButtonElement>('button.view-change');
+    const button = element.querySelector<HTMLButtonElement>('.table-actions button.view-change');
     button?.click();
 
     // THEN
     expect(button?.textContent?.trim()).toBe('Ver cambio');
     expect(button?.getAttribute('aria-label')).toBe('Ver cambio de Intentos por desafío');
     expect(requested).toEqual(['evt-1']);
+    expect(element.querySelector('.cell-line button.view-change')).toBeNull();
   });
 
   it('entryWithoutValues_offersItsDetailAndShowsTheSource', () => {
@@ -458,7 +460,7 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
 
     // WHEN
     const element = render([entry]);
-    const button = element.querySelector<HTMLButtonElement>('button.view-change');
+    const button = element.querySelector<HTMLButtonElement>('.table-actions button.view-change');
     button?.click();
 
     // THEN
@@ -466,6 +468,20 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     expect(button?.getAttribute('aria-label')).toBe('Ver detalle de PAR-13');
     expect(requested).toEqual(['evt-1']);
     expect(element.querySelector('.cell-sub:not(.change)')).not.toBeNull();
+  });
+
+  it('actionsColumn_isRightAligned_andContainsTheRowAction', () => {
+    // GIVEN / WHEN
+    const element = render([change]);
+
+    // THEN
+    expect(fixture.componentInstance.columns().at(-1)).toEqual({
+      key: 'actions',
+      header: 'Acciones',
+      align: 'right',
+    });
+    expect(element.querySelector('.table-actions button.view-change')).not.toBeNull();
+    expect(element.querySelector('.cell-line button.view-change')).toBeNull();
   });
 });
 
@@ -492,6 +508,7 @@ describe('AdminAuditTableComponent in English', () => {
       'User',
       'Event',
       'Resource and detail',
+      'Actions',
     ]);
     const [row] = component.rows();
     expect(row['action']).toBe('Parameter change');

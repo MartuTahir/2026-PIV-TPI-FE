@@ -1,7 +1,8 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Subject } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
@@ -11,7 +12,11 @@ import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing'
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { CalibrationRun } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
-import { GoldenSetRunsPageComponent } from './golden-set-runs-page.component';
+import {
+  GoldenSetRunsPageComponent,
+  RUNS_REFRESH_MS,
+  STARTED_RUN_MAX_WAITS,
+} from './golden-set-runs-page.component';
 
 interface ResourceState<T> {
   value?: T;
@@ -46,20 +51,93 @@ const RUNS: CalibrationRun[] = [
   { id: 'run-2', state: 'FAILED', mae: 5.8, createdAt: '2026-10-04T13:30:00Z' },
 ];
 
+/** Candidates with a card, as `/admin/evaluator-models` lists them. */
+const CANDIDATES = {
+  items: [
+    {
+      id: 'd-1',
+      credential_name: 'Groq A',
+      model_id: 'llama-3',
+      candidate_slot: 1,
+      chat_verified_at: null,
+    },
+    {
+      id: 'd-2',
+      credential_name: 'Groq B',
+      model_id: 'qwen-27b',
+      candidate_slot: 2,
+      chat_verified_at: '2026-10-20T10:00:00Z',
+    },
+  ],
+};
+
 interface SetupResult {
   fixture: ComponentFixture<GoldenSetRunsPageComponent>;
   component: GoldenSetRunsPageComponent;
   startMock: ReturnType<typeof vi.fn>;
   startSubject: Subject<unknown>;
-  getRunMock: ReturnType<typeof vi.fn>;
+  runDetail: LiveResource;
   runsResource: FakeResource<unknown>;
+  selectMock: ReturnType<typeof vi.fn>;
+  chatMock: ReturnType<typeof vi.fn>;
+  targetResource: FakeResource<unknown>;
+  candidatesResource: FakeResource<unknown>;
+  activeResource: FakeResource<unknown>;
 }
 
-function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
+interface LiveResource extends FakeResource<unknown> {
+  /** The last answer of the query. */
+  answer: WritableSignal<unknown>;
+  isLoading: WritableSignal<boolean>;
+  error: WritableSignal<unknown>;
+}
+
+/**
+ * A runs query whose answer can change during the test, like the real `httpResource`: reading
+ * `value()` while the query is in error throws.
+ */
+function liveResource(initial: unknown): LiveResource {
+  const answer = signal<unknown>(initial);
+  const error = signal<unknown>(undefined);
+  const fake: LiveResource = {
+    answer,
+    value: () => {
+      if (error()) {
+        throw new Error('Resource is currently in an error state');
+      }
+      return answer();
+    },
+    error,
+    isLoading: signal(false),
+    reload: () => {
+      fake.reloadCalls++;
+      return true;
+    },
+    reloadCalls: 0,
+  };
+  return fake;
+}
+
+function setup(overrides?: {
+  runs?: ResourceState<unknown>;
+  resource?: FakeResource<unknown>;
+  active?: ResourceState<unknown>;
+  chat?: () => Observable<unknown>;
+}): SetupResult {
   const startSubject = new Subject<unknown>();
   const startMock = vi.fn(() => startSubject.asObservable());
-  const getRunMock = vi.fn(() => new Subject<unknown>().asObservable());
-  const runsResource = stubResource<unknown>(overrides?.runs ?? { value: RUNS });
+  const runDetail = liveResource(undefined);
+  const runsResource =
+    overrides?.resource ?? stubResource<unknown>(overrides?.runs ?? { value: RUNS });
+  const candidatesResource = stubResource<unknown>({ value: CANDIDATES });
+  const activeResource = stubResource<unknown>(overrides?.active ?? { value: CANDIDATES.items[1] });
+  const targetResource = stubResource<unknown>({ value: null });
+  const selectMock = vi.fn(() => of({}));
+  const chatMock = vi.fn(
+    overrides?.chat ??
+      ((): Observable<unknown> =>
+        of({ text: 'Hola, soy el modelo.', input_tokens: 8, output_tokens: 6 })),
+  );
 
   TestBed.configureTestingModule({
     imports: [GoldenSetRunsPageComponent],
@@ -71,7 +149,16 @@ function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
           runsResource: (): HttpResourceRef<unknown> =>
             runsResource as unknown as HttpResourceRef<unknown>,
           startRun: startMock,
-          getRun: getRunMock,
+          runResource: (): HttpResourceRef<unknown> =>
+            runDetail as unknown as HttpResourceRef<unknown>,
+          candidatesResource: (): HttpResourceRef<unknown> =>
+            candidatesResource as unknown as HttpResourceRef<unknown>,
+          activeEvaluatorResource: (): HttpResourceRef<unknown> =>
+            activeResource as unknown as HttpResourceRef<unknown>,
+          calibrationTargetResource: (): HttpResourceRef<unknown> =>
+            targetResource as unknown as HttpResourceRef<unknown>,
+          selectForCalibration: selectMock,
+          chat: chatMock,
         },
       },
     ],
@@ -81,7 +168,19 @@ function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
   const component = fixture.componentInstance;
   fixture.detectChanges();
 
-  return { fixture, component, startMock, startSubject, getRunMock, runsResource };
+  return {
+    fixture,
+    component,
+    startMock,
+    startSubject,
+    runDetail,
+    runsResource,
+    selectMock,
+    chatMock,
+    targetResource,
+    candidatesResource,
+    activeResource,
+  };
 }
 
 function host(fixture: ComponentFixture<GoldenSetRunsPageComponent>): HTMLElement {
@@ -172,7 +271,7 @@ describe('GoldenSetRunsPageComponent', () => {
 
   it('opens the detail of the run of the row whose action was clicked', () => {
     // GIVEN
-    const { fixture, getRunMock } = setup();
+    const { fixture, component } = setup();
     const detailButtons = Array.from(
       host(fixture).querySelectorAll<HTMLButtonElement>('.runs-table tbody tr button'),
     ).filter(button => button.textContent?.trim() === 'Ver detalle');
@@ -182,7 +281,7 @@ describe('GoldenSetRunsPageComponent', () => {
     detailButtons[1].click();
 
     // THEN
-    expect(getRunMock).toHaveBeenCalledWith('run-2');
+    expect(component.selectedRunId()).toBe('run-2');
   });
 
   it('names each row action after its run, starting with the visible text', () => {
@@ -319,17 +418,15 @@ describe('GoldenSetRunsPageComponent', () => {
   });
 
   it('uses the safe load fallback for detail failures, not evaluation or start copy', () => {
-    const { fixture, component, startSubject, getRunMock } = setup();
-    const detailSubject = new Subject<unknown>();
-    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+    const { fixture, component, startSubject, runDetail } = setup();
 
     component.startCalibration();
     startSubject.error(new HttpErrorResponse({ status: 503 }));
     component.showDetail(RUNS[0]);
-    detailSubject.error(new HttpErrorResponse({ status: 500, error: { detail: 'worker secret' } }));
+    runDetail.error.set(new HttpErrorResponse({ status: 500, error: { detail: 'worker secret' } }));
     fixture.detectChanges();
 
-    expect(component.errorMessage()).toBe(
+    expect(component.calloutMessage()).toBe(
       'No se pudo cargar la información de calibración. Intentá de nuevo.',
     );
     const callout = fixture.debugElement.query(By.directive(GenericCallout))
@@ -338,14 +435,12 @@ describe('GoldenSetRunsPageComponent', () => {
   });
 
   it('loads and renders the per-dimension errors of a run', () => {
-    const { fixture, component, getRunMock } = setup();
-    const detailSubject = new Subject<unknown>();
-    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+    const { fixture, component, runDetail } = setup();
 
     component.showDetail(RUNS[0]);
-    expect(getRunMock).toHaveBeenCalledWith('run-1');
+    expect(component.selectedRunId()).toBe('run-1');
 
-    detailSubject.next({
+    runDetail.answer.set({
       id: 'run-1',
       state: 'PASSED',
       errors_by_dimension: { claridad: 0.5, profundidad: 0.2 },
@@ -390,13 +485,11 @@ describe('GoldenSetRunsPageComponent', () => {
 
   it('shows a run that missed the limits as disapproved, with why it did not pass', () => {
     // GIVEN
-    const { fixture, component, getRunMock } = setup();
-    const detailSubject = new Subject<unknown>();
-    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+    const { fixture, component, runDetail } = setup();
 
     // WHEN its detail opens
     component.showDetail(RUNS[1]);
-    detailSubject.next({
+    runDetail.answer.set({
       id: 'run-2',
       state: 'FAILED',
       failure_code: 'PAR14_NOT_MET',
@@ -414,12 +507,10 @@ describe('GoldenSetRunsPageComponent', () => {
   });
 
   it('shows why a run did not finish and closes the drawer', () => {
-    const { fixture, component, getRunMock } = setup();
-    const detailSubject = new Subject<unknown>();
-    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+    const { fixture, component, runDetail } = setup();
 
     component.showDetail(RUNS[1]);
-    detailSubject.next({ id: 'run-2', state: 'FAILED', failureDetail: 'Sin cuota' });
+    runDetail.answer.set({ id: 'run-2', state: 'FAILED', failureDetail: 'Sin cuota' });
     fixture.detectChanges();
 
     expect(host(fixture).textContent).toContain('Con error');
@@ -454,11 +545,310 @@ describe('GoldenSetRunsPageComponent', () => {
   });
 
   it('refuses to open the detail of a run without an id', () => {
-    const { component, getRunMock } = setup();
+    const { component } = setup();
 
     component.showDetail({});
 
-    expect(getRunMock).not.toHaveBeenCalled();
+    expect(component.selectedRunId()).toBeNull();
     expect(component.errorMessage()).toContain('identificador');
+  });
+
+  describe('the model to calibrate', () => {
+    it('lists the candidates with their card and whether their chat replied, and names the evaluator in use', () => {
+      const { fixture, component } = setup();
+
+      expect(
+        component.candidateRows().map(row => [row['modelId'], row['slot'], row['chatVerified']]),
+      ).toEqual([
+        ['llama-3', 1, false],
+        ['qwen-27b', 2, true],
+      ]);
+      const text = host(fixture).textContent ?? '';
+      expect(text).toContain('Groq B · qwen-27b');
+    });
+
+    it('chooses a candidate for the next run and refreshes the target', () => {
+      const { fixture, component, selectMock, targetResource, candidatesResource } = setup();
+
+      component.onCandidateAction(component.candidateRows()[0], { id: 'select', label: '' });
+      fixture.detectChanges();
+
+      expect(selectMock).toHaveBeenCalledWith('d-1');
+      expect(targetResource.reloadCalls).toBe(1);
+      expect(candidatesResource.reloadCalls).toBe(1);
+      expect(component.successMessage()).not.toBeNull();
+    });
+
+    it('tests the chat of a candidate and shows its reply', () => {
+      const { fixture, component, chatMock, candidatesResource } = setup();
+
+      component.onCandidateAction(component.candidateRows()[0], { id: 'chat', label: '' });
+      component.chatMessage.set('¿Qué es un árbol binario?');
+      component.sendChat();
+      fixture.detectChanges();
+
+      expect(chatMock).toHaveBeenCalledWith('d-1', '¿Qué es un árbol binario?');
+      expect(component.chatAnswer()?.text).toBe('Hola, soy el modelo.');
+      expect(candidatesResource.reloadCalls).toBe(1);
+      expect(host(fixture).textContent).toContain('Hola, soy el modelo.');
+    });
+
+    it('a reply that arrives after its drawer closed never shows in another drawer', () => {
+      const answers = new Subject<unknown>();
+      const { component } = setup({ chat: () => answers.asObservable() });
+      const [first, second] = component.candidateList();
+
+      component.openChat(first);
+      component.chatMessage.set('Hola');
+      component.sendChat();
+      expect(component.chatBusy()).toBe(true);
+      component.closeChat();
+      component.openChat(second);
+      answers.next({ text: 'Respuesta de A', input_tokens: 1, output_tokens: 1 });
+
+      expect(component.chatBusy()).toBe(false);
+      expect(component.chatAnswer()).toBeNull();
+      expect(answers.observed).toBe(false);
+    });
+
+    it('a failed load of the evaluator in use is a failure with a retry, not "none"', () => {
+      const { fixture, component, activeResource } = setup({ active: { error: new Error('503') } });
+
+      expect(component.modelsFailed()).toBe(true);
+      expect(component.activeModel()).toBeNull();
+      const retry = Array.from(host(fixture).querySelectorAll('button')).find(button =>
+        button.textContent?.includes('Reintentar'),
+      );
+      retry?.click();
+      expect(activeResource.reloadCalls).toBe(1);
+    });
+
+    it('tells what happened to the evaluator when a passed run carries its promotion', () => {
+      const { component, runDetail } = setup();
+
+      component.selectedRunId.set('run-1');
+      runDetail.answer.set({
+        id: 'run-1',
+        state: 'PASSED',
+        evaluator_promotion: {
+          state: 'FAILED',
+          reason_code: 'LLM_CANDIDATE_NOT_ACTIVATABLE',
+          at: null,
+        },
+      });
+
+      const promotion = component.facts()[0];
+      expect(promotion.value).toContain('LLM_CANDIDATE_NOT_ACTIVATABLE');
+    });
+
+    it('tells an evaluator activated without being assigned (promotion turned off)', () => {
+      const { component, runDetail } = setup();
+
+      component.selectedRunId.set('run-1');
+      runDetail.answer.set({
+        id: 'run-1',
+        state: 'PASSED',
+        evaluator_promotion: { state: 'ACTIVATED', reason_code: null, at: null },
+      });
+
+      const promotion = component.facts()[0];
+      expect(promotion.value).toContain('sin reasignar');
+      expect(promotion.value).not.toContain('ACTIVATED');
+    });
+
+    it('does not ask llm-service to choose a disabled candidate and says why', () => {
+      const { component, selectMock } = setup();
+      const disabled = { ...component.candidateList()[0], state: 'DISABLED' };
+
+      component.select(disabled);
+
+      expect(selectMock).not.toHaveBeenCalled();
+      expect(component.errorMessage()).toContain('deshabilitado');
+    });
+
+    it('names a promotion state it has no text for instead of showing a dictionary key', () => {
+      const { component, runDetail } = setup();
+
+      component.selectedRunId.set('run-1');
+      runDetail.answer.set({
+        id: 'run-1',
+        state: 'PASSED',
+        evaluator_promotion: { state: 'SKIPPED' },
+      });
+
+      const promotion = component.facts()[0];
+      expect(promotion.value).toContain('SKIPPED');
+      expect(promotion.value).not.toContain('admin.calibration');
+    });
+
+    it('a reload of the candidates keeps the table on screen', () => {
+      const { fixture, component, candidatesResource } = setup();
+
+      candidatesResource.isLoading = (): boolean => true;
+      component.selectedRunId.set(null);
+      fixture.componentRef.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+
+      expect(host(fixture).querySelector('.candidates-table')).not.toBeNull();
+    });
+
+    it('while a candidate is being chosen, "choose" is hidden and the choice is announced', () => {
+      const answers = new Subject<unknown>();
+      const { fixture, component, selectMock } = setup();
+      selectMock.mockReturnValue(answers.asObservable());
+      const choose = (): boolean | undefined =>
+        component.candidateActions().find(action => action.id === 'select')?.hidden;
+
+      component.onCandidateAction(component.candidateRows()[0], { id: 'select', label: '' });
+      fixture.detectChanges();
+
+      expect(choose()).toBe(true);
+      expect(host(fixture).textContent).toContain('Groq A · llama-3');
+      answers.next({});
+      answers.complete();
+      expect(component.selecting()).toBeNull();
+      expect(choose()).toBe(false);
+    });
+  });
+
+  describe('refresh while a run has not finished', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('does not refresh the list when every run already finished', () => {
+      // GIVEN
+      const resource = liveResource(RUNS);
+      setup({ resource });
+
+      // WHEN
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * 3);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(0);
+    });
+
+    it('refreshes a queued run until it finishes, then stops', () => {
+      // GIVEN
+      const resource = liveResource([{ id: 'run-3', state: 'QUEUED' }, ...RUNS]);
+      const { fixture } = setup({ resource });
+
+      // WHEN the first interval passes
+      vi.advanceTimersByTime(RUNS_REFRESH_MS);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(1);
+
+      // WHEN the run is now running, then passed
+      resource.answer.set([{ id: 'run-3', state: 'RUNNING' }, ...RUNS]);
+      TestBed.tick();
+      vi.advanceTimersByTime(RUNS_REFRESH_MS);
+      expect(resource.reloadCalls).toBe(2);
+
+      resource.answer.set([{ id: 'run-3', state: 'PASSED', mae: 1.2 }, ...RUNS]);
+      TestBed.tick();
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * 3);
+
+      // THEN the table shows the finished run and the refresh stopped
+      fixture.detectChanges();
+      expect(resource.reloadCalls).toBe(2);
+      expect(fixture.componentInstance.hasUnfinishedRuns()).toBe(false);
+    });
+
+    it('keeps refreshing after a start until the started run is listed', () => {
+      // GIVEN
+      const resource = liveResource(RUNS);
+      const { fixture, startSubject } = setup({ resource });
+      startButton(fixture).click();
+
+      // WHEN the start answers 202 with the new run, which the list does not show yet
+      startSubject.next({ id: 'run-9', state: 'QUEUED' });
+      TestBed.tick();
+      expect(resource.reloadCalls).toBe(1);
+      vi.advanceTimersByTime(RUNS_REFRESH_MS);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(2);
+
+      // WHEN it shows up already finished
+      resource.answer.set([{ id: 'run-9', state: 'FAILED' }, ...RUNS]);
+      TestBed.tick();
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * 3);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(2);
+    });
+
+    it('waits while a load is in flight and stops when the load fails', () => {
+      // GIVEN
+      const resource = liveResource([{ id: 'run-3', state: 'RUNNING' }]);
+      resource.isLoading.set(true);
+      setup({ resource });
+
+      // WHEN
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * 2);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(0);
+
+      // WHEN the load fails
+      resource.isLoading.set(false);
+      resource.error.set(new HttpErrorResponse({ status: 503 }));
+      TestBed.tick();
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * 2);
+
+      // THEN the retry callout takes over
+      expect(resource.reloadCalls).toBe(0);
+    });
+
+    it('gives up on a started run the list never shows', () => {
+      // GIVEN
+      const resource = liveResource(RUNS);
+      const { fixture, startSubject } = setup({ resource });
+      startButton(fixture).click();
+      startSubject.next({ id: 'run-9', state: 'QUEUED' });
+      TestBed.tick();
+
+      // WHEN the list keeps answering without it
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * (STARTED_RUN_MAX_WAITS + 5));
+
+      // THEN the start reload plus one per allowed wait, and then nothing more
+      expect(resource.reloadCalls).toBe(1 + STARTED_RUN_MAX_WAITS);
+      expect(fixture.componentInstance.hasUnfinishedRuns()).toBe(false);
+    });
+
+    it('skips the refresh while the tab is hidden', () => {
+      // GIVEN
+      const resource = liveResource([{ id: 'run-3', state: 'RUNNING' }]);
+      setup({ resource });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+
+      try {
+        // WHEN
+        vi.advanceTimersByTime(RUNS_REFRESH_MS * 3);
+
+        // THEN
+        expect(resource.reloadCalls).toBe(0);
+      } finally {
+        delete (document as { visibilityState?: unknown }).visibilityState;
+      }
+    });
+
+    it('stops refreshing when the page is left', () => {
+      // GIVEN
+      const resource = liveResource([{ id: 'run-3', state: 'QUEUED' }]);
+      const { fixture } = setup({ resource });
+
+      // WHEN
+      fixture.destroy();
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * 2);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(0);
+    });
   });
 });

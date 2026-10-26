@@ -10,5 +10,17 @@ export {
   timePartOf,
 } from './regional-format';
 export type { DateInput, NumberInput } from './regional-format';
+export { formatRelativeParts, formatRelativeTime, relativeTimeParts } from './relative-time';
+export type {
+  RelativeTimeLimits,
+  RelativeTimeOptions,
+  RelativeTimeParts,
+  RelativeTimeStyle,
+  RelativeTimeUnit,
+} from './relative-time';
+export { LocalDateTimePipe, LocalDayPipe } from './local-date.pipes';
+export { formatInstantDay, formatIsoDay } from './day-format';
+export { PLATFORM_TIME_ZONE } from './platform-time-zone';
 export { RegionalFormatService } from './regional-format.service';
+export { DEFAULT_COMPARE_LOCALE, compareText, textCollator } from './text-compare';
 export { AppDatePipe, AppDateTimePipe, AppNumberPipe, AppTimePipe } from './regional-format.pipes';

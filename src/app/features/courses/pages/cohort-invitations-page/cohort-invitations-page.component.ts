@@ -16,9 +16,14 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCellName,
+  GenericDropdown,
   GenericEmptyState,
+  GenericIcon,
+  type GenericMenuItem,
   GenericModal,
   GenericPagination,
+  GenericPopover,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
@@ -32,14 +37,13 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError, hasAgreedMessage } from '../../../../core/models/problem-details.model';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { cohortExportFileName } from '../../data-access/cohort-export-file-name';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   canResendInvitation,
   InvitationRosterEntry,
   InvitationStatus,
-  INVITATION_KIND_LABEL_KEYS,
   INVITATION_STATUS_FILTER_VALUES,
   INVITATION_STATUS_LABEL_KEYS,
   INVITATION_STATUS_TONES,
@@ -52,20 +56,6 @@ import { CoursesService } from '../../data-access/courses.service';
 /** Pause after the last keystroke before the roster is queried. */
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** Statuses shown in the summary strip, in workflow order. */
-const SUMMARY_STATUSES: InvitationStatus[] = [
-  'NOT_INVITED',
-  'PENDING_SEND',
-  'QUEUED',
-  'SENT',
-  'REGISTERED',
-  'ENROLLED',
-  'FAILED',
-  'BOUNCED',
-  'LOCKED',
-  'SKIPPED',
-];
-
 /** Presentational row of the panel table. */
 interface InvitationRow {
   entry: InvitationRosterEntry;
@@ -75,7 +65,6 @@ interface InvitationRow {
   sentLabel: string;
   statusLabel: string;
   statusTone: ArcadeTone;
-  kindLabel: string;
   reason: string;
   attempts: string;
   canResend: boolean;
@@ -95,9 +84,13 @@ interface InvitationRow {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCellName,
+    GenericDropdown,
     GenericEmptyState,
+    GenericIcon,
     GenericModal,
     GenericPagination,
+    GenericPopover,
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
@@ -113,7 +106,8 @@ interface InvitationRow {
 export class CohortInvitationsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
-  private readonly persistBlob = inject(BLOB_SAVER);
+  /** Saves the generated files: the shared download of core (audit #1314, B-02). */
+  private readonly exportService = inject(ExportService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
 
@@ -180,15 +174,39 @@ export class CohortInvitationsPageComponent {
     return backendErrorMessage(this.error(), this.i18n.t('cohort.invitations.errors.loadFailed'));
   });
 
-  readonly summaryItems = computed(() => {
+  /**
+   * Compact summary band: everyone on the roster, the enrolled ones, the ones with an invitation
+   * on its way or already used to register, and the expired links.
+   */
+  readonly summaryStats = computed(() => {
     this.i18n.lang();
     const current = this.summary();
-    return SUMMARY_STATUSES.map(status => ({
-      status,
-      label: this.i18n.t(INVITATION_STATUS_LABEL_KEYS[status]),
-      tone: INVITATION_STATUS_TONES[status],
-      count: statusCount(current, status),
-    })).filter(item => item.count > 0);
+    const label = (key: string): string => this.i18n.t(`cohort.invitations.summary.stats.${key}`);
+    return [
+      { id: 'total', label: label('total'), value: current?.total ?? 0 },
+      { id: 'enrolled', label: label('enrolled'), value: statusCount(current, 'ENROLLED') },
+      {
+        id: 'invited',
+        label: label('invited'),
+        value:
+          statusCount(current, 'PENDING_SEND') +
+          statusCount(current, 'QUEUED') +
+          statusCount(current, 'SENT') +
+          statusCount(current, 'REGISTERED'),
+      },
+      { id: 'expired', label: label('expired'), value: current?.expiredCount ?? 0 },
+    ];
+  });
+
+  /** Whether the filters panel is open. */
+  readonly filtersOpen = signal(false);
+
+  /** Accessible name of the filters button, saying when the status filter is on. */
+  readonly filtersButtonLabel = computed(() => {
+    this.i18n.lang();
+    return this.statusFilter() === 'ALL'
+      ? this.i18n.t('cohort.invitations.filtersButton')
+      : this.i18n.t('cohort.invitations.filtersButtonActive', { count: 1 });
   });
 
   /** Wall clock for the "sent X ago" labels, refreshed so they never freeze. */
@@ -197,7 +215,7 @@ export class CohortInvitationsPageComponent {
   readonly rows = computed<InvitationRow[]>(() => {
     const now = this.now();
     const lang = this.i18n.lang();
-    const locale = lang === 'es' ? 'es-AR' : 'en';
+    const locale = lang === 'es' ? 'es-AR' : lang === 'pt' ? 'pt-BR' : 'en';
     return this.entries().map(entry => ({
       entry,
       studentNumber: entry.studentNumber ?? '—',
@@ -215,9 +233,6 @@ export class CohortInvitationsPageComponent {
       statusTone: entry.invitationStatus
         ? INVITATION_STATUS_TONES[entry.invitationStatus]
         : INVITATION_STATUS_TONES.NOT_INVITED,
-      kindLabel: entry.invitationKind
-        ? this.i18n.t(INVITATION_KIND_LABEL_KEYS[entry.invitationKind])
-        : '—',
       reason: entry.bounceReason ?? entry.skipReason ?? '—',
       attempts:
         entry.sendAttempts === null || entry.sendAttempts === undefined
@@ -231,14 +246,12 @@ export class CohortInvitationsPageComponent {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`cohort.invitations.columns.${key}`);
     return [
-      { key: 'studentNumber', header: header('studentNumber') },
-      { key: 'name', header: header('name') },
-      { key: 'email', header: header('email') },
-      { key: 'sent', header: header('sent') },
+      // Name, student number and email identify the person together: one column.
+      { key: 'participant', header: header('participant') },
       { key: 'status', header: header('status') },
-      { key: 'kind', header: header('kind') },
-      { key: 'reason', header: header('reason') },
-      { key: 'attempts', header: header('attempts'), align: 'right' },
+      { key: 'sent', header: header('sent'), priority: 'secondary' },
+      { key: 'attempts', header: header('attempts'), align: 'right', priority: 'secondary' },
+      { key: 'reason', header: header('reason'), priority: 'secondary' },
       { key: 'actions', header: header('actions'), align: 'right' },
     ];
   });
@@ -250,10 +263,10 @@ export class CohortInvitationsPageComponent {
       studentNumber: row.studentNumber,
       name: row.name,
       email: row.email,
+      identity: [row.studentNumber, row.email].filter(part => part && part !== '—').join(' · '),
       sent: row.sentLabel,
       status: row.statusLabel,
       tone: row.statusTone,
-      kind: row.kindLabel,
       reason: row.reason,
       attempts: row.attempts,
       canResend: row.canResend,
@@ -261,6 +274,38 @@ export class CohortInvitationsPageComponent {
   );
 
   readonly isLoadingActions = signal(false);
+
+  /** "Más acciones" of the header: refresh and the export of the mails that did not arrive. */
+  readonly headerMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'refresh', label: this.i18n.t('cohort.invitations.refresh') },
+      {
+        id: 'export',
+        label: this.i18n.t(
+          this.isExporting() ? 'cohort.invitations.exporting' : 'cohort.invitations.export',
+        ),
+        disabled: this.isExporting(),
+      },
+    ];
+  });
+
+  /** ⋮ menu of a row that can be resent. */
+  readonly rowMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'resend',
+        label: this.i18n.t('cohort.invitations.resend'),
+        disabled: this.isLoadingActions(),
+      },
+    ];
+  });
+
+  onHeaderAction(item: GenericMenuItem): void {
+    if (item.id === 'refresh') this.reload();
+    if (item.id === 'export') this.exportReport();
+  }
   readonly isExporting = signal(false);
   readonly confirmSendOpen = signal(false);
   readonly actionMessage = signal<{
@@ -404,7 +449,7 @@ export class CohortInvitationsPageComponent {
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: blob =>
-          this.persistBlob(
+          this.exportService.saveBlob(
             blob,
             cohortExportFileName(
               this.i18n.t('cohort.invitations.exportFileName'),

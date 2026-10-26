@@ -10,8 +10,8 @@ import {
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { TPipe } from '../../../../core/i18n';
-import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { Role } from '../../../../core/models/auth.model';
 import { AdminUsersService } from '../../data-access/admin-users.service';
@@ -22,6 +22,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericDrawer,
   GenericRadioGroup,
   GenericRadioOption,
   GenericTitle,
@@ -29,11 +30,11 @@ import {
 
 const ROLE_ERROR_COPY: ErrorCopy = {
   bySlug: {
-    'last-admin': 'No se puede quitar el rol ADMIN al último administrador.',
-    'invalid-transition': 'Ese cambio de rol no está permitido.',
-    'user-not-found': 'Ese usuario ya no existe. Actualizá la lista.',
+    'last-admin': 'admin.userRole.errors.lastAdmin',
+    'invalid-transition': 'admin.userRole.errors.invalidTransition',
+    'user-not-found': 'admin.userRole.errors.userNotFound',
   },
-  fallback: 'No pudimos cambiar el rol. Probá de nuevo.',
+  fallback: 'admin.userRole.errors.generic',
 };
 
 @Component({
@@ -41,10 +42,11 @@ const ROLE_ERROR_COPY: ErrorCopy = {
   standalone: true,
   imports: [
     NgTemplateOutlet,
-    SidePanelComponent,
+    OverlayFocusDirective,
     GenericCard,
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericRadioGroup,
     GenericTitle,
     TPipe,
@@ -58,12 +60,13 @@ const ROLE_ERROR_COPY: ErrorCopy = {
 export class UserRolePageComponent {
   private readonly adminService = inject(AdminUsersService);
   private readonly permissions = inject(PermissionsService);
+  private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly roleLabel = inject(RoleLabelPipe);
 
   readonly id = input.required<string>();
-  /** Renders as a side panel next to a table and emits `saved` instead of navigating. */
+  /** Renders as a drawer over a table and emits `saved` instead of navigating. */
   readonly embedded = input(false);
   /** Preselected; saving it again is blocked because nothing would change. */
   readonly currentRole = input<Role>();
@@ -81,7 +84,9 @@ export class UserRolePageComponent {
     () => this.selectedRole() === null || this.selectedRole() === this.currentRole(),
   );
   protected readonly loading = signal(false);
-  protected readonly errorMessage = signal<string | null>(null);
+  /** Builds the banner text; read inside `errorMessage` so it follows the language. */
+  private readonly errorSource = signal<(() => string) | null>(null);
+  protected readonly errorMessage = computed(() => this.errorSource()?.() ?? null);
 
   selectRole(role: Role): void {
     this.selectedRole.set(role);
@@ -97,12 +102,12 @@ export class UserRolePageComponent {
     const role = this.selectedRole();
     if (role === null || this.loading()) return;
     this.loading.set(true);
-    this.errorMessage.set(null);
+    this.errorSource.set(null);
 
     this.adminService.changeRole(this.id(), { role }).subscribe({
       next: () => {
         this.loading.set(false);
-        this.toast.success('Rol actualizado');
+        this.toast.success(this.i18n.t('admin.userRole.updated'));
         if (this.embedded()) {
           this.saved.emit(role);
         } else {
@@ -111,7 +116,7 @@ export class UserRolePageComponent {
       },
       error: (error: unknown) => {
         this.loading.set(false);
-        this.errorMessage.set(userFacingErrorMessage(error, ROLE_ERROR_COPY));
+        this.errorSource.set(() => userFacingErrorMessage(error, ROLE_ERROR_COPY, this.i18n));
       },
     });
   }

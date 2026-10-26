@@ -15,6 +15,7 @@ import {
   FRESHNESS_REFRESH_MS,
   IngestionMonitorPageComponent,
 } from './ingestion-monitor-page.component';
+import { tooltipOf } from '../../../../../../testing/tooltip.testing';
 
 interface FakeResourceState<T> {
   value?: T;
@@ -258,7 +259,7 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN
     expect(cardLight).toBe('Con errores');
     expect(trigger?.textContent?.trim()).toBe(cardLight);
-    expect(element().querySelector('.view-head [role="tooltip"]')?.textContent).toBe(
+    expect(tooltipOf(trigger)?.textContent).toBe(
       'Con errores: más del 5 % de los eventos recibidos fallaron (histórico).',
     );
   });
@@ -445,15 +446,16 @@ describe('IngestionMonitorPageComponent', () => {
     expect(FRESHNESS_REFRESH_MS).toBe(5_000);
   });
 
-  it('pageHead_rendersTheTitleWithItsHelpAndNoDescription', async () => {
+  it('pageHead_rendersTheTitleWithItsHelpAndDescription', async () => {
     // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
 
-    // THEN: the help replaces the line that described the screen
+    // THEN: the heading includes a short description and the contextual help
     const title = element().querySelector('.page-head generic-title')?.textContent?.trim();
     expect(title).toBe('Monitor de datos');
-    expect(element().querySelector('.page-description, .view-description')).toBeNull();
-    expect(element().textContent).not.toContain('Monitoreo en tiempo real');
+    expect(element().querySelector('.page-description')?.textContent?.trim()).toBe(
+      'Consultá la actividad reciente, el estado y los errores de cada fuente de eventos.',
+    );
   });
 
   describe('help', () => {

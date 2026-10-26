@@ -2,16 +2,18 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 import { GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 /** Lists the rooms `GET /api/notifications/chat/conversations` still shows to the signed-in user. */
 @Component({
   selector: 'app-channel-list-page',
   standalone: true,
-  imports: [GenericEmptyState],
+  imports: [GenericEmptyState, TPipe],
   template: `
     <section class="rooms">
       <generic-empty-state
-        title="Elegí con quién hablar"
-        description="A la izquierda están tus cursos, la sala grupal y las personas. El mensaje se abre en este panel."
+        [title]="'chat.desk.pickPersonTitle' | t"
+        [description]="'chat.desk.pickPersonLead' | t"
       />
     </section>
   `,

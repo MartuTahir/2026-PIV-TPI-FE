@@ -1,6 +1,12 @@
-import { Component, inject } from '@angular/core';
+import {
+  Component,
+  EnvironmentInjector,
+  createEnvironmentInjector,
+  inject,
+  runInInjectionContext,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../i18n';
@@ -85,6 +91,15 @@ describe('BreadcrumbService', () => {
     expect(service.items().map(item => item.label)).toEqual(['Courses']);
   });
 
+  it('gives the crumb before the current page as the parent, and none on a section home', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses/7/settings');
+    expect(service.parent()).toEqual({ label: 'Cursos', path: '/courses' });
+
+    await router.navigateByUrl('/dashboard');
+    expect(service.parent()).toBeNull();
+  });
+
   it('appends the crumbs a page binds after the route ones', async () => {
     const { service, router } = setup();
     await router.navigateByUrl('/courses');
@@ -92,6 +107,129 @@ describe('BreadcrumbService', () => {
       service.bindPageCrumbs(() => [{ label: 'Programación IV' }]),
     );
     expect(service.items().at(-1)?.label).toBe('Programación IV');
+  });
+
+  it('keeps the shell section ahead of crumbs bound before the route ones', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses/7/settings');
+    TestBed.runInInjectionContext(() =>
+      service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'before'),
+    );
+
+    expect(service.items().map(item => item.label)).toEqual([
+      'Cursos',
+      'Programación IV',
+      'Ajustes',
+    ]);
+  });
+
+  it('replaces the shell section with the crumbs a page binds for the section', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses/7/settings');
+    TestBed.runInInjectionContext(() =>
+      service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'section'),
+    );
+
+    expect(service.items().map(item => item.label)).toEqual(['Programación IV', 'Ajustes']);
+  });
+
+  it('brings the shell section back when the page that replaced it is destroyed', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses/7/settings');
+    const host = TestBed.inject(EnvironmentInjector);
+    const page = createEnvironmentInjector([], host);
+    runInInjectionContext(page, () =>
+      service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'section'),
+    );
+    expect(service.items().map(item => item.label)).toEqual(['Programación IV', 'Ajustes']);
+
+    page.destroy();
+
+    expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Ajustes']);
+  });
+
+  describe('parent crumb named by the page', () => {
+    const grouped = (): { service: BreadcrumbService; router: Router } => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: 'area',
+              children: [
+                {
+                  path: '',
+                  title: 'Grupo',
+                  data: { breadcrumbPath: '/area/lista' },
+                  children: [
+                    { path: 'lista', component: PageStub, title: 'Grupo' },
+                    { path: 'detalle', component: PageStub, title: 'Detalle' },
+                  ],
+                },
+              ],
+            },
+            { path: 'solo', component: PageStub, title: 'Solo' },
+            { path: 'courses/:id/general', component: PageStub },
+          ]),
+          provideFakeI18n({}),
+        ],
+      });
+      return { service: TestBed.inject(BreadcrumbService), router: TestBed.inject(Router) };
+    };
+
+    it('replaces the route crumb above the page and sends the click to its path', async () => {
+      const { service, router } = grouped();
+      await router.navigateByUrl('/area/detalle');
+      TestBed.runInInjectionContext(() =>
+        service.bindParentCrumb(() => ({ label: 'Programación IV', path: '/courses/7/general' })),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual(['Programación IV', 'Detalle']);
+
+      service.go(service.items()[0]);
+      await vi.waitFor(() => expect(router.url).toBe('/courses/7/general'));
+    });
+
+    it('keeps the route crumb while the page does not know its parent yet', async () => {
+      const { service, router } = grouped();
+      await router.navigateByUrl('/area/detalle');
+      TestBed.runInInjectionContext(() => service.bindParentCrumb(() => null));
+
+      expect(service.items().map(item => item.label)).toEqual(['Grupo', 'Detalle']);
+    });
+
+    it('goes ahead of the page when it has no route crumb above it', async () => {
+      const { service, router } = grouped();
+      await router.navigateByUrl('/solo');
+      TestBed.runInInjectionContext(() =>
+        service.bindParentCrumb(() => ({ label: 'Programación IV', path: '/courses/7/general' })),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual(['Programación IV', 'Solo']);
+    });
+
+    it('brings the route crumb back when the page that named its parent is destroyed', async () => {
+      const { service, router } = grouped();
+      await router.navigateByUrl('/area/detalle');
+      const page = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+      runInInjectionContext(page, () =>
+        service.bindParentCrumb(() => ({ label: 'Programación IV', path: '/courses/7/general' })),
+      );
+      expect(service.items().map(item => item.label)).toEqual(['Programación IV', 'Detalle']);
+
+      page.destroy();
+
+      expect(service.items().map(item => item.label)).toEqual(['Grupo', 'Detalle']);
+    });
+
+    it('does nothing on a route with no crumbs at all', async () => {
+      const { service, router } = setup();
+      await router.navigateByUrl('/other');
+      TestBed.runInInjectionContext(() =>
+        service.bindParentCrumb(() => ({ label: 'Programación IV', path: '/courses/7/general' })),
+      );
+
+      expect(service.items()).toEqual([]);
+    });
   });
 
   it('sends the crumb of a grouping route to its breadcrumbPath, not to its own URL', async () => {
@@ -124,6 +262,39 @@ describe('BreadcrumbService', () => {
 
     service.go(service.items()[0]);
     await vi.waitFor(() => expect(router.url).toBe('/area/lista'));
+  });
+
+  it('builds the breadcrumbPath of a grouping route from the route when it is a function', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'area',
+            children: [
+              {
+                path: '',
+                title: 'Grupo',
+                data: {
+                  breadcrumbPath: (route: ActivatedRouteSnapshot): string =>
+                    `/area/lista?curso=${route.firstChild?.paramMap.get('id') ?? ''}`,
+                },
+                children: [
+                  { path: 'lista', component: PageStub, title: 'Grupo' },
+                  { path: ':id/detalle', component: PageStub, title: 'Detalle' },
+                ],
+              },
+            ],
+          },
+        ]),
+        provideFakeI18n({}),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/area/7/detalle');
+
+    service.go(service.items()[0]);
+    await vi.waitFor(() => expect(router.url).toBe('/area/lista?curso=7'));
   });
 
   it.each<[Role, string[]]>([

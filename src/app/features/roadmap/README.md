@@ -55,10 +55,10 @@ El ranking (puerto de datos, adaptador en memoria, reglas, tablas y el gabinete)
 La racha se muestra en dos lugares, siempre con el mismo HUD `app-streak`
 (`ui/streak/streak.component.ts`), que recibe dos números por `input()`:
 
-- **HUD del mundo** (`hex-world-page`): junto al `app-level-hud` en `.hud-progress`, con la racha del
-  alumno logueado leída del propio `RoadmapStore.progress()` (`currentStreak`/`maxStreak`, la misma
-  carga del progreso, sin llamada extra). Es el hogar de la HU-73: reemplaza el `7` fijo de DT-13.
-  Solo aparece en sesión de alumno (`isStudentSession()`): el staff no tiene racha propia.
+- **Pantalla de mundos** (`worlds-page`): junto al `app-level-hud`, con la racha del alumno logueado
+  leída del propio `RoadmapStore.progress()` (`currentStreak`/`maxStreak`, la misma carga del
+  progreso, sin llamada extra). Es el hogar de la HU-73: reemplaza el `7` fijo de DT-13. El mundo de
+  una unidad (`hex-world-page`) no la repite: su barra solo muestra la unidad y su progreso.
 - **Detalle del ranking** (`RankingDetailComponent`, feature `ranking`): muestra la racha **solo en la fila
   propia** (`@if (isMe())`). Es la racha del alumno que mira la pantalla; el staff y las filas ajenas o
   anónimas no la ven, y en esos casos la página ni siquiera pide el progreso (ver «Privacidad (HU-73)» más
@@ -185,8 +185,9 @@ Las unidades (secciones) son de Cursos, y sus nodos se editan donde vive la secc
   caído (503) ofrece «Reintentar»; con el curso archivado (409) o sin permiso (403) solo lo explica, y un 404
   (sincronización apagada o sin unidades en Cursos) no muestra nada. Si la sincronización saca una unidad con
   nodos, avisa con su nombre y cuántos nodos tenía (T-37.3) hasta que el profesor lo cierra con «Entendido».
-- `RoadmapSectionNodesComponent` es la lista «Nodos» de una sección: la unidad es la que se llama como la
-  sección (`RoadmapStore.unitOfCourseSection`). Los recursos de la sección son sus nodos de lectura (un archivo
+- `RoadmapSectionNodesComponent` es la lista «Nodos» de una sección: la unidad o zona es la que tiene su
+  `courseSectionId` y, si el back no lo manda, la que se llama como la sección
+  (`RoadmapStore.unitOfCourseSection`). Los recursos de la sección son sus nodos de lectura (un archivo
   por `contentId`, un link por su URL); uno sin nodo se crea al editarlo o darle reglas. Arriba, «Bioma de la
   unidad» cambia solo el bioma (el nombre y el orden son de Cursos). Los diálogos se dibujan en un contenedor
   propio al final del `body`, fuera del contexto de apilado de la tarjeta.
@@ -208,6 +209,34 @@ mínimo explícito.
   no se reescribe: el editor de unidad no arma grupos.
 - **Pendiente — back**: `develop` de tpi-roadmap rechaza `min_xp` con 400 `rule.min-xp-not-enforced` hasta que se
   mergee la PR 268 (T-58.1 + T-20.2). El motivo de bloqueo para el alumno es de T-58.4.
+
+### Subsecciones y zonas (HU-58)
+
+Una subsección del roadmap se llama **zona**: una `Section` con `parentSectionId` que vive dentro de una unidad o de
+otra zona, hasta 5 niveles como el back (`SubsectionGuard.MAX_DEPTH`).
+
+- **Modelo**: el back manda las zonas anidadas en `subsections`. `withSubsections` aplana el árbol,
+  `sectionPath` da el camino desde la unidad («Condicionales › Bosque › Claro») y `unitWithZoneNodes` suma los
+  nodos de sus zonas a la cuenta y la completitud de una sección: está completa solo con todas sus zonas. Todo está en `data-access/roadmap/roadmap.models.ts`.
+- **Zonas que vienen de General**: el sync con Cursos crea una zona por cada subsección de General y la
+  respuesta lleva `course_section_id`. Con ese id se emparejan la sección de Cursos y su zona
+  (`unitOfCourseSection`, a cualquier profundidad; si no hay id, por nombre y solo si es único). En un roadmap
+  OWN, la tarjeta usa el id de su unidad (`roadmapUnitId`). Los materiales son los de todo el curso para cada
+  unidad y zona (`loadMaterials` incluye las zonas). En el mapa, una zona con
+  `courseSectionId` se renombra y se borra en General (`managedInCourses`), porque el próximo sync desharía el
+  cambio. Las zonas propias del roadmap se editan desde el mapa.
+- **Mapa del profe**: cada zona es una caja dentro de su sección, con «+ Zona», «+ Desafío» y «Reglas». El panel
+  de una sección lista sus subsecciones; tocar una abre su panel con volver, «+ Nodo», reglas, renombrar y borrar
+  (no se ofrece si tiene zonas adentro, igual que en el back).
+- **Archipiélago**: cada zona de primer nivel es una isla chica al lado de la de su unidad
+  (`engine/zone-island.ts`). La isla de la unidad tiene un portal por zona y cada zona uno de vuelta
+  (`engine/zone-portal.ts`), abierto, bloqueado por reglas o completo. Las zonas más profundas se alcanzan por los
+  portales de su zona.
+- **Barco**: el piloto automático usa `engine/sea-route.ts`, un A* sobre una grilla del mar con los mismos
+  colliders de las islas, para rodearlas en vez de chocar con la isla de la unidad. Si no hay forma de rodearlas,
+  vuelve a la línea recta y la física lo frena.
+- **Reglas**: el selector de una zona no ofrece las secciones que la contienen ni las que tiene adentro, y nombra
+  cada opción con su camino completo.
 
 ### Selector de prerrequisitos (pantalla nueva)
 
@@ -231,6 +260,31 @@ mapa, que muestra el resumen de la regla guardada y el enlace «Elegir prerrequi
 - **Código**: la lógica pura —orden, armado del árbol, validación del XP y resumen— está en
   `domain/requirement-picker.ts` y sus pruebas en `requirement-picker.spec.ts`.
 
+### Selector de prerrequisitos dentro del editor del nodo
+
+La pestaña «Reglas» de `EntityEditorDialogComponent` (que abre el editor de nodos de `RoadmapSectionNodesComponent`)
+usa `PrerequisitePickerComponent` y elige con el mismo modelo que el grafo del mapa:
+
+- **Candidatos**: `domain/prerequisite-options.ts` arma el árbol desde `store.sections()` con `withSubsections`: todos
+  los nodos obligatorios del curso —sin importar la unidad ni el orden, PR #1424— y, además, cada unidad y
+  subsección como elemento propio. Quedan afuera el nodo dueño de la regla, los nodos opcionales y los boundary.
+  Un candidato que cerraría un ciclo `requires` se muestra deshabilitado con el motivo, salvo que ya estuviera
+  guardado, para poder quitarlo.
+- **Modo selección**: la pestaña tiene un botón «Elegir prerrequisitos»; mientras está activo el drawer no se cierra
+  con un clic afuera (`dismissable` en `false`) y `Esc` sale del modo sin descartar lo elegido. Un clic simple en
+  una unidad o subsección la abre o cierra; `Ctrl`/`Cmd` + clic suma o quita cualquier elemento (nodo, unidad o
+  subsección), igual que `Enter`/`Espacio` en la fila enfocada; un clic simple en un nodo también lo suma o quita.
+  «Terminar selección» vuelve al modo normal conservando lo elegido. Fuera del modo la lista es de solo lectura:
+  todas las secciones abiertas y ningún clic cambia nada.
+- **Estado visible**: los elegidos llevan contorno de acento, número de orden y `aria-pressed`; nunca depende solo
+  del color.
+- **Panel y acción final**: `RequirementsRulePanelComponent` lista lo elegido con su ×, el selector Y/O con dos o
+  más y la acción «Crear regla» / «Crear grupo de reglas» (operadores mezclados). El contorno es transitorio:
+  confirmar, terminar, descartar o cerrar el drawer lo apagan; lo elegido queda en la regla hasta «Guardar», y
+  descartar o cerrar además la devuelven a lo que el nodo tenía guardado. El árbol `RuleGroup` se usa cuando hay
+  grupos, XP mínimo o cuando la regla nombra una sección (el contrato resuelve el tipo de la hoja `{ elementId }`
+  por id).
+
 `/roadmap/teacher/course/:id` queda como el mapa de la materia (sin edición de unidades); las rutas viejas del
 editor de lista redirigen ahí.
 
@@ -243,8 +297,6 @@ editor de lista redirigen ahí.
   `GET /roadmaps/{id}` y crea unidades con `POST /roadmaps/{id}/sections`. Ese roadmap no se sincroniza con
   Cursos (la sincronización es del principal). Sin el parámetro, todo sigue igual (`GET /courses/{id}`).
 
-- **Pendiente — id de la sección**: sección y unidad se emparejan por nombre. Cuando `Section` traiga
-  `course_section_id` (HU-36) el emparejamiento debe ser por id.
 - **Pendiente — plantilla**: `RoadmapStore.initFromTemplate` llama a `init-mvp`, que el back ya no tiene; no se
   usa desde la UI y se puede borrar.
 
@@ -255,5 +307,5 @@ editor de lista redirigen ahí.
   Los datos de demostración (`data-access/mocks/`) se van con los adaptadores en memoria.
 - **Lint**: `ng lint` no tiene errores. Quedan 75 avisos (`explicit-function-return-type`, configurada como `warn`
   en TPI), sobre todo en funciones auxiliares de `engine/`.
-- **Componentes conectados**: algunos componentes de `ui/` inyectan servicios (`ranking-panel`, `ranking-detail`,
-  `avatar-panel`) y deberían pasar a recibir datos por `input()` desde su página.
+- **Componentes conectados**: algunos componentes de `ui/` inyectan servicios (`ranking-panel`, `ranking-detail`)
+  y deberían pasar a recibir datos por `input()` desde su página.

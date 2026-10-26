@@ -86,7 +86,7 @@ describe('CatalogManageListPageComponent', () => {
         provideRouter([]),
         { provide: CoursesService, useValue: { getMyCohortsResource } },
         { provide: CatalogSummaryService, useValue: { summaryResource } },
-        { provide: MarketplaceService, useValue: { catalog } },
+        { provide: MarketplaceService, useValue: { allOffers: catalog } },
         {
           provide: AccountingService,
           useValue: { userAccounting: { value: signal(undefined), error: signal(undefined) } },
@@ -242,7 +242,8 @@ describe('CatalogManageListPageComponent', () => {
       fixture.componentRef.setInput('subtitle', STUDENT_SUBTITLE);
       fixture.detectChanges();
 
-      expect(element().querySelector('generic-title, h1')?.textContent?.trim()).toBe('Economía');
+      expect(element().querySelector('h1')?.textContent?.trim()).toBe('Economía');
+      expect(element().querySelector('generic-title')).toBeNull();
       expect(element().querySelector('.page-subtitle')?.textContent?.trim()).toBe(
         'Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.',
       );

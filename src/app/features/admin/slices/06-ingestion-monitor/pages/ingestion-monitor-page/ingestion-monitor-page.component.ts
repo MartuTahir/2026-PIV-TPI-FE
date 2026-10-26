@@ -1,4 +1,4 @@
-import { DOCUMENT, formatDate } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,8 +8,6 @@ import {
   input,
   effect,
   linkedSignal,
-  LOCALE_ID,
-  signal,
   untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -40,15 +38,6 @@ import { INGESTION_MONITOR_HELP_TOPICS } from '../../help-topics';
 /** How often the freshness and the open source's events are reloaded while the page stays open. */
 export const FRESHNESS_REFRESH_MS = 5_000;
 
-/** A read that is done and answered fine: not loading, not failed, with a value. */
-function readFine(resource: {
-  hasValue: () => boolean;
-  isLoading: () => boolean;
-  error: () => unknown;
-}): boolean {
-  return resource.hasValue() && !resource.isLoading() && !resource.error();
-}
-
 /**
  * Ingestion monitor (S7, HU08/HU10/HU21, Taiga #11106): real-time dashboard of event ingestion
  * and freshness per producer team. It provides a source overview and a drill-down into source events.
@@ -78,6 +67,7 @@ function readFine(resource: {
           </generic-title>
           <app-help-hint [topic]="help.dataMonitor" />
         </div>
+        <p class="page-description">{{ 'admin.backoffice.ingestion.pageDescription' | t }}</p>
       </header>
 
       @if (refreshFailed()) {
@@ -182,7 +172,6 @@ function readFine(resource: {
 })
 export class IngestionMonitorPageComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly locale = inject(LOCALE_ID);
   private readonly service = inject(IngestionMonitorService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -248,32 +237,8 @@ export class IngestionMonitorPageComponent {
     this.sourceStats().find(stats => stats.sourceTeam === this.team()),
   );
 
-  /**
-   * When everything on screen last read fine: the freshness and, with a source open, its events.
-   * A failed read leaves it where it was, next to the "Sin actualizar" note.
-   */
-  readonly updatedAt = signal<Date | null>(null);
-
-  /** "Actualizado 14:05 · se actualiza cada minuto", once something loaded. */
-  readonly updatedAtText = computed(() => {
-    this.i18n.lang();
-    const at = this.updatedAt();
-    return at
-      ? this.i18n.t('admin.backoffice.ingestion.updatedAtMinute', {
-          time: formatDate(at, 'HH:mm', this.locale),
-        })
-      : '';
-  });
-
-  private readonly markUpdated = effect(() => {
-    const eventsRead = this.team() === '' || readFine(this.eventsResource);
-    if (readFine(this.freshnessResource) && eventsRead) {
-      this.updatedAt.set(new Date());
-    }
-  });
-
   protected readonly help = INGESTION_MONITOR_HELP_TOPICS;
-  protected readonly sourceName = sourceLabel;
+  protected readonly sourceName = (team: string): string => sourceLabel(team, this.i18n);
   protected readonly ageOf = (stats: SourceIngestionStats): string =>
     describeAge(stats.minutesSinceLastEvent, this.i18n);
 
@@ -282,7 +247,7 @@ export class IngestionMonitorPageComponent {
     // links back to the overview.
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const team = this.team();
-      return team ? [{ label: sourceLabel(team) }] : [];
+      return team ? [{ label: sourceLabel(team, this.i18n) }] : [];
     });
     // A course is shown by its name: ask for the course of each event that has one. Without any,
     // nothing is asked, so a backend that does not send the scope yet costs no extra request.

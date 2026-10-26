@@ -2,10 +2,15 @@ import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import {
   canManageParticipantHierarchically,
   formatRelativeTime,
+  parseInstant,
+  relativeTimeSpan,
   getParticipantLastConnection,
   getParticipantRoleBadge,
   getParticipantStatusBadge,
+  isParticipantActive,
   isParticipantInactive,
+  isParticipantPending,
+  matchesParticipantStatusFilter,
   toCohortParticipantsPaginatedResponse,
   CohortParticipant,
   CohortParticipantPageResponse,
@@ -84,6 +89,12 @@ describe('Cohort Participant Models & Helpers', () => {
       const olderDate = new Date('2026-08-01T10:00:00Z').toISOString();
       const formatted = formatRelativeTime(olderDate, t, fixedNow);
       expect(formatted).toMatch(/\d{2}\/\d{2}\/\d{4}/);
+    });
+
+    it('writes the date of an older value in the order of the locale it is given', () => {
+      const olderDate = new Date(2026, 7, 1, 12, 0).toISOString();
+      expect(formatRelativeTime(olderDate, t, fixedNow, 'es-AR')).toBe('01/08/2026');
+      expect(formatRelativeTime(olderDate, t, fixedNow, 'en')).toBe('08/01/2026');
     });
   });
 
@@ -324,5 +335,137 @@ describe('Cohort Participant Models & Helpers', () => {
       expect(getParticipantLastConnection(null)).toBeNull();
       expect(getParticipantLastConnection(undefined)).toBeNull();
     });
+  });
+});
+
+describe('parseInstant', () => {
+  const iso = '2026-10-04T12:00:00Z';
+  const ms = new Date(iso).getTime();
+
+  it('reads ISO text', () => {
+    expect(parseInstant(iso)).toBe(ms);
+  });
+
+  it('reads an epoch in seconds and one in milliseconds as the same moment', () => {
+    expect(parseInstant(String(ms / 1000))).toBe(ms);
+    expect(parseInstant(String(ms))).toBe(ms);
+  });
+
+  it('ignores the spaces around the value', () => {
+    expect(parseInstant(`  ${iso}  `)).toBe(ms);
+  });
+
+  it('gives null for a missing, blank or invalid value', () => {
+    expect(parseInstant(null)).toBeNull();
+    expect(parseInstant(undefined)).toBeNull();
+    expect(parseInstant('   ')).toBeNull();
+    expect(parseInstant('not-a-date')).toBeNull();
+  });
+});
+
+describe('relativeTimeSpan', () => {
+  const now = new Date('2026-10-04T12:00:00Z').getTime();
+  const minute = 60_000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+
+  it('tells a moment in the future apart', () => {
+    expect(relativeTimeSpan(now + 1, now)).toEqual({ kind: 'future' });
+  });
+
+  it('keeps less than a minute as a few moments, now included', () => {
+    expect(relativeTimeSpan(now, now)).toEqual({ kind: 'moments' });
+    expect(relativeTimeSpan(now - 59_999, now)).toEqual({ kind: 'moments' });
+  });
+
+  it('counts whole minutes up to 59', () => {
+    expect(relativeTimeSpan(now - minute, now)).toEqual({ kind: 'ago', unit: 'minute', count: 1 });
+    expect(relativeTimeSpan(now - 59 * minute - 59_999, now)).toEqual({
+      kind: 'ago',
+      unit: 'minute',
+      count: 59,
+    });
+  });
+
+  it('switches to hours at 60 minutes and keeps them up to 23', () => {
+    expect(relativeTimeSpan(now - hour, now)).toEqual({ kind: 'ago', unit: 'hour', count: 1 });
+    expect(relativeTimeSpan(now - day + 1, now)).toEqual({ kind: 'ago', unit: 'hour', count: 23 });
+  });
+
+  it('switches to days at 24 hours and keeps them up to 6', () => {
+    expect(relativeTimeSpan(now - day, now)).toEqual({ kind: 'ago', unit: 'day', count: 1 });
+    expect(relativeTimeSpan(now - 7 * day + 1, now)).toEqual({
+      kind: 'ago',
+      unit: 'day',
+      count: 6,
+    });
+  });
+
+  it('switches to weeks at 7 days and keeps them up to 3', () => {
+    expect(relativeTimeSpan(now - 7 * day, now)).toEqual({ kind: 'ago', unit: 'week', count: 1 });
+    expect(relativeTimeSpan(now - 28 * day + 1, now)).toEqual({
+      kind: 'ago',
+      unit: 'week',
+      count: 3,
+    });
+  });
+
+  it('tells a moment of 4 weeks or more as a date', () => {
+    expect(relativeTimeSpan(now - 28 * day, now)).toEqual({ kind: 'date' });
+    expect(relativeTimeSpan(now - 400 * day, now)).toEqual({ kind: 'date' });
+  });
+});
+
+describe('formatRelativeTime with epoch values', () => {
+  const i18n = spanishI18n();
+  const translate = (key: string, params?: Record<string, unknown>): string =>
+    i18n.t(key, params as never);
+  const now = new Date('2026-10-04T12:00:00Z').getTime();
+
+  it('reads an epoch in seconds as the backend sends it', () => {
+    const tenMinutesAgo = String(Math.floor((now - 10 * 60_000) / 1000));
+    expect(formatRelativeTime(tenMinutesAgo, translate, now)).toBe('Hace 10 minutos');
+  });
+
+  it('uses the singular for one unit and the plural for more', () => {
+    expect(formatRelativeTime(String(now - 60 * 60_000), translate, now)).toBe('Hace 1 hora');
+    expect(formatRelativeTime(String(now - 2 * 7 * 24 * 60 * 60_000), translate, now)).toBe(
+      'Hace 2 semanas',
+    );
+  });
+});
+
+describe('participant status filter', () => {
+  it('recognizes the active statuses of students and teaching staff', () => {
+    for (const status of ['ACTIVE', 'VALIDATED', 'CONFIRMED', 'ENROLLED', ' validated ']) {
+      expect(isParticipantActive(status)).toBe(true);
+    }
+    for (const status of ['PENDING', 'WITHDRAWN', 'REJECTED', '', null, undefined]) {
+      expect(isParticipantActive(status)).toBe(false);
+    }
+  });
+
+  it('recognizes the statuses still waiting for a decision', () => {
+    expect(isParticipantPending('PENDING')).toBe(true);
+    expect(isParticipantPending('pending_review')).toBe(true);
+    expect(isParticipantPending('VALIDATED')).toBe(false);
+    expect(isParticipantPending(null)).toBe(false);
+  });
+
+  it('keeps the inactive and rejected participants out when there is no filter', () => {
+    expect(matchesParticipantStatusFilter('VALIDATED', '')).toBe(true);
+    expect(matchesParticipantStatusFilter('PENDING', '')).toBe(true);
+    expect(matchesParticipantStatusFilter('WITHDRAWN', '')).toBe(false);
+    expect(matchesParticipantStatusFilter('INACTIVE', '')).toBe(false);
+    expect(matchesParticipantStatusFilter('REJECTED', '')).toBe(false);
+  });
+
+  it('matches each status only with its own filter', () => {
+    expect(matchesParticipantStatusFilter('ACTIVE', 'ACTIVE')).toBe(true);
+    expect(matchesParticipantStatusFilter('PENDING', 'ACTIVE')).toBe(false);
+    expect(matchesParticipantStatusFilter('PENDING', 'PENDING')).toBe(true);
+    expect(matchesParticipantStatusFilter('VALIDATED', 'PENDING')).toBe(false);
+    expect(matchesParticipantStatusFilter('WITHDRAWN', 'INACTIVE')).toBe(true);
+    expect(matchesParticipantStatusFilter('VALIDATED', 'INACTIVE')).toBe(false);
   });
 });

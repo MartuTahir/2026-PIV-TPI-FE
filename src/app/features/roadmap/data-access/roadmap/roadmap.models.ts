@@ -228,6 +228,12 @@ export interface SectionMaterials {
 }
 
 /**
+ * A unit or subsection whose materials are read (HU-58): its Courses id when the backend links
+ * it, and its parent, since only a unit may be paired by name.
+ */
+export type MaterialSection = Pick<Section, 'id' | 'name' | 'courseSectionId' | 'parentSectionId'>;
+
+/**
  * What the editor can offer to link to the content nodes of one unit (HU-04, T-04.3):
  * `loading` and `error` while Courses is being read or did not answer, `unmatched` when the unit
  * has no Courses section, and `ready` with the files of the unit (possibly none).
@@ -278,6 +284,11 @@ export function sortOrderOf(node: Pick<Activity, 'sortOrder'>, index: number): n
 /** A node a rule requires: a leaf of the rule tree (HU-59). */
 export interface RuleLeaf {
   elementId: string;
+  /**
+   * Kind of element the leaf names, when it is not the one of the rule's owner. A section as a
+   * prerequisite of a node has to travel typed: the backend inherits the owner's type otherwise.
+   */
+  elementType?: 'NODE' | 'SECTION';
 }
 
 /** Operands combined with AND (all of them) or OR (any one); operands may be groups. */
@@ -323,6 +334,8 @@ export interface CourseOverview extends CourseSummary {
   nodes: number;
   /** Biome of the first section, for the course cover; absent when it has no sections. */
   firstBiome?: Biome;
+  /** The roadmap could not be read (not a 404): `sections` and `nodes` are unknown, not zero. */
+  loadFailed?: boolean;
 }
 
 /** Creation/edition of an activity from the teacher's editor (Phase 2). */
@@ -358,6 +371,13 @@ export interface NewActivity {
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`). Absent means none.
   timeLimitMinutes?: number | null;
+  /**
+   * Edit only, never sent on the wire: this save edits the availability window and the challenge
+   * limits as a whole, so the port has to replace the node (PUT) instead of patching it (PATCH).
+   * A partial update cannot empty a bound or a limit, and omitting one under the full contract is
+   * exactly what clearing it means. The dialog sets it when the teacher changed or emptied them.
+   */
+  replaceBoundaries?: boolean;
   // Whether the node uses the platform AI (backend `uses_ai`). Absent keeps it off.
   usesAi?: boolean;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
@@ -392,6 +412,9 @@ export interface Section {
   subsections?: Section[];
   // Section that holds this subsection (HU-58); absent on a unit.
   parentSectionId?: string;
+  // Courses section it mirrors (HU-36, HU-58): Courses manages its name and its removal. Absent
+  // when the section is the roadmap's own.
+  courseSectionId?: string;
 }
 
 /**

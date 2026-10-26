@@ -13,7 +13,10 @@ export default defineConfig({
   test: {
     // Angular copies this block into its Vitest project. Carry the local worker limit
     // there too, rather than applying it only to Vitest's root configuration.
-    maxWorkers: process.env['VITEST_MAX_WORKERS'] ? Number(process.env['VITEST_MAX_WORKERS']) : 2,
+    maxWorkers: process.env['VITEST_MAX_WORKERS']
+      ? Number(process.env['VITEST_MAX_WORKERS'])
+      : undefined,
     testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
 });

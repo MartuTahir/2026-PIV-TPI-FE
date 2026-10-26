@@ -3,15 +3,10 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ActivatedRoute, convertToParamMap, type ParamMap } from '@angular/router';
 
-import { of, type Observable } from 'rxjs';
-import type {
-  DiscordBotInviteResponse,
-  DiscordGuildChannelsResponse,
-  ExternalGroupView,
-  TelegramBindCodeResponse,
-} from '../../data-access/external-groups.model';
+import { type Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import type { ManagedCourse } from '../../data-access/models/external-invitations.model';
 import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import { ExternalGroupsService } from '../../data-access/services/external-groups.service';
@@ -19,13 +14,13 @@ import { InvitationManagerComponent } from './invitation-manager.component';
 
 function course(id: string, name: string, telegram: string | null): ManagedCourse {
   return {
-    courseId: id,
-    courseName: name,
+    course_id: id,
+    course_name: name,
     groups: {
-      telegramJoinUrl: telegram,
-      discordJoinUrl: null,
-      telegramReady: telegram !== null,
-      discordReady: false,
+      telegram_join_url: telegram,
+      discord_join_url: null,
+      telegram_ready: telegram !== null,
+      discord_ready: false,
       status: 'ACTIVE',
     },
   };
@@ -69,6 +64,20 @@ describe('InvitationManagerComponent', () => {
           },
         },
         {
+          provide: CoursesService,
+          useValue: {
+            getMyCohortsResource: (): Record<string, unknown> => ({
+              hasValue: (): boolean => true,
+              value: (): { content: { id: string; courseBaseName: string }[] } => ({
+                content: [
+                  { id: 'c1', courseBaseName: 'Programación II' },
+                  { id: 'cohort-ingles', courseBaseName: 'Inglés Técnico' },
+                ],
+              }),
+            }),
+          },
+        },
+        {
           provide: ExternalGroupsService,
           useValue: {
             watch: (): Record<string, unknown> => ({
@@ -77,20 +86,14 @@ describe('InvitationManagerComponent', () => {
               error: (): undefined => undefined,
               reload: (): void => undefined,
             }),
-            save: (): Observable<ExternalGroupView> => of({} as unknown as ExternalGroupView),
-            createBindCode: (): Observable<TelegramBindCodeResponse> =>
-              of({ deepLink: '', expiresAt: '' }),
-            issueDiscordInvite: (): Observable<DiscordBotInviteResponse> =>
-              of({ inviteUrl: '', expiresAt: '' }),
-            confirmDiscordInvite: (): Observable<ExternalGroupView> =>
-              of({} as unknown as ExternalGroupView),
-            listDiscordChannels: (): Observable<DiscordGuildChannelsResponse> =>
-              of({ channels: [] }),
-            closeCampaign: (): Observable<ExternalGroupView> =>
-              of({} as unknown as ExternalGroupView),
-            reopenCampaign: (): Observable<ExternalGroupView> =>
-              of({} as unknown as ExternalGroupView),
-            purge: (): Observable<ExternalGroupView> => of({} as unknown as ExternalGroupView),
+            save: (): Observable<unknown> => of({}),
+            createBindCode: (): Observable<unknown> => of({}),
+            issueDiscordInvite: (): Observable<unknown> => of({}),
+            confirmDiscordInvite: (): Observable<unknown> => of({}),
+            listDiscordChannels: (): Observable<unknown> => of({ channels: [] }),
+            closeCampaign: (): Observable<unknown> => of({}),
+            reopenCampaign: (): Observable<unknown> => of({}),
+            purge: (): Observable<unknown> => of({}),
           },
         },
       ],
@@ -103,7 +106,7 @@ describe('InvitationManagerComponent', () => {
     const items = host().querySelectorAll('.course');
     expect(items.length).toBe(2);
     expect(items[0].getAttribute('aria-current')).toBe('true');
-    expect(host().querySelector('.manager-course-title')?.textContent).toContain('Programación II');
+    expect(host().querySelector('.panel-title')?.textContent).toContain('Programación II');
     expect(host().querySelector('app-external-groups-panel')).not.toBeNull();
   });
 
@@ -112,7 +115,28 @@ describe('InvitationManagerComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.selectedId()).toBe('c2');
-    expect(host().querySelector('.manager-course-title')?.textContent).toContain('Inglés');
+    expect(host().querySelector('.panel-title')?.textContent).toContain('Inglés');
+  });
+
+  it('uses the course the professor teaches when the invitation has no name', () => {
+    courses.set([
+      {
+        course_id: 'cohort-ingles',
+        course_name: null,
+        groups: {
+          telegram_join_url: null,
+          discord_join_url: null,
+          telegram_ready: false,
+          discord_ready: false,
+          status: 'ACTIVE',
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.course-name')?.textContent).toContain('Inglés Técnico');
+    expect(host().querySelector('.panel-title')?.textContent).toContain('Inglés Técnico');
+    expect(host().textContent).not.toContain('Tu curso');
   });
 
   it('maps snake_case course_id and course_name from backend when courseId is not present', () => {

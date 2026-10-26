@@ -1,10 +1,11 @@
 import '@angular/compiler';
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -24,9 +25,13 @@ import {
   Conversation,
   LocalChatMessage,
 } from '../../data-access/chat.models';
+import { ChatBlockService } from '../../data-access/chat-block.service';
+import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { ChatService } from '../../data-access/chat.service';
 import type { PresenceStatus } from '../../data-access/presence.models';
 import { PresenceService } from '../../data-access/presence.service';
+import { ChatBlockConfirmComponent } from '../../ui/chat-block-confirm/chat-block-confirm.component';
+import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
 import { DirectConversationPageComponent } from './direct-conversation-page.component';
 
 const ROOM_ID = 'conv-1';
@@ -55,9 +60,13 @@ class MockChatService {
     nextCursor: null,
   });
   readonly conversationRows = signal<readonly Conversation[]>([]);
-  readonly conversations = { value: this.conversationRows.asReadonly() };
+  readonly conversations = { value: this.conversationRows.asReadonly(), reload: vi.fn() };
+  readonly rooms = { reload: vi.fn() };
+  readonly inviteToFriendGroup = vi.fn((): Observable<Conversation> => of(room(false)));
+  readonly leaveFriendGroup = vi.fn((): Observable<void> => of(undefined));
   readonly mutedCalls: { channelId: string; muted: boolean }[] = [];
   readonly reload = vi.fn();
+  readonly clearRoom = vi.fn((): Observable<void> => of(undefined));
   muteHandler: (channelId: string, muted: boolean) => Observable<ChannelMuteState> = (
     channelId,
     muted,
@@ -96,7 +105,11 @@ class MockAuthService {
 
 class MockChatChannelStateService {
   readonly messages = signal<readonly LocalChatMessage[]>([]);
+  readonly reportedMessageIds = signal<ReadonlySet<string>>(new Set());
+  readonly clearedReportIds = signal<ReadonlySet<string>>(new Set());
   readonly pendingCount = signal(0);
+  readonly readState = signal(null);
+  readonly typingUserIds = signal<readonly string[]>([]);
   readonly replyTarget = signal<LocalChatMessage | null>(null);
   initializeChannel = vi.fn();
   leaveChannel = vi.fn();
@@ -104,6 +117,9 @@ class MockChatChannelStateService {
   sendMessage = vi.fn();
   startReply = vi.fn();
   cancelReply = vi.fn();
+  clearLocalMessages = vi.fn();
+  notifyTyping = vi.fn();
+  upsertAudio = vi.fn();
 }
 
 class MockChatStompService {
@@ -119,6 +135,38 @@ class MockChatStompService {
 
 class MockToastService {
   readonly error = vi.fn();
+  readonly success = vi.fn();
+}
+
+/** Blocks of the viewer, kept in memory like the real service after its first read. */
+class MockChatBlockService {
+  readonly blockedIds = signal<ReadonlySet<string>>(new Set());
+  readonly load = vi.fn();
+  readonly block = vi.fn((userId: string): Observable<void> => {
+    this.blockedIds.set(new Set([userId]));
+    return of(undefined);
+  });
+  readonly unblock = vi.fn((): Observable<void> => {
+    this.blockedIds.set(new Set());
+    return of(undefined);
+  });
+
+  isBlocked(userId: string | null | undefined): boolean {
+    return userId ? this.blockedIds().has(userId) : false;
+  }
+
+  isPending(): boolean {
+    return false;
+  }
+}
+
+class MockChatPanelDataService {
+  readonly refreshUnread = vi.fn();
+  readonly allPeople = vi.fn(() => [
+    { userId: 'student-2', name: 'Bea', role: 'STUDENT', courseTag: 'PIV' },
+    { userId: 'student-9', name: 'Ciro', role: 'STUDENT', courseTag: 'PIV' },
+    { userId: 'admin-1', name: 'Ada', role: 'ADMIN', courseTag: null },
+  ]);
 }
 
 /** Presence the page reads, with no HTTP and no polling behind it. */
@@ -141,6 +189,8 @@ describe('DirectConversationPageComponent', () => {
   let presence: MockPresenceService;
   let channelState: MockChatChannelStateService;
   let stomp: MockChatStompService;
+  let panelData: MockChatPanelDataService;
+  let blocks: MockChatBlockService;
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
@@ -150,6 +200,8 @@ describe('DirectConversationPageComponent', () => {
     presence = new MockPresenceService();
     channelState = new MockChatChannelStateService();
     stomp = new MockChatStompService();
+    panelData = new MockChatPanelDataService();
+    blocks = new MockChatBlockService();
 
     await TestBed.configureTestingModule({
       imports: [DirectConversationPageComponent],
@@ -175,6 +227,8 @@ describe('DirectConversationPageComponent', () => {
         { provide: ChatChannelStateService, useValue: channelState },
         { provide: ChatStompService, useValue: stomp },
         { provide: ToastService, useValue: toast },
+        { provide: ChatPanelDataService, useValue: panelData },
+        { provide: ChatBlockService, useValue: blocks },
       ],
     }).compileComponents();
 
@@ -248,6 +302,219 @@ describe('DirectConversationPageComponent', () => {
       'No se pudo cambiar el silencio del chat. Intentá de nuevo.',
     );
     expect(muteButton()?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  describe('friend group (HU-06)', () => {
+    beforeEach(() => {
+      chatService.accessValue.set({
+        ...room(false),
+        kind: 'FRIEND_GROUP',
+        courseId: null,
+        memberIds: ['student-1', 'student-2', 'student-3'],
+      });
+      fixture.componentRef.setInput('groupTitle', 'Estudio');
+      fixture.detectChanges();
+    });
+
+    it('is titled with the group name and has no single counterpart', () => {
+      const view = fixture.nativeElement as HTMLElement;
+
+      expect(view.querySelector('.conversation__title')?.textContent).toContain('Estudio');
+      expect(fixture.componentInstance.peerId()).toBeNull();
+    });
+
+    it('offers no block, since a block applies only to 1:1 chats', () => {
+      expect(fixture.componentInstance.blockable()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('button.conversation__block'),
+      ).toBeNull();
+    });
+
+    it('offers inviting more people, with the members unavailable and no admins or self', () => {
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('button.conversation__invite')
+        ?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.invitingOpen()).toBe(true);
+      expect(fixture.componentInstance.inviteCandidates().map(person => person.userId)).toEqual([
+        'student-2',
+        'student-9',
+      ]);
+      expect([...fixture.componentInstance.memberIds()]).toContain('student-2');
+    });
+
+    it('invites the people chosen and closes the picker', () => {
+      fixture.componentInstance.openInvite();
+      fixture.componentInstance.inviteSelection.set(new Set(['student-9']));
+
+      fixture.componentInstance.sendInvites();
+
+      expect(chatService.inviteToFriendGroup).toHaveBeenCalledWith(ROOM_ID, ['student-9']);
+      expect(fixture.componentInstance.invitingOpen()).toBe(false);
+      expect(toast.success).toHaveBeenCalledWith('Invitamos a 1 personas');
+    });
+
+    it('keeps the picker open and says why when a block stops the invitation', () => {
+      chatService.inviteToFriendGroup.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 403 })),
+      );
+      fixture.componentInstance.openInvite();
+      fixture.componentInstance.inviteSelection.set(new Set(['student-9']));
+
+      fixture.componentInstance.sendInvites();
+
+      expect(fixture.componentInstance.invitingOpen()).toBe(true);
+      expect(fixture.componentInstance.inviteError()).toBe(
+        'No podés invitar a alguien con quien hay un bloqueo.',
+      );
+    });
+
+    it('leaves the group after confirming and reloads the rooms', () => {
+      fixture.componentInstance.leaveGroup();
+
+      expect(chatService.leaveFriendGroup).toHaveBeenCalledWith(ROOM_ID);
+      expect(chatService.conversations.reload).toHaveBeenCalled();
+      expect(chatService.rooms.reload).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('Saliste de Estudio');
+    });
+  });
+
+  describe('block (HU-13)', () => {
+    const pairRoom = (): Conversation => ({
+      ...room(false),
+      kind: 'STUDENT_PAIR',
+      memberIds: ['student-1', 'student-2'],
+    });
+    const view = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const blockButton = (): HTMLButtonElement | null =>
+      view().querySelector<HTMLButtonElement>('button.conversation__block');
+    const composerInput = (): HTMLInputElement | null =>
+      view().querySelector<HTMLInputElement>('.conversation__composer input');
+
+    it('reads the blocks of the viewer when the conversation opens', () => {
+      expect(blocks.load).toHaveBeenCalled();
+    });
+
+    it('does not offer to block a teacher', () => {
+      expect(blockButton()).toBeNull();
+    });
+
+    it('asks before blocking a classmate and does not block on the first click', () => {
+      chatService.accessValue.set(pairRoom());
+      fixture.detectChanges();
+
+      blockButton()?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.confirmingBlock()).toBe(true);
+      expect(blocks.block).not.toHaveBeenCalled();
+    });
+
+    it('blocks the classmate once confirmed and closes the composer', () => {
+      chatService.accessValue.set(pairRoom());
+      fixture.detectChanges();
+
+      const confirm = fixture.debugElement.query(By.directive(ChatBlockConfirmComponent))
+        .componentInstance as ChatBlockConfirmComponent;
+      confirm.confirmed.emit();
+      fixture.detectChanges();
+
+      expect(blocks.block).toHaveBeenCalledWith('student-2');
+      expect(toast.success).toHaveBeenCalledWith('Bloqueaste a esta persona');
+      expect(fixture.componentInstance.blockState()).toBe('BY_ME');
+      expect(composerInput()?.disabled).toBe(true);
+      expect(blockButton()).toBeNull();
+    });
+
+    it('lifts the block from the notice', () => {
+      blocks.blockedIds.set(new Set(['student-2']));
+      chatService.accessValue.set(pairRoom());
+      fixture.detectChanges();
+
+      view()
+        .querySelector<HTMLButtonElement>(
+          '.conversation__unblock button, button.conversation__unblock',
+        )
+        ?.click();
+      fixture.detectChanges();
+
+      expect(blocks.unblock).toHaveBeenCalledWith('student-2');
+      expect(fixture.componentInstance.blockState()).toBe('NONE');
+    });
+
+    it('closes the composer when the other person blocked the viewer', () => {
+      chatService.accessValue.set(pairRoom());
+      fixture.detectChanges();
+
+      stomp.errors.next('403 PEER_BLOCKED');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.blockState()).toBe('BY_PEER');
+      expect(view().textContent).toContain('No podés enviar mensajes en esta conversación.');
+      expect(composerInput()?.disabled).toBe(true);
+    });
+
+    it('reports a failed block and keeps the chat open', () => {
+      blocks.block.mockReturnValueOnce(throwError(() => new Error('nope')));
+      chatService.accessValue.set(pairRoom());
+      fixture.detectChanges();
+
+      fixture.componentInstance.blockPeer();
+      fixture.detectChanges();
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo bloquear a esta persona. Intentá de nuevo.',
+      );
+      expect(fixture.componentInstance.blockState()).toBe('NONE');
+    });
+  });
+
+  describe('clear chat', () => {
+    const clearButton = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'button.conversation__clear',
+      );
+    const confirmClear = (): void => {
+      const confirm = fixture.debugElement.query(By.directive(ChatClearConfirmComponent))
+        .componentInstance as ChatClearConfirmComponent;
+      confirm.confirmed.emit();
+      fixture.detectChanges();
+    };
+
+    it('asks before clearing and does not call the server on the first click', () => {
+      clearButton()?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.confirmingClear()).toBe(true);
+      expect(chatService.clearRoom).not.toHaveBeenCalled();
+    });
+
+    it('clears the room, empties the thread, reloads the history and the unread count', () => {
+      clearButton()?.click();
+      fixture.detectChanges();
+      chatService.reload.mockClear();
+
+      confirmClear();
+
+      expect(chatService.clearRoom).toHaveBeenCalledWith(ROOM_ID);
+      expect(channelState.clearLocalMessages).toHaveBeenCalled();
+      expect(chatService.reload).toHaveBeenCalled();
+      expect(panelData.refreshUnread).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('Vaciaste el chat');
+      expect(fixture.componentInstance.clearing()).toBe(false);
+    });
+
+    it('keeps the thread and tells the person when the clear fails', () => {
+      chatService.clearRoom.mockReturnValueOnce(throwError(() => new Error('nope')));
+
+      confirmClear();
+
+      expect(channelState.clearLocalMessages).not.toHaveBeenCalled();
+      expect(panelData.refreshUnread).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith('No se pudo vaciar el chat. Intentá de nuevo.');
+      expect(fixture.componentInstance.clearing()).toBe(false);
+    });
   });
 
   // ── Presence of the counterpart (HU3/18 T07) ───────────────────────────────

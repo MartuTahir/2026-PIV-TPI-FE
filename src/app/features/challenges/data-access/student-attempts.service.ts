@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
   Observable,
@@ -20,7 +20,6 @@ import { CoursesService } from '../../courses/data-access/courses.service';
 import { ProfileService } from '../../profile/data-access/profile.service';
 import { paginateAll } from './paginate-all';
 import {
-  AttemptStatus,
   ChallengeCourseAssignment,
   CourseAttempt,
   RoadmapChallengeCourseDto,
@@ -30,6 +29,55 @@ import {
 interface AttemptPayload {
   content?: CourseAttempt[];
   data?: CourseAttempt[];
+  totalElements?: number;
+  page?: { totalElements?: number } | number;
+  pagination?: { totalItems?: number };
+}
+
+/** Server-side page, filter and search of the course attempts query. */
+export interface AttemptsQuery {
+  /** Zero-based page. */
+  page: () => number;
+  size: () => number;
+  /** UI status category; `'ALL'` sends no filter. */
+  filter?: () => string;
+  /** Free text over the student name or legajo; blank sends no search. */
+  search?: () => string;
+}
+
+/**
+ * One page of course attempts. `totalElements` is null when the backend
+ * answered with the whole list instead of a page, so the view knows it still
+ * has to filter and slice it on its own.
+ */
+export interface CourseAttemptsPage {
+  items: CourseAttempt[];
+  totalElements: number | null;
+}
+
+/**
+ * Reads the attempts response in any of the shapes the backend may answer
+ * with: a bare array (no pagination), a flat Spring page, a nested Spring
+ * `PagedModel`, or the `PaginatedResponse` envelope.
+ */
+export function parseAttemptsPage(raw: unknown): CourseAttemptsPage {
+  if (Array.isArray(raw)) {
+    return { items: raw as CourseAttempt[], totalElements: null };
+  }
+  if (!raw || typeof raw !== 'object') {
+    return { items: [], totalElements: null };
+  }
+  const container = raw as AttemptPayload;
+  let items: CourseAttempt[] = [];
+  if (Array.isArray(container.content)) {
+    items = container.content;
+  } else if (Array.isArray(container.data)) {
+    items = container.data;
+  }
+  const nested = typeof container.page === 'object' ? container.page.totalElements : undefined;
+  const total = container.totalElements ?? nested ?? container.pagination?.totalItems;
+  const valid = typeof total === 'number' && Number.isInteger(total) && total >= 0;
+  return { items, totalElements: valid ? total : null };
 }
 
 /**
@@ -195,15 +243,18 @@ export class StudentAttemptsService {
   }
 
   /**
-   * Declarative resource to fetch attempts for a challenge in a course.
-   * Tracks signal reads for courseId, challengeId and optional status filter.
+   * Declarative resource to fetch one page of attempts for a challenge in a
+   * course. Page, size, status filter and search travel as query params so the
+   * backend pages the collection instead of the view holding every attempt.
+   * Tracks signal reads for courseId, challengeId and every query signal.
    */
   getAttemptsResource(
     courseId: () => string | undefined,
     challengeId: () => string | undefined,
-    statusFilter?: () => AttemptStatus | 'ALL' | undefined,
-  ): HttpResourceRef<CourseAttempt[] | undefined> {
-    return this.httpService.resource<CourseAttempt[]>(
+    query: AttemptsQuery,
+    context?: HttpContext,
+  ): HttpResourceRef<CourseAttemptsPage | undefined> {
+    return this.httpService.resource<CourseAttemptsPage>(
       () => {
         const cId = courseId();
         const chId = challengeId();
@@ -212,50 +263,22 @@ export class StudentAttemptsService {
         }
 
         const params = new URLSearchParams();
-        const status = statusFilter?.();
-        if (status && status !== 'ALL') {
-          params.set('status', status);
+        params.set('page', String(query.page()));
+        params.set('size', String(query.size()));
+        const filter = query.filter?.();
+        if (filter && filter !== 'ALL') {
+          params.set('filter', filter);
+        }
+        const search = query.search?.().trim();
+        if (search) {
+          params.set('search', search);
         }
 
-        const query = params.toString();
         const endpoint = `/engine-challenge/courses/${encodeURIComponent(cId)}/challenges/${encodeURIComponent(chId)}/attempts`;
-        return query ? `${endpoint}?${query}` : endpoint;
+        return { url: `${endpoint}?${params.toString()}`, context };
       },
-      {
-        parse: (raw: unknown): CourseAttempt[] => {
-          if (Array.isArray(raw)) {
-            return raw as CourseAttempt[];
-          }
-          if (raw && typeof raw === 'object') {
-            const container = raw as AttemptPayload;
-            if (Array.isArray(container.content)) {
-              return container.content;
-            }
-            if (Array.isArray(container.data)) {
-              return container.data;
-            }
-          }
-          return [];
-        },
-      },
+      { parse: parseAttemptsPage },
     );
-  }
-
-  /**
-   * Imperative fetch for attempts with optional status filter.
-   */
-  getAttempts(
-    courseId: string,
-    challengeId: string,
-    status?: AttemptStatus,
-  ): Observable<CourseAttempt[]> {
-    const params = new URLSearchParams();
-    if (status) {
-      params.set('status', status);
-    }
-    const query = params.toString();
-    const endpoint = `/engine-challenge/courses/${encodeURIComponent(courseId)}/challenges/${encodeURIComponent(challengeId)}/attempts`;
-    return this.httpService.get<CourseAttempt[]>(query ? `${endpoint}?${query}` : endpoint);
   }
 
   /**

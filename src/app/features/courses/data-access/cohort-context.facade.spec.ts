@@ -9,7 +9,7 @@ import { User } from '../../auth/data-access/auth.models';
 
 import { CohortContextFacade } from './cohort-context.facade';
 import { CohortFacade } from './cohort.facade';
-import { CourseCohortDetail } from './cohort-detail.models';
+import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CourseCohortResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
@@ -202,6 +202,68 @@ describe('CohortContextFacade', () => {
     expect(facade.isReadOnly()).toBe(true);
   });
 
+  describe('canViewDashboard', () => {
+    const membershipOf = (
+      courseCohortId: string,
+      role: CohortMembershipResponse['role'],
+      canWrite: boolean,
+    ): CohortMembershipResponse => ({ courseCohortId, role, canRead: true, canWrite });
+
+    it('canViewDashboard_professorWithWriteOfTheLoadedCohort_isTrue', () => {
+      // GIVEN
+      facade.setCohort(mockCohort);
+      facade.setMembership(membershipOf('cohort-100', 'PROFESSOR', true));
+
+      // WHEN / THEN
+      expect(facade.canViewDashboard()).toBe(true);
+    });
+
+    it('canViewDashboard_readOnlyProfessor_isFalse', () => {
+      // GIVEN
+      facade.setCohort(mockCohort);
+      facade.setMembership(membershipOf('cohort-100', 'PROFESSOR_READ_ONLY', false));
+
+      // WHEN / THEN
+      expect(facade.canViewDashboard()).toBe(false);
+    });
+
+    it('canViewDashboard_membershipOfAnotherCohort_isFalse', () => {
+      // GIVEN: the membership of the cohort left behind must not open the loaded one
+      facade.setCohort(mockCohort);
+      facade.setMembership(membershipOf('cohort-previous', 'GESTOR', true));
+
+      // WHEN / THEN
+      expect(facade.canViewDashboard()).toBe(false);
+    });
+
+    it('canViewDashboard_archivedCohort_staysReadable', () => {
+      // GIVEN: archiving leaves the cohort read-only, which does not forbid reading its summary
+      facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
+      facade.setMembership(membershipOf('cohort-100', 'PROFESSOR', true));
+
+      // WHEN / THEN
+      expect(facade.canWrite()).toBe(false);
+      expect(facade.canViewDashboard()).toBe(true);
+    });
+
+    it('canViewDashboard_admin_isTrueEvenThoughAdminCannotWrite', () => {
+      // GIVEN
+      authStub.currentUser.set({
+        id: 'admin-1',
+        email: 'admin@utn.edu.ar',
+        firstName: 'Admin',
+        lastName: 'User',
+        role: 'ADMIN' as unknown as 'student',
+      });
+      facade.setCohort(mockCohort);
+      facade.setMembership(membershipOf('cohort-100', 'GESTOR', true));
+
+      // WHEN / THEN
+      expect(facade.canWrite()).toBe(false);
+      expect(facade.canViewDashboard()).toBe(true);
+    });
+  });
+
   it('leaves an archived cohort read-only without changing the role shown (CA6)', () => {
     facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
     facade.setMembership({
@@ -252,12 +314,99 @@ describe('CohortContextFacade', () => {
     expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
   });
 
+  it('keeps the saved AI request and clears it once calibration enables AI', () => {
+    facade.setCohort(mockCohort);
+    facade.applyConfiguration({
+      ...mockCohort,
+      aiEnabled: false,
+      calibrationStatus: 'PENDING',
+      aiRequestedAt: '2026-10-24T05:20:15Z',
+    });
+    expect(facade.cohort()?.aiRequestedAt).toBe('2026-10-24T05:20:15Z');
+    expect(facade.cohort()?.calibrationStatus).toBe('PENDING');
+    facade.applyConfiguration({
+      ...mockCohort,
+      aiEnabled: true,
+      calibrationStatus: 'APPROVED',
+      aiRequestedAt: null,
+    });
+    expect(facade.cohort()?.aiRequestedAt).toBeNull();
+    expect(facade.cohort()?.aiEnabled).toBe(true);
+    expect(facade.cohort()?.calibrationStatus).toBe('APPROVED');
+  });
+
   it('ignores a configuration saved for a different cohort', () => {
     facade.setCohort(mockCohort);
 
     facade.applyConfiguration({ ...mockCohort, id: 'other', settings: { displayName: 'Otra' } });
 
     expect(facade.cohort()?.settings).toBeUndefined();
+  });
+
+  it('applies the authoring preference keeping the membership and loaded detail', () => {
+    facade.setCohort({ ...mockCohort, aiEnabled: false, authoringEnabled: false });
+    facade.setMembership({
+      courseCohortId: 'cohort-100',
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+
+    facade.applyConfiguration({
+      ...mockCohort,
+      professorRole: undefined,
+      aiEnabled: false,
+      authoringEnabled: true,
+    });
+
+    expect(facade.cohort()?.authoringEnabled).toBe(true);
+    expect(facade.cohort()?.aiEnabled).toBe(false);
+    expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
+    expect(facade.membership()?.canWrite).toBe(true);
+    expect(facade.canWrite()).toBe(true);
+  });
+
+  it('keeps the stored authoring preference when the response omits it', () => {
+    facade.setCohort({ ...mockCohort, authoringEnabled: true });
+
+    facade.applyConfiguration({ ...mockCohort, authoringEnabled: undefined });
+
+    expect(facade.cohort()?.authoringEnabled).toBe(true);
+  });
+
+  it('reports authoring with a strict AND of the two flags', () => {
+    facade.setCohort({ ...mockCohort, aiEnabled: true, authoringEnabled: true });
+    expect(facade.authoringEnabled()).toBe(true);
+    expect(facade.authoringAvailable()).toBe(true);
+
+    facade.setCohort({ ...mockCohort, aiEnabled: false, authoringEnabled: true });
+    expect(facade.authoringEnabled()).toBe(true);
+    expect(facade.authoringAvailable()).toBe(false);
+
+    facade.setCohort({ ...mockCohort, aiEnabled: true });
+    expect(facade.authoringEnabled()).toBe(false);
+    expect(facade.authoringAvailable()).toBe(false);
+
+    facade.setCohort({ ...mockCohort, aiEnabled: true, authoringEnabled: false });
+    expect(facade.authoringAvailable()).toBe(false);
+
+    facade.setCohort(null);
+    expect(facade.authoringEnabled()).toBe(false);
+    expect(facade.authoringAvailable()).toBe(false);
+  });
+
+  it('fails closed while the context is loading or after a load error', () => {
+    facade.setCohort({ ...mockCohort, aiEnabled: true, authoringEnabled: true });
+    const pending = new Subject<CourseCohortDetail>();
+    coursesService.cohortByIdResponse = pending.asObservable();
+
+    facade.loadCohort('cohort-100', true);
+    expect(facade.isLoading()).toBe(true);
+    expect(facade.authoringAvailable()).toBe(false);
+
+    pending.error(new Error('network down'));
+    expect(facade.error()).not.toBeNull();
+    expect(facade.authoringAvailable()).toBe(false);
   });
 
   it('merges the regenerated invitation code keeping the loaded detail', () => {

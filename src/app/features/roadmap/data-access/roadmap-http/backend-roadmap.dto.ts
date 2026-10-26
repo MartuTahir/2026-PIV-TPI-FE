@@ -116,6 +116,8 @@ export interface BackendSectionResponse {
   rule?: BackendRuleNode | null;
   /** Hidden for the student (mirror of Courses `is_visible`); absent means visible. */
   visible?: boolean;
+  /** Visibility of an OWN section; recent backend versions use `is_visible`. */
+  isVisible?: boolean;
   /**
    * Availability window start (`available_from` on the wire), as an ISO-8601 instant the backend
    * normalizes to UTC. Null or absent means the unit has no lower bound.
@@ -128,6 +130,8 @@ export interface BackendSectionResponse {
   subsections?: BackendSectionResponse[] | null;
   /** Unit that holds this subsection (HU-58); null or absent on a unit. */
   parentSectionId?: string | null;
+  /** Courses section it mirrors (HU-36, HU-58); null or absent when it is the roadmap's own. */
+  courseSectionId?: string | null;
 }
 
 /**
@@ -247,6 +251,8 @@ export interface BackendPrerequisiteModeRequest {
 /** A node required by a rule tree (`element_id` on the wire). */
 export interface BackendRuleLeaf {
   elementId: string;
+  /** element_type on the wire; absent means the owner's type. */
+  elementType?: 'NODE' | 'SECTION';
 }
 
 /** Operands combined with `AND` / `OR`; operands may be groups. */

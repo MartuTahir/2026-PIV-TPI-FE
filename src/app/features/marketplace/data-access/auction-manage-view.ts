@@ -1,4 +1,4 @@
-import type { ItemKind } from '@2026-p4-fe/ui';
+import type { GenericMenuItem, ItemKind } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort } from '../../../core/i18n';
 import { StatusFamily } from '../../../core/ui/status/status-tone';
@@ -9,6 +9,8 @@ import {
   AuctionResponse,
   AuctionStatus,
 } from './auction-manage.models';
+import { ItemIcon, itemIconOf } from './item-icon';
+import { parseMarketDateTime } from './offer-publication';
 
 /**
  * Whether tpi-market can open a draft right away (`POST /auctions/{id}/open`). It cannot yet: the
@@ -39,6 +41,14 @@ export function auctionStatusGroup(status: AuctionStatus): AuctionStatusGroup {
     default:
       return 'ENDED';
   }
+}
+
+/**
+ * Ended (closed, deserted, settling or failed) and cancelled auctions take no more bids and
+ * no more changes: the list dims their lot, like a paused offer.
+ */
+export function auctionIsOver(group: AuctionStatusGroup): boolean {
+  return group === 'ENDED' || group === 'CANCELLED';
 }
 
 /** Shared status family of each state (see `core/ui/status/status-tone.ts`). */
@@ -159,10 +169,27 @@ export function auctionLotSummary(
   return parts.join(' · ');
 }
 
-/** `dd/MM/yyyy HH:mm` of a tpi-market local date-time (`2026-10-28T09:00:00`), with no zone shift. */
+/**
+ * `dd/MM/yyyy HH:mm`, in the browser's local time, of a tpi-market date-time. tpi-market sends
+ * them in UTC without offset (`2026-10-28T12:00:00` is 09:00 in Argentina; see
+ * `parseMarketDateTime`), so showing the digits as they come would be three hours ahead.
+ */
 export function formatAuctionDateTime(iso: string | null | undefined): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso ?? '');
-  return match ? `${match[3]}/${match[2]}/${match[1]} ${match[4]}:${match[5]}` : '';
+  const date = parseMarketDateTime(iso);
+  if (!date) return '';
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return (
+    `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
+/**
+ * A tpi-market date-time as an ISO instant with its zone (`…Z`), for the countdown: read without
+ * a zone, the browser would take the UTC digits as local time.
+ */
+export function auctionInstant(iso: string | null | undefined): string | null {
+  return parseMarketDateTime(iso)?.toISOString() ?? null;
 }
 
 /** "3 días", "1 día", "5 h", "1 día y 4 h" for a duration in minutes. */
@@ -182,11 +209,13 @@ export function formatAuctionDuration(i18n: I18nPort, minutes: number | null | u
     : dayText || hourText;
 }
 
-/** What one auction card (and table row) shows, already translated. */
+/** What one auction card (and list row) shows, already translated. */
 export interface AuctionCardView {
   readonly id: string;
   readonly name: string;
   readonly itemKind: ItemKind;
+  /** Icon frozen in the lot: shape (the kit `tier`) and colour. */
+  readonly itemIcon: ItemIcon;
   readonly typeLabel: string;
   readonly lotSummary: string;
   readonly status: AuctionStatus;
@@ -194,7 +223,6 @@ export interface AuctionCardView {
   readonly family: StatusFamily;
   readonly statusLabel: string;
   readonly modeLabel: string;
-  readonly modeShort: string;
   readonly blind: boolean;
   /** Visible auction in its final blind phase while open. */
   readonly inFinalPhase: boolean;
@@ -210,7 +238,6 @@ export interface AuctionCardView {
   readonly endsAt: string | null;
   /** Opening, closing or cancellation line for the auctions that are not running. */
   readonly timeText: string;
-  readonly endsText: string;
   readonly canOpenNow: boolean;
   readonly canSchedule: boolean;
   readonly canEdit: boolean;
@@ -258,6 +285,7 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     // An empty name falls back too, not only a missing one.
     name: auction.lot?.name?.trim() ? auction.lot.name : typeLabel ? typeLabel : t('lot.unnamed'),
     itemKind: auctionItemKind(itemType),
+    itemIcon: itemIconOf(itemType, auction.lot, auction.lot?.configuration),
     typeLabel,
     lotSummary: auctionLotSummary(i18n, auction.lot),
     status: auction.status,
@@ -265,7 +293,6 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     family: auctionStatusFamily(auction.status),
     statusLabel: t(`status.${auction.status}`),
     modeLabel: t(`mode.${auction.mode}`),
-    modeShort: t(`modeShort.${auction.mode}`),
     blind,
     inFinalPhase: open && auction.inFinalPhase === true,
     bidLabel,
@@ -280,9 +307,8 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
       auction.mode === 'VISIBLE' && auction.minIncrement
         ? t('increment', { amount: number.format(auction.minIncrement) })
         : '',
-    endsAt: open ? (auction.endsAt ?? null) : null,
+    endsAt: open ? auctionInstant(auction.endsAt) : null,
     timeText,
-    endsText: formatAuctionDateTime(auction.endsAt) || '—',
     canOpenNow: AUCTION_OPEN_NOW_AVAILABLE && auction.status === 'DRAFT',
     canSchedule: auction.status === 'DRAFT',
     canEdit: auction.status === 'DRAFT' || auction.status === 'SCHEDULED',
@@ -290,4 +316,52 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     canCancel: auction.status === 'SCHEDULED' || auction.status === 'OPEN',
     version: auction.version,
   };
+}
+
+/** What a card or a row asks its page to do with an auction. */
+export type AuctionAction = 'openNow' | 'schedule' | 'edit' | 'discard' | 'cancel';
+
+/** A visible control of an auction; `detail` is the link to its detail page. */
+export type AuctionButton = 'openNow' | 'schedule' | 'detail' | 'cancel';
+
+/** An entry of the "more actions" menu of a draft. */
+export type AuctionMenuAction = 'edit' | 'discard';
+
+export interface AuctionActions {
+  readonly buttons: readonly AuctionButton[];
+  readonly menu: readonly AuctionMenuAction[];
+}
+
+/**
+ * Actions of one auction, shared by its card and its row: a draft is scheduled (or opened now,
+ * once tpi-market can) and keeps edit and discard in a menu; any other auction opens its detail,
+ * and a scheduled or open one can be cancelled too. A read-only professor only opens the detail.
+ */
+export function auctionActionsFor(
+  auction: Pick<AuctionCardView, 'canOpenNow' | 'canSchedule' | 'canCancel'>,
+  readOnly: boolean,
+): AuctionActions {
+  if (!readOnly && auction.canSchedule) {
+    return {
+      buttons: auction.canOpenNow ? ['openNow', 'schedule'] : ['schedule'],
+      menu: ['edit', 'discard'],
+    };
+  }
+  return { buttons: !readOnly && auction.canCancel ? ['detail', 'cancel'] : ['detail'], menu: [] };
+}
+
+/** Entries of the "more actions" menu; discarding a draft is destructive. */
+export function auctionMenuItems(
+  i18n: I18nPort,
+  menu: readonly AuctionMenuAction[],
+): GenericMenuItem[] {
+  return menu.map(id => {
+    const label = i18n.t(`marketplace.professor.auctions.actions.${id}`);
+    return id === 'discard' ? { id, label, danger: true } : { id, label };
+  });
+}
+
+/** The menu action an entry picked from the menu stands for, if any. */
+export function auctionMenuAction(item: GenericMenuItem): AuctionMenuAction | null {
+  return item.id === 'edit' || item.id === 'discard' ? item.id : null;
 }

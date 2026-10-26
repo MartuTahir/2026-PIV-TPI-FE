@@ -28,6 +28,7 @@
     <app-teacher-panel-course-form
       class="course-picker-control"
       [courseId]="course()"
+      [extraCourseIds]="knownCourseIds()"
       (courseSelected)="onCourseSelected($event)"
     />
 
@@ -173,7 +174,7 @@
         <generic-table
           [columns]="columns()"
           [rows]="tableRows()"
-          [actions]="actions"
+          [actions]="actions()"
           [pageSize]="pageSize"
           [searchable]="false"
           [caption]="'admin.teacherPanel.tableCaption' | t"
@@ -244,9 +245,11 @@
 
   <app-teacher-panel-student-detail
     [row]="selectedRow()"
+    [canOpenProgress]="selectedProgressLink() !== null"
     [sendingNotice]="remindSending()"
     [noticeSent]="inlineNoticeSent()"
     (closed)="closeDetail()"
+    (openProgress)="openSelectedProgress()"
     (remind)="openRemindModal($event)"
     (sendNotice)="onInlineSendNotice($event)"
   />

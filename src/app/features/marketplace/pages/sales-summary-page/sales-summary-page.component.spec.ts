@@ -10,11 +10,11 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
-import { marketHeaderDataDouble } from '../../data-access/market-header-data.testing';
+import { wireCatalogPage } from '../../data-access/catalog-page.testing';
 import { SalesSummaryPageComponent } from './sales-summary-page.component';
 
 const SUMMARY_URL = '/api/market/courses/C1/sales/summary';
-const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
+const CATALOG_URL = '/api/market/courses/C1/catalog/manage?page=0&size=100';
 
 /** The catalog of today (Catálogo stats, item types): offers 1 and 2 of the summary plus a life. */
 const WIRE_CATALOG = [
@@ -113,7 +113,6 @@ describe('SalesSummaryPageComponent', () => {
         provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        marketHeaderDataDouble(),
         courseMarketContextDouble(),
       ],
     }).compileComponents();
@@ -126,7 +125,9 @@ describe('SalesSummaryPageComponent', () => {
     fixture.detectChanges();
     TestBed.tick();
     // The Catálogo stats read the catalog of today, apart from the period.
-    http.match(r => r.url === CATALOG_URL).forEach(request => request.flush(WIRE_CATALOG));
+    http
+      .match(r => r.url === CATALOG_URL)
+      .forEach(request => request.flush(wireCatalogPage(WIRE_CATALOG)));
   }
 
   afterEach(() => {
@@ -156,7 +157,7 @@ describe('SalesSummaryPageComponent', () => {
   }
 
   function dateInput(label: string): HTMLInputElement {
-    if (!elementOf(fixture).querySelector('.period generic-input')) {
+    if (!elementOf(fixture).querySelector('.period generic-date-field')) {
       pickPeriod('custom');
     }
     const labelElement = Array.from(elementOf(fixture).querySelectorAll('label')).find(
@@ -171,8 +172,10 @@ describe('SalesSummaryPageComponent', () => {
     return input;
   }
 
+  /** Types an ISO day the way a person does in the date field: dd/mm/yyyy. */
   function type(input: HTMLInputElement, value: string): void {
-    input.value = value;
+    const [year, month, day] = value.split('-');
+    input.value = `${day}/${month}/${year}`;
     input.dispatchEvent(new Event('input'));
   }
 
@@ -309,7 +312,7 @@ describe('SalesSummaryPageComponent', () => {
     await settle();
 
     // Clearing goes back to the whole course.
-    expect(elementOf(fixture).querySelector('.period generic-input')).toBeNull();
+    expect(elementOf(fixture).querySelector('.period generic-date-field')).toBeNull();
     expect(elementOf(fixture).querySelector<HTMLSelectElement>('.period select')?.value).toBe(
       'course',
     );

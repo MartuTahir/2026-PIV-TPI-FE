@@ -2,13 +2,24 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  forkJoin,
+  from,
+  map,
+  mergeMap,
+  of,
+  switchMap,
+  toArray,
+} from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { LlmScope } from '../../09-llm-providers/data-access/llm-provider.models';
 
 import {
+  AI_DOMAINS,
   AiDomain,
   AllUsersQuery,
   ConsumptionFilters,
@@ -28,13 +39,20 @@ import {
   USERS_MAX_PAGE_SIZE,
   UsersConsumption,
 } from './ai-consumption.models';
+import { DomainDetailOutcome } from './systems-aggregate';
 import { mergeUsersPages } from './users-sort';
 
 /** Base of the admin consumption endpoints of the llm-service (Tema 07), under `/api`. */
 export const AI_CONSUMPTION_API_BASE = '/llm/admin/consumption';
 
+/** Base of the teacher's own consumption endpoints, under `/api`. */
+export const ME_CONSUMPTION_API_BASE = '/llm/me/ai-consumption';
+
 /** Base of the course budget endpoints the admin may call. */
 export const AI_COURSES_API_BASE = '/llm/admin/courses';
+
+/** Users pages requested at the same time once the first one says how many there are. */
+export const USERS_PAGE_CONCURRENCY = 2;
 
 /** Header the service requires on every money mutation that is not idempotent by itself. */
 export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
@@ -62,7 +80,8 @@ export function toFilterParams(filters: ConsumptionFilters): QueryParams {
 
 /**
  * Data access of the AI consumption screens of the Backoffice (Tema 12). The llm-service (Tema 07)
- * owns the data and is only reachable through the API Gateway, under `/api/llm/**`.
+ * owns the data and is only reachable through the API Gateway, under `/api/llm/**`. The shapes
+ * follow contract 4.27.0 (see `ai-consumption.models.ts`).
  *
  * - Queries are `httpResource`s that follow the signals read in their request function.
  * - Mutations are Observables, fired by the admin.
@@ -152,6 +171,39 @@ export class AiConsumptionService {
   }
 
   /**
+   * Detail of every domain of the closed list in the period, asked in parallel. The contract has no
+   * endpoint with the models and the latency of all the domains at once, so the "Systems" tab asks
+   * for each one. A domain that fails does not fail the others: its outcome carries the error.
+   *
+   * @param filters current filters; undefined holds the requests.
+   * @returns the reactive query, with one outcome per domain in the order of the list.
+   */
+  allDomainDetailsResource(
+    filters: () => ConsumptionFilters | undefined,
+  ): ResourceRef<readonly DomainDetailOutcome[] | undefined> {
+    return rxResource({
+      params: () => filters(),
+      stream: ({ params }) =>
+        forkJoin(
+          AI_DOMAINS.map(domain =>
+            this.httpService
+              .get<DomainDetail>(
+                `${AI_CONSUMPTION_API_BASE}/domains/${encodeURIComponent(domain)}`,
+                {
+                  params: toFilterParams(params),
+                  context: quietContext(),
+                },
+              )
+              .pipe(
+                map((detail): DomainDetailOutcome => ({ domain, detail })),
+                catchError((error: unknown) => of<DomainDetailOutcome>({ domain, error })),
+              ),
+          ),
+        ),
+    });
+  }
+
+  /**
    * Cost per period. The granularity is always sent; the domain only when one is chosen.
    *
    * @param query current query; undefined holds the request.
@@ -175,9 +227,10 @@ export class AiConsumptionService {
 
   /**
    * Every row of a role [3.7.0]: the first page of the largest size the service accepts and, when
-   * there are more, the rest in parallel, joined in the order of the service. The contract has no
-   * sort, so the screen asks for all the rows to sort them by any column (and pages them itself).
-   * Each page is a query the service audits, so a role with more rows costs more requests.
+   * there are more, the rest at most `USERS_PAGE_CONCURRENCY` at a time, joined in the order of the
+   * service. The contract has no sort, so the screen asks for all the rows to sort them by any
+   * column (and pages them itself). Each page is a query the service audits, so the remaining pages
+   * are not fired in one burst: a role with many rows would otherwise risk a 429.
    *
    * @param query role, course and courses without AI; undefined holds the request.
    * @returns the reactive query, with every row in a single answer.
@@ -190,12 +243,22 @@ export class AiConsumptionService {
       stream: ({ params }) =>
         this.usersPage(params, 0).pipe(
           switchMap(first => {
-            const rest = Array.from({ length: Math.max(0, first.page.totalPages - 1) }, (_, i) =>
-              this.usersPage(params, i + 1),
+            const restCount = Math.max(0, first.page.totalPages - 1);
+            if (restCount === 0) {
+              return of(mergeUsersPages([first]));
+            }
+            return from(Array.from({ length: restCount }, (_, i) => i + 1)).pipe(
+              mergeMap(
+                index => this.usersPage(params, index).pipe(map(page => ({ index, page }))),
+                USERS_PAGE_CONCURRENCY,
+              ),
+              toArray(),
+              map(pages => {
+                // Pages arrive in completion order; put them back in the order of the service.
+                const ordered = pages.sort((a, b) => a.index - b.index).map(entry => entry.page);
+                return mergeUsersPages([first, ...ordered]);
+              }),
             );
-            return rest.length === 0
-              ? of(mergeUsersPages([first]))
-              : forkJoin(rest).pipe(map(pages => mergeUsersPages([first, ...pages])));
           }),
         ),
     });
@@ -233,6 +296,25 @@ export class AiConsumptionService {
       const current = filters?.();
       return {
         url: `${AI_CONSUMPTION_API_BASE}/credentials`,
+        params: current ? toFilterParams(current) : {},
+      };
+    });
+  }
+
+  /**
+   * My own personal keys with their approximate balance and what each one spent in the period
+   * [4.23.0]: the teacher's version of `credentialsResource`, only for the owner.
+   *
+   * @param filters period (optional); undefined lets the backend use the current month.
+   * @returns the reactive query.
+   */
+  myCredentialsResource(
+    filters?: () => ConsumptionFilters | undefined,
+  ): HttpResourceRef<CredentialsConsumption | undefined> {
+    return this.query<CredentialsConsumption>(() => {
+      const current = filters?.();
+      return {
+        url: ME_CONSUMPTION_API_BASE + '/credentials',
         params: current ? toFilterParams(current) : {},
       };
     });

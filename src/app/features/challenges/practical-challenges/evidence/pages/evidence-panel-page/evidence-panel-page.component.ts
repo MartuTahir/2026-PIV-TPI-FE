@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   afterRenderEffect,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -12,6 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   GenericButton,
@@ -19,12 +21,17 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericPageLoading,
+  GenericStat,
   GenericText,
   GenericTabs,
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { ToastService } from '../../../../../../core/services/toast.service';
+import { ReviewMarksService } from '../../data-access/review-marks.service';
+import { formatEvidenceTime } from '../../evidence-timestamps';
+import { EvidenceQuickMarkModalComponent } from '../../ui/evidence-quick-mark-modal/evidence-quick-mark-modal.component';
 import {
   isErasedPayloadMarker,
   resolveEvidenceDetailState,
@@ -33,6 +40,7 @@ import {
   ConfidenceLabel,
   ErasureAuditPayload,
   EvidenceFlag,
+  EvidenceGap,
   TimelineItem,
 } from '../../evidence-panel.models';
 import { EvidencePanelService, EVIDENCE_DEFAULT_LIMIT } from '../../evidence-panel.service';
@@ -55,14 +63,23 @@ import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.mod
 import { EvidenceGroup, evidenceEventGroup } from '../../evidence-catalog';
 import { I18nPort } from '../../../../../../core/i18n';
 import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
-import {
-  evidenceReviewSignals,
-  evidenceReviewSignalTone,
-} from '../../data-access/evidence-review-signals';
+import { evidenceReviewSignals } from '../../data-access/evidence-review-signals';
 import { EvidenceReviewSignalsComponent } from '../../ui/evidence-review-signals/evidence-review-signals.component';
 import { EvidenceChallengeInfoComponent } from '../evidence-challenge-info/evidence-challenge-info.component';
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
+import { CohortGradesService } from '../../../../../courses/data-access/cohort-grades.service';
+import {
+  EvidenceAttemptTab,
+  EvidenceAttemptTabsComponent,
+} from '../../ui/evidence-attempt-tabs/evidence-attempt-tabs.component';
+
+/** Where the "worth a look" figure takes the professor, with its visible value and action. */
+type SignalTarget = { readonly value: string; readonly action: string } & (
+  | { readonly kind: 'flag'; readonly flag: EvidenceFlag }
+  | { readonly kind: 'gap'; readonly gap: EvidenceGap }
+  | { readonly kind: 'marks' }
+);
 
 /**
  * The teacher evidence panel container (DSH-001, DSH-007). It resolves the panel
@@ -73,17 +90,19 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
 @Component({
   selector: 'app-evidence-panel-page',
   providers: [EvidenceTimelineSnapshot, EvidenceAttemptInfoService],
-  host: { '[attr.data-shell-panel]': "activeTab() === 'marks' && selectedItem() ? 'right' : null" },
   imports: [
     GenericTabs,
     EvidenceReviewSignalsComponent,
     EvidenceChallengeInfoComponent,
     BackLinkComponent,
+    EvidenceAttemptTabsComponent,
+    EvidenceQuickMarkModalComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
     GenericPageLoading,
+    GenericStat,
     GenericText,
     TPipe,
     EvidenceSummaryHeaderComponent,
@@ -98,6 +117,20 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
         [queryParams]="{ studentId: studentId(), challengeId: challengeId() }"
         [label]="'courses.grades.breakdown.backToStudent' | t"
       />
+    }
+    @if (intentoId(); as current) {
+      @if (attemptTabs().length > 1) {
+        <app-evidence-attempt-tabs
+          [attempts]="attemptTabs()"
+          [activeId]="current"
+          [navLabel]="'evidencePanel.attempts.navLabel' | t"
+          [queryParams]="{
+            cohortId: cohortId(),
+            studentId: studentId(),
+            challengeId: challengeId(),
+          }"
+        />
+      }
     }
     <generic-page-loading
       [title]="'evidencePanel.loading' | t"
@@ -155,6 +188,7 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
               [embedded]="embedded()"
               [studentName]="studentName()"
               [timeRange]="selectedRange()"
+              [attemptLabel]="attemptLabel()"
               (flagClicked)="onFlagClicked($event)"
             />
             <generic-tabs idPrefix="professor-review" [tabs]="tabs()" [(activeId)]="activeTab" />
@@ -169,99 +203,82 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
               <header class="tab-intro tpi-sr-only">
                 <h2>{{ 'evidencePanel.tabs.summary.title' | t }}</h2>
               </header>
-              <div class="summary-dashboard">
-                <aside
-                  class="summary-review"
-                  [attr.aria-label]="'evidencePanel.tabs.overview.title' | t"
-                >
-                  <h3>{{ 'evidencePanel.tabs.overview.title' | t }}</h3>
-                  <dl class="summary-facts">
-                    <div>
-                      <dt>{{ 'evidencePanel.tabs.overview.sessions' | t }}</dt>
-                      <dd>{{ data.sessions.length }}</dd>
-                    </div>
-                    <div>
-                      <dt>{{ 'evidencePanel.tabs.overview.captures' | t }}</dt>
-                      <dd>{{ captureCount() }}</dd>
-                    </div>
-                    <div>
-                      <dt>{{ 'evidencePanel.tabs.overview.linked' | t }}</dt>
-                      <dd>{{ signals().eventCount }}</dd>
-                    </div>
-                    <div>
-                      <dt>{{ 'evidencePanel.tabs.overview.gaps' | t }}</dt>
-                      <dd>{{ unexplainedGapCount() }}</dd>
-                    </div>
-                  </dl>
-                  <generic-callout
-                    [tone]="signalTone()"
-                    [title]="'evidencePanel.tabs.signalSummary' | t: { count: signals().count }"
-                  >
-                    {{ 'evidencePanel.tabs.signalScope' | t }}
-                  </generic-callout>
-                  <div class="tab-actions">
-                    <generic-button variant="primary" (click)="openTab('marks')">
-                      {{ 'evidencePanel.tabs.openMarks' | t }}
-                    </generic-button>
-                    <generic-button variant="secondary" (click)="openTab('challenge')">
-                      {{ 'evidencePanel.tabs.openChallenge' | t }}
-                    </generic-button>
-                  </div>
-                </aside>
-                <app-evidence-telemetry
-                  [showReviewSignals]="false"
-                  [attemptId]="data.attemptId"
-                  [eventMetadata]="eventMetadata()"
-                  [fromTs]="telemetryRange().from"
-                  [toTs]="telemetryRange().to"
-                  [selectedRange]="selectedRange()"
-                  (rangeChanged)="onRangeChanged($event)"
-                  (recordedTypesChanged)="onRecordedTypesChanged($event)"
-                  (referenceSelected)="onTelemetryReference($event)"
-                  (recordsSelected)="onChartSelection($event)"
+              <section
+                class="stat-band"
+                [attr.aria-label]="'evidencePanel.process.stats.label' | t"
+              >
+                <generic-stat
+                  class="stat stat--pink"
+                  icon="clock"
+                  [label]="'evidencePanel.process.stats.duration.label' | t"
+                  [value]="durationValue()"
+                  [hint]="durationHint()"
                 />
-              </div>
-            </section>
-            <section
-              class="evidence-tab"
-              role="tabpanel"
-              id="professor-review-panel-challenge"
-              aria-labelledby="professor-review-tab-challenge"
-              [hidden]="activeTab() !== 'challenge'"
-              tabindex="0"
-            >
-              <header class="tab-intro">
-                <h2>{{ 'evidencePanel.tabs.challenge.title' | t }}</h2>
-                <p>{{ 'evidencePanel.tabs.challenge.description' | t }}</p>
-              </header>
-              @if (challengeInfoRequested()) {
-                <app-evidence-challenge-info [attemptId]="data.attemptId" />
-              }
-            </section>
-          }
-          <section
-            class="evidence-tab"
-            role="tabpanel"
-            id="professor-review-panel-marks"
-            aria-labelledby="professor-review-tab-marks"
-            [hidden]="activeTab() !== 'marks'"
-            tabindex="0"
-          >
-            <header class="tab-intro">
-              <h2>{{ 'evidencePanel.tabs.marks.title' | t }}</h2>
-              <p>{{ 'evidencePanel.tabs.marks.description' | t }}</p>
-            </header>
-            <app-evidence-review-signals
-              [flags]="summary()?.flags ?? []"
-              [metadata]="eventMetadata()"
-              (eventSelected)="onTelemetryReference($event)"
-            />
-            <generic-card class="evidence-page__timeline">
-              <section aria-labelledby="evidence-timeline-title">
-                <h2 #recordsTitle id="evidence-timeline-title" tabindex="-1">
-                  {{ 'evidencePanel.timeline.title' | t }}
-                </h2>
-                <p class="tab-description">{{ 'evidencePanel.tabs.captureScope' | t }}</p>
+                <generic-stat
+                  class="stat stat--lime"
+                  icon="eye"
+                  [label]="'evidencePanel.process.stats.captures.label' | t"
+                  [value]="captureCount()"
+                  [of]="'evidencePanel.process.stats.captures.of' | t"
+                  [hint]="
+                    'evidencePanel.process.stats.captures.hint' | t: { count: signals().eventCount }
+                  "
+                />
+                <generic-stat
+                  class="stat stat--sky"
+                  icon="folder"
+                  [label]="'evidencePanel.process.stats.files.label' | t"
+                  [value]="fileChangeCount()"
+                  [hint]="fileChangeHint()"
+                />
+                @if (signalTarget(); as target) {
+                  <generic-stat
+                    class="stat stat--orange"
+                    icon="alert"
+                    tone="gold"
+                    [pressable]="true"
+                    [label]="'evidencePanel.process.stats.signals.label' | t"
+                    [value]="target.value"
+                    [filterLabel]="target.action"
+                    [pressed]="signalPressed()"
+                    (pressedChange)="onSignalStat()"
+                  />
+                } @else {
+                  <generic-stat
+                    icon="check"
+                    tone="success"
+                    [label]="'evidencePanel.process.stats.signals.label' | t"
+                    [value]="'evidencePanel.process.stats.signals.none' | t"
+                    [hint]="'evidencePanel.process.stats.signals.noneHint' | t"
+                  />
+                }
+              </section>
+              <app-evidence-telemetry
+                [showReviewSignals]="false"
+                [showRangeControls]="false"
+                [attemptId]="data.attemptId"
+                [eventMetadata]="eventMetadata()"
+                [fromTs]="telemetryRange().from"
+                [toTs]="telemetryRange().to"
+                [selectedRange]="selectedRange()"
+                (rangeChanged)="onRangeChanged($event)"
+                (recordedTypesChanged)="onRecordedTypesChanged($event)"
+                (referenceSelected)="onTelemetryReference($event)"
+                (recordsSelected)="onChartSelection($event)"
+              />
+              <section class="trail" aria-labelledby="evidence-timeline-title">
+                <header class="trail__intro">
+                  <div>
+                    <h3 #recordsTitle id="evidence-timeline-title" tabindex="-1">
+                      {{ 'evidencePanel.process.trail.title' | t }}
+                    </h3>
+                    <span class="palette-rule" aria-hidden="true"></span>
+                    <p>{{ 'evidencePanel.process.trail.description' | t }}</p>
+                  </div>
+                  @if (trailScope()) {
+                    <p class="trail__scope">{{ trailScope() }}</p>
+                  }
+                </header>
                 @if (chartSelection()) {
                   <div class="evidence-page__selection" role="status" aria-live="polite">
                     <p>{{ selectionLabel() }}</p>
@@ -294,15 +311,69 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
                   (rowSelected)="onRowSelected()"
                   (detailClosed)="onDetailClosed()"
                   (detailRetry)="onDetailRetry()"
+                  (markRequested)="onMarkRequested($event)"
                 />
               </section>
-            </generic-card>
-
+              <app-evidence-quick-mark-modal
+                [open]="markFact() !== null"
+                [context]="markContext()"
+                [saving]="markSaving()"
+                [failed]="markFailed()"
+                (saved)="saveQuickMark($event)"
+                (closed)="closeQuickMark()"
+              />
+            </section>
+            @if (!embedded()) {
+              <section
+                class="evidence-tab"
+                role="tabpanel"
+                id="professor-review-panel-challenge"
+                aria-labelledby="professor-review-tab-challenge"
+                [hidden]="activeTab() !== 'challenge'"
+                tabindex="0"
+              >
+                <header class="tab-intro">
+                  <h2>{{ 'evidencePanel.tabs.challenge.title' | t }}</h2>
+                  <p>{{ 'evidencePanel.tabs.challenge.description' | t }}</p>
+                </header>
+                @if (challengeInfoRequested()) {
+                  <app-evidence-challenge-info
+                    [attemptId]="data.attemptId"
+                    [embedded]="embedded()"
+                    [reviewQueryParams]="{
+                      cohortId: cohortId(),
+                      studentId: studentId(),
+                      challengeId: challengeId(),
+                      tab: 'technical',
+                    }"
+                  />
+                }
+              </section>
+            }
+          }
+          <section
+            class="evidence-tab"
+            role="tabpanel"
+            id="professor-review-panel-marks"
+            aria-labelledby="professor-review-tab-marks"
+            [hidden]="activeTab() !== 'marks'"
+            tabindex="0"
+          >
+            <header class="tab-intro">
+              <h2>{{ 'evidencePanel.tabs.marks.title' | t }}</h2>
+              <p>{{ 'evidencePanel.tabs.marks.description' | t }}</p>
+            </header>
+            <app-evidence-review-signals
+              [flags]="summary()?.flags ?? []"
+              [metadata]="eventMetadata()"
+              (eventSelected)="onTelemetryReference($event)"
+            />
             @if (intentoId(); as marked) {
               <generic-card class="evidence-page__marks">
                 <app-evidence-review-marks
                   [eventMetadata]="eventMetadata()"
                   (eventSelected)="onTelemetryReference($event)"
+                  (countChanged)="markCount.set($event)"
                   [attemptId]="marked"
                   [selectedFact]="selectedItem()"
                   [candidates]="citationCandidates()"
@@ -319,6 +390,14 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
   `,
   styles: `
     :host {
+      /* Identity palette of the process screen: one color per kind of event, shared by the
+         trail, the chronology and the distribution. Marks and tints only, never text. It reads
+         the kit's categorical tokens; the fallbacks cover the installed kit until a release
+         ships them. TODO(ui-kit#222): drop the fallbacks once that release is installed. */
+      --evidence-sky: var(--category-1, #38bdf8);
+      --evidence-pink: var(--category-2, #f472b6);
+      --evidence-lime: var(--category-3, #a3e635);
+      --evidence-orange: var(--category-4, #f97316);
       display: block;
       min-width: 0;
       color: var(--tpi-text);
@@ -348,90 +427,78 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
       max-width: 70ch;
       color: var(--tpi-text-secondary);
     }
-    .tab-actions {
+    /* Four facts first, so the reader knows the size of the attempt before its detail. */
+    .stat-band {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+      gap: var(--space-4);
+    }
+    /* Each figure is framed and tinted in one palette color through the kit's own tokens:
+       files keep their sky, signals their orange. */
+    .stat--sky {
+      --stat-color: var(--evidence-sky);
+    }
+    .stat--pink {
+      --stat-color: var(--evidence-pink);
+    }
+    .stat--lime {
+      --stat-color: var(--evidence-lime);
+    }
+    .stat--orange {
+      --stat-color: var(--evidence-orange);
+    }
+    .stat[class*='stat--'] {
+      --border-subtle: color-mix(in srgb, var(--stat-color) 70%, var(--tpi-text));
+      --bg-surface: color-mix(in srgb, var(--stat-color) 9%, var(--tpi-surface));
+    }
+    /* The screen's palette under the title that leads the reading. */
+    .palette-rule {
+      display: block;
+      width: 3.5rem;
+      height: 4px;
+      margin-block-start: var(--space-2);
+      border-radius: var(--radius-pill);
+      background: linear-gradient(
+        90deg,
+        var(--evidence-sky) 0 25%,
+        var(--evidence-pink) 25% 50%,
+        var(--evidence-lime) 50% 75%,
+        var(--evidence-orange) 75% 100%
+      );
+    }
+    .trail {
+      display: grid;
+      gap: var(--space-4);
+      min-width: 0;
+      margin-block-start: var(--space-4);
+    }
+    .trail__intro {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-3);
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-2) var(--space-4);
     }
-    .summary-dashboard {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
-      align-items: stretch;
-      gap: var(--space-4);
-    }
-    .summary-dashboard > app-evidence-telemetry {
-      grid-column: 1;
-      grid-row: 1;
-    }
-    .summary-review {
-      grid-column: 2;
-      display: grid;
-      gap: var(--space-4);
-      min-width: 0;
-      align-content: space-between;
-    }
-    .summary-review h3 {
+    .trail__intro h3 {
       margin: 0;
-      font-size: var(--fs-h3);
       font-family: var(--font-ui);
+      font-size: var(--fs-h2);
+      scroll-margin-block-start: 6rem;
+      text-wrap: balance;
     }
-    .summary-facts {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-4);
-      margin: 0;
+    .trail__intro h3:focus-visible {
+      outline: 2px solid var(--tpi-primary);
+      outline-offset: 4px;
     }
-    .summary-facts div {
-      min-width: 0;
-      border-bottom: 1px solid var(--tpi-border);
-      padding-bottom: var(--space-3);
-    }
-    .summary-facts dt {
+    .trail__intro p {
+      margin: var(--space-1) 0 0;
+      max-width: 65ch;
       color: var(--tpi-text-secondary);
       font-size: var(--fs-small);
     }
-    .summary-facts dd {
-      margin: var(--space-1) 0 0;
-      font-size: var(--fs-h2);
-      font-variant-numeric: tabular-nums;
-      font-weight: 700;
-    }
-    .summary-review .tab-actions {
-      flex-direction: column;
-      align-items: stretch;
-    }
-    @media (max-width: 60rem) {
-      .summary-dashboard {
-        grid-template-columns: minmax(0, 1fr);
-      }
-      .summary-review,
-      .summary-dashboard > app-evidence-telemetry {
-        grid-column: auto;
-        grid-row: auto;
-      }
-      .summary-review .tab-actions {
-        flex-direction: row;
-        align-items: center;
-      }
-    }
-    .evidence-back {
-      gap: var(--space-2);
-      margin-block-end: var(--space-5);
-      max-width: 100%;
-      white-space: normal;
-      text-align: start;
-    }
-    .evidence-page__timeline {
-      min-width: 0;
-    }
-    .evidence-page__timeline h2 {
-      margin: 0 0 0.5rem;
-      font-size: var(--fs-h1);
-      scroll-margin-block-start: 6rem;
-    }
-    .evidence-page__timeline h2:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 4px;
+    .trail__intro .trail__scope {
+      margin: 0;
+      font-size: var(--fs-micro);
     }
     .evidence-page__selection {
       display: flex;
@@ -466,9 +533,12 @@ export class EvidencePanelPageComponent {
   });
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
-    return ['summary', 'challenge', 'marks'].map(id => ({
+    // Inside the teacher review the challenge and the delivery are already the tab above.
+    const ids = this.embedded() ? ['summary', 'marks'] : ['summary', 'challenge', 'marks'];
+    return ids.map(id => ({
       id,
-      label: this.i18n.t(`evidencePanel.tabs.${id}.title`),
+      label: this.i18n.t(`evidencePanel.tabs.${id}.tab`),
+      ...(id === 'marks' ? { count: this.markCount() } : {}),
     }));
   });
   readonly signals = computed(() => evidenceReviewSignals(this.summary()?.flags ?? []));
@@ -476,10 +546,112 @@ export class EvidencePanelPageComponent {
     const counts = this.summary()?.confidenceCounts;
     return counts ? Object.values(counts).reduce((total, count) => total + count, 0) : 0;
   });
-  readonly unexplainedGapCount = computed(
-    () => this.summary()?.gaps.filter(gap => gap.status === 'UNEXPLAINED').length ?? 0,
+
+  /** The instant an open session counts up to; it only ticks while a session is in progress. */
+  private readonly now = signal(Date.now());
+
+  /** Time inside the sessions, summed; an open session counts until now. */
+  readonly durationValue = computed(() => {
+    this.i18n.lang();
+    const total = (this.summary()?.sessions ?? []).reduce((sum, session) => {
+      const start = Date.parse(session.startedAt);
+      const end = session.endedAt
+        ? Date.parse(session.endedAt)
+        : session.state === 'ACTIVE'
+          ? this.now()
+          : Number.NaN;
+      return Number.isFinite(start) && Number.isFinite(end) && end > start
+        ? sum + (end - start)
+        : sum;
+    }, 0);
+    const seconds = Math.round(total / 1000);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const key = hours > 0 ? 'hours' : minutes > 0 ? 'minutes' : 'seconds';
+    return this.i18n.t(`evidencePanel.process.stats.duration.${key}`, {
+      hours,
+      minutes,
+      seconds: seconds % 60,
+    });
+  });
+  readonly durationHint = computed(() => {
+    this.i18n.lang();
+    const sessions = this.summary()?.sessions ?? [];
+    if (sessions.some(session => session.state === 'ACTIVE')) {
+      return this.i18n.t('evidencePanel.process.stats.duration.ongoing');
+    }
+    return sessions.length === 1
+      ? this.i18n.t('evidencePanel.process.stats.duration.sessionsOne')
+      : this.i18n.t('evidencePanel.process.stats.duration.sessionsMany', {
+          count: sessions.length,
+        });
+  });
+  readonly fileChangeCount = computed(
+    () => this.snapshot.items().filter(item => item.type === 'FILE_CHANGED').length,
   );
-  readonly signalTone = computed(() => evidenceReviewSignalTone(this.signals().count));
+  readonly fileChangeHint = computed(() => {
+    this.i18n.lang();
+    if (!this.snapshot.complete()) return this.i18n.t('evidencePanel.process.stats.files.counting');
+    const count = this.snapshot.items().filter(item => item.type === 'FILE_SNAPSHOT').length;
+    return count === 1
+      ? this.i18n.t('evidencePanel.process.stats.files.snapshotsOne')
+      : this.i18n.t('evidencePanel.process.stats.files.snapshotsMany', { count });
+  });
+
+  /**
+   * What the "worth a look" figure leads to: the first signal with evidence, the first
+   * unexplained interval, or the signal list when no single event backs the signals.
+   */
+  readonly signalTarget = computed<SignalTarget | null>(() => {
+    this.i18n.lang();
+    const count = this.signals().count;
+    const t = (key: string, params?: Record<string, number>): string =>
+      this.i18n.t(`evidencePanel.process.stats.signals.${key}`, params);
+    const value = (prefix: string, total: number): string =>
+      total === 1 ? t(`${prefix}One`) : t(`${prefix}Many`, { count: total });
+    const flag = this.summary()?.flags.find(item => item.evidenceEventIds.length > 0);
+    if (count > 0 && flag) {
+      return { kind: 'flag', flag, value: value('flags', count), action: t('goToEvent') };
+    }
+    if (count > 0) {
+      return {
+        kind: 'marks',
+        value: value('flags', count),
+        action: this.i18n.t('evidencePanel.summary.reviewDetails'),
+      };
+    }
+    const gaps = (this.summary()?.gaps ?? []).filter(gap => gap.status === 'UNEXPLAINED');
+    const anchored = gaps.find(gap => gap.fromAt && gap.toAt);
+    return anchored
+      ? { kind: 'gap', gap: anchored, value: value('gaps', gaps.length), action: t('goToGap') }
+      : null;
+  });
+  /** Whether the figure's moment is the one currently marked in the trail. */
+  private readonly gapRevealed = signal(false);
+  readonly signalPressed = computed(() => {
+    const target = this.signalTarget();
+    return target?.kind === 'flag'
+      ? this.highlightEventId() === target.flag.evidenceEventIds[0]
+      : target?.kind === 'gap' && this.gapRevealed();
+  });
+
+  /** The challenge and attempt, as the grades name them, e.g. "Loops TP · Intento 2". */
+  readonly attemptLabel = computed(() => {
+    const tab = this.attemptTabs().find(attempt => attempt.id === this.intentoId());
+    return [this.currentChallenge()?.title, tab?.label].filter(Boolean).join(' · ');
+  });
+  /** The day the trail covers, under its title. */
+  readonly trailScope = computed(() => {
+    this.i18n.lang();
+    const starts = (this.summary()?.sessions ?? [])
+      .map(session => Date.parse(session.startedAt))
+      .filter(Number.isFinite);
+    if (!starts.length) return '';
+    const date = new Intl.DateTimeFormat(this.i18n.locale(), { dateStyle: 'medium' }).format(
+      Math.min(...starts),
+    );
+    return this.i18n.t('evidencePanel.process.trail.scope', { date });
+  });
   readonly challengeInfoRequested = linkedSignal({
     source: () => ({ id: this.intentoId(), tab: this.activeTab() }),
     computation: (source, previous): boolean =>
@@ -489,7 +661,7 @@ export class EvidencePanelPageComponent {
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
 
   openTab(id: string): void {
-    if (!['summary', 'challenge', 'marks'].includes(id)) return;
+    if (!this.tabs().some(tab => tab.id === id)) return;
     this.activeTab.set(id);
     this.hostElement.nativeElement
       .querySelector<HTMLElement>(`#professor-review-tab-${id}`)
@@ -500,6 +672,7 @@ export class EvidencePanelPageComponent {
   private readonly students = inject(EvidenceStudentService);
   private readonly snapshot = inject(EvidenceTimelineSnapshot);
   private readonly i18n = inject(I18nPort);
+  private readonly grades = inject(CohortGradesService);
   private readonly recordsTitle = viewChild<ElementRef<HTMLElement>>('recordsTitle');
   readonly chartSelection = signal<EvidenceDrilldown | null>(null);
   /** Stream/origin are not in timeline metadata; never infer their predicates locally. */
@@ -537,6 +710,25 @@ export class EvidencePanelPageComponent {
 
   /** The timeline child, used to scroll to a specific event. */
   private readonly timeline = viewChild(EvidenceTimelineComponent);
+  /** The marks list, reloaded after a mark is added from the trail. */
+  private readonly reviewMarks = viewChild(EvidenceReviewMarksComponent);
+  private readonly reviewMarksService = inject(ReviewMarksService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  /** The fact "Agregar marca" was pressed on, while its dialog is open. */
+  readonly markFact = signal<TimelineItem | null>(null);
+  readonly markSaving = signal(false);
+  readonly markFailed = signal(false);
+  /** How many marks the attempt has, shown on the "Mis marcas" tab. */
+  readonly markCount = signal(0);
+  /** What the dialog is about, as the inspector names it: the subject and its time. */
+  readonly markContext = computed(() => {
+    this.i18n.lang();
+    const fact = this.markFact();
+    if (!fact) return '';
+    const name = fact.preview?.subject ?? evidenceEventText(this.i18n, fact.type);
+    return `${name} · ${formatEvidenceTime(fact.serverTs, this.i18n.locale())}`;
+  });
 
   /** The accumulated timeline items. */
   readonly items = signal<readonly TimelineItem[]>([]);
@@ -646,6 +838,84 @@ export class EvidencePanelPageComponent {
   readonly studentName = computed(() =>
     this.studentIdentity() && this.studentResource.hasValue() ? this.studentResource.value() : null,
   );
+  /**
+   * The student's other attempts at the same challenge, read from the gradebook breakdown narrowed
+   * to that challenge. Only asked when the panel was opened from the grades, which name the course,
+   * the student and the challenge; a failed read just leaves the tabs out.
+   */
+  private readonly challengeBreakdown = this.grades.breakdown(() => {
+    const cohortId = this.cohortId();
+    const studentId = this.studentId();
+    const challengeId = this.challengeId();
+    return cohortId && studentId && challengeId
+      ? {
+          cohortId,
+          studentId,
+          columns: [
+            {
+              challengeId,
+              title: '',
+              sectionId: '',
+              sectionName: '',
+              mandatory: false,
+              approvalThreshold: null,
+            },
+          ],
+        }
+      : undefined;
+  });
+  private readonly currentChallenge = computed(() => {
+    const breakdown = this.challengeBreakdown.hasValue() ? this.challengeBreakdown.value() : null;
+    return breakdown?.challenges.find(item => item.challengeId === this.challengeId());
+  });
+  readonly attemptTabs = computed<EvidenceAttemptTab[]>(() => {
+    this.i18n.lang();
+    const challenge = this.currentChallenge();
+    if (!challenge) {
+      return [];
+    }
+    const t = (key: string, params?: Record<string, number>): string =>
+      this.i18n.t('courses.grades.breakdown.' + key, params);
+    const numbers = challenge.attempts
+      .map(attempt => attempt.attemptNumber)
+      .filter((number): number is number => number !== null);
+    // The same number on two attempts cannot tell them apart: they are numbered by when they
+    // started, and each tab says when, instead of showing "Intento 1" over and over.
+    const repeated = new Set(numbers).size !== numbers.length;
+    const started = (attempt: (typeof challenge.attempts)[number]): number =>
+      Date.parse(attempt.startedAt ?? attempt.submittedAt ?? '') || Number.MAX_SAFE_INTEGER;
+    const ordered = [...challenge.attempts].sort(
+      repeated
+        ? (a, b) => started(a) - started(b)
+        : (a, b) =>
+            (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -
+            (b.attemptNumber ?? Number.MAX_SAFE_INTEGER),
+    );
+    const clock = new Intl.DateTimeFormat(this.i18n.locale(), {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    return ordered.map((attempt, index) => {
+      let title: string;
+      if (repeated) {
+        title = t('attempt', { number: index + 1 });
+        const at = Date.parse(attempt.startedAt ?? attempt.submittedAt ?? '');
+        if (!Number.isNaN(at)) title = `${title} · ${clock.format(at)}`;
+      } else {
+        title =
+          attempt.attemptNumber === null
+            ? t('attemptOther')
+            : t('attempt', { number: attempt.attemptNumber });
+      }
+      return {
+        id: attempt.attemptId,
+        label:
+          attempt.attemptId === challenge.countedAttemptId ? `${title} · ${t('counted')}` : title,
+      };
+    });
+  });
   /** Historical windows end at closure, not at an empty current-time window. */
   readonly telemetryRange = computed(() => {
     return evidenceDefaultRange(this.summary()?.sessions ?? [], Date.now());
@@ -706,12 +976,21 @@ export class EvidencePanelPageComponent {
 
   constructor() {
     afterRenderEffect(() => {
-      if (!this.pendingRecordsFocus() || this.activeTab() !== 'marks') return;
+      if (!this.pendingRecordsFocus() || this.activeTab() !== 'summary') return;
       const title = this.recordsTitle()?.nativeElement;
       if (!title) return;
       title.focus();
       title.scrollIntoView?.({ block: 'start', behavior: 'instant' });
       this.pendingRecordsFocus.set(false);
+    });
+    // A session in progress keeps counting while the page is open, instead of freezing its
+    // duration at the moment the summary arrived.
+    effect(onCleanup => {
+      const sessions = this.summary()?.sessions ?? [];
+      if (!sessions.some(session => session.state === 'ACTIVE')) return;
+      this.now.set(Date.now());
+      const timer = setInterval(() => this.now.set(Date.now()), 1000);
+      onCleanup(() => clearInterval(timer));
     });
     effect(() => {
       const attemptId = this.intentoId();
@@ -976,7 +1255,7 @@ export class EvidencePanelPageComponent {
    * @param flag the flag that was clicked
    */
   onFlagClicked(flag: EvidenceFlag): void {
-    this.activeTab.set('marks');
+    this.activeTab.set('summary');
     this.pendingRecordsFocus.set(true);
     const targetEventId = flag.evidenceEventIds[0];
     if (!targetEventId) {
@@ -988,6 +1267,19 @@ export class EvidencePanelPageComponent {
       this.clearFlagHighlight();
       return;
     }
+    this.showWholeTrail();
+    this.highlightEventId.set(targetEventId);
+    // The event is not loaded yet; start a search. The constructor's effect
+    // watches for page responses and continues the search after each append;
+    // the timeline highlights the event once it reaches its input.
+    if (this.items().findIndex(item => item.eventId === targetEventId) === -1) {
+      this.searchTargetEventId = targetEventId;
+      this.revealSearchTarget(this.localItems(), this.snapshot.complete());
+    }
+  }
+
+  /** Drops every filter that could hide a row the professor is sent to. */
+  private showWholeTrail(): void {
     if (
       this.chartSelection() ||
       this.typeSelections().length ||
@@ -1003,16 +1295,80 @@ export class EvidencePanelPageComponent {
       this.confidenceFilter.set(null);
       this.resetDetail();
       this.resetTimeline();
-      this.timeline()?.showExternalSelection();
     }
-    this.highlightEventId.set(targetEventId);
-    // The event is not loaded yet; start a search. The constructor's effect
-    // watches for page responses and continues the search after each append;
-    // the timeline highlights the event once it reaches its input.
-    if (this.items().findIndex(item => item.eventId === targetEventId) === -1) {
-      this.searchTargetEventId = targetEventId;
-      this.revealSearchTarget(this.localItems(), this.snapshot.complete());
+    this.timeline()?.showExternalSelection();
+  }
+
+  /** The "worth a look" figure: jumps to its moment in the trail, or back out of it. */
+  onSignalStat(): void {
+    const target = this.signalTarget();
+    if (target?.kind === 'flag') {
+      this.onFlagClicked(target.flag);
+    } else if (target?.kind === 'marks') {
+      this.openTab('marks');
+    } else if (target?.kind === 'gap') {
+      if (this.gapRevealed()) {
+        this.gapRevealed.set(false);
+        return;
+      }
+      this.clearFlagHighlight();
+      this.showWholeTrail();
+      this.gapRevealed.set(true);
+      this.pendingRecordsFocus.set(true);
+      this.timeline()?.revealGap(target.gap);
     }
+  }
+
+  /** "Agregar marca" in the trail: a short observation about that fact, without leaving it. */
+  onMarkRequested(item: TimelineItem): void {
+    this.markFailed.set(false);
+    this.markFact.set(item);
+  }
+
+  closeQuickMark(): void {
+    if (this.markSaving()) return;
+    this.markFact.set(null);
+    this.markFailed.set(false);
+  }
+
+  /**
+   * Stores the observation as an open mark that cites the inspected fact. It stays with the
+   * teachers (it is not confirmed), so the student sees nothing until someone affirms it.
+   */
+  saveQuickMark(rationale: string): void {
+    const attemptId = this.intentoId();
+    const fact = this.markFact();
+    if (!attemptId || !fact || this.markSaving()) return;
+    this.markSaving.set(true);
+    this.markFailed.set(false);
+    this.reviewMarksService
+      .create(
+        attemptId,
+        {
+          motive: 'OTHER',
+          severity: 'OBSERVATION',
+          rationale,
+          evidenceEventIds: [fact.eventId],
+          confirm: false,
+        },
+        true,
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.markSaving.set(false);
+          this.markFact.set(null);
+          this.reviewMarks()?.reload();
+          this.toast.success(
+            this.i18n.t('evidencePanel.review.quickMark.saved'),
+            this.i18n.t('evidencePanel.review.quickMark.savedDetail'),
+          );
+        },
+        error: () => {
+          this.markSaving.set(false);
+          this.markFailed.set(true);
+        },
+      });
   }
 
   /** References only select timeline context; payload remains an explicit, authorized action. */
@@ -1024,7 +1380,7 @@ export class EvidencePanelPageComponent {
 
   /** A selection replaces the query before paging: never filter only the currently loaded rows. */
   onChartSelection(selection: EvidenceDrilldown): void {
-    this.activeTab.set('marks');
+    this.activeTab.set('summary');
     this.service.clearTimelineQuery();
     this.resetDetail();
     this.resetTimeline();
@@ -1061,6 +1417,7 @@ export class EvidencePanelPageComponent {
    */
   onRowSelected(): void {
     this.clearFlagHighlight();
+    this.gapRevealed.set(false);
   }
 
   /**

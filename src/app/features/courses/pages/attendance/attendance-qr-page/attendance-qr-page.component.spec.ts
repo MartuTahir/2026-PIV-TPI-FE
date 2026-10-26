@@ -186,6 +186,99 @@ describe('AttendanceQrPageComponent', () => {
     expect(liveCall).toHaveBeenCalledTimes(3);
   });
 
+  it('skips a poll tick while the previous live read is still pending', async () => {
+    const pending = new Subject<ReturnType<typeof live>>();
+    liveCall.mockReturnValueOnce(pending);
+    create();
+    await advance(0);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    await advance(9000);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    pending.next(live());
+    pending.complete();
+    await advance(3000);
+    expect(liveCall).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not poll while the tab is hidden and reads again when it comes back', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    create();
+    await advance(0);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    await advance(9000);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(liveCall).toHaveBeenCalledTimes(2);
+    visibility.mockRestore();
+  });
+
+  /** Opens the panel with its first three live reads failing, the point where it warns. */
+  async function failThreeLiveReads(): Promise<void> {
+    const failure = (): Observable<AttendanceLive> => throwError(() => new Error('request failed'));
+    liveCall
+      .mockReturnValueOnce(failure())
+      .mockReturnValueOnce(failure())
+      .mockReturnValueOnce(failure());
+    create();
+    await advance(0);
+    await advance(3000);
+    expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
+    await advance(3000);
+  }
+
+  it('shows a sync warning after three failed polls and clears it after a successful refresh', async () => {
+    await failThreeLiveReads();
+
+    expect(text()).toContain('No se pudo actualizar la asistencia en vivo.');
+    expect(text()).toContain('La lista puede estar desactualizada.');
+
+    await advance(3000);
+
+    expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
+    expect(liveCall).toHaveBeenCalledTimes(4);
+  });
+
+  it('clears the sync warning when the manual retry succeeds', async () => {
+    await failThreeLiveReads();
+
+    expect(text()).toContain('No se pudo actualizar la asistencia en vivo.');
+    button('Reintentar').click();
+    await advance(0);
+
+    expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
+  });
+
+  it('keeps the sync warning when the manual retry fails too', async () => {
+    await failThreeLiveReads();
+    liveCall.mockReturnValueOnce(throwError(() => new Error('request failed')));
+
+    button('Reintentar').click();
+    await advance(0);
+
+    expect(liveCall).toHaveBeenCalledTimes(4);
+    expect(text()).toContain('No se pudo actualizar la asistencia en vivo.');
+  });
+
+  it('warns at once when the single read of a closed class fails, without polling it', async () => {
+    liveCall.mockReturnValueOnce(throwError(() => new Error('request failed')));
+    create('CLOSED');
+    await advance(0);
+    await advance(9000);
+
+    expect(liveCall).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('No se pudo actualizar la asistencia en vivo.');
+
+    button('Reintentar').click();
+    await advance(0);
+
+    expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
+  });
+
   it('reads a class that is closed once instead of polling it', async () => {
     liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
     create('CLOSED');

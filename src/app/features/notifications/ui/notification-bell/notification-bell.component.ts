@@ -17,6 +17,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCheckbox,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
@@ -32,16 +33,15 @@ import { UserLookupService } from '../../../admin/data-access/user-lookup.servic
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { isPlaceholderPersonName, joinedPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
-import {
-  chatNotificationAuthorId,
-  chatNotificationTitle,
-  visibleNoticeBody,
-} from '../../data-access/chat-bell-title';
+import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
 import {
   isActionExecuted,
   type UserNotification,
 } from '../../data-access/models/notification.model';
-import { categoryLabel } from '../../data-access/notification-category-label';
+import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
+import { filterTabLabel } from '../../data-access/notification-category-label';
+import { categoryAccent } from '../../data-access/notification-filter-tabs';
+import { presentedCategory } from '../../data-access/notification-presentation';
 import {
   EMPTY_NOTIFICATION_FILTERS,
   hasActiveFilters,
@@ -110,6 +110,7 @@ interface PeekState {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCheckbox,
     GenericEmptyState,
     GenericPopover,
     GenericSpinner,
@@ -128,6 +129,7 @@ export class NotificationBellComponent {
   readonly service = inject(NotificationsService);
   private readonly i18n = inject(I18nPort);
   private readonly names = inject(UserLookupService);
+  private readonly notices = inject(ChatNoticeDetails);
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
   private readonly toast = inject(ToastService);
@@ -165,32 +167,21 @@ export class NotificationBellComponent {
   /** The panel shows a list narrowed by the user, so "empty" means "nothing matches". */
   protected readonly isFiltered = computed(() => hasActiveFilters(this.service.filters()));
 
-  protected readonly triggerLabel = computed(() =>
-    this.service.unreadCount() === 0
+  protected readonly triggerLabel = computed(() => {
+    this.i18n.lang();
+    return this.service.unreadCount() === 0
       ? this.i18n.t('notifications.bell.trigger')
-      : this.i18n.t('notifications.bell.triggerWithUnread', { count: this.service.badgeLabel() }),
-  );
-
-  /** Category name per code, in the active language. */
-  private readonly categoryNames = computed(
-    () =>
-      new Map(
-        this.service
-          .categories()
-          .map(category => [
-            category.code,
-            categoryLabel(this.i18n, category.code, category.defaultLabel),
-          ]),
-      ),
-  );
+      : this.i18n.t('notifications.bell.triggerWithUnread', { count: this.service.badgeLabel() });
+  });
 
   constructor() {
     effect(() => {
-      const ids = this.service
-        .notifications()
+      const items = this.service.notifications();
+      const ids = items
         .map(item => chatNotificationAuthorId(item.title))
         .filter((id): id is string => id !== null);
       this.names.request(ids);
+      untracked(() => this.notices.prepare(items));
     });
     // The chat panel opening (from its own button) closes the bell.
     effect(() => {
@@ -242,6 +233,10 @@ export class NotificationBellComponent {
     this.service.setFilters(filters, PANEL_PAGE_SIZE);
   }
 
+  setUnreadOnly(unreadOnly: boolean): void {
+    this.applyFilters({ ...this.service.filters(), unreadOnly });
+  }
+
   clearFilters(): void {
     this.applyFilters(EMPTY_NOTIFICATION_FILTERS);
   }
@@ -253,21 +248,42 @@ export class NotificationBellComponent {
   }
 
   itemBody(item: UserNotification): string {
-    return visibleNoticeBody(item.body);
+    return this.notices.messageOf(item);
   }
 
   itemTitle(item: UserNotification): string {
     const authorId = chatNotificationAuthorId(item.title);
     const person = authorId ? this.names.users().get(authorId) : undefined;
-    const name = person ? joinedPersonName(person.firstNames, person.lastNames) : null;
-    const title = chatNotificationTitle(item.title, name, item.notificationType);
+    const lookedUp = person ? joinedPersonName(person.firstNames, person.lastNames) : null;
+    const name = this.notices.nameFor(authorId) ?? lookedUp;
+    const title = chatNotificationTitle(item.title, name, item.notificationType, this.i18n);
     if (name && isPlaceholderPersonName(title)) return name;
     return isPlaceholderPersonName(title) ? this.i18n.t('notifications.untitled') : title;
   }
 
-  /** Category name of an item, or null while the categories are not loaded. */
+  /** Colour of the category, the same one as its filter and the preference dot. */
+  itemAccent(item: UserNotification): string {
+    return categoryAccent(presentedCategory(item));
+  }
+
+  /** Category the icon wears: alerts stay red even when the server filed them with grades. */
+  itemIcon(item: UserNotification): string | null {
+    return presentedCategory(item);
+  }
+
+  /** Category name of an item, one of the six short labels. */
   itemCategory(item: UserNotification): string | null {
-    return this.categoryNames().get(item.category ?? 'OTHER') ?? null;
+    const code = presentedCategory(item);
+    return code ? filterTabLabel(this.i18n, code) : null;
+  }
+
+  /** A notice can be acted on when the server marked it or sent a button label. */
+  showsAction(item: UserNotification): boolean {
+    return (
+      item.isActionable === true ||
+      Boolean(item.actionLabel?.trim()) ||
+      Boolean(item.actionType?.trim())
+    );
   }
 
   /** Shows the full card of an item whose title or body is cut. */

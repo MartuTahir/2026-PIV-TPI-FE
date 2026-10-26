@@ -5,11 +5,11 @@ import type { ExternalInvitation } from '../../data-access/models/external-invit
 import { InvitationListComponent } from './invitation-list.component';
 
 const TELEGRAM: ExternalInvitation = {
-  courseId: 'course-1',
-  courseName: 'Programación II',
+  course_id: 'course-1',
+  course_name: 'Programación II',
   channel: 'TELEGRAM',
-  inviteUrl: 'https://t.me/+curso',
-  invitedAt: '2026-10-24T11:56:00Z',
+  invite_url: 'https://t.me/+curso',
+  invited_at: '2026-10-24T11:56:00Z',
 };
 
 describe('InvitationListComponent', () => {
@@ -30,7 +30,7 @@ describe('InvitationListComponent', () => {
   it('shows one card per group with its course, its help and how long ago it came', () => {
     fixture.componentRef.setInput('invitations', [
       TELEGRAM,
-      { ...TELEGRAM, channel: 'DISCORD', inviteUrl: 'https://discord.gg/x', courseName: null },
+      { ...TELEGRAM, channel: 'DISCORD', invite_url: 'https://discord.gg/x', course_name: null },
     ]);
     fixture.componentRef.setInput('now', new Date('2026-10-24T12:00:00Z'));
     fixture.detectChanges();
@@ -38,7 +38,10 @@ describe('InvitationListComponent', () => {
     const cards = host().querySelectorAll('article');
     expect(cards.length).toBe(2);
     expect(cards[0].textContent).toContain('Grupo de Telegram de Programación II');
-    expect(cards[0].textContent).toContain('solicitud de ingreso');
+    // The help now lives in the tooltip of the "?" mark.
+    expect(cards[0].querySelector('.help-mark')?.getAttribute('aria-label')).toContain(
+      'solicitud de ingreso',
+    );
     expect(cards[0].textContent).toContain('Hace 4 minutos');
     expect(cards[1].textContent).toContain('Servidor de Discord de Tu curso');
     expect(cards[1].querySelector('app-discord-mark')).not.toBeNull();

@@ -61,12 +61,12 @@ describe('ExternalGroupsFormComponent', () => {
     component.submit();
 
     expect(emitted).toEqual({
-      telegramInviteUrl: 'https://t.me/course',
-      telegramThreadId: 999,
-      discordInviteUrl: 'https://discord.gg/course',
-      discordThreadId: 'thread-123',
-      discordThreadName: 'general',
-      discordChannelId: 'chan-1',
+      telegram_invite_url: 'https://t.me/course',
+      telegram_thread_id: 999,
+      discord_invite_url: 'https://discord.gg/course',
+      discord_thread_id: 'thread-123',
+      discord_thread_name: 'general',
+      discord_channel_id: 'chan-1',
     });
     expect(Object.hasOwn(emitted ?? {}, 'discordWebhookUrl')).toBe(false);
   });
@@ -88,9 +88,9 @@ describe('ExternalGroupsFormComponent', () => {
     component.discordThreadName.set('');
     component.submit();
 
-    expect(emitted?.telegramThreadId).toBeNull();
-    expect(emitted?.discordThreadId).toBeNull();
-    expect(emitted?.discordThreadName).toBeNull();
+    expect(emitted?.telegram_thread_id).toBeNull();
+    expect(emitted?.discord_thread_id).toBeNull();
+    expect(emitted?.discord_thread_name).toBeNull();
   });
 
   it('emits requestDiscordInvite when clicking invite bot', async () => {
@@ -127,8 +127,8 @@ describe('ExternalGroupsFormComponent', () => {
 
   it('displays bind code deep link and expiration when bind response is provided', async () => {
     const bindData: TelegramBindCodeResponse = {
-      deepLink: 'https://t.me/bot?start=secret_bind',
-      expiresAt: '2026-10-25 18:00',
+      deep_link: 'https://t.me/tpi_utn_bot?start=secret_bind',
+      expires_at: '2026-10-25 18:00',
     };
     fixture.componentRef.setInput('bind', bindData);
     fixture.detectChanges();
@@ -136,7 +136,8 @@ describe('ExternalGroupsFormComponent', () => {
 
     const link = host().querySelector('.groups-code a');
     expect(link).not.toBeNull();
-    expect(link?.getAttribute('href')).toBe(bindData.deepLink);
-    expect(host().textContent).toContain(bindData.expiresAt);
+    // The t.me link opens straight in the Telegram app.
+    expect(link?.getAttribute('href')).toBe('tg://resolve?domain=tpi_utn_bot&start=secret_bind');
+    expect(host().textContent).toContain(bindData.expires_at);
   });
 });

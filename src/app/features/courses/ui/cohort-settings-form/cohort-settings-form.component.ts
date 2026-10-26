@@ -105,10 +105,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   enrollmentDeadline: 'enrollment',
   maxStudents: 'enrollment',
   invitationLinkTtlHours: 'enrollment',
-  gitOrganization: 'integrations',
-  organization: 'integrations',
   registrationAlertDays: 'advanced',
   aiEnabled: 'ai',
+  authoringEnabled: 'ai',
 };
 
 /**
@@ -400,17 +399,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           (openChange)="toggleSection('integrations', $event)"
         >
           <div class="group">
-            <fieldset class="subgroup">
-              <legend>{{ 'courses.settingsForm.git' | t }}</legend>
-              <generic-input
-                [label]="'courses.settingsForm.gitOrg' | t"
-                [placeholder]="'courses.settingsForm.gitOrgPlaceholder' | t"
-                [disabled]="locked()"
-                [(value)]="gitOrganization"
-              />
-              <p class="hint">{{ 'courses.settingsForm.gitHint' | t }}</p>
-            </fieldset>
-
             <ng-content select="[settingsIntegrations]" />
           </div>
         </app-cohort-settings-section>
@@ -428,12 +416,18 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             <p class="hint">{{ 'courses.settings.aiDesc' | t }}</p>
             <generic-switch
               [label]="'courses.settings.aiSwitch' | t"
-              [disabled]="locked() || (aiTurnOnBlocked() && !aiSwitch())"
+              [disabled]="locked()"
               [(checked)]="aiSwitch"
             />
-            @if ((aiSwitch() || aiTurnOnBlocked()) && aiCalibrationHint()) {
+            @if (aiSwitch() && aiCalibrationHint()) {
               <p class="hint">{{ aiCalibrationHint() }}</p>
             }
+            <generic-switch
+              [label]="'courses.settings.authoringSwitch' | t"
+              [hint]="authoringHint()"
+              [disabled]="locked() || aiSwitch() !== true"
+              [(checked)]="authoringSwitch"
+            />
             <ng-content select="[settingsAi]" />
           </div>
         </app-cohort-settings-section>
@@ -538,15 +532,16 @@ export class CohortSettingsFormComponent {
   readonly submitting = input(false);
   /** External groups (Telegram, Discord) that are already linked. */
   readonly connectedGroups = input(0);
-  /** Whether the cohort uses AI, as saved. */
+  /** Whether the cohort has a GitHub organization linked (canonical GET state). */
+  readonly gitConnected = input(false);
+  /** Whether the cohort uses AI or has a pending AI request, as saved. */
   readonly aiEnabled = input(true);
+  /** The saved preference is waiting for an active calibration. */
+  readonly aiRequested = input(false);
+  /** Whether the cohort keeps the practical-authoring preference, as saved. Missing means off. */
+  readonly authoringEnabled = input(false);
   /** Reminder shown while AI is turned on and the calibration is not approved yet. */
   readonly aiCalibrationHint = input('');
-  /**
-   * Whether AI cannot be turned on: an active cohort needs an approved calibration first.
-   * Turning it off is always allowed.
-   */
-  readonly aiTurnOnBlocked = input(false);
   /** Message of the last failed save, shown in the save bar. */
   readonly saveError = input('');
   /** Whether the last save succeeded, shown in the save bar until something changes. */
@@ -600,7 +595,6 @@ export class CohortSettingsFormComponent {
     () => this.settings().visibility || 'PRIVATE',
   );
   readonly tags = linkedSignal(() => this.settings().tags.join(', '));
-  readonly gitOrganization = linkedSignal(() => this.settings().gitOrganization);
   readonly modality = linkedSignal<string>(() => this.settings().modality);
   readonly startDate = linkedSignal(() => this.initialStartDate());
   readonly endDate = linkedSignal(() => this.initialEndDate());
@@ -614,9 +608,21 @@ export class CohortSettingsFormComponent {
     String(this.settings().invitationLinkTtlHours ?? DEFAULT_INVITATION_LINK_TTL_HOURS),
   );
   readonly aiSwitch = linkedSignal(() => this.aiEnabled());
+  readonly authoringSwitch = linkedSignal(() => this.authoringEnabled());
   readonly registrationAlertDays = linkedSignal(() =>
     String(this.settings().registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
   );
+
+  /**
+   * Explains that authoring needs the course AI. The saved preference stays as is when AI
+   * is off, so the hint tells the effective availability without resetting it.
+   */
+  readonly authoringHint = computed(() => {
+    this.i18n.lang();
+    return this.authoringSwitch() && !this.aiSwitch()
+      ? this.i18n.t('courses.settings.authoringNeedsAiHint')
+      : this.i18n.t('courses.settings.authoringHint');
+  });
 
   readonly submitHint = signal('');
 
@@ -771,8 +777,11 @@ export class CohortSettingsFormComponent {
       .filter(Boolean),
   );
 
-  /** Settings as currently typed in the form. */
-  private readonly currentSettings = computed<CohortSettings>(() => {
+  /**
+   * Settings as currently typed in the form. The legacy Git organization is left out: it is
+   * read-only and managed by the GitHub App flow, so an unrelated edit must never send it.
+   */
+  private readonly currentSettings = computed<Omit<CohortSettings, 'gitOrganization'>>(() => {
     const saved = this.settings();
     const shortDesc = this.shortDescription().trim();
     const longDesc = this.longDescription().trim();
@@ -796,7 +805,6 @@ export class CohortSettingsFormComponent {
       visibility: this.visibility(),
       invitationLinkTtlHours: this.parsedInvitationLinkTtl(),
       registrationAlertDays: this.parsedRegistrationAlertDays(),
-      gitOrganization: this.gitOrganization().trim(),
     };
   });
 
@@ -805,7 +813,7 @@ export class CohortSettingsFormComponent {
     const saved = this.settings();
     const current = this.currentSettings();
     const settings: Record<string, unknown> = {};
-    for (const key of Object.keys(current) as (keyof CohortSettings)[]) {
+    for (const key of Object.keys(current) as (keyof Omit<CohortSettings, 'gitOrganization'>)[]) {
       const value = current[key];
       if (key === 'tags') {
         const currentTags = current.tags;
@@ -838,11 +846,10 @@ export class CohortSettingsFormComponent {
     const changes: UpdateCohortConfigurationRequest = {};
     if (this.startDate() !== this.initialStartDate()) changes.startDate = this.startDate();
     if (this.endDate() !== this.initialEndDate()) changes.endDate = this.endDate();
-    if (this.gitOrganization().trim() !== (saved.gitOrganization || '')) {
-      changes.organization = this.gitOrganization().trim() || undefined;
-      changes.gitOrganization = this.gitOrganization().trim() || undefined;
-    }
     if (this.aiSwitch() !== this.aiEnabled()) changes.aiEnabled = this.aiSwitch();
+    if (this.authoringSwitch() !== this.authoringEnabled()) {
+      changes.authoringEnabled = this.authoringSwitch();
+    }
     if (Object.keys(settings).length > 0) changes.settings = settings;
     return changes;
   });
@@ -857,15 +864,13 @@ export class CohortSettingsFormComponent {
   });
 
   /**
-   * Number of fields with unsaved changes. The legacy `description` copy, the
-   * `organization` alias and the Git organization sent twice travel with the field
-   * they mirror, so each field counts once.
+   * Number of fields with unsaved changes. The legacy `description` copy travels with the
+   * short description, so each field counts once.
    */
   readonly changeCount = computed(() => {
     const { settings, ...topLevel } = this.changes();
     const fields = new Set([...Object.keys(topLevel), ...Object.keys(settings ?? {})]);
     fields.delete('description');
-    fields.delete('organization');
     return fields.size;
   });
 
@@ -905,7 +910,18 @@ export class CohortSettingsFormComponent {
       integrations: withPending('integrations', this.integrationsSummary()),
       ai: withPending('ai', [
         this.i18n.t(
-          this.aiSwitch() ? 'courses.settings.sections.ai.on' : 'courses.settings.sections.ai.off',
+          this.aiSwitch()
+            ? this.aiRequested()
+              ? 'courses.settings.sections.ai.pending'
+              : 'courses.settings.sections.ai.on'
+            : 'courses.settings.sections.ai.off',
+        ),
+        this.i18n.t(
+          this.authoringSwitch()
+            ? this.aiSwitch()
+              ? 'courses.settings.sections.ai.authoringOn'
+              : 'courses.settings.sections.ai.authoringNeedsAi'
+            : 'courses.settings.sections.ai.authoringOff',
         ),
       ]),
       advanced: withPending('advanced', [
@@ -931,7 +947,9 @@ export class CohortSettingsFormComponent {
     const color = this.color().trim();
     if (!color) return [this.i18n.t('courses.settings.sections.appearance.colorNone')];
     const preset = ACCENT_PRESETS.find(item => item.hex.toLowerCase() === color.toLowerCase());
-    const name = preset?.label ?? this.i18n.t('courses.settings.sections.appearance.custom');
+    const name = preset
+      ? this.i18n.t(preset.labelKey)
+      : this.i18n.t('courses.settings.sections.appearance.custom');
     return [
       this.i18n.t('courses.settings.sections.appearance.color', {
         value: `${name} (${color.toUpperCase()})`,
@@ -994,7 +1012,7 @@ export class CohortSettingsFormComponent {
   }
 
   private integrationsSummary(): string[] {
-    const count = this.connectedGroups() + (this.gitOrganization().trim() ? 1 : 0);
+    const count = this.connectedGroups() + (this.gitConnected() ? 1 : 0);
     if (count === 0) return [this.i18n.t('courses.settings.sections.integrations.none')];
     return [
       this.i18n.t(
@@ -1042,7 +1060,6 @@ export class CohortSettingsFormComponent {
     this.color.set(saved.color);
     this.visibility.set(saved.visibility);
     this.tags.set((saved.tags || []).join(', '));
-    this.gitOrganization.set(saved.gitOrganization);
     this.modality.set(saved.modality);
     this.startDate.set(this.initialStartDate());
     this.endDate.set(this.initialEndDate());
@@ -1059,6 +1076,7 @@ export class CohortSettingsFormComponent {
       String(saved.registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
     );
     this.aiSwitch.set(this.aiEnabled());
+    this.authoringSwitch.set(this.authoringEnabled());
     this.submitHint.set('');
   }
 

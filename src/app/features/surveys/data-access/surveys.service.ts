@@ -4,6 +4,11 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../core/http';
 
 /**
+ * Survey payload type for mutation requests.
+ */
+export type SurveyResponsePayload = Record<string, unknown>;
+
+/**
  * Example data-access service for the Surveys feature.
  *
  * This is intentionally a minimal scaffolding example. Replace the
@@ -21,10 +26,9 @@ export class SurveysService {
   readonly items = this.httpService.resource<unknown[]>(() => '/v1/surveys');
 
   /**
-   * Example imperative mutation. Replace with the real endpoint/payload
-   * type once the API contract is defined.
+   * Example imperative mutation.
    */
-  exampleCreate(payload: unknown): Observable<unknown> {
-    return this.httpService.post('/v1/surveys', payload);
+  exampleCreate(payload: SurveyResponsePayload): Observable<unknown> {
+    return this.httpService.post<unknown>('/v1/surveys', payload);
   }
 }

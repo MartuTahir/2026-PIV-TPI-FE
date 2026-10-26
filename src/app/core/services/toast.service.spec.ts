@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericToastData, ToastService as UiToastService } from '@2026-p4-fe/ui';
 
+import { provideSpanishI18n } from '../i18n/i18n-testing';
 import { ToastService } from './toast.service';
 
 describe('ToastService', () => {
@@ -27,7 +28,11 @@ describe('ToastService', () => {
     };
 
     TestBed.configureTestingModule({
-      providers: [ToastService, { provide: UiToastService, useValue: uiToastSpy }],
+      providers: [
+        ToastService,
+        { provide: UiToastService, useValue: uiToastSpy },
+        provideSpanishI18n(),
+      ],
     });
 
     service = TestBed.inject(ToastService);
@@ -36,7 +41,7 @@ describe('ToastService', () => {
   it('delegates info calls with cyan tone and default 6000ms duration', () => {
     const id = service.info('Notice', 'System updated');
 
-    expect(uiToastSpy.show).toHaveBeenCalledWith('Notice: System updated', {
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Notice. System updated', {
       tone: 'info',
       duration: 6000,
     });
@@ -46,7 +51,7 @@ describe('ToastService', () => {
   it('delegates success calls with green tone and default 6000ms duration', () => {
     service.success('Success', 'Profile saved');
 
-    expect(uiToastSpy.show).toHaveBeenCalledWith('Success: Profile saved', {
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Success. Profile saved', {
       tone: 'success',
       duration: 6000,
     });
@@ -55,7 +60,7 @@ describe('ToastService', () => {
   it('delegates warning calls with gold tone and default 6000ms duration', () => {
     service.warning('Warning', 'Low disk space');
 
-    expect(uiToastSpy.show).toHaveBeenCalledWith('Warning: Low disk space', {
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Warning. Low disk space', {
       tone: 'warning',
       duration: 6000,
     });
@@ -64,7 +69,25 @@ describe('ToastService', () => {
   it('delegates error calls with red tone and 8000ms duration', () => {
     service.error('Error', 'Server unreachable');
 
-    expect(uiToastSpy.show).toHaveBeenCalledWith('Error: Server unreachable', {
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Error. Server unreachable', {
+      tone: 'danger',
+      duration: 8000,
+    });
+  });
+
+  it('does not double the punctuation of a title that already ends a sentence', () => {
+    service.error('No pudimos guardar los cambios.', 'Revisá tu conexión y probá de nuevo.');
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith(
+      'No pudimos guardar los cambios. Revisá tu conexión y probá de nuevo.',
+      { tone: 'danger', duration: 8000 },
+    );
+  });
+
+  it('drops a trailing colon instead of reading as a technical prefix', () => {
+    service.error('Bad Request:', 'invalid_parameters');
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Bad Request. invalid_parameters', {
       tone: 'danger',
       duration: 8000,
     });
@@ -86,6 +109,18 @@ describe('ToastService', () => {
       tone: 'danger',
       duration: 8000,
     });
+  });
+
+  it('uses a localized fallback when both title and detail are blank', () => {
+    service.error('  ', ' \n ');
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith(
+      'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
+      {
+        tone: 'danger',
+        duration: 8000,
+      },
+    );
   });
 
   it('delegates dismiss converting numeric id to string', () => {

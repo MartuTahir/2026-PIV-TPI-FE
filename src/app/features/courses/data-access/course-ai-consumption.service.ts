@@ -1,38 +1,36 @@
-import { HttpContext, HttpErrorResponse, type HttpResourceRef } from '@angular/common/http';
-import { Injectable, type ResourceRef, inject, resource } from '@angular/core';
+import { HttpContext, type HttpResourceRef } from '@angular/common/http';
+import { Injectable, type ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import {
   type Observable,
   catchError,
-  firstValueFrom,
   from,
-  fromEvent,
   map,
   mergeMap,
   of,
-  takeUntil,
-  toArray,
+  scan,
+  startWith,
+  switchMap,
 } from 'rxjs';
 
-import type { CohortParticipantPageResponse } from './cohort-participant.models';
-import { ApiError } from '../../../core/models/problem-details.model';
+import type { CohortParticipant, CohortParticipantPageResponse } from './cohort-participant.models';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import type {
-  CourseAiBudget,
   CourseAiDomains,
   CourseAiQuery,
+  CourseAiRoster,
   CourseAiSummary,
-  CourseStudentBudgets,
 } from './course-ai-consumption.models';
 
-export interface CourseTopUpCommand {
-  studentId: string;
-  key: string;
-}
-export interface CourseTopUpOutcome {
-  studentId: string;
-  success: boolean;
-  status?: number;
+/** Limit fan-out after the first Courses page establishes the roster size. */
+const ROSTER_CONCURRENCY = 4;
+const ROSTER_PAGE_SIZE = 100;
+
+interface RosterProgress {
+  pages: ReadonlyMap<number, CohortParticipantPageResponse>;
+  pendingPages: number;
+  failedPages: readonly number[];
 }
 
 /** Cohort endpoints only: no global ADMIN routes or client-fabricated identity headers. */
@@ -54,127 +52,62 @@ export class CourseAiConsumptionService {
     return this.usageResource<CourseAiDomains>(query, '/domains');
   }
 
-  /** Budget is lifetime/informative, independent of the analytics date range. */
-  budgetResource(cohortId: () => string | undefined): HttpResourceRef<CourseAiBudget | undefined> {
-    return this.budgetQuery<CourseAiBudget>(cohortId, '');
-  }
-
-  /** Existing assignments; the page joins them with the paginated Courses roster. */
-  studentsResource(
-    cohortId: () => string | undefined,
-  ): HttpResourceRef<CourseStudentBudgets | undefined> {
-    return this.budgetQuery<CourseStudentBudgets>(cohortId, '/students');
-  }
-
-  /** Set the student's absolute allocation; the caller preserves the key on uncertain retries. */
-  assign(cohortId: string, studentId: string, amount: string, key: string): Observable<unknown> {
-    return this.http.put(
-      `${this.base(cohortId)}/ai-budget/students/${encodeURIComponent(studentId)}`,
-      { allocatedUsd: amount },
-      this.mutationOptions(key),
-    );
-  }
-
-  /** Set one absolute allocation per selected student, atomically. */
-  assignBulk(
-    cohortId: string,
-    studentIds: readonly string[],
-    amount: string,
-    key: string,
-  ): Observable<unknown> {
-    return this.http.post(
-      `${this.base(cohortId)}/ai-budget/students/bulk`,
-      { studentIds: [...studentIds], allocatedUsd: amount },
-      this.mutationOptions(key),
-    );
-  }
-
   /**
-   * Aggregate the paginated Courses roster before client-side search, sorting or an all-students command.
-   * Angular resource owns cancellation; a single httpResource cannot combine multiple HTTP pages.
+   * Courses and LLM do not expose a joined, paginated budget roster. Use rxResource for this
+   * multi-request fallback: cancellation unsubscribes active reads and queued pages never start.
+   * Emit valid pages progressively; an incomplete snapshot is consultable but cannot be written.
    */
   studentsRosterResource(
     cohortId: () => string | undefined,
-  ): ResourceRef<CohortParticipantPageResponse | undefined> {
-    return resource({
-      params: () => cohortId(),
-      loader: async ({ params: cohort, abortSignal }): Promise<CohortParticipantPageResponse> => {
-        const fetchPage = (page: number): Promise<CohortParticipantPageResponse> =>
-          firstValueFrom(
-            this.http
-              .get<CohortParticipantPageResponse>(
-                `/course/course-cohorts/${encodeURIComponent(cohort)}/participants`,
-                {
-                  params: { page, size: 100, role: 'STUDENT' },
-                  context: quiet(),
-                },
-              )
-              .pipe(takeUntil(fromEvent(abortSignal, 'abort'))),
-          );
-        const first = await fetchPage(0);
-        const students = [...first.content];
-        for (let page = 1; page < first.totalPages; page++) {
-          if (abortSignal.aborted) throw new Error('Cohort request cancelled');
-          const next = await fetchPage(page);
-          students.push(...next.content);
-        }
-        const unique = new Map(students.map(student => [student.userId, student]));
-        if (unique.size < first.totalElements) throw new Error('Incomplete cohort roster');
-        return {
-          ...first,
-          content: [...unique.values()],
-          page: 0,
-          size: unique.size,
-          totalPages: unique.size ? 1 : 0,
-          totalElements: unique.size,
-        };
-      },
+  ): ResourceRef<CourseAiRoster | undefined> {
+    return rxResource({
+      params: cohortId,
+      stream: ({ params: cohort }) =>
+        this.rosterPage(cohort, 0).pipe(
+          switchMap(first => {
+            validateRosterPage(first, 0);
+            const initial: RosterProgress = {
+              pages: new Map([[0, first]]),
+              pendingPages: Math.max(0, first.totalPages - 1),
+              failedPages: [],
+            };
+            const remaining = Array.from({ length: initial.pendingPages }, (_, index) => index + 1);
+            return from(remaining).pipe(
+              mergeMap(
+                page =>
+                  this.rosterPage(cohort, page).pipe(
+                    map(response => {
+                      validateRosterPage(response, page, first);
+                      return { page, response };
+                    }),
+                    catchError(() => of({ page, response: null })),
+                  ),
+                ROSTER_CONCURRENCY,
+              ),
+              scan(
+                (progress, result): RosterProgress => ({
+                  pages: result.response
+                    ? new Map(progress.pages).set(result.page, result.response)
+                    : progress.pages,
+                  pendingPages: progress.pendingPages - 1,
+                  failedPages: result.response
+                    ? progress.failedPages
+                    : [...progress.failedPages, result.page],
+                }),
+                initial,
+              ),
+              map(progress => rosterSnapshot(first, progress)),
+              startWith(rosterSnapshot(first, initial)),
+            );
+          }),
+        ),
     });
   }
 
-  /** True increments use the financial top-up command, never a guessed absolute replacement. */
-  topUp(
-    cohortId: string,
-    studentId: string,
-    amount: string,
-    reason: string,
-    key: string,
-  ): Observable<unknown> {
-    return this.http.post(
-      `${this.base(cohortId)}/ai-budget/students/${encodeURIComponent(studentId)}/top-ups`,
-      { amountUsd: amount, reason },
-      this.mutationOptions(key),
-    );
-  }
-
-  /** There is no atomic bulk-top-up endpoint. Preserve per-student outcomes and keys for safe retries. */
-  topUpAll(
-    cohortId: string,
-    commands: readonly CourseTopUpCommand[],
-    amount: string,
-    reason: string,
-  ): Observable<CourseTopUpOutcome[]> {
-    return from(commands).pipe(
-      mergeMap(
-        command =>
-          this.topUp(cohortId, command.studentId, amount, reason, command.key).pipe(
-            map((): CourseTopUpOutcome => ({ studentId: command.studentId, success: true })),
-            catchError((error: unknown) =>
-              of<CourseTopUpOutcome>({
-                studentId: command.studentId,
-                success: false,
-                status:
-                  error instanceof ApiError
-                    ? error.problem.status
-                    : error instanceof HttpErrorResponse
-                      ? error.status
-                      : 0,
-              }),
-            ),
-          ),
-        3,
-      ),
-      toArray(),
+  private rosterPage(cohort: string, page: number): Observable<CohortParticipantPageResponse> {
+    return this.http.get<CohortParticipantPageResponse>(
+      `/course/course-cohorts/${encodeURIComponent(cohort)}/participants`,
+      { params: { page, size: ROSTER_PAGE_SIZE, role: 'STUDENT' }, context: quiet() },
     );
   }
 
@@ -198,20 +131,6 @@ export class CourseAiConsumptionService {
     });
   }
 
-  private budgetQuery<T>(
-    cohortId: () => string | undefined,
-    suffix: string,
-  ): HttpResourceRef<T | undefined> {
-    return this.http.resource<T>(() => {
-      const id = cohortId();
-      return id ? { url: `${this.base(id)}/ai-budget${suffix}`, context: quiet() } : undefined;
-    });
-  }
-
-  private mutationOptions(key: string): { headers: Record<string, string>; context: HttpContext } {
-    return { headers: { 'Idempotency-Key': key }, context: quiet() };
-  }
-
   private base(cohortId: string): string {
     return `/llm/courses/${encodeURIComponent(cohortId)}`;
   }
@@ -219,4 +138,65 @@ export class CourseAiConsumptionService {
 
 function quiet(): HttpContext {
   return new HttpContext().set(SKIP_ERROR_TOAST, true);
+}
+
+/**
+ * A pending invitation is a valid roster record without an account: Courses sends it with
+ * `userId` null. Any other non-text `userId` is malformed.
+ */
+function isRosterRecord(student: CohortParticipant): boolean {
+  const userId: unknown = student.userId;
+  return userId === null || userId === undefined || typeof userId === 'string';
+}
+
+/** Only records with an account are students who can use AI or receive a budget. */
+function hasAccount(student: CohortParticipant): boolean {
+  const userId: unknown = student.userId;
+  return typeof userId === 'string' && userId.trim() !== '';
+}
+
+/** Reject malformed pagination rather than issuing an unbounded or incorrectly scoped scan. */
+function validateRosterPage(
+  page: CohortParticipantPageResponse,
+  index: number,
+  first?: CohortParticipantPageResponse,
+): void {
+  if (
+    !Array.isArray(page.content) ||
+    page.content.some(student => !isRosterRecord(student)) ||
+    page.page !== index ||
+    !Number.isSafeInteger(page.totalPages) ||
+    page.totalPages < 0 ||
+    !Number.isSafeInteger(page.totalElements) ||
+    page.totalElements < 0 ||
+    page.totalPages > page.totalElements + 1 ||
+    (page.totalPages === 0 && page.totalElements !== 0) ||
+    (first && (page.totalPages !== first.totalPages || page.totalElements !== first.totalElements))
+  ) {
+    throw new Error('Invalid or changed cohort roster pagination');
+  }
+}
+
+/** Preserve backend page order even when concurrent requests complete out of order. */
+function rosterSnapshot(
+  first: CohortParticipantPageResponse,
+  progress: RosterProgress,
+): CourseAiRoster {
+  const collected = [...progress.pages.entries()]
+    .sort(([left], [right]) => left - right)
+    .flatMap(([, page]) => page.content);
+  // Completeness counts every record received; pending invitations are not listed as students.
+  const accounts = collected.filter(hasAccount);
+  const students = [...new Map(accounts.map(student => [student.userId, student])).values()];
+  return {
+    students,
+    expectedCount: first.totalElements,
+    pendingPages: progress.pendingPages,
+    failedPages: [...progress.failedPages].sort((left, right) => left - right),
+    complete:
+      progress.pendingPages === 0 &&
+      progress.failedPages.length === 0 &&
+      students.length === accounts.length &&
+      collected.length === first.totalElements,
+  };
 }

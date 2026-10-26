@@ -12,6 +12,7 @@ import { RankingDataPort } from '../../../ranking/data-access/ranking-data.port'
 
 import { AttendanceService } from '../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { MembershipRole } from '../../data-access/course-cohort.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import {
   ProgressBlockState,
@@ -57,18 +58,25 @@ export class StudentProgressPageComponent {
   /** Course name shown above the sections. */
   readonly courseName = computed<string>(() => this.facade.cohort()?.courseBaseName?.trim() ?? '');
 
+  /** This page belongs to a student member: any other role does not even ask for progress. */
+  private readonly isStudentMember = computed(
+    () => this.facade.membership()?.role === MembershipRole.Student,
+  );
+
   /** Student and course the progress read needs; the signed-in student is `me`. */
   private readonly progressRef = computed<StudentCourseRef | undefined>(() => {
     const courseId = this.cohortId();
     const studentId = this.auth.currentUser()?.id?.trim();
-    return courseId && studentId ? { courseId, studentId } : undefined;
+    return this.isStudentMember() && courseId && studentId ? { courseId, studentId } : undefined;
   });
 
   /** XP, streak and node statuses of the student in the course. */
   readonly progress = this.progressService.progressResource(this.progressRef);
 
   /** Level and XP bar, resolved by Roadmap against the level curve. */
-  readonly level = this.progressService.ownLevelResource(() => this.cohortId());
+  readonly level = this.progressService.ownLevelResource(() =>
+    this.isStudentMember() ? this.cohortId() : undefined,
+  );
 
   /** Coins and lives of the course, from Accounting. */
   private readonly accountResource = this.accounting.userAccounting;
@@ -76,7 +84,7 @@ export class StudentProgressPageComponent {
   /** Balance of this course; Accounting leaves out the courses it cannot read. */
   readonly account = computed(() => {
     const courseId = this.cohortId();
-    return courseId
+    return courseId && this.accountResource.hasValue()
       ? (this.accountResource.value()?.courses.find(course => course.courseId === courseId) ?? null)
       : null;
   });
@@ -100,19 +108,22 @@ export class StudentProgressPageComponent {
     account: progressBlockStateOf(this.accountResource, this.account() !== null),
     grade: progressBlockStateOf(this.grade, this.grade.hasValue()),
     attendance: progressBlockStateOf(this.attendance, this.attendance.hasValue()),
-    ranking: progressBlockStateOf(this.ranking, rankingProgress(this.ranking.value()) !== null),
+    ranking: progressBlockStateOf(
+      this.ranking,
+      this.ranking.hasValue() && rankingProgress(this.ranking.value()) !== null,
+    ),
   }));
 
   /** Screen model, with the wire models mapped once. */
   readonly view = computed(() =>
     studentProgressView(
       {
-        progress: this.progress.value() ?? null,
-        level: this.level.value() ?? null,
+        progress: this.progress.hasValue() ? this.progress.value() : null,
+        level: this.level.hasValue() ? this.level.value() : null,
         account: this.account(),
-        grade: this.grade.value() ?? null,
-        attendance: this.attendance.value() ?? null,
-        ranking: this.ranking.value() ?? null,
+        grade: this.grade.hasValue() ? this.grade.value() : null,
+        attendance: this.attendance.hasValue() ? this.attendance.value() : null,
+        ranking: this.ranking.hasValue() ? this.ranking.value() : null,
       },
       this.states(),
     ),

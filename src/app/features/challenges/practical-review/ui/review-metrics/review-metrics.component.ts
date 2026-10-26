@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { GenericStat } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { TechnicalState } from '../../data-access/attempt-feedback.rules';
@@ -31,6 +32,7 @@ interface Metric {
 })
 export class ReviewMetricsComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   /** Score Motor counts for the challenge, when its progress sends one. */
   readonly countedScore = input<number | null>(null);
@@ -47,6 +49,7 @@ export class ReviewMetricsComponent {
   readonly late = input<boolean | null>(null);
   readonly technicalLoading = input<boolean>(false);
   readonly mode = input<'summary' | 'details'>('summary');
+  readonly showTechnicalQuality = input(true);
 
   readonly visibleMetrics = computed(() =>
     this.metrics().filter(metric => {
@@ -58,7 +61,6 @@ export class ReviewMetricsComponent {
 
   readonly metrics = computed<Metric[]>(() => {
     this.i18n.lang();
-    const number = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 });
     const t = (key: string, params?: Record<string, string | number>): string =>
       this.i18n.t(`practicalReview.metrics.${key}`, params);
     const metrics: Metric[] = [];
@@ -68,7 +70,7 @@ export class ReviewMetricsComponent {
       metrics.push({
         id: 'counted',
         label: t('counted.label'),
-        value: number.format(counted),
+        value: this.regional.number(counted, '1.0-2'),
         hint: t('counted.hint'),
         tone: 'primary',
       });
@@ -80,10 +82,10 @@ export class ReviewMetricsComponent {
       metrics.push({
         id: 'attempt',
         label: t('attempt.label'),
-        value: number.format(effective),
+        value: this.regional.number(effective, '1.0-2'),
         hint:
           original !== null && original !== effective
-            ? t('attempt.penalized', { original: number.format(original) })
+            ? t('attempt.penalized', { original: this.regional.number(original, '1.0-2') })
             : t('attempt.hint'),
         tone: 'primary',
       });
@@ -93,7 +95,7 @@ export class ReviewMetricsComponent {
       metrics.push({
         id: 'original',
         label: t('original.label'),
-        value: number.format(original),
+        value: this.regional.number(original, '1.0-2'),
         hint: t('original.hint'),
         tone: 'primary',
       });
@@ -111,7 +113,7 @@ export class ReviewMetricsComponent {
       });
     }
 
-    metrics.push(this.qualityMetric(number, t));
+    if (this.showTechnicalQuality()) metrics.push(this.qualityMetric(t));
 
     const late = this.late();
     if (late !== null) {
@@ -127,13 +129,17 @@ export class ReviewMetricsComponent {
   });
 
   private qualityMetric(
-    number: Intl.NumberFormat,
     t: (key: string, params?: Record<string, string | number>) => string,
   ): Metric {
     const quality = this.quality();
     const base = { id: 'quality', label: t('quality.label'), tone: 'neutral' as const };
     if (quality !== null) {
-      return { ...base, value: number.format(quality), of: '/ 100', hint: t('quality.hint') };
+      return {
+        ...base,
+        value: this.regional.number(quality, '1.0-2'),
+        of: '/ 100',
+        hint: t('quality.hint'),
+      };
     }
     if (this.technicalLoading() || this.technical() === null) {
       return { ...base, value: t('quality.loading'), hint: t('quality.hint') };

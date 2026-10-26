@@ -31,6 +31,8 @@ describe('GithubLinkPageComponent', () => {
   let list: ReturnType<typeof vi.fn>;
   let refreshFails = false;
   let links: { provider: string; username: string; linkedAt: string }[];
+  /** The OAuth callback left a notice for the providers list. */
+  let hasNotice = false;
 
   function setup(): void {
     navigate = vi.fn().mockResolvedValue(true);
@@ -63,7 +65,7 @@ describe('GithubLinkPageComponent', () => {
         {
           provide: GitLinkService,
           useValue: {
-            hasNotice: () => false,
+            hasNotice: () => hasNotice,
             list,
             takeNotice: () => null,
           },
@@ -86,6 +88,23 @@ describe('GithubLinkPageComponent', () => {
     click(t('onboarding.next'));
     click(t('onboarding.continue'));
   }
+
+  afterEach(() => {
+    hasNotice = false;
+  });
+
+  it('leaves the read of the links to the providers list when it has a notice to show', () => {
+    onboardingPending = true;
+    links = [];
+    hasNotice = true;
+    setup();
+
+    // One read, by the list: the page would ignore its own answer while the notice is shown.
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledWith({ quiet: true });
+    expect(host.textContent).toContain(t('onboarding.steps.repositories.body'));
+    expect(navigate).not.toHaveBeenCalled();
+  });
 
   it('shows a loading state and enters when a provider is already linked', () => {
     onboardingPending = false;

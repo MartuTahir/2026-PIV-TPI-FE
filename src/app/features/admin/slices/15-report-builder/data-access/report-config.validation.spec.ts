@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { ReportConfig } from '../../../data-access/reports.models';
 import { REPORT_CONFIG_ERROR_MESSAGES, validateReportConfig } from './report-config.validation';
 
@@ -12,6 +13,22 @@ const validConfig = (overrides: Partial<ReportConfig> = {}): ReportConfig => ({
 });
 
 describe('validateReportConfig', () => {
+  it('validateReportConfig_customLimits_checksBothConfiguredBoundaries', () => {
+    // GIVEN
+    const limits = { minDays: 2, defaultDays: 5, maxDays: 10 };
+    const config = (to: string): ReportConfig => validConfig({ from: '2026-09-01', to });
+
+    // WHEN / THEN
+    expect(validateReportConfig(config('2026-09-01'), '2026-10-01', limits)).toEqual([
+      'PERIOD_TOO_SHORT',
+    ]);
+    expect(validateReportConfig(config('2026-09-02'), '2026-10-01', limits)).toEqual([]);
+    expect(validateReportConfig(config('2026-09-10'), '2026-10-01', limits)).toEqual([]);
+    expect(validateReportConfig(config('2026-09-11'), '2026-10-01', limits)).toEqual([
+      'PERIOD_TOO_LONG',
+    ]);
+  });
+
   it('validateReportConfig_validConfig_returnsNoErrors', () => {
     // GIVEN / WHEN
     const errors = validateReportConfig(validConfig());

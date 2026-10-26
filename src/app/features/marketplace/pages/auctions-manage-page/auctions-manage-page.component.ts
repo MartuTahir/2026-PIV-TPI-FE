@@ -21,16 +21,11 @@ import {
   GenericIcon,
   GenericModal,
   GenericPagination,
-  GenericRadioGroup,
-  GenericRadioOption,
   GenericSearchField,
+  GenericFilterChipOption,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
-  GenericTable,
-  GenericTableAction,
-  GenericTableColumn,
-  GenericTableRow,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -41,7 +36,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { localDateTimeValue, withSeconds } from '../../data-access/auction-form';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+import { localDateTimeValue, toAuctionStart } from '../../data-access/auction-form';
 import {
   AuctionDraftSort,
   AuctionListItem,
@@ -50,6 +49,7 @@ import {
 import { AuctionManageService } from '../../data-access/auction-manage.service';
 import {
   AUCTION_STATUS_GROUPS,
+  AuctionAction,
   AuctionCardView,
   auctionStatusGroup,
   compareAuctionsBySchedule,
@@ -59,16 +59,18 @@ import {
 import { searchable } from '../../data-access/catalog-search';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
-import {
-  AuctionCardAction,
-  AuctionCardComponent,
-} from '../../ui/auction-card/auction-card.component';
+import { AuctionCardComponent } from '../../ui/auction-card/auction-card.component';
+import { AuctionRowComponent } from '../../ui/auction-row/auction-row.component';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+import { ManageMarketFilterComponent } from '../../ui/manage-market-filter/manage-market-filter.component';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
-const PAGE_SIZE = 12;
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
+const PAGE_SIZE = 8;
+const VIEW_KEY = 'tpi.view.marketplace.auctions';
 /** Staff lists are read whole (bounded per course) and filtered on the page. */
 const LIST_SIZE = 100;
 const MODES = ['ALL', 'VISIBLE', 'BLIND'] as const;
@@ -85,7 +87,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
 /**
  * Subastas section of the professor market: open auctions (`GET /auctions`), drafts and scheduled
  * ones (`GET /auctions/drafts`) and the ended and cancelled ones (history, still missing in
- * tpi-market) in one list, with state and bidding filters, search, order, cards or table, and the
+ * tpi-market) in one list, with state and bidding filters, search, order, cards or rows, and the
  * actions of each state behind a confirmation: open a draft now, schedule it, discard it, cancel
  * a scheduled or open auction.
  */
@@ -94,6 +96,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
   imports: [
     AnnouncePaginationDirective,
     AuctionCardComponent,
+    AuctionRowComponent,
     CourseClosedNoticeComponent,
     ErrorStateComponent,
     GenericButton,
@@ -105,13 +108,12 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
     GenericIcon,
     GenericModal,
     GenericPagination,
-    GenericRadioGroup,
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
-    GenericTable,
     GenericViewToggle,
     ManageForbiddenStateComponent,
+    ManageMarketFilterComponent,
     ManageMarketFrameComponent,
     ManageMarketNavComponent,
     OverlayFocusDirective,
@@ -131,9 +133,13 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
 
         @if (loadingFirstTime()) {
           <div aria-busy="true">
-            <div class="auctions-grid" aria-hidden="true">
+            <div class="auctions-grid" aria-hidden="true" [attr.data-view]="view()">
               @for (placeholder of placeholders; track placeholder) {
-                <generic-skeleton variant="card" />
+                @if (view() === 'list') {
+                  <generic-skeleton variant="text" [lines]="2" />
+                } @else {
+                  <generic-skeleton variant="card" />
+                }
               }
             </div>
           </div>
@@ -162,41 +168,33 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
           <app-manage-market-frame
             [filtersLabel]="'marketplace.professor.nav.filters' | t"
             [resultsLabel]="'marketplace.professor.nav.results' | t"
+            [activeFilters]="activeFiltersCount()"
+            (filtersCleared)="clearPanelFilters()"
           >
+            <generic-search-field
+              search
+              [label]="'marketplace.professor.auctions.searchLabel' | t"
+              [clearLabel]="'marketplace.manage.clearSearch' | t"
+              [placeholder]="'marketplace.professor.auctions.searchPlaceholder' | t"
+              [(value)]="searchQuery"
+            />
+
             <ng-container filters>
-              <generic-radio-group
-                name="auction-status"
+              <app-manage-market-filter
                 [label]="'marketplace.professor.auctions.statusLabel' | t"
                 [options]="statusOptions()"
                 [value]="statusFilter()"
-                (valueChange)="statusFilter.set($event ?? 'ALL')"
+                (valueChange)="statusFilter.set($event)"
               />
-              <generic-radio-group
-                name="auction-mode"
+              <app-manage-market-filter
                 [label]="'marketplace.professor.auctions.modeLabel' | t"
                 [options]="modeOptions()"
                 [value]="modeFilter()"
-                (valueChange)="modeFilter.set($event ?? 'ALL')"
+                (valueChange)="modeFilter.set($event)"
               />
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!hasFilters()"
-                (click)="clearFilters()"
-              >
-                {{ 'common.actions.clearFilters' | t }}
-              </generic-button>
             </ng-container>
 
             <ng-container toolbar>
-              <generic-search-field
-                class="search"
-                size="lg"
-                [label]="'marketplace.professor.auctions.searchLabel' | t"
-                [clearLabel]="'marketplace.manage.clearSearch' | t"
-                [placeholder]="'marketplace.professor.auctions.searchPlaceholder' | t"
-                [(value)]="searchQuery"
-              />
               <p class="count" role="status">{{ countLabel() }}</p>
               <generic-select
                 [ariaLabel]="'marketplace.professor.auctions.sortLabel' | t"
@@ -212,7 +210,8 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                 [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
                 [listLabel]="'marketplace.catalog.store.viewList' | t"
                 [listTitle]="'marketplace.catalog.store.viewListTitle' | t"
-                [(mode)]="view"
+                [mode]="view()"
+                (modeChange)="onViewChange($event)"
               />
               @if (!readOnly()) {
                 <a genericButton variant="primary" [routerLink]="createLink()">
@@ -256,21 +255,22 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                 }
               </ul>
             } @else {
-              <!-- TODO(ui-kit#pending): GenericTable in actionsMode="buttons" names each row button
-                   only with the action label ("Ver detalle"); it needs the row name (actionsLabelKey). -->
-              <generic-table
-                rowKey="id"
-                actionsMode="buttons"
-                [caption]="'marketplace.professor.auctions.table.caption' | t"
-                [emptyMessage]="'marketplace.professor.auctions.noMatch' | t"
-                [columns]="columns()"
-                [rows]="rows()"
-                [searchable]="false"
-                [pageSize]="rows().length"
-                [actions]="tableActions()"
-                [actionsHeader]="'marketplace.professor.auctions.table.actions' | t"
-                (actionClick)="openDetail($event.row)"
-              />
+              <ul
+                class="auctions-list"
+                [attr.aria-label]="'marketplace.professor.nav.auctions' | t"
+              >
+                @for (auction of pageItems(); track auction.id) {
+                  <li>
+                    <app-auction-row
+                      [auction]="auction"
+                      [detailLink]="detailLink(auction.id)"
+                      [readOnly]="readOnly()"
+                      [busy]="busyId() === auction.id"
+                      (action)="onAction(auction, $event)"
+                    />
+                  </li>
+                }
+              </ul>
             }
 
             @if (displayed().length > pageSize) {
@@ -380,6 +380,8 @@ export class AuctionsManagePageComponent {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
 
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
@@ -393,9 +395,11 @@ export class AuctionsManagePageComponent {
   readonly modeFilter = signal<string>('ALL');
   readonly searchQuery = signal('');
   readonly sort = signal<AuctionSort>('schedule');
-  readonly view = signal<ViewMode>('cards');
+  /** Cards by default; the choice is remembered for the next visit. */
+  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
   readonly pageSize = PAGE_SIZE;
-  protected readonly placeholders = Array.from({ length: 6 }, (_, index) => index);
+  /** One skeleton per auction of a page, shaped like the view. */
+  protected readonly placeholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   readonly open = this.service.openAuctions(this.course);
   readonly drafts = this.service.drafts(this.course, {
@@ -451,31 +455,27 @@ export class AuctionsManagePageComponent {
       : this.auctions().filter(auction => auction.mode === mode);
   });
 
-  readonly statusOptions = computed((): GenericRadioOption[] => {
+  readonly statusOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
     return (['ALL', ...AUCTION_STATUS_GROUPS] as const).map(value => ({
       value,
-      label: this.i18n.t('marketplace.professor.filterOption', {
-        label: this.i18n.t(`marketplace.professor.auctions.group.${value}`),
-        count:
-          value === 'ALL'
-            ? this.ofMode().length
-            : this.ofMode().filter(auction => auctionStatusGroup(auction.status) === value).length,
-      }),
+      label: this.i18n.t(`marketplace.professor.auctions.group.${value}`),
+      count:
+        value === 'ALL'
+          ? this.ofMode().length
+          : this.ofMode().filter(auction => auctionStatusGroup(auction.status) === value).length,
     }));
   });
 
-  readonly modeOptions = computed((): GenericRadioOption[] => {
+  readonly modeOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
     return MODES.map(value => ({
       value,
-      label: this.i18n.t('marketplace.professor.filterOption', {
-        label: this.i18n.t(`marketplace.professor.auctions.modeFilter.${value}`),
-        count:
-          value === 'ALL'
-            ? this.auctions().length
-            : this.auctions().filter(auction => auction.mode === value).length,
-      }),
+      label: this.i18n.t(`marketplace.professor.auctions.modeFilter.${value}`),
+      count:
+        value === 'ALL'
+          ? this.auctions().length
+          : this.auctions().filter(auction => auction.mode === value).length,
     }));
   });
 
@@ -492,6 +492,11 @@ export class AuctionsManagePageComponent {
       this.statusFilter() !== 'ALL' ||
       this.modeFilter() !== 'ALL' ||
       this.searchQuery().trim() !== '',
+  );
+
+  /** How many filters of the filters popover (not the search) are away from "all". */
+  readonly activeFiltersCount = computed(
+    () => Number(this.statusFilter() !== 'ALL') + Number(this.modeFilter() !== 'ALL'),
   );
 
   readonly displayed = computed((): AuctionCardView[] => {
@@ -531,41 +536,7 @@ export class AuctionsManagePageComponent {
       : this.i18n.t('marketplace.professor.auctions.countMany', { count });
   });
 
-  readonly columns = computed((): GenericTableColumn[] => {
-    this.i18n.lang();
-    const header = (key: string): string =>
-      this.i18n.t(`marketplace.professor.auctions.table.${key}`);
-    return [
-      { key: 'name', header: header('lot') },
-      { key: 'status', header: header('status') },
-      { key: 'mode', header: header('mode'), priority: 'secondary' },
-      { key: 'best', header: header('best'), align: 'right', priority: 'secondary' },
-      { key: 'ends', header: header('ends'), priority: 'secondary' },
-    ];
-  });
-
-  readonly rows = computed((): GenericTableRow[] =>
-    this.pageItems().map(auction => ({
-      id: auction.id,
-      name: auction.name,
-      status: auction.statusLabel,
-      mode: auction.modeShort,
-      best:
-        auction.bidAmount !== null
-          ? new Intl.NumberFormat(this.i18n.locale()).format(auction.bidAmount)
-          : auction.bidHidden
-            ? this.i18n.t('marketplace.professor.auctions.bid.hiddenShort')
-            : this.i18n.t('marketplace.professor.auctions.bid.noneShort'),
-      ends: auction.endsText,
-    })),
-  );
-
-  readonly tableActions = computed((): GenericTableAction[] => {
-    this.i18n.lang();
-    return [{ id: 'detail', label: this.i18n.t('marketplace.professor.auctions.actions.detail') }];
-  });
-
-  readonly createLink = computed(() => ['/marketplace/manage', this.courseId(), 'auctions', 'new']);
+  readonly createLink = computed(() => this.link(this.courseId(), 'auctions', 'new'));
 
   // Actions --------------------------------------------------------------------------------------
 
@@ -594,11 +565,12 @@ export class AuctionsManagePageComponent {
   });
 
   detailLink(id: string): readonly unknown[] {
-    return ['/marketplace/manage', this.courseId(), 'auctions', id];
+    return this.link(this.courseId(), 'auctions', id);
   }
 
-  openDetail(row: GenericTableRow): void {
-    void this.router.navigate(this.detailLink(String(row['id'])));
+  onViewChange(mode: ViewMode): void {
+    this.view.set(mode);
+    persistViewMode(VIEW_KEY, mode);
   }
 
   onSortChange(value: string): void {
@@ -607,9 +579,14 @@ export class AuctionsManagePageComponent {
   }
 
   clearFilters(): void {
+    this.clearPanelFilters();
+    this.searchQuery.set('');
+  }
+
+  /** Resets the filters of the popover and leaves the search as it is. */
+  clearPanelFilters(): void {
     this.statusFilter.set('ALL');
     this.modeFilter.set('ALL');
-    this.searchQuery.set('');
   }
 
   reloadAll(): void {
@@ -618,7 +595,7 @@ export class AuctionsManagePageComponent {
     this.history.reload();
   }
 
-  onAction(auction: AuctionCardView, action: AuctionCardAction): void {
+  onAction(auction: AuctionCardView, action: AuctionAction): void {
     if (this.readOnly() || this.busyId() !== null) return;
     this.target.set(auction);
     switch (action) {
@@ -674,7 +651,7 @@ export class AuctionsManagePageComponent {
     this.scheduleTried.set(true);
     const at = this.scheduleAt();
     if (!at) return;
-    const start = withSeconds(at);
+    const start = toAuctionStart(at);
     this.run(
       (course, auction) =>
         this.versioned(course, auction, version =>

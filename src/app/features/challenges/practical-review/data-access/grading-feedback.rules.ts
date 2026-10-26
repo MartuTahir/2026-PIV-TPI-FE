@@ -42,13 +42,13 @@ export function criterionLabel(
 /** @returns the grade as text, or null while there is none */
 export function gradeText(
   feedback: GradingFeedback | null | undefined,
-  locale?: string,
+  formatNumber: (value: number) => string,
 ): string | null {
   const grade = feedback?.grade;
   if (grade === null || grade === undefined || grade === '') return null;
   const value = typeof grade === 'number' ? grade : Number(grade);
   if (!Number.isFinite(value)) return String(grade);
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
+  return formatNumber(value);
 }
 
 /** @returns the position of a comment, e.g. `src/Calculator.java:10-12` */
@@ -233,4 +233,17 @@ export function editHasChanges(edit: GradingFeedbackEdit): boolean {
     edit.commentBodies !== undefined ||
     (edit.removedComments?.length ?? 0) > 0
   );
+}
+
+/**
+ * The summary the backend writes by itself when a grading plan is published
+ * (`GradingPlanPublicationService`): it says to read the breakdown, which is what the table
+ * already is, so it is never worth showing. A summary the evaluator wrote is not this text.
+ */
+const FIXED_PLAN_SUMMARY =
+  'Automatic evaluation completed. Consult the original criterion breakdown and required minima.';
+
+/** @returns whether the text is the fixed summary of a plan publication, which says nothing */
+export function isFixedPlanSummary(text: string | null | undefined): boolean {
+  return (text ?? '').trim() === FIXED_PLAN_SUMMARY;
 }

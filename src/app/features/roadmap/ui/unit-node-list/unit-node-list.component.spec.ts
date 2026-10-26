@@ -87,6 +87,20 @@ describe('UnitNodeListComponent', () => {
     expect(text).toContain('Contenido');
   });
 
+  it('marks the next node with words only, inside the kit card and with no frame of its own', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [pending]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput('nextNodeId', pending.id);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('.node-next')?.textContent).toContain('Siguiente paso');
+    expect(el.querySelector('.node-card-next')).toBeNull();
+    expect(el.querySelector('generic-card .node-card')).toBeTruthy();
+  });
+
   it('groups nodes into named semantic lists', () => {
     const el = render([read, pending, locked('n-3', 'no_lives', 'practical-challenge')]);
 
@@ -201,6 +215,59 @@ describe('UnitNodeListComponent', () => {
     expect(el.textContent).toContain('Contenido 2');
     expect(el.textContent).not.toContain('Título privado');
     expect(el.querySelector('a')).toBeNull();
+  });
+
+  it('says in which unit the blocker is when it is not this one, in the text and in the button', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      {
+        id: 'waiting',
+        type: 'theoretical-challenge',
+        status: 'available',
+        title: 'Quiz',
+        isMandatory: true,
+      },
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'fogged',
+      new Map([
+        ['waiting', { blockerId: 'far', blockerName: 'aaa', blockerUnit: 'Unidad VI - Japon' }],
+      ]),
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('completá primero «aaa», en Unidad VI - Japon, para llegar');
+    expect(text).toContain('Ir a aaa (Unidad VI - Japon)');
+  });
+
+  it('keeps the plain text when the blocker is in this same unit', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      {
+        id: 'waiting',
+        type: 'theoretical-challenge',
+        status: 'available',
+        title: 'Quiz',
+        isMandatory: true,
+      },
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'fogged',
+      new Map([['waiting', { blockerId: 'near', blockerName: 'aaa' }]]),
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('completá primero «aaa» para llegar');
+    expect(text).toContain('Ir a aaa');
+    expect(text).not.toContain('(');
   });
 
   const reasons: NodeBlockReason[] = [

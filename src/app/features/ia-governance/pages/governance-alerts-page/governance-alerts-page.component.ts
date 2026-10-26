@@ -6,7 +6,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { Router } from '@angular/router';
 
 import {
@@ -18,7 +19,10 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { LocalDateTimePipe } from '../../../../core/format';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { userErrorMessage } from '../../../../core/http/user-error-message';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { GovernanceEventType, IaGovernanceAlert } from '../../data-access/ia-governance.models';
@@ -29,10 +33,10 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 /** Page size of the console. The backend paginates; nothing is loaded eagerly. */
 const PAGE_SIZE = 10;
 
-/** Spanish label shown for each governance condition. */
+/** i18n key of the label shown for each governance condition. */
 const EVENT_LABELS: Record<GovernanceEventType, string> = {
-  CURSO_SIN_CALIBRACION: 'Curso sin calibración aprobada',
-  DESVIO_RECALIBRACION: 'Desvío en la recalibración',
+  CURSO_SIN_CALIBRACION: 'iaGovernance.alerts.event.CURSO_SIN_CALIBRACION',
+  DESVIO_RECALIBRACION: 'iaGovernance.alerts.event.DESVIO_RECALIBRACION',
 };
 
 /**
@@ -48,8 +52,8 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    DatePipe,
     DecimalPipe,
+    LocalDateTimePipe,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -63,20 +67,22 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
     <section class="alerts-page" aria-labelledby="alerts-heading">
       <header class="page-header">
         <div class="header-titles">
-          <generic-title id="alerts-heading" [level]="1">Gobernanza de IA</generic-title>
-          <p class="page-subtitle">
-            Alertas de calibración de los cursos sobre los que tenés responsabilidad.
-          </p>
+          <generic-title id="alerts-heading" [level]="1">
+            {{ 'iaGovernance.alerts.title' | t }}
+          </generic-title>
+          <p class="page-subtitle">{{ 'iaGovernance.alerts.subtitle' | t }}</p>
         </div>
         @if (isAdmin()) {
           <div class="header-filter">
-            <label class="filter-label" for="course-filter">Filtrar por curso</label>
+            <label class="filter-label" for="course-filter">
+              {{ 'iaGovernance.alerts.filterLabel' | t }}
+            </label>
             <input
               id="course-filter"
               class="filter-input"
               type="text"
               autocomplete="off"
-              placeholder="Identificador del curso"
+              [placeholder]="'iaGovernance.alerts.filterPlaceholder' | t"
               [value]="courseFilter() ?? ''"
               (input)="onCourseFilterChange($event)"
             />
@@ -86,7 +92,11 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
 
       @if (operationError()) {
         <div class="state-container error-banner-container" role="alert" aria-live="assertive">
-          <generic-callout tone="danger" [live]="false" title="Error en la operación">
+          <generic-callout
+            tone="danger"
+            [live]="false"
+            [title]="'iaGovernance.alerts.errors.markAsReadTitle' | t"
+          >
             <p>{{ operationError() }}</p>
           </generic-callout>
         </div>
@@ -94,28 +104,36 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
 
       @if (alertsResource.isLoading()) {
         <div class="state-container" role="status" aria-live="polite">
-          <generic-spinner label="Cargando alertas de gobernanza..." />
+          <generic-spinner [label]="'iaGovernance.alerts.loading' | t" />
         </div>
       } @else if (alertsResource.error()) {
         <div class="state-container" role="alert" aria-live="assertive">
-          <generic-callout tone="danger" [live]="false" title="Error al cargar las alertas">
-            <p>No fue posible obtener las alertas de gobernanza desde el servidor.</p>
+          <generic-callout
+            tone="danger"
+            [live]="false"
+            [title]="'iaGovernance.alerts.loadErrorTitle' | t"
+          >
+            <p>{{ loadErrorMessage() }}</p>
             <div class="callout-actions">
               <generic-button
                 variant="ghost"
                 size="sm"
                 (click)="onRetry()"
-                aria-label="Reintentar la carga de alertas de gobernanza"
+                [attr.aria-label]="'iaGovernance.alerts.retryAria' | t"
               >
-                Reintentar
+                {{ 'iaGovernance.alerts.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
         </div>
       } @else if (isEmpty()) {
-        <div class="state-container" role="region" aria-label="Sin alertas de gobernanza">
+        <div
+          class="state-container"
+          role="region"
+          [attr.aria-label]="'iaGovernance.alerts.emptyRegion' | t"
+        >
           <generic-empty-state
-            title="No hay alertas de gobernanza"
+            [title]="'iaGovernance.alerts.emptyTitle' | t"
             [description]="emptyDescription()"
           />
         </div>
@@ -128,22 +146,25 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
                   <app-alert-severity-badge [severity]="alert.severity" />
                   <span class="alert-event">{{ eventLabel(alert) }}</span>
                   @if (!alert.read) {
-                    <span class="alert-unread-dot" aria-label="Alerta sin leer"></span>
+                    <span
+                      class="alert-unread-dot"
+                      [attr.aria-label]="'iaGovernance.alerts.unread' | t"
+                    ></span>
                   }
                 </div>
                 <dl class="alert-facts">
                   <div class="fact">
-                    <dt>Curso</dt>
+                    <dt>{{ 'iaGovernance.alerts.course' | t }}</dt>
                     <dd>{{ courses.label(alert.courseId) }}</dd>
                   </div>
                   <div class="fact">
-                    <dt>Detectada</dt>
-                    <dd>{{ alert.eventDate | date: 'dd/MM/yyyy HH:mm' }}</dd>
+                    <dt>{{ 'iaGovernance.alerts.detected' | t }}</dt>
+                    <dd>{{ alert.eventDate | localDateTime }}</dd>
                   </div>
                   @if (alert.deviationMetric !== null) {
                     <div class="fact">
-                      <dt>Desvío</dt>
-                      <dd>{{ alert.deviationMetric | number: '1.0-2' }}%</dd>
+                      <dt>{{ 'iaGovernance.alerts.deviation' | t }}</dt>
+                      <dd>{{ alert.deviationMetric | number: '1.0-2' : locale() }}%</dd>
                     </div>
                   }
                 </dl>
@@ -154,10 +175,11 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
                   size="sm"
                   (click)="onOpenConsole(alert)"
                   [attr.aria-label]="
-                    'Abrir la consola de calibración del curso ' + courses.label(alert.courseId)
+                    'iaGovernance.alerts.openConsoleAria'
+                      | t: { course: courses.label(alert.courseId) }
                   "
                 >
-                  Abrir consola
+                  {{ 'iaGovernance.alerts.openConsole' | t }}
                 </generic-button>
                 @if (!alert.read) {
                   <generic-button
@@ -165,10 +187,11 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
                     size="sm"
                     (click)="onMarkAsRead(alert)"
                     [attr.aria-label]="
-                      'Marcar como leída la alerta del curso ' + courses.label(alert.courseId)
+                      'iaGovernance.alerts.markReadAria'
+                        | t: { course: courses.label(alert.courseId) }
                     "
                   >
-                    Marcar como leída
+                    {{ 'iaGovernance.alerts.markRead' | t }}
                   </generic-button>
                 }
               </div>
@@ -196,6 +219,7 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
           [previousLabel]="'common.pagination.previous' | t"
           [nextLabel]="'common.pagination.next' | t"
           [pageLabel]="'common.pagination.page' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
         />
       }
     </section>
@@ -349,6 +373,11 @@ export class GovernanceAlertsPageComponent {
   private readonly governanceService = inject(IaGovernanceService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+
+  /** Locale of the language, for the numbers of the template. */
+  protected readonly locale = computed(() => this.i18n.locale());
 
   /** Only an admin may widen the scope; the backend ignores the filter otherwise. */
   readonly isAdmin = this.tokenStore.isAdmin;
@@ -387,6 +416,21 @@ export class GovernanceAlertsPageComponent {
   /** Whether another page follows the current one. */
   readonly hasNext = computed(() => this.alertsResource.value()?.hasNext ?? false);
 
+  private readonly errorStatus = computed(() => {
+    const error: unknown = this.alertsResource.error();
+    return httpStatusOf(error);
+  });
+
+  readonly loadErrorMessage = computed(() => {
+    this.i18n.lang();
+    const status = this.errorStatus();
+    if (status === 403) return this.i18n.t('iaGovernance.alerts.loadErrors.forbidden');
+    if (status === 0) return this.i18n.t('iaGovernance.alerts.loadErrors.offline');
+    if (status !== null && status >= 500)
+      return this.i18n.t('iaGovernance.alerts.loadErrors.server');
+    return this.i18n.t('iaGovernance.alerts.loadErrors.generic');
+  });
+
   /** Whether the console loaded successfully and has nothing to show. */
   readonly isEmpty = computed(
     () =>
@@ -396,11 +440,12 @@ export class GovernanceAlertsPageComponent {
   );
 
   /** Tells an empty inbox apart from a filter that matched nothing. */
-  readonly emptyDescription = computed(() =>
-    this.courseFilter()
-      ? 'Ningún curso coincide con el filtro aplicado.'
-      : 'No hay cursos con problemas de calibración pendientes.',
-  );
+  readonly emptyDescription = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.courseFilter() ? 'iaGovernance.alerts.empty.filtered' : 'iaGovernance.alerts.empty.none',
+    );
+  });
 
   constructor() {
     // Ask for the name of each course the page lists.
@@ -415,13 +460,13 @@ export class GovernanceAlertsPageComponent {
   }
 
   /**
-   * Spanish label of the governance condition that produced an alert.
+   * Label of the governance condition that produced an alert, in the language of the app.
    *
    * @param alert alert to label.
    * @returns the label.
    */
   eventLabel(alert: IaGovernanceAlert): string {
-    return EVENT_LABELS[alert.eventType];
+    return this.i18n.t(EVENT_LABELS[alert.eventType]);
   }
 
   /**
@@ -494,8 +539,16 @@ export class GovernanceAlertsPageComponent {
         this.operationError.set(null);
         this.alertsResource.reload();
       },
-      error: () => {
-        this.operationError.set('No fue posible marcar la alerta como leída.');
+      error: (error: unknown) => {
+        // The service skips the global toast: this toast is the only one, and it stays visible
+        // after onOpenConsole navigates away from the banner.
+        const message = userErrorMessage(
+          error,
+          this.i18n,
+          this.i18n.t('iaGovernance.alerts.errors.markAsRead'),
+        );
+        this.operationError.set(message);
+        this.toast.error(message);
       },
     });
   }

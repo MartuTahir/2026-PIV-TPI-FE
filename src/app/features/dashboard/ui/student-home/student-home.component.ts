@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
@@ -11,7 +12,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { MyAttempt, myAttemptAction } from '../../../challenges/data-access/my-attempts.models';
@@ -28,6 +29,7 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
   imports: [
     RouterLink,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
@@ -105,7 +107,10 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
           @if (attempts.isLoading()) {
             <generic-skeleton variant="text" [lines]="3" />
           } @else if (attempts.error()) {
-            <generic-empty-state [description]="'homeSummary.unavailable' | t" />
+            <generic-empty-state [description]="'homeSummary.loadError' | t" />
+            <generic-button variant="ghost" size="sm" (click)="attempts.reload()">
+              {{ 'homeSummary.retry' | t }}
+            </generic-button>
           } @else if (completed().length === 0 && inProgress().length === 0) {
             <generic-empty-state [description]="'homeSummary.student.noAttempts' | t" />
           } @else {
@@ -143,31 +148,6 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
           <p class="caption">{{ 'homeSummary.student.scoreNote' | t }}</p>
         </section>
       </generic-card>
-
-      <generic-card padding="md">
-        <section aria-labelledby="my-progress-heading" class="progress-section">
-          <div class="panel-head">
-            <generic-title [level]="2" id="my-progress-heading">
-              {{ 'homeSummary.student.progressTitle' | t }}
-            </generic-title>
-          </div>
-          @if (visibleCourses().length === 0) {
-            <generic-empty-state [description]="'homeSummary.student.noCourses' | t" />
-          } @else {
-            <ul class="rows">
-              @for (course of visibleCourses(); track course.id) {
-                <li>
-                  <generic-list-item
-                    [title]="course.courseBaseName"
-                    [meta]="progressMeta(course.id)"
-                    [link]="progressRoute(course.id)"
-                  />
-                </li>
-              }
-            </ul>
-          }
-        </section>
-      </generic-card>
     </div>
   `,
   styleUrl: './student-home.component.css',
@@ -175,7 +155,6 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
 })
 export class StudentHomeComponent {
   private readonly router = inject(Router);
-  private readonly i18n = inject(I18nPort);
   private readonly stats = inject(CourseStudentStatsService).statsByCourse;
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
   protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 3));
@@ -183,22 +162,6 @@ export class StudentHomeComponent {
   protected readonly courseCards = computed(() =>
     this.cohorts().map(cohort => toStudentCourse(cohort, this.stats().get(cohort.id))),
   );
-
-  /** Level and XP of one course, or a short pending note while Roadmap has not answered. */
-  protected progressMeta(cohortId: string): string {
-    const stats = this.stats().get(cohortId);
-    if (stats?.level === undefined || stats?.xp === null) {
-      return this.i18n.t('homeSummary.student.progressPending');
-    }
-    return this.i18n.t('homeSummary.student.progressMeta', {
-      level: stats.level,
-      xp: stats.xp,
-    });
-  }
-
-  protected progressRoute(cohortId: string): string {
-    return `/courses/${cohortId}/progress`;
-  }
 
   protected readonly attempts = inject(MyAttemptsService).resource(() => ({
     page: 0,

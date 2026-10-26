@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -16,7 +17,6 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
   GenericPagination,
@@ -39,6 +39,7 @@ import {
   readRankingPickerView,
   storeRankingPickerView,
 } from '../../data-access/ranking-view-preference';
+import { compareText } from '../../../../core/format';
 
 /** How the courses of each year are ordered; the years always go from the newest. */
 export type PickerSort = 'recent' | 'nameAsc' | 'nameDesc';
@@ -74,6 +75,13 @@ export interface PickerStateChange {
   firstPage: boolean;
 }
 
+/** How many students of a course are in each zone, shown on its ranking card. */
+export interface CourseStandingCounts {
+  promo: number;
+  regular: number;
+  risk: number;
+}
+
 /** One year of the page, with how many courses that year has in all the pages. */
 interface YearGroup {
   year: string;
@@ -98,7 +106,6 @@ interface YearGroup {
     AnnouncePaginationDirective,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
     GenericPagination,
@@ -121,6 +128,8 @@ export class RankingCoursePickerComponent {
   readonly student = input(false);
   /** Query params of the page's URL, where the picker's state lives. */
   readonly params = input<ParamMap>(convertToParamMap({}));
+  /** Staff-only zone counts per course, loaded by the ranking page. */
+  readonly standings = input<ReadonlyMap<string, CourseStandingCounts>>(new Map());
 
   /** A filter, order, view or page change, for the page to write in the URL. */
   readonly stateChange = output<PickerStateChange>();
@@ -139,9 +148,9 @@ export class RankingCoursePickerComponent {
     const value = this.params().get('sort');
     return SORTS.includes(value as PickerSort) ? (value as PickerSort) : 'recent';
   });
-  protected readonly showArchived = computed(
-    () => !this.student() && this.params().get('archived') === '1',
-  );
+  /** Local copy of the switch: it applies even before the URL round-trip comes back. */
+  private readonly archived = linkedSignal(() => this.params().get('archived') === '1');
+  protected readonly showArchived = computed(() => !this.student() && this.archived());
   protected readonly view = computed<ViewMode>(() => {
     const value = this.params().get('view');
     return value === 'cards' || value === 'list' ? value : readRankingPickerView();
@@ -226,8 +235,9 @@ export class RankingCoursePickerComponent {
     const query = this.query().toLowerCase();
     const year = this.year();
     const sort = this.sort();
+    const locale = this.i18n.locale();
     const byName = (a: PickerCourse, b: PickerCourse): number =>
-      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+      compareText(a.name, b.name, locale, { sensitivity: 'base' });
     return this.visible()
       .filter(c => !year || c.year === year)
       .filter(
@@ -294,6 +304,7 @@ export class RankingCoursePickerComponent {
   }
 
   protected onArchived(checked: boolean): void {
+    this.archived.set(checked);
     this.update({ archived: checked ? '1' : null });
   }
 
@@ -308,6 +319,7 @@ export class RankingCoursePickerComponent {
 
   protected clearFilters(): void {
     this.searchText.set('');
+    this.archived.set(false);
     this.update({ q: null, year: null, archived: null });
   }
 

@@ -4,6 +4,7 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -20,6 +21,7 @@ import {
   GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
+  GenericIcon,
   GenericPopover,
   GenericSearchField,
   GenericSelect,
@@ -66,6 +68,7 @@ import {
     GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
+    GenericIcon,
     GenericPopover,
     GenericSearchField,
     GenericSelect,
@@ -327,6 +330,16 @@ import {
                   />
                 </generic-disclosure>
                 <div class="marks__actions">
+                  @if (mark.evidenceEventIds[0]; as firstFact) {
+                    <generic-button
+                      variant="link"
+                      size="sm"
+                      (click)="eventSelected.emit(firstFact)"
+                    >
+                      {{ 'evidencePanel.review.marks.viewEvidence' | t }}
+                      <generic-icon name="arrow-right" [size]="16" aria-hidden="true" />
+                    </generic-button>
+                  }
                   @if (canConfirm(mark.state)) {
                     <generic-button
                       variant="secondary"
@@ -335,16 +348,6 @@ import {
                       (click)="move(mark, 'CONFIRMED')"
                     >
                       {{ 'evidencePanel.review.marks.confirm' | t }}
-                    </generic-button>
-                  }
-                  @if (canAppeal(mark.state)) {
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="submitting()"
-                      (click)="move(mark, 'APPEALED')"
-                    >
-                      {{ 'evidencePanel.review.marks.appeal' | t }}
                     </generic-button>
                   }
                   @if (canDiscard(mark.state)) {
@@ -575,6 +578,8 @@ export class EvidenceReviewMarksComponent {
   readonly hasMoreCandidates = input(false);
   readonly candidatesLoading = input(false);
   readonly moreCandidates = output<void>();
+  /** How many marks the attempt has once they load, for the count beside the tab. */
+  readonly countChanged = output<number>();
   readonly pickerOpen = linkedSignal(() => {
     this.attemptId();
     return false;
@@ -619,6 +624,10 @@ export class EvidenceReviewMarksComponent {
   );
   readonly loading = computed(() => this.marksResource.isLoading());
   readonly loadFailed = computed(() => Boolean(this.marksResource.error()));
+
+  constructor() {
+    effect(() => this.countChanged.emit(this.marks().length));
+  }
 
   readonly motive = linkedSignal<ReviewMotive | ''>(() => {
     this.attemptId();
@@ -776,10 +785,6 @@ export class EvidenceReviewMarksComponent {
 
   canConfirm(state: string): boolean {
     return state === 'OPEN' || state === 'APPEALED';
-  }
-
-  canAppeal(state: string): boolean {
-    return state === 'CONFIRMED';
   }
 
   canDiscard(state: string): boolean {

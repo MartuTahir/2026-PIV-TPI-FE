@@ -51,12 +51,12 @@ describe('LlmProviderCardComponent', () => {
   }
 
   describe('content', () => {
-    it('showsOnlyTheEssentials_nameProtocolDestinationStatusAndHowManyFunctionsUseIt', () => {
+    it('showsOnlyTheEssentials_nameProtocolDestinationAndHowManyFunctionsUseIt', () => {
       const host = render(GROQ_CARD);
 
       expect(text(host)).toContain('Groq');
       expect(text(host)).toContain('OpenAI compatible · api.groq.com');
-      expect(text(host)).toContain('Activo');
+      expect(text(host)).not.toContain('Activo');
       expect(text(host)).toContain('Usado por 2 funciones');
     });
 
@@ -332,5 +332,15 @@ describe('LlmProviderCardComponent', () => {
 
       expect(follows & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
+  });
+  it('switchingToRowsClosesTheActionsMenuOverlay', () => {
+    const host = render(GROQ_CARD);
+    host.querySelector<HTMLButtonElement>('generic-dropdown button')!.click();
+    fixture.detectChanges();
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    fixture.componentRef.setInput('layout', 'row');
+    fixture.detectChanges();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.querySelector('.cdk-overlay-backdrop-showing')).toBeNull();
   });
 });

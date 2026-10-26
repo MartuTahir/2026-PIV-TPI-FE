@@ -72,19 +72,8 @@ export const EVENTS_PAGE_SIZE = 10;
                 <generic-badge tone="neutral" size="sm">{{ row.scope }}</generic-badge>
               }
               @case ('COURSE') {
-                @if (row.courseHint) {
-                  <!-- No readable name: the id goes to the tooltip, never into the cell. -->
-                  <generic-badge
-                    tone="neutral"
-                    appearance="outline"
-                    size="sm"
-                    [explanation]="row.courseHint"
-                  >
-                    {{ row.scope }}
-                  </generic-badge>
-                } @else {
-                  <span class="cell-course">{{ row.scope }}</span>
-                }
+                <!-- The course name, or "Curso sin nombre": never a piece of the id. -->
+                <span class="cell-course">{{ row.scope }}</span>
               }
               @default {
                 <span aria-hidden="true">—</span>
@@ -148,7 +137,7 @@ export class IngestionEventsTableComponent {
       sourceTeam: event.sourceTeam,
       topic: event.topic,
       // The table sorts by this value, so the column sorts by what is shown.
-      eventType: eventLabel(event.eventType),
+      eventType: eventLabel(event.eventType, this.i18n),
       eventTypeCode: event.eventType,
       producer: event.producer,
       occurredAt: formatDate(event.occurredAt, EVENT_TIMESTAMP_FORMAT, this.locale),
@@ -159,9 +148,9 @@ export class IngestionEventsTableComponent {
   });
 
   /**
-   * Scope cells of one event. `scope` is the text shown, so the column sorts by what is read;
-   * `scopeKind` is empty when the scope is missing or unknown, and `courseHint` holds the course id
-   * for the tooltip only when the course has no readable name.
+   * Scope cells of one event. `scope` is the text shown, so the column sorts by what is read, and
+   * `scopeKind` is empty when the scope is missing or unknown. A course without a readable name is
+   * "Curso sin nombre", as on every other screen: the id never reaches the table.
    */
   private scopeCells(
     event: IngestedEvent,
@@ -176,14 +165,6 @@ export class IngestionEventsTableComponent {
     } else if (kind === 'COURSE') {
       label = courseName ?? this.i18n.t('admin.courseCatalog.unnamed');
     }
-    return {
-      scope: label,
-      scopeKind: kind ?? '',
-      courseId: courseId === '' ? null : courseId,
-      courseHint:
-        courseId !== '' && courseName === undefined
-          ? this.i18n.t('admin.backoffice.ingestion.courseIdHint', { id: courseId })
-          : '',
-    };
+    return { scope: label, scopeKind: kind ?? '' };
   }
 }

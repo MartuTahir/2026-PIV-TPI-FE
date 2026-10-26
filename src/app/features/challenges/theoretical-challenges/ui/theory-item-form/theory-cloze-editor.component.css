@@ -1,153 +1,41 @@
+/* The editor takes the whole height of its column, so the points can sit at its foot. */
 :host {
-  display: contents;
-}
-
-.form-section {
-  border: 1px solid var(--tpi-border);
-  border-radius: 0.5rem;
-  padding: 1.5rem;
-  background: var(--tpi-surface);
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  flex: 1 0 auto;
 }
 
-.section-legend {
-  /* With its help beside the text, vertically centered. */
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-weight: 600;
-  font-size: 1.125rem;
-  color: var(--accent-secondary);
-  padding: 0 0.5rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.section-desc {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary);
-}
-
-.weights-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.cloze-blank-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  border: 1px dashed var(--tpi-border);
-  border-radius: 0.5rem;
-  padding: 1rem;
-}
-
-.cloze-blank-header {
-  display: flex;
-  flex-wrap: wrap;
+/* The head of a gap: its number, then its type and its points, in one line. */
+.cloze-blank-head {
   align-items: flex-end;
-  gap: 0.75rem;
 }
 
-.cloze-blank-title {
-  font-weight: 600;
-  align-self: center;
+/* Only the first gap names its fields; the others keep the names for readers only. */
+.sub-card + .sub-card .cloze-blank-head ::ng-deep .tpi-field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .cloze-blank-type {
-  flex: 1 1 12rem;
-}
-
-.cloze-blank-points {
-  flex: 0 1 7rem;
-}
-
-.cloze-numeric-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.cloze-numeric-row > * {
   flex: 1 1 10rem;
 }
 
-.item-badge {
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  color: var(--tpi-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
-  min-width: 1.5rem;
-  text-align: center;
+.cloze-blank-points {
+  flex: 0 1 6rem;
 }
 
-.options-list,
-.ordering-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.cloze-numeric-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
 }
 
-.option-row,
-.ordering-item-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem;
-  border: 1px solid var(--tpi-border);
-  border-radius: 0.375rem;
-  background: var(--bg-app);
-}
-
-.option-row.is-correct {
-  border-color: var(--accent-success);
-  background: rgb(74 222 128 / 5%);
-}
-
-.option-input-wrapper,
-.ordering-input {
+/* The points row: spread on the left, the bar filling the rest. */
+.cloze-points-bar {
   flex: 1;
-}
-
-.correct-selector-btn {
-  background: transparent;
-  border: 1px dashed var(--tpi-border);
-  color: var(--tpi-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.25rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.2s;
-}
-
-.correct-selector-btn:hover {
-  border-color: var(--accent-success);
-  color: var(--accent-success);
-}
-
-.correct-selector-btn.selected {
-  background: var(--accent-success);
-  border-color: var(--accent-success);
-  color: #000;
-}
-
-.section-actions {
-  display: flex;
-  gap: 0.75rem;
-  padding-top: 0.5rem;
-}
-
-.cloze-toolbar {
-  display: flex;
-  justify-content: flex-start;
+  min-width: 0;
 }
