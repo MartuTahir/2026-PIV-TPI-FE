@@ -46,7 +46,7 @@ function toBackendCategory(category: string): string {
   const cat = category.toUpperCase().trim();
   if (cat === 'CHAT' || cat === 'MESSAGES') return 'MENSAJES';
   if (cat === 'CHALLENGES') return 'DESAFIOS';
-  if (cat === 'GRADES' || cat === 'COURSES' || cat === 'ALERTS') return 'NOTAS';
+  if (cat === 'GRADES' || cat === 'COURSES') return 'NOTAS';
   if (cat === 'MARKET' || cat === 'AUCTIONS') return 'SUBASTAS';
   return 'SISTEMA';
 }
