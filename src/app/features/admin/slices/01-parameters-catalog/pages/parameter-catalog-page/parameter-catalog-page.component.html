@@ -73,7 +73,7 @@
                 {{ 'admin.backoffice.parameters.catalog.dynamicBadge' | t }}
               </generic-badge>
             }
-            @if (row['origin'] === 'MANUAL') {
+            @if (row.dynamic && row['origin'] === 'MANUAL') {
               <generic-badge tone="neutral" size="sm">
                 {{ 'admin.backoffice.parameters.catalog.noMicroBadge' | t }}
               </generic-badge>

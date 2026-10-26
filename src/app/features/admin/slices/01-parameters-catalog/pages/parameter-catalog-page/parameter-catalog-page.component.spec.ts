@@ -442,6 +442,45 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).not.toContain('PAR-21');
   });
 
+  it('should flag a dynamic parameter with no declared capability as not connected yet', async () => {
+    await createFixture({
+      value: [
+        {
+          key: 't10.custom.limit',
+          name: 'Custom limit',
+          value: 4,
+          version: 1,
+          status: 'CONFIRMED',
+          valueType: 'INTEGER',
+          dynamic: true,
+          origin: 'MANUAL',
+        },
+        {
+          key: 't10.declared.limit',
+          name: 'Declared limit',
+          value: 4,
+          version: 1,
+          status: 'CONFIRMED',
+          valueType: 'INTEGER',
+          dynamic: true,
+          origin: 'DECLARED',
+        },
+      ],
+    });
+
+    expect(rowOf('t10.custom.limit')?.textContent).toContain('Aún sin conexión');
+    expect(rowOf('t10.declared.limit')?.textContent).not.toContain('Aún sin conexión');
+  });
+
+  it('should not flag a PAR parameter as not connected: those are never declared by a microservice', async () => {
+    await createFixture({
+      value: [{ ...apiParameters[0], origin: 'MANUAL' }],
+    });
+
+    expect(rowOf('PAR-01')).not.toBeNull();
+    expect(rowOf('PAR-01')?.textContent).not.toContain('Aún sin conexión');
+  });
+
   it('should not list PAR-27: the system settings screen edits it', async () => {
     await createFixture({
       value: [

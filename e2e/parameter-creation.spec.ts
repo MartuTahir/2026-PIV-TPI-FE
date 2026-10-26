@@ -88,11 +88,11 @@ test('creates a catalog-backed parameter and keeps its canonical metadata', asyn
     .first()
     .click();
 
-  await page.getByRole('combobox', { name: 'Módulo responsable' }).selectOption('T02_COURSES');
-  await expect(page.getByText('El catálogo se recibió, pero no ofrece capacidades')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Área de la plataforma' }).selectOption('T02_COURSES');
+  await expect(page.getByText('Esta área no ofrece ajustes disponibles')).toBeVisible();
 
-  await page.getByRole('combobox', { name: 'Módulo responsable' }).selectOption('T10_ROADMAP');
-  const capabilityPicker = page.getByRole('combobox', { name: 'Capacidad del microservicio' });
+  await page.getByRole('combobox', { name: 'Área de la plataforma' }).selectOption('T10_ROADMAP');
+  const capabilityPicker = page.getByRole('combobox', { name: 'Ajuste disponible' });
   await capabilityPicker.fill('Profundidad máxima');
   await expect(page.getByRole('option', { name: /Profundidad máxima de reglas/ })).toBeVisible();
   await capabilityPicker.press('ArrowDown');
