@@ -26716,6 +26716,7 @@
       "downloadJson": "Download JSON",
       "errors": {
         "invalidJson": "The content is not valid JSON.",
+        "unreadableFile": "The file could not be read. Try again or paste its content.",
         "invalidObject": "The file must contain a JSON object.",
         "format": "The format must be tpi.challenge-create/v1.",
         "text": "A text field has an invalid format.",
