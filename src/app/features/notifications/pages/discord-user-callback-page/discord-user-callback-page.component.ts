@@ -18,7 +18,9 @@ import { PersonalPreferencesService } from '../../data-access/services/personal-
   template: `
     <div class="callback-card" role="status" aria-live="polite">
       <generic-spinner size="lg" />
-      <p class="working">{{ 'notifications.personalPreferences.discord.generating' | t }}</p>
+      <p class="working">
+        {{ 'notifications.personalPreferences.discord.callbackConfirming' | t }}
+      </p>
     </div>
   `,
   styles: [
@@ -39,8 +41,8 @@ import { PersonalPreferencesService } from '../../data-access/services/personal-
       }
       .working {
         margin: 0;
-        color: var(--tpi-text-secondary, #666);
-        font-size: 1.125rem;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-lead);
       }
     `,
   ],
@@ -60,13 +62,13 @@ export class DiscordUserCallbackPageComponent implements OnInit {
     const state = params.get('state');
 
     if (error) {
-      this.toast.error('Cancelaste la autorización de Discord.');
+      this.toast.error(this.i18n.t('notifications.personalPreferences.discord.callbackCancelled'));
       void this.navigateBack();
       return;
     }
 
     if (!code || !state) {
-      this.toast.error('La vinculación de Discord venció o no contiene los parámetros esperados.');
+      this.toast.error(this.i18n.t('notifications.personalPreferences.discord.callbackInvalid'));
       void this.navigateBack();
       return;
     }

@@ -34,7 +34,6 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
-import { joinedPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
 import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
@@ -295,8 +294,7 @@ export class NotificationsPageComponent {
     const authorId = chatNotificationAuthorId(item.title);
     const fromRoster = this.notices.nameFor(authorId);
     if (fromRoster) return fromRoster;
-    const person = authorId ? this.names.users().get(authorId) : undefined;
-    return person ? joinedPersonName(person.firstNames, person.lastNames) : null;
+    return this.names.nameOf(authorId);
   }
 
   cardDetail(item: UserNotification): string {

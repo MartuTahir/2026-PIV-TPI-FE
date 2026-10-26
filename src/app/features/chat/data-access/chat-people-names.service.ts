@@ -19,13 +19,29 @@ export const CHAT_PEOPLE_PAGE = 50;
 
 const PEOPLE_API = '/notifications/chat/directory/people';
 
+/** Directory and chat ids are UUIDs: compare them trimmed and lower-cased. */
+function idKey(id: string | null | undefined): string {
+  return id?.trim().toLowerCase() ?? '';
+}
+
+/** Name to show for a directory entry: first and last names, else its full name, else null. */
+function displayNameOf(person: ChatPersonName): string | null {
+  return (
+    joinedPersonName(person.firstNames, person.lastNames) ?? joinedPersonName(person.fullName, null)
+  );
+}
+
 /**
  * Names people for the chat list and the bell from the chat directory. Unlike the users profile,
  * the directory answers students too, so a student sees who wrote to them instead of a placeholder.
  *
- * Ids asked for in the same tick go out together, at most {@link CHAT_PEOPLE_PAGE} per request,
- * and each id is asked for once. A failed request is optional: its ids are forgotten so a later
- * call asks again, and the screen keeps its fallback meanwhile.
+ * Ids are compared trimmed and lower-cased, so the same person asked for as `ABC…` and `abc…` is
+ * one request and one entry. Ids asked for in the same tick go out together, at most
+ * {@link CHAT_PEOPLE_PAGE} per request, and each id is asked for once.
+ *
+ * Only entries that carry a real name are kept: an entry without one, or an id the response leaves
+ * out, stays unnamed so callers keep their own fallback (the public profile, the roster) instead of
+ * a placeholder. A failed request is optional: its ids are forgotten so a later call asks again.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatPeopleNamesService {
@@ -36,15 +52,16 @@ export class ChatPeopleNamesService {
   private flushScheduled = false;
   private readonly known = signal<ReadonlyMap<string, ChatPersonName>>(new Map());
 
-  /** People named so far, keyed by the id that was asked for. It only grows. */
+  /** People named so far, keyed by the trimmed, lower-cased id. It only grows. */
   readonly users: Signal<ReadonlyMap<string, ChatPersonName>> = this.known.asReadonly();
 
   /** Asks for the names of the given ids. Blank ids and ids already asked for are skipped. */
   request(ids: Iterable<string>): void {
     for (const id of ids) {
-      if (id && !this.asked.has(id)) {
-        this.asked.add(id);
-        this.queued.push(id);
+      const key = idKey(id);
+      if (key && !this.asked.has(key)) {
+        this.asked.add(key);
+        this.queued.push(key);
       }
     }
     if (this.queued.length > 0 && !this.flushScheduled) {
@@ -53,10 +70,12 @@ export class ChatPeopleNamesService {
     }
   }
 
-  /** Full name of `id` if the directory already named it. */
-  nameOf(id: string): string | null {
-    const person = this.known().get(id);
-    return person ? joinedPersonName(person.firstNames, person.lastNames) : null;
+  /** Full name of `id` if the directory already named it, whatever the casing of `id`. */
+  nameOf(id: string | null | undefined): string | null {
+    const key = idKey(id);
+    if (!key) return null;
+    const person = this.known().get(key);
+    return person ? displayNameOf(person) : null;
   }
 
   private flush(): void {
@@ -70,23 +89,30 @@ export class ChatPeopleNamesService {
 
   private fetch(ids: readonly string[]): void {
     this.http
-      .get<readonly ChatPersonName[]>(PEOPLE_API, {
+      .get<readonly ChatPersonName[] | null>(PEOPLE_API, {
         params: { ids: ids.join(',') },
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .subscribe({
-        next: people => {
-          const byId = new Map(people.map(person => [person.userId.toLowerCase(), person]));
-          this.known.update(current => {
-            const next = new Map(current);
-            for (const id of ids) {
-              const person = byId.get(id.toLowerCase());
-              if (person) next.set(id, person);
-            }
-            return next;
-          });
-        },
+        next: people => this.remember(ids, Array.isArray(people) ? people : []),
         error: () => ids.forEach(id => this.asked.delete(id)),
       });
+  }
+
+  /** Keeps the named entries of `people` that answer one of `ids`; a named entry wins a duplicate. */
+  private remember(ids: readonly string[], people: readonly ChatPersonName[]): void {
+    const wanted = new Set(ids);
+    const named = new Map<string, ChatPersonName>();
+    for (const person of people) {
+      const key = idKey(typeof person?.userId === 'string' ? person.userId : null);
+      if (!wanted.has(key) || named.has(key) || !displayNameOf(person)) continue;
+      named.set(key, person);
+    }
+    if (named.size === 0) return;
+    this.known.update(current => {
+      const next = new Map(current);
+      named.forEach((person, key) => next.set(key, person));
+      return next;
+    });
   }
 }

@@ -44,5 +44,3 @@ proxy.conf.community-local.cjs
 
 # ui-review reports are generated per run
 docs/skills/ui-review/reports/
-lint-errores.txt
-tests-notif.txt

@@ -18,7 +18,7 @@ import { ExternalGroupsService } from '../../data-access/services/external-group
   template: `
     <div class="callback-card" role="status" aria-live="polite">
       <generic-spinner size="lg" />
-      <p class="working">{{ 'notifications.personalPreferences.discord.generating' | t }}</p>
+      <p class="working">{{ 'notifications.externalGroups.inviteBotConfirming' | t }}</p>
     </div>
   `,
   styles: [
@@ -39,8 +39,8 @@ import { ExternalGroupsService } from '../../data-access/services/external-group
       }
       .working {
         margin: 0;
-        color: var(--tpi-text-secondary, #666);
-        font-size: 1.125rem;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-lead);
       }
     `,
   ],
@@ -73,14 +73,14 @@ export class DiscordBotCallbackPageComponent implements OnInit {
 
     if (error) {
       this.clearPendingStorage();
-      this.toast.error('Cancelaste la instalación del bot en Discord.');
+      this.toast.error(this.i18n.t('notifications.externalGroups.inviteBotCancelled'));
       void this.navigateBack();
       return;
     }
 
     if (!code || !state || !courseId) {
       this.clearPendingStorage();
-      this.toast.error('La invitación del bot venció o faltan parámetros requeridos.');
+      this.toast.error(this.i18n.t('notifications.externalGroups.inviteBotInvalid'));
       void this.navigateBack();
       return;
     }

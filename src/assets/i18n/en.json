@@ -23735,7 +23735,10 @@
         "unlinkConfirmMessage": "You will no longer receive personal notices on Discord. You can link it again at any time.",
         "dmUnreachableTitle": "Attention: direct messages not delivered",
         "dmUnreachable": "Enable direct messages from the bot or join the course server to receive alerts.",
-        "goToInvitations": "View server invitations"
+        "goToInvitations": "View server invitations",
+        "callbackConfirming": "Confirming your Discord link…",
+        "callbackCancelled": "You cancelled the Discord authorization.",
+        "callbackInvalid": "The Discord link expired or is missing the expected parameters."
       },
       "matrix": {
         "categoryHeader": "Category",
@@ -23850,7 +23853,10 @@
       "linkTelegramBot": "Link Telegram bot",
       "expiresAt": "Expires: {{ date }}",
       "loadError": "Could not load course groups.",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "inviteBotConfirming": "Confirming the Discord bot installation…",
+      "inviteBotCancelled": "You cancelled the Discord bot installation.",
+      "inviteBotInvalid": "The bot invitation expired or is missing required parameters."
     },
     "courseAlerts": {
       "title": "Early Inactivity Alerts",

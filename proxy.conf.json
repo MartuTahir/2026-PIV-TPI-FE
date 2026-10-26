@@ -1,5 +1,13 @@
 {
   "_README_INSTRUCCIONES": "Configuración de desarrollo para proxy inverso de Angular. Cada grupo (Tema 01 al 12) debe cambiar el puerto del 'target' por el puerto donde corre su microservicio local (ej. http://localhost:8081). Esto permite levantar el frontend y pegarle directo a su propio servicio sin necesidad de levantar el API Gateway.",
+
+  "/api/users": {
+    "_tema": "Tema 01 - Identidad y Usuarios (Auth/Registro/2FA/Perfil/Admin) - sin versionado en la ruta, ver core/config/api.config.ts",
+    "target": "http://localhost:8001",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
   "/api/users": {
     "_tema": "Tema 01 - Identidad y Usuarios (Directorio y Roles)",
     "target": "http://localhost:8001",
@@ -7,6 +15,7 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+
   "/api/v1/courses": {
     "_tema": "Tema 02 - Cursos y Matrícula (Comisiones/Padrón/Ciclo de Vida)",
     "target": "http://localhost:8080",
@@ -28,10 +37,15 @@
   },
   "/api/course": {
     "_tema": "Tema 02 - Cursos y Matrícula (Course Base y Cohortes)",
-    "target": "http://localhost:8001",
+    "target": "http://localhost:8080",
     "secure": false,
     "changeOrigin": true,
-    "logLevel": "debug"
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "2db91e4f-a408-4b4f-85ec-a68804984cad",
+      "X-User-Roles": "GESTOR"
+    }
   },
   "/api/v1/cohorts": {
     "_tema": "Tema 02 - Cursos y Matrícula (Cohortes)",
@@ -40,6 +54,7 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+
   "/api/v1/challenges": {
     "_tema": "Tema 03 - Motor de Desafíos (Publicación/Entregas/Estados)",
     "target": "http://localhost:8096",
@@ -78,6 +93,7 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+
   "/api/practical-challenge": {
     "_tema": "Tema 05 - Desafíos Prácticos (Consignas de Código/Suites)",
     "target": "http://localhost:8086",
@@ -92,6 +108,7 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+
   "/api/sandbox": {
     "_tema": "Tema 08 - Sandbox (Autograding y Validación de Configuración Docente)",
     "target": "http://localhost:8092",
@@ -111,6 +128,7 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+
   "/api/v1/ai-tutor": {
     "_tema": "Tema 07 - Evaluación LLM (Tutor IA Asistente en Vivo)",
     "target": "http://localhost:8007",
@@ -137,6 +155,7 @@
       "X-User-Roles": "PROFESSOR"
     }
   },
+
   "/api/v1/bank": {
     "_tema": "Tema 08 - Banco (Ledger Contable, Monedas, XP, Vidas)",
     "target": "http://localhost:8008",
@@ -151,6 +170,7 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+
   "/api/accounting": {
     "_tema": "Tema 08 - Accounting (tpi-accounting: saldo, vidas, inventario e historiales). Igual que /api/roadmap, es el prefijo real del gateway (accounting-service -> /api/accounting/**, sin /v1). Apunta directo al micro en :8090 (hay que publicar ese puerto del contenedor) con headers fijos mientras no haya Gateway local. X-User-Id es un alumno fijo de prueba. Los endpoints responden recien con APP_ACCOUNTS_QUERIES_ENABLED, APP_INVENTORY_QUERIES_ENABLED, APP_COINS_HISTORY_ENABLED y APP_LIVES_HISTORY_ENABLED en true; mientras tanto la pantalla de Accounting muestra el error de cada consulta, nunca el mock.",
     "target": "http://localhost:8090",
@@ -163,6 +183,7 @@
       "X-User-Roles": "STUDENT"
     }
   },
+
   "/api/market": {
     "_tema": "Tema 09 - Mercado (tpi-market real path, default port 8084). Endpoints: /api/market/courses/{id}/catalog (vitrina), /api/market/offers/{id} (o /api/v1/market/offers/{id}), /api/market/courses/{id}/orders (compra), /api/market/dev/mock-bank. Configurado con rol STUDENT por defecto para validar el flujo de alumno (inscripción, stock, compra e idempotencia). Para gestionar catálogo como docente, cambiar X-User-Roles a PROFESSOR o PROFESSOR,STUDENT.",
     "target": "http://localhost:8084",
@@ -175,6 +196,7 @@
       "X-User-Roles": "STUDENT"
     }
   },
+
   "/api/roadmap": {
     "_tema": "Tema 10 - Roadmap y Progreso. /api/roadmap (sin v1) NO es un workaround temporal: es el contrato real del API Gateway ya mergeado a main (tpi-api-gateway, AllowlistRouteLocator + GatewayRoutingProperties.serviceIdToPathSegment). El gateway genera una ruta por servicio Eureka como /api/{serviceId sin el sufijo '-service'}/**, sin versión: roadmap-service -> /api/roadmap/**. Ningún micro de esta plataforma va a tener /v1/ una vez que hable con el gateway real, aunque casi todas las demás entradas de este archivo todavía lo asuman. Headers fijos mientras no haya Gateway local. X-User-Roles lleva PROFESSOR,ADMIN,STUDENT a la vez (GatewayHeadersFilter soporta múltiples roles separados por coma): ADMIN salta el chequeo de dueño de curso en requireOwner() (PROFESSOR solo, sin ADMIN, hoy da 503: dueño pendiente de Courses/Tema 02), PROFESSOR queda disponible para las rutas de docente y STUDENT habilita /nodes/{id}/read (hasRole('STUDENT') estricto, no hasAnyRole). X-User-Id es el alumno demo insertado a mano en student_course para el curso de prueba 11111111-...-111 (ver DEMO_STUDENT_ID en data-access/mocks/seed.ts) — sin esa fila, getProgress/markContentRead dan 403 student.not-enrolled.",
     "target": "http://localhost:8010",
@@ -193,24 +215,14 @@
     "ws": true,
     "secure": false,
     "changeOrigin": true,
-    "logLevel": "debug",
-    "headers": {
-      "X-Principal-Type": "user",
-      "X-User-Id": "00000000-0000-4000-8000-000000000002",
-      "X-User-Roles": "PROFESSOR,STUDENT"
-    }
+    "logLevel": "debug"
   },
   "/api/v1/notifications": {
     "_tema": "Tema 11 - alias legado de la campana. El contrato real es /api/notifications.",
     "target": "http://localhost:8080",
     "secure": false,
     "changeOrigin": true,
-    "logLevel": "debug",
-    "headers": {
-      "X-Principal-Type": "user",
-      "X-User-Id": "00000000-0000-4000-8000-000000000002",
-      "X-User-Roles": "PROFESSOR,STUDENT"
-    }
+    "logLevel": "debug"
   },
   "/api/docente": {
     "_tema": "Tema 11 - Social y Notificaciones (Publicación de Desafíos: POST /docente/desafios/{id}/publish)",
@@ -246,6 +258,7 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+
   "/api/administration": {
     "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: gobernanza y catálogo de parámetros globales PAR). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
     "target": "http://localhost:8098",
@@ -282,6 +295,7 @@
       "X-User-Roles": "ADMIN"
     }
   },
+
   "/api": {
     "_tema": "FALLBACK GENERAL: Si tenés levantado el API Gateway unificado (ej: :8080), cualquier ruta no interceptada arriba cae acá",
     "target": "http://localhost:8080",

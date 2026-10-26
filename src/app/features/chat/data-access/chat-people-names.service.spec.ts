@@ -82,4 +82,106 @@ describe('ChatPeopleNamesService', () => {
     http.expectOne(req => req.url.endsWith('/directory/people')).flush([]);
     expect(service.nameOf(TEACHER)).toBeNull();
   });
+
+  it('treats the same id in another casing as one person, one request and one entry', async () => {
+    service.request([TEACHER.toUpperCase(), ` ${TEACHER} `]);
+    await settle();
+
+    const request = http.expectOne(req => req.url.endsWith('/directory/people'));
+    expect(request.request.params.get('ids')).toBe(TEACHER);
+    request.flush([
+      {
+        user_id: TEACHER.toUpperCase(),
+        first_names: 'Ana',
+        last_names: 'Paz',
+        full_name: 'Ana Paz',
+        role: 'PROFESSOR',
+      },
+    ]);
+
+    expect(service.nameOf(TEACHER)).toBe('Ana Paz');
+    expect(service.nameOf(TEACHER.toUpperCase())).toBe('Ana Paz');
+    service.request([TEACHER.toUpperCase()]);
+    await settle();
+    http.expectNone(req => req.url.endsWith('/directory/people'));
+  });
+
+  it('falls back to the full name when the first and last names come empty', async () => {
+    service.request([TEACHER]);
+    await settle();
+    http
+      .expectOne(req => req.url.endsWith('/directory/people'))
+      .flush([
+        {
+          user_id: TEACHER,
+          first_names: '',
+          last_names: null,
+          full_name: 'Ana Paz',
+          role: 'PROFESSOR',
+        },
+      ]);
+
+    expect(service.nameOf(TEACHER)).toBe('Ana Paz');
+  });
+
+  it('keeps no entry for people the directory names with a placeholder or not at all', async () => {
+    service.request([TEACHER, STUDENT]);
+    await settle();
+    http
+      .expectOne(req => req.url.endsWith('/directory/people'))
+      .flush([
+        {
+          user_id: TEACHER,
+          first_names: '',
+          last_names: '',
+          full_name: TEACHER,
+          role: 'PROFESSOR',
+        },
+        {
+          user_id: null,
+          first_names: 'Sin',
+          last_names: 'Id',
+          full_name: 'Sin Id',
+          role: 'STUDENT',
+        },
+      ]);
+
+    expect(service.nameOf(TEACHER)).toBeNull();
+    expect(service.nameOf(STUDENT)).toBeNull();
+    expect(service.users().size).toBe(0);
+  });
+
+  it('keeps the named entry when the directory repeats an id', async () => {
+    service.request([STUDENT]);
+    await settle();
+    http
+      .expectOne(req => req.url.endsWith('/directory/people'))
+      .flush([
+        { user_id: STUDENT, first_names: '', last_names: '', full_name: '', role: 'STUDENT' },
+        {
+          user_id: STUDENT,
+          first_names: 'Luz',
+          last_names: 'Gil',
+          full_name: 'Luz Gil',
+          role: 'STUDENT',
+        },
+        {
+          user_id: STUDENT,
+          first_names: 'Otra',
+          last_names: 'Persona',
+          full_name: '',
+          role: 'STUDENT',
+        },
+      ]);
+
+    expect(service.nameOf(STUDENT)).toBe('Luz Gil');
+  });
+
+  it('survives an empty body', async () => {
+    service.request([TEACHER]);
+    await settle();
+    http.expectOne(req => req.url.endsWith('/directory/people')).flush(null);
+
+    expect(service.nameOf(TEACHER)).toBeNull();
+  });
 });
