@@ -118,190 +118,202 @@
       </div>
     }
 
-    <section class="rubric" aria-labelledby="challenge-calibration-rubric">
-      <h3 id="challenge-calibration-rubric">
-        {{ 'courses.calibration.challenge.rubric.title' | t }}
-      </h3>
-      <p class="hint">{{ 'courses.calibration.challenge.rubric.body' | t }}</p>
-      <a
-        genericButton
-        variant="secondary"
-        size="sm"
-        [routerLink]="[
-          '/courses',
-          courseId(),
-          'settings',
-          'calibration',
-          'challenges',
-          challengeId(),
-          'rubric-overlay',
-        ]"
-      >
-        {{ 'courses.calibration.challenge.rubric.link' | t }}
-      </a>
-    </section>
+    <div class="cards">
+      <section class="rubric" aria-labelledby="challenge-calibration-rubric">
+        <h3 id="challenge-calibration-rubric">
+          {{ 'courses.calibration.challenge.rubric.title' | t }}
+        </h3>
+        <p class="hint">{{ 'courses.calibration.challenge.rubric.body' | t }}</p>
+        <a
+          genericButton
+          variant="secondary"
+          size="sm"
+          [routerLink]="[
+            '/courses',
+            courseId(),
+            'settings',
+            'calibration',
+            'challenges',
+            challengeId(),
+            'rubric-overlay',
+          ]"
+        >
+          {{ 'courses.calibration.challenge.rubric.link' | t }}
+        </a>
+      </section>
 
-    @if (canWrite()) {
-      <section class="own" aria-labelledby="challenge-calibration-own">
-        <h3 id="challenge-calibration-own">{{ 'courses.calibration.challenge.own.title' | t }}</h3>
-        <p class="hint">{{ 'courses.calibration.challenge.own.onlyGoldenSet' | t }}</p>
+      @if (canWrite()) {
+        <section class="own" aria-labelledby="challenge-calibration-own">
+          <h3 id="challenge-calibration-own">
+            {{ 'courses.calibration.challenge.own.title' | t }}
+          </h3>
+          <p class="hint">{{ 'courses.calibration.challenge.own.onlyGoldenSet' | t }}</p>
 
-        @switch (step()) {
-          @case ('idle') {
-            <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="useOwn()">
-              {{
-                (source() === 'CHALLENGE'
-                  ? 'courses.calibration.challenge.own.recalibrate'
-                  : 'courses.calibration.challenge.own.start'
-                ) | t
-              }}
-            </generic-button>
-          }
-          @case ('golden-set') {
-            @if (goldenSetOptions().length === 0) {
-              <p class="hint">{{ 'courses.calibration.challenge.own.noGoldenSets' | t }}</p>
-              <a
-                genericButton
-                variant="secondary"
-                size="sm"
-                [routerLink]="['/courses', courseId(), 'settings', 'calibration']"
-                [queryParams]="{ tab: 'golden-set' }"
-              >
-                {{ 'courses.calibration.challenge.own.goToGoldenSets' | t }}
-              </a>
-            } @else {
-              <generic-select
-                [label]="'courses.calibration.challenge.own.goldenSet' | t"
-                [placeholder]="'courses.calibration.challenge.own.pickGoldenSet' | t"
-                [hint]="'courses.calibration.challenge.own.goldenSetHint' | t"
-                [options]="goldenSetOptions()"
-                [value]="selectedGoldenSet()"
-                (valueChange)="pickGoldenSet($event)"
-              />
-              <!-- ui-review: each step of the flow shows a single primary action -->
+          @switch (step()) {
+            @case ('idle') {
               <generic-button
                 variant="primary"
                 size="sm"
-                [disabled]="busy() || !selectedGoldenSet()"
-                (click)="applyGoldenSet()"
+                [block]="true"
+                [disabled]="busy()"
+                (click)="useOwn()"
               >
                 {{
-                  (running('goldenSet')
-                    ? 'courses.calibration.challenge.own.applyingGoldenSet'
-                    : 'courses.calibration.challenge.own.useGoldenSet'
+                  (source() === 'CHALLENGE'
+                    ? 'courses.calibration.challenge.own.recalibrate'
+                    : 'courses.calibration.challenge.own.start'
                   ) | t
                 }}
               </generic-button>
             }
-          }
-          @case ('ready') {
-            <p>{{ 'courses.calibration.challenge.own.readyBody' | t }}</p>
-            <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="startRun()">
-              {{
-                (busy()
-                  ? 'courses.calibration.challenge.own.starting'
-                  : 'courses.calibration.challenge.own.run'
-                ) | t
-              }}
-            </generic-button>
-          }
-          @case ('running') {
-            @if (run(); as current) {
-              <div class="run" [attr.aria-busy]="!runCheckLost()">
-                <generic-badge tone="primary">
-                  {{ 'courses.calibration.challenge.runState.' + current.state | t }}
-                </generic-badge>
-                <generic-progress
-                  [value]="current.progress ?? 0"
-                  [max]="100"
-                  [label]="'courses.calibration.challenge.own.progress' | t"
-                  [showPercent]="true"
-                />
-              </div>
-              @if (runCheckLost()) {
-                <generic-callout
-                  tone="warning"
-                  [title]="'courses.calibration.challenge.errors.title' | t"
-                  [live]="true"
+            @case ('golden-set') {
+              @if (goldenSetOptions().length === 0) {
+                <p class="hint">{{ 'courses.calibration.challenge.own.noGoldenSets' | t }}</p>
+                <a
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="['/courses', courseId(), 'settings', 'calibration']"
+                  [queryParams]="{ tab: 'golden-set' }"
                 >
-                  <p>{{ 'courses.calibration.challenge.own.runCheckLost' | t }}</p>
-                  <generic-button variant="secondary" size="sm" (click)="checkRunAgain()">
-                    {{ 'courses.calibration.challenge.own.checkAgain' | t }}
-                  </generic-button>
-                </generic-callout>
+                  {{ 'courses.calibration.challenge.own.goToGoldenSets' | t }}
+                </a>
+              } @else {
+                <generic-select
+                  [label]="'courses.calibration.challenge.own.goldenSet' | t"
+                  [placeholder]="'courses.calibration.challenge.own.pickGoldenSet' | t"
+                  [hint]="'courses.calibration.challenge.own.goldenSetHint' | t"
+                  [options]="goldenSetOptions()"
+                  [value]="selectedGoldenSet()"
+                  (valueChange)="pickGoldenSet($event)"
+                />
+                <!-- ui-review: each step of the flow shows a single primary action -->
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  [disabled]="busy() || !selectedGoldenSet()"
+                  (click)="applyGoldenSet()"
+                >
+                  {{
+                    (running('goldenSet')
+                      ? 'courses.calibration.challenge.own.applyingGoldenSet'
+                      : 'courses.calibration.challenge.own.useGoldenSet'
+                    ) | t
+                  }}
+                </generic-button>
+              }
+            }
+            @case ('ready') {
+              <p>{{ 'courses.calibration.challenge.own.readyBody' | t }}</p>
+              <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="startRun()">
+                {{
+                  (busy()
+                    ? 'courses.calibration.challenge.own.starting'
+                    : 'courses.calibration.challenge.own.run'
+                  ) | t
+                }}
+              </generic-button>
+            }
+            @case ('running') {
+              @if (run(); as current) {
+                <div class="run" [attr.aria-busy]="!runCheckLost()">
+                  <generic-badge tone="primary">
+                    {{ 'courses.calibration.challenge.runState.' + current.state | t }}
+                  </generic-badge>
+                  <generic-progress
+                    [value]="current.progress ?? 0"
+                    [max]="100"
+                    [label]="'courses.calibration.challenge.own.progress' | t"
+                    [showPercent]="true"
+                  />
+                </div>
+                @if (runCheckLost()) {
+                  <generic-callout
+                    tone="warning"
+                    [title]="'courses.calibration.challenge.errors.title' | t"
+                    [live]="true"
+                  >
+                    <p>{{ 'courses.calibration.challenge.own.runCheckLost' | t }}</p>
+                    <generic-button variant="secondary" size="sm" (click)="checkRunAgain()">
+                      {{ 'courses.calibration.challenge.own.checkAgain' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+              }
+            }
+            @case ('finished') {
+              @if (run(); as current) {
+                <div class="result">
+                  <generic-badge [tone]="runPassed() ? 'success' : 'danger'">
+                    {{ 'courses.calibration.challenge.runState.' + current.state | t }}
+                  </generic-badge>
+                  @if (current.mae_final !== undefined) {
+                    <dl class="numbers">
+                      <div>
+                        <dt>{{ 'courses.calibration.challenge.own.mae' | t }}</dt>
+                        <dd>
+                          {{
+                            'courses.calibration.challenge.own.versus'
+                              | t: { value: score(current.mae_final), limit: maxMae }
+                          }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{{ 'courses.calibration.challenge.own.maxError' | t }}</dt>
+                        <dd>
+                          {{
+                            'courses.calibration.challenge.own.versus'
+                              | t: { value: score(current.max_individual_error), limit: maxError }
+                          }}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p>
+                      {{
+                        (runMeetsPar14()
+                          ? 'courses.calibration.challenge.own.withinTolerance'
+                          : 'courses.calibration.challenge.own.outOfTolerance'
+                        ) | t
+                      }}
+                    </p>
+                  } @else if (current.failure_code) {
+                    <p>{{ 'courses.calibration.challenge.own.technicalFailure' | t }}</p>
+                  }
+                  <div class="row">
+                    @if (runPassed()) {
+                      <generic-button
+                        variant="primary"
+                        size="sm"
+                        [disabled]="busy()"
+                        (click)="activate()"
+                      >
+                        {{
+                          (running('activate')
+                            ? 'courses.calibration.challenge.own.activating'
+                            : 'courses.calibration.challenge.own.activate'
+                          ) | t
+                        }}
+                      </generic-button>
+                    } @else {
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        [disabled]="busy()"
+                        (click)="runAgain()"
+                      >
+                        {{ 'courses.calibration.challenge.own.runAgain' | t }}
+                      </generic-button>
+                    }
+                  </div>
+                </div>
               }
             }
           }
-          @case ('finished') {
-            @if (run(); as current) {
-              <div class="result">
-                <generic-badge [tone]="runPassed() ? 'success' : 'danger'">
-                  {{ 'courses.calibration.challenge.runState.' + current.state | t }}
-                </generic-badge>
-                @if (current.mae_final !== undefined) {
-                  <dl class="numbers">
-                    <div>
-                      <dt>{{ 'courses.calibration.challenge.own.mae' | t }}</dt>
-                      <dd>
-                        {{
-                          'courses.calibration.challenge.own.versus'
-                            | t: { value: score(current.mae_final), limit: maxMae }
-                        }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{{ 'courses.calibration.challenge.own.maxError' | t }}</dt>
-                      <dd>
-                        {{
-                          'courses.calibration.challenge.own.versus'
-                            | t: { value: score(current.max_individual_error), limit: maxError }
-                        }}
-                      </dd>
-                    </div>
-                  </dl>
-                  <p>
-                    {{
-                      (runMeetsPar14()
-                        ? 'courses.calibration.challenge.own.withinTolerance'
-                        : 'courses.calibration.challenge.own.outOfTolerance'
-                      ) | t
-                    }}
-                  </p>
-                } @else if (current.failure_code) {
-                  <p>{{ 'courses.calibration.challenge.own.technicalFailure' | t }}</p>
-                }
-                <div class="row">
-                  @if (runPassed()) {
-                    <generic-button
-                      variant="primary"
-                      size="sm"
-                      [disabled]="busy()"
-                      (click)="activate()"
-                    >
-                      {{
-                        (running('activate')
-                          ? 'courses.calibration.challenge.own.activating'
-                          : 'courses.calibration.challenge.own.activate'
-                        ) | t
-                      }}
-                    </generic-button>
-                  } @else {
-                    <generic-button
-                      variant="secondary"
-                      size="sm"
-                      [disabled]="busy()"
-                      (click)="runAgain()"
-                    >
-                      {{ 'courses.calibration.challenge.own.runAgain' | t }}
-                    </generic-button>
-                  }
-                </div>
-              </div>
-            }
-          }
-        }
-      </section>
-    } @else {
+        </section>
+      }
+    </div>
+
+    @if (!canWrite()) {
       <p class="hint">{{ 'courses.calibration.challenge.readOnly' | t }}</p>
     }
   }
