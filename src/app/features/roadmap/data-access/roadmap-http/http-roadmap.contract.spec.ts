@@ -16,7 +16,7 @@ import { authInterceptor } from '../../../../core/interceptors/auth.interceptor'
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { editedNodeWith } from '../../ui/entity-editor-dialog/editor-mappers';
+import { editedNodeFromEditor, editedNodeWith } from '../../ui/entity-editor-dialog/editor-mappers';
 import { RoadmapSelection } from '../roadmap/roadmap-selection';
 import {
   activitiesOf,
@@ -24,6 +24,7 @@ import {
   type Activity,
   type CatalogRelationType,
   type EditableActivity,
+  type NewActivity,
   type NodeRules,
   type Roadmap,
   type RoadmapRelation,
@@ -37,6 +38,7 @@ import type {
 } from './backend-graph-view.dto';
 import type {
   BackendContentLinkRequest,
+  BackendNodePatch,
   BackendNodeRequest,
   BackendNodeResponse,
   BackendRuleTreeRequest,
@@ -769,20 +771,23 @@ describe('HttpRoadmapAdapter wire contract (editor writes)', () => {
   });
 
   /**
-   * `PUT /nodes/{nodeId}` (full `NodeRequest`, T-41.2; audit row 9) plus
-   * `PATCH /nodes/{nodeId}/content` (HU-04). Called by `RoadmapStore.editActivity` on «Guardar
-   * datos» of the graph editor with `editedNodeWith(...)`. The PUT is a full replacement: every
-   * field it leaves out is cleared on the backend, so the body must carry what the node has.
+   * `PATCH /nodes/{nodeId}` (partial `NodePatch`, T-41.1) for an ordinary edit, the full
+   * `PUT /nodes/{nodeId}` (`NodeRequest`, T-41.2) only when the edit replaces the availability window
+   * or the challenge limits (`replaceBoundaries`), and `PATCH /nodes/{nodeId}/content` (HU-04) for
+   * the material. Called by `RoadmapStore.editActivity` on «Guardar datos» of the graph editor
+   * (`editedNodeWith`) and from the entity editor dialog. The PATCH must carry only what changed
+   * (anything extra overwrites a value the teacher did not touch); the PUT must carry everything
+   * (a field it omits is cleared).
    */
-  describe('PUT /nodes/{nodeId} (edit the data of a node)', () => {
+  describe('PATCH or PUT /nodes/{nodeId} (edit the data of a node)', () => {
     /*
-     * Contract: re-read, then PUT `BackendNodeRequest` with the edited and the kept fields. A node
-     * never moved gets position `0, 0` (audit row 9, lossy #4: pinned as it is, not as it should be).
-     * Given the teacher renames the practical challenge n-2
-     * When «Guardar datos» saves it
-     * Then GET /courses/c-1 is followed by a PUT with exactly this body, and the answer maps back.
+     * Contract: re-read, then PATCH `BackendNodePatch` with only the fields that differ from the
+     * saved node (`nodePatchFor`); positions, window and limits never travel on it.
+     * Given the teacher renames the practical challenge n-2 in «Guardar datos»
+     * When the adapter saves it
+     * Then GET /courses/c-1 is followed by a PATCH `{ name }` alone, and the answer maps back.
      */
-    it('re-reads the roadmap and PUTs the full node body of a challenge', () => {
+    it('re-reads the roadmap and PATCHes only the changed fields', () => {
       const current = editableNode(readRoadmap(), 'n-2');
       let saved: Activity | undefined;
       adapter
@@ -795,21 +800,8 @@ describe('HttpRoadmapAdapter wire contract (editor writes)', () => {
         .subscribe(activity => (saved = activity));
       flushRoadmapRead();
 
-      const request = expectRequest('PUT', '/nodes/n-2');
-      const expected: Wire<BackendNodeRequest> = {
-        type: 'PRACTICAL_CHALLENGE',
-        name: 'Desafío final',
-        sort_order: 2,
-        mandatory: true,
-        challenge_id: 'ch-1',
-        lives_policy: 'STANDARD',
-        icon_key: 'GENERIC_SWORD',
-        description: 'Resolver el ejercicio',
-        difficulty: 'MEDIUM',
-        // Never moved: no position_x/y on the read, sent back as 0 (audit row 9).
-        position_x: 0,
-        position_y: 0,
-      };
+      const request = expectRequest('PATCH', '/nodes/n-2');
+      const expected: Wire<BackendNodePatch> = { name: 'Desafío final' };
       expect(sentJson(request)).toEqual(expected);
       const answer: Wire<BackendNodeResponse> = {
         ...WIRE_ROADMAP.sections[0].nodes[1],
@@ -826,76 +818,148 @@ describe('HttpRoadmapAdapter wire contract (editor writes)', () => {
     });
 
     /*
-     * Contract: a saved position goes back as it is. A non-challenge still gets `lives_policy:
-     * 'STANDARD'` (`editedNodeFromEditor`), though `newNodeFromEditor` says the backend rejects it
-     * outside challenges: unverified for the PUT.
-     * Given the exam n-3 (saved at 120, 40) is renamed
-     * When «Guardar datos» saves it
-     * Then the PUT keeps position 120, 40 and carries no challenge fields.
+     * Contract: an edit equal to the saved node writes nothing: an empty `nodePatchFor` result
+     * sends no PATCH (nor PUT) and the caller gets the node as it was read.
+     * Given «Guardar datos» on n-2 with its saved name and mandatory flag
+     * When the adapter saves it
+     * Then only the re-read goes out and the saved node is emitted.
      */
-    it('PUTs a saved position back unchanged', () => {
+    it('sends no node request when nothing changed', () => {
+      const current = editableNode(readRoadmap(), 'n-2');
+      let saved: Activity | undefined;
+      adapter
+        .updateActivity(
+          'c-1',
+          's-1',
+          'n-2',
+          editedNodeWith(current, { name: current.name, isMandatory: current.isMandatory }),
+        )
+        .subscribe(activity => (saved = activity));
+      flushRoadmapRead();
+
+      http.expectNone(`${API_ROADMAP}/nodes/n-2`);
+      expect(saved).toMatchObject({ id: 'n-2', name: 'Desafío' });
+    });
+
+    /*
+     * Contract (current code): the editor seeds a missing description as '' and a non-challenge
+     * lives policy as STANDARD, so they differ from the saved exam and travel (`newNodeFromEditor`
+     * says the backend rejects a lives policy outside challenges: unverified for the PATCH).
+     * Given «Guardar datos» on the exam n-3 without changing anything
+     * When the adapter saves it
+     * Then a PATCH `{ lives_policy: 'STANDARD', description: '' }` goes out anyway.
+     */
+    it('PATCHes the editor seeds of an unchanged exam: empty description, STANDARD lives', () => {
       const current = editableNode(readRoadmap(), 'n-3');
       adapter
         .updateActivity(
           'c-1',
           's-1',
           'n-3',
-          editedNodeWith(current, { name: 'Examen final', isMandatory: true }),
+          editedNodeWith(current, { name: current.name, isMandatory: current.isMandatory }),
         )
         .subscribe();
       flushRoadmapRead();
 
-      const request = expectRequest('PUT', '/nodes/n-3');
-      const expected: Wire<BackendNodeRequest> = {
-        type: 'EXAM',
-        name: 'Examen final',
-        sort_order: 3,
-        mandatory: true,
-        // Sent for an EXAM too (see the contract note above).
-        lives_policy: 'STANDARD',
-        // No description on the read: `editedNodeWith` seeds '' and the PUT sends it, not absent.
-        description: '',
-        position_x: 120,
-        position_y: 40,
-      };
+      const request = expectRequest('PATCH', '/nodes/n-3');
+      const expected: Wire<BackendNodePatch> = { lives_policy: 'STANDARD', description: '' };
       expect(sentJson(request)).toEqual(expected);
-      request.flush(envelope({ ...WIRE_ROADMAP.sections[0].nodes[2], name: 'Examen final' }));
+      request.flush(envelope(WIRE_ROADMAP.sections[0].nodes[2]));
     });
 
     /*
-     * Contract: the material of a reading node travels on its own route, after the PUT and only
-     * when it changes: `PATCH /nodes/{nodeId}/content` with `{ content_id }` (HU-04,
-     * `BackendContentLinkRequest`).
-     * Given the reading n-1 (material ct-1) is saved twice, first unchanged, then with ct-9
-     * When each save completes its PUT
-     * Then only the second one sends the content PATCH, with `{ content_id: 'ct-9' }`.
+     * Contract: a changed window or limit sets `replaceBoundaries` (`nodeEditNeedsFullReplace`) and
+     * the node is replaced with the full `BackendNodeRequest`: an omitted bound means «sin límite»,
+     * `null` clears a limit, and the flag itself never travels. A never-moved node gets `0, 0`.
+     * Given the teacher opens n-2 from Nov 2 and allows 3 attempts, with no time limit
+     * When the adapter saves it
+     * Then a PUT with the whole node goes out instead of a PATCH.
+     */
+    it('replaces the node with the full PUT when the window or the limits change', () => {
+      const current = editableNode(readRoadmap(), 'n-2');
+      const edit = editedNodeFromEditor(
+        {
+          title: current.name,
+          description: current.description ?? '',
+          nodeType: current.type,
+          url: '',
+          challengeId: current.challengeId,
+          iconKey: current.iconKey,
+          isMandatory: current.isMandatory,
+          difficulty: current.difficulty,
+          livesPolicy: current.livesPolicy,
+          available: current.available,
+          availableFrom: '2026-11-02T12:00:00.000Z',
+          allowedRetries: 3,
+        },
+        current,
+      );
+      adapter.updateActivity('c-1', 's-1', 'n-2', edit).subscribe();
+      flushRoadmapRead();
+
+      const request = expectRequest('PUT', '/nodes/n-2');
+      const expected: Wire<BackendNodeRequest> = {
+        type: 'PRACTICAL_CHALLENGE',
+        name: 'Desafío',
+        sort_order: 2,
+        mandatory: true,
+        challenge_id: 'ch-1',
+        lives_policy: 'STANDARD',
+        icon_key: 'GENERIC_SWORD',
+        description: 'Resolver el ejercicio',
+        difficulty: 'MEDIUM',
+        // Never moved: no position on the read, sent back as 0 (audit row 9, lossy #4).
+        position_x: 0,
+        position_y: 0,
+        available_from: '2026-11-02T12:00:00.000Z',
+        // No `available_until`: an omitted bound is «sin límite» under the full contract.
+        allowed_retries: 3,
+        // Blank in the dialog: null clears a saved limit.
+        time_limit_minutes: null,
+      };
+      expect(edit.replaceBoundaries).toBe(true);
+      expect(sentJson(request)).toEqual(expected);
+      request.flush(envelope(WIRE_ROADMAP.sections[0].nodes[1]));
+    });
+
+    /*
+     * Contract: a reading's material travels alone, only when it changes: `PATCH
+     * /nodes/{nodeId}/content` with `{ content_id }`, null unlinking it (HU-04).
+     * Given the reading n-1 (material ct-1) is saved with ct-1, then ct-9, then no material
+     * When each save runs
+     * Then the first sends nothing, the others `{ content_id: 'ct-9' }` and `{ content_id: null }`.
      */
     it('links the material of a reading on its own PATCH, only when it changes', () => {
-      const current = editableNode(readRoadmap(), 'n-1');
-      const unchanged = editedNodeWith(current, { name: 'Lectura', isMandatory: true });
+      // The node fields as saved, so no node PATCH: only the material can travel.
+      const asSaved: NewActivity = { name: 'Lectura', type: 'theory', isMandatory: true };
 
-      adapter.updateActivity('c-1', 's-1', 'n-1', unchanged).subscribe();
+      adapter.updateActivity('c-1', 's-1', 'n-1', { ...asSaved, contentId: 'ct-1' }).subscribe();
       flushRoadmapRead();
-      expectRequest('PUT', '/nodes/n-1').flush(envelope(WIRE_ROADMAP.sections[0].nodes[0]));
       http.expectNone(`${API_ROADMAP}/nodes/n-1/content`);
 
-      adapter.updateActivity('c-1', 's-1', 'n-1', { ...unchanged, contentId: 'ct-9' }).subscribe();
+      adapter.updateActivity('c-1', 's-1', 'n-1', { ...asSaved, contentId: 'ct-9' }).subscribe();
       flushRoadmapRead();
-      expectRequest('PUT', '/nodes/n-1').flush(envelope(WIRE_ROADMAP.sections[0].nodes[0]));
       const link = expectRequest('PATCH', '/nodes/n-1/content');
-      const expected: Wire<BackendContentLinkRequest> = { content_id: 'ct-9' };
-      expect(sentJson(link)).toEqual(expected);
+      const linked: Wire<BackendContentLinkRequest> = { content_id: 'ct-9' };
+      expect(sentJson(link)).toEqual(linked);
       link.flush(envelope({ ...WIRE_ROADMAP.sections[0].nodes[0], content_id: 'ct-9' }));
+
+      adapter.updateActivity('c-1', 's-1', 'n-1', { ...asSaved, contentId: null }).subscribe();
+      flushRoadmapRead();
+      const unlink = expectRequest('PATCH', '/nodes/n-1/content');
+      const unlinked: Wire<BackendContentLinkRequest> = { content_id: null };
+      expect(sentJson(unlink)).toEqual(unlinked);
+      unlink.flush(envelope({ ...WIRE_ROADMAP.sections[0].nodes[0], content_id: null }));
     });
 
     /*
      * Contract: a node missing from the fresh read is refused locally with 404 `node.not-found`,
-     * before any PUT (`updateActivity`).
+     * before any write (`updateActivity`).
      * Given the node was removed by someone else
      * When the editor saves it
      * Then only the read goes out and the caller gets 404.
      */
-    it('fails with 404 and sends no PUT for a node that is not in the roadmap', () => {
+    it('fails with 404 and sends no write for a node that is not in the roadmap', () => {
       const outcome = errorOf(
         adapter.updateActivity('c-1', 's-1', 'n-404', {
           name: 'Fantasma',

@@ -25,6 +25,7 @@ import type {
   BackendTypedRelationResponse,
 } from '../roadmap-http/backend-graph-view.dto';
 import type {
+  BackendNodePatch,
   BackendNodeRequest,
   BackendNodeResponse,
   BackendRuleTreeRequest,
@@ -579,19 +580,20 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
   });
 
   /**
-   * `editActivity` -> `PUT /nodes/{nodeId}` (T-41.2; audit row 9). Called by «Guardar datos» of the
-   * graph editor with `editedNodeWith(node, { name, isMandatory })`. The adapter re-reads the
-   * roadmap before the PUT (full replacement), and the store reloads after it.
+   * `editActivity` -> `PATCH /nodes/{nodeId}` with the changed fields, or no write when nothing
+   * changed (T-41.1; the full PUT of `replaceBoundaries` is pinned in the adapter spec). Called by
+   * «Guardar datos» of the graph editor with `editedNodeWith(node, { name, isMandatory })`. The
+   * adapter re-reads the roadmap before the write and the store reloads after it.
    */
   describe('editActivity («Guardar datos»)', () => {
     /*
-     * Contract: GET (fresh node), PUT the full node, then reload (store `editActivity`, adapter
-     * `updateActivity`; the body itself is pinned in the adapter spec).
+     * Contract: GET (fresh node), PATCH only the changed fields, then reload (store `editActivity`,
+     * adapter `updateActivity` / `nodePatchFor`).
      * Given the teacher renames n-2
-     * When the backend accepts the PUT
-     * Then the requests are GET, PUT /nodes/n-2 with the new name, GET, and «Contenido guardado».
+     * When the backend accepts the PATCH
+     * Then the requests are GET, PATCH /nodes/n-2 `{ name }`, GET, and «Contenido guardado».
      */
-    it('re-reads, PUTs the node and reloads', () => {
+    it('re-reads, PATCHes the changed fields and reloads', () => {
       const onOk = vi.fn();
       store.editActivity(
         's-1',
@@ -601,9 +603,35 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
       );
 
       flushRoadmapRead();
-      const request = expectRequest('PUT', '/nodes/n-2');
-      expect(sentJson(request)).toMatchObject({ name: 'Desafío final', challenge_id: 'ch-1' });
+      const request = expectRequest('PATCH', '/nodes/n-2');
+      const expected: Wire<BackendNodePatch> = { name: 'Desafío final' };
+      expect(sentJson(request)).toEqual(expected);
       request.flush(envelope({ ...WIRE_ROADMAP.sections[0].nodes[1], name: 'Desafío final' }));
+      flushRoadmapRead();
+
+      expect(onOk).toHaveBeenCalledTimes(1);
+      expect(okSpy).toHaveBeenCalledWith(i18n.t('roadmapStore.nodeSaved'));
+    });
+
+    /*
+     * Contract (current code): an unchanged edit writes nothing, yet the store still reloads and
+     * confirms the save, since the port answers the node as it was read.
+     * Given «Guardar datos» on n-2 without changes
+     * When the store saves it
+     * Then the requests are GET (re-read) and GET (reload), and «Contenido guardado» shows.
+     */
+    it('writes nothing for an unchanged node, then reloads and confirms', () => {
+      const onOk = vi.fn();
+      const current = editableNode('n-2');
+      store.editActivity(
+        's-1',
+        'n-2',
+        editedNodeWith(current, { name: current.name, isMandatory: current.isMandatory }),
+        onOk,
+      );
+
+      flushRoadmapRead();
+      http.expectNone(`${API_ROADMAP}/nodes/n-2`);
       flushRoadmapRead();
 
       expect(onOk).toHaveBeenCalledTimes(1);
@@ -613,8 +641,8 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
     /*
      * Contract: a name the backend refuses (400 `VALIDATION_ERROR` on field `name`, with `min` /
      * `max` params) is shown with the store's own length text, and nothing is re-read.
-     * Given the backend refuses the name with min 3, max 80
-     * When the PUT fails
+     * Given the backend refuses the new name with min 3, max 80
+     * When the PATCH fails
      * Then onError runs and the teacher reads the 3-80 length rule.
      */
     it('shows the name length rule of a 400 validation problem and does not reload', () => {
@@ -628,7 +656,9 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
       );
 
       flushRoadmapRead();
-      expectRequest('PUT', '/nodes/n-2').flush(
+      const request = expectRequest('PATCH', '/nodes/n-2');
+      expect(sentJson(request)).toEqual({ name: 'Da' });
+      request.flush(
         serviceProblem(400, 'VALIDATION_ERROR', {
           errors: [{ field: 'name', code: 'Size', params: { min: 3, max: 80 } }],
         }),
