@@ -80,7 +80,11 @@ import {
   ReviewError,
 } from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
-import { editHasChanges, gradingFeedbackOf } from '../../data-access/grading-feedback.rules';
+import {
+  editHasChanges,
+  gradingFeedbackOf,
+  isFixedPlanSummary,
+} from '../../data-access/grading-feedback.rules';
 import { LlmGradingRubricService } from '../../../practical-challenges/data-access/llm-grading-rubric.service';
 import {
   GradingFeedbackComponent,
@@ -642,6 +646,44 @@ export class PracticalReviewPageComponent {
     );
     return this.isTeacher ? view : { ...view, draft: null };
   });
+  /**
+   * Whether the table already carries the explanation of every criterion of the publication, word
+   * for word. It does when the rows are the criteria of the grade; the rows of the engine
+   * dimensions do not, and a row that kept another text (an explanation that was edited after
+   * the grade) does not either.
+   */
+  readonly criteriaInTable = computed(() => {
+    const explained = this.gradingFeedback().published?.content.criteria ?? [];
+    const rows = this.breakdown()?.rows ?? [];
+    return explained.every(item => {
+      const text = item.feedback.trim();
+      return (
+        text === '' ||
+        rows.some(row => row.id === item.criterionId && row.feedback?.trim() === text)
+      );
+    });
+  });
+
+  /**
+   * The "Devolución automática" block. The table carries the grade and, when its rows are the
+   * criteria of the grade, their explanations. The block stays for the student while the
+   * publication has anything the table does not: a summary, observations on lines of their code,
+   * or explanations of criteria that the table does not show. The teacher always has it, to edit
+   * and publish.
+   */
+  readonly showGradingFeedback = computed(() => {
+    const view = this.gradingFeedback();
+    if (!view.published && !view.draft) return false;
+    if (this.isTeacher) return true;
+    const content = view.published?.content;
+    return (
+      !!content &&
+      ((!isFixedPlanSummary(content.summary) && (content.summary ?? '').trim() !== '') ||
+        content.comments.length > 0 ||
+        (content.criteria.length > 0 && !this.criteriaInTable()))
+    );
+  });
+
   private readonly gradingFeedbackOpen = computed(() => {
     const view = this.gradingFeedback();
     return !!view.published || !!view.draft;
@@ -1029,10 +1071,46 @@ export class PracticalReviewPageComponent {
     const displayed = this.breakdown()?.rows.flatMap(row => row.findings) ?? [];
     return data ? groupFindings(data, displayed) : [];
   });
+  /**
+   * The legacy lines of the correction that are not already read elsewhere on the page: the
+   * published summary is shown by the automatic feedback block, so it is not repeated here.
+   */
+  private readonly unreadLegacyLines = computed(() => {
+    if (this.feedback() !== 'legacy') return [];
+    const summary = this.showGradingFeedback()
+      ? this.gradingFeedback().published?.content.summary?.trim()
+      : undefined;
+    return this.legacyLines().filter(line => line.trim() !== summary && !isFixedPlanSummary(line));
+  });
+
+  /**
+   * The "Feedback técnico" block, which only repeats the result when the breakdown table already
+   * shows it. It stays while the correction loads or fails, when it has no usable result (pending,
+   * no compile, error), when it carries findings the table does not show and when the correction
+   * has legacy text that nothing else on the page says.
+   */
+  readonly showTechnical = computed(() => {
+    if (!this.breakdown() || !this.correctionData()) return true;
+    if (this.correctionLoading() || this.inlinePending() || this.correctionFailure()) return true;
+    if (this.technical() !== 'completed' || this.remainingFindings().length > 0) return true;
+    return this.unreadLegacyLines().length > 0;
+  });
   readonly dimensions = computed(() => {
     const data = this.correctionData();
     return data ? dimensionRows(data) : [];
   });
+  /**
+   * Attempt whose own correction is read for its grading plan. Motor keeps the criteria of the
+   * grade but not their minimums, so when it says a minimum failed (and only then) Practical is
+   * asked which criterion it was.
+   */
+  private readonly planMinimumsTarget = computed(() => {
+    const result = this.current();
+    return result?.requiredMinimumsMet === false && result.criteria?.length
+      ? (this.projectId() ?? undefined)
+      : undefined;
+  });
+  private readonly planCorrection = this.service.latestCorrection(this.planMinimumsTarget);
   /** How the result was computed: the criteria Motor keeps, else the correction's dimensions. */
   readonly breakdown = computed(() =>
     resultBreakdown(
@@ -1040,6 +1118,7 @@ export class PracticalReviewPageComponent {
       this.current(),
       this.llmCriteria.hasValue() ? (this.llmCriteria.value()?.criteria ?? []) : [],
       this.gradingFeedback().published,
+      this.planCorrection.hasValue() ? this.planCorrection.value()?.gradingPlan : null,
     ),
   );
   readonly breakdownLoading = computed(

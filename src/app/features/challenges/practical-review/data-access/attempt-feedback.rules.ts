@@ -16,6 +16,7 @@ import {
   FEEDBACK_SEVERITIES,
   FeedbackItem,
   FeedbackSeverity,
+  GradingPlanResult,
   MotorAttemptCriterion,
   MotorAttemptResult,
   MotorAttemptReview,
@@ -797,6 +798,7 @@ function criteriaBreakdown(
   correction: Correction | undefined,
   pinned: readonly LlmGradingCriterion[],
   published: GradingFeedback | null | undefined,
+  plan: GradingPlanResult | null | undefined,
 ): ResultBreakdown | null {
   const list: readonly MotorAttemptCriterion[] = result?.criteria?.length
     ? result.criteria
@@ -812,6 +814,11 @@ function criteriaBreakdown(
     const explanation = published?.content.criteria.find(
       item => item.criterionId === criterion.criterionId,
     );
+    // Practical's grading plan says which items stayed under their minimum, so the row can name
+    // them even when Motor's copy of the criterion carries no minimum.
+    const gradingPlan = plan ?? correction?.gradingPlan;
+    const planItem = gradingPlan?.items?.find(item => item.itemId === criterion.criterionId);
+    const failedByPlan = gradingPlan?.failedMinimumItemIds?.includes(criterion.criterionId);
     const score = toNumber(criterion.score);
     const weight = toNumber(criterion.weight) ?? toNumber(snapshot?.weight);
     const effective = toNumber(criterion.effectiveWeight);
@@ -819,8 +826,14 @@ function criteriaBreakdown(
       id: criterion.criterionId,
       dimension: null,
       label:
-        nonBlankText(criterion.label) ?? nonBlankText(snapshot?.label) ?? criterion.criterionId,
-      description: nonBlankText(criterion.description) ?? nonBlankText(snapshot?.description),
+        nonBlankText(criterion.label) ??
+        nonBlankText(snapshot?.label) ??
+        nonBlankText(planItem?.label) ??
+        criterion.criterionId,
+      description:
+        nonBlankText(criterion.description) ??
+        nonBlankText(snapshot?.description) ??
+        nonBlankText(planItem?.description),
       grader: graderOf(criterion.source),
       measuredBy: null,
       state: criterion.notApplicable ? 'notApplicable' : score === null ? 'unavailable' : 'graded',
@@ -828,8 +841,8 @@ function criteriaBreakdown(
       configuredWeight: effective !== null && effective !== weight ? weight : null,
       score,
       contribution: toNumber(criterion.contribution),
-      minimum: toNumber(criterion.minimum),
-      belowMinimum: criterion.minimumMet === false,
+      minimum: toNumber(criterion.minimum) ?? toNumber(planItem?.minimum),
+      belowMinimum: criterion.minimumMet === false || failedByPlan === true,
       cappedByCorrectness: false,
       testsPassed: null,
       testsTotal: null,
@@ -839,7 +852,9 @@ function criteriaBreakdown(
       avgRamKb: null,
       timedOutCount: null,
       summaries: [],
-      feedback: nonBlankText(criterion.feedback) ?? nonBlankText(explanation?.feedback),
+      // What the student reads is the published explanation, which the teacher may have edited;
+      // Motor's copy is only the original, kept for when nothing was published.
+      feedback: nonBlankText(explanation?.feedback) ?? nonBlankText(criterion.feedback),
       findings: [],
       styleChecks: null,
     };
@@ -861,6 +876,10 @@ function criteriaBreakdown(
  * recomputes a weight, a total or a minimum.
  * @param correction the correction that set the grade, when it is visible
  * @param result Motor's result of the attempt
+ * @param pinned public criteria of the rubric the attempt was graded with
+ * @param published published LLM feedback of the attempt
+ * @param plan grading plan of Practical's own correction, which names the criteria under their
+ *        minimum when Motor's copy of the criteria does not
  * @returns the breakdown, or null when no source can be shown
  */
 export function resultBreakdown(
@@ -868,10 +887,17 @@ export function resultBreakdown(
   result: MotorAttemptResult | undefined,
   pinned: readonly LlmGradingCriterion[] = [],
   published?: GradingFeedback | null,
+  plan?: GradingPlanResult | null,
 ): ResultBreakdown | null {
   return (
-    criteriaBreakdown(result, correction, pinned, result?.criteria?.length ? published : null) ??
+    criteriaBreakdown(
+      result,
+      correction,
+      pinned,
+      result?.criteria?.length ? published : null,
+      plan,
+    ) ??
     (correction ? dimensionBreakdown(correction, result) : null) ??
-    criteriaBreakdown(result, undefined, pinned, published)
+    criteriaBreakdown(result, undefined, pinned, published, plan)
   );
 }
