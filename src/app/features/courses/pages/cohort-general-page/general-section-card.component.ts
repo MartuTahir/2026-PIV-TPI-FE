@@ -340,14 +340,14 @@ export class GeneralSectionCardComponent {
       event.stopPropagation();
       return;
     }
+    // Only the handle starts a drag, so a press that did not move is a plain toggle, however long.
     const moved = this.wasDragged;
     const dragging = this.isDragging();
-    const heldDown = this.pointerDownTime > 0 && Date.now() - this.pointerDownTime > 250;
 
     this.pointerDownTime = 0;
     this.wasDragged = false;
 
-    if (moved || dragging || heldDown) {
+    if (moved || dragging) {
       event.preventDefault();
       event.stopPropagation();
     }

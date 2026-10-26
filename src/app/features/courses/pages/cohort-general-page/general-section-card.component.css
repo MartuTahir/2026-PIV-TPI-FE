@@ -111,14 +111,6 @@
   padding-right: 0.9rem;
 }
 
-.section-summary.can-drag {
-  cursor: grab;
-}
-
-.section-summary.can-drag:active {
-  cursor: grabbing;
-}
-
 .section-summary::-webkit-details-marker {
   display: none;
 }
@@ -142,6 +134,10 @@
   color: var(--tpi-text-secondary);
   opacity: 0.55;
   flex-shrink: 0;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
 }
 
 .drag-handle svg {

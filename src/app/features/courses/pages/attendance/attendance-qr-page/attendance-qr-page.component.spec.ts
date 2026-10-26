@@ -253,13 +253,29 @@ describe('AttendanceQrPageComponent', () => {
     expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
   });
 
-  it('does not retry a failed read of a closed class nor warn below the threshold', async () => {
-    liveCall.mockReturnValue(throwError(() => new Error('request failed')));
+  it('keeps the sync warning when the manual retry fails too', async () => {
+    await failThreeLiveReads();
+    liveCall.mockReturnValueOnce(throwError(() => new Error('request failed')));
+
+    button('Reintentar').click();
+    await advance(0);
+
+    expect(liveCall).toHaveBeenCalledTimes(4);
+    expect(text()).toContain('No se pudo actualizar la asistencia en vivo.');
+  });
+
+  it('warns at once when the single read of a closed class fails, without polling it', async () => {
+    liveCall.mockReturnValueOnce(throwError(() => new Error('request failed')));
     create('CLOSED');
     await advance(0);
     await advance(9000);
 
     expect(liveCall).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('No se pudo actualizar la asistencia en vivo.');
+
+    button('Reintentar').click();
+    await advance(0);
+
     expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
   });
 

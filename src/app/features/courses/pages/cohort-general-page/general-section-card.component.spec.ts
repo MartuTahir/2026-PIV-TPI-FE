@@ -542,7 +542,7 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('.section-chevron')).toBeNull();
   });
 
-  it('prevents summary toggle when mouse was dragged or held down', () => {
+  it('prevents summary toggle when mouse was dragged', () => {
     fixture.detectChanges();
     const event = new MouseEvent('click', { cancelable: true });
     const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
@@ -573,6 +573,23 @@ describe('GeneralSectionCardComponent', () => {
     component.onSummaryClick(event);
 
     expect(preventDefaultSpy).toHaveBeenCalled();
+  });
+
+  it('toggles after a long press that did not move, since only the handle starts a drag', () => {
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    component.onSummaryPointerDown(
+      new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 }),
+    );
+    now.mockReturnValue(1_600);
+
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+    component.onSummaryClick(event);
+
+    expect(preventDefaultSpy).not.toHaveBeenCalled();
+    now.mockRestore();
   });
 
   it('prevents summary toggle when isDragging input is true', () => {
