@@ -11,14 +11,13 @@ import {
   GenericIcon,
   GenericItemIcon,
   GenericSkeleton,
-  GenericTitle,
   Tone,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { ChestRarity, ChestStatus } from '../../data-access/chest.models';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -51,8 +50,7 @@ const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
     GenericIcon,
     GenericItemIcon,
     GenericSkeleton,
-    GenericTitle,
-    BackLinkComponent,
+    PageComponent,
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
     TPipe,
@@ -95,6 +93,10 @@ export class ChestDetailManagePageComponent {
   readonly chest = computed(() => this.chestResource.value());
 
   readonly forbidden = computed(() => isMarketForbidden(this.chestResource.error()));
+
+  protected readonly pageTitle = computed(
+    () => this.chest()?.name ?? this.i18n.t('marketplace.chests.manage.detail.titleFallback'),
+  );
 
   protected readonly statusTone = computed<Tone>(() => {
     const status = this.chest()?.status;

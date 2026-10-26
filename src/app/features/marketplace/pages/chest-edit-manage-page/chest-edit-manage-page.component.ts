@@ -14,14 +14,13 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericSkeleton,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { ApiFieldErrors, CatalogManageService } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
@@ -49,8 +48,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     GenericCallout,
     GenericConfirmModal,
     GenericSkeleton,
-    GenericTitle,
-    BackLinkComponent,
+    PageComponent,
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
     ChestFormComponent,

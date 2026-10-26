@@ -1,20 +1,12 @@
 @if (forbidden()) {
   <app-manage-forbidden-state />
 } @else {
-  <section class="editor-page">
-    <div class="head-block">
-      <header>
-        <app-back-link
-          [to]="link(courseId(), 'chests', chestId())"
-          [label]="'marketplace.chests.manage.detail.titleFallback' | t"
-        />
-        <generic-title [level]="1">
-          {{ 'marketplace.chests.manage.editTitle' | t }}
-        </generic-title>
-        <p class="subtitle">{{ 'marketplace.chests.manage.editSubtitle' | t }}</p>
-      </header>
-    </div>
-
+  <app-page
+    [title]="'marketplace.chests.manage.editTitle' | t"
+    [subtitle]="'marketplace.chests.manage.editSubtitle' | t"
+    [backLink]="link(courseId(), 'chests', chestId())"
+    [backLabel]="'marketplace.chests.manage.detail.titleFallback' | t"
+  >
     @if (isConflict()) {
       <generic-callout tone="danger" [title]="'marketplace.chests.manage.form.conflictTitle' | t">
         <p>{{ 'marketplace.chests.manage.form.conflictMessage' | t }}</p>
@@ -50,7 +42,7 @@
         (cancelled)="goBack()"
       />
     }
-  </section>
+  </app-page>
 }
 
 @if (leave.pendingUrl()) {
