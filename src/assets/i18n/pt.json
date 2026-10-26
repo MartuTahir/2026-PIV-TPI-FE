@@ -417,7 +417,8 @@
       "ROADMAP_UNAVAILABLE": "Não foi possível verificar se você pode iniciar este desafio agora. Tente novamente em alguns minutos.",
       "invalid_amount": "A quantidade de créditos é inválida. Confira o formato e os limites permitidos antes de tentar novamente.",
       "budget_exceeded": "O orçamento disponível não cobre esta operação. Atualize os saldos e confira a quantidade antes de tentar novamente.",
-      "idempotency_conflict": "A referência da operação já pertence a outra solicitação. Atualize os dados e revise a ação antes de enviá-la novamente."
+      "idempotency_conflict": "A referência da operação já pertence a outra solicitação. Atualize os dados e revise a ação antes de enviá-la novamente.",
+      "PRACTICAL_TEST_SOURCE_MISPLACED": "Os testes privados só podem ficar dentro da pasta tests do repositório, não em src/test nem em test. Mova o arquivo para tests/src/test/java/ar/edu/utn/hidden/ e salve novamente."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -14329,7 +14330,10 @@
           "title": "Inteligência artificial",
           "on": "IA: habilitada",
           "off": "IA: desabilitada",
-          "pending": "Pedido de IA pendente"
+          "pending": "Pedido de IA pendente",
+          "authoringOn": "Autoria: habilitada",
+          "authoringOff": "Autoria: desabilitada",
+          "authoringNeedsAi": "Autoria: requer IA"
         },
         "advanced": {
           "title": "Configurações avançadas",
@@ -14362,7 +14366,10 @@
         "calibrationPending": "Calibração de IA pendente de aprovação",
         "calibrationNotRequired": "Calibração de IA não necessária (IA desativada)",
         "rosterInfo": "Lista de alunos (opcional para ativar)"
-      }
+      },
+      "authoringSwitch": "Permitir autoria de práticos com IA",
+      "authoringHint": "A autoria usa a IA do curso para gerar propostas de alteração. Para habilitá-la, ative primeiro a IA do curso.",
+      "authoringNeedsAiHint": "A autoria foi salva; para usá-la, ative a IA do curso."
     },
     "settingsForm": {
       "identification": "Identificação",
@@ -22309,7 +22316,20 @@
     "untitledChallenge": "Desafio sem título",
     "tabFocusHint": "Tab move o foco · Ctrl+M para voltar a indentar",
     "statementPreviewTab": "Visualização",
-    "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia."
+    "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia.",
+    "status": {
+      "new": "Novo",
+      "modified": "Modificado",
+      "deleted": "Excluído",
+      "proposed": "Proposto",
+      "included": "Incluído",
+      "excluded": "Excluído",
+      "hiddenTests": "Ocultos",
+      "hiddenTestsAria": "Contém testes ocultos",
+      "addToAcceptance": "Incluir {{ path }} na aceitação",
+      "removeFromAcceptance": "Remover {{ path }} da aceitação"
+    },
+    "resizeCopilot": "Redimensionar o painel do copiloto de autoria"
   },
   "sokoban": {
     "routeTitle": "Repositório — Blocos de Código",
@@ -27367,5 +27387,136 @@
     "lead": "Defina o que o aluno deve resolver e como sua resposta será avaliada.",
     "eyebrow": "Desafio prático · SQL Server",
     "loadingEditor": "Carregando o editor…"
+  },
+  "practicalAuthoringCopilot": {
+    "activator": "Copiloto de autoria",
+    "panelTitle": "Copiloto de autoria",
+    "panelHint": "Gere propostas personalizadas para este desafio.",
+    "phase": {
+      "idle": "Sem proposta",
+      "starting": "Enviando",
+      "active": "Gerando",
+      "ready": "Para revisar",
+      "deciding": "Decidindo",
+      "accepted": "Aceita",
+      "rejected": "Rejeitada",
+      "failed": "Falhou",
+      "expired": "Expirada",
+      "stale": "Desatualizada",
+      "uncertain": "Não aplicado"
+    },
+    "pendingStatus": "Aguardando o copiloto começar a gerar…",
+    "generatingStatus": "O copiloto está gerando uma proposta. Você pode continuar editando; nada é aplicado automaticamente.",
+    "spinnerLabel": "Geração em andamento",
+    "pollingRetry": "Não conseguimos ler o status. Tentando novamente…",
+    "confirmed": {
+      "title": "A aceitação foi confirmada no servidor",
+      "message": "Ela não foi aplicada ao seu rascunho porque o rascunho mudou ou a resposta não coincide. Revise o conteúdo confirmado em somente leitura; não repita a aceitação."
+    },
+    "uncertain": {
+      "title": "Status da decisão",
+      "message": "Nada foi aplicado ao rascunho. Consulte o status do servidor e revise a proposta em somente leitura se necessário; não repita a aceitação automaticamente.",
+      "consult": "Consultar status",
+      "consulting": "Consultando…",
+      "consultedAccepted": "O servidor registrou a aceitação, mas ela não foi aplicada ao rascunho. Revise o conteúdo confirmado e aplique-o manualmente.",
+      "consultedAcceptedReadOnly": "O servidor registrou a aceitação, mas esta leitura mostra a proposta original e não o subconjunto aceito. Nada foi aplicado ao rascunho; não a aplique automaticamente.",
+      "consultedPending": "A proposta ainda está aguardando uma decisão.",
+      "consultedRejected": "O servidor registrou a rejeição. O rascunho não mudou.",
+      "consultFailed": "Não conseguimos consultar o status. Tente novamente mais tarde."
+    },
+    "summary": "Resumo",
+    "filesTitle": "Arquivos propostos",
+    "filesHint": "Escolha os arquivos incluídos. Aceitar não salva: altera o rascunho local.",
+    "selectionCount": "{{ selected }} de {{ total }} arquivos incluídos na aceitação.",
+    "explorerHint": "Proposta em revisão: Enter abre o diff. Nada é salvo até você usar Salvar.",
+    "selectAll": "Selecionar todos",
+    "clearSelection": "Limpar seleção",
+    "kind": {
+      "create": "Novo",
+      "modify": "Modificado",
+      "delete": "Excluído"
+    },
+    "preview": "Pré-visualização",
+    "previewOf": "Ver a alteração de {{ path }}",
+    "includeFile": "Incluir {{ name }}",
+    "previewTitle": "Versão proposta",
+    "previewHint": "Comparação entre seu rascunho e o conteúdo proposto. Ao aceitar, a alteração se combina com suas edições locais e para se elas se sobrepuserem.",
+    "backToEditor": "Voltar ao editor",
+    "recovery": {
+      "checking": "Verificando se este desafio tem uma proposta pendente…",
+      "failedGate": "Não conseguimos verificar se há uma proposta pendente. Tente novamente antes de gerar.",
+      "title": "Verificação pendente",
+      "retry": "Verificar novamente",
+      "failed": "Não conseguimos verificar se este desafio tem uma proposta pendente. Repita a verificação ou recarregue a página mais tarde."
+    },
+    "accept": "Aceitar selecionados",
+    "accepting": "Aceitando…",
+    "reject": "Rejeitar",
+    "rejecting": "Rejeitando…",
+    "noSelection": "Selecione pelo menos um arquivo para aceitar.",
+    "errorTitle": "Não foi possível concluir a operação",
+    "instruction": {
+      "label": "O que você quer alterar?",
+      "hint": "Descreva a alteração sobre a revisão salva. Ela se combina com suas edições locais sem sobrescrevê-las; nada é salvo automaticamente.",
+      "placeholder": "Por exemplo: adicione validação de nulos e um teste para o caso vazio.",
+      "tooLong": "A instrução aceita até {{ max }} caracteres porque o copiloto adiciona as regras de posicionamento. Encurte-a e tente novamente."
+    },
+    "generate": "Gerar proposta",
+    "gate": {
+      "unavailable": "O copiloto não está disponível neste contexto.",
+      "authoringDisabled": "O copiloto não está habilitado para esta comissão.",
+      "draftDirty": "Salve ou descarte as alterações do rascunho antes de gerar.",
+      "saving": "Aguarde o salvamento em andamento terminar antes de gerar.",
+      "conflicts": "Revise os conflitos do rascunho antes de gerar.",
+      "preparing": "Aguarde o repositório e a revisão atual ficarem prontos.",
+      "noRevision": "Ainda não há uma revisão salva para gerar.",
+      "forbidden": "Você não tem permissão para autorar este desafio."
+    },
+    "outcome": {
+      "accepted": "Proposta aceita. As alterações estão no rascunho local; você pode gerar outra sem salvar e usar Salvar quando quiser persistir.",
+      "creationUncertain": "Não conseguimos confirmar se a geração começou. Nada foi aplicado ao rascunho. Tente novamente com a mesma instrução para reaproveitar a tentativa.",
+      "loadingProposal": "Lendo a proposta…",
+      "rejected": "Proposta rejeitada. O rascunho não mudou.",
+      "generationFailed": "A geração falhou. Revise a instrução e tente novamente.",
+      "expired": "A proposta expirou. Gere uma nova.",
+      "cancelled": "A geração foi cancelada. Você pode gerar uma nova proposta.",
+      "stale": "A revisão mudou e a proposta ficou desatualizada. Gere uma nova."
+    },
+    "readOnlyHint": "Conteúdo confirmado pelo servidor. Ele não foi aplicado ao rascunho; copie o que precisar.",
+    "readOnlyUnconfirmedHint": "Visão de somente leitura da proposta original. Não é o conteúdo confirmado pelo servidor nem o subconjunto aceito; não a aplique como se fosse.",
+    "error": {
+      "invalid_authoring_request": "A instrução não é válida.",
+      "authoring_operation_active": "Já existe uma operação ativa para este desafio. Aguarde ela terminar.",
+      "authoring_proposal_pending": "Já existe uma proposta aguardando revisão. Decida-a antes de gerar outra.",
+      "authoring_operation_expired": "A operação expirou. Gere uma nova.",
+      "authoring_proposal_expired": "A proposta expirou. Gere uma nova.",
+      "stale_authoring_proposal": "A revisão salva mudou. Salve e gere uma nova proposta.",
+      "invalid_authoring_change_set": "A proposta não pode ser aplicada ao rascunho atual.",
+      "authoring_base_revision_unavailable": "Não conseguimos ler a revisão salva. Salve e tente novamente.",
+      "idempotency_key_reused": "A tentativa anterior não coincide com esta instrução. Gere uma nova proposta.",
+      "authoring_operation_not_found": "Não encontramos a operação. Gere uma nova proposta.",
+      "authoring_proposal_not_found": "Não encontramos a proposta. Gere uma nova.",
+      "authoring_proposal_decided": "A proposta já foi decidida. Consulte o status dela.",
+      "course_authoring_policy_unavailable": "A política de autoria não está disponível. Tente novamente mais tarde.",
+      "authoring_provider_unavailable": "O provedor do copiloto não está disponível. Tente novamente mais tarde.",
+      "generic": "Não conseguimos concluir a operação do copiloto. Tente novamente mais tarde."
+    },
+    "failure": {
+      "emptySelection": "Selecione pelo menos um arquivo.",
+      "duplicatePath": "O arquivo {{ path }} está repetido.",
+      "unknownPath": "O arquivo {{ path }} não pertence à proposta.",
+      "unsafePath": "O caminho {{ path }} não é seguro.",
+      "pathConflict": "O caminho {{ path }} entra em conflito com outro arquivo.",
+      "missingFile": "O arquivo {{ path }} não está mais no rascunho.",
+      "hashMismatch": "O arquivo {{ path }} mudou desde que a proposta foi gerada.",
+      "invalidChange": "A operação sobre {{ path }} não é válida.",
+      "unexpectedPath": "A resposta incluiu um arquivo que você não selecionou.",
+      "mismatchedChange": "A resposta não coincide com a proposta revisada.",
+      "draftChanged": "Seu rascunho mudou enquanto a decisão estava sendo confirmada. Nada foi aplicado; revise a alteração e tente novamente.",
+      "confirmedDraftChanged": "Seu rascunho mudou durante a aceitação, que já foi confirmada no servidor. Nada foi aplicado; revise o conteúdo confirmado e aplique-o manualmente. Não repita a aceitação.",
+      "acceptDraftDirty": "Não é possível aceitar com alterações não salvas: o rascunho não coincide mais com a proposta. Salve ou descarte suas alterações e revise a proposta novamente.",
+      "validationUnavailable": "Não conseguimos validar os arquivos selecionados neste navegador. Recarregue a página e tente novamente.",
+      "mergeConflict": "O arquivo {{ path }} tem edições locais e propostas que se sobrepõem. Nada foi aplicado: resolva essas linhas manualmente e tente novamente."
+    }
   }
 }
