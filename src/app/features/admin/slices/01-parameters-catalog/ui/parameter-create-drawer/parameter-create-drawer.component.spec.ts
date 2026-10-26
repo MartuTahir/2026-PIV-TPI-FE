@@ -733,7 +733,11 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.componentRef.setInput('capabilitiesFailed', true);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('No se pudieron cargar las capacidades');
+    const errorCallout = element.querySelector('generic-callout');
+
+    expect(errorCallout?.textContent).toContain('No se pudieron cargar los ajustes disponibles');
+    expect(errorCallout?.textContent).toContain('Podés volver a intentarlo');
+    expect(errorCallout?.textContent).not.toContain('microservicio');
     expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
 
@@ -1132,8 +1136,13 @@ describe('ParameterCreateDrawerComponent', () => {
     component.onCapabilityChange('t10.unit.characters_limit');
     fixture.detectChanges();
 
+    const plannedCallout = element.querySelector('generic-callout');
+
     expect(component.isCapabilityLocked()).toBe(true);
-    expect(element.textContent).toContain('Capacidad planificada');
+    expect(plannedCallout?.textContent).toContain('Ajuste todavía no disponible');
+    expect(plannedCallout?.textContent).toContain('no se aplicará hasta que el área lo habilite');
+    expect(plannedCallout?.textContent).not.toContain('PLANNED');
+    expect(plannedCallout?.textContent).not.toContain('microservicio');
   });
 
   it('does not describe a missing microservice as a successful empty catalog', () => {

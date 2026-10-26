@@ -429,7 +429,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(page.capabilitiesLoading()).toBe(false);
     expect(page.capabilitiesFailed()).toBe(true);
     const pageText = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(pageText).toContain('No se pudieron cargar las capacidades');
+    expect(pageText).toContain('No se pudieron cargar los ajustes disponibles');
     expect(pageText).not.toContain('network unavailable');
   });
 
