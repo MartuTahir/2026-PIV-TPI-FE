@@ -5538,6 +5538,70 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ]);
     });
 
+    it('accepts after a rejection when the new proposal repeats an accepted hunk', async () => {
+      const BASE = 'class Main {\r\n  void a() {}\r\n  void c() {}\r\n}\r\n';
+      const FIRST = 'class Main {\r\n  void a() { int local; } // árbol\r\n  void c() {}\r\n}\r\n';
+      const REJECTED = 'class Main {\r\n  void a() { int rejected; }\r\n  void c() {}\r\n}\r\n';
+      const SECOND =
+        'class Main {\r\n  void a() { int local; } // árbol\r\n  void c() {}\r\n  void b() {}\r\n}\r\n';
+      const page = openCopilot([{ path: 'Main.java', content: BASE }]);
+
+      const first = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(BASE),
+          afterContent: FIRST,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...first, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: FIRST }]);
+
+      const rejected = readyProposal(
+        page,
+        [
+          {
+            operation: 'MODIFY',
+            path: 'Main.java',
+            beforeSha256: await sha256Hex(BASE),
+            afterContent: REJECTED,
+          },
+        ],
+        { proposalId: 'proposal-rejected', operationId: 'operation-rejected' },
+      );
+      copilotApi.decideProposal.mockReturnValue(of({ ...rejected, status: 'REJECTED' }));
+      await page.rejectCopilotProposal();
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: FIRST }]);
+
+      const second = readyProposal(
+        page,
+        [
+          {
+            operation: 'MODIFY',
+            path: 'Main.java',
+            beforeSha256: await sha256Hex(BASE),
+            afterContent: SECOND,
+          },
+        ],
+        { proposalId: 'proposal-2', operationId: 'operation-2' },
+      );
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...second, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:02Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(page.copilotError()).toBe('');
+      expect(page.copilotPhase()).toBe('accepted');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: SECOND }]);
+      expect(readAuthoringDraft(storage, 'challenge-1')?.files).toEqual([
+        { path: 'Main.java', content: SECOND },
+      ]);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
     it('fails closed when a second proposal overlaps the local accepted bytes', async () => {
       const BASE = 'class Main {\n  void a() {}\n  void c() {}\n}\n';
       const FIRST = 'class Main {\n  void a() { int local; }\n  void c() {}\n}\n';

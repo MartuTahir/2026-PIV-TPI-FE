@@ -474,6 +474,26 @@ describe('repeated acceptance against a saved-only proposal', () => {
   const BASE = 'class Main {\n  void a() {}\n  void c() {}\n}\n';
   const AFTER_FIRST = 'class Main {\n  void a() { int local; }\n  void c() {}\n}\n';
   const AFTER_SECOND = 'class Main {\n  void a() {}\n  void c() {}\n  void b() {}\n}\n';
+  const AFTER_BOTH = 'class Main {\n  void a() { int local; }\n  void c() {}\n  void b() {}\n}\n';
+
+  it('merges a later proposal that repeats the accepted hunk and adds a disjoint one', async () => {
+    const change: AuthoringFileChange = {
+      path: 'Main.java',
+      operation: 'MODIFY',
+      beforeSha256: await sha256Hex(BASE),
+      afterContent: AFTER_BOTH,
+    };
+
+    await expect(
+      validateAuthoringAcceptance(
+        [change],
+        ['Main.java'],
+        [{ path: 'Main.java', content: AFTER_FIRST }],
+        [{ path: 'Main.java', content: BASE }],
+      ),
+    ).resolves.toEqual({ ok: true });
+    expect(mergeAuthoringText(BASE, AFTER_FIRST, AFTER_BOTH)).toBe(AFTER_BOTH);
+  });
 
   it('merges a later proposal onto an accepted local edit on disjoint lines', async () => {
     const change: AuthoringFileChange = {

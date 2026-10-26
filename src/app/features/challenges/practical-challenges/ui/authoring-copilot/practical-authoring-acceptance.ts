@@ -376,7 +376,7 @@ export function mergeAuthoringText(base: string, ours: string, theirs: string): 
   const baseToOurs = diffHunks(baseLines, splitLines(ours));
   const baseToTheirs = diffHunks(baseLines, splitLines(theirs));
   if (baseToOurs === null || baseToTheirs === null) return null;
-  const hunks = [...baseToOurs, ...baseToTheirs].sort(
+  const hunks = uniqueHunks([...baseToOurs, ...baseToTheirs]).sort(
     (left, right) => left.start - right.start || left.end - right.end,
   );
   for (let index = 1; index < hunks.length; index += 1) {
@@ -451,6 +451,20 @@ function diffHunks(base: readonly string[], changed: readonly string[]): Hunk[] 
   }
   if (start >= 0) hunks.push({ start, end: row, lines });
   return hunks;
+}
+
+/**
+ * Drops a hunk both diffs produce identically, so an edit already present on both
+ * sides is applied once instead of being reported as an overlap.
+ * @param hunks hunks from both diffs
+ * @returns the distinct hunks
+ */
+function uniqueHunks(hunks: readonly Hunk[]): Hunk[] {
+  const unique = new Map<string, Hunk>();
+  for (const hunk of hunks) {
+    unique.set(`${hunk.start}:${hunk.end}:${JSON.stringify(hunk.lines)}`, hunk);
+  }
+  return [...unique.values()];
 }
 
 /** @returns whether two base-coordinate hunks would overwrite the same local edit. */
