@@ -5703,7 +5703,7 @@
         "BLIND": "Blind"
       },
       "reservedTitle": "Coin reservation",
-      "reservedNote": "Your bid amount is held until closing, even if you are outbid. If you do not win, it returns to your available coins.",
+      "reservedNote": "Bids stay reserved until closing and return if you do not win.",
       "results": "{{ n }} auctions",
       "noun": "auctions",
       "noResults": "No auctions match these filters",

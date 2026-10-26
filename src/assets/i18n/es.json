@@ -5703,7 +5703,7 @@
         "BLIND": "Ciega"
       },
       "reservedTitle": "Reserva de monedas",
-      "reservedNote": "Lo que ofertás queda reservado hasta el cierre, aunque te superen. Si no ganás, vuelve a tus disponibles.",
+      "reservedNote": "Tus pujas quedan reservadas hasta el cierre y se reintegran si no ganás.",
       "results": "{{ n }} subastas",
       "noun": "subastas",
       "noResults": "No hay subastas con esos filtros",
