@@ -12143,6 +12143,32 @@
         "missing": "Preencha a data de início e de término.",
         "reversed": "A data de término não pode ser anterior à data de início.",
         "future": "O período não pode incluir datas futuras."
+      },
+      "help": {
+        "overview": {
+          "title": "Painéis gerais",
+          "step1": "Os painéis consolidam os indicadores da plataforma sobre cursos, usuários e economia institucional.",
+          "step2": "Você pode restringir as métricas usando o filtro de datas para analisar um período específico.",
+          "step3": "Os dados são atualizados de forma reativa integrando os serviços de catálogo, identidades e balanços."
+        },
+        "coursesOverview": {
+          "title": "Métricas de cursos",
+          "step1": "Reflete o status dos cursos e turmas da plataforma (ativos, planejados e concluídos).",
+          "step2": "Permite avaliar a distribuição acadêmica para planejar a oferta docente e vagas.",
+          "step3": "Os dados são fornecidos pelo catálogo administrativo de cursos e atualizados automaticamente."
+        },
+        "usersOverview": {
+          "title": "Métricas de usuários",
+          "step1": "Mostra o volume total e ativo de contas na plataforma institucional.",
+          "step2": "Detraha a participação por funções (estudantes, professores, gestores) e status da conta.",
+          "step3": "Os dados são fornecidos pelo serviço central de identidades e usuários."
+        },
+        "accountingOverview": {
+          "title": "Métricas de economia",
+          "step1": "Consolida a circulação total de moedas e o saldo de vidas atribuídas na plataforma.",
+          "step2": "Compara os saldos por curso para monitorar a saúde do modelo de recompensas.",
+          "step3": "Integra as transações do razão geral e carteiras administrativas."
+        }
       }
     }
   },
@@ -13322,7 +13348,17 @@
         "verdictPassed": "Aprovado",
         "verdictFailed": "Reprovado",
         "verdictPending": "Pendente",
-        "verdictNone": "Não corrigido"
+        "verdictNone": "Não corrigido",
+        "verdictNotDelivered": "Sem entrega",
+        "drawer": {
+          "gradedButton": "Corrigidos ({{ count }})",
+          "ungradedButton": "Não corrigidos ({{ count }})",
+          "gradedTitle": "Desafios corrigidos",
+          "ungradedTitle": "Desafios não corrigidos",
+          "gradedEmpty": "Ainda não há desafios corrigidos.",
+          "ungradedEmpty": "Não há desafios para corrigir.",
+          "close": "Fechar"
+        }
       },
       "attendance": {
         "title": "Assistência",
@@ -13353,12 +13389,14 @@
         "practical": {
           "title": "Entregas práticas",
           "empty": "Ainda não há entregas práticas deste aluno.",
-          "noAccess": "Somente o professor do curso pode abrir a entrega e a evidência de cada tentativa."
+          "noAccess": "Somente o professor do curso pode abrir a entrega e a evidência de cada tentativa.",
+          "summary": "Desafios: {{ challenges }} · Tentativas: {{ attempts }}"
         },
         "attendanceClasses": {
           "title": "Presença por aula",
           "empty": "Não há presença para mostrar deste aluno.",
-          "cellAria": "Situação do aluno na aula de {{ date }}: {{ status }}"
+          "cellAria": "Situação do aluno na aula de {{ date }}: {{ status }}",
+          "summary": "Aulas: {{ classes }} · Faltas: {{ absences }}"
         },
         "title": "Progresso do aluno",
         "titleNamed": "Progresso de {{ name }}",
@@ -13401,8 +13439,21 @@
             "insufficientSample": "Menos de 3 desafios avaliados",
             "livesExhausted": "Ficou sem vidas",
             "moderatePerformanceGap": "Desempenho um pouco abaixo do esperado"
-          }
+          },
+          "summary": "{{ level }} · Fatores: {{ count }}"
         }
+      },
+      "summary": {
+        "roadmap": "XP: {{ xp }} · Nós: {{ done }} / {{ total }}",
+        "level": "Nível {{ level }} · XP: {{ current }} / {{ required }}",
+        "levelMax": "Nível {{ level }} · Nível máximo",
+        "levelOnly": "Nível {{ level }}",
+        "account": "Moedas: {{ coins }} · Vidas: {{ lives }} / {{ max }}",
+        "grade": "Nota: {{ score }} · Aprovados: {{ passed }} · Reprovados: {{ failed }}",
+        "gradeNoScore": "Aprovados: {{ passed }} · Reprovados: {{ failed }}",
+        "attendance": "Frequência: {{ percent }}% · Faltas: {{ absences }}",
+        "attendanceNoPercent": "Aulas dadas: {{ classes }} · Faltas: {{ absences }}",
+        "ranking": "Posição: {{ position }} / {{ total }} · Percentil: {{ percentile }}"
       }
     }
   },
@@ -13675,6 +13726,17 @@
         "step1": "Créditos que o aluno pode usar agora.",
         "step2": "O consumo e as reservas já foram descontados.",
         "step3": "Ver 0 nem sempre impede o uso da IA: a disponibilidade é verificada em cada solicitação."
+      },
+      "aiReservedCredits": {
+        "title": "Créditos reservados",
+        "step1": "Créditos retidos enquanto uma operação de IA está em andamento ou aguardando conciliação.",
+        "step2": "Não são consumo definitivo: ao concluir, são confirmados ou liberados."
+      },
+      "studentProgressStaff": {
+        "title": "Progresso do aluno",
+        "step1": "Aqui você vê como este aluno está indo no curso: seu avanço no mapa, nível, moedas e vidas, nota, frequência e ranking.",
+        "step2": "Cada seção abre com a seta e mostra uma linha com o essencial; você também tem a frequência aula por aula e as entregas práticas.",
+        "step3": "Só o professor do curso pode abrir a entrega e a evidência de cada tentativa."
       },
       "aiStudentCreditColumns": {
         "title": "Colunas de créditos por aluno",
@@ -22087,6 +22149,42 @@
       },
       "preset": {
         "replaces": "Escolher um nível substitui as avaliações do plano. Você pode descartá-lo antes de salvar."
+      },
+      "templates": {
+        "groupBuiltIn": "Níveis predefinidos",
+        "groupMine": "Meus modelos",
+        "save": "Salvar como modelo",
+        "invalidReason": "Corrija os problemas do plano para poder salvá-lo como modelo.",
+        "saved": "Modelo «{{ name }}» salvo",
+        "deleted": "Modelo «{{ name }}» excluído",
+        "applied": "Você carregou o modelo «{{ name }}»: ele substituiu as avaliações, a nota para aprovar e as instruções do plano. Você pode descartá-lo antes de salvar.",
+        "loadError": "Não foi possível carregar seus modelos",
+        "manage": {
+          "title": "Gerenciar meus modelos",
+          "delete": "Excluir modelo {{ name }}",
+          "deleteTitle": "Excluir o modelo «{{ name }}»?",
+          "deleteMessage": "Ele é removido da sua lista e você não poderá mais usá-lo em outros desafios. Não é possível desfazer. O plano que você está editando não muda."
+        },
+        "dialog": {
+          "title": "Salvar como modelo",
+          "description": "O plano completo é salvo: nota para aprovar, avaliações com seus pesos e mínimos, critérios de IA e instruções. É privado e você poderá escolhê-lo em seus outros desafios da mesma linguagem.",
+          "name": "Nome do modelo",
+          "required": "Informe um nome para o modelo.",
+          "tooLong": "O nome pode ter até 100 caracteres.",
+          "clash": "Você já tem um modelo com esse nome em {{ language }}. Escolha outro nome.",
+          "capReached": "Você já tem 50 modelos, o máximo. Exclua um que você não usa ou substitua um usando o mesmo nome.",
+          "overwrite": "Você já tem um modelo com esse nome. Se continuar, o conteúdo dele é substituído pelo plano que você está editando.",
+          "save": "Salvar modelo",
+          "replace": "Substituir modelo"
+        },
+        "errors": {
+          "rejected": "Não foi possível salvar o modelo: o nome não pode se repetir em nenhuma linguagem, o máximo é de 50 modelos e o plano precisa ser válido e não grande demais (até 100.000 caracteres).",
+          "unsupportedLanguage": "Esta linguagem não aceita modelos por enquanto, então não foi possível salvar. Tente com um desafio de outra linguagem.",
+          "notFound": "Esse modelo não existe mais, então não foi possível substituí-lo. Salve-o novamente para criar um novo.",
+          "unexpected": "Não foi possível salvar o modelo. Verifique sua conexão e tente novamente.",
+          "deleteFailed": "Não foi possível excluir o modelo. Tente novamente em alguns segundos.",
+          "deleteNotFound": "Esse modelo não existe mais. Nós o removemos da sua lista."
+        }
       },
       "status": {
         "ok": "Sem problemas para revisar: o plano pode ser salvo.",

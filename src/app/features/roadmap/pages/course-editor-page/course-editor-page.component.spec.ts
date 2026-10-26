@@ -34,6 +34,8 @@ const mentors = {
 };
 @Component({ selector: 'app-roadmaps-view-stub', template: 'roadmaps view' })
 class RoadmapsViewStub {}
+@Component({ selector: 'app-graph-view-stub', template: 'graph view' })
+class GraphViewStub {}
 
 describe('CourseEditorPageComponent (map of the course roadmap)', () => {
   let harness: RouterTestingHarness;
@@ -60,6 +62,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
               { path: '', pathMatch: 'full', redirectTo: 'map' },
               { path: 'map', component: MapViewStub },
               { path: 'roadmaps', component: RoadmapsViewStub },
+              { path: 'graph', component: GraphViewStub },
             ],
           },
         ]),
@@ -117,6 +120,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       'Grafo',
       'Personaje',
       'Mapas del curso',
+      'Mapa de aprendizaje',
       'Insignias',
     ]);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
@@ -340,5 +344,69 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
 
     expect(TestBed.inject(RoadmapStore).roadmapId()).toBeNull();
     expect(TestBed.inject(RoadmapSelection).selected()).toBeNull();
+  });
+
+  describe('a non-primary roadmap between the nodes and graph tabs (REPO-03)', () => {
+    const tab = (page: HTMLElement, i: number): HTMLElement =>
+      page.querySelectorAll<HTMLElement>('[role="tab"]')[i];
+
+    async function click(page: HTMLElement, i: number): Promise<void> {
+      tab(page, i).click();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    }
+
+    it('keeps ?roadmap= from the nodes tab to the graph tab and back', async () => {
+      const page = await open(COURSE_SEED_ID, '/map?roadmap=r2');
+      const router = TestBed.inject(Router);
+      const selection = TestBed.inject(RoadmapSelection);
+
+      await click(page, 3);
+      expect(router.url).toBe(`/teacher/course/${COURSE_SEED_ID}/graph?roadmap=r2`);
+      expect(page.textContent).toContain('graph view');
+      expect(TestBed.inject(RoadmapStore).roadmapId()).toBe('r2');
+      expect(selection.selected()).toEqual({ courseCohortId: COURSE_SEED_ID, roadmapId: 'r2' });
+
+      await click(page, 0);
+      expect(router.url).toBe(`/teacher/course/${COURSE_SEED_ID}/map?roadmap=r2`);
+      expect(page.textContent).toContain('map view');
+      expect(selection.selected()).toEqual({ courseCohortId: COURSE_SEED_ID, roadmapId: 'r2' });
+    });
+
+    it('shows the non-primary roadmap callout on the graph tab too', async () => {
+      const page = await open(COURSE_SEED_ID, '/graph?roadmap=r2');
+
+      expect(page.querySelector('.other-roadmap')?.textContent).toContain(
+        'Estás editando un roadmap que no es el principal',
+      );
+    });
+
+    it('does not show the callout on the graph tab of the primary roadmap', async () => {
+      const page = await open(COURSE_SEED_ID, '/graph');
+
+      expect(page.querySelector('.other-roadmap')).toBeNull();
+    });
+
+    it('drops ?roadmap= on the roadmaps tab, from the nodes or the graph tab', async () => {
+      const router = TestBed.inject(Router);
+      const page = await open(COURSE_SEED_ID, '/graph?roadmap=r2');
+
+      await click(page, 2);
+      expect(router.url).toBe(`/teacher/course/${COURSE_SEED_ID}/roadmaps`);
+      expect(page.querySelector('.other-roadmap')).toBeNull();
+      expect(TestBed.inject(RoadmapSelection).selected()).toBeNull();
+
+      await harness.navigateByUrl(`/teacher/course/${COURSE_SEED_ID}/map?roadmap=r2`);
+      harness.detectChanges();
+      await click(page, 2);
+      expect(router.url).toBe(`/teacher/course/${COURSE_SEED_ID}/roadmaps`);
+    });
+
+    it('opens the primary roadmap on the graph tab when coming from the roadmaps tab', async () => {
+      const page = await open(COURSE_SEED_ID, '/roadmaps?roadmap=r2');
+
+      await click(page, 3);
+      expect(TestBed.inject(Router).url).toBe(`/teacher/course/${COURSE_SEED_ID}/graph`);
+    });
   });
 });

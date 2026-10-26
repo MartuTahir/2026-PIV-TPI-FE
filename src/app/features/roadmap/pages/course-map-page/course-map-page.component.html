@@ -920,6 +920,17 @@
               <generic-button variant="ghost" size="sm" (click)="rulesNodeId.set(s.id)">
                 {{ 'courseMap.editRules' | t }}
               </generic-button>
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                data-testid="open-graph-editor"
+                [routerLink]="graphEditorLink()"
+                [queryParams]="{ node: s.id }"
+                [attr.aria-label]="'courseMap.openGraphEditorAria' | t: { name: s.label }"
+              >
+                {{ 'courseMap.openGraphEditor' | t }}
+              </a>
             </div>
           </generic-disclosure>
 
@@ -1184,6 +1195,7 @@
       (saveResult)="onSave($event)"
     />
   }
+
   @if (shortcutsModalOpen()) {
     <generic-modal
       [open]="true"
