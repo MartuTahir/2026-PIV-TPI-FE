@@ -197,6 +197,15 @@ describe('previously reached unlocks', () => {
     expect([...result.open]).toEqual(['t2']);
   });
 
+  it('keeps a failed node open even when its rule is no longer met', () => {
+    const rows = new Map<string, NodeProgress>([['t1', { nodeId: 't1', status: 'failed' }]]);
+    const result = worldUnlockWithProgress(['t1'], rows, {
+      open: new Set<string>(),
+      frontier: 't1',
+    });
+    expect([...result.open]).toEqual(['t1']);
+  });
+
   it('keeps an enabled node open while its saved rule is met', () => {
     const rows = new Map<string, NodeProgress>([['t1', { nodeId: 't1', status: 'enabled' }]]);
     const result = worldUnlockWithProgress(['t1'], rows, {
