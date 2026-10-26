@@ -202,11 +202,7 @@ export class SectionEditorDrawerComponent implements OnInit {
     const elements: PrerequisiteOption[] = [];
     const blocked = new Map(offered.map(candidate => [candidate.id, candidate.blocked]));
 
-    const build = (
-      section: Section,
-      path: string,
-      isTopLevel: boolean,
-    ): PrerequisiteSection => {
+    const build = (section: Section, path: string, isTopLevel: boolean): PrerequisiteSection => {
       const element: PrerequisiteOption = {
         id: section.id,
         kind: 'section',

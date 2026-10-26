@@ -442,10 +442,7 @@ export class PrerequisitePickerComponent {
 
   /** Every section of the tree, so a collapsed start can close the nested ones too. */
   private sectionIds(sections: readonly PrerequisiteSection[]): string[] {
-    return sections.flatMap(section => [
-      section.element.id,
-      ...this.sectionIds(section.sections),
-    ]);
+    return sections.flatMap(section => [section.element.id, ...this.sectionIds(section.sections)]);
   }
 
   isOpen(sectionId: string): boolean {

@@ -1050,7 +1050,7 @@ export class RankingPageComponent {
               anonymousAlias(courseId, index + 1, lang) ??
               ('pseudonym' in r
                 ? r.pseudonym
-                : (anonymousAlias(courseId, ((index % 512) + 1), lang) ?? ''));
+                : (anonymousAlias(courseId, (index % 512) + 1, lang) ?? ''));
             return this.toLine({ ...r, pseudonym }, pseudonym, false);
           });
     return this.inViewOrder(this.withZones(all));
