@@ -5,12 +5,8 @@ import { Observable } from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n/i18n.port';
 import { ToastService } from '../../../core/services/toast.service';
-import {
-  AttachmentUploadItem,
-  PostAttachment,
-  getAttachmentDisplayName,
-  isImageAttachment,
-} from './community.models';
+import { attachmentPreviewKind } from './attachment-preview';
+import { AttachmentUploadItem, PostAttachment, getAttachmentDisplayName } from './community.models';
 import { CommunityService } from './community.service';
 import {
   classifyAttachmentUploadError,
@@ -69,7 +65,8 @@ export class ThreadAttachmentsCoordinator {
    */
   loadAttachmentPreviewUrls(attachments: readonly PostAttachment[]): void {
     for (const att of attachments) {
-      if (isImageAttachment(att) && !this.attachmentUrls().has(att.id)) {
+      const isImg = att.filename ? attachmentPreviewKind(att.filename) === 'image' : false;
+      if (isImg && !this.attachmentUrls().has(att.id)) {
         this.communityService
           .getAttachmentDownloadUrl(att.id)
           .pipe(this.untilDestroyed())
@@ -83,6 +80,34 @@ export class ThreadAttachmentsCoordinator {
           });
       }
     }
+  }
+
+  /**
+   * The upload answer carries no preview URL, so a just-uploaded image or text file gets one from
+   * the download endpoint (signed the same way). The detail sends it for everything else.
+   */
+  loadUploadedAttachmentPreview(
+    attachment: PostAttachment,
+    onPreviewLoaded?: (previewUrl: string) => void,
+  ): void {
+    if (
+      attachment.previewUrl ||
+      !attachment.filename ||
+      attachmentPreviewKind(attachment.filename) === 'none'
+    ) {
+      return;
+    }
+    this.communityService
+      .getAttachmentDownloadUrl(attachment.id)
+      .pipe(this.untilDestroyed())
+      .subscribe({
+        next: res => {
+          this.attachmentUrls.update(map => new Map(map).set(attachment.id, res.url));
+          onPreviewLoaded?.(res.url);
+        },
+        // Without a URL the file stays a download chip.
+        error: () => undefined,
+      });
   }
 
   /**
@@ -173,11 +198,12 @@ export class ThreadAttachmentsCoordinator {
     postId: string,
     canUpload: boolean,
     onAttachmentUploaded?: (attachment: PostAttachment) => void,
+    onPreviewLoaded?: (attachmentId: string, previewUrl: string) => void,
   ): void {
     if (!canUpload || this.isUploadingAttachments()) return;
     const queued = this.attachmentUploads().filter(item => item.status === 'queued');
     if (queued.length) {
-      this.uploadNextAttachment(postId, queued, 0, 0, onAttachmentUploaded);
+      this.uploadNextAttachment(postId, queued, 0, 0, onAttachmentUploaded, onPreviewLoaded);
     }
   }
 
@@ -187,6 +213,7 @@ export class ThreadAttachmentsCoordinator {
     postId: string,
     canUpload: boolean,
     onAttachmentUploaded?: (attachment: PostAttachment) => void,
+    onPreviewLoaded?: (attachmentId: string, previewUrl: string) => void,
   ): void {
     if (!canUpload || this.isUploadingAttachments()) return;
     const item = this.attachmentUploads().find(entry => entry.id === id);
@@ -198,6 +225,7 @@ export class ThreadAttachmentsCoordinator {
       0,
       0,
       onAttachmentUploaded,
+      onPreviewLoaded,
     );
   }
 
@@ -208,6 +236,7 @@ export class ThreadAttachmentsCoordinator {
     index: number,
     completedCount: number,
     onAttachmentUploaded?: (attachment: PostAttachment) => void,
+    onPreviewLoaded?: (attachmentId: string, previewUrl: string) => void,
   ): void {
     if (index === 0) this.isUploadingAttachments.set(true);
     if (index >= pending.length) {
@@ -245,13 +274,16 @@ export class ThreadAttachmentsCoordinator {
         next: attachment => {
           onAttachmentUploaded?.(attachment);
           this.attachmentUploads.update(items => items.filter(entry => entry.id !== item.id));
-          this.loadAttachmentPreviewUrls([attachment]);
+          this.loadUploadedAttachmentPreview(attachment, previewUrl => {
+            onPreviewLoaded?.(attachment.id, previewUrl);
+          });
           this.uploadNextAttachment(
             postId,
             pending,
             index + 1,
             completedCount + 1,
             onAttachmentUploaded,
+            onPreviewLoaded,
           );
         },
         error: (err: unknown) => {
@@ -267,6 +299,7 @@ export class ThreadAttachmentsCoordinator {
             index + 1,
             completedCount,
             onAttachmentUploaded,
+            onPreviewLoaded,
           );
         },
       });

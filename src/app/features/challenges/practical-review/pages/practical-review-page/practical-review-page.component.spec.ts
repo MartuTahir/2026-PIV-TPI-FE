@@ -751,7 +751,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint')).toHaveLength(4);
+    expect(host.querySelectorAll('app-help-hint')).toHaveLength(3);
     expect(host.querySelector('.head [role="heading"][aria-level="1"]')?.textContent).toContain(
       'practicalReview.title',
     );
@@ -760,7 +760,7 @@ describe('PracticalReviewPageComponent', () => {
     );
   });
 
-  it('places rubric and AI-use help beside the detail headings, including an unpublished evaluation', async () => {
+  it('places the AI-use help beside its heading, including an unpublished evaluation', async () => {
     await openReady();
 
     http
@@ -774,7 +774,7 @@ describe('PracticalReviewPageComponent', () => {
     });
     await tick();
     const host = fixture.nativeElement as HTMLElement;
-    for (const label of ['Ayuda: Rúbrica técnica', 'Ayuda: Evaluación del uso de IA']) {
+    for (const label of ['Ayuda: Evaluación del uso de IA']) {
       const button = host.querySelector<HTMLButtonElement>(
         `app-help-hint button[aria-label="${label}"]`,
       );
@@ -782,7 +782,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint')).toHaveLength(4);
+    expect(host.querySelectorAll('app-help-hint')).toHaveLength(3);
   });
 
   it('shows only the selected attempt even when the challenge has six attempts', async () => {
@@ -1009,7 +1009,7 @@ describe('PracticalReviewPageComponent', () => {
     http.match(() => true).forEach(req => req.flush({}));
   });
 
-  it('renders findings, breakdown, telemetry and a null rubric from the correction', async () => {
+  it('renders findings, breakdown and telemetry from the correction, without the rubric', async () => {
     await openReady();
     http
       .expectOne(PRACTICAL('a1', 'submission'))
@@ -1017,10 +1017,52 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
     expect(text()).toContain('practicalReview.breakdown.title');
     expect(text()).toContain('practicalReview.telemetry.title');
-    expect(text()).toContain('practicalReview.findings.title');
-    expect(text()).toContain('practicalReview.rubric.unavailable');
+    expect(text()).toContain('practicalReview.resultBreakdown.found');
+    expect(text()).not.toContain('practicalReview.rubric.title');
     expect(text()).toContain('practicalReview.technical.evaluatedAt');
   });
+
+  for (const namedCriteria of [false, true]) {
+    it(`keeps residual findings visible with ${namedCriteria ? 'named criteria' : 'dimension rows'}`, async () => {
+      const criteria = namedCriteria
+        ? [{ criterion_id: 'design', label: 'Design', score: 80 }]
+        : [];
+      await openReady(
+        [],
+        review(
+          { criteria },
+          {
+            correction: {
+              ...correction(),
+              feedback_items: [
+                { severity: 'ERROR', dimension: null, message: 'General diagnostic' },
+                {
+                  severity: 'WARNING',
+                  dimension: 'CORRECTNESS',
+                  message: 'Correctness diagnostic',
+                },
+              ],
+            },
+          },
+        ),
+      );
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+      const host = fixture.nativeElement as HTMLElement;
+      const residual = host.querySelector('app-findings-list')?.textContent ?? '';
+      expect(residual).toContain('General diagnostic');
+      if (namedCriteria) {
+        expect(residual).toContain('Correctness diagnostic');
+      } else {
+        expect(residual).not.toContain('Correctness diagnostic');
+        expect(host.querySelector('app-result-breakdown')?.textContent).toContain(
+          'Correctness diagnostic',
+        );
+      }
+    });
+  }
 
   it('shows the refactoring evidence read from Practical to the teacher', async () => {
     challengeBody = { id: 'c1', language: 'JAVA', type: 'REFACTORING' };
@@ -2031,7 +2073,7 @@ describe('PracticalReviewPageComponent', () => {
         await tick();
         expect(text()).toContain(key);
         expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
-        expect(text()).toContain('practicalReview.findings.title');
+        expect(text()).toContain('practicalReview.resultBreakdown.found');
       });
     }
   });
@@ -2044,11 +2086,11 @@ describe('PracticalReviewPageComponent', () => {
       .flush({ attempt_id: 'a1', files_available: true });
     http.match(req => req.url.includes('/courses/')).forEach(req => req.flush({ content: [] }));
     await tick();
-    expect(text()).toContain('practicalReview.findings.title');
+    expect(text()).toContain('practicalReview.resultBreakdown.found');
 
     attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
     await tick();
-    expect(text()).not.toContain('practicalReview.findings.title');
+    expect(text()).not.toContain('practicalReview.resultBreakdown.found');
     http.expectOne(REVIEW('a2')).flush(review({ attempt_id: 'a2', attempt_number: 2, score: 9 }));
     await tick();
     // A new result brings its own history and progress reads.
@@ -2058,13 +2100,13 @@ describe('PracticalReviewPageComponent', () => {
       .expectOne(PRACTICAL('a2', 'submission'))
       .flush({ attempt_id: 'a2', files_available: true });
     await tick();
-    expect(text()).toContain('practicalReview.findings.title');
+    expect(text()).toContain('practicalReview.resultBreakdown.found');
     http.expectNone(PRACTICAL('a1', 'correction'));
 
     attemptParam.next(convertToParamMap({ attemptId: 'a1' }));
     await tick();
     expect(fixture.componentInstance.current()?.attemptId).toBe('a1');
-    expect(text()).toContain('practicalReview.findings.title');
+    expect(text()).toContain('practicalReview.resultBreakdown.found');
     http
       .expectOne(PRACTICAL('a1', 'review-mark'))
       .flush(null, { status: 204, statusText: 'No Content' });
@@ -2108,7 +2150,7 @@ describe('PracticalReviewPageComponent', () => {
 
     attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
     await tick();
-    expect(text()).not.toContain('practicalReview.findings.title');
+    expect(text()).not.toContain('practicalReview.resultBreakdown.found');
     expect(host.querySelector('app-review-metrics')).toBeNull();
     http.expectOne(REVIEW('a2')).flush(
       review({
@@ -2156,7 +2198,7 @@ describe('PracticalReviewPageComponent', () => {
       http.expectOne(REVIEW('a1')).flush(review());
       await tick();
       expect(text()).not.toContain('practicalReview.technical.failed');
-      expect(text()).toContain('practicalReview.findings.title');
+      expect(text()).toContain('practicalReview.resultBreakdown.found');
       await drain();
     });
 

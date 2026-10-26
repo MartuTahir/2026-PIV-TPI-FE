@@ -49,6 +49,12 @@ export const COURSES_ROUTES: Routes = [
       ),
   },
   {
+    // A full page of its own, not a tab inside the cohort layout.
+    path: ':cohortId/community',
+    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
+    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+  },
+  {
     path: ':cohortId/chat',
     canActivate: [redirectChatGuard, pendingSurveyGuard],
     children: [],
@@ -81,10 +87,6 @@ export const COURSES_ROUTES: Routes = [
     canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
-      {
-        path: 'community',
-        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
-      },
       {
         path: 'general/resources/new',
         title: titleOf('courses.resourcesEditor.addTitle'),
@@ -367,6 +369,22 @@ export const COURSES_ROUTES: Routes = [
           showTheoryNav: false,
           title: 'courses.routes.gradesCorrections.title',
           description: 'courses.routes.gradesCorrections.description',
+        },
+      },
+      {
+        // HU122: the appeals the professor has to resolve, next to the correction queue. This is
+        // the only route to them: the professor reaches theory from the course, not /challenges.
+        path: 'grades/appeals',
+        title: titleOf('courses.routes.gradesAppeals.title'),
+        canMatch: [permissionGuard('correctAttempts')],
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component').then(
+            m => m.AppealQueuePageComponent,
+          ),
+        data: {
+          title: 'courses.routes.gradesAppeals.title',
+          description: 'courses.routes.gradesAppeals.description',
         },
       },
       {

@@ -36,17 +36,19 @@ describe('ThreadAttachmentsCoordinator', () => {
 
   const sampleImageAttachment: PostAttachment = {
     id: 'att-img-1',
-    name: 'diagram.png',
-    sizeBytes: 1024,
+    filename: 'diagram.png',
+    fileSize: 1024,
     contentType: 'image/png',
+    uploadedByUserId: 'user-1',
     createdAt: '2026-10-25T12:00:00Z',
   };
 
   const sampleFileAttachment: PostAttachment = {
     id: 'att-pdf-1',
-    name: 'document.pdf',
-    sizeBytes: 2048,
+    filename: 'document.pdf',
+    fileSize: 2048,
     contentType: 'application/pdf',
+    uploadedByUserId: 'user-1',
     createdAt: '2026-10-25T12:00:00Z',
   };
 

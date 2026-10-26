@@ -111,3 +111,14 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
+
+/* The purple stepper buttons replace the browser's native number spinners (inside the kit's generic-input). */
+.order-row ::ng-deep input[type='number'] {
+  appearance: textfield;
+}
+
+.order-row ::ng-deep input[type='number']::-webkit-inner-spin-button,
+.order-row ::ng-deep input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}

@@ -156,11 +156,11 @@ export class ThreadPageComponent implements OnInit {
 
   readonly attachments = inject(ThreadAttachmentsCoordinator);
 
+  /** Signed download URLs already obtained, keyed by attachment id, reused by «Descargar». */
   readonly attachmentUrls = this.attachments.attachmentUrls;
 
   /** Image attachments whose signed URL could not be obtained, so their thumbnail shows an error. */
   readonly attachmentUrlFailures = this.attachments.attachmentUrlFailures;
-
   /** Per-file upload state for the post author, kept separate from persisted attachments. */
   readonly attachmentUploads = this.attachments.attachmentUploads;
 
@@ -492,6 +492,13 @@ export class ThreadPageComponent implements OnInit {
   /** Whether deletion request is in flight. */
   readonly isDeleting = this.moderation.isDeleting;
 
+  readonly moderationAction = this.moderation.moderationAction;
+  readonly isModerating = this.moderation.isModerating;
+  readonly moderationErrorKey = this.moderation.moderationErrorKey;
+  readonly duplicateResults = this.moderation.duplicateResults;
+  readonly isSearchingDuplicates = this.moderation.isSearchingDuplicates;
+  readonly duplicateSearchFailed = this.moderation.duplicateSearchFailed;
+
   /** Title of the deletion confirm modal. */
   readonly deleteConfirmTitle = computed(() => {
     const target = this.deleteTarget();
@@ -521,6 +528,11 @@ export class ThreadPageComponent implements OnInit {
 
   /** Comments of the question that are still visible. */
   readonly postCommentCount = computed(() => this.countVisibleComments(this.post()?.comments));
+
+  /** Size of the conversation: the answers plus the visible comments of the post itself. */
+  readonly conversationSize = computed(
+    () => (this.post()?.totalAnswers ?? 0) + this.postCommentCount(),
+  );
 
   /**
    * Whether the viewer can comment the question. Only a locked thread or a read-only community
@@ -1190,7 +1202,6 @@ export class ThreadPageComponent implements OnInit {
           if ((data.agentNotes ?? []).some(note => note.status === 'PENDING')) {
             this.waitForAgent();
           }
-          this.loadAttachmentPreviewUrls(data.attachments ?? []);
         },
         error: err => {
           const cause = communityFailureCause(err);
@@ -1447,10 +1458,22 @@ export class ThreadPageComponent implements OnInit {
   }
 
   /**
-   * Pre-fetches download URLs for image attachments to render inline thumbnails.
+   * The upload answer carries no preview URL, so a just-uploaded image or text file gets one from
+   * the download endpoint (signed the same way). The detail sends it for everything else.
    */
-  private loadAttachmentPreviewUrls(attachments: PostAttachment[]): void {
-    this.attachments.loadAttachmentPreviewUrls(attachments);
+  private loadUploadedAttachmentPreview(attachment: PostAttachment): void {
+    this.attachments.loadUploadedAttachmentPreview(attachment, previewUrl => {
+      this.post.update(post =>
+        post
+          ? {
+              ...post,
+              attachments: post.attachments.map(item =>
+                item.id === attachment.id ? { ...item, previewUrl } : item,
+              ),
+            }
+          : post,
+      );
+    });
   }
 
   /**
@@ -1498,14 +1521,30 @@ export class ThreadPageComponent implements OnInit {
 
   /** Starts all valid queued files in order, leaving individual failures available for retry. */
   onUploadAttachments(): void {
-    this.attachments.onUploadAttachments(this.postId(), this.canUploadAttachments(), attachment => {
-      this.post.update(post => {
-        if (!post || post.attachments.some(existing => existing.id === attachment.id)) {
-          return post;
-        }
-        return { ...post, attachments: [...post.attachments, attachment] };
-      });
-    });
+    this.attachments.onUploadAttachments(
+      this.postId(),
+      this.canUploadAttachments(),
+      attachment => {
+        this.post.update(post => {
+          if (!post || post.attachments.some(existing => existing.id === attachment.id)) {
+            return post;
+          }
+          return { ...post, attachments: [...post.attachments, attachment] };
+        });
+      },
+      (attachmentId, previewUrl) => {
+        this.post.update(post =>
+          post
+            ? {
+                ...post,
+                attachments: post.attachments.map(item =>
+                  item.id === attachmentId ? { ...item, previewUrl } : item,
+                ),
+              }
+            : post,
+        );
+      },
+    );
   }
 
   /** Retries only the selected failed file. */
@@ -1521,6 +1560,18 @@ export class ThreadPageComponent implements OnInit {
           }
           return { ...post, attachments: [...post.attachments, attachment] };
         });
+      },
+      (attachmentId, previewUrl) => {
+        this.post.update(post =>
+          post
+            ? {
+                ...post,
+                attachments: post.attachments.map(item =>
+                  item.id === attachmentId ? { ...item, previewUrl } : item,
+                ),
+              }
+            : post,
+        );
       },
     );
   }
