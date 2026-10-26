@@ -648,16 +648,15 @@ describe('withDryRun (without TestBed)', () => {
     });
   });
 
-  it('aFailedHashMovesToFailedInsteadOfStayingInFlight', async () => {
+  it('hashesInAnInsecureContextInsteadOfLeavingTheDryRunInFlight', async () => {
     // `crypto.subtle` rejects outside a secure context (plain http on a non-localhost host).
     vi.spyOn(crypto.subtle, 'digest').mockRejectedValueOnce(new Error('insecure context'));
-    store.start();
-    await until(() => store.dryRun().phase !== 'submitting');
+    await startAndWaitForThePost();
 
-    expect(store.dryRun().phase).toBe('failed');
-    expect(store.dryRun().error).toEqual({ kind: 'unavailable' });
-    expect(service.start).not.toHaveBeenCalled();
-    expect(store.dryRunDisabledReason()).toBeNull();
+    expect(service.start).toHaveBeenCalledWith({ gradingConfig: expectedYaml(), ...TARGET });
+    expect(store.dryRun().phase).toBe('polling');
+    expect(store.dryRun().sentConfigHash).toBe(await sha256Hex(expectedYaml()));
+    expect(store.dryRunDisabledReason()).toBe('inFlight');
   });
 
   it('a403MeansNoPermissionAndA503MeansTryAgain', async () => {
