@@ -28,7 +28,14 @@ export type HelpField =
   | 'allowedItemEffects'
   | 'maxItemsPerAttempt'
   | 'llmAllowed'
-  | 'resultsVisibility';
+  | 'resultsVisibility'
+  | 'modality'
+  | 'language'
+  | 'frontend'
+  | 'description'
+  | 'challengeCard'
+  | 'rulesCard'
+  | 'hiddenFormat';
 
 /** Dictionary key of the label each field already shows, used to name its help button. */
 const LABEL_KEYS: Record<HelpField, string> = {
@@ -56,6 +63,13 @@ const LABEL_KEYS: Record<HelpField, string> = {
   maxItemsPerAttempt: 'challengeSettings.items.maxItemsPerAttempt',
   llmAllowed: 'challengeSettings.lives.llmAllowed',
   resultsVisibility: 'challengeSettings.visibility.resultsVisibility',
+  modality: 'challengeCreate.ui.definition.modality',
+  language: 'contentPage.language',
+  frontend: 'practicalFrontend.label',
+  description: 'challengeCreate.richText.descriptionLabel',
+  challengeCard: 'challengeCreate.ui.definition.title',
+  rulesCard: 'challengeCreate.rules.title',
+  hiddenFormat: 'challengeCreate.richText.hiddenFormat',
 };
 
 /**

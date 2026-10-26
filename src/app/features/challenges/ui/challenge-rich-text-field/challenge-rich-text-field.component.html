@@ -11,25 +11,15 @@
   (valueChange)="onTitleInput($event)"
 />
 
-<!-- The label row in both modes, with the field help; the counter and toolbar only for HTML. -->
-<div class="rt-top">
+<div class="rt-top" [hidden]="mode() === 'manual'">
   <span class="lbl" id="tdLbl">
     {{ 'challengeCreate.richText.descriptionLabel' | t }}
     <span class="opt">{{ 'challengeCreate.richText.optional' | t }}</span>
   </span>
-  <app-field-info
-    [field]="'challengeCreate.richText.descriptionLabel' | t"
-    [text]="
-      (mode() === 'manual'
-        ? 'challengeCreate.richText.manualDescriptionHint'
-        : 'challengeCreate.richText.hint'
-      ) | t
-    "
-  />
+  <app-field-help class="field-help-slot" field="description" />
   <span class="sp"></span>
-  <span class="rt-count" aria-live="polite" [hidden]="mode() === 'manual'"></span>
+  <span class="rt-count" aria-live="polite"></span>
   <div
-    [hidden]="mode() === 'manual'"
     class="rt-bar"
     role="toolbar"
     tabindex="-1"

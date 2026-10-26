@@ -364,13 +364,6 @@
   flex: 1 1 auto;
 }
 
-.create-page .grid2 .field:has(.rt-top > .lbl:hover) > .hint {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  transition-delay: 0.25s, 0.25s, 0s;
-}
-
 .create-page .rt-mode {
   display: inline-flex;
   padding: 2px;
@@ -530,19 +523,6 @@
 
 .create-page .rt-plain[hidden] {
   display: none;
-}
-
-/* while writing in the block the help stays out of the way; it shows on the label */
-.create-page
-  .grid2
-  .rt-field:has(:is(.rt, textarea, input):focus):not(:has(.rt-top > .lbl:hover))
-  > .hint {
-  opacity: 0;
-  visibility: hidden;
-}
-
-.create-page .grid2 .rt-field > .hint {
-  max-width: 280px;
 }
 
 .create-page .rt-plain:not([hidden]) + .rt-mode {

@@ -86,15 +86,6 @@ export class NumberStepperComponent {
     return Math.min(this.maximum, Math.max(this.minimum, Math.round(value) || this.minimum));
   }
 
-  /** Plain-language summary of the value (attempts and retries, or the time), for the field help. */
-  get summaryKey(): string {
-    if (this.currentKind === 'attempts') return this.attemptsHint;
-    return this.currentKind === 'time' ? this.timeHintKey : '';
-  }
-  get summaryParams(): Record<string, number> {
-    return this.currentKind === 'attempts' ? this.attemptsHintParams : this.timeHintParams;
-  }
-
   protected get attemptsHint(): string {
     const count = this.displayValue ?? 1;
     return count === 1

@@ -216,13 +216,7 @@
       {{ 'common.actions.cancel' | t }}
     </generic-button>
     @if (activeTab() === 'load' && result()?.ok) {
-      <generic-button
-        variant="primary"
-        size="sm"
-        id="impApply"
-        class="io-modal-apply"
-        (click)="applyImport()"
-      >
+      <generic-button variant="primary" size="sm" id="impApply" (click)="applyImport()">
         {{ 'challengeCreate.io.apply' | t }}
       </generic-button>
     }

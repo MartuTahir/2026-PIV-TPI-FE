@@ -6,16 +6,10 @@
         {{ headerTitle() || ('challengeCreate.ui.definition.title' | t) }}
       </h2>
     </generic-tooltip>
-    <app-field-info
-      [field]="'challengeCreate.ui.definition.title' | t"
-      [text]="'challengeCreate.ui.definition.tooltip' | t"
-    />
+    <app-field-help class="field-help-slot" field="challengeCard" />
     <span class="rt-plain" [hidden]="!editor.formatHidden()">
       {{ 'challengeCreate.richText.hiddenFormat' | t }}
-      <app-field-info
-        [field]="'challengeCreate.richText.hiddenFormat' | t"
-        [text]="'challengeCreate.richText.hiddenFormatTitle' | t"
-      />
+      <app-field-help class="field-help-slot" field="hiddenFormat" />
     </span>
     <generic-segmented
       class="rt-mode"
@@ -43,15 +37,7 @@
       <div class="lbl">
         {{ 'challengeCreate.ui.definition.type' | t }}
         <span class="req">*</span>
-        <app-field-info
-          [field]="'challengeCreate.ui.definition.type' | t"
-          [text]="
-            (type() === 'PRACTICAL'
-              ? 'challengeCreate.ui.definition.typePracticalHint'
-              : 'challengeCreate.ui.definition.typeTheoreticalHint'
-            ) | t
-          "
-        />
+        <app-field-help class="field-help-slot" field="type" />
       </div>
       <generic-segmented
         class="type-seg"
@@ -68,20 +54,15 @@
       <div class="lbl">
         {{ 'challengeCreate.ui.definition.difficulty' | t }}
         <span class="req">*</span>
-        <app-field-info
-          [field]="'challengeCreate.ui.definition.difficulty' | t"
-          [text]="'challengeCreate.ui.definition.difficultyHint' | t"
-        />
+        <app-field-help class="field-help-slot" field="difficulty" />
       </div>
       <generic-carousel
-        class="difficulty-carousel"
         [label]="'challengeCreate.ui.difficultyCarousel.label' | t"
         [previousLabel]="'challengeCreate.ui.difficultyCarousel.previousLevel' | t"
         [nextLabel]="'challengeCreate.ui.difficultyCarousel.nextLevel' | t"
         [options]="difficultyOptions()"
         [value]="difficulty()"
         [disabled]="disabled() || readOnly()"
-        [loop]="true"
         (valueChange)="onDifficultyChange($event)"
       />
       @if (difficultyError()) {
@@ -96,10 +77,7 @@
               <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
               <span class="req">*</span>
             </label>
-            <app-field-info
-              [field]="'challengeCreate.ui.definition.modality' | t"
-              [text]="'challengeCreate.ui.definition.modalityHint' | t"
-            />
+            <app-field-help class="field-help-slot" field="modality" />
           </div>
           <generic-select
             id="modality"
@@ -120,10 +98,7 @@
             <span>{{ 'contentPage.language' | t }}</span>
             <span class="req">*</span>
           </label>
-          <app-field-info
-            [field]="'contentPage.language' | t"
-            [text]="'challengeCreate.ui.definition.languageHint' | t"
-          />
+          <app-field-help class="field-help-slot" field="language" />
         </div>
         <generic-select
           id="language"
@@ -144,10 +119,7 @@
               <span>{{ 'practicalFrontend.label' | t }}</span>
               <span class="req">*</span>
             </label>
-            <app-field-info
-              [field]="'practicalFrontend.label' | t"
-              [text]="'practicalFrontend.hint' | t"
-            />
+            <app-field-help class="field-help-slot" field="frontend" />
           </div>
           <generic-select
             id="frontendKind"

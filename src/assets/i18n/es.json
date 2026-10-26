@@ -3189,6 +3189,13 @@
     }
   },
   "challengeHelp": {
+    "modality": "Cómo se resuelve y se corrige.",
+    "language": "Catálogo del motor de desafíos.",
+    "frontend": "Framework o tecnología de frontend que se usa con el lenguaje seleccionado.",
+    "description": "Se guarda como HTML. La vista previa muestra cómo se verá en Desafíos; se quitan scripts, <style> e imágenes.",
+    "challengeCard": "Qué es y cuándo se entrega",
+    "rulesCard": "Cómo se corrige y qué gana",
+    "hiddenFormat": "Si volvés a Texto enriquecido sin cambiar el texto, el formato vuelve.",
     "ariaLabel": "Ayuda sobre: {{ field }}",
     "names": {
       "approvalThreshold": "Puntaje mínimo de aprobación"
@@ -26995,18 +27002,11 @@
       "timeLimitActionHint": "Qué pasa con el intento cuando se acaba el tiempo.",
       "aiGroupLabel": "Dónde se usa la IA",
       "theoreticalGradingTitle": "Las respuestas abiertas se corrigen manualmente.",
-      "gradingLockedTheoretical": "En los desafíos teóricos la forma de corrección es fija: las respuestas abiertas las corrige el docente. Para elegirla, cambiá el tipo a Práctico."
+      "gradingLockedTheoretical": "En los desafíos teóricos la forma de corrección no se elige."
     },
     "ui": {
-      "fieldInfo": "Ayuda: {{ field }}",
       "difficultyCarousel": {
         "label": "Dificultad",
-        "previous": "Dificultad anterior",
-        "next": "Dificultad siguiente",
-        "basic": "Fácil",
-        "medium": "Medio",
-        "advanced": "Difícil",
-        "position": "nivel {{current}} de {{total}}",
         "previousLevel": "Nivel anterior",
         "nextLevel": "Nivel siguiente"
       },

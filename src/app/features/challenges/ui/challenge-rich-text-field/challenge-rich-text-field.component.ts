@@ -23,7 +23,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { FieldInfoComponent } from '../field-info/field-info.component';
+import { FieldHelpComponent } from '../field-help/field-help.component';
 import {
   buildPreviewDocument,
   DESCRIPTION_HTML_MAX_LENGTH,
@@ -67,7 +67,7 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
   selector: 'app-challenge-rich-text-field',
   standalone: true,
   imports: [
-    FieldInfoComponent,
+    FieldHelpComponent,
     GenericButton,
     GenericIcon,
     GenericInput,
@@ -193,9 +193,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     this.showCount();
     this.element.nativeElement
       .querySelector('#tdLbl')
-      ?.addEventListener('click', () =>
-        (this.mode() === 'manual' ? this.manualDescription() : this.source()).focus(),
-      );
+      ?.addEventListener('click', () => this.source().focus());
     this.placePreview();
     const view = this.element.nativeElement.ownerDocument.defaultView;
     const onResize = (): void => this.placePreview();

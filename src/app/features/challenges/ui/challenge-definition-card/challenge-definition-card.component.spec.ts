@@ -4,6 +4,7 @@ import { it } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
 import { provideFakeLanguageCatalog } from '../../practical-challenges/data-access/language-catalog-testing';
+import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 import {
   JAVA_LANGUAGE,
   LanguageDescriptor,
@@ -20,7 +21,11 @@ describe('ChallengeDefinitionCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeDefinitionCardComponent],
-      providers: [provideSpanishI18n(), provideFakeLanguageCatalog()],
+      providers: [
+        provideSpanishI18n(),
+        provideFakeLanguageCatalog(),
+        provideFakeAuthoringParameters(),
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeDefinitionCardComponent);
     component = fixture.componentInstance;

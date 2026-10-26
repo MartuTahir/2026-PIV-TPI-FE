@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 import { CHALLENGE_SETTINGS_DEFAULTS, ChallengeSettings } from '../../types/challenge-settings';
 import { ChallengeRulesCardComponent } from './challenge-rules-card.component';
 
@@ -16,7 +17,7 @@ describe('ChallengeRulesCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeRulesCardComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideFakeAuthoringParameters()],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeRulesCardComponent);
     component = fixture.componentInstance;
@@ -68,32 +69,47 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.settings().scoreRounding).toBe('DOWN');
   });
 
-  describe('grading field help', () => {
-    const info = (): HTMLButtonElement =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-        '#gradingHelp button',
-      )!;
-    /** Opens the "i" from the keyboard and reads its tooltip, which the kit renders in an overlay. */
-    const infoText = (): string | undefined => {
-      info().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-      fixture.detectChanges();
-      return document.getElementById(info().getAttribute('aria-describedby') ?? '')?.textContent;
-    };
+  describe('grading help', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const lockNote = (): string | undefined =>
+      root().querySelector('#gradingLockedNote')?.textContent?.trim();
 
-    it('tells why a theoretical challenge cannot change its grading', () => {
+    it('says on screen that a theoretical challenge does not choose its grading', () => {
       fixture.componentRef.setInput('type', 'THEORETICAL');
       fixture.detectChanges();
-      expect(info().getAttribute('aria-label')).toBe('Ayuda: Cómo se deberá corregir');
-      expect(infoText()).toContain('Para elegirla, cambiá el tipo a Práctico.');
+      expect(lockNote()).toBe('En los desafíos teóricos la forma de corrección no se elige.');
+      // The type may be locked too (editing), so the note never asks to change it.
+      expect(lockNote()).not.toContain('Práctico');
     });
 
-    it('explains the chosen grading of a practical challenge', () => {
+    it('keeps the shared field help and no note while a practical challenge chooses it', () => {
       fixture.componentRef.setInput('type', 'PRACTICAL');
       fixture.detectChanges();
-      expect(infoText()).toBe(
-        'Las pruebas corrigen cada entrega y esa nota queda como definitiva.',
-      );
+      expect(lockNote()).toBeUndefined();
+      expect(root().querySelector('app-field-help#gradingHelp button')).not.toBeNull();
     });
+  });
+
+  it('keeps the attempts, time and experience summaries read with their fields', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('retries', '2');
+    fixture.componentRef.setInput('context', {
+      retries: null,
+      approvalThreshold: null,
+      baseXp: 202,
+      xpRange: { min: 202, max: 500 },
+    });
+    fixture.detectChanges();
+    const described = (id: string): string | null | undefined =>
+      root.querySelector(`[aria-describedby~="${id}"]`)?.tagName.toLowerCase();
+
+    // The testing dictionary leaves `{{count}}` as it is; the app fills it in.
+    expect(root.querySelector('#attemptsHint')?.textContent).toContain('Puede entregar');
+    expect(described('attemptsHint')).toBe('input');
+    expect(root.querySelector('#timeHint')?.textContent?.trim()).toBe('Sin límite de tiempo.');
+    expect(described('timeHint')).toBe('input');
+    expect(root.querySelector('#xpStdLabel')?.textContent?.trim()).toBe(component.xpHint());
+    expect(described('xpStdLabel')).toBe('input');
   });
 
   it('locks theoretical grading at automatic', () => {
@@ -281,11 +297,9 @@ describe('ChallengeRulesCardComponent', () => {
       expect(aiTutor().disabled).toBe(false);
       // Evaluator still disabled because evaluatorAvailable is false by default
       expect(aiEval().disabled).toBe(true);
-      // Usable: no notice on screen, the explanation moves to the field help.
+      // Usable: no notice on screen; the live region stays for the next one.
       expect(root().querySelector('#aiHint')).toBeNull();
-      expect(component.aiInfoText()).toContain(
-        'Tutor durante el intento y variante LLM para la consigna.',
-      );
+      expect(root().querySelector('.ai-live[aria-live="polite"]')).not.toBeNull();
     });
 
     it('disables the AI block when card disabled is true', () => {
@@ -388,16 +402,18 @@ describe('ChallengeRulesCardComponent', () => {
     it('announces the notice once and skips the evaluator reason while editing', () => {
       fixture.componentRef.setInput('aiPermission', 'denied');
       fixture.detectChanges();
-      expect(aiHint().querySelectorAll('[aria-live]').length).toBe(1);
+      expect(aiHint().closest('[aria-live="polite"]')).not.toBeNull();
+      // One live region around the notice, never a second one inside it.
+      expect(aiHint().querySelectorAll('[aria-live]').length).toBe(0);
       expect(root().textContent?.split(aiHint().textContent?.trim() ?? '\u0000').length).toBe(2);
 
       fixture.componentRef.setInput('aiPermission', 'allowed');
       fixture.componentRef.setInput('evaluatorAvailable', false);
       fixture.componentRef.setInput('evaluatorReason', 'manual');
       fixture.detectChanges();
+      // The reason is on screen and read with the chips.
       expect(evalReason()).not.toBeNull();
-      // The reason is read with the chips and shown in the field help.
-      expect(component.aiInfoText()).toContain(evalReason()!);
+      expect(root().querySelector('#aiEvalReason')?.classList).toContain('hint-notice');
 
       fixture.componentRef.setInput('aiLocked', true);
       fixture.detectChanges();

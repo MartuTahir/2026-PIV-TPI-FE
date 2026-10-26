@@ -3189,6 +3189,13 @@
     }
   },
   "challengeHelp": {
+    "modality": "How it is solved and graded.",
+    "language": "Challenge engine catalog.",
+    "frontend": "Frontend framework or technology used with the selected language.",
+    "description": "Saved as HTML. The preview shows how it will look in Challenges; scripts, <style> and images are removed.",
+    "challengeCard": "What it is and when it is due",
+    "rulesCard": "How grading works and what students earn",
+    "hiddenFormat": "If you switch back to Rich text without changing the text, formatting returns.",
     "ariaLabel": "Help about: {{ field }}",
     "names": {
       "approvalThreshold": "Minimum passing score"
@@ -26995,18 +27002,11 @@
       "timeLimitActionHint": "What happens to the attempt when time runs out.",
       "aiGroupLabel": "Where AI is used",
       "theoreticalGradingTitle": "Open answers are graded manually.",
-      "gradingLockedTheoretical": "In theory challenges the grading method is fixed: the teacher grades the open answers. To choose it, switch the type to Practical."
+      "gradingLockedTheoretical": "Theory challenges do not choose their grading method."
     },
     "ui": {
-      "fieldInfo": "Help: {{ field }}",
       "difficultyCarousel": {
         "label": "Difficulty",
-        "previous": "Previous difficulty",
-        "next": "Next difficulty",
-        "basic": "Easy",
-        "medium": "Medium",
-        "advanced": "Hard",
-        "position": "level {{current}} of {{total}}",
         "previousLevel": "Previous level",
         "nextLevel": "Next level"
       },
