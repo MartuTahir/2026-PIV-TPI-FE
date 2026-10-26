@@ -62,6 +62,7 @@ export const COURSES_ROUTES: Routes = [
   },
   {
     path: 'surveys',
+    canMatch: [permissionGuard('respondSurveys')],
     loadComponent: () =>
       import('./pages/survey-list-page/survey-list-page.component').then(
         m => m.SurveyListPageComponent,

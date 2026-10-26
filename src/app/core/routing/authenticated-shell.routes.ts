@@ -104,10 +104,10 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
             ),
         },
         // The pending surveys live under the courses; the old top-level path only forwards there.
+        // The router rejects `canMatch` next to `redirectTo`, so the destination carries the guard.
         {
           path: 'surveys',
           pathMatch: 'full',
-          canMatch: [permissionGuard('respondSurveys')],
           redirectTo: 'courses/surveys',
         },
         {
