@@ -12143,6 +12143,32 @@
         "missing": "Completá la fecha de inicio y de fin.",
         "reversed": "La fecha de fin no puede ser anterior a la de inicio.",
         "future": "El período no puede incluir fechas futuras."
+      },
+      "help": {
+        "overview": {
+          "title": "Dashboards generales",
+          "step1": "Los dashboards consolidan los indicadores de la plataforma sobre cursos, usuarios y economía institucional.",
+          "step2": "Podés acotar las métricas mediante el filtro de fechas para analizar un período específico.",
+          "step3": "Los datos se actualizan reactivamente integrando los servicios de catálogo, identidades y balances."
+        },
+        "coursesOverview": {
+          "title": "Métricas de cursos",
+          "step1": "Refleja el estado de los cursos y cohortes de la plataforma (activos, planificados y finalizados).",
+          "step2": "Permite evaluar la distribución académica para planificar la oferta docente y cupos.",
+          "step3": "Los datos provienen del catálogo administrativo de cursos y se actualizan automáticamente."
+        },
+        "usersOverview": {
+          "title": "Métricas de usuarios",
+          "step1": "Muestra el volumen total y activo de cuentas en la plataforma institucional.",
+          "step2": "Desglosa la participación por roles (estudiantes, profesores, gestores) y estados de cuenta.",
+          "step3": "Los datos provienen del servicio central de identidades y usuarios."
+        },
+        "accountingOverview": {
+          "title": "Métricas de economía",
+          "step1": "Consolida la circulación total de monedas y el saldo de vidas asignadas en la plataforma.",
+          "step2": "Compara los saldos por curso para supervisar la salud del modelo de recompensas.",
+          "step3": "Integra las transacciones del libro mayor y billeteras administrativas."
+        }
       }
     }
   },
