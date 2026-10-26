@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -12,6 +13,7 @@ import { CohortDashboardService } from '../../data-access/cohort-dashboard.servi
 import { COHORT_ID_PARAM } from '../../data-access/cohort-membership.guard';
 import { lastIsoWeeksRange, dayInStudentZone } from '../../data-access/cohort-xp-weeks';
 import { errorStatus } from '../../data-access/http-error.utils';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortCoursesSummaryComponent } from '../../ui/cohort-courses-summary/cohort-courses-summary.component';
 import { CohortProgressSummaryComponent } from '../../ui/cohort-progress-summary/cohort-progress-summary.component';
 import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
@@ -40,6 +42,7 @@ interface DashboardBlock<T> {
     CohortProgressSummaryComponent,
     CohortXpTimelineComponent,
     CourseTabHeaderComponent,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './cohort-dashboard-page.component.html',
@@ -47,6 +50,7 @@ interface DashboardBlock<T> {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortDashboardPageComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly route = inject(ActivatedRoute);
   private readonly facade = inject(CohortContextFacade);
   private readonly dashboard = inject(CohortDashboardService);

@@ -8,6 +8,8 @@ import {
   withState,
 } from '@ngrx/signals';
 
+import { generateUuidV4 } from '../../../../../../core/utils/secure-random-uuid';
+
 import { GradingProfile } from '../auto-grading.models';
 
 import { validateCards } from './card-validation';
@@ -29,7 +31,7 @@ export const TEST_CARD_UID_FACTORY = new InjectionToken<() => string>('TEST_CARD
  * Default uid factory.
  * @returns a random uid
  */
-const randomUid = (): string => crypto.randomUUID();
+const randomUid = (): string => generateUuidV4();
 
 /**
  * Editable fields of a card. Editing `id` marks it as edited by hand.

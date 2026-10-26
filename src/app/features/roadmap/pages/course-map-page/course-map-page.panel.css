@@ -1,4 +1,4 @@
-/* The subsections of a unit or a zone (HU-58): a titled list, one row per zone. */
+﻿/* The subsections of a unit or a zone (HU-58): a titled list, one row per zone. */
 .side-nodes {
   display: flex;
   flex-direction: column;
@@ -29,6 +29,25 @@
 .side-node-list generic-list-item {
   display: block;
   width: 100%;
+}
+
+.side-subsection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 1.5rem;
+}
+
+.side-zone-buttons {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+/* The actions of one zone are targets of their own, never text-sized. */
+.side-zone-buttons > * {
+  min-height: 1.5rem;
 }
 
 /* New or renamed zone (HU-58): the name and its two actions, inside the side panel. */
@@ -86,6 +105,19 @@
   grid-column: span 2;
 }
 
+/* The rule of the selected node paints as one block, with the way into the picker under it. */
+.side-rule-panel {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.side-rule-panel app-requirements-rule-panel {
+  display: block;
+  width: 100%;
+}
+
 /* The selected node's panel: one primary action, one secondary and a menu with the rest (M-11). */
 .side-primary {
   display: flex;
@@ -105,14 +137,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-/* Touch screens: the panel controls reach the 44px target Primer asks for. */
-@media (pointer: coarse) {
-  .side-primary > *,
-  .side-fold-body > * {
-    min-height: 2.75rem;
-  }
 }
 
 .side-heading {
@@ -135,6 +159,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: 1.5rem;
   padding: var(--space-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
@@ -168,6 +193,21 @@
 .unit-count {
   font-size: var(--fs-small);
   opacity: 0.6;
+}
+
+/* Touch screens: every row and control the teacher aims at reaches the 44px target, and the
+   toolbar toggles grow with the rest so no finger has to find a 24px control. */
+@media (pointer: coarse) {
+  .map-toolbar button,
+  .unit-item,
+  .side-subsection,
+  .side-zone-buttons > *,
+  .side-actions > *,
+  .side-primary > *,
+  .side-fold-body > *,
+  .side-hint .hint-dismiss {
+    min-height: 2.75rem;
+  }
 }
 
 @media (width >= 768px) {
@@ -204,10 +244,21 @@
 
 .shortcut-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--fs-small);
   color: var(--tpi-text);
+}
+
+.shortcut-keys {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.shortcut-label {
+  margin: 0;
 }
 
 kbd {
@@ -229,9 +280,5 @@ kbd {
   .map-edge-group,
   .node-scale {
     transition: none;
-  }
-
-  .map-node.node-bouncing .node-scale {
-    animation: none;
   }
 }

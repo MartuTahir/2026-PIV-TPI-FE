@@ -36,6 +36,7 @@ describe('COURSES_HELP_TOPICS', () => {
       'attendanceStatuses',
       'cohortStatus',
       'conditions',
+      'dashboardSummary',
       'enrollment',
       'groups',
       'importMetrics',

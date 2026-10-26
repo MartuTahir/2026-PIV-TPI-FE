@@ -195,7 +195,7 @@ describe('GradingPlanSimulationComponent', () => {
         },
         {
           caseId: 'all-na',
-          label: 'Sin evaluaciÃ³n aplicable',
+          label: 'Sin evaluación aplicable',
           items: [],
           automaticGrade: null,
           suggestedPass: null,
@@ -208,7 +208,7 @@ describe('GradingPlanSimulationComponent', () => {
     fixture.detectChanges();
 
     expect(rendered.textContent).toContain('Caso aprobado');
-    expect(rendered.textContent).toContain('Sin evaluaciÃ³n aplicable');
+    expect(rendered.textContent).toContain('Sin evaluación aplicable');
     expect(rendered.textContent).toContain('No hay evaluaciones aplicables');
   });
 

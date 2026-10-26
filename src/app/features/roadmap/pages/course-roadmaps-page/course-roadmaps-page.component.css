@@ -9,9 +9,25 @@
 }
 
 .roadmaps-head {
-  display: flex;
-  flex-direction: column;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.roadmaps-heading {
+  display: grid;
   gap: var(--space-1);
+  min-width: min(100%, 42rem);
+}
+
+.roadmaps-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (width <= 40rem) {
+  .roadmaps-actions {
+    justify-content: flex-start;
+  }
 }
 
 .roadmaps-title {
