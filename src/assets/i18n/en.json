@@ -6549,6 +6549,7 @@
           "closed": "Auction closed: the winner is being settled.",
           "closedDeserted": "Auction closed with no bids (deserted).",
           "closeConflict": "The auction already changed (it was closed or cancelled). Showing its current state.",
+          "closePendingBids": "Some bids are still being confirmed. Try closing again in a few seconds.",
           "draftSaved": "Auction draft saved.",
           "saved": "You saved the auction changes.",
           "error": "We could not complete the auction action."

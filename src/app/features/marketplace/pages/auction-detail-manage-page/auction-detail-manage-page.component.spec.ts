@@ -268,6 +268,34 @@ describe('AuctionDetailManagePageComponent', () => {
     await settle();
   });
 
+  it('warns to retry, without claiming the auction changed, on a pending-bids 409 when closing', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+    const warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+    fixture.componentInstance.askClose();
+    fixture.componentInstance.confirmClose();
+    http.expectOne('/api/market/courses/C1/auctions/a1/close').flush(
+      {
+        status: 409,
+        code: 'MARKET_AUCTION_CLOSE_PENDING_BIDS',
+        slug: 'auction-close-pending-bids',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    TestBed.tick();
+
+    expect(warning).toHaveBeenCalledWith(
+      'Hay ofertas confirmándose. Reintentá el cierre en unos segundos.',
+    );
+    expect(error).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.busy()).toBe(false);
+    http.expectNone(DETAIL_URL);
+    expect(button('Cerrar subasta')?.disabled).toBe(false);
+  });
+
   it('reloads the auction and explains it on a 409 when closing', async () => {
     await render();
     http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);

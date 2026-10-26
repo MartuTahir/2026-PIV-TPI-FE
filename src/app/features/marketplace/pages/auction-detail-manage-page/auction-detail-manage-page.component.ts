@@ -20,6 +20,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { statusView } from '../../../../core/ui/status/status-tone';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -31,6 +32,7 @@ import {
 } from '../../data-access/auction-manage-view';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
+  extractMarketSlug,
   isMarketForbidden,
   marketErrorMessage,
   marketProblemOf,
@@ -63,6 +65,18 @@ function minutesBefore(iso: string, minutes: number): string {
  * best bid, base, raise and final phase, the timeline and the result. A draft or a scheduled
  * auction can be edited; a draft, scheduled or open one can be cancelled and an open one closed now, each after a confirmation.
  */
+/** Slug and code of the 409 tpi-market sends while some bid confirmations are still in flight. */
+const PENDING_BIDS_SLUG = 'auction-close-pending-bids';
+const PENDING_BIDS_CODE = 'MARKET_AUCTION_CLOSE_PENDING_BIDS';
+
+function isPendingBidsConflict(error: unknown): boolean {
+  if (extractMarketSlug(error) === PENDING_BIDS_SLUG) return true;
+  if (error instanceof ApiError) return error.code === PENDING_BIDS_CODE;
+  const body =
+    error instanceof HttpErrorResponse ? (error.error as { code?: unknown } | null) : null;
+  return body?.code === PENDING_BIDS_CODE;
+}
+
 @Component({
   selector: 'app-auction-detail-manage-page',
   imports: [
@@ -489,6 +503,13 @@ export class AuctionDetailManagePageComponent {
           this.busy.set(false);
           this.closing.set(false);
           if (marketProblemOf(error)?.status === 409) {
+            if (isPendingBidsConflict(error)) {
+              // The auction did not change: nothing to reload, the professor just retries.
+              this.toast.warning(
+                this.i18n.t('marketplace.professor.auctions.toasts.closePendingBids'),
+              );
+              return;
+            }
             this.toast.error(this.i18n.t('marketplace.professor.auctions.toasts.closeConflict'));
             this.detail.reload();
             return;

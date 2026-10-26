@@ -6549,6 +6549,7 @@
           "closed": "Leilão encerrado: o vencedor está sendo liquidado.",
           "closedDeserted": "Leilão encerrado sem lances (deserto).",
           "closeConflict": "O leilão já mudou (foi encerrado ou cancelado). Mostramos o estado atual.",
+          "closePendingBids": "Há lances sendo confirmados. Tente encerrar novamente em alguns segundos.",
           "draftSaved": "Rascunho de leilão salvo.",
           "saved": "Você salvou as alterações do leilão.",
           "error": "Não foi possível concluir a ação no leilão."

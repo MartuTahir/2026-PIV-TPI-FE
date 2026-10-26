@@ -6549,6 +6549,7 @@
           "closed": "Subasta cerrada: se está liquidando al ganador.",
           "closedDeserted": "Subasta cerrada sin ofertas (desierta).",
           "closeConflict": "La subasta ya cambió (se cerró o se canceló). Mostramos su estado actual.",
+          "closePendingBids": "Hay ofertas confirmándose. Reintentá el cierre en unos segundos.",
           "draftSaved": "Borrador de subasta guardado.",
           "saved": "Guardaste los cambios de la subasta.",
           "error": "No pudimos completar la acción sobre la subasta."
