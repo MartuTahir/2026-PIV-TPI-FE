@@ -359,6 +359,21 @@
       "COURSE_BASE_NAME_TAKEN": "Já existe uma disciplina ativa com esse nome na instituição. Escolha outro nome.",
       "COURSE_BASE_SHORT_NAME_TAKEN": "Já existe uma disciplina ativa com essa sigla na instituição. Escolha outra sigla.",
       "COURSE_COHORT_NAME_TAKEN": "Já existe um curso com esse nome. Escolha outro nome.",
+      "COURSE_REPOSITORY_URL_INVALID": "Esse link não é de um repositório do GitHub. Use o formato https://github.com/usuario/repositorio.",
+      "COURSE_REPOSITORY_NOT_FOUND": "Não encontramos esse repositório no GitHub. Se for privado, adicione um token que possa lê-lo.",
+      "COURSE_REPOSITORY_REF_NOT_FOUND": "A branch, a tag ou o commit do link não existe no repositório, ou o repositório está vazio.",
+      "COURSE_GITHUB_RATE_LIMITED": "O GitHub está limitando as requisições da plataforma. Tente de novo em alguns minutos.",
+      "COURSE_GITHUB_UNAVAILABLE": "Não conseguimos nos comunicar com o GitHub. Tente de novo em alguns minutos.",
+      "COURSE_REPOSITORY_PATH_NOT_FOUND": "Esse arquivo ou pasta não está na versão publicada do repositório.",
+      "COURSE_REPOSITORY_SOURCE_GONE": "O GitHub não tem mais este arquivo: o repositório foi excluído ou deixou de ser público. Avise seu docente.",
+      "COURSE_REPOSITORY_REFRESH_TOO_SOON": "O repositório foi atualizado há pouco. Espere {{ retryAfterSeconds }} segundos e tente de novo.",
+      "COURSE_REPOSITORY_TOKEN_INVALID": "Esse token não parece ser do GitHub: precisa começar com github_pat_ ou ghp_.",
+      "COURSE_REPOSITORY_TOKEN_REJECTED": "O GitHub rejeitou o token: foi copiado errado, venceu ou não tem acesso a este repositório.",
+      "COURSE_REPOSITORY_TOO_LARGE": "O repositório privado é grande demais para ser copiado para a plataforma.",
+      "COURSE_REPOSITORY_TOKEN_REQUIRED": "Este repositório é privado: para atualizá-lo é preciso um token do GitHub.",
+      "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "Este arquivo do repositório privado não está disponível. Peça ao seu docente que atualize o repositório.",
+      "COURSE_REPOSITORY_SELECTION_INVALID": "Alguma das pastas ou arquivos escolhidos não é um caminho válido do repositório. Leia o repositório de novo e escolha outra vez.",
+      "COURSE_REPOSITORY_SELECTION_EMPTY": "O que você escolheu não deixa nenhum arquivo para publicar. Escolha pelo menos um.",
       "DUPLICATE_LETTER": "Essa letra já é usada por outro estado. Escolha outra.",
       "INVALID_LETTER": "A letra deve ser uma única letra de A a Z.",
       "LETTER_USED_AS_NEXT_KEY": "Essa letra é a tecla para passar ao próximo aluno. Escolha outra.",
@@ -399,7 +414,10 @@
       "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esse convite não está mais disponível: o professor pausou ou mudou o grupo. Atualize a lista.",
       "ENGINE_CHALLENGE_UNAVAILABLE": "Este desafio não está disponível para iniciar uma tentativa neste momento.",
       "PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED": "Este desafio ainda não está habilitado: seu autor precisa aprovar a correção automática.",
-      "ROADMAP_UNAVAILABLE": "Não foi possível verificar se você pode iniciar este desafio agora. Tente novamente em alguns minutos."
+      "ROADMAP_UNAVAILABLE": "Não foi possível verificar se você pode iniciar este desafio agora. Tente novamente em alguns minutos.",
+      "invalid_amount": "A quantidade de créditos é inválida. Confira o formato e os limites permitidos antes de tentar novamente.",
+      "budget_exceeded": "O orçamento disponível não cobre esta operação. Atualize os saldos e confira a quantidade antes de tentar novamente.",
+      "idempotency_conflict": "A referência da operação já pertence a outra solicitação. Atualize os dados e revise a ação antes de enviá-la novamente."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -809,6 +827,11 @@
     },
     "breakdown": {
       "title": "Como seu resultado foi calculado",
+      "loading": "Carregando os detalhes…",
+      "failed": "Não foi possível carregar os detalhes",
+      "failedBody": "Tente novamente para consultar os critérios e resultados disponíveis.",
+      "unavailable": "Os detalhes não estão disponíveis: nenhum resultado por critério ou dimensão foi informado.",
+      "labelsFailed": "Não foi possível carregar os nomes da rubrica fixada. Tente novamente.",
       "scope": "Cada avaliação tem um peso, um desempenho e uma contribuição para o resultado.",
       "partialScore": "{{ score }} de 100",
       "score": "Pontuação parcial",
@@ -1176,7 +1199,8 @@
         "pending": "Pendente",
         "pendingReview": "Em revisão docente",
         "notApplicable": "Não se aplica",
-        "notGraded": "Sem nota"
+        "notGraded": "Sem nota",
+        "unavailable": "Indisponível"
       },
       "found": "O que encontramos",
       "noEvidence": "A correção não informou detalhes para esta avaliação.",
@@ -6407,10 +6431,6 @@
           "VISIBLE": "Lance visível",
           "BLIND": "Lance cego"
         },
-        "modeShort": {
-          "VISIBLE": "Visível",
-          "BLIND": "Cego"
-        },
         "sort": {
           "schedule": "Próxima a abrir ou fechar",
           "updated": "Última edição",
@@ -6450,7 +6470,6 @@
           "hidden": "Oculta até o encerramento",
           "hiddenShort": "Oculto",
           "none": "Ainda sem ofertas",
-          "noneShort": "Nenhuma oferta",
           "deserted": "Ninguém deu lance"
         },
         "base": "Base: {{ amount }}",
@@ -6462,15 +6481,6 @@
         "notScheduled": "Não programado",
         "countdown": "Tempo restante",
         "countdownEnded": "Fechando",
-        "table": {
-          "caption": "Leilões",
-          "lot": "Lote",
-          "status": "Estado",
-          "mode": "Modalidade",
-          "best": "Melhor oferta",
-          "ends": "Encerramento",
-          "actions": "Ações"
-        },
         "actions": {
           "openNow": "Abrir agora",
           "schedule": "Agendar",
@@ -6478,7 +6488,8 @@
           "discard": "Descartar rascunho",
           "detail": "Ver detalhes",
           "cancel": "Cancelar leilão",
-          "cancelShort": "Cancelar"
+          "cancelShort": "Cancelar",
+          "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
           "openTitle": "Abrir leilão agora?",
@@ -7086,6 +7097,9 @@
       }
     },
     "desk": {
+      "adminsLoadErrorTitle": "Não conseguimos carregar a Administração",
+      "adminsLoadErrorBody": "Não foi possível consultar o diretório. Tente novamente para voltar a buscar administradores.",
+      "adminsLoading": "Carregando administradores",
       "railLabel": "Cursos e pessoas",
       "title": "Bate-papo",
       "loadingPeople": "Carregando pessoas",
@@ -9146,6 +9160,8 @@
       "emptyEnabled": "Ainda não há e-mails habilitados.",
       "pageStatus": "Página {{ page }} de {{ pages }} · {{ count }} e-mails",
       "noun": "e-mails",
+      "nounRequests": "solicitações",
+      "requestsRange": "Mostrando {{ from }}–{{ to }} de {{ total }} solicitações",
       "approveNote": "Após a aprovação, o e-mail é habilitado como",
       "approve": "Aprovar",
       "reject": "Rejeitar",
@@ -9325,25 +9341,6 @@
           "title": "Uso do limite mensal",
           "percent": "{{ percent }} do limite de {{ ceiling }} usado",
           "barLabel": "Limite de uso mensal: {{ cost }} de {{ ceiling }}",
-          "edit": {
-            "button": "Editar limite",
-            "title": "Editar limite mensal",
-            "subtitle": "Vale a partir do mês em andamento.",
-            "label": "Limite mensal (US$)",
-            "placeholder": "Insira o limite mensal",
-            "help": "Limite atual: {{ current }}. É o total do mês, não um aumento.",
-            "save": "Salvar limite",
-            "saved": "Limite mensal atualizado.",
-            "saveFailed": "O limite não pôde ser salvo. Tente novamente.",
-            "rejected": "Não foi possível salvar: o serviço rejeitou o valor ou o motivo. Verifique-os e tente novamente.",
-            "reasonLabel": "Motivo",
-            "reasonPlaceholder": "Conte-nos por que você muda o limite",
-            "cancel": "Cancelar",
-            "sending": "Salvando…",
-            "invalidAmount": "O valor deve ser um número positivo com até 4 casas decimais.",
-            "maximumUsd": "O limite não pode exceder {{ maximum }}.",
-            "reasonRequired": "Conte-nos o motivo da mudança."
-          },
           "levels": {
             "ok": "Uso normal",
             "warning": "Atenção: você está se aproximando do limite",
@@ -9358,7 +9355,9 @@
           "funded": "Contribuído",
           "consumed": "Consumido",
           "remaining": "Restante",
-          "noFunds": "Nenhum fundo aportado"
+          "noFunds": "Nenhum fundo aportado",
+          "undeclaredOne": "1 fornecedor com uso não tem fundos declarados: seu consumo não tem saldo do qual ser descontado.",
+          "undeclaredMany": "{{ count }} fornecedores com uso não têm fundos declarados: seu consumo não tem saldo do qual ser descontado."
         },
         "empty": {
           "title": "Sem consumo neste mês",
@@ -11040,6 +11039,23 @@
         "readOnlyNoteWithKey": "O modelo da plataforma é definido pela administração. Se desejar, você pode usar sua própria chave neste curso.",
         "keyAction": "Usar minha chave",
         "platformTest": "Quem prova é a administração",
+        "chat": {
+          "heading": "Teste de chat",
+          "open": "Testar no chat",
+          "openSlot": "Testar no chat {{ slot }}",
+          "messageLabel": "Mensagem de teste",
+          "placeholder": "Escreva uma mensagem para o modelo…",
+          "hint": "Enter envia a mensagem; Shift + Enter adiciona uma quebra de linha.",
+          "send": "Enviar",
+          "sending": "Enviando…",
+          "thinking": "Aguardando a resposta…",
+          "tokens": "Tokens: {{ input }} de entrada, {{ output }} de saída",
+          "errorTitle": "Não foi possível concluir o teste",
+          "error": "Não foi possível concluir a resposta do modelo. Tente novamente.",
+          "emptyMessage": "Escreva uma mensagem antes de enviar.",
+          "empty": "O modelo não retornou texto.",
+          "tooLong": "A mensagem é muito longa (máximo {{ max }} caracteres)."
+        },
         "notOffered": "O provedor não oferece mais este modelo",
         "notApplied": "As alterações não serão aplicadas até que você salve.",
         "discard": "Descartar",
@@ -13458,6 +13474,17 @@
         "step1": "Em Em andamento você vê as disciplinas ativas que está cursando agora e em Histórico as cursadas arquivadas, para consultar o material e as suas notas.",
         "step2": "Você pode alternar a visualização entre cartões, linhas ou o cais 3D.",
         "step3": "Se você ativar «Abrir cursos no Modo Aventura», ao entrar em um curso você vai direto ao mapa interativo de desafios em vez do painel clássico."
+      },
+      "aiStudentAvailableCredits": {
+        "title": "Créditos disponíveis",
+        "step1": "Créditos que o aluno pode usar agora.",
+        "step2": "O consumo e as reservas já foram descontados.",
+        "step3": "Ver 0 nem sempre impede o uso da IA: a disponibilidade é verificada em cada solicitação."
+      },
+      "aiReservedCredits": {
+        "title": "Créditos reservados",
+        "step1": "Créditos retidos enquanto uma operação de IA está em andamento ou aguardando conciliação.",
+        "step2": "Não são consumo definitivo: ao concluir, são confirmados ou liberados."
       }
     },
     "common": {
@@ -13479,6 +13506,7 @@
       "ARCHIVED": "Arquivado"
     },
     "list": {
+      "loadingAria": "Carregando cursos",
       "student": {
         "loading": "Carregando seus cursos...",
         "errorTitle": "Erro ao carregar seus cursos",
@@ -14399,6 +14427,7 @@
     "contentActions": {
       "add": "+ Adicionar conteúdo",
       "resource": "Atividade ou recurso",
+      "repository": "Repositório do GitHub",
       "challenge": "Desafio",
       "subsection": "Subseção"
     },
@@ -14607,14 +14636,137 @@
       "file": "Arquivo · {{ size }}",
       "sizeUnavailable": "Tamanho não disponível",
       "openVideoAria": "Ver o vídeo {{ title }}",
+      "repository": "Repositório do GitHub · {{ name }}",
+      "repositoryUnnamed": "Repositório do GitHub",
+      "repositoryPrivate": "Repositório privado do GitHub · {{ name }}",
+      "openRepositoryAria": "Ver o repositório {{ title }}",
       "read": "Lido",
       "blocked": "Bloqueado"
+    },
+    "repository": {
+      "routeTitle": "Repositório",
+      "loading": "Carregando o repositório...",
+      "notFoundTitle": "Não encontramos este repositório",
+      "notFoundBody": "Pode ser que ele tenha sido removido do curso ou que você não tenha acesso à seção dele.",
+      "details": "{{ name }} · branch {{ ref }} · commit {{ commit }}",
+      "openOnGithub": "Ver no GitHub",
+      "refresh": "Atualizar para o último commit",
+      "editSelection": "Escolher o que os alunos veem",
+      "refreshing": "Atualizando...",
+      "upToDate": "O repositório já estava no último commit da sua branch.",
+      "refreshed": "Pronto: o repositório agora mostra o commit {{ commit }}.",
+      "refreshErrorTitle": "Não foi possível atualizar o repositório",
+      "refreshErrorBody": "Tente de novo em alguns minutos.",
+      "truncatedTitle": "Apenas uma parte do repositório é exibida",
+      "truncatedBody": "O repositório é muito grande e nem todos os arquivos couberam. O restante pode ser visto no GitHub.",
+      "trailAria": "Pastas do repositório",
+      "folderTitle": "Arquivos",
+      "entriesAria": "Arquivos e pastas",
+      "loadingFolder": "Carregando a pasta...",
+      "folderErrorTitle": "Não foi possível abrir a pasta",
+      "folderErrorBody": "Tente de novo em alguns minutos.",
+      "emptyFolderTitle": "A pasta está vazia",
+      "emptyFolderBody": "Ela não tem arquivos nesta versão do repositório.",
+      "folder": "Pasta",
+      "file": "Arquivo",
+      "openFile": "Aberto · {{ size }}",
+      "fileTitle": "{{ name }}",
+      "readmeTitle": "{{ name }} da pasta",
+      "noFileTitle": "Arquivo",
+      "noFileHeading": "Escolha um arquivo",
+      "noFileBody": "Toque em um arquivo da lista para ver o conteúdo dele aqui.",
+      "loadingFile": "Carregando o arquivo...",
+      "fileErrorTitle": "Não foi possível abrir o arquivo",
+      "fileErrorBody": "Tente de novo em alguns minutos.",
+      "tooLargeTitle": "O arquivo é grande demais para ser visto aqui",
+      "binaryTitle": "Este arquivo não é de texto",
+      "onlyOnGithub": "Você pode vê-lo ou baixá-lo no GitHub.",
+      "openFileOnGithub": "Ver este arquivo no GitHub",
+      "privateNote": "Repositório privado: os arquivos dele foram copiados para a plataforma ao publicá-lo.",
+      "tokenTitle": "Atualizar o repositório privado",
+      "tokenSubtitle": "Cole um token do GitHub que possa ler este repositório. Ele é usado só para esta atualização e não é salvo.",
+      "tokenLabel": "Token do GitHub",
+      "tokenConfirm": "Atualizar",
+      "retry": "Tentar novamente"
+    },
+    "repositorySelection": {
+      "routeTitle": "Repositório do GitHub",
+      "back": "Voltar",
+      "title": "Publicar um repositório do GitHub",
+      "editTitle": "Escolher o que os alunos veem do repositório",
+      "helpStep1": "Veja o repositório inteiro, marque o que você quer que seus alunos vejam e publique só isso.",
+      "helpStep2": "Nada é criado nem alterado até você confirmar.",
+      "loading": "Carregando a seção...",
+      "loadErrorTitle": "Não conseguimos abrir a seção",
+      "loadErrorBody": "Tente de novo em alguns minutos.",
+      "missingTitle": "Não encontramos este repositório",
+      "missingBody": "Pode ser que ele tenha sido removido da seção. Volte à seção para ver os recursos dela.",
+      "readOnlyTitle": "Você só pode ver este curso",
+      "readOnlyBody": "Para publicar ou alterar um repositório, você precisa de permissão de edição no curso.",
+      "sourceTitle": "Repositório",
+      "editing": "Você está alterando o que é exibido de {{ name }}, no mesmo commit que está publicado.",
+      "titleLabel": "Título para os alunos",
+      "urlLabel": "Link do repositório",
+      "urlHint": "Por exemplo, https://github.com/usuario/repositorio. O último commit da branch é publicado.",
+      "tokenLabel": "Token do GitHub (somente para repositórios privados)",
+      "tokenLabelRequired": "Token do GitHub",
+      "tokenHint": "Crie no GitHub um token fine-grained com acesso apenas a este repositório e a permissão Contents: Read-only. Ele é usado só agora e não é salvo.",
+      "tokenLink": "Criar um token no GitHub",
+      "tokenRequired": "Este repositório é privado: cole um token do GitHub que possa lê-lo.",
+      "loadPreview": "Ver o conteúdo",
+      "reloadPreview": "Ler o repositório de novo",
+      "loadingPreview": "Lendo o repositório...",
+      "previewErrorTitle": "Não conseguimos ler o repositório",
+      "previewError": "Confira o link e, se for privado, o token. Depois tente de novo.",
+      "serviceUnavailable": "O serviço de cursos não respondeu a tempo. Espere alguns segundos e tente de novo; se continuar acontecendo, avise a equipe de Cursos.",
+      "truncatedTitle": "O repositório é muito grande",
+      "truncatedBody": "Apenas uma parte dos arquivos é exibida, e somente essa parte pode ser publicada.",
+      "publicNoteTitle": "O que você não escolher fica oculto só aqui",
+      "publicNoteBody": "O repositório é público: no GitHub qualquer pessoa pode ver todos os arquivos dele. Se houver algo que seus alunos não devem ver, como soluções, coloque em um repositório privado.",
+      "treeTitle": "Arquivos de {{ name }}",
+      "treeLabel": "Arquivos e pastas do repositório",
+      "selectAll": "Escolher tudo",
+      "selectNone": "Remover tudo",
+      "chosenTitle": "O que você vai publicar",
+      "chosenTab": "Escolhido",
+      "studentTab": "Visão do aluno",
+      "summary": "{{ files }} de {{ total }} arquivos escolhidos · {{ size }}",
+      "nothingChosen": "Você ainda não escolheu nenhum arquivo.",
+      "wholeRepository": "O repositório inteiro é publicado. Os arquivos adicionados depois também aparecerão ao atualizá-lo.",
+      "rulesLead": "Estas pastas e arquivos são publicados. O que for adicionado depois dentro de uma pasta escolhida também aparecerá ao atualizá-lo:",
+      "studentLead": "Assim seus alunos verão o repositório.",
+      "studentLabel": "Arquivos que os alunos vão ver",
+      "saveErrorTitle": "Não foi possível publicar o repositório",
+      "saveError": "Tente de novo em alguns minutos.",
+      "chooseSomething": "Escolha pelo menos um arquivo para publicar.",
+      "noChanges": "Você ainda não alterou nada.",
+      "readyNote": "{{ files }} arquivos serão publicados.",
+      "saving": "Publicando...",
+      "saveChanges": "Salvar alterações",
+      "publish": "Publicar",
+      "published": "Pronto: o repositório foi publicado com o que você escolheu.",
+      "updated": "Pronto: os alunos já veem o que você escolheu.",
+      "titleRequired": "Escreva um título para o repositório.",
+      "collapseFolder": "Fechar a pasta {{ name }}",
+      "expandFolder": "Abrir a pasta {{ name }}",
+      "folderFiles": "{{ total }} arquivos",
+      "folderChosen": "{{ chosen }} de {{ total }} arquivos",
+      "leave": {
+        "title": "Sair sem publicar?",
+        "body": "O que você escolheu do repositório será perdido.",
+        "confirm": "Sair sem publicar",
+        "cancel": "Continuar escolhendo"
+      }
+    },
+    "repositoryTree": {
+      "aria": "Pastas e arquivos de {{ title }}"
     },
     "content": {
       "types": {
         "FILE": "Arquivo",
         "LINK": "Link",
-        "VIDEO_EXTERNAL": "Vídeo externo"
+        "VIDEO_EXTERNAL": "Vídeo externo",
+        "GITHUB_REPO": "Repositório do GitHub"
       },
       "errors": {
         "emptyFile": "O arquivo está vazio.",
@@ -14625,7 +14777,9 @@
         "urlSpaces": "A URL não pode conter espaços.",
         "urlInvalid": "A URL não é válida.",
         "urlProtocol": "A URL deve começar com http:// ou https://.",
-        "urlCredentials": "A URL não pode incluir usuário nem senha."
+        "urlCredentials": "A URL não pode incluir usuário nem senha.",
+        "repositoryUrl": "A URL precisa ser de um repositório do GitHub, por exemplo https://github.com/usuario/repositorio.",
+        "repositoryToken": "Esse token não parece ser do GitHub: precisa começar com github_pat_ ou ghp_."
       }
     },
     "sectionSettings": {
@@ -14772,6 +14926,8 @@
       "open": "Abrir",
       "htmlType": "Código HTML",
       "htmlHint": "Escreva ou cole uma página da web antes de publicá-la. Os alunos veem a página, nunca o código.",
+      "repositoryHint": "Escolha quais arquivos e pastas de um repositório do GitHub seus alunos veem antes de publicá-lo. Serve também para repositórios privados.",
+      "chooseRepository": "Escolher o conteúdo do repositório",
       "writeHtml": "Escrever código HTML"
     },
     "restrictionEditor": {
@@ -17388,9 +17544,6 @@
       "discardTopUp": "Descartar recarga pendente",
       "discardTopUpTitle": "Descartar recarga pendente?",
       "discardTopUpMessage": "Os alunos já confirmados mantêm o saldo. Os pendentes não o receberão, a menos que você inicie uma nova recarga.",
-      "rosterLoadingTitle": "Carregando a lista do curso",
-      "rosterIncompleteTitle": "Não conseguimos completar a lista",
-      "rosterProgress": "Mostram-se {{ loaded }} de {{ total }} alunos da lista. As atribuições ficam desabilitadas até concluir o carregamento. Se faltarem dados, tente de novo.",
       "formerStudent": "Aluno fora da lista atual",
       "formerStudentReason": "Atribuição histórica: não consta na lista atual e não recebe novas atribuições.",
       "historicalAllocations": "Incluem-se {{ count }} atribuições históricas de alunos que não constam na lista atual. Continuam contando no orçamento e são mostradas apenas para consulta.",
@@ -17473,7 +17626,14 @@
       "requiredLegend": "Os campos com * são obrigatórios.",
       "topUpReason": "Incremento uniforme de atribuição solicitado pelo docente a partir da coorte.",
       "tooMany": "A operação admite até 500 alunos ativos.",
-      "partial": "Recarga confirmada para {{ success }} aluno(s); {{ failed }} pendente(s). Tente o mesmo valor de novo para continuar sem repetir as recargas confirmadas."
+      "partial": "Recarga confirmada para {{ success }} aluno(s); {{ failed }} pendente(s). Tente o mesmo valor de novo para continuar sem repetir as recargas confirmadas.",
+      "periodTitle": "Consumo do período",
+      "appliedRange": "Período aplicado: de {{ from }} a {{ to }} (UTC).",
+      "periodCost": "Custo estimado do período (USD)",
+      "overviewHint": "Totais desde o início do curso; não mudam com o período escolhido.",
+      "rosterLoadingTitle": "Carregando a lista do curso",
+      "rosterIncompleteTitle": "Não conseguimos completar a lista",
+      "rosterProgress": "Mostram-se {{ loaded }} de {{ total }} alunos da lista. As atribuições ficam desabilitadas até concluir o carregamento. Se faltarem dados, tente de novo."
     },
     "preview": {
       "routeTitle": "Pré-visualização do arquivo",
@@ -17573,6 +17733,11 @@
         "maxSize": "Até {{ mb }} MB",
         "rejectionMessage": "O arquivo {{ name }} excede o limite de {{ mb }} MB. Selecione um arquivo mais leve ou comprima-o antes de continuar."
       }
+    },
+    "aiSections": {
+      "label": "Seções de IA do curso",
+      "consumption": "Consumo",
+      "credits": "Créditos"
     }
   },
   "attemptLaunch": {
@@ -24170,9 +24335,9 @@
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por tag {{ tag }}",
         "moreTags": "mais {{ count }} tags",
-        "votes": "votos",
-        "answers": "respostas",
-        "noAnswers": "sem respostas",
+        "votes": "Votos",
+        "answers": "Respostas",
+        "noAnswers": "Sem respostas",
         "oneAnswer": "1 resposta",
         "multipleAnswers": "{{ count }} respostas",
         "oneVote": "1 voto",
@@ -26010,6 +26175,287 @@
       "categoryAxisLabel": "Categorias"
     }
   },
+  "aiCredits": {
+    "retry": "Tentar novamente",
+    "loading": "Carregando créditos…",
+    "unknown": "Sem dados",
+    "unknownHint": "Não há evidências suficientes; isso não significa zero.",
+    "exactAmount": "Detalhe exato: {{ value }} créditos",
+    "asOf": "Saldo consultado: {{ date }} UTC",
+    "disabled": {
+      "title": "Este curso não tem IA habilitada",
+      "description": "Você pode continuar usando as outras seções do curso."
+    },
+    "balance": {
+      "title": "Saldo atual",
+      "allocated": "Atribuídos",
+      "consumed": "Consumidos",
+      "reserved": "Reservados",
+      "available": "Disponíveis",
+      "debt": "Dívida",
+      "commitmentShortfall": "Valor faltante para cobrir compromissos",
+      "current": "Os créditos de IA não são as moedas do curso.",
+      "notEnforced": "Neste curso, seu saldo não limita o uso de IA."
+    },
+    "availability": {
+      "title": "Disponibilidade de assistência com IA",
+      "status": {
+        "NOT_ENFORCED": "Sem limite de créditos",
+        "INITIALIZATION_REQUIRED": "Conta não inicializada",
+        "PENDING_COURSE_POOL": "Aguardando orçamento do curso",
+        "INSUFFICIENT_BUDGET": "Saldo insuficiente",
+        "CHECK_ON_REQUEST": "Verificado em cada solicitação"
+      },
+      "explanation": {
+        "NOT_ENFORCED": "A assistência com IA deste curso não é limitada por créditos.",
+        "INITIALIZATION_REQUIRED": "Sua conta de créditos ainda não foi inicializada. Consulte a equipe docente.",
+        "PENDING_COURSE_POOL": "A atribuição aguarda recursos do curso. Consulte a equipe docente.",
+        "INSUFFICIENT_BUDGET": "O orçamento disponível não cobre novos usos pagos. Consulte a equipe docente.",
+        "CHECK_ON_REQUEST": "Ao solicitar assistência, são verificados saldo, preço e capacidade. Este estado não garante que a próxima solicitação possa ser realizada."
+      },
+      "initialization": {
+        "UNINITIALIZED": "Conta aguardando inicialização.",
+        "PENDING_POOL": "Inicialização aguardando orçamento do curso.",
+        "READY": "Conta inicializada."
+      }
+    },
+    "debt": {
+      "title": "Há compromissos pendentes de cobertura",
+      "description": "A dívida corresponde ao consumo contabilizado acima da atribuição. O valor faltante também considera reservas: não é outra cobrança nem deve ser somado à dívida."
+    },
+    "financialQuality": {
+      "title": "Há informações pendentes ou estimadas",
+      "pending": "Solicitações pendentes: {{ count }}. Evidências posteriores podem ajustar os créditos.",
+      "estimated": "O consumo inclui liquidações estimadas.",
+      "partial": "O consumo inclui liquidações com evidências parciais."
+    },
+    "breakdown": {
+      "title": "Detalhe dos movimentos acumulados",
+      "description": "Estes valores já estão incluídos no saldo: não devem ser somados novamente.",
+      "historicalConsumption": "Consumo histórico",
+      "settledConsumption": "Consumo liquidado",
+      "topUps": "Recargas",
+      "settlementAdjustments": "Ajustes de liquidação",
+      "unavailable": "Não há detalhamento completo dos ajustes. O consumo líquido informado continua sendo o do saldo."
+    },
+    "tokens": {
+      "period": "Período informado: {{ from }} a {{ to }} (UTC).",
+      "input": "Tokens de entrada",
+      "output": "Tokens de saída",
+      "total": "Total de tokens",
+      "incomplete": "Subtotal conhecido · incompleto",
+      "recorded": "Total informado",
+      "attempts": "Solicitações registradas: {{ recorded }} · parciais: {{ partial }} · sem evidências: {{ unknown }} · pendentes: {{ pending }}.",
+      "estimates": "Inclui estimativas",
+      "legacy": "Inclui registros históricos"
+    },
+    "usage": {
+      "title": "Seu uso de IA",
+      "description": "Medido em tokens (partes de texto). Não são créditos.",
+      "period": "De {{ from }} a {{ to }}",
+      "input": "O que você enviou",
+      "output": "O que a IA respondeu",
+      "total": "Total"
+    },
+    "period": {
+      "from": "De",
+      "to": "Até",
+      "apply": "Aplicar período",
+      "clear": "Limpar datas",
+      "invalid": "Preencha as duas datas válidas, em ordem, com no máximo 366 dias."
+    },
+    "history": {
+      "view": "Apresentação do histórico",
+      "cards": "Cartões",
+      "list": "Lista",
+      "emptyTitle": "Não há registros para mostrar",
+      "emptyPage": "Esta página está vazia, mas há uma continuação disponível. Use Ver mais.",
+      "empty": "Ainda não há registros nesta visualização.",
+      "loaded": "Registros carregados: {{ count }}.",
+      "asOf": "Última página consultada: {{ date }} UTC. As páginas podem refletir momentos diferentes.",
+      "more": "Ver mais",
+      "late": "Evidência posterior"
+    },
+    "direction": {
+      "CREDIT": "Créditos a favor",
+      "DEBIT": "Créditos descontados",
+      "NONE": "Sem alteração contabilizada",
+      "NOT_POSTED": "Reserva sem cobrança contabilizada"
+    },
+    "reservation": {
+      "title": "Detalhe da reserva",
+      "description": "A reserva não deve ser somada ao consumo.",
+      "unknownRelease": "O valor liberado não está registrado por completo. Não é reconstruído nem interpretado como zero.",
+      "closed": "Encerramento registrado: {{ date }} UTC."
+    },
+    "reservationStates": {
+      "OPEN": "Aberta",
+      "CLOSED": "Fechada",
+      "HELD": "Com retenção",
+      "NO_RETAINED_BALANCE": "Sem saldo retido",
+      "EXPOSED": "Exposta",
+      "CONFIRMED": "Confirmada",
+      "RELEASED": "Liberada",
+      "unknown": "Estado sem evidências suficientes"
+    },
+    "kinds": {
+      "INITIAL_ALLOCATION": "Atribuição inicial",
+      "TOP_UP": "Recarga",
+      "ALLOCATION": "Alteração de atribuição",
+      "HISTORICAL_CONSUMPTION": "Consumo histórico",
+      "CONSUMPTION": "Consumo",
+      "ADJUSTMENT": "Ajuste",
+      "RECONCILIATION": "Conciliação",
+      "SETTLEMENT": "Liquidação",
+      "REQUEST_ENVELOPE": "Reserva de solicitação",
+      "ATTEMPT_RETENTION": "Retenção de assistência",
+      "FIXED_RESERVATION": "Reserva de operação",
+      "unknown": "Movimento registrado"
+    },
+    "qualities": {
+      "CALCULATED": "Calculado",
+      "ESTIMATED": "Estimado",
+      "PARTIAL": "Parcial",
+      "UNKNOWN": "Sem evidências suficientes",
+      "RECORDED": "Registrado",
+      "CURRENT_STATE": "Estado atual",
+      "PENDING": "Pendente",
+      "unknown": "Qualidade não informada"
+    },
+    "errors": {
+      "title": "Não foi possível carregar os créditos",
+      "authentication": "Sua sessão não está disponível. Entre novamente para consultar seus créditos."
+    }
+  },
+  "courseAiCredits": {
+    "title": "Créditos",
+    "description": "Consulte os saldos e administre as atribuições de créditos dos seus alunos.",
+    "studentTitle": "Créditos do aluno",
+    "studentDescription": "Saldo atual, disponibilidade e histórico do aluno neste curso.",
+    "readOnly": "Você pode consultar estes dados, mas não modificá-los.",
+    "financial": {
+      "title": "Créditos dos alunos",
+      "current": "O saldo é atual e não muda ao filtrar datas. Já inclui recargas e ajustes.",
+      "aggregate": "O total não garante saldo para cada aluno. A dívida e o valor faltante são mostrados separadamente."
+    },
+    "period": {
+      "title": "Período de atividade",
+      "description": "Sem datas: tokens do mês atual e todo o histórico. As datas incluem ambos os dias e usam UTC.",
+      "granularity": "Agrupar evolução por",
+      "day": "Dia",
+      "week": "Semana",
+      "month": "Mês"
+    },
+    "physical": {
+      "title": "Atividade de IA",
+      "separation": "Custo de IA do período. Pode incluir usos que não descontam créditos do aluno.",
+      "tokens": "Tokens registrados",
+      "scope": "IA do curso ou do aluno consultado. Inclui toda a atividade atribuída, não apenas assistência.",
+      "group": "Funcionalidade / período",
+      "cost": "Custo em USD",
+      "incomplete": "{{ value }} · subtotal incompleto",
+      "quality": "{{ reported }} tentativas com tokens informados; {{ estimated }} custos estimados; {{ unknown }} custos desconhecidos.",
+      "domains": "Consumo por funcionalidade",
+      "evolution": "Evolução por período",
+      "chart": "Tokens informados por período",
+      "chartHint": "Inclui os tokens com dados disponíveis. Se faltarem registros, o total pode ser parcial.",
+      "unknownPeriod": "Período não identificado",
+      "empty": "Sem atividade registrada neste período",
+      "tokenDetails": "Detalhe dos tokens e da qualidade dos dados",
+      "caveats": "Há registros com cobertura limitada ou estimada. Consulte o detalhe dos tokens."
+    },
+    "students": {
+      "title": "Gasto por aluno",
+      "name": "Aluno",
+      "unknownName": "Nome do aluno não disponível",
+      "namesUnavailable": "Não foi possível carregar os nomes. Os valores continuam disponíveis.",
+      "cost": "Gasto no período (USD)",
+      "consumed": "Consumidos",
+      "domains": "Em quê",
+      "moreDomains": "+{{ count }}",
+      "alert": "Estado",
+      "noLimit": "Neste curso, os créditos não limitam o uso de IA.",
+      "noMatches": "Nenhum aluno da lista corresponde à busca.",
+      "creditsTitle": "Créditos por aluno",
+      "allocated": "Atribuídos",
+      "available": "Disponíveis",
+      "noRecords": "Sem registros de IA",
+      "noRecordsValue": "—",
+      "noStudents": "Sem alunos para mostrar",
+      "uninitialized": "Conta não inicializada",
+      "noUsage": "Sem uso de IA no período"
+    },
+    "reservation": {
+      "original": "Valor original",
+      "currentHeld": "Retido atualmente",
+      "releasedAmount": "Liberação creditada"
+    },
+    "layout": {
+      "students": "Alunos",
+      "activity": "Atividade",
+      "history": "Histórico",
+      "balanceTitle": "Saldo atual",
+      "balanceHint": "Saldo atual; não muda ao filtrar datas.",
+      "exactBalance": "Detalhe exato do saldo",
+      "exactHint": "Ver os valores com todas as casas decimais.",
+      "filterHint": "Sem filtro de datas",
+      "consumedHint": "Consumidos desde o início, com ajustes aplicados.",
+      "availableHint": "Disponíveis agora para assistência com IA.",
+      "held": "{{ amount }} créditos reservados para solicitações pendentes.",
+      "accountDetails": "Detalhe da conta e disponibilidade",
+      "balanceTab": "Saldo exato",
+      "movementsTab": "Movimentos"
+    },
+    "activity": {
+      "show": "Ver",
+      "usage": "Funcionalidades",
+      "movements": "Movimentos de créditos",
+      "reservations": "Reservas de créditos",
+      "reservationHint": "Saldo separado para solicitações pendentes. Não é uma cobrança: pode ser usado ou liberado ao encerrar a solicitação.",
+      "movementsHint": "Atribuições, recargas, consumos e ajustes registrados.",
+      "periods": "Evolução"
+    },
+    "summary": {
+      "updated": "Atualizado: {{ date }}"
+    },
+    "balance": {
+      "title": "Créditos do curso",
+      "hint": "Saldo atual de todas as contas de alunos.",
+      "refreshFailed": "Não foi possível atualizar os créditos. Exibindo os últimos dados obtidos.",
+      "reservedTitle": "Créditos reservados",
+      "equation": "Disponíveis = Atribuídos − Consumidos − Reservados. O cálculo usa valores exatos; por isso, os inteiros exibidos podem não fechar exatamente."
+    },
+    "administration": {
+      "title": "Administrar créditos",
+      "all": "Todos os alunos ativos",
+      "allocation": "Atribuir total",
+      "topUp": "Somar recarga",
+      "recipient": "Destinatário",
+      "chooseStudent": "Buscar aluno",
+      "operation": "Operação",
+      "amount": "Quantidade de créditos",
+      "amountHint": "Informe um inteiro positivo múltiplo de 10, com até 18 dígitos e sem separadores. Exemplo: 50000.",
+      "reason": "Motivo",
+      "pendingTitle": "Envio aguardando habilitação",
+      "pending": "Você pode preparar uma atribuição ou recarga, mas ainda não enviá-la. A administração de créditos estará disponível em breve.",
+      "allocationHint": "A atribuição substitui o total atribuído a cada destinatário. Não é somada ao saldo anterior.",
+      "topUpHint": "A recarga soma esta quantidade à atribuição vigente do aluno.",
+      "singleTopUp": "As recargas são feitas para um aluno por vez. Escolha um aluno para continuar.",
+      "incomplete": "A administração exige a lista completa de alunos. Tente carregá-la novamente antes de continuar.",
+      "readOnly": "Você tem permissão de consulta. A administração exige um professor com permissão de escrita.",
+      "review": "Revisar operação",
+      "confirm": "Confirmar",
+      "confirmAllocation": "O total atribuído será de {{ credits }} créditos para {{ count }} aluno(s). Isso substitui a atribuição anterior.",
+      "confirmTopUp": "Serão somados {{ credits }} créditos à atribuição vigente do aluno.",
+      "success": "Operação confirmada. Atualizando os saldos de créditos.",
+      "saving": "Aplicando créditos…",
+      "invalidCredits": "Informe um inteiro positivo múltiplo de 10, com até 18 dígitos e sem separadores.",
+      "reasonRequired": "Informe o motivo da operação.",
+      "recipientRequired": "Escolha um destinatário válido.",
+      "fieldInvalid": "Confira este campo e tente novamente."
+    },
+    "refresh": "Atualizar dados"
+  },
   "roadmapSetup": {
     "title": "Configurar roteiros",
     "lead": "Escolha quem vê cada roteiro do curso.",
@@ -26274,6 +26720,7 @@
       "downloadJson": "Baixar JSON",
       "errors": {
         "invalidJson": "O conteúdo não é JSON válido.",
+        "unreadableFile": "Não foi possível ler o arquivo. Tente de novo ou cole o conteúdo dele.",
         "invalidObject": "O arquivo deve conter um objeto JSON.",
         "format": "O formato deve ser tpi.challenge-create/v1.",
         "text": "Um campo de texto tem um formato inválido.",

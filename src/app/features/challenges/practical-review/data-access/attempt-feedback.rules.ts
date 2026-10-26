@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { MyAttempt } from '../../data-access/my-attempts.models';
+import { LlmGradingCriterion } from '../../practical-challenges/data-access/llm-grading-rubric.models';
+import { GradingFeedback } from './code-review.models';
 import {
   AttemptHistoryRow,
   ChallengeAttempt,
@@ -592,7 +594,7 @@ export type BreakdownGrader = 'automatic' | 'ai' | null;
 
 /** Where a row of the breakdown stands. */
 export type BreakdownRowState =
-  'graded' | 'pending' | 'pendingReview' | 'notApplicable' | 'notGraded';
+  'graded' | 'pending' | 'pendingReview' | 'notApplicable' | 'notGraded' | 'unavailable';
 
 /** One test suite of the run, as the student may see it. */
 export interface BreakdownSuite {
@@ -782,27 +784,46 @@ function thresholdOf(result: MotorAttemptResult): number | null {
   return max > 0 ? (threshold * 100) / max : null;
 }
 
-/** Rubric criteria Motor keeps for the grade; only usable when every one has a name. */
+/** Empty labels and explanations carry no metadata. */
+function nonBlankText(value: string | null | undefined): string | null {
+  const text = value?.trim();
+  if (text === undefined || text.length === 0) return null;
+  return text;
+}
+
+/** Result criteria enriched only with the attempt-pinned public rubric. */
 function criteriaBreakdown(
   result: MotorAttemptResult | undefined,
   correction: Correction | undefined,
+  pinned: readonly LlmGradingCriterion[],
+  published: GradingFeedback | null | undefined,
 ): ResultBreakdown | null {
-  const list = result?.criteria ?? [];
-  if (!result || list.length === 0 || list.some(criterion => !criterion.label?.trim())) {
+  const list: readonly MotorAttemptCriterion[] = result?.criteria?.length
+    ? result.criteria
+    : (published?.content.criteria ?? []).map(criterion => ({
+        criterionId: criterion.criterionId,
+        feedback: criterion.feedback,
+      }));
+  if (list.length === 0) {
     return null;
   }
   const rows = list.map((criterion: MotorAttemptCriterion): BreakdownRow => {
+    const snapshot = pinned.find(item => item.criterionId === criterion.criterionId);
+    const explanation = published?.content.criteria.find(
+      item => item.criterionId === criterion.criterionId,
+    );
     const score = toNumber(criterion.score);
-    const weight = toNumber(criterion.weight);
+    const weight = toNumber(criterion.weight) ?? toNumber(snapshot?.weight);
     const effective = toNumber(criterion.effectiveWeight);
     return {
       id: criterion.criterionId,
       dimension: null,
-      label: criterion.label?.trim() ?? null,
-      description: criterion.description?.trim() ? criterion.description.trim() : null,
+      label:
+        nonBlankText(criterion.label) ?? nonBlankText(snapshot?.label) ?? criterion.criterionId,
+      description: nonBlankText(criterion.description) ?? nonBlankText(snapshot?.description),
       grader: graderOf(criterion.source),
       measuredBy: null,
-      state: criterion.notApplicable ? 'notApplicable' : score === null ? 'pending' : 'graded',
+      state: criterion.notApplicable ? 'notApplicable' : score === null ? 'unavailable' : 'graded',
       weight: effective ?? weight,
       configuredWeight: effective !== null && effective !== weight ? weight : null,
       score,
@@ -818,7 +839,7 @@ function criteriaBreakdown(
       avgRamKb: null,
       timedOutCount: null,
       summaries: [],
-      feedback: criterion.feedback?.trim() ? criterion.feedback.trim() : null,
+      feedback: nonBlankText(criterion.feedback) ?? nonBlankText(explanation?.feedback),
       findings: [],
       styleChecks: null,
     };
@@ -827,16 +848,16 @@ function criteriaBreakdown(
     kind: 'criteria',
     rows,
     total: correction ? qualityOf(correction) : null,
-    passingThreshold: thresholdOf(result),
-    thresholdInclusive: result.thresholdInclusive === true,
-    minimumsMet: result.requiredMinimumsMet ?? null,
+    passingThreshold: result ? thresholdOf(result) : null,
+    thresholdInclusive: result?.thresholdInclusive === true,
+    minimumsMet: result?.requiredMinimumsMet ?? null,
   };
 }
 
 /**
  * How the result of the attempt was computed. The rubric criteria Motor keeps for the grade win,
  * since they are what set it; without them, the engine dimensions of the correction. Each source
- * is used only when it can name its rows, and every number is the back's: the screen never
+ * retains available rows, and every number is the back's: the screen never
  * recomputes a weight, a total or a minimum.
  * @param correction the correction that set the grade, when it is visible
  * @param result Motor's result of the attempt
@@ -845,9 +866,12 @@ function criteriaBreakdown(
 export function resultBreakdown(
   correction: Correction | undefined,
   result: MotorAttemptResult | undefined,
+  pinned: readonly LlmGradingCriterion[] = [],
+  published?: GradingFeedback | null,
 ): ResultBreakdown | null {
   return (
-    criteriaBreakdown(result, correction) ??
-    (correction ? dimensionBreakdown(correction, result) : null)
+    criteriaBreakdown(result, correction, pinned, result?.criteria?.length ? published : null) ??
+    (correction ? dimensionBreakdown(correction, result) : null) ??
+    criteriaBreakdown(result, undefined, pinned, published)
   );
 }

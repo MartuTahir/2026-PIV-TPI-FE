@@ -193,6 +193,24 @@ export function skipErrorToast(): HttpContext {
 }
 
 /**
+ * A text response (`responseType: 'text'`, e.g. the SSE chat) carries its problem+json as a raw
+ * string, so the contract reader cannot see its fields: parse it before deciding what failed.
+ *
+ * @param body the error body as the transport delivered it
+ * @returns the body as an object when it is a JSON string, otherwise the same value
+ */
+function readProblemBody(body: unknown): unknown {
+  if (typeof body !== 'string' || !body.trimStart().startsWith('{')) {
+    return body;
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    return body;
+  }
+}
+
+/**
  * Branches on the ProblemDetails slug (its `type`, or its `code` when the body has no usable
  * `type`; see `problemSlug`), never on the HTTP status alone —
  * see HANDOFF-frontend.md §0/§1. A 401 always means "go to /login"; a 403
@@ -230,7 +248,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       return throwError(() => error);
     }
     if (!isUnreachable(error)) connectionNotice.answered();
-    const problem = toProblemDetails(error.error);
+    const problem = toProblemDetails(readProblemBody(error.error));
     if (!problem) {
       noticeUnreachable(error, currentReq);
       return throwError(() => error);
@@ -272,16 +290,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         }
         return throwError(() => apiError);
 
-      case 'onboarding-pending':
-        // The OAuth callback finishes linking and decides where to navigate itself.
-        if (
-          !router.url.startsWith('/onboarding') &&
-          !router.url.startsWith('/vinculacion/callback')
-        ) {
+      case 'onboarding-pending': {
+        // The OAuth callback finishes linking and decides where to navigate itself. At boot the
+        // router has not resolved the URL yet (router.url is '/') while the shell's first calls
+        // already fail with this slug, so the browser location is the reliable signal there.
+        const onLinkCallback =
+          router.url.startsWith('/vinculacion/callback') ||
+          window.location.pathname.startsWith('/vinculacion/callback') ||
+          window.location.pathname.startsWith('/onboarding/github/callback');
+        if (!router.url.startsWith('/onboarding') && !onLinkCallback) {
           announceGate('/onboarding', toast, i18n);
           void router.navigateByUrl('/onboarding');
         }
         return throwError(() => apiError);
+      }
 
       case 'terms-pending':
         // Scenario 6: the active version's enforcementDate crosses while the session is

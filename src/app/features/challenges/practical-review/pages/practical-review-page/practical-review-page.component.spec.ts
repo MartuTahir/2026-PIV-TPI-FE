@@ -12,6 +12,7 @@ import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-te
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
+import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
 import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { PracticalReviewPageComponent } from './practical-review-page.component';
@@ -2491,6 +2492,143 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).toContain('Extraé la constante repetida.');
       expect(text()).not.toContain('Abrir borrador');
       expect(text()).not.toContain('Editar la devolución');
+    });
+
+    it('shows AI criteria before the publication without technical metrics or private drafts', async () => {
+      await openReady(
+        [],
+        review({}, { correction_id: null, correction: null, feedback_state: 'NOT_CORRECTED' }),
+      );
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: { published: WIRE_FEEDBACK, draft: WIRE_DRAFT },
+      });
+      const host = fixture.nativeElement as HTMLElement;
+      const table = host.querySelector('app-result-breakdown');
+      const narrative = host.querySelector('app-grading-feedback');
+      expect(table).not.toBeNull();
+      expect(
+        table!.compareDocumentPosition(narrative!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(fixture.componentInstance.breakdown()?.rows[0]).toMatchObject({
+        label: WIRE_CRITERIA.criteria[0].label,
+        weight: 100,
+        score: null,
+        contribution: null,
+        state: 'unavailable',
+      });
+      expect(host.querySelector('[data-metric="quality"]')).toBeNull();
+      expect(text()).toContain(WIRE_FEEDBACK.content.summary);
+      expect(text()).toContain(WIRE_FEEDBACK.content.comments[0].body);
+      expect(text()).not.toContain(WIRE_DRAFT.content.summary);
+      expect(fixture.componentInstance.gradingFeedback().draft).toBeNull();
+    });
+
+    it('keeps technical evidence and its table alongside a publication', async () => {
+      await openReady();
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: { published: WIRE_FEEDBACK, draft: null },
+      });
+      expect(fixture.componentInstance.breakdown()?.kind).toBe('dimensions');
+      expect(text()).toContain('practicalReview.technical.evaluatedAt');
+      expect(text()).toContain(WIRE_FEEDBACK.content.summary);
+    });
+
+    it('keeps mixed criteria and resolves missing labels from the pinned rubric', async () => {
+      await openReady(
+        [],
+        review({
+          criteria: [
+            {
+              criterion_id: 'tests',
+              label: 'Tests',
+              source: 'DETERMINISTIC',
+              score: 0,
+              contribution: 0,
+              weight: 50,
+            },
+            {
+              criterion_id: 'code_quality',
+              label: null,
+              source: 'NON_DETERMINISTIC',
+              score: 80,
+              contribution: 40,
+              weight: 50,
+            },
+          ],
+        }),
+      );
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: { published: WIRE_FEEDBACK, draft: null },
+      });
+      const rows = fixture.componentInstance.breakdown()?.rows;
+      expect(rows).toHaveLength(2);
+      expect(rows?.[0]).toMatchObject({ label: 'Tests', score: 0, contribution: 0 });
+      expect(rows?.[1]).toMatchObject({
+        label: WIRE_CRITERIA.criteria[0].label,
+        weight: 50,
+        score: 80,
+        contribution: 40,
+      });
+      expect(text()).toContain(WIRE_FEEDBACK.content.comments[0].body);
+    });
+
+    it('shows loading, failure and retry for pinned names without hiding result rows', async () => {
+      await openReady([], review({ criteria: [{ criterion_id: 'code_quality', score: 80 }] }));
+      await answerStudentDelivery();
+      fixture.componentInstance.selectTab('review');
+      await tick();
+      http.expectOne(STUDENT_REVIEWS).flush({ published: [], draft: null });
+      http
+        .match(PRACTICAL('a1', 'ai-evaluation'))
+        .forEach(request => request.flush({}, { status: 404, statusText: 'Not found' }));
+      expect(text()).toContain('practicalReview.breakdown.loading');
+      http.expectOne(CRITERIA).flush({}, { status: 503, statusText: 'Unavailable' });
+      await tick();
+      expect(text()).toContain('practicalReview.breakdown.labelsFailed');
+      expect(fixture.componentInstance.breakdown()?.rows[0].label).toBe('code_quality');
+      fixture.componentInstance.llmCriteria.reload();
+      await tick();
+      http.expectOne(CRITERIA).flush(WIRE_CRITERIA);
+      await tick();
+      expect(fixture.componentInstance.breakdown()?.rows[0].label).toBe(
+        WIRE_CRITERIA.criteria[0].label,
+      );
+    });
+
+    it('shows explicit absence when neither published criteria nor dimension results exist', async () => {
+      await openReady(
+        [],
+        review({}, { correction_id: null, correction: null, feedback_state: 'NOT_CORRECTED' }),
+      );
+      await answerStudentDelivery();
+      await openReviewTab({ published: [], draft: null, grading_feedback: null });
+      expect(text()).toContain('practicalReview.breakdown.unavailable');
+      expect(fixture.debugElement.query(By.directive(ResultBreakdownComponent))).toBeNull();
+    });
+
+    it('never builds student rows or narrative from an unpublished draft', async () => {
+      await openReady(
+        [],
+        review({}, { correction_id: null, correction: null, feedback_state: 'NOT_CORRECTED' }),
+      );
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: { published: null, draft: WIRE_DRAFT },
+      });
+      expect(fixture.componentInstance.breakdown()).toBeNull();
+      expect(text()).not.toContain(WIRE_DRAFT.content.summary);
+      expect(fixture.debugElement.query(By.directive(GradingFeedbackComponent))).toBeNull();
     });
 
     it('keeps the student honest when there is no publication yet', async () => {

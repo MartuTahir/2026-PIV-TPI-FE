@@ -630,8 +630,8 @@ export class PracticalReviewPageComponent {
   });
 
   // ---- automatic grading feedback (Tema 05): published guidance and the teacher's draft ----
-  readonly gradingFeedback = computed(() =>
-    gradingFeedbackOf(
+  readonly gradingFeedback = computed(() => {
+    const view = gradingFeedbackOf(
       this.isTeacher
         ? this.codeReviews.hasValue()
           ? this.codeReviews.value()
@@ -639,15 +639,20 @@ export class PracticalReviewPageComponent {
         : this.studentReviews.hasValue()
           ? this.studentReviews.value()
           : undefined,
-    ),
-  );
+    );
+    return this.isTeacher ? view : { ...view, draft: null };
+  });
   private readonly gradingFeedbackOpen = computed(() => {
     const view = this.gradingFeedback();
     return !!view.published || !!view.draft;
   });
-  /** Public criteria pinned to the attempt, read only when there is feedback to label. */
+  /** Public criteria pinned to the attempt, shared by the table and narrative. */
   private readonly criteriaId = computed(() =>
-    this.gradingFeedbackOpen() ? this.projectId() : undefined,
+    (this.gradingFeedbackOpen() ||
+      (this.activeTab() === 'review' && !!this.current()?.criteria?.length)) &&
+    this.canInspectSubmission()
+      ? this.projectId()
+      : undefined,
   );
   readonly llmCriteria = this.llmRubric.attemptCriteria(this.criteriaId);
   readonly gradingCriteria = computed(() => {
@@ -1029,7 +1034,30 @@ export class PracticalReviewPageComponent {
     return data ? dimensionRows(data) : [];
   });
   /** How the result was computed: the criteria Motor keeps, else the correction's dimensions. */
-  readonly breakdown = computed(() => resultBreakdown(this.correctionData(), this.current()));
+  readonly breakdown = computed(() =>
+    resultBreakdown(
+      this.correctionData(),
+      this.current(),
+      this.llmCriteria.hasValue() ? (this.llmCriteria.value()?.criteria ?? []) : [],
+      this.gradingFeedback().published,
+    ),
+  );
+  readonly breakdownLoading = computed(
+    () =>
+      this.llmCriteria.isLoading() ||
+      this.studentReviews.isLoading() ||
+      this.codeReviews.isLoading(),
+  );
+  readonly breakdownFailed = computed(
+    () => !!this.llmCriteria.error() || !!this.studentReviews.error() || !!this.codeReviews.error(),
+  );
+
+  reloadBreakdown(): void {
+    this.llmCriteria.reload();
+    if (this.isTeacher) this.codeReviews.reload();
+    else this.studentReviews.reload();
+    this.reloadCorrection();
+  }
   readonly coins = computed(() => toNumber(this.current()?.coins));
   readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
   readonly telemetry = computed(() => {
