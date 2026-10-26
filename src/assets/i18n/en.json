@@ -11086,6 +11086,10 @@
         "save": "Save",
         "saveReindex": "Save and reindex",
         "saving": "Saving…",
+        "noFreeSlot": {
+          "title": "All 3 candidate slots are taken",
+          "body": "To propose this model, drop one of the candidates that is not grading and save again. The evaluator in use is left untouched."
+        },
         "toast": {
           "saved": "{{ name }} updated",
           "savedBody": "It is used from the next answer.",

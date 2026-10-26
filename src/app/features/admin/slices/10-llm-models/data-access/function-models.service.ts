@@ -1,6 +1,6 @@
 import { HttpContext, HttpEventType, HttpHeaders, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, throwError } from 'rxjs';
+import { map, Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -232,8 +232,41 @@ export class FunctionModelsService {
   }
 
   /**
+   * Read when an evaluator is proposed, to find its slot or a free one; the screen explains a
+   * failure, so it raises no toast.
+   *
+   * @returns the evaluator candidates that hold a slot, the one in use included
+   */
+  listEvaluatorCandidates(): Observable<readonly EvaluatorDeployment[]> {
+    return this.http
+      .get<unknown>(EVALUATOR_MODELS_BASE, { context: quiet() })
+      .pipe(map(itemsOf<EvaluatorDeployment>));
+  }
+
+  /**
+   * Registers a model as an evaluator candidate in a slot. A held slot archives its candidate, so
+   * the caller must pass a free one (see `freeEvaluatorSlot`).
+   *
+   * @param credentialId the provider
+   * @param modelId the provider's model id
+   * @param slot the candidate slot (1..3), always explicit
+   * @returns the new candidate, with its `candidateSlot`
+   */
+  createEvaluatorCandidate(
+    credentialId: string,
+    modelId: string,
+    slot: number,
+  ): Observable<EvaluatorDeployment> {
+    return this.http.post<EvaluatorDeployment>(
+      `/llm/admin/provider-credentials/${encodeURIComponent(credentialId)}/deployments`,
+      { modelId, slot },
+      { context: quiet() },
+    );
+  }
+
+  /**
    * "Guardar como candidato": the evaluator in use keeps evaluating until the candidate passes
-   * the calibration.
+   * the calibration. llm-service only accepts a deployment that holds a candidate slot.
    *
    * @param deploymentId the model
    * @returns the candidate

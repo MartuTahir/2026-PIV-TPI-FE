@@ -11086,6 +11086,10 @@
         "save": "Guardar",
         "saveReindex": "Guardar y reindexar",
         "saving": "Guardando…",
+        "noFreeSlot": {
+          "title": "Las 3 tarjetas de candidato están ocupadas",
+          "body": "Para proponer este modelo, descartá uno de los candidatos que no estén evaluando y volvé a guardar. El evaluador en uso no se toca."
+        },
         "toast": {
           "saved": "{{ name }} actualizado",
           "savedBody": "Se usa desde la próxima respuesta.",
