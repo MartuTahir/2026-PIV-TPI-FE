@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { tooltipOf } from '../../../../../testing/tooltip.testing';
 
 import {
   AUTHORING_DRAFT_VERSION,
@@ -309,7 +310,10 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
 
     expect(saveDisabled()).toBe(true);
-    expect(host().querySelector('#save-hint')?.textContent).toContain('verificando');
+    expect(host().querySelector('#save-hint')).toBeNull();
+    saveControl().focus();
+    fixture.detectChanges();
+    expect(tooltipOf(saveControl())?.textContent).toContain('verificando');
   });
 
   it('shows the banner and gates Save while PROVISIONING, keeping the draft local', () => {
@@ -326,7 +330,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(host().querySelector('#save-hint')).toBeNull();
     saveControl().focus();
     fixture.detectChanges();
-    const tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+    const tooltip = tooltipOf(saveControl());
     expect(tooltip).not.toBeNull();
     expect(tooltip?.textContent).toContain('cuando termine de crearse');
     expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
@@ -998,7 +1002,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       expect(saveControl().getAttribute('aria-disabled')).toBe('true');
       saveControl().focus();
       fixture.detectChanges();
-      let tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      let tooltip = tooltipOf(saveControl());
       expect(tooltip).not.toBeNull();
       expect(tooltip?.textContent).toContain('cuando termine de crearse');
       expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
@@ -1006,7 +1010,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
       fixture.detectChanges();
 
-      tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      tooltip = tooltipOf(saveControl());
       expect(tooltip).not.toBeNull();
       expect(tooltip?.textContent).toContain('cuando termine de crearse');
       expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
@@ -1019,7 +1023,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       expect(saveControl().getAttribute('aria-disabled')).toBe('true');
       saveControl().focus();
       fixture.detectChanges();
-      const tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      const tooltip = tooltipOf(saveControl());
       expect(tooltip).not.toBeNull();
       expect(tooltip?.textContent).toContain('Reintentá la creación del repositorio');
       expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);

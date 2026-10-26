@@ -491,6 +491,7 @@ describe('PracticalAuthoringService', () => {
   });
 
   it('rejects an instruction over the enriched LLM limit without sending it or truncating it', async () => {
+    // The exported max fits every language; only the longest rule (pt) exceeds at max + 1.
     const instruction = 'x'.repeat(PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS + 1);
 
     const result = await firstValueFrom(
@@ -499,6 +500,7 @@ describe('PracticalAuthoringService', () => {
         instruction,
         baseRevision: 'abc123',
         idempotencyKey: 'intent-1',
+        language: 'pt',
       }),
     ).catch((failure: unknown) => failure);
 
@@ -515,6 +517,10 @@ describe('PracticalAuthoringService', () => {
       const guided = withPracticalAuthoringLayoutRules(instruction, lang);
 
       expect(guided.length).toBeLessThanOrEqual(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
+      // Portuguese has the longest rule, so it is the worst case at the exact boundary.
+      if (lang === 'pt') {
+        expect(guided.length).toBe(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
+      }
       expect(guided.endsWith(instruction)).toBe(true);
     });
   }

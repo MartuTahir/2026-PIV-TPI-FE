@@ -21,6 +21,7 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { tooltipOf } from '../../../../../testing/tooltip.testing';
 
 import {
   BugFixPreview,
@@ -3269,7 +3270,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
         save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
         fixture.detectChanges();
-        const tooltip = host.querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+        const tooltip = tooltipOf(save);
         expect(tooltip).not.toBeNull();
         expect(tooltip?.textContent).toContain('Corregí los problemas de la rúbrica');
         expect(save.getAttribute('aria-describedby')).toBe(tooltip!.id);
@@ -3334,7 +3335,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
         save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
         fixture.detectChanges();
-        const tooltip = host.querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+        const tooltip = tooltipOf(save);
         expect(tooltip).not.toBeNull();
         expect(tooltip?.textContent).toContain(
           'Podés guardar cuando termine de crearse el repositorio.',
@@ -3360,7 +3361,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
         save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
         fixture.detectChanges();
-        expect(host.querySelector('.action-group-save [role="tooltip"]')?.textContent).toContain(
+        expect(tooltipOf(save)?.textContent).toContain(
           'Podés guardar cuando termine de crearse el repositorio.',
         );
         save.click();
@@ -4146,25 +4147,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(host.querySelector('#save-hint')).toBeNull();
       expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
       expect(save.textContent).not.toContain('Sumá 10 puntos');
-      expect(host.querySelector('.action-group-save [role="tooltip"]')).toBeNull();
+      expect(tooltipOf(tooltipHost)).toBeNull();
 
       save.focus();
       fixture.detectChanges();
       expect(document.activeElement).toBe(save);
-      const focusedTooltip = host.querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      const focusedTooltip = tooltipOf(tooltipHost);
       expect(focusedTooltip).not.toBeNull();
       expect(focusedTooltip?.textContent).toContain('Sumá 10 puntos');
       expect(save.getAttribute('aria-describedby')).toBe(focusedTooltip!.id);
 
       save.blur();
       fixture.detectChanges();
-      expect(host.querySelector('.action-group-save [role="tooltip"]')).toBeNull();
+      expect(tooltipOf(tooltipHost)).toBeNull();
 
       tooltipHost!.dispatchEvent(new MouseEvent('mouseenter'));
       fixture.detectChanges();
-      expect(host.querySelector('.action-group-save [role="tooltip"]')?.textContent).toContain(
-        'Sumá 10 puntos',
-      );
+      expect(tooltipOf(tooltipHost)?.textContent).toContain('Sumá 10 puntos');
 
       save.click();
       expect(api.syncTemplate).not.toHaveBeenCalled();
@@ -4244,9 +4243,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
       save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
-      expect(host.querySelector('.action-group-save [role="tooltip"]')?.textContent).toContain(
-        'Hay errores en las pruebas configuradas.',
-      );
+      expect(tooltipOf(save)?.textContent).toContain('Hay errores en las pruebas configuradas.');
       fixture.componentInstance.saveHeader();
       expect(api.syncTemplate).not.toHaveBeenCalled();
 
@@ -4254,7 +4251,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       autoGradingSaveReasonSignal.set(null);
       fixture.detectChanges();
       expect(fixture.componentInstance.canSave()).toBe(true);
-      expect(host.querySelector('.action-group-save [role="tooltip"]')).toBeNull();
+      expect(tooltipOf(save)).toBeNull();
     } finally {
       autoGradingCanSaveSignal.set(true);
       autoGradingSaveReasonSignal.set(null);
@@ -4277,11 +4274,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(fixture.componentInstance.canSave()).toBe(true);
       expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
-      host
-        .querySelector('.save-button')
-        ?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      const save = host.querySelector<HTMLButtonElement>('.save-button')!;
+      save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
-      expect(host.querySelector('.action-group-save [role="tooltip"]')).toBeNull();
+      expect(tooltipOf(save)).toBeNull();
       fixture.componentInstance.saveHeader();
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
     } finally {
@@ -5309,8 +5305,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.copilotGateReason()).toContain('Esperá');
       expect(page.copilotGateReason()).not.toContain('No tenés permiso');
       expect(page.copilotEnabled()).toBe(false);
+      // Only the membership read is the lazy authoring permission; the course is
+      // already read eagerly for the page breadcrumb, outside this gate.
       expect(memberships.getMembership).not.toHaveBeenCalled();
-      expect(coursesApi.getCohortById).not.toHaveBeenCalled();
 
       page.copilotOpen.set(true);
       fixture.detectChanges();
@@ -5541,7 +5538,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: FROZEN }]));
       TestBed.tick();
       fixture.detectChanges();
-      await settled();
+      // The snapshot proof hashes every file with Web Crypto, so wait for its promise.
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
 
       expect(page.copilotPhase()).toBe('ready');
       expect(page.copilotProposal()).toEqual(ready);
@@ -5568,7 +5566,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
       TestBed.tick();
       fixture.detectChanges();
-      await settled();
+      // The hash proof is asynchronous: wait for the failure it settles, not the tick.
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('failed'));
 
       expect(page.copilotPhase()).toBe('failed');
       expect(page.copilotError()).not.toBe('');
@@ -5603,7 +5602,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: GENERATION }]));
       TestBed.tick();
       fixture.detectChanges();
-      await settled();
+      // The snapshot proof hashes every file with Web Crypto, so wait for its promise.
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
       expect(page.copilotPhase()).toBe('ready');
 
       page.editContent(CURRENT, 'Main.java');
@@ -5640,7 +5640,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: GENERATION }]));
       TestBed.tick();
       fixture.detectChanges();
-      await settled();
+      // The snapshot proof hashes every file with Web Crypto, so wait for its promise.
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
 
       page.editContent(CURRENT, 'Main.java');
       await page.acceptCopilotProposal(['Main.java']);
@@ -6011,7 +6012,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     it('composes two generate+accept cycles on the same file without saving', async () => {
       const BASE = 'class Main {\n  void a() {}\n  void c() {}\n}\n';
       const FIRST = 'class Main {\n  void a() { int local; }\n  void c() {}\n}\n';
-      const SECOND = 'class Main {\n  void a() {}\n  void c() {}\n  void b() {}\n}\n';
+      // Generated from FIRST: keeps the accepted local edit and only adds b.
+      const SECOND = 'class Main {\n  void a() { int local; }\n  void c() {}\n  void b() {}\n}\n';
       const page = openCopilot([{ path: 'Main.java', content: BASE }]);
 
       const first = await readyProposal(page, [
