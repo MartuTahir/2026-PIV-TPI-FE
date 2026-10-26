@@ -135,6 +135,7 @@ describe('GradingPlanTabComponent', () => {
       catalog: vi.fn(() => resource()),
       presets: vi.fn(() => resource()),
       save: vi.fn(() => of(empty)),
+      simulate: vi.fn(() => of({ passingThreshold: 60, cases: [] })),
       read: vi.fn(() => of(empty)),
       prompts: vi.fn(() => of([entry])),
       approvePrompt: vi.fn(() => of(undefined)),
@@ -208,6 +209,62 @@ describe('GradingPlanTabComponent', () => {
     tab().changeItem(0, { minimum: 50 });
     tab().saveChanges();
     expect(service['save'].mock.calls[0][1]).toBeNull();
+  });
+
+  it('sends the current unsaved draft to simulation and shows the returned result', () => {
+    render(stateOf(documentOf([item('correctness', 100)])));
+    tab().changeThreshold('75');
+    tab().activeView.set('simulate');
+    const cases = [
+      {
+        caseId: 'case-1',
+        items: [{ itemId: 'correctness', state: 'EVALUATED' as const, score: 80 }],
+      },
+    ];
+    const result = { passingThreshold: 75, cases: [] };
+    service['simulate'].mockReturnValue(of(result));
+
+    tab().simulate(cases);
+
+    expect(service['simulate']).toHaveBeenCalledWith('challenge-1', tab().draft(), cases);
+    expect(tab().simulationResult()).toEqual(result);
+    expect(tab().simulationLoading()).toBe(false);
+  });
+
+  it('keeps a read-only plan sidebar visible in the simulation tab', () => {
+    render(stateOf(documentOf([item('correctness', 100)])));
+    tab().activeView.set('simulate');
+    fixture.detectChanges();
+
+    const rendered = fixture.nativeElement as HTMLElement;
+    expect(rendered.querySelector('app-plan-nav')).not.toBeNull();
+    expect(rendered.querySelector('.plan-layout-testing.plan-layout-rail')).toBeNull();
+    expect(rendered.querySelector('app-plan-nav generic-input')).toBeNull();
+    expect(rendered.querySelector('app-plan-nav .side-bottom')).toBeNull();
+    expect(rendered.querySelector('app-plan-nav .row')?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('clears stale simulation results when either the draft or case inputs change', () => {
+    render(stateOf(documentOf([item('correctness', 100)])));
+    tab().simulationResult.set({ passingThreshold: 60, cases: [] });
+    tab().changeThreshold('75');
+    expect(tab().simulationResult()).toBeNull();
+    tab().simulationResult.set({ passingThreshold: 75, cases: [] });
+    tab().clearSimulation();
+    expect(tab().simulationResult()).toBeNull();
+  });
+
+  it('shows an inline error when the simulation endpoint fails', () => {
+    render(stateOf(documentOf([item('correctness', 100)])));
+    service['simulate'].mockReturnValue(failing(new GradingPlanWriteError(503, 'unavailable')));
+    tab().simulate([
+      {
+        caseId: 'case-1',
+        items: [{ itemId: 'correctness', state: 'EVALUATED', score: 80 }],
+      },
+    ]);
+    expect(tab().simulationFailed()).toBe(true);
+    expect(tab().simulationLoading()).toBe(false);
   });
 
   it('keeps the edits on a 409 and saves on top of the current candidate if the teacher goes on', () => {

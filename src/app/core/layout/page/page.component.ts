@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  afterNextRender,
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  viewChild,
+} from '@angular/core';
 import { Params, UrlTree } from '@angular/router';
 
 import { GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
@@ -33,7 +43,9 @@ let nextInstanceId = 0;
         }
         <div class="title-row">
           <div class="titles">
-            <generic-title [attr.id]="titleId" [level]="1">{{ title() }}</generic-title>
+            <generic-title #pageTitle tabindex="-1" [attr.id]="titleId" [level]="1">
+              {{ title() }}
+            </generic-title>
             @if (subtitle()) {
               <generic-subtitle>{{ subtitle() }}</generic-subtitle>
             }
@@ -54,6 +66,8 @@ export class PageComponent {
   /** The `h1`, already translated. */
   readonly title = input.required<string>();
   readonly subtitle = input<string>();
+  /** Moves the focus to the title when the screen opens, so keyboard and screen reader users land on it. */
+  readonly focusTitle = input(false, { transform: booleanAttribute });
   /** Where back goes when the parent crumb is not enough; leave out to use the parent crumb. */
   readonly backLink = input<string | readonly unknown[] | UrlTree>();
   /** Name of the `backLink` destination ("Funcionalidades"); leave out for a plain "Back". */
@@ -62,6 +76,15 @@ export class PageComponent {
   readonly backQueryParams = input<Params | null>(null);
 
   protected readonly titleId = `app-page-title-${nextInstanceId++}`;
+  private readonly titleElement = viewChild<unknown, ElementRef<HTMLElement>>('pageTitle', {
+    read: ElementRef,
+  });
+
+  constructor() {
+    afterNextRender(() => {
+      if (this.focusTitle()) this.titleElement()?.nativeElement.focus();
+    });
+  }
 
   /** The link shows the destination's name; its accessible name says the action. */
   protected readonly back = computed(() => {

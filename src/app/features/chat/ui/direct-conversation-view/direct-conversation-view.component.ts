@@ -27,8 +27,18 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
-import { lastSeenOwnId, noteRead, noteTyping, othersTyping } from '../../data-access/chat-receipt';
-import { CHAT_MESSAGE_MAX_LENGTH, ChatBlockState } from '../../data-access/chat.models';
+import {
+  lastSeenOwnId,
+  lastSeenOwnIdFromReads,
+  noteRead,
+  noteTyping,
+  othersTyping,
+} from '../../data-access/chat-receipt';
+import {
+  CHAT_MESSAGE_MAX_LENGTH,
+  ChatBlockState,
+  SeenReadState,
+} from '../../data-access/chat.models';
 import type { PresenceStatus } from '../../data-access/presence.models';
 import {
   ChannelMessageItemComponent,
@@ -41,6 +51,10 @@ import {
 import { ChatEmojiComposerDirective } from '../chat-emoji-picker/chat-emoji-composer.directive';
 import { ChatEmojiPickerComponent } from '../chat-emoji-picker/chat-emoji-picker.component';
 import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
+import {
+  ChatAudioRecorderComponent,
+  ChatRecordedAudio,
+} from '../chat-audio-recorder/chat-audio-recorder.component';
 import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
 
 /**
@@ -66,6 +80,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     ChannelMessageItemComponent,
     ChatReplyBarComponent,
     ChatMuteToggleComponent,
+    ChatAudioRecorderComponent,
     PresenceDotComponent,
     TPipe,
   ],
@@ -73,7 +88,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     <section class="conversation">
       <header class="conversation__header">
         <div class="conversation__identity">
-          <h2 class="conversation__title" [class.tpi-sr-only]="compact">{{ title() }}</h2>
+          <h2 class="conversation__title">{{ title() }}</h2>
           @if (peerTyping()) {
             <span class="conversation__typing" role="status">{{ 'chat.receipt.typing' | t }}</span>
           }
@@ -170,6 +185,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
                 [seen]="message.id === seenId()"
                 (reply)="reply.emit(message)"
                 (report)="report.emit(message)"
+                (loadAudio)="message.audio && loadAudio.emit(message.audio.attachmentId)"
               />
             }
           }
@@ -216,12 +232,22 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
         <!-- Panels the page places above the composer, such as the report form. -->
         <ng-content select="[chatComposerTop]" />
 
+        @if (recording() && !composerLocked()) {
+          <app-chat-audio-recorder
+            [busy]="audioBusy()"
+            [error]="audioError()"
+            (recorded)="sendAudio.emit($event)"
+            (closed)="recording.set(false)"
+          />
+        }
+
         <form
           #composer
           #emojiGuard="appChatEmojiComposer"
           appChatEmojiComposer
           class="conversation__composer"
           (submit)="$event.preventDefault(); submit()"
+          (focusout)="typingChange.emit(false)"
           (keydown)="cancelReplyOnEscape($event)"
         >
           <generic-input
@@ -232,7 +258,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
             [disabled]="composerLocked() || sending()"
             [maxlength]="messageMaxLength"
             [value]="draft()"
-            (valueChange)="draft.set($event)"
+            (valueChange)="onDraftChange($event)"
           />
           <p class="conversation__sr-only" role="status">
             @if (emojiGuard.removed()) {
@@ -244,6 +270,32 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               [disabled]="composerLocked() || sending()"
               (emojiSelected)="emojiGuard.insert($event)"
             />
+            <button
+              genericIconButton
+              size="sm"
+              type="button"
+              [disabled]="composerLocked()"
+              [attr.aria-label]="'chat.audio.open' | t"
+              [attr.title]="'chat.audio.tooltip' | t"
+              [attr.aria-pressed]="recording()"
+              (click)="recording.update(open => !open)"
+            >
+              <svg
+                class="conversation__mic"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                aria-hidden="true"
+              >
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M6 11a6 6 0 0 0 12 0" />
+                <path d="M12 17v3" />
+                <path d="M8 21h8" />
+              </svg>
+            </button>
             <generic-button type="submit" [disabled]="!canSend()">
               {{ 'chat.teacherDirect.send' | t }}
             </generic-button>
@@ -374,15 +426,27 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     }
 
     :host(.conversation-compact) .conversation__title {
+      font-size: var(--fs-body);
+      line-height: 1.3;
+    }
+
+    /* The dropdown header already names the room, next to the close control. */
+    :host-context(.panel-conversation) .conversation__title {
       position: absolute;
       width: 1px;
       height: 1px;
       margin: -1px;
-      padding: 0;
       overflow: hidden;
       clip: rect(0 0 0 0);
       white-space: nowrap;
-      border: 0;
+    }
+
+    :host-context(.panel-conversation) .conversation__composer {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    :host-context(.panel-conversation) .conversation__actions {
+      grid-column: 1 / -1;
     }
 
     :host(.conversation-compact) .conversation__feed {
@@ -457,11 +521,37 @@ export class DirectConversationViewComponent {
   /** The person asked to leave the friend group. */
   readonly leaveRequested = output<void>();
 
+  /**
+   * When each member last read the room, from the server. Null until it answers: the local notes
+   * decide "visto" meanwhile.
+   */
+  readonly readState = input<SeenReadState | null>(null);
+  /** Other members writing right now, as the server announced them. */
+  readonly typingUserIds = input<readonly string[]>([]);
+  /** Whether the viewer is writing: true on each keystroke with text, false when it stops. */
+  readonly typingChange = output<boolean>();
+
+  /** True while a voice note is being sent; the recorder closes once it ends without an error. */
+  readonly audioBusy = input(false);
+  readonly audioError = input<string | null>(null);
+  readonly sendAudio = output<ChatRecordedAudio>();
+  /** The person wants to hear a voice note: the container downloads it by attachment id. */
+  readonly loadAudio = output<string>();
+  /** Whether the recorder is open above the composer. */
+  readonly recording = signal(false);
+
   readonly draft = signal('');
   private readonly receiptTick = signal(0);
 
+  /** Keeps the draft and tells the others whether there is something being written. */
+  onDraftChange(value: string): void {
+    this.draft.set(value);
+    this.typingChange.emit(value.trim().length > 0);
+  }
+
   readonly peerTyping = computed(() => {
     this.receiptTick();
+    if (this.typingUserIds().length > 0) return true;
     const channelId = this.channelId();
     return channelId ? othersTyping(channelId, this.selfId()) : false;
   });
@@ -471,7 +561,10 @@ export class DirectConversationViewComponent {
     this.receiptTick();
     const channelId = this.channelId();
     if (!channelId) return null;
-    return lastSeenOwnId(channelId, this.selfId(), this.memberIds(), this.messages());
+    const reads = this.readState();
+    return reads
+      ? lastSeenOwnIdFromReads(reads, this.selfId(), this.memberIds(), this.messages())
+      : lastSeenOwnId(channelId, this.selfId(), this.memberIds(), this.messages());
   });
 
   /** The text field is closed in a read-only room and while a block stands, in either way. */
@@ -501,6 +594,14 @@ export class DirectConversationViewComponent {
       const channelId = this.channelId();
       const selfId = this.selfId();
       if (channelId && selfId && this.draft().trim()) noteTyping(channelId, selfId);
+    });
+    // A voice note that went out closes the recorder; a failure keeps it open with the error.
+    let audioWasBusy = false;
+    effect(() => {
+      const busy = this.audioBusy();
+      const failed = this.audioError() !== null;
+      if (audioWasBusy && !busy && !failed) this.recording.set(false);
+      audioWasBusy = busy;
     });
     // A reply starts from the menu of a message: the text field takes the focus, so it can be written.
     effect(() => {
@@ -565,6 +666,7 @@ export class DirectConversationViewComponent {
       return;
     }
     this.send.emit(text);
+    this.typingChange.emit(false);
     this.draft.set('');
   }
 }

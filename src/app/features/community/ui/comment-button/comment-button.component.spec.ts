@@ -23,6 +23,9 @@ describe('CommentButtonComponent', () => {
     'community.thread.comments.add': 'Comentar',
     'community.thread.comments.toggleAria': 'Comentar. Comentarios: {{ count }}',
     'community.thread.comments.countAria': 'Comentarios: {{ count }}',
+    'community.thread.comments.toggleConversationAria':
+      'Comentar. Respuestas y comentarios: {{ count }}',
+    'community.thread.comments.countConversationAria': 'Respuestas y comentarios: {{ count }}',
   };
 
   beforeEach(async () => {
@@ -75,5 +78,23 @@ describe('CommentButtonComponent', () => {
     expect(compiled.querySelector('button')).toBeNull();
     expect(compiled.textContent).toContain('3');
     expect(compiled.textContent).toContain('Comentarios: 3');
+  });
+
+  it('words the accessible name as answers and comments for the conversation variant', () => {
+    fixture.componentRef.setInput('label', 'conversation');
+    fixture.detectChanges();
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector('button');
+    expect(button?.getAttribute('aria-label')).toBe('Comentar. Respuestas y comentarios: 3');
+  });
+
+  it('words the plain counter as answers and comments for the conversation variant', () => {
+    fixture.componentRef.setInput('label', 'conversation');
+    fixture.componentRef.setInput('interactive', false);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Respuestas y comentarios: 3',
+    );
   });
 });

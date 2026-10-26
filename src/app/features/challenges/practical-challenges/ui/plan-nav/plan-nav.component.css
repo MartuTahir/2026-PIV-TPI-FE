@@ -123,6 +123,11 @@
   white-space: normal;
 }
 
+.nav-readonly .row {
+  cursor: default;
+  pointer-events: none;
+}
+
 .row[aria-current='true'] {
   background: color-mix(in srgb, var(--tpi-primary) 14%, var(--tpi-surface));
 }

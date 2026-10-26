@@ -150,7 +150,9 @@ describe('ModerationAuditTableComponent', () => {
 
   it('computes correct target link for posts', () => {
     fixture.componentRef.setInput('cohortId', 'c-1');
-    const link = component.targetLink(item({ targetType: 'POST', targetId: 'p-1' }));
+    const link = component.targetLink(
+      item({ targetType: 'POST', targetId: 'p-1', targetPostId: null }),
+    );
     expect(link).toEqual(['/courses', 'c-1', 'community', 'posts', 'p-1']);
   });
 });
