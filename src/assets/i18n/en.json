@@ -26135,9 +26135,11 @@
       "cohortSelector": "Selected Cohort",
       "summary": {
         "loading": "Loading the cohort summary…",
+        "sectionLoading": "Loading…",
         "updatedAt": "Courses data as of {{ date }}",
         "progress": {
           "title": "Progress and activity",
+          "summary": "Average progress: {{ progress }} · Active in 7 days: {{ active }}",
           "loading": "Loading the cohort progress…",
           "updatedAt": "Roadmap data as of {{ date }}",
           "averageProgress": "Average progress",
@@ -26161,9 +26163,10 @@
         },
         "xp": {
           "title": "XP generated per week",
+          "summary": "Last {{ weeks }} weeks, up to {{ to }}",
           "loading": "Loading the weekly XP…",
           "updatedAt": "Roadmap data as of {{ date }}",
-          "period": "Last {{ weeks }} weeks, up to {{ to }}. It doesn't change the cards above.",
+          "period": "Last {{ weeks }} weeks, up to {{ to }}. It doesn't change the rest of the summary.",
           "caption": "XP generated per week in the last {{ weeks }} weeks, up to {{ to }}",
           "weekColumn": "Week",
           "xpColumn": "XP generated",
@@ -26201,6 +26204,7 @@
         },
         "enrollment": {
           "title": "Enrollment",
+          "summary": "Validated: {{ validated }} · Pending: {{ pending }} · Withdrawals: {{ withdrawn }}",
           "validated": "Validated enrollments",
           "pending": "Pending",
           "rejected": "Rejected",
@@ -26216,6 +26220,7 @@
         },
         "attendance": {
           "title": "Attendance",
+          "summary": "Average: {{ average }} · Classes given: {{ classes }}",
           "average": "Average attendance",
           "classes": "Classes given",
           "flagged": "Students flagged for attendance",

@@ -1,7 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
-  GenericCard,
   GenericChartPoint,
   GenericEmptyState,
   GenericSkeleton,
@@ -20,6 +27,7 @@ import { formatGeneratedAt } from '../../data-access/cohort-dashboard.view';
 import { RoadmapXpTimeline } from '../../data-access/cohort-progress.models';
 import { XpTimelineView, toXpTimelineView } from '../../data-access/cohort-progress.view';
 import { formatDayText } from '../../data-access/cohort-xp-weeks';
+import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
 
 /** Prefix of the texts of this block in the dictionaries. */
 const KEYS = 'dashboards.course.summary.xp';
@@ -28,18 +36,21 @@ const KEYS = 'dashboards.course.summary.xp';
 const CHART_HEIGHT = 280;
 
 /**
- * The weekly XP of the cohort, as a chart that always comes with the same data in a table. It is
- * presentational: the page decides when to read and in what state the request is. The series is a
- * flow per ISO week, not accumulated XP, and it does not filter the cards around it. When Roadmap
- * hides the weeks (no data, or a sample too small) the block says so; it never draws zeros that
+ * The weekly XP of the cohort, in a closed section whose summary line names the weeks it covers.
+ * Opened, it shows a chart that always comes with the same data in a table; the chart is drawn
+ * only while the section is open, so it is measured on a visible box. It is presentational: the
+ * page decides when to read and in what state the request is, and a failed read replaces the
+ * section with an error, so it is on screen and not behind a closed section. The series is a flow
+ * per ISO week, not accumulated XP, and it does not filter the rest of the summary. When Roadmap
+ * hides the weeks (no data, or a sample too small) the section says so; it never draws zeros that
  * Roadmap did not send.
  */
 @Component({
   selector: 'app-cohort-xp-timeline',
   imports: [
+    CohortSummarySectionComponent,
     DashboardAccessibleChartComponent,
     ErrorStateComponent,
-    GenericCard,
     GenericEmptyState,
     GenericSkeleton,
     TPipe,
@@ -125,4 +136,20 @@ export class CohortXpTimelineComponent {
   protected readonly generatedAt = computed<string>(() =>
     formatGeneratedAt(this.timeline()?.generatedAt, this.i18n.locale()),
   );
+
+  /** Whether the section is open: it starts closed and opens on its own. */
+  protected readonly open = signal(false);
+
+  /** The line under the title while the section is closed: the weeks, or why there are none. */
+  protected readonly summary = computed<string>(() => {
+    this.i18n.lang();
+    const period = this.periodParams();
+    if (period) {
+      return this.i18n.t(`${KEYS}.summary`, period);
+    }
+    const reason = this.emptyKey();
+    return reason
+      ? this.i18n.t(`${KEYS}.${reason}.title`)
+      : this.i18n.t('dashboards.course.summary.sectionLoading');
+  });
 }

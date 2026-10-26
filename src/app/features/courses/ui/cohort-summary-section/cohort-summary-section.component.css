@@ -1,0 +1,14 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+/* The kit stretches an invisible layer of the title button over the whole header, so a click on
+   the header opens the section; but its chevron is drawn above that layer and swallows the click.
+   Letting the click through makes the arrow open and close the section like the rest of the
+   header.
+   ui-review: UI-004; the chevron lives inside the kit's view and generic-disclosure has no input
+   to change that. */
+:host ::ng-deep generic-disclosure .chevron {
+  pointer-events: none;
+}

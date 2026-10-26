@@ -26135,9 +26135,11 @@
       "cohortSelector": "Cohorte seleccionada",
       "summary": {
         "loading": "Cargando el resumen de la cohorte…",
+        "sectionLoading": "Cargando…",
         "updatedAt": "Datos de Cursos al {{ date }}",
         "progress": {
           "title": "Avance y actividad",
+          "summary": "Avance promedio: {{ progress }} · Activos en 7 días: {{ active }}",
           "loading": "Cargando el avance de la cohorte…",
           "updatedAt": "Datos de Roadmap al {{ date }}",
           "averageProgress": "Avance promedio",
@@ -26161,9 +26163,10 @@
         },
         "xp": {
           "title": "XP generada por semana",
+          "summary": "Últimas {{ weeks }} semanas, hasta el {{ to }}",
           "loading": "Cargando la XP semanal…",
           "updatedAt": "Datos de Roadmap al {{ date }}",
-          "period": "Últimas {{ weeks }} semanas, hasta el {{ to }}. No cambia las tarjetas de arriba.",
+          "period": "Últimas {{ weeks }} semanas, hasta el {{ to }}. No cambia los demás datos del resumen.",
           "caption": "XP generada por semana en las últimas {{ weeks }} semanas, hasta el {{ to }}",
           "weekColumn": "Semana",
           "xpColumn": "XP generada",
@@ -26201,6 +26204,7 @@
         },
         "enrollment": {
           "title": "Matrícula",
+          "summary": "Validadas: {{ validated }} · Pendientes: {{ pending }} · Bajas: {{ withdrawn }}",
           "validated": "Inscripciones validadas",
           "pending": "Pendientes",
           "rejected": "Rechazadas",
@@ -26216,6 +26220,7 @@
         },
         "attendance": {
           "title": "Asistencia",
+          "summary": "Promedio: {{ average }} · Clases dadas: {{ classes }}",
           "average": "Asistencia promedio",
           "classes": "Clases dadas",
           "flagged": "Alumnos marcados por asistencia",
