@@ -1,7 +1,19 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import * as THREE from 'three';
+import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
+import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
+import { disposeModelSkeletons } from './model-resources';
 import { WorldTextures } from './world-3d.textures';
+import { buildDesertDuel, type DesertDuel } from './desert-duel';
+import { buildDesertScenery, DESERT_DAY, type DesertScenery } from './desert-scenery';
+import { RAIL_TIME_CAR_ASSET } from './rail-time-car';
+import {
+  DESERT_DUEL_CLASSES,
+  DESERT_DUEL_CLIPS,
+  DESERT_DUEL_WEAPONS,
+  desertCharacterAsset,
+} from './desert-assets';
 import {
   applyVolcanoMaterial,
   buildProcedural,
@@ -13,6 +25,7 @@ import { CameraController } from './camera-controller';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
 import { fitSpaceAnnex } from './space-annex-fit';
+import { fitDesertBuilding, isDesertBuilding } from './desert-buildings';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
@@ -493,7 +506,7 @@ const BIOME_STYLE: Record<
   { sky: number; hemiGround: number; sand: number; road: number; water: number }
 > = {
   meadow: { sky: 0x87ceeb, hemiGround: 0x668866, sand: 0, road: 0, water: 0 },
-  desert: { sky: 0xf2d8a0, hemiGround: 0xc2a06b, sand: 0xd3ac72, road: 0x8a5a2b, water: 0x6b4423 },
+  desert: { sky: 0xf5a45b, hemiGround: 0x8c4320, sand: 0xe5aa54, road: 0xba6832, water: 0xd48842 },
   snow: { sky: 0xdcecf5, hemiGround: 0xb9c8d4, sand: 0xeef3f6, road: 0x6b7280, water: 0xa8cdea },
   lava: { sky: 0x2b0f0a, hemiGround: 0x7a2d12, sand: 0x2e2a28, road: 0x5a514d, water: 0xff5a1a },
   space: { sky: 0x0b1026, hemiGround: 0x3a3f4b, sand: 0xb8b8c0, road: 0x5c5f6b, water: 0x24124a },
@@ -627,6 +640,13 @@ export class World3dService {
   private lavaBombs: LavaBomb[] = [];
   private zombieActors: ZombieActor[] = [];
   private campfires: Campfire[] = [];
+  private desertSceneryGroup: THREE.Group | null = null;
+  private desertScenery: DesertScenery | null = null;
+  private desertSceneryGeneration = 0;
+  private desertDuelGroup: THREE.Group | null = null;
+  private desertDuelState: DesertDuel | null = null;
+  private desertDuelGeneration = 0;
+  private cancelDesertDuelLoad: (() => void) | null = null;
   private bombGeo: THREE.BufferGeometry | null = null;
   private bombMat: THREE.Material | null = null;
   private eruptionSparks: THREE.Points | null = null;
@@ -983,6 +1003,7 @@ export class World3dService {
    */
   private async loadModel(model: string): Promise<THREE.Group> {
     if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
+    if (isDesertBuilding(model)) return this.assets.loadDesertBuilding(model);
     const g = await this.assets.load(model);
     const fit = zombieFitOf(model);
     return fit ? this.fitToHex(g, model, fit) : g;
@@ -1285,6 +1306,7 @@ export class World3dService {
     for (const c of this.campfires) this.applyCampfireFx(c);
     for (const z of this.zombieActors) this.applyZombieFx(z);
     this.applyMeadowEffectsState(on);
+    this.applyDesertEffectsState(on);
   }
 
   /** Fires, their sparks, smoke and glow only exist with the effects on (logs and stones stay). */
@@ -1326,6 +1348,10 @@ export class World3dService {
       this.applyMeadowEffectsState(this.effectsOn);
       return;
     }
+    if (this.biome === 'desert') {
+      this.applyDesertEffectsState(this.effectsOn);
+      return;
+    }
     if (this.biome === 'space') {
       if (this.environmentGroup) this.environmentGroup.visible = false;
       this.scene.background = new THREE.Color(SPACE_SKY_COLOR);
@@ -1340,7 +1366,6 @@ export class World3dService {
       return;
     }
     if (
-      this.biome === 'desert' ||
       this.biome === 'snow' ||
       this.biome === 'lava' ||
       this.biome === 'japan' ||
@@ -1413,6 +1438,8 @@ export class World3dService {
     const key = `${cx}|${cz}|${islandR}`;
     if (this.zombieSkyline && this.zombieSkylineKey === key) return;
     this.disposeZombieBackdrop();
+    this.disposeDesertScenery();
+    this.disposeDesertDuel();
     this.zombieSkylineKey = key;
     const root = new THREE.Group();
     root.position.set(cx, 0, cz);
@@ -1423,6 +1450,7 @@ export class World3dService {
     root.add(this.buildStormSky(owned));
     // Fire and forget, but never unhandled: a model that fails to load must not leave a rejection.
     this.buildZombieSkyline(root, radius, islandR, owned).catch((err: unknown) => {
+      if (isAssetLoadCancelled(err)) return;
       this.logger.error('Zombie skyline could not be built', err);
     });
   }
@@ -1657,6 +1685,7 @@ export class World3dService {
       try {
         return await this.loadModel(model);
       } catch (err) {
+        if (isAssetLoadCancelled(err)) throw err;
         failed.add(model);
         this.logger.warn(`Zombie skyline model skipped: ${model}`, err);
         return null;
@@ -1954,6 +1983,7 @@ export class World3dService {
     }
   }
 
+  /** Rejects on cancellation to stop the build; the page's completeWorldInitialization handles it. */
   async init(
     canvas: HTMLCanvasElement,
     layout: WorldLayout,
@@ -1965,6 +1995,8 @@ export class World3dService {
     this.attachmentFogBounds.clear();
     this.callbacks = callbacks;
     this.isDestroyed = false;
+    this.disposeDesertScenery();
+    this.disposeDesertDuel();
     this.resetJapanState();
     this.stopMeadowClouds();
     this.currentTheme = initialTheme;
@@ -2161,6 +2193,7 @@ export class World3dService {
         else this.snowcap(m, 0x3f4538);
       }
       if (cemetery) this.sand(m, 0x8a8f9c, false); // cold, darker rock under the night sky
+      if (this.biome === 'desert') this.sand(m, 0xb85435, false); // warm reddish-terracotta sandstone mesas
       if (lava) {
         const isVolcano = (layout.volcanoes ?? []).some(v => v.q === p.q && v.r === p.r);
         if (isVolcano) {
@@ -2245,6 +2278,7 @@ export class World3dService {
       m.position.set(x, 0, z);
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
+      fitDesertBuilding(m, model);
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
@@ -2289,6 +2323,7 @@ export class World3dService {
       if (m.s) g.scale.setScalar(m.s);
       this.fitCyber(g, m.model);
       this.fitCemetery(g, m.model);
+      fitDesertBuilding(g, m.model);
       shadowed(g);
       this.scene.add(g);
       if (!m.moduleId.startsWith('__flag')) {
@@ -2342,6 +2377,7 @@ export class World3dService {
       g.rotation.y = x.rotY;
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
+      fitDesertBuilding(g, x.model);
       // Space kit: its models are not the hexagon pack's size and may be off-centre
       if (isSpaceProp(x.model)) {
         fitSpaceAnnex(g, (SPACE_SCALE[x.model] ?? 0.2) * SPACE_ANNEX_BOOST);
@@ -2362,10 +2398,13 @@ export class World3dService {
         }),
       );
       spr.scale.set(0.55, 0.55, 1);
-      spr.position.set(px, 1.6, pz);
+      const iconY = isDesertBuilding(x.model)
+        ? Math.max(1.6, new THREE.Box3().setFromObject(g).max.y + 0.35)
+        : 1.6;
+      spr.position.set(px, iconY, pz);
       this.scene.add(spr);
       this.groupAdd(x.moduleId, spr);
-      this.floaters.push({ s: spr, y: 1.6, p: Math.random() * 6 });
+      this.floaters.push({ s: spr, y: iconY, p: Math.random() * 6 });
     }
 
     /** Flames of the cemetery's lampposts and lanterns (world position), for `startGraveLights`. */
@@ -2557,6 +2596,13 @@ export class World3dService {
       await this.initPirateSeas(layout);
     }
 
+    if (this.biome === 'desert') {
+      const { cx, cz, radius } = this.islandBounds();
+      this.islandCenterX = cx;
+      this.islandCenterZ = cz;
+      this.initDesertAmbience(cx, cz, radius);
+    }
+
     this.refreshVisibility();
     this.walk = new Set([...layout.tiles, ...layout.roads].map(t => `${t.q},${t.r}`));
     this.roadKeys = new Set(layout.roads.map(t => `${t.q},${t.r}`));
@@ -2623,34 +2669,7 @@ export class World3dService {
       this.environmentGroup = ArcadeBuilder.buildArcadeEnvironment(islandRadius);
       this.scene.add(this.environmentGroup);
 
-      if (this.arcadeBg) {
-        this.scene.background = this.arcadeBg;
-      } else {
-        this.scene.background = new THREE.Color(0x0f0b1a);
-      }
-      this.scene.fog = new THREE.Fog(0x0f0b1a, 40, 120);
-
-      if (this.hemiLight) {
-        this.hemiLight.color.setHex(0xd8b4fe);
-        this.hemiLight.groundColor.setHex(0x1e1b4b);
-        this.hemiLight.intensity = 0.9;
-      }
-      if (this.dirLight) {
-        this.dirLight.color.setHex(0xf8fafc);
-        this.dirLight.intensity = 1.4;
-      }
-      if (this.accentLight1) {
-        this.accentLight1.position.set(-15, 12, 10);
-        this.accentLight1.color.setHex(0x06b6d4); // Cyan
-        this.accentLight1.intensity = 2.2;
-        this.accentLight1.visible = true;
-      }
-      if (this.accentLight2) {
-        this.accentLight2.position.set(15, 12, 10);
-        this.accentLight2.color.setHex(0xec4899); // Magenta
-        this.accentLight2.intensity = 2.2;
-        this.accentLight2.visible = true;
-      }
+      this.applyRoomLighting('arcade');
     } else if (this.biome === 'pirate') {
       // Pirate seas replace the store table: open ocean to the horizon.
       // Background and fog follow in applyBiome, mirroring the space biome.
@@ -2685,6 +2704,7 @@ export class World3dService {
           g.visible = this.effectsOn;
         })
         .catch((err: unknown) => {
+          if (isAssetLoadCancelled(err)) return;
           this.logger.error('Failed to build meadow surroundings', err);
         });
 
@@ -2721,7 +2741,11 @@ export class World3dService {
         if (theme === 'arcade') this.arcadeBg = texture;
         else this.tabletopBg = texture;
         if (worldBackgroundAsset(this.biome, this.currentTheme) === url) {
-          if (this.biome === 'meadow' && this.currentTheme === 'tabletop' && this.effectsOn) {
+          if (
+            this.effectsOn &&
+            (this.biome === 'desert' ||
+              (this.biome === 'meadow' && this.currentTheme === 'tabletop'))
+          ) {
             return;
           }
           this.scene.background = texture;
@@ -3277,8 +3301,11 @@ export class World3dService {
   private async buildLibrarian(look: MentorLook): Promise<[THREE.Group, THREE.AnimationClip[]]> {
     const [build, book, ...clipSets] = await Promise.all([
       this.avatarModular.buildAvatar(mentorAvatarConfig(look, this.biome)),
-      this.assets.load(LIBRARIAN_BOOK).catch(() => null),
-      ...ADVENTURER_CLIPS.map(url => this.assets.loadClips(url).catch(() => [])),
+      this.assets.load(LIBRARIAN_BOOK).catch(error => {
+        if (isAssetLoadCancelled(error)) throw error;
+        return null;
+      }),
+      ...ADVENTURER_CLIPS.map(url => this.assets.loadClips(url)),
     ]);
     const g = build.group;
     g.updateMatrixWorld(true);
@@ -3355,7 +3382,10 @@ export class World3dService {
   ): Promise<void> {
     for (const prop of props) {
       const spec = MENTOR_PROP_MODELS[prop];
-      const model = await this.assets.load(spec.file).catch(() => null);
+      const model = await this.assets.load(spec.file).catch(error => {
+        if (isAssetLoadCancelled(error)) throw error;
+        return null;
+      });
       if (!model) continue;
       const anchor = spec.hand
         ? this.findPart(g, n => n.includes('handslot') && n.endsWith('r'))
@@ -3558,6 +3588,10 @@ export class World3dService {
       this.charController.tickFx(t, dt);
       this.updateZombies(dt, char.position.x, char.position.z);
       this.updateCampfires(t, dt);
+      if (this.biome === 'desert') {
+        this.updateDesertDuel(t, dt);
+        this.updateDesertScenery(dt);
+      }
       // Storm sky: the clouds drift (still with the effects off or reduced motion)
       if (this.stormSkyTime && this.effectsOn && !this.reducedMotion) this.stormSkyTime.value = t;
 
@@ -4412,25 +4446,41 @@ export class World3dService {
 
   /** Reverts the scene background, fog, and lighting to the warm tabletop store aesthetic. */
   private applyTabletopLighting(): void {
-    this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
-    this.scene.fog = new THREE.Fog(0x231610, 50, 130);
+    this.applyRoomLighting('tabletop');
+  }
+
+  /** Shared room style for theme changes and immersive-biome FX resets. */
+  private applyRoomLighting(theme: EnvironmentTheme): void {
+    const arcade = theme === 'arcade';
+    this.scene.background =
+      (arcade ? this.arcadeBg : this.tabletopBg) ?? new THREE.Color(arcade ? 0x0f0b1a : 0x231610);
+    this.scene.fog = new THREE.Fog(
+      arcade ? 0x0f0b1a : 0x231610,
+      arcade ? 40 : 50,
+      arcade ? 120 : 130,
+    );
     if (this.hemiLight) {
-      this.hemiLight.color.setHex(0xfff1e0);
-      this.hemiLight.groundColor.setHex(0x3d271d);
-      this.hemiLight.intensity = 1.1;
+      this.hemiLight.color.setHex(arcade ? 0xd8b4fe : 0xfff1e0);
+      this.hemiLight.groundColor.setHex(arcade ? 0x1e1b4b : 0x3d271d);
+      this.hemiLight.intensity = arcade ? 0.9 : 1.1;
     }
     if (this.dirLight) {
-      this.dirLight.color.setHex(0xffedd5);
-      this.dirLight.intensity = 1.8;
+      this.dirLight.color.setHex(arcade ? 0xf8fafc : 0xffedd5);
+      this.dirLight.intensity = arcade ? 1.4 : 1.8;
     }
     if (this.accentLight1) {
-      this.accentLight1.position.set(0, 15, 0);
-      this.accentLight1.color.setHex(0xf59e0b); // Warm amber
-      this.accentLight1.intensity = 0.6;
+      this.accentLight1.position.set(arcade ? -15 : 0, arcade ? 12 : 15, arcade ? 10 : 0);
+      this.accentLight1.color.setHex(arcade ? 0x06b6d4 : 0xf59e0b);
+      this.accentLight1.intensity = arcade ? 2.2 : 0.6;
       this.accentLight1.visible = true;
     }
     if (this.accentLight2) {
-      this.accentLight2.visible = false;
+      if (arcade) {
+        this.accentLight2.position.set(15, 12, 10);
+        this.accentLight2.color.setHex(0xec4899);
+        this.accentLight2.intensity = 2.2;
+      }
+      this.accentLight2.visible = arcade;
     }
   }
 
@@ -4713,6 +4763,7 @@ export class World3dService {
     try {
       await this.buildDistantCities(cx, cz, islandR);
     } catch (err) {
+      if (isAssetLoadCancelled(err)) return;
       this.logger.error('Failed to build the Japan distant cities', err);
     }
   }
@@ -4792,6 +4843,7 @@ export class World3dService {
         try {
           await this.apartmentBuildPromise;
         } catch (err) {
+          if (isAssetLoadCancelled(err)) return;
           this.logger.error('Failed to build the Japan apartment', err);
           // Back to outside; the next entry into a market tries again (the in-flight promise is
           // cleared), so a failing asset is not re-requested on every frame while the player stays
@@ -5965,6 +6017,10 @@ export class World3dService {
     this.camController?.dispose();
     this.camController = null;
 
+    // Remove independently owned backdrop resources before traversing shared scene assets.
+    this.disposeDesertScenery();
+    this.disposeDesertDuel();
+
     // Dispose of all the Three.js scene resources
     this.scene.traverse(obj => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -6118,5 +6174,216 @@ export class World3dService {
       this.guideIndicator = null;
     }
     this.guideTarget = null;
+  }
+
+  /**
+   * Toggles between open-world desert canyon (fx: on) and tabletop role-playing board (fx: off).
+   */
+  private applyDesertEffectsState(on: boolean): void {
+    if (this.biome !== 'desert') return;
+    if (this.environmentGroup) this.environmentGroup.visible = !on;
+    if (this.desertSceneryGroup) this.desertSceneryGroup.visible = on;
+    if (this.desertDuelGroup) this.desertDuelGroup.visible = on;
+    if (!on || this.reducedMotion) this.desertDuelState?.update(0, false);
+
+    if (on) {
+      const { radius: islandR } = this.islandBounds();
+      this.scene.background = this.desertScenery?.sky ?? new THREE.Color(DESERT_DAY.sky);
+      this.scene.fog = new THREE.Fog(
+        DESERT_DAY.haze,
+        Math.max(65, islandR * 1.5),
+        Math.max(230, islandR * 4.5),
+      );
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(0xddebf1);
+        this.hemiLight.groundColor.setHex(0x9c8b76);
+        this.hemiLight.intensity = 1.6;
+      }
+      if (this.dirLight) {
+        this.dirLight.color.setHex(0xffefd3);
+        this.dirLight.intensity = 1.65;
+        this.dirLight.position.set(35, 40, 20);
+      }
+      if (this.accentLight1) this.accentLight1.intensity = 0;
+      if (this.accentLight2) this.accentLight2.intensity = 0;
+      this.updateDesertScenery(0);
+    } else {
+      // Only the immersive desert moves the room sun; other biomes retain their own transforms.
+      this.dirLight?.position.set(15, 35, 12);
+      this.applyRoomLighting(this.currentTheme);
+    }
+  }
+
+  private initDesertAmbience(cx: number, cz: number, radius: number): void {
+    this.initDesertScenery(cx, cz, radius);
+    // initDesertDuel owns cancellation and reports real failures; never gate world readiness on it.
+    void this.initDesertDuel(cx, cz, radius);
+  }
+
+  /** Procedural resources are owned by the backdrop, independently of the shared asset cache. */
+  private initDesertScenery(cx: number, cz: number, islandR: number): void {
+    this.disposeDesertScenery();
+    const generation = this.desertSceneryGeneration;
+    this.desertScenery = buildDesertScenery(this.textures, cx, cz, islandR, null);
+    this.desertSceneryGroup = this.desertScenery.group;
+    this.scene.add(this.desertSceneryGroup);
+    this.desertSceneryGroup.visible = this.effectsOn;
+    this.desertScenery.update(0, this.reducedMotion);
+    this.applyDesertEffectsState(this.effectsOn);
+    // The optional car must not hold up the canyon, duel or playable world.
+    void this.assets
+      .load(RAIL_TIME_CAR_ASSET)
+      .then(timeCar => {
+        if (
+          this.isDestroyed ||
+          generation !== this.desertSceneryGeneration ||
+          this.biome !== 'desert'
+        ) {
+          disposeModelSkeletons([timeCar]);
+          return;
+        }
+        try {
+          this.desertScenery?.setTimeCar(timeCar);
+        } catch (error) {
+          disposeModelSkeletons([timeCar]);
+          throw error;
+        }
+      })
+      .catch((error: unknown) => {
+        if (
+          this.isDestroyed ||
+          generation !== this.desertSceneryGeneration ||
+          isAssetLoadCancelled(error)
+        )
+          return;
+        this.logger.warn('Could not load the railway DeLorean', error);
+      });
+  }
+
+  private updateDesertScenery(dt: number): void {
+    if (!this.effectsOn || this.biome !== 'desert') return;
+    this.desertScenery?.update(dt, this.reducedMotion);
+  }
+
+  /**
+   * Initializes the animated Wild West shootout duel between two gunslingers.
+   * Characters are randomly chosen from available classes every time the world is entered.
+   */
+  private async initDesertDuel(cx: number, cz: number, islandR: number): Promise<void> {
+    this.disposeDesertDuel();
+    const generation = this.desertDuelGeneration;
+    const owned = new Set<THREE.Group>();
+    let closed = false;
+    const obsolete = (): boolean =>
+      this.isDestroyed || this.biome !== 'desert' || generation !== this.desertDuelGeneration;
+    const closeLoad = (): void => {
+      closed = true;
+      disposeModelSkeletons([...owned]);
+      owned.clear();
+    };
+    this.cancelDesertDuelLoad = closeLoad;
+    const loadOwned = async (path: string): Promise<THREE.Group> => {
+      const model = await this.assets.load(path);
+      if (closed || obsolete()) {
+        disposeModelSkeletons([model]);
+        throw new AssetLoadCancelledError();
+      }
+      owned.add(model);
+      return model;
+    };
+    try {
+      const layout = this.layout;
+      const occupied = layout
+        ? [
+            ...layout.tiles,
+            ...layout.roads,
+            ...layout.decor,
+            ...layout.hqs,
+            ...layout.modules,
+            ...layout.attachments,
+            ...layout.islets,
+            ...layout.ridge,
+            ...layout.waters,
+            ...layout.npcs,
+            ...(layout.portals ?? []),
+            layout.castle,
+          ].map(tile => {
+            const placed = tile as typeof tile & { ox?: number; oz?: number };
+            const [x, z] = this.ax(tile.q, tile.r, placed.ox, placed.oz);
+            return { x, z, r: this.sx * 1.2 };
+          })
+        : [];
+      const site = findDesertDuelSite([...occupied, ...this.colliders], cx, cz, islandR, this.sx);
+      if (!site) return;
+      const classes = DESERT_DUEL_CLASSES;
+      const first = Math.floor(Math.random() * classes.length);
+      const second =
+        (first + 1 + Math.floor(Math.random() * (classes.length - 1))) % classes.length;
+      const path = (index: number): string => desertCharacterAsset(classes[index]);
+      const weapons = DESERT_DUEL_WEAPONS;
+      const a = weapons[Math.floor(Math.random() * weapons.length)];
+      const b = weapons[Math.floor(Math.random() * weapons.length)];
+      const [modelA, modelB, gunA, gunB, walking, general] = await Promise.all([
+        loadOwned(path(first)),
+        loadOwned(path(second)),
+        loadOwned(a.path),
+        loadOwned(b.path),
+        this.assets.loadClips(DESERT_DUEL_CLIPS.walking),
+        this.assets.loadClips(DESERT_DUEL_CLIPS.general),
+      ]);
+      if (obsolete()) return;
+      // The constructor consumes all four clones and cleans them on success or any failure.
+      owned.clear();
+      this.desertDuelState = buildDesertDuel(
+        modelA,
+        modelB,
+        gunA,
+        gunB,
+        [a.scale, b.scale],
+        [...walking, ...general],
+        this.textures,
+        this.sx,
+        cx,
+        cz,
+        islandR,
+        site,
+      );
+      this.desertDuelGroup = this.desertDuelState.group;
+      this.scene.add(this.desertDuelGroup);
+      this.desertDuelGroup.visible = this.effectsOn;
+      this.desertDuelState.update(0, this.effectsOn && !this.reducedMotion);
+    } catch (error) {
+      if (isAssetLoadCancelled(error) || obsolete()) return;
+      this.logger.warn('Could not load complete desert gunslingers', error);
+    } finally {
+      closeLoad();
+      if (this.cancelDesertDuelLoad === closeLoad) this.cancelDesertDuelLoad = null;
+    }
+  }
+
+  private updateDesertDuel(_t: number, dt: number): void {
+    if (!this.effectsOn) return;
+    this.desertDuelState?.update(dt, !this.reducedMotion);
+  }
+
+  private disposeDesertScenery(): void {
+    this.desertSceneryGeneration++;
+    if (this.scene.background === this.desertScenery?.sky) {
+      this.scene.background =
+        (this.currentTheme === 'arcade' ? this.arcadeBg : this.tabletopBg) ??
+        new THREE.Color(this.currentTheme === 'arcade' ? 0x0f0b1a : 0x231610);
+    }
+    this.desertScenery?.dispose();
+    this.desertScenery = null;
+    this.desertSceneryGroup = null;
+  }
+
+  private disposeDesertDuel(): void {
+    this.cancelDesertDuelLoad?.();
+    this.cancelDesertDuelLoad = null;
+    this.desertDuelGeneration++;
+    this.desertDuelState?.dispose();
+    this.desertDuelGroup = null;
+    this.desertDuelState = null;
   }
 }

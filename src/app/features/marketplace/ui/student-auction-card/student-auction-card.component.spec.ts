@@ -136,7 +136,6 @@ describe('StudentAuctionCardComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     const buttons = el.querySelectorAll('generic-button');
-    expect(buttons.length).toBe(2);
 
     const withdrawBtn = Array.from(buttons).find(b =>
       b.textContent?.includes('marketplace.studentAuctions.withdraw'),
@@ -159,13 +158,37 @@ describe('StudentAuctionCardComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     const buttons = el.querySelectorAll('generic-button');
-    expect(buttons.length).toBe(1);
+    const withdrawBtn = Array.from(buttons).find(b =>
+      b.textContent?.includes('marketplace.studentAuctions.withdraw'),
+    );
+    expect(withdrawBtn).toBeFalsy();
     expect(el.textContent).not.toContain('marketplace.studentAuctions.withdraw');
+  });
+
+  it('opens details modal when clicking the title button or detail icon', () => {
+    expect(fixture.componentInstance.detailOpen()).toBe(false);
+
+    const el = fixture.nativeElement as HTMLElement;
+    const titleBtn = el.querySelector<HTMLButtonElement>('.title-link');
+    titleBtn?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.detailOpen()).toBe(true);
+  });
+
+  it('explains the new total and the extra coins when raising an active bid', () => {
+    // bestBid = 50, minIncrement = 5 -> the amount starts at the minimum bid, 55.
+    fixture.componentRef.setInput('myBid', 50);
+    fixture.detectChanges();
+
+    const hint = (fixture.nativeElement as HTMLElement).querySelector('.action-hint');
+    expect(hint?.textContent).toContain('marketplace.studentAuctions.raiseActive');
   });
 
   it('renders in row layout mode without errors and uses sm button size', () => {
     const firstButton = (): GenericButton =>
-      fixture.debugElement.query(By.directive(GenericButton)).componentInstance as GenericButton;
+      fixture.debugElement.query(By.css('generic-button:not(.detail-btn)'))
+        .componentInstance as GenericButton;
 
     expect(firstButton().size()).toBe('md');
 

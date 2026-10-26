@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -34,6 +34,8 @@ describe('ThreadPageComponent', () => {
   let component: ThreadPageComponent;
   let fixture: ComponentFixture<ThreadPageComponent>;
   let store: CommunityStore;
+  /** Fragment of the URL of the thread (`#answer-<id>`, `#comment-<id>`). */
+  let fragment$: BehaviorSubject<string | null>;
   let communityService: {
     getPostThread: ReturnType<typeof vi.fn>;
     createAnswer: ReturnType<typeof vi.fn>;
@@ -203,9 +205,14 @@ describe('ThreadPageComponent', () => {
     'community.thread.comments.add': 'Comentar',
     'community.thread.comments.toggleAria': 'Comentar. Comentarios: {{ count }}',
     'community.thread.comments.countAria': 'Comentarios: {{ count }}',
+    'community.thread.comments.toggleConversationAria':
+      'Comentar. Respuestas y comentarios: {{ count }}',
+    'community.thread.comments.countConversationAria': 'Respuestas y comentarios: {{ count }}',
     'community.thread.comments.listLabel': 'Comentarios',
     'community.thread.comments.deleted': 'Comentario eliminado',
     'community.thread.comments.hidden': 'Comentario oculto por moderación',
+    'community.hidden.badge': 'Oculto',
+    'community.hidden.reason': 'Contenido oculto por moderación',
     'community.thread.comments.delete': 'Eliminar comentario',
     'community.thread.comments.composerLabel': 'Tu comentario',
     'community.thread.comments.placeholder': 'Escribí un comentario...',
@@ -270,6 +277,7 @@ describe('ThreadPageComponent', () => {
         fileSize: 2048,
         contentType: 'image/png',
         uploadedByUserId: 'user-other',
+        previewUrl: 'https://garage.example.com/diagram.png?signed=preview',
       },
     ],
     comments: [],
@@ -304,8 +312,18 @@ describe('ThreadPageComponent', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
   });
   beforeEach(async () => {
+    // The text preview of an attachment reads its file with fetch.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new TextEncoder().encode('code').buffer),
+      }),
+    );
+    fragment$ = new BehaviorSubject<string | null>(null);
     communityService = {
       getPostThread: vi.fn().mockReturnValue(of(mockPost)),
       createAnswer: vi.fn(),
@@ -366,6 +384,7 @@ describe('ThreadPageComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
+            fragment: fragment$,
             paramMap: of({
               get: (key: string): string | null => (key === 'postId' ? 'post-1' : null),
             }),
@@ -416,6 +435,18 @@ describe('ThreadPageComponent', () => {
 
     fixture = TestBed.createComponent(ThreadPageComponent);
     component = fixture.componentInstance;
+  });
+
+  it('shows a single comments counter in the post footer and no separate answers counter', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const footer = compiled.querySelector('footer.thread-actions-bar')!;
+    expect(footer.querySelectorAll('app-comment-button')).toHaveLength(1);
+    expect(footer.querySelector('.stat-item[aria-label="Respuestas (1)"]')).toBeNull();
+    expect(footer.querySelector('generic-icon[name="scroll"]')).toBeNull();
+    expect(footer.querySelector('generic-icon[name="eye"]')).not.toBeNull();
   });
 
   it('renders question details, tags, author, and answers count', async () => {
@@ -513,6 +544,145 @@ describe('ThreadPageComponent', () => {
 
       expect(nest?.textContent).toContain('Sobre tu respuesta');
       expect(follows(answer.querySelector('.answer-body'), nest)).toBe(true);
+    });
+
+    describe('a link to an answer or a comment (URL fragment)', () => {
+      const scrollIntoView = vi.fn();
+      const comment: PostComment = {
+        id: 'comment-1',
+        postId: 'post-1',
+        answerId: 'answer-1',
+        authorUserId: 'user-other',
+        author: { userId: 'user-other', displayName: 'Alan Turing', avatarUrl: null },
+        contentText: 'Sobre tu respuesta',
+        isHidden: false,
+        isDeleted: false,
+        createdAt: '2026-10-22T10:00:00Z',
+      };
+      const answerNumber = (n: number): PostDetail['answers'][number] => ({
+        ...mockPost.answers[0],
+        id: `answer-${n}`,
+      });
+
+      beforeEach(() => {
+        scrollIntoView.mockClear();
+        Element.prototype.scrollIntoView = scrollIntoView;
+      });
+
+      afterEach(() => {
+        delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      });
+
+      /** Lets the render that follows the load run, which is when the element can be found. */
+      const settle = async (): Promise<void> => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+
+      it('scrolls to the answer and gives it the focus', async () => {
+        fragment$.next('answer-answer-1');
+
+        const host = await render();
+        await settle();
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(host.querySelector('#answer-answer-1'));
+      });
+
+      it('scrolls to the comment and gives it the focus', async () => {
+        fragment$.next('comment-comment-1');
+
+        const host = await render({
+          ...mockPost,
+          answers: [{ ...mockPost.answers[0], comments: [comment] }],
+        });
+        await settle();
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(host.querySelector('#comment-comment-1'));
+      });
+
+      it('reads the next page of answers when the one it points at is not loaded yet', async () => {
+        fragment$.next('answer-answer-51');
+        const firstPage = Array.from({ length: 50 }, (_, index) => answerNumber(index + 1));
+        communityService.getPostThread
+          .mockReturnValueOnce(of({ ...mockPost, answers: firstPage, totalAnswers: 51 }))
+          .mockReturnValueOnce(
+            of({ ...mockPost, answers: [answerNumber(51)], totalAnswers: 51, page: 1 }),
+          );
+
+        fixture.detectChanges();
+        await settle();
+        await settle();
+
+        expect(communityService.getPostThread).toHaveBeenCalledWith('post-1', 1, 50);
+        expect(document.activeElement).toBe(
+          (fixture.nativeElement as HTMLElement).querySelector('#answer-answer-51'),
+        );
+      });
+
+      it('leaves the thread at the top when the content is not there', async () => {
+        fragment$.next('answer-answer-404');
+
+        await render();
+        await settle();
+
+        expect(scrollIntoView).not.toHaveBeenCalled();
+        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
+        expect(document.activeElement?.id ?? '').not.toContain('answer-');
+      });
+
+      it('does not move anything without a fragment', async () => {
+        await render();
+        await settle();
+
+        expect(scrollIntoView).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('an answer hidden by moderation', () => {
+      const hiddenThread = (contentMarkdown: string | null): PostDetail => ({
+        ...mockPost,
+        answers: [{ ...mockPost.answers[0], isHidden: true, contentMarkdown }],
+      });
+
+      it('leaves only the notice when the viewer cannot read it: no author, votes or actions', async () => {
+        const host = await render(hiddenThread(null));
+        const answer = host.querySelector('#answer-answer-1')!;
+
+        expect(answer.querySelector('app-community-hidden-content-notice')).not.toBeNull();
+        expect(answer.textContent).toContain('Contenido oculto por moderación');
+        expect(answer.querySelector('.answer-header')).toBeNull();
+        expect(answer.querySelector('app-vote-buttons')).toBeNull();
+        expect(answer.querySelector('.answer-actions-bar')).toBeNull();
+        expect(answer.querySelector('app-community-report-button')).toBeNull();
+        expect(answer.querySelector('app-comment-thread')).toBeNull();
+      });
+
+      it('shows the notice above the text to whoever can read it, without report or votes', async () => {
+        const host = await render(hiddenThread('Texto que solo ve el equipo'));
+        const answer = host.querySelector('#answer-answer-1')!;
+        const notice = answer.querySelector('app-community-hidden-content-notice');
+        const text = answer.querySelector('app-community-markdown');
+
+        expect(notice).not.toBeNull();
+        expect(follows(notice, text)).toBe(true);
+        expect(answer.textContent).toContain('Texto que solo ve el equipo');
+        expect(answer.querySelector('.answer-header')).not.toBeNull();
+        expect(answer.querySelector('app-community-report-button')).toBeNull();
+        expect(answer.querySelector<HTMLButtonElement>('app-vote-buttons button')?.disabled).toBe(
+          true,
+        );
+      });
+
+      it('does not touch an answer that is not hidden', async () => {
+        const host = await render();
+        const answer = host.querySelector('#answer-answer-1')!;
+
+        expect(answer.querySelector('app-community-hidden-content-notice')).toBeNull();
+        expect(answer.querySelector('.answer-header')).not.toBeNull();
+      });
     });
 
     it('shows an empty state while nobody answered', async () => {
@@ -658,6 +828,28 @@ describe('ThreadPageComponent', () => {
       true,
     );
     expect(component.attachmentUploads()).toEqual([]);
+  });
+
+  it('shows attachments from the preview URLs of the detail without signing one per image', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(communityService.getAttachmentDownloadUrl).not.toHaveBeenCalled();
+    const img = (fixture.nativeElement as HTMLElement).querySelector('app-post-attachments img');
+    expect(img?.getAttribute('src')).toBe('https://garage.example.com/diagram.png?signed=preview');
+  });
+
+  it('signs a preview for an uploaded text file, which the upload answer does not carry', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    component.onUploadAttachments();
+
+    expect(communityService.getAttachmentDownloadUrl).toHaveBeenCalledWith('attachment-uploaded');
+    const uploaded = component.post()?.attachments.find(item => item.id === 'attachment-uploaded');
+    expect(uploaded?.previewUrl).toBe('https://garage.example.com/file?signed=true');
   });
 
   it('keeps a failed thread upload retryable and does not add it before confirmation', async () => {
@@ -2315,8 +2507,25 @@ describe('ThreadPageComponent', () => {
       expect(component.postCommentCount()).toBe(2);
       expect(component.answerCommentCount(component.answers()[0])).toBe(1);
       const buttons = root().querySelectorAll('app-comment-button');
-      expect(buttons[0].textContent).toContain('2');
-      expect(buttons[1].textContent).toContain('1');
+      // Post button: 1 answer + 2 visible comments; answer button: only its own comment
+      expect(buttons[0].textContent?.trim()).toBe('3');
+      expect(buttons[1].textContent?.trim()).toBe('1');
+    });
+
+    it('shows the answers in the post button when the post has no comments', async () => {
+      await load({ ...mockPost, comments: [], totalAnswers: 3 });
+
+      expect(component.conversationSize()).toBe(3);
+      const button = root().querySelector('app-comment-button button');
+      expect(button?.textContent?.trim()).toBe('3');
+    });
+
+    it('words the post button as answers and comments, and the answer button as comments', async () => {
+      await load();
+
+      const buttons = root().querySelectorAll('app-comment-button button');
+      expect(buttons[0].getAttribute('aria-label')).toBe('Comentar. Respuestas y comentarios: 3');
+      expect(buttons[1].getAttribute('aria-label')).toBe('Comentar. Comentarios: 1');
     });
 
     it('opens the composer from the comment button and closes it on a second click', async () => {
@@ -2434,7 +2643,7 @@ describe('ThreadPageComponent', () => {
       expect(component.commentComposerTarget()).toBeNull();
       // The counter stays visible, only the button goes away
       expect(root().querySelector('app-comment-button button')).toBeNull();
-      expect(root().querySelector('app-comment-button')?.textContent).toContain('2');
+      expect(root().querySelector('app-comment-button')?.textContent).toContain('3');
     });
 
     it('still lets the viewer comment on a closed question that takes no answers', async () => {

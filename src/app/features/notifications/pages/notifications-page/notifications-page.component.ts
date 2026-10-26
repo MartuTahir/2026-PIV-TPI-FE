@@ -37,6 +37,8 @@ import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { joinedPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
+import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
+import { presentedCategory } from '../../data-access/notification-presentation';
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { filterTabLabel } from '../../data-access/notification-category-label';
 import {
@@ -113,6 +115,7 @@ const TABS_ID_PREFIX = 'notifications';
 export class NotificationsPageComponent {
   readonly service = inject(NotificationsService);
   private readonly names = inject(UserLookupService);
+  private readonly notices = inject(ChatNoticeDetails);
   private readonly chatPanel = inject(ChatPanelStateService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
@@ -209,10 +212,14 @@ export class NotificationsPageComponent {
       });
     });
     effect(() => {
-      const ids = this.visibleItems()
+      const items = this.visibleItems();
+      const ids = items
         .map(item => chatNotificationAuthorId(item.title))
         .filter((id): id is string => id !== null);
-      untracked(() => this.names.request(ids));
+      untracked(() => {
+        this.names.request(ids);
+        this.notices.prepare(items);
+      });
     });
     this.service.fetchCategories();
     this.service.connectStream();
@@ -287,12 +294,19 @@ export class NotificationsPageComponent {
 
   cardSenderName(item: UserNotification): string | null {
     const authorId = chatNotificationAuthorId(item.title);
+    const fromRoster = this.notices.nameFor(authorId);
+    if (fromRoster) return fromRoster;
     const person = authorId ? this.names.users().get(authorId) : undefined;
     return person ? joinedPersonName(person.firstNames, person.lastNames) : null;
   }
 
+  cardDetail(item: UserNotification): string {
+    return this.notices.messageOf(item);
+  }
+
   itemCategory(item: UserNotification): string | null {
-    return item.category ? filterTabLabel(this.i18n, item.category) : null;
+    const code = presentedCategory(item);
+    return code ? filterTabLabel(this.i18n, code) : null;
   }
 
   onNotificationSelected(item: UserNotification): void {

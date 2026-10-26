@@ -22,6 +22,7 @@ describe('CommentThreadComponent', () => {
     'community.thread.comments.listLabel': 'Comentarios',
     'community.thread.comments.deleted': 'Comentario eliminado',
     'community.thread.comments.hidden': 'Comentario oculto por moderación',
+    'community.hidden.reason': 'Contenido oculto por moderación',
     'community.thread.comments.delete': 'Eliminar comentario',
     'community.thread.comments.deleteConfirm.question': '¿Eliminar este comentario?',
     'community.thread.comments.deleteConfirm.confirm': 'Eliminar',
@@ -196,6 +197,25 @@ describe('CommentThreadComponent', () => {
       expect(root().querySelector('li.comment')?.textContent).toContain(
         'Comentario oculto por moderación',
       );
+    });
+
+    it('marks a hidden comment the viewer may still read, above its text', () => {
+      fixture.componentRef.setInput('comments', [
+        { ...hiddenComment, contentText: 'Texto que solo ve el equipo' },
+      ]);
+      fixture.detectChanges();
+
+      const item = root().querySelector<HTMLElement>('li.comment')!;
+      expect(item.querySelector('.comment-note')?.textContent).toContain(
+        'Contenido oculto por moderación',
+      );
+      expect(item.querySelector('.comment-text')?.textContent).toContain(
+        'Texto que solo ve el equipo',
+      );
+    });
+
+    it('does not mark a comment that is not hidden', () => {
+      expect(root().querySelector('li.comment .comment-note')).toBeNull();
     });
 
     it('offers delete only on the viewer’s own live comments', () => {

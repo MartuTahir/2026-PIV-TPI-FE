@@ -22,25 +22,27 @@
     >
       <!-- Telegram -->
       <article class="integration-card" [class.is-linked]="isTelegramLinked()">
-        <span class="integration-icon integration-icon-telegram" aria-hidden="true">
-          <app-telegram-mark />
-        </span>
-        <div class="integration-info">
-          <p class="integration-eyebrow">
-            {{ 'notifications.personalPreferences.telegram.title' | t }}
-          </p>
-          <h3 class="integration-name">{{ 'notifications.channels.telegramName' | t }}</h3>
-          <p class="integration-status" [class.is-on]="isTelegramLinked()">
-            <span class="status-dot" aria-hidden="true"></span>
-            @if (isTelegramLinked()) {
-              {{ 'notifications.personalPreferences.telegram.linked' | t }}
-              @if (telegramChatIdMasked(); as chatId) {
-                <span class="integration-detail">· {{ chatId }}</span>
+        <div class="integration-main">
+          <span class="integration-icon integration-icon-telegram" aria-hidden="true">
+            <app-telegram-mark />
+          </span>
+          <div class="integration-info">
+            <p class="integration-eyebrow">
+              {{ 'notifications.personalPreferences.telegram.title' | t }}
+            </p>
+            <h3 class="integration-name">{{ 'notifications.channels.telegramName' | t }}</h3>
+            <p class="integration-status" [class.is-on]="isTelegramLinked()">
+              <span class="status-dot" aria-hidden="true"></span>
+              @if (isTelegramLinked()) {
+                {{ 'notifications.personalPreferences.telegram.linked' | t }}
+                @if (telegramChatIdMasked(); as chatId) {
+                  <span class="integration-detail">· {{ chatId }}</span>
+                }
+              } @else {
+                {{ 'notifications.personalPreferences.telegram.unlinked' | t }}
               }
-            } @else {
-              {{ 'notifications.personalPreferences.telegram.unlinked' | t }}
-            }
-          </p>
+            </p>
+          </div>
         </div>
         <div class="integration-action">
           @if (isTelegramLinked()) {
@@ -94,22 +96,24 @@
 
       <!-- Discord -->
       <article class="integration-card" [class.is-linked]="isDiscordLinked()">
-        <span class="integration-icon integration-icon-discord" aria-hidden="true">
-          <app-discord-mark />
-        </span>
-        <div class="integration-info">
-          <p class="integration-eyebrow">
-            {{ 'notifications.personalPreferences.discord.title' | t }}
-          </p>
-          <h3 class="integration-name">{{ 'notifications.channels.discordName' | t }}</h3>
-          <p class="integration-status" [class.is-on]="isDiscordLinked()">
-            <span class="status-dot" aria-hidden="true"></span>
-            @if (isDiscordLinked()) {
-              {{ 'notifications.personalPreferences.discord.linked' | t }}
-            } @else {
-              {{ 'notifications.personalPreferences.discord.unlinked' | t }}
-            }
-          </p>
+        <div class="integration-main">
+          <span class="integration-icon integration-icon-discord" aria-hidden="true">
+            <app-discord-mark />
+          </span>
+          <div class="integration-info">
+            <p class="integration-eyebrow">
+              {{ 'notifications.personalPreferences.discord.title' | t }}
+            </p>
+            <h3 class="integration-name">{{ 'notifications.channels.discordName' | t }}</h3>
+            <p class="integration-status" [class.is-on]="isDiscordLinked()">
+              <span class="status-dot" aria-hidden="true"></span>
+              @if (isDiscordLinked()) {
+                {{ 'notifications.personalPreferences.discord.linked' | t }}
+              } @else {
+                {{ 'notifications.personalPreferences.discord.unlinked' | t }}
+              }
+            </p>
+          </div>
         </div>
         <div class="integration-action">
           @if (isDiscordLinked()) {
@@ -134,31 +138,41 @@
         </div>
       </article>
 
-      <!-- Sound Alerts Toggle (HU2/29 CA1, CA4) -->
-      <article class="integration-card" [class.is-linked]="isSoundEnabled()">
-        <span class="integration-icon integration-icon-sound" aria-hidden="true">
-          <generic-icon name="bell" [size]="24" />
-        </span>
-        <div class="integration-info">
-          <p class="integration-eyebrow">
-            {{ 'notifications.preferences.sound.eyebrow' | t }}
-          </p>
-          <h3 class="integration-name">{{ 'notifications.preferences.sound.title' | t }}</h3>
-          <p class="integration-status" [class.is-on]="isSoundEnabled()">
-            <span class="status-dot" aria-hidden="true"></span>
-            {{
+      <!-- Both chimes live in one card. Each switch still saves on its own. -->
+      <article
+        class="integration-card"
+        [class.is-linked]="isSoundEnabled() || isChatSoundEnabled()"
+      >
+        <div class="integration-main">
+          <span class="integration-icon integration-icon-sound" aria-hidden="true">
+            <generic-icon name="bell" [size]="24" />
+          </span>
+          <div class="integration-info">
+            <h3 class="integration-name">{{ 'notifications.preferences.sound.eyebrow' | t }}</h3>
+          </div>
+        </div>
+        <div class="sound-rows">
+          <generic-switch
+            [label]="'notifications.preferences.sound.title' | t"
+            [hint]="
               (isSoundEnabled()
                 ? 'notifications.preferences.sound.enabled'
                 : 'notifications.preferences.sound.disabled'
               ) | t
-            }}
-          </p>
-        </div>
-        <div class="integration-action">
-          <generic-switch
-            [attr.aria-label]="'notifications.preferences.sound.switchLabel' | t"
+            "
             [checked]="isSoundEnabled()"
             (checkedChange)="setSoundEnabled($event)"
+          />
+          <generic-switch
+            [label]="'notifications.preferences.chatSound.title' | t"
+            [hint]="
+              (isChatSoundEnabled()
+                ? 'notifications.preferences.chatSound.enabled'
+                : 'notifications.preferences.chatSound.disabled'
+              ) | t
+            "
+            [checked]="isChatSoundEnabled()"
+            (checkedChange)="setChatSoundEnabled($event)"
           />
         </div>
       </article>

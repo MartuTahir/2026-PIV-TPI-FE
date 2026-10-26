@@ -1,9 +1,151 @@
+import '@angular/compiler';
+import { Injector } from '@angular/core';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetCacheService } from './asset-cache.service';
 
 describe('AssetCacheService', () => {
+  it('requires an explicit world-scoped provider instead of a root cache', () => {
+    const definition = AssetCacheService as unknown as { ɵprov: { providedIn: unknown } };
+    expect(definition.ɵprov.providedIn).toBeNull();
+  });
+
+  it('keeps live clones in another world valid when the first page releases its cache', async () => {
+    const worlds = [0, 1].map(() => Injector.create({ providers: [AssetCacheService] }));
+    const scenes = [createGltf('first'), createGltf('second')];
+    scenes.forEach(gltf =>
+      gltf.scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial())),
+    );
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync')
+      .mockResolvedValueOnce(scenes[0])
+      .mockResolvedValueOnce(scenes[1]);
+    const caches = worlds.map(world => world.get(AssetCacheService));
+    expect(caches[0]).not.toBe(caches[1]);
+    const clones = await Promise.all(caches.map(cache => cache.load('/same-url.glb')));
+    const live = clones[1].children[0] as THREE.Mesh;
+    const geometry = vi.spyOn(live.geometry, 'dispose');
+    const material = vi.spyOn(live.material as THREE.Material, 'dispose');
+    clones[0].removeFromParent();
+    caches[0].dispose();
+    expect(geometry).not.toHaveBeenCalled();
+    expect(material).not.toHaveBeenCalled();
+    clones[1].removeFromParent();
+    caches[1].dispose();
+    expect(geometry).toHaveBeenCalledOnce();
+    expect(material).toHaveBeenCalledOnce();
+  });
+
+  it('does not turn a late network failure from an obsolete clip request into empty clips', async () => {
+    let fail!: (error: Error) => void;
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValueOnce(
+      new Promise<GLTF>((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const assets = new AssetCacheService();
+    const pending = assets.loadClips('/obsolete-clips.glb');
+    const failure = new Error('late network failure');
+    const cancelled = expect(pending).rejects.toBe(failure);
+    assets.dispose();
+    fail(failure);
+    await cancelled;
+  });
+  it('propagates lifecycle cancellation of clips instead of silently returning empty animation', async () => {
+    let finish!: (value: GLTF) => void;
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValueOnce(
+      new Promise<GLTF>(resolve => {
+        finish = resolve;
+      }),
+    );
+    const assets = new AssetCacheService();
+    const pending = assets.loadClips('/clips.glb');
+    const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    assets.dispose();
+    finish(createGltf('old-clips'));
+    await rejected;
+  });
+
+  it.each([true, false])(
+    'keeps current geometry and clips valid regardless of which generation finishes first: %s',
+    async oldFirst => {
+      let finishOld!: (value: GLTF) => void;
+      let finishNew!: (value: GLTF) => void;
+      vi.spyOn(GLTFLoader.prototype, 'loadAsync')
+        .mockReturnValueOnce(
+          new Promise<GLTF>(resolve => {
+            finishOld = resolve;
+          }),
+        )
+        .mockReturnValueOnce(
+          new Promise<GLTF>(resolve => {
+            finishNew = resolve;
+          }),
+        );
+      const assets = new AssetCacheService();
+      const old = assets.load('/shared.glb');
+      const oldRejected = expect(old).rejects.toMatchObject({ name: 'AbortError' });
+      assets.dispose();
+      const current = Promise.all([assets.load('/shared.glb'), assets.loadClips('/shared.glb')]);
+      const fresh = createGltf('current');
+      fresh.animations.push(new THREE.AnimationClip('current-walk', 1, []));
+      if (oldFirst) {
+        finishOld(createGltf('old'));
+        await oldRejected;
+        finishNew(fresh);
+      } else {
+        finishNew(fresh);
+        await current;
+        finishOld(createGltf('old'));
+      }
+      const [model, clips] = await current;
+      await oldRejected;
+      expect(model.name).toBe('current');
+      expect(clips[0].name).toBe('current-walk');
+      expect((await assets.load('/shared.glb')).name).toBe('current');
+      assets.dispose();
+    },
+  );
+  it('rejects an obsolete western load instead of returning a clone after disposal', async () => {
+    let finish!: (value: GLTF) => void;
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValueOnce(
+      new Promise<GLTF>(resolve => {
+        finish = resolve;
+      }),
+    );
+    const assets = new AssetCacheService();
+    const pending = assets.loadDesertBuilding('/western.glb');
+    const cancelled = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    assets.dispose();
+    const obsolete = createGltf('obsolete');
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    obsolete.scene.add(mesh);
+    const geometryDisposed = vi.spyOn(mesh.geometry, 'dispose');
+    const materialDisposed = vi.spyOn(mesh.material, 'dispose');
+    finish(obsolete);
+    await cancelled;
+    expect(geometryDisposed).toHaveBeenCalledTimes(1);
+    expect(materialDisposed).toHaveBeenCalledTimes(1);
+  });
+  it('shares batched western geometry between concurrent loads and releases it once', async () => {
+    const scene = new THREE.Group();
+    const geometry = new THREE.BoxGeometry();
+    const material = new THREE.MeshStandardMaterial();
+    scene.add(new THREE.Mesh(geometry, material), new THREE.Mesh(geometry, material));
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue({ scene } as GLTF);
+    const assets = new AssetCacheService();
+    const [a, b] = await Promise.all([
+      assets.loadDesertBuilding('/western.glb'),
+      assets.loadDesertBuilding('/western.glb'),
+    ]);
+    const first = a.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
+    const second = b.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
+    expect(first.geometry).toBe(second.geometry);
+    expect(first.geometry).not.toBe(geometry);
+    const dispose = vi.spyOn(first.geometry, 'dispose');
+    assets.dispose();
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
   let previousThreeCacheEnabled: boolean;
 
   beforeEach(() => {
@@ -100,12 +242,13 @@ describe('AssetCacheService', () => {
     const url = '/assets/roadmap/world/characters/keeper.glb';
 
     const oldModel = assets.load(url);
+    const obsolete = expect(oldModel).rejects.toMatchObject({ name: 'AbortError' });
     assets.dispose();
     const currentModel = assets.load(url);
 
     const staleGltf = createGltf('stale');
     resolveOld(staleGltf);
-    await oldModel;
+    await obsolete;
 
     const secondCurrentModel = assets.load(url);
     resolveCurrent(createGltf('current'));

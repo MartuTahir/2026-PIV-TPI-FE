@@ -45,6 +45,18 @@ test('rubric routes need a session and serve the catalog and the presets', async
   });
 });
 
+test('the intermediate preset includes two extra rubric criteria for simulation demos', async () => {
+  await withMock(async ({ call }) => {
+    const presets = await (await call(`${BASE}/criteria-presets?language=JAVA`)).json();
+    const intermediate = presets.presets.find(preset => preset.id === 'intermediate');
+    const criterionIds = intermediate.rubric.rubric.criteria.items.map(item => item.criterion_id);
+
+    assert.equal(criterionIds.length, 4);
+    assert.ok(criterionIds.includes('few_parameters'));
+    assert.ok(criterionIds.includes('project_structure'));
+  });
+});
+
 test('the rubric document is read, validated and replaced in memory', async () => {
   await withMock(async ({ call }) => {
     const path = `${BASE}/challenges/c1/evaluation-rubric/document`;
@@ -199,6 +211,66 @@ test('the grading plan rejects a weight out of range per field and a wrong total
     const generic = await total.json();
     assert.equal(generic.code, 'PRACTICAL_EVALUATION_RUBRIC_INVALID');
     assert.equal(generic.errors, undefined);
+  });
+});
+
+test('the grading-plan simulation previews an unsaved plan and does not save it', async () => {
+  await withMock(async ({ call }) => {
+    const document = planOf([planItem('correctness', 70, { minimum: 60 }), planItem('style', 30)]);
+    const path = `${PLAN}/simulations`;
+    const response = await call(path, 'POST', {
+      document,
+      cases: [
+        {
+          case_id: 'strong',
+          label: 'Buen resultado',
+          items: [
+            { item_id: 'correctness', state: 'EVALUATED', score: 80 },
+            { item_id: 'style', state: 'NOT_APPLICABLE' },
+          ],
+        },
+      ],
+    });
+
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.passing_threshold, 60);
+    assert.equal(result.cases[0].automatic_grade, 80);
+    assert.equal(result.cases[0].suggested_pass, true);
+    assert.equal(result.cases[0].reason, 'PASSED');
+    assert.equal(result.cases[0].items[1].effective_weight, 0);
+    assert.equal(result.cases[0].items[1].state, 'NOT_APPLICABLE');
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+
+    const stored = await (await call(PLAN)).json();
+    assert.equal(stored.candidate, null);
+    assert.equal(stored.active, null);
+  });
+});
+
+test('the grading-plan simulation validates case count, ids and AI integer scores', async () => {
+  await withMock(async ({ call }) => {
+    const document = planOf([planItem('correctness', 60), llmItem('names', 40)]);
+    const badAiScore = await call(`${PLAN}/simulations`, 'POST', {
+      document,
+      cases: [
+        {
+          case_id: 'fractional-ai',
+          items: [
+            { item_id: 'correctness', state: 'EVALUATED', score: 50 },
+            { item_id: 'names', state: 'EVALUATED', score: 80.5 },
+          ],
+        },
+      ],
+    });
+    assert.equal(badAiScore.status, 400);
+    assert.equal((await badAiScore.json()).code, 'VALIDATION_ERROR');
+
+    const tooMany = await call(`${PLAN}/simulations`, 'POST', {
+      document,
+      cases: Array.from({ length: 21 }, (_, index) => ({ case_id: `case-${index}`, items: [] })),
+    });
+    assert.equal(tooMany.status, 400);
   });
 });
 

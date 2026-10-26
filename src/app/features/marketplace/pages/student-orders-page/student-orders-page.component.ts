@@ -342,7 +342,7 @@ export class StudentOrdersPageComponent {
   readonly iconCatalogCourseId = computed(() =>
     this.rows().some(({ order }) => !order.itemType) ? this.queryCourseId() : undefined,
   );
-  readonly iconCatalog = this.marketplace.catalog(this.iconCatalogCourseId);
+  readonly iconCatalog = this.marketplace.allOffers(this.iconCatalogCourseId);
   readonly offerKindsById = computed(
     () =>
       new Map(

@@ -10,6 +10,9 @@ import { skipCaseConversion } from '../../../../core/interceptors/case-converter
 import {
   GradingPlanDocument,
   GradingPlanRequest,
+  GradingPlanSimulationRequest,
+  GradingPlanSimulationResponse,
+  PlanSimulationCaseInput,
   GradingPlanState,
   PlanPrompt,
   PlanPromptEntry,
@@ -31,6 +34,10 @@ import {
 /** @returns the hybrid grading plan of a challenge */
 export const gradingPlanEndpoint = (challengeId: string): string =>
   `${challengeEndpoint(challengeId)}/grading-plan`;
+
+/** @returns the side-effect-free simulation endpoint for an unsaved plan draft */
+export const gradingPlanSimulationEndpoint = (challengeId: string): string =>
+  `${gradingPlanEndpoint(challengeId)}/simulations`;
 
 /** @returns the prompts the AI items of a plan version would send */
 export const planPromptsEndpoint = (challengeId: string, planVersionId: string): string =>
@@ -171,6 +178,19 @@ export class GradingPlanService {
     return this.http
       .put<GradingPlanState>(path, body, { context: silent() })
       .pipe(this.failWith(`PUT ${path}`));
+  }
+
+  /** Calculates hypothetical case outcomes against the current draft without persisting it. */
+  simulate(
+    challengeId: string,
+    document: GradingPlanDocument,
+    cases: readonly PlanSimulationCaseInput[],
+  ): Observable<GradingPlanSimulationResponse> {
+    const path = gradingPlanSimulationEndpoint(challengeId);
+    const body: GradingPlanSimulationRequest = { document, cases };
+    return this.http
+      .post<GradingPlanSimulationResponse>(path, body, { context: silent() })
+      .pipe(this.failWith(`POST ${path}`));
   }
 
   /** Prompts of the AI items of a version, with their JSON untouched by the case converter. */

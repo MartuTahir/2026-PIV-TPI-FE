@@ -31,6 +31,10 @@
   list-style: none;
 }
 
+.auctions-grid[data-view='list'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .auctions-grid > li {
   display: grid;
   min-width: 0;

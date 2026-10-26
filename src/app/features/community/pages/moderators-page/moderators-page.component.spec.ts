@@ -6,6 +6,7 @@ import { NEVER } from 'rxjs';
 import { vi } from 'vitest';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -92,7 +93,8 @@ describe('ModeratorsPageComponent', () => {
         provideFakeI18n({
           'core.helpHint.trigger': 'Ayuda: {{ topic }}',
           'community.help.moderators.title': 'Moderadores',
-          'community.moderators.page.back': 'Volver a moderación',
+          'community.title': 'Comunidad',
+          'community.moderators.page.title': 'Moderadores',
         }),
         provideRouter([]),
         { provide: ToastService, useValue: toast },
@@ -139,26 +141,18 @@ describe('ModeratorsPageComponent', () => {
     return button;
   }
 
-  it('goes back to the moderation tray from above the heading', () => {
+  it('ends the breadcrumb with Comunidad then Moderadores, with no back link', () => {
+    const bind = vi.spyOn(TestBed.inject(BreadcrumbService), 'bindPageCrumbs');
+    TestBed.createComponent(ModeratorsPageComponent);
     render();
 
-    const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
-    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/moderation');
-    expect(link?.textContent?.trim()).toBe('Volver a moderación');
-    expect(
-      link!.compareDocumentPosition(host.querySelector('.moderators-head')!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-
-  it('keeps the way back when the caller may not assign moderators', () => {
-    communityStore.setMe(me(false));
-    canAssign.set(false);
-    render();
-
-    expect(host.querySelector('app-back-link a')?.getAttribute('href')).toBe(
-      '/courses/cohort-1/community/moderation',
-    );
+    const [crumbs, placement] = bind.mock.calls[0];
+    expect(placement).toBeUndefined();
+    expect(crumbs()).toEqual([
+      { label: 'Comunidad', path: '/courses/cohort-1/community' },
+      { label: 'Moderadores' },
+    ]);
+    expect(host.querySelector('app-back-link')).toBeNull();
   });
 
   it('explains moderators from a help button beside the title, not inside the heading', () => {
