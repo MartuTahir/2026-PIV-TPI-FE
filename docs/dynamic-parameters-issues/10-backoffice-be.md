@@ -46,7 +46,7 @@ Semilla de `producer` por dueño:
 | `T03_CHALLENGES`     | `tema-03-challenges-service`                  |
 | `T05_PRACTICES`      | `tema-05-practical-challenge-service`         |
 | `T07_LLM`            | `tema-07-llm-service`                         |
-| `T08_BANK`           | `tema-08-accounting-service`                  |
+| `T08_ACCOUNTING`     | `tema-08-accounting-service`                  |
 | `T10_ROADMAP`        | `tema-10-roadmap-service`                     |
 | `T09_MARKET`         | _(a confirmar; sin fila hasta que respondan)_ |
 
@@ -105,7 +105,7 @@ Claves de `validation_rules` permitidas: `INTEGER`/`DECIMAL`: `min`, `max`. `STR
 
 ### 5. Dos arreglos chicos
 
-- Validar `owner_microservice` en `ParameterDefinitionRequestDto` contra la lista cerrada: `T01_USERS`, `T02_COURSES`, `T03_CHALLENGES`, `T05_PRACTICES`, `T07_LLM`, `T08_BANK`, `T09_MARKET`, `T10_ROADMAP`, `T12_BACKOFFICE`.
+- Validar `owner_microservice` en `ParameterDefinitionRequestDto` contra la lista cerrada: `T01_USERS`, `T02_COURSES`, `T03_CHALLENGES`, `T05_PRACTICES`, `T07_LLM`, `T08_ACCOUNTING`, `T09_MARKET`, `T10_ROADMAP`, `T12_BACKOFFICE`.
 - `ParameterValueRules.INTEGER_KEYS` es una lista fija de claves `PAR-*` para normalizar enteros. Reemplazala por el `value_type` de la definición, para que un entero dinámico (`250.0` → `250`) también se normalice.
 
 ### 6. Documentación

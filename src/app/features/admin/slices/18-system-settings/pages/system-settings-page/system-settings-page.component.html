@@ -113,6 +113,7 @@
   <app-parameter-create-drawer
     [open]="isCreateDrawerOpen()"
     defaultClassification="SYSTEM"
+    [lockClassification]="true"
     [submitting]="isCreatingParameter()"
     [requestError]="createParameterError()"
     (created)="onCreateParameter($event)"

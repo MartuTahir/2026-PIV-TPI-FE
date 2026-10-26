@@ -80,6 +80,8 @@ describe('CommunityFeedStore', () => {
           createdAt: '2026-10-01T00:00:00Z',
         },
       ]);
+      // No forum is selected by default (the «All forums» view): these tests pick one.
+      community.setSelectedForumId(forumId);
     }
     const store = TestBed.runInInjectionContext(() => new CommunityFeedStore());
     TestBed.tick();
@@ -156,12 +158,6 @@ describe('CommunityFeedStore', () => {
       expect(params.get('tag')).toBe('spring');
       expect(params.get('page')).toBe('2');
       expect(params.get('size')).toBe('12');
-    });
-
-    it('asks nothing until a forum is selected', async () => {
-      await createStore('/', null);
-
-      http.expectNone(request => request.url === FEED_URL);
     });
 
     it('turns the page into cards and keeps the total of every match', async () => {
@@ -292,6 +288,25 @@ describe('CommunityFeedStore', () => {
 
       expect(store.searchText()).toBe('spring');
       feedRequest().flush(page());
+    });
+  });
+
+  describe('all forums and cards', () => {
+    it('requests without forum_id when in All Forums view', async () => {
+      const store = await createStore('/', null);
+      const request = feedRequest();
+      expect(request.request.params.has('forum_id')).toBe(false);
+      request.flush(page());
+      await settle();
+      expect(store.cards()).toHaveLength(1);
+    });
+
+    it('maps forumTitle on cards when forum exists', async () => {
+      const store = await createStore('/', FORUM);
+      const request = feedRequest();
+      request.flush(page());
+      await settle();
+      expect(store.cards()[0]?.forumTitle).toBe('General');
     });
   });
 

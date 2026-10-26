@@ -45,11 +45,21 @@ export function attentionRank(status: SourceHealthStatus): number {
  * Two decimals at most: the backend compares the ratio rounded to four decimals with 0.05, so
  * fewer decimals would show "5 %" beside a light that says "more than 5 %".
  */
-const PERCENT_FORMAT = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
+const PERCENT_FORMATS = new Map<string, Intl.NumberFormat>();
 
-/** Error ratio (0 to 1) as a percentage with at most two decimals, e.g. "5,01 %". */
-export function formatErrorRatio(ratio: number): string {
-  return `${PERCENT_FORMAT.format(ratio * 100)} %`;
+/**
+ * Error ratio (0 to 1) as a percentage with at most two decimals, e.g. "5,01 %" or "5.01 %".
+ *
+ * @param ratio share of failed events, from 0 to 1.
+ * @param locale locale of the active language; Argentine Spanish when omitted.
+ */
+export function formatErrorRatio(ratio: number, locale = 'es-AR'): string {
+  let format = PERCENT_FORMATS.get(locale);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    PERCENT_FORMATS.set(locale, format);
+  }
+  return `${format.format(ratio * 100)} %`;
 }
 
 /** i18n prefix of the words of each light. */

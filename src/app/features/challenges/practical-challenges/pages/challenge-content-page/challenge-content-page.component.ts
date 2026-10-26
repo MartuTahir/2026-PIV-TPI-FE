@@ -1247,7 +1247,9 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     if (!saved) return { status: 'unsaved' };
     if (sqlRunInputsDiffer(this.sqlKey(), saved)) return { status: 'stale' };
     if (this.contentStatus.isLoading()) return { status: 'checking' };
-    if (this.contentStatus.error()) return { status: 'unknown' };
+    const error = this.contentStatus.error();
+    // A repository still being prepared answers a transient 409: the check is still to come.
+    if (error) return { status: isChallengeProvisioningError(error) ? 'checking' : 'unknown' };
     const status = this.status();
     if (!status) return { status: 'checking' };
     const problem = answerKeyProblemOf(status.missing);
@@ -1371,7 +1373,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     const status = this.provisioning.status();
     return (
       this.alreadyPrepared() &&
-      !this.isSql() &&
       ((status !== null && status !== 'READY') ||
         isChallengeProvisioningConflict(this.filesResource.error()))
     );
@@ -1384,8 +1385,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly loadFailed = computed(() => {
     const filesError = this.filesResource.error();
     return (
-      !!this.challenge.error() ||
-      (!!filesError && (this.isSql() || !isChallengeProvisioningConflict(filesError)))
+      !!this.challenge.error() || (!!filesError && !isChallengeProvisioningConflict(filesError))
     );
   });
 
@@ -1467,7 +1467,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   readonly statusFailed = computed(() => {
     const error = this.contentStatus.error();
-    return !!error && (this.isSql() || !isChallengeProvisioningError(error));
+    return !!error && !isChallengeProvisioningError(error);
   });
 
   /**
@@ -1841,7 +1841,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       const detail = this.challengeDetail();
       const hint = this.service.provisioningHint();
       const filesError = this.filesResource.error();
-      if (!isWellFormedIdentifier(id) || detail?.id !== id || this.isSql()) return;
+      if (!isWellFormedIdentifier(id) || detail?.id !== id) return;
       untracked(() => {
         if (detail?.id === id && detail.provisioningStatus) {
           this.provisioning.observe(id, detail.provisioningStatus, detail.provisioningErrorCode);

@@ -1,0 +1,802 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+
+import { Subscription, switchMap } from 'rxjs';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericInput,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSkeleton,
+  GenericTabs,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+
+import {
+  PlanIssue,
+  PlanContext,
+  evaluationOrder,
+  locateServerIssues,
+  countPlanChanges,
+  planItemKey,
+  planNavItems,
+  publishPreview,
+  validatePlan,
+} from '../../data-access/grading-plan-draft';
+import { planIssueText } from '../../data-access/grading-plan-issue-text';
+import { planFromPreset } from '../../data-access/grading-plan-presets';
+import {
+  GradingPlanDocument,
+  GradingPlanItem,
+  GradingPlanState,
+  PLAN_MAX_ITEMS,
+  PLAN_DIMENSIONS,
+  PlanDimension,
+  PlanPromptEntry,
+  GradingPlanSimulationResponse,
+  PlanSimulationCaseInput,
+  adjustPlanWeights,
+  newCatalogItem,
+  newDimensionItem,
+  newLlmItem,
+  planBase,
+} from '../../data-access/grading-plan.models';
+import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
+import { JAVA_LANGUAGE } from '../../data-access/language-registry';
+import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import { LlmGradingInstructionSection } from '../../data-access/llm-grading-rubric.models';
+import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
+import { CatalogCriterion, paramKey } from '../../data-access/rubric-document.models';
+import { CriterionSupport, criterionSupport, defaultParams } from '../../data-access/rubric-draft';
+import { RubricSaveOptions } from '../../data-access/rubric-save-options';
+import {
+  CatalogChoiceCategory,
+  DimensionChoice,
+  GradingPlanAddDialogComponent,
+  NewAiCriterion,
+} from '../../ui/grading-plan-add-dialog/grading-plan-add-dialog.component';
+import { GradingPlanInstructionsComponent } from '../../ui/grading-plan-instructions/grading-plan-instructions.component';
+import {
+  GradingPlanItemPanelComponent,
+  PlanItemChange,
+  PlanParamChange,
+} from '../../ui/grading-plan-item-panel/grading-plan-item-panel.component';
+import { GradingPlanPromptComponent } from '../../ui/grading-plan-prompt/grading-plan-prompt.component';
+import { GradingPlanSimulationComponent } from '../../ui/grading-plan-simulation/grading-plan-simulation.component';
+import { PlanNavComponent } from '../../ui/plan-nav/plan-nav.component';
+import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
+
+/** Value of the starting-point select that means "none of the ready-made levels". */
+const CUSTOM_PRESET_KEY = 'custom';
+
+/** A line of the summary at the top: where the problem is and what it says. */
+interface SummaryLine {
+  readonly where: string;
+  readonly text: string;
+}
+
+/**
+ * Container of the rubric tab when the hybrid grading plan is on. One plan holds the items the
+ * system checks and the ones the AI grades, with absolute weights that add up to exactly 100.
+ * Saving writes a candidate version that the backend activates once no AI item waits for a
+ * prompt approval; the tab shows that state and lets the teacher review and approve each prompt.
+ *
+ * It keeps the public API the page uses (`pendingChanges`, `isDirty`, `isSaving`,
+ * `canSaveChanges`, `saveChanges`, `discardChanges`) so the header buttons and the exit guard work
+ * the same as with the legacy editors.
+ */
+@Component({
+  selector: 'app-grading-plan-tab',
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericInput,
+    GenericSelect,
+    GenericSkeleton,
+    GenericTabs,
+    GradingPlanAddDialogComponent,
+    GradingPlanInstructionsComponent,
+    GradingPlanItemPanelComponent,
+    GradingPlanPromptComponent,
+    GradingPlanSimulationComponent,
+    HelpHintComponent,
+    PlanNavComponent,
+    PlanTotalComponent,
+    TPipe,
+  ],
+  templateUrl: './grading-plan-tab.component.html',
+  styleUrl: './grading-plan-tab.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class GradingPlanTabComponent {
+  readonly challengeId = input.required<string>();
+  /** Whether the course lets the AI grade: without it no AI criterion can be added. */
+  readonly aiEnabled = input<boolean | undefined>(false);
+  /** Language of the challenge; the plan only applies to it. */
+  readonly language = input('JAVA');
+
+  private readonly service = inject(GradingPlanService);
+  private readonly languageCatalog = inject(LanguageCatalogService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly nav = viewChild(PlanNavComponent);
+
+  readonly state = this.service.state(() => this.challengeId());
+  private readonly catalogResource = this.service.catalog(() => true);
+  private readonly presetsResource = this.service.presets(() => this.language());
+
+  readonly ready = computed(() => this.state.hasValue());
+  readonly loadFailed = computed(() => !!this.state.error());
+  readonly loading = computed(() => !this.ready() && !this.loadFailed());
+  private readonly stored = computed<GradingPlanState | undefined>(() =>
+    this.state.hasValue() ? this.state.value() : undefined,
+  );
+  /** The challenge already has a saved plan (candidate or active). */
+  readonly hasStored = computed(() => (this.stored()?.candidate ?? this.stored()?.active) != null);
+  private readonly base = computed<GradingPlanDocument | null>(() =>
+    this.ready() ? planBase(this.stored(), this.language()) : null,
+  );
+  /** What the teacher edits; it starts over whenever the stored plan changes (save, reload). */
+  readonly draft = linkedSignal<GradingPlanDocument | null, GradingPlanDocument | null>({
+    source: this.base,
+    computation: base => base,
+  });
+
+  readonly saving = signal(false);
+  /** Item whose prompt approval is in flight. */
+  readonly approving = signal<string | null>(null);
+  readonly selectedKey = signal<string | null>(null);
+  readonly navCollapsed = signal(false);
+  readonly addOpen = signal(false);
+  readonly presetKey = signal(CUSTOM_PRESET_KEY);
+  readonly activeView = signal('edit');
+  readonly simulationResult = signal<GradingPlanSimulationResponse | null>(null);
+  readonly simulationLoading = signal(false);
+  readonly simulationFailed = signal(false);
+  private simulationRequest: Subscription | null = null;
+  /** Problems the backend found, placed on their rows. */
+  private readonly serverIssues = signal<readonly PlanIssue[]>([]);
+  /** The backend rejected the plan as a whole, without saying which field. */
+  readonly rejectedAsWhole = signal(false);
+  /**
+   * The plan the backend holds now, after a save answered 409. The teacher's draft is kept: the next
+   * save starts from this candidate, unless they choose to load it instead of their edits.
+   */
+  private readonly conflict = signal<GradingPlanState | null>(null);
+  /** Whether the conflict notice is on screen. */
+  readonly conflictNotice = signal(false);
+
+  // Language: what it weighs and which style checks it offers.
+  private readonly descriptor = computed(() => this.languageCatalog.descriptor(this.language()));
+  private readonly isJava = computed(() => this.language().toUpperCase() === 'JAVA');
+  private readonly applicableDimensions = computed<readonly string[]>(
+    () =>
+      this.descriptor()?.applicableDimensions ??
+      (this.isJava() ? JAVA_LANGUAGE.applicableDimensions : ['correctness']),
+  );
+  readonly allStyleChecks = computed<readonly RubricStyleCheck[]>(
+    () =>
+      this.descriptor()?.availableStyleChecks ??
+      (this.isJava() ? JAVA_LANGUAGE.availableStyleChecks : []),
+  );
+  readonly defaultStyleChecks = computed<readonly RubricStyleCheck[]>(
+    () =>
+      this.descriptor()?.defaultStyleChecks ??
+      (this.isJava() ? JAVA_LANGUAGE.defaultStyleChecks : []),
+  );
+
+  // Problems.
+  /** What the checks need to know of the challenge: its language and the catalog. */
+  private readonly context = computed<PlanContext>(() => ({
+    language: this.language(),
+    catalog: this.catalogById(),
+    applicableDimensions: this.applicableDimensions(),
+  }));
+  private readonly clientIssues = computed(() => {
+    const draft = this.draft();
+    return draft ? validatePlan(draft, this.context()) : [];
+  });
+  readonly issues = computed(() => [...this.clientIssues(), ...this.serverIssues()]);
+  readonly planValid = computed(() => this.clientIssues().length === 0);
+
+  // Sidebar.
+  private readonly groups = computed(() => {
+    const draft = this.draft();
+    return draft ? planNavItems(draft, this.issues()) : { systemItems: [], aiItems: [] };
+  });
+  readonly systemItems = computed(() => this.groups().systemItems);
+  readonly aiItems = computed(() => this.groups().aiItems);
+  readonly activeKey = computed(() => {
+    const keys = [...this.systemItems(), ...this.aiItems()].map(item => item.key);
+    const picked = this.selectedKey();
+    return picked && keys.includes(picked) ? picked : (keys[0] ?? '');
+  });
+  readonly total = computed(
+    () =>
+      Math.round((this.draft()?.items.reduce((sum, item) => sum + item.weight, 0) ?? 0) * 100) /
+      100,
+  );
+
+  // Public API of the tab (same as the legacy editors).
+  readonly pendingChanges = computed(() => {
+    const base = this.base();
+    const draft = this.draft();
+    return base && draft ? countPlanChanges(base, draft) : 0;
+  });
+  readonly isDirty = computed(() => this.pendingChanges() > 0);
+  readonly isSaving = computed(() => this.saving());
+  readonly canSaveChanges = computed(
+    () =>
+      this.ready() &&
+      !this.saving() &&
+      this.approving() === null &&
+      this.clientIssues().length === 0 &&
+      this.isDirty(),
+  );
+
+  // Candidate and active state.
+  readonly activeVersion = computed(() => this.stored()?.active?.version ?? null);
+  readonly candidateVersion = computed(() => this.stored()?.candidate?.version ?? null);
+  readonly pendingItemIds = computed(() => this.stored()?.pendingPromptItemIds ?? []);
+  readonly waiting = computed(
+    () =>
+      !!this.stored()?.candidate &&
+      this.stored()?.candidate?.planVersionId !== this.stored()?.active?.planVersionId,
+  );
+  readonly preview = computed(() => {
+    const draft = this.draft();
+    return draft ? publishPreview(draft) : null;
+  });
+  readonly previewNames = computed(() =>
+    (this.draft()?.items ?? [])
+      .filter(item => this.preview()?.aiItemIds.includes(item.itemId))
+      .map(item => item.configuration.label || item.itemId)
+      .join(', '),
+  );
+
+  // Prompts waiting for approval.
+  readonly prompts = signal<readonly PlanPromptEntry[]>([]);
+  readonly promptsLoading = signal(false);
+  readonly promptsFailed = signal(false);
+  private promptRequest: Subscription | null = null;
+
+  // Dialog data.
+  readonly dimensionChoices = computed<readonly DimensionChoice[]>(() => {
+    const items = this.draft()?.items ?? [];
+    return PLAN_DIMENSIONS.map(value => ({
+      value,
+      blocked: !this.applicableDimensions().includes(value.toLowerCase())
+        ? 'notApplicable'
+        : items.some(item => item.refType === 'DIMENSION' && item.refId === value)
+          ? 'added'
+          : null,
+    }));
+  });
+  private readonly catalog = computed(() =>
+    this.catalogResource.hasValue() ? this.catalogResource.value() : undefined,
+  );
+  private readonly catalogById = computed(
+    () =>
+      new Map<string, CatalogCriterion>(
+        (this.catalog()?.categories ?? []).flatMap(category =>
+          category.criteria.map(criterion => [criterion.id, criterion] as const),
+        ),
+      ),
+  );
+  private readonly categoryOf = computed(
+    () =>
+      new Map<string, string>(
+        (this.catalog()?.categories ?? []).flatMap(category =>
+          category.criteria.map(criterion => [criterion.id, category.name] as const),
+        ),
+      ),
+  );
+  /** The catalog by category, each criterion with what the language and the plan say about it. */
+  readonly catalogChoices = computed<readonly CatalogChoiceCategory[]>(() => {
+    const used = (this.draft()?.items ?? [])
+      .filter(item => item.refType === 'CATALOG_CRITERION')
+      .map(item => item.refId);
+    return (this.catalog()?.categories ?? []).map(category => ({
+      id: category.id,
+      name: category.name,
+      criteria: category.criteria.map(criterion => {
+        const support = criterionSupport(criterion, this.language());
+        return {
+          criterion,
+          blocked: used.includes(criterion.id)
+            ? ('added' as const)
+            : support.applicability === 'NOT_APPLICABLE'
+              ? ('notApplicable' as const)
+              : null,
+          partial: support.applicability === 'PARTIAL',
+          reason: support.reason,
+        };
+      }),
+    }));
+  });
+  /** Place of each item when the plan is graded. */
+  readonly order = computed(() => evaluationOrder(this.draft()?.items ?? []));
+  readonly full = computed(() => (this.draft()?.items.length ?? 0) >= PLAN_MAX_ITEMS);
+  readonly presetOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const presets = this.presetsResource.hasValue() ? this.presetsResource.value().presets : [];
+    return [
+      ...presets.map(preset => ({ value: preset.id, label: preset.name })),
+      { value: CUSTOM_PRESET_KEY, label: this.i18n.t('rubricAuthoring.preset.custom') },
+    ];
+  });
+  readonly viewTabs = computed(() => {
+    this.i18n.lang();
+    return [
+      { id: 'edit', label: this.i18n.t('rubricAuthoring.gradingPlan.simulation.tabEdit') },
+      { id: 'simulate', label: this.i18n.t('rubricAuthoring.gradingPlan.simulation.tabTest') },
+    ];
+  });
+  readonly styleItem = computed(() =>
+    this.draft()?.items.find(item => item.refType === 'DIMENSION' && item.refId === 'STYLE'),
+  );
+  readonly styleChecks = computed<readonly RubricStyleCheck[]>(() => {
+    const checks = this.styleItem()?.configuration.params['styleChecks'];
+    return Array.isArray(checks) ? (checks as RubricStyleCheck[]) : [];
+  });
+
+  /** Lines of the summary at the top, one per problem. */
+  readonly summary = computed<readonly SummaryLine[]>(() => {
+    this.i18n.lang();
+    const draft = this.draft();
+    if (!draft) return [];
+    return this.issues().map(issue => ({
+      where: this.whereOf(draft, issue),
+      text: planIssueText(this.i18n, issue),
+    }));
+  });
+  readonly statusText = computed(() => {
+    this.i18n.lang();
+    const count = this.issues().length;
+    return this.i18n.t(
+      count === 0
+        ? 'rubricAuthoring.gradingPlan.status.ok'
+        : 'rubricAuthoring.gradingPlan.status.issues',
+      { count },
+    );
+  });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.promptRequest?.unsubscribe();
+      this.simulationRequest?.unsubscribe();
+    });
+    // The prompts to review belong to the saved candidate, whenever AI items wait for approval.
+    effect(() => {
+      const stored = this.stored();
+      const challengeId = this.challengeId();
+      untracked(() => this.loadPrompts(challengeId, stored));
+    });
+  }
+
+  /** Saves from outside the tab (the page header) down the same path. */
+  saveChanges(options?: RubricSaveOptions): void {
+    const draft = this.draft();
+    if (!this.canSaveChanges() || !draft) {
+      options?.onSettled?.(false);
+      return;
+    }
+    this.saving.set(true);
+    this.service.save(this.challengeId(), this.expectedCandidateId(), draft).subscribe({
+      next: saved => {
+        this.state.set(saved);
+        this.clearConflict();
+        this.saving.set(false);
+        this.serverIssues.set([]);
+        this.rejectedAsWhole.set(false);
+        if (!options?.quietSuccess) {
+          const active =
+            !!saved.active && saved.active.planVersionId === saved.candidate?.planVersionId;
+          this.toast.success(
+            this.i18n.t(
+              active
+                ? 'rubricAuthoring.gradingPlan.saved.active'
+                : 'rubricAuthoring.gradingPlan.saved.waiting',
+            ),
+          );
+        }
+        options?.onSettled?.(true);
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.handleSaveError(error);
+        options?.onSettled?.(false);
+      },
+    });
+  }
+
+  /** Goes back to the last saved plan. */
+  discardChanges(): void {
+    if (this.saving()) return;
+    if (this.conflict()) {
+      this.loadCurrent();
+      return;
+    }
+    this.draft.set(this.base());
+    this.serverIssues.set([]);
+    this.rejectedAsWhole.set(false);
+    this.presetKey.set(CUSTOM_PRESET_KEY);
+  }
+
+  reload(): void {
+    this.state.reload();
+  }
+
+  simulate(cases: readonly PlanSimulationCaseInput[]): void {
+    const document = this.draft();
+    if (!document || this.simulationLoading() || this.clientIssues().length > 0) return;
+    this.simulationRequest?.unsubscribe();
+    this.simulationResult.set(null);
+    this.simulationFailed.set(false);
+    this.simulationLoading.set(true);
+    const submittedDraft = JSON.stringify(document);
+    this.simulationRequest = this.service.simulate(this.challengeId(), document, cases).subscribe({
+      next: result => {
+        if (JSON.stringify(this.draft()) === submittedDraft) this.simulationResult.set(result);
+        this.simulationLoading.set(false);
+      },
+      error: () => {
+        this.simulationLoading.set(false);
+        this.simulationFailed.set(true);
+      },
+    });
+  }
+
+  clearSimulation(): void {
+    this.simulationResult.set(null);
+    this.simulationFailed.set(false);
+  }
+
+  /** After a conflict: drops the teacher's edits and shows the plan the backend holds. */
+  loadCurrent(): void {
+    const latest = this.conflict();
+    if (!latest) return;
+    this.state.set(latest);
+    this.clearConflict();
+    this.serverIssues.set([]);
+    this.rejectedAsWhole.set(false);
+    this.presetKey.set(CUSTOM_PRESET_KEY);
+  }
+
+  /** After a conflict: keeps editing; the next save is made on top of the current candidate. */
+  keepEditing(): void {
+    this.conflictNotice.set(false);
+  }
+
+  // Editing.
+  selectItem(key: string): void {
+    this.selectedKey.set(key);
+  }
+
+  changeItem(index: number, change: PlanItemChange): void {
+    this.updateItem(index, item => ({
+      ...item,
+      weight: change.weight ?? item.weight,
+      minimum: change.minimum === undefined ? item.minimum : change.minimum,
+      priority: change.priority ?? item.priority,
+      configuration: {
+        ...item.configuration,
+        label: change.label ?? item.configuration.label,
+        description: change.description ?? item.configuration.description,
+      },
+    }));
+  }
+
+  removeItem(index: number): void {
+    const draft = this.draft();
+    if (!draft || this.saving()) return;
+    const gone = draft.items[index];
+    const remaining = draft.items.filter((_, position) => position !== index);
+    this.edit({ ...draft, items: remaining });
+    if (this.activeKey() !== planItemKey(gone.itemId)) return;
+    const neighbour = remaining[index] ?? remaining[index - 1];
+    const key = neighbour ? planItemKey(neighbour.itemId) : 'instructions';
+    this.selectedKey.set(key);
+    // The button that had the focus went with its row: hand the focus to the open one.
+    afterNextRender(() => this.nav()?.focusItem(key), { injector: this.injector });
+  }
+
+  addDimension(dimension: PlanDimension): void {
+    this.append(newDimensionItem(dimension, this.usedIds(), this.defaultStyleChecks()));
+  }
+
+  addCriterion(criterion: CatalogCriterion): void {
+    this.append(newCatalogItem(criterion, this.usedIds(), defaultParams(criterion)));
+  }
+
+  /** A parameter of a catalog criterion changed. */
+  changeParam(index: number, change: PlanParamChange): void {
+    this.updateItem(index, item => ({
+      ...item,
+      configuration: {
+        ...item.configuration,
+        params: { ...item.configuration.params, [paramKey(change.id)]: change.value },
+      },
+    }));
+  }
+
+  /** What the catalog says about the criterion of an item, for its panel. */
+  criterionOf(item: GradingPlanItem): CatalogCriterion | undefined {
+    return item.refType === 'CATALOG_CRITERION' ? this.catalogById().get(item.refId) : undefined;
+  }
+
+  categoryName(item: GradingPlanItem): string {
+    return this.categoryOf().get(item.refId) ?? '';
+  }
+
+  supportOf(item: GradingPlanItem): CriterionSupport {
+    const criterion = this.criterionOf(item);
+    return criterion
+      ? criterionSupport(criterion, this.language())
+      : { applicability: 'APPLICABLE', reason: '' };
+  }
+
+  addAi(criterion: NewAiCriterion): void {
+    this.append(newLlmItem(criterion.label, criterion.description, this.usedIds()));
+  }
+
+  changeSections(sections: readonly LlmGradingInstructionSection[]): void {
+    const draft = this.draft();
+    if (draft) this.edit({ ...draft, instructionSections: sections });
+  }
+
+  changeThreshold(text: string): void {
+    const draft = this.draft();
+    if (draft) this.edit({ ...draft, passingThreshold: text.trim() === '' ? NaN : Number(text) });
+  }
+
+  adjustWeights(): void {
+    const draft = this.draft();
+    if (draft && !this.saving()) this.edit({ ...draft, items: adjustPlanWeights(draft.items) });
+  }
+
+  choosePreset(id: string): void {
+    const draft = this.draft();
+    const presets = this.presetsResource.hasValue() ? this.presetsResource.value().presets : [];
+    const preset = presets.find(candidate => candidate.id === id);
+    if (!draft || !preset) {
+      this.presetKey.set(CUSTOM_PRESET_KEY);
+      return;
+    }
+    const criteria = [...this.catalogById().values()].filter(
+      criterion => criterionSupport(criterion, this.language()).applicability !== 'NOT_APPLICABLE',
+    );
+    this.edit(
+      planFromPreset(
+        preset,
+        draft.language,
+        this.applicableDimensions(),
+        criteria,
+        draft.instructionSections,
+      ),
+    );
+    this.presetKey.set(id);
+    this.selectedKey.set(null);
+  }
+
+  applyStyleChecks(checks: readonly RubricStyleCheck[]): void {
+    const index = this.draft()?.items.findIndex(item => item === this.styleItem()) ?? -1;
+    if (index < 0) return;
+    this.updateItem(index, item => ({
+      ...item,
+      configuration: {
+        ...item.configuration,
+        params: { ...item.configuration.params, styleChecks: [...checks] },
+      },
+    }));
+  }
+
+  // Prompts.
+  /** The prompt review of an AI item, only while the saved item is the one on screen. */
+  showPrompt(item: GradingPlanItem): boolean {
+    if (item.source !== 'NON_DETERMINISTIC' || !this.pendingItemIds().includes(item.itemId)) {
+      return false;
+    }
+    const saved = this.stored()?.candidate?.document.items.find(
+      candidate => candidate.itemId === item.itemId,
+    );
+    return (
+      !!saved &&
+      saved.configuration.label === item.configuration.label &&
+      saved.configuration.description === item.configuration.description
+    );
+  }
+
+  promptOf(itemId: string): PlanPromptEntry | null {
+    return this.prompts().find(entry => entry.itemId === itemId) ?? null;
+  }
+
+  retryPrompts(): void {
+    this.loadPrompts(this.challengeId(), this.stored());
+  }
+
+  approvePrompt(entry: PlanPromptEntry): void {
+    if (this.approving() !== null) return;
+    const challengeId = this.challengeId();
+    this.approving.set(entry.itemId);
+    this.service
+      .approvePrompt(challengeId, entry.planVersionId, entry.itemId, entry.prompt)
+      .pipe(switchMap(() => this.service.read(challengeId)))
+      .subscribe({
+        next: state => {
+          // Approval refreshes the saved plan resource with a new object identity. Keep any edits
+          // made before or during that request instead of letting linkedSignal reset the draft.
+          const currentDraft = this.draft();
+          const hasPendingEdits = this.isDirty();
+          this.approving.set(null);
+          this.state.set(state);
+          if (hasPendingEdits && currentDraft) this.draft.set(currentDraft);
+          this.toast.success(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approvedToast'));
+        },
+        error: () => {
+          this.approving.set(null);
+          this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approveError'));
+          // The prompt may have changed under the hash that was sent: read it again, never retry it.
+          this.loadPrompts(challengeId, this.stored());
+        },
+      });
+  }
+
+  // Helpers for the template.
+  itemKey(itemId: string): string {
+    return planItemKey(itemId);
+  }
+
+  issuesOfItem(index: number): readonly PlanIssue[] {
+    return this.issues().filter(issue => issue.target === 'item' && issue.index === index);
+  }
+
+  sectionIssues(): readonly PlanIssue[] {
+    return this.issues().filter(issue => issue.target === 'section');
+  }
+
+  thresholdError(): string {
+    const issue = this.issues().find(candidate => candidate.target === 'threshold');
+    return issue ? planIssueText(this.i18n, issue) : '';
+  }
+
+  /** The value of the threshold field: empty while it holds no number. */
+  thresholdText(): string {
+    const value = this.draft()?.passingThreshold;
+    return value === undefined || Number.isNaN(value) ? '' : String(value);
+  }
+
+  /** The candidate the next save starts from: the one the backend holds after a conflict. */
+  private expectedCandidateId(): string | null {
+    const latest = this.conflict();
+    return (latest ? latest.candidate : this.stored()?.candidate)?.planVersionId ?? null;
+  }
+
+  private clearConflict(): void {
+    this.conflict.set(null);
+    this.conflictNotice.set(false);
+  }
+
+  private usedIds(): readonly string[] {
+    return (this.draft()?.items ?? []).map(item => item.itemId);
+  }
+
+  private append(item: GradingPlanItem): void {
+    const draft = this.draft();
+    if (!draft || this.full()) return;
+    this.edit({ ...draft, items: [...draft.items, item] });
+    this.selectedKey.set(planItemKey(item.itemId));
+    this.addOpen.set(false);
+  }
+
+  private updateItem(index: number, change: (item: GradingPlanItem) => GradingPlanItem): void {
+    const draft = this.draft();
+    if (!draft) return;
+    this.edit({
+      ...draft,
+      items: draft.items.map((item, position) => (position === index ? change(item) : item)),
+    });
+  }
+
+  /** Every edit by hand clears what the backend said about the previous version of the draft. */
+  private edit(next: GradingPlanDocument): void {
+    this.draft.set(next);
+    this.clearSimulation();
+    this.serverIssues.set([]);
+    this.rejectedAsWhole.set(false);
+    this.presetKey.set(CUSTOM_PRESET_KEY);
+  }
+
+  private whereOf(draft: GradingPlanDocument, issue: PlanIssue): string {
+    if (issue.target === 'item' && issue.index !== null) {
+      const item = draft.items[issue.index];
+      if (!item) return '';
+      return item.refType === 'DIMENSION'
+        ? this.i18n.t(`rubricAuthoring.dimensions.${item.refId.toLowerCase()}`)
+        : item.configuration.label || this.i18n.t('rubricAuthoring.plan.untitled');
+    }
+    if (issue.target === 'section') return this.i18n.t('rubricAuthoring.plan.instructions');
+    if (issue.target === 'threshold') return this.i18n.t('rubricAuthoring.plan.approveTitle');
+    return '';
+  }
+
+  private loadPrompts(challengeId: string, stored: GradingPlanState | undefined): void {
+    this.promptRequest?.unsubscribe();
+    const version = stored?.candidate?.planVersionId;
+    this.promptsFailed.set(false);
+    if (!version || (stored?.pendingPromptItemIds.length ?? 0) === 0) {
+      this.prompts.set([]);
+      this.promptsLoading.set(false);
+      return;
+    }
+    this.promptsLoading.set(true);
+    this.promptRequest = this.service.prompts(challengeId, version).subscribe({
+      next: entries => {
+        this.prompts.set(entries);
+        this.promptsLoading.set(false);
+      },
+      error: () => {
+        this.promptsLoading.set(false);
+        this.promptsFailed.set(true);
+      },
+    });
+  }
+
+  private handleSaveError(error: unknown): void {
+    if (error instanceof GradingPlanWriteError && error.isConflict) {
+      // The candidate changed meanwhile: the edits stay and the teacher chooses what to do.
+      this.service.read(this.challengeId()).subscribe({
+        next: latest => {
+          this.conflict.set(latest);
+          this.conflictNotice.set(true);
+          this.toast.warning(this.i18n.t('rubricAuthoring.gradingPlan.conflict'));
+        },
+        error: () => this.toast.error(this.i18n.t('rubricAuthoring.saveError')),
+      });
+      return;
+    }
+    if (error instanceof GradingPlanWriteError && error.issues.length > 0) {
+      this.serverIssues.set(locateServerIssues(error.issues));
+      this.toast.error(this.i18n.t('rubricAuthoring.saveInvalid'));
+      return;
+    }
+    if (error instanceof GradingPlanWriteError && error.isSemantic) {
+      this.rejectedAsWhole.set(true);
+      this.toast.error(
+        this.i18n.t('rubricAuthoring.invalid'),
+        this.i18n.t('rubricAuthoring.gradingPlan.invalidDetail'),
+      );
+      return;
+    }
+    // The backend text never reaches the toast: say it in our own words.
+    this.toast.error(
+      this.i18n.t(
+        error instanceof GradingPlanWriteError && error.status === 403
+          ? 'llmGradingRubric.errors.forbidden'
+          : 'rubricAuthoring.saveError',
+      ),
+    );
+  }
+}

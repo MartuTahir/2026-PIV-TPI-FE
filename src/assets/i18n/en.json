@@ -617,6 +617,14 @@
     "relogin": "Sign in"
   },
   "practicalReview": {
+    "sql": {
+      "loading": "Loading the submitted query…",
+      "failed": "Could not load the query",
+      "failedBody": "The query could not be retrieved. Retry to load it again.",
+      "filename": "Submitted query.sql",
+      "absent": "No submitted query",
+      "absentBody": "This attempt has no SQL query saved at submission."
+    },
     "tabs": {
       "summary": {
         "title": "Summary",
@@ -790,16 +798,18 @@
       "PERFORMANCE": "Performance",
       "COMPLEXITY": "Complexity",
       "STYLE": "Style",
-      "GENERAL": "General"
+      "GENERAL": "General",
+      "CUSTOM_CRITERIA": "Teacher criteria"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Waiting for execution",
       "NOT_APPLICABLE": "Does not apply",
-      "NOT_GRADED": "Not graded"
+      "NOT_GRADED": "Not graded",
+      "PENDING_REVIEW": "Pending teacher review"
     },
     "breakdown": {
-      "title": "Breakdown by dimension",
-      "scope": "Each dimension has a partial score, a weight and a contribution to the technical quality.",
+      "title": "How your result was computed",
+      "scope": "Each evaluation has a weight, a score and a contribution to the result.",
       "partialScore": "{{ score }} out of 100",
       "score": "Partial score",
       "weight": "Weight",
@@ -924,6 +934,8 @@
     },
     "delivery": {
       "title": "Your submission",
+      "metadataFailed": "Could not load the challenge details",
+      "metadataFailedBody": "The submission is retrieved separately. Retry to load the challenge details and identify the correct submission viewer.",
       "submittedAt": "Submitted on",
       "elapsed": "Time between attempt creation and submission",
       "version": "Submitted version"
@@ -1072,6 +1084,7 @@
     },
     "teacher": {
       "back": "Back to tracking",
+      "crumbTracking": "Tracking",
       "openDelivery": "View the delivery",
       "tabs": {
         "summary": {
@@ -1143,6 +1156,125 @@
         "endLine": "The end line must be greater than or equal to the start line."
       },
       "requiredText": "This text cannot be left empty."
+    },
+    "resultBreakdown": {
+      "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
+      "caption": "Result breakdown by evaluation",
+      "columns": {
+        "name": "Evaluation",
+        "weight": "Weight",
+        "score": "Score",
+        "contribution": "Points it adds"
+      },
+      "percent": "{{ value }}%",
+      "scoreOf": "{{ score }} / 100",
+      "belowMinimum": "Below the minimum",
+      "meetsMinimumMarker": "Meets the minimum:",
+      "capped": "Adds nothing",
+      "state": {
+        "graded": "Graded",
+        "pending": "Pending",
+        "pendingReview": "Under teacher review",
+        "notApplicable": "Does not apply",
+        "notGraded": "Not graded"
+      },
+      "found": "What we found",
+      "noEvidence": "The correction reported no details for this evaluation.",
+      "showMore": "Show {{ count }} more",
+      "lines": {
+        "tests": "{{ passed }} of {{ total }} test cases passed.",
+        "failedCases": "Failed: {{ cases }}.",
+        "suite": "Suite {{ id }}: {{ detail }}.",
+        "suitePoints": "{{ earned }} of {{ max }} points",
+        "suiteApproved": "passed",
+        "suiteNotApproved": "not passed",
+        "avgTime": "Average execution time: {{ value }} ms.",
+        "avgRam": "Average memory: {{ value }}.",
+        "timeouts": "{{ count }} cases ran out of time."
+      },
+      "grader": {
+        "automatic": "Automatic",
+        "automaticHelp": "The system grades it with fixed rules: the same submission always gets the same result.",
+        "ai": "With AI",
+        "aiHelp": "An AI grades it following your teacher's criteria, so it comes with what it found in your code."
+      },
+      "measuredBy": {
+        "SANDBOX": "Running your code against test cases",
+        "STATIC": "Reading your code, without running it"
+      },
+      "facts": {
+        "grader": "Grading",
+        "measuredBy": "How it is measured",
+        "criterion": "Criterion",
+        "minimum": "Minimum",
+        "minimumValue": "{{ value }} / 100",
+        "minimumCorrectness": "{{ value }} / 100 for the other evaluations to count",
+        "configuredWeight": "Configured weight",
+        "styleChecks": "Style criteria",
+        "contribution": "Adds"
+      },
+      "account": {
+        "graded": "{{ score }} × {{ weight }}% = {{ contribution }} points",
+        "notGraded": "{{ state }} · worth {{ weight }}% of the result",
+        "capped": "It adds nothing because correctness stayed below its minimum."
+      },
+      "description": {
+        "CORRECTNESS": "How many test cases your solution passes. It is the main evaluation: below its minimum, the others add nothing.",
+        "PERFORMANCE": "Execution time and memory of your solution in the test cases.",
+        "COMPLEXITY": "Structural complexity of your code: nesting and branching.",
+        "STYLE": "Naming conventions and method size.",
+        "CUSTOM_CRITERIA": "Criteria your teacher configured for this challenge."
+      },
+      "total": {
+        "quality": "Technical quality",
+        "criteria": "Correction result"
+      },
+      "rectified": {
+        "title": "The grade was corrected after this correction",
+        "body": "The breakdown shows the original correction; the current grade is the one in the header."
+      }
+    },
+    "resultSummary": {
+      "checksLabel": "Reasons for the result",
+      "status": {
+        "pass": "Met:",
+        "fail": "Not met:",
+        "pending": "Pending:",
+        "off": "Adds nothing:"
+      },
+      "result": "Challenge result",
+      "pending": "Pending",
+      "notCourseGrade": "It is not your course grade",
+      "experience": "Experience",
+      "experienceEarned": "XP earned",
+      "noExperience": "No XP",
+      "thisAttempt": "in this attempt",
+      "whenDone": "when it ends",
+      "coins": "+{{ value }} coins",
+      "verdict": {
+        "passed": "You passed the challenge.",
+        "passedOver": "You scored more than {{ value }} points and met every condition.",
+        "failed": "You did not pass the challenge.",
+        "failedUnder": "Your result did not reach {{ value }} points.",
+        "failedMinimum": "Your result is over {{ value }} points, but {{ names }} stayed below its minimum.",
+        "failedMinimumOnly": "{{ names }} stayed below its minimum.",
+        "pending": "The correction has not finished yet."
+      },
+      "check": {
+        "over": "More than {{ value }} points",
+        "atLeast": "{{ value }} points or more",
+        "minimum": "{{ name }}: at least {{ value }}",
+        "percent": "{{ value }}%",
+        "pending": "Pending",
+        "capped": "{{ name }} adds nothing (correctness below its minimum)"
+      },
+      "segmentPending": "pending",
+      "marker": {
+        "over": "To pass: more than {{ value }}",
+        "atLeast": "To pass: {{ value }} or more"
+      },
+      "gateFlag": "{{ name }} below the minimum",
+      "barTotal": "Total {{ value }} of 100"
     }
   },
   "challengeForm": {
@@ -1714,6 +1846,105 @@
         "counts": "Signals: {{ count }} · Events: {{ events }}",
         "chainReason": "These records have a continuity link that does not match the expected value. This is a sequence-integrity issue, not a conclusion about the content or the student's conduct.",
         "notice": "This summary covers the entire attempt, not just the selected period. These signals may guide a review of possible copying or unauthorized use; they do not prove plagiarism or cheating. An event may appear in several signal types.",
+        "sections": {
+          "integrity": {
+            "title": "Evidence reliability",
+            "count": "Notices: {{ count }}",
+            "description": "Notices about how complete or reliable the records of this attempt are. They say nothing about the student’s conduct."
+          },
+          "technical": {
+            "title": "Technical notes",
+            "count": "Notes: {{ count }}",
+            "description": "Connection, clock and device context that explains gaps in the timeline. They are not signs of copying."
+          }
+        },
+        "explainLabels": {
+          "what": "What happened",
+          "why": "Why it was flagged",
+          "limit": "What it does not prove"
+        },
+        "explain": {
+          "pasteBurstVsAi": {
+            "what": "A large block of text was pasted shortly after an AI tutor response, and it closely matches that response.",
+            "why": "It is the most direct sign that part of the code may have come from the AI instead of being written in the editor.",
+            "limit": "It does not prove misconduct: the AI tutor may be allowed, and the student may have pasted a suggestion they chose to use."
+          },
+          "externalPaste": {
+            "what": "A large block of text was pasted that had not been copied inside the editor first, so it came from outside the application.",
+            "why": "Code coming from elsewhere (a website, another program or another file) deserves a look, especially if it solves much of the challenge.",
+            "limit": "On its own it does not indicate copying: it may be their own material, allowed notes or an example from the statement."
+          },
+          "pasteAfterFocusLoss": {
+            "what": "The student left the application and, on coming back, pasted a large block of text that had not been copied in the editor.",
+            "why": "It combines two facts: they were somewhere else and brought text from there. It is the clearest pattern of outside help.",
+            "limit": "They may have consulted their own notes or allowed documentation."
+          },
+          "suddenCompletion": {
+            "what": "A single edit added a lot of code at once, with no recorded paste to explain it.",
+            "why": "Writing that much code in an instant is not normal: it may come from an outside tool or from a paste the editor did not record.",
+            "limit": "Autocomplete, automatic formatting or a personal template also produce large changes."
+          },
+          "typingPaceExceeded": {
+            "what": "In a short span, more code per minute was written than a person can sustainably type.",
+            "why": "A sustained pace that high suggests the text is not being typed but inserted.",
+            "limit": "A very fast typist or autocomplete can approach that pace. Check the content before concluding."
+          },
+          "unexplainedDiffLines": {
+            "what": "A submission brought lines of code that no edit recorded in the editor explains.",
+            "why": "The code may have been written outside the application and uploaded without going through the editor.",
+            "limit": "It may be a generated file, a formatting pass or an edit that was not recorded."
+          },
+          "pushWithoutTelemetry": {
+            "what": "A submission was accepted with no recorded editing activity in the minutes before.",
+            "why": "If there was no typing or terminal use before submitting, the code may have been prepared outside the application.",
+            "limit": "A connection loss in the application can leave the earlier activity unrecorded."
+          },
+          "chainBreak": {
+            "what": "The session’s record sequence does not chain as it should at this point.",
+            "why": "The records of that stretch may be incomplete or altered, so they should be taken with caution.",
+            "limit": "It is a data integrity problem, not a conclusion about the content or the student’s conduct."
+          },
+          "imageDigestMismatch": {
+            "what": "The runtime environment reported by the application does not match the one configured for the challenge.",
+            "why": "The results of the runs in that stretch may not be comparable with other students’.",
+            "limit": "It says nothing about the student’s conduct: it is usually an outdated installation."
+          },
+          "unexplainedGap": {
+            "what": "There is a stretch in which the application stopped sending records.",
+            "why": "It explains why the timeline has a gap at that moment.",
+            "limit": "Usually a connection loss or a computer in sleep mode. It is not a sign of copying."
+          },
+          "clockSkew": {
+            "what": "The declared send time and the recorded time differ.",
+            "why": "It may slightly shift the times shown in the timeline.",
+            "limit": "It is usually due to the network, waiting or retries. It is not a sign of copying nor proof of a clock change."
+          },
+          "deviceChanged": {
+            "what": "The attempt continued from another installation of the application.",
+            "why": "It tells you part of the records comes from another computer.",
+            "limit": "Reinstalling or switching computers is normal. It is not a sign of copying."
+          },
+          "egressBlocked": {
+            "what": "The environment blocked a connection attempt to a site that is not allowed.",
+            "why": "It is context about what the program tried to do during a run.",
+            "limit": "Many programs try to connect on their own. It does not indicate the student was looking for help."
+          },
+          "unknown": {
+            "what": "The system recorded a signal this screen cannot describe yet.",
+            "why": "It is shown so it does not go unnoticed.",
+            "limit": "An automatic signal does not prove plagiarism or cheating."
+          }
+        },
+        "facts": {
+          "pasteBurstVsAi": "Pasted {{ chars }} characters, {{ similarity }}% similar to the AI response, within {{ window }} s of it.",
+          "externalPaste": "Pasted {{ chars }} characters into {{ file }}.",
+          "pasteAfterFocusLoss": "Was out of the application for {{ absence }} s and pasted {{ chars }} characters {{ after }} s after returning.",
+          "suddenCompletion": "{{ chars }} characters were added at once in {{ file }}.",
+          "typingPaceExceeded": "{{ chars }} characters in {{ edits }} edits: {{ rate }} per minute (the limit considered is {{ max }}).",
+          "unexplainedDiffLines": "{{ added }} lines added and {{ removed }} removed with no edit that explains them.",
+          "pushWithoutTelemetry": "There was no recorded activity in the {{ minutes }} min before the submission.",
+          "egressBlocked": "{{ count }} connection attempts to {{ host }}."
+        },
         "types": {
           "chainBreak": "Inconsistent event sequence",
           "unexplainedGap": "Unexplained gap in recorded activity",
@@ -1724,6 +1955,10 @@
           "imageDigestMismatch": "Environment differs from configuration",
           "deviceChanged": "Device change",
           "egressBlocked": "Blocked unauthorized connection",
+          "externalPaste": "Large paste from outside the editor",
+          "pasteAfterFocusLoss": "Large paste after returning from another application",
+          "suddenCompletion": "Code added all at once",
+          "typingPaceExceeded": "Non-human writing pace",
           "unknown": "Other review signal"
         }
       },
@@ -2173,7 +2408,11 @@
         "unexplainedDiffLines": "The push contains lines not explained by edit events.",
         "imageDigestMismatch": "A reported image is not in the challenge configuration.",
         "deviceChanged": "The attempt continued on another device (the installation changed).",
-        "egressBlocked": "Connection attempts to a disallowed host were blocked."
+        "egressBlocked": "Connection attempts to a disallowed host were blocked.",
+        "externalPaste": "A large block that did not come from the editor was pasted.",
+        "pasteAfterFocusLoss": "A large block was pasted after returning from another application.",
+        "suddenCompletion": "A lot of code was added at once with no paste to explain it.",
+        "typingPaceExceeded": "Code was written faster than a person can type."
       }
     },
     "gaps": {
@@ -2528,13 +2767,13 @@
     "noDueDate": "No deadline",
     "unavailableDate": "Date unavailable",
     "coins": "Coins",
-    "xpMultiplier": "XP multiplier",
     "multiplier": "{{ value }}×",
     "engineDefault": "Default",
     "defaultRewards": "Default rewards",
     "retriesValue": "{{ count }} retries",
     "coinsValue": "{{ count }} coins",
-    "xpValue": "{{ value }}× XP",
+    "xpValue": "up to {{ value }} XP",
+    "xpFlatValue": "{{ value }} XP",
     "createdAt": "Created",
     "closeDetails": "Close details",
     "details": "More information",
@@ -2700,6 +2939,7 @@
     "challenge": "Challenge",
     "breadcrumb": "Tracking",
     "back": "Back to challenge",
+    "backToCourse": "Back to course",
     "navigation": "Breadcrumb",
     "cohort": "Cohort",
     "missingContextTitle": "Course context is missing",
@@ -2719,6 +2959,10 @@
     "finished": "Finished",
     "finishedHint": "Includes cancelled, expired and abandoned",
     "notStarted": "Not started",
+    "appealedQuestions": "Questions with appeal",
+    "appealsTooltip": "Student appeals pending review for this questionnaire",
+    "appealsError": "Could not check appeals",
+    "appealsNoContent": "No questionnaire associated",
     "summaryNote": "The summary counts unique students by their latest attempt; the table shows one row per attempt. Includes active enrollments and former students with attempts. The score is the raw value reported by the grader, with no fixed scale.",
     "otherCount": "Other states: {{ count }}.",
     "empty": "No students or submissions",
@@ -2949,7 +3193,7 @@
     "countedAttempt": "What it does: which attempt sets the result when there are several: Best (highest score), Last (most recent) or First passed. When: Last to evaluate the final state. Watch out: with Last, a worse attempt lowers the grade. It does not apply with a single attempt.",
     "retryPenaltyPercent": "What it does: discount (0 to 100 %) applied to the score for each retry. When: to discourage trial and error. Watch out: it has no effect with a single attempt.",
     "coins": "Amount of coins the student receives as a reward upon passing the challenge. If you enter 0, it grants no reward.\nIf left empty, it awards the default standard amount, which is higher if the challenge is set as mandatory.",
-    "xpMultiplier": "Experience points the student receives as a reward upon passing the challenge. If you enter 0, it grants no experience.\nIf left empty, the challenge automatically awards the standard experience points set for the chosen difficulty.",
+    "xp": "Award rule: Flat gives this fixed amount when the student passes, regardless of score. Maximum proportional gives up to this amount for a full score and the proportional share for a lower passing score.\nIf left empty, the challenge awards the standard experience of the chosen difficulty. The allowed range depends on difficulty.",
     "qualityVariationEnabled": "What it does: applies the quality and resolution-time variation to the reward. When: active to reward good, fast work. Watch out: turning it off gives everyone the base reward, regardless of quality or time.",
     "aiAdjustmentEnabled": "What it does: applies the AI-use bonus or penalty to the reward. When: turn it on if AI use should have consequences. Watch out: turning it off ignores how AI was used.",
     "itemsAllowed": "Allows students to use inventory items (such as failure shields or point boosters) while solving the challenge.\nIf turned off, students cannot reserve any helper items for this challenge.",
@@ -2978,7 +3222,7 @@
       "retryPenaltyPercent": "0 (no penalty)",
       "coinsMandatory": "Standard for a mandatory challenge",
       "coinsOptional": "Standard for an optional challenge",
-      "xpMultiplier": "Choose the difficulty",
+      "xp": "Choose the difficulty",
       "maxItemsPerAttempt": "No limit",
       "coinsStandard": "Engine standard"
     },
@@ -3008,8 +3252,7 @@
     },
     "validation": {
       "range": "Enter a value between {{ min }} and {{ max }}.",
-      "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals.",
-      "xpPoints": "Enter between 0 and {{ maximum }} points.",
+      "xpPoints": "Enter a whole number between {{ min }} and {{ maximum }}.",
       "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
       "effectsTooMany": "Up to {{ maximum }} effects are allowed."
     },
@@ -3026,9 +3269,11 @@
     "rewards": {
       "title": "Rewards",
       "coins": "Coins on approval",
-      "xpMultiplier": "Experience",
+      "xp": "Maximum XP to award",
       "qualityVariationEnabled": "Apply quality variation (PAR-04)",
-      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)"
+      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)",
+      "xpFlat": "XP to award",
+      "xpHelpName": "XP award rule"
     },
     "items": {
       "title": "Items",
@@ -3253,7 +3498,8 @@
     },
     "languages": {
       "es": "Spanish",
-      "en": "English"
+      "en": "English",
+      "pt": "Portuguese"
     }
   },
   "auth": {
@@ -3517,6 +3763,9 @@
       "reLogin": "Sign in again",
       "checking": "Checking…",
       "check": "Check status",
+      "checkErrorTitle": "We couldn't check the status",
+      "checkErrorDescription": "Please try again in a few seconds.",
+      "retry": "Try again",
       "logout": "Sign out",
       "logoutConfirm": {
         "title": "Sign out?",
@@ -4249,6 +4498,11 @@
         "title": "Dyslexia mode",
         "step1": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on."
       },
+      "whitelistRequest": {
+        "title": "Request access",
+        "step1": "You ask for a colleague's or assistant's email to be enabled before they sign up.",
+        "step2": "An administrator or manager reviews the request. The email must be institutional."
+      },
       "signOut": {
         "title": "Sign out",
         "step1": "Sign out on this device when you use public or shared computers.",
@@ -4490,10 +4744,10 @@
     },
     "preview": {
       "title": "Preview",
-      "summary": "How the student will see this question",
-      "loading": "Loading preview…",
-      "error": "We couldn't load the preview.",
-      "retry": "Try again"
+      "subtitle": "How the student will see it: without any marked answer.",
+      "loading": "Loading quiz...",
+      "errorTitle": "Could not load quiz",
+      "errorDescription": "The quiz does not exist or does not belong to you."
     },
     "score": {
       "title": "Total score",
@@ -5442,7 +5696,21 @@
       "raise": "Raise bid",
       "withdraw": "Withdraw bid",
       "notEnough": "Insufficient balance (available: {{ n }})",
-      "raiseHint": "Minimum {{ n }} coins (already held: {{ held }})",
+      "raiseHint": "Your bid: {{ held }} · Min. total: {{ n }} (+{{ diff }} from balance)",
+      "raiseActive": "New total: {{ total }} (+{{ extra }} from balance)",
+      "bidActive": "Total to bid: {{ total }} coins",
+      "details": {
+        "open": "View auction details",
+        "lotDescriptionTitle": "Item description",
+        "auctionInfoTitle": "Auction information",
+        "bestBidLabel": "Best bid",
+        "baseAmountLabel": "Starting price",
+        "minIncrementLabel": "Minimum increment",
+        "closesLabel": "Closes in",
+        "rulesTitle": "Bidding rules",
+        "mySituationTitle": "Your participation",
+        "myBidAmount": "{{ n }} coins"
+      },
       "minHint": "Minimum {{ n }} coins",
       "errorMin": "Minimum bid allowed is {{ n }}",
       "errorMax": "Maximum bid allowed with your balance is {{ n }}",
@@ -6616,7 +6884,10 @@
       "difusion": "Broadcast",
       "activeContacts": "Active contacts",
       "online": "{{ count }} online",
-      "unreadConversations": "{{ count }} unread conversations"
+      "unreadConversations": "{{ count }} unread conversations",
+      "expand": "Expand chat",
+      "collapse": "Collapse chat",
+      "expandedOverlay": "Expanded chat"
     },
     "expanded": {
       "empty": {
@@ -6709,8 +6980,8 @@
       "empty": "No participants match that name."
     },
     "difusion": {
-      "sent": "You sent the broadcast to {{ count }} people",
-      "sendFailed": "The broadcast stayed in this browser's history. The server has not stored it yet.",
+      "sent": "You sent the message to {{ count }} people",
+      "sendFailed": "We could not send the broadcast message. Check your connection and try again: the text is still in the field.",
       "history": "History",
       "historyEmpty": "Pick a broadcast or send the first message.",
       "recipients": "{{ count }} recipients",
@@ -6727,7 +6998,44 @@
       "send": "Send individually",
       "page": "{{ page }}/{{ total }}",
       "previousPage": "Previous messages",
-      "nextPage": "Next messages"
+      "nextPage": "Next messages",
+      "sending": "Sending…",
+      "partial": "Reached {{ sent }} of {{ total }} people",
+      "failedRecipients": "It did not reach: {{ names }}. You can write to them in their own chat.",
+      "unknownRecipient": "someone no longer listed in your courses",
+      "delivered": "Delivered to {{ sent }} of {{ total }}",
+      "failedCount": "{{ count }} not delivered",
+      "messageCount": "{{ count }} messages",
+      "lastSent": "Last sent: {{ when }}",
+      "audienceLocked": "A broadcast always writes to the same people. For another audience, create a new broadcast.",
+      "loading": "Loading broadcasts…",
+      "retry": "Try again",
+      "deleteNamed": "Delete the broadcast {{ name }}",
+      "deleteTitle": "Delete the broadcast “{{ name }}”?",
+      "deleteBody": "The broadcast and its history are deleted. The messages already delivered stay in each person's chat.",
+      "deleteConfirm": "Delete broadcast",
+      "deleting": "Deleting…",
+      "cancel": "Cancel",
+      "deleted": "You deleted the broadcast {{ name }}",
+      "deleteFailed": "We could not delete the broadcast. It is still in your history: try again in a moment.",
+      "coursesLabel": "Courses",
+      "allCourses": "All courses",
+      "selectPeople": "Select people",
+      "selectAll": "Select all",
+      "emptyPeople": "No people in this course.",
+      "selectedSingular": "{{ count }} selected",
+      "selectedPlural": "{{ count }} selected",
+      "errors": {
+        "title": "The message was not sent",
+        "validation": "Check the name, the message and the people you chose.",
+        "forbidden": "Only the person who created the broadcast can keep writing to it. Create a new broadcast for this audience.",
+        "notFound": "This broadcast no longer exists. Create a new one to keep writing.",
+        "conflict": "The broadcast changed while you were sending. Open it again and try once more.",
+        "historyTitle": "We could not load your broadcasts",
+        "history": "Check your connection and try again.",
+        "threadTitle": "We could not open the broadcast",
+        "thread": "You cannot send until you open it again or start a new broadcast."
+      }
     },
     "newGroup": {
       "action": "New group",
@@ -6796,6 +7104,99 @@
       "openError": "The conversation could not be opened.",
       "pickPersonTitle": "Choose who to talk to",
       "pickPersonLead": "On the left you will find your courses, the group room and the people. The message opens in this panel."
+    },
+    "pins": {
+      "title": "Pinned",
+      "badge": "Pinned",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "goTo": "View message",
+      "kind": {
+        "poll": "Poll",
+        "audio": "Voice note"
+      },
+      "pinned": "You pinned the message",
+      "unpinned": "You unpinned the message",
+      "errorTitle": "The pins could not change",
+      "errors": {
+        "limit": "There are already 3 pinned messages. Unpin one to pin this one.",
+        "gone": "That message is no longer available. The pinned list was refreshed.",
+        "forbidden": "Only members of the course channel can pin messages.",
+        "generic": "We could not save the change. Try again in a moment."
+      }
+    },
+    "poll": {
+      "open": "Create poll",
+      "tooltip": "Poll",
+      "eyebrow": "Poll",
+      "single": "One option",
+      "multiple": "Several options",
+      "voters": "{{ count }} voters",
+      "closed": "Closed",
+      "optionsLabel": "Options",
+      "pickUpTo": "Pick up to {{ max }} options",
+      "results": "Results",
+      "yourVote": "Your vote",
+      "result": "{{ count }} votes ({{ percent }} %)",
+      "vote": "Vote",
+      "changeVote": "Change vote",
+      "voting": "Saving…",
+      "close": "Close poll",
+      "createTitle": "New poll",
+      "question": "Question",
+      "questionPlaceholder": "What do you want to ask the course?",
+      "option": "Option {{ number }}",
+      "removeOption": "Remove option {{ number }}",
+      "addOption": "Add option",
+      "modeLabel": "Answers",
+      "modeSingle": "One option",
+      "modeMultiple": "Several options",
+      "cancel": "Cancel",
+      "create": "Post poll",
+      "creating": "Posting…",
+      "errorTitle": "The poll was not posted",
+      "errors": {
+        "closed": "The poll is already closed: it takes no more votes.",
+        "forbidden": "You cannot do that in this poll. Only its creator or a teacher can close it.",
+        "gone": "The poll is no longer available.",
+        "invalid": "Check the poll: it needs a question and at least two options with text.",
+        "generic": "We could not save the poll. Try again in a moment."
+      }
+    },
+    "audio": {
+      "open": "Record voice note",
+      "tooltip": "Record audio",
+      "recorderLabel": "Voice note recorder",
+      "idle": "Press Record to start. The browser will ask for the microphone.",
+      "asking": "Waiting for microphone permission…",
+      "recording": "Recording · {{ time }}",
+      "ready": "Voice note of {{ time }}. Listen to it before sending.",
+      "record": "Record",
+      "stop": "Stop",
+      "cancel": "Cancel",
+      "discard": "Discard",
+      "send": "Send voice note",
+      "sending": "Sending…",
+      "close": "Close",
+      "listen": "Listen to voice note",
+      "listenWithTime": "Listen to voice note · {{ time }}",
+      "loading": "Loading voice note…",
+      "loadFailed": "We could not load the voice note. Try again.",
+      "missing": "The voice note is no longer available.",
+      "playerLabel": "Voice note player, {{ time }}",
+      "previewLabel": "Play the recorded voice note",
+      "noPlayer": "Your browser cannot play voice notes.",
+      "errorTitle": "The voice note cannot be sent",
+      "errors": {
+        "unsupported": "This browser cannot record audio. Try a recent version of Chrome, Edge or Firefox.",
+        "denied": "You did not allow the microphone. Enable it in the browser settings and try again.",
+        "device": "No microphone is available. Check that it is connected and that no other app is using it.",
+        "tooLarge": "The voice note is larger than 16 MB. Record a shorter one.",
+        "empty": "The recording came out empty. Try recording again.",
+        "rejected": "The server did not accept the recording: only webm or ogg voice notes up to 16 MB are allowed.",
+        "forbidden": "You cannot send messages in this conversation.",
+        "generic": "We could not send the voice note. Try again in a moment."
+      }
     }
   },
   "theoretical": {
@@ -7635,6 +8036,16 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "teamNames": {
+      "T01": "Users",
+      "T02": "Courses",
+      "T03": "Challenges",
+      "T05": "Practicals",
+      "T07": "AI evaluation",
+      "T08": "Bank",
+      "T10": "Roadmap",
+      "T12": "Backoffice"
+    },
     "placeholder": {
       "title": "Section under construction",
       "description": "This section is under construction. The team will complete it soon."
@@ -7903,7 +8314,9 @@
           "maxNegative": "The maximum value cannot be negative.",
           "maxPercent": "The maximum percentage cannot be over 100%.",
           "noLimit": "Set at least one limit (minimum or maximum)."
-        }
+        },
+        "editImmutableTitle": "Threshold rule",
+        "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold."
       },
       "notifyModal": {
         "title": "Notify at-risk students",
@@ -7932,6 +8345,21 @@
         }
       },
       "createThreshold": "New threshold",
+      "new": "New",
+      "newItem": {
+        "title": "New",
+        "subtitle": "Choose what you want to create.",
+        "question": "What do you want to create?",
+        "close": "Close",
+        "alert": {
+          "title": "New alert",
+          "description": "A notice for the students of a course, with no threshold behind it."
+        },
+        "threshold": {
+          "title": "New threshold",
+          "description": "The acceptable range of an indicator; outside it, an alert is raised."
+        }
+      },
       "thresholdsCaption": "Configured alert thresholds",
       "manual": {
         "create": "New alert",
@@ -8293,6 +8721,9 @@
       }
     },
     "parameterEditor": {
+      "reasonTooLong": "The reason cannot exceed {{ max }} characters.",
+      "lowXpLine": "“{{ name }}” grants {{ xp }}, less than {{ bases }}.",
+      "discardMessage": "If you leave now, your changes will be lost. To keep them, go back to the form and press “Save change”.",
       "removeAria": "Delete {{ name }}",
       "newOption": "the new option",
       "frequencyLabel": "Update frequency",
@@ -8616,7 +9047,8 @@
         "userNotFound": "That user no longer exists. Refresh the list.",
         "generic": "We could not change the role. Try again."
       },
-      "closeLabel": "Close role panel"
+      "closeLabel": "Close role panel",
+      "title": "Change role"
     },
     "usersList": {
       "title": "Users",
@@ -9328,6 +9760,187 @@
     },
     "backoffice": {
       "ingestion": {
+        "freshnessBadge": {
+          "notUpdated": "Not updated",
+          "refreshFailed": "We could not refresh the freshness. Last known status: {{ status }}.",
+          "noData": "No freshness data",
+          "noSources": "No ingestion sources are registered yet.",
+          "synced": "✓ Data in sync",
+          "syncedDetail": "Every source received events in the last {{ minutes }} min.",
+          "stale": "⚠ Outdated data: {{ minutes }} min ago",
+          "staleNoEvents": "⚠ Outdated data: no events received",
+          "staleDetail": "No recent data from {{ sources }}. Threshold: {{ minutes }} min.",
+          "more": "{{ listed }} and {{ remaining }} more",
+          "delay": "{{ name }} ({{ minutes }} min ago)",
+          "delayNoEvents": "{{ name }} (no events)"
+        },
+        "eventTypes": {
+          "ROSTER_UPDATED": "Student list updated",
+          "STUDENT_ENROLLED": "Student enrolled",
+          "STUDENT_UNENROLLED": "Student unenrolled",
+          "STUDENT_ASSIGNED": "Student assigned",
+          "STUDENT_REMOVED": "Student removed",
+          "ENROLLMENT_REQUESTED": "Enrollment requested",
+          "ENROLLMENT_ACCEPTED": "Enrollment accepted",
+          "ENROLLMENT_REJECTED": "Enrollment rejected",
+          "SURVEY_SUBMITTED": "Survey answered",
+          "COURSE_CREATED": "Course created",
+          "COURSE_ACTIVATED": "Course activated",
+          "COURSE_ARCHIVED": "Course archived",
+          "COURSE_UPDATED": "Course updated",
+          "COURSE_DELETED": "Course deleted",
+          "COURSE_BASE_CREATED": "Base course created",
+          "COURSE_BASE_UPDATED": "Base course updated",
+          "COURSE_MATERIAL_PUBLISHED": "Course material published",
+          "COURSE_MATERIAL_RETIRED": "Course material retired",
+          "COURSE_MATERIAL_UPDATED": "Course material updated",
+          "COURSE_MATERIAL_INGESTION_FAILED": "Material ingestion failed",
+          "COHORT_INVITATIONS_REQUESTED": "Cohort invitations requested",
+          "COHORT_INVITATIONS_SENT": "Cohort invitations sent",
+          "COHORT_CREATED": "Cohort created",
+          "COHORT_ACTIVATED": "Cohort activated",
+          "COHORT_ARCHIVED": "Cohort archived",
+          "COHORT_UPDATED": "Cohort updated",
+          "PROFESSOR_ASSIGNED": "Professor assigned",
+          "PROFESSOR_UNASSIGNED": "Professor unassigned",
+          "PROFESSOR_REMOVED": "Professor removed",
+          "TEACHER_ASSIGNED": "Professor assigned",
+          "TEACHER_UNASSIGNED": "Professor unassigned",
+          "TEACHER_REMOVED": "Professor removed",
+          "CHALLENGE_CREATED": "Challenge created",
+          "CHALLENGE_UPDATED": "Challenge updated",
+          "CHALLENGE_PUBLISHED": "Challenge published",
+          "CHALLENGE_ARCHIVED": "Challenge archived",
+          "CHALLENGE_COMPLETED": "Challenge completed",
+          "CHALLENGE_ABORTED": "Challenge aborted",
+          "ATTEMPT_STARTED": "Attempt started",
+          "ATTEMPT_SUBMITTED": "Submission sent",
+          "ATTEMPT_EVALUATED": "Attempt evaluated",
+          "ATTEMPT_CLOSED": "Attempt closed",
+          "ATTEMPT_EXPIRED": "Attempt expired",
+          "ATTEMPT_CANCELED": "Attempt canceled",
+          "ATTEMPT_CANCELLED": "Attempt canceled",
+          "ATTEMPT_ABANDONED": "Attempt abandoned",
+          "SUBMISSION_RECEIVED": "Submission received",
+          "SUBMISSION_EVALUATED": "Submission evaluated",
+          "SCORE_CALCULATED": "Score calculated",
+          "SCORE_DEFERRED": "Score deferred",
+          "SCORE_DEFERRED_RETRY_EXHAUSTED": "Score retries exhausted",
+          "EVALUATOR_UNAVAILABLE": "Evaluator unavailable",
+          "EVALUATOR_RECOVERED": "Evaluator recovered",
+          "MESSAGE_UNBLOCKED": "Message unblocked",
+          "MODERATION_DECISION_RESOLVED": "Moderation resolved",
+          "CALIBRATION_APPROVED": "Calibration approved",
+          "CALIBRATION_OUT_OF_TOLERANCE": "Calibration out of tolerance",
+          "JAILBREAK_INCIDENT_DETECTED": "Jailbreak incident detected",
+          "BALANCE_CREDITED": "Balance credited",
+          "BALANCE_DEBITED": "Balance debited",
+          "MOVEMENT_REVERSED": "Movement reversed",
+          "LIFE_CREDITED": "Life credited",
+          "LIFE_DEBITED": "Life deducted",
+          "NODE_COMPLETED": "Node completed",
+          "NODE_UNLOCKED": "Node unlocked",
+          "ROADMAP_CREATED": "Roadmap created",
+          "ROADMAP_UPDATED": "Roadmap updated",
+          "MANUAL_STUDENT_NOTICE_REQUESTED": "Manual notice requested",
+          "STUDENT_NOTICE_SENT": "Student notice sent",
+          "NOTIFICATION_SENT": "Notification sent",
+          "GLOBAL_CONFIGURATION_CHANGED": "Global configuration changed",
+          "MODEL_CHANGED": "AI model changed",
+          "STUDENT_AT_HIGH_RISK": "Student at high risk",
+          "EXPORT_READY": "Export ready"
+        },
+        "vocabulary": {
+          "ABANDONED": "abandoned",
+          "ABORTED": "aborted",
+          "ACCEPTED": "accepted",
+          "ACTIVATED": "activated",
+          "APPROVED": "approved",
+          "ARCHIVED": "archived",
+          "ASSIGNED": "assigned",
+          "ATTEMPT": "attempt",
+          "BALANCE": "balance",
+          "BASE": "base",
+          "CALCULATED": "calculated",
+          "CALIBRATION": "calibration",
+          "CANCELED": "canceled",
+          "CANCELLED": "canceled",
+          "CHANGED": "changed",
+          "CHALLENGE": "challenge",
+          "CLOSED": "closed",
+          "COHORT": "cohort",
+          "COMPLETED": "completed",
+          "CONFIGURATION": "configuration",
+          "COURSE": "course",
+          "CREATED": "created",
+          "CREDITED": "credited",
+          "DEBITED": "debited",
+          "DECISION": "decision",
+          "DEFERRED": "deferred",
+          "DELETED": "deleted",
+          "DETECTED": "detected",
+          "ENROLLED": "enrolled",
+          "ENROLLMENT": "enrollment",
+          "EVALUATED": "evaluated",
+          "EVALUATOR": "evaluator",
+          "EVENT": "event",
+          "EXHAUSTED": "exhausted",
+          "EXPIRED": "expired",
+          "EXPORT": "export",
+          "FAILED": "failed",
+          "GLOBAL": "global",
+          "HIGH": "high",
+          "INCIDENT": "incident",
+          "INGESTION": "ingestion",
+          "INVITATIONS": "invitations",
+          "JAILBREAK": "jailbreak",
+          "LIFE": "life",
+          "LIVES": "lives",
+          "MANUAL": "manual",
+          "MATERIAL": "material",
+          "MESSAGE": "message",
+          "MODEL": "model",
+          "MODERATION": "moderation",
+          "MOVEMENT": "movement",
+          "NEW": "new",
+          "NODE": "node",
+          "NOTICE": "notice",
+          "NOTIFICATION": "notification",
+          "OUT": "out",
+          "OF": "of",
+          "PROFESSOR": "professor",
+          "PUBLISHED": "published",
+          "READY": "ready",
+          "RECEIVED": "received",
+          "RECOVERED": "recovered",
+          "REJECTED": "rejected",
+          "REMOVED": "removed",
+          "REQUESTED": "requested",
+          "RESOLVED": "resolved",
+          "RETIRED": "retired",
+          "RETRY": "retry",
+          "REVERSED": "reversed",
+          "RISK": "risk",
+          "ROADMAP": "roadmap",
+          "ROSTER": "roster",
+          "SCORE": "score",
+          "SENT": "sent",
+          "STARTED": "started",
+          "STUDENT": "student",
+          "SUBMISSION": "submission",
+          "SUBMITTED": "submitted",
+          "SURVEY": "survey",
+          "TEACHER": "professor",
+          "TOLERANCE": "tolerance",
+          "UNAVAILABLE": "unavailable",
+          "UNBLOCKED": "unblocked",
+          "UNENROLLED": "unenrolled",
+          "UNKNOWN": "unknown",
+          "UNLOCKED": "unlocked",
+          "UNASSIGNED": "unassigned",
+          "UPDATED": "updated",
+          "USER": "user"
+        },
         "eventsCaption": "Latest ingestion events of the topic",
         "noEventsTitle": "No ingestion events",
         "noEventsDescription": "No events have been recorded for this selection yet.",
@@ -9367,9 +9980,9 @@
         "ageDays": "{{ days }} d ago",
         "ageNone": "—",
         "summaryAllGood": "All up to date",
-        "summaryLate": "{{ late }} of {{ total }} delayed",
+        "summaryLate": "{{ late }} of {{ total }} {{ lateWord }}",
         "summaryDegraded": "{{ degraded }} of {{ total }} with errors",
-        "summaryBoth": "{{ late }} of {{ total }} delayed and {{ degraded }} with errors",
+        "summaryBoth": "{{ late }} of {{ total }} {{ lateWord }} and {{ degraded }} with errors",
         "delayedSingular": "delayed",
         "delayedPlural": "delayed",
         "viewMode": "View mode",
@@ -9600,12 +10213,12 @@
             "system": "System"
           },
           "valueTypes": {
-            "integer": "Integer",
-            "decimal": "Decimal",
-            "boolean": "Boolean",
-            "string": "Text",
-            "object": "JSON Structure",
-            "array": "List / Array"
+            "integer": "Whole number (no decimals)",
+            "decimal": "Decimal number",
+            "boolean": "Enabled / Disabled (Yes / No)",
+            "string": "Free text",
+            "object": "Advanced structured configuration (JSON)",
+            "array": "List of items"
           },
           "validation": {
             "keyRequired": "Key is required.",
@@ -9647,10 +10260,30 @@
           "maxItemsLabel": "Maximum number of items",
           "maxItemsPlaceholder": "E.g. 10",
           "capabilitySelectLabel": "Microservice capability",
+          "sourceStepTitle": "Source and microservice",
+          "manualDetailsTitle": "Parameter definition",
+          "catalogDetailsTitle": "Specification declared by microservice",
+          "catalogDetailsHint": "Attributes and validation rules were reported by the microservice.",
+          "initialValueTitle": "Initial value",
           "capabilitySelectHint": "Choose a declared capability or enter a custom definition",
+          "capabilitySearchPlaceholder": "Search by name, key or description",
+          "capabilitySearchEmpty": "No capabilities match your search",
           "freeEntryOption": "Custom free entry",
           "plannedSuffix": "Pending in microservice",
-          "emptyCapabilitiesHint": "This microservice has no declared capabilities in the catalog. You can create a custom parameter.",
+          "catalogNotReceived": "A catalog has not been received from this microservice yet. You can create a custom parameter in the meantime.",
+          "catalogNoDescription": "No description declared",
+          "catalogNoRules": "No declared constraints",
+          "catalogRequiredKeys": "Required keys",
+          "catalogMinProperties": "Minimum properties",
+          "catalogMaxProperties": "Maximum properties",
+          "catalogValueMin": "Minimum value per property",
+          "catalogValueMax": "Maximum value per property",
+          "catalogYes": "Yes",
+          "catalogNo": "No",
+          "catalogAdditionalRules": "{{ count }} additional microservice constraints",
+          "capabilityUnavailableTitle": "This capability is no longer available",
+          "capabilityUnavailableBody": "Choose another capability or return to custom entry before creating the parameter.",
+          "emptyCapabilitiesHint": "The catalog was received, but it has no available capabilities to create. You can create a custom parameter.",
           "capabilitiesOwnerRequired": "Select a microservice to look up its capabilities.",
           "capabilitiesLoading": "Loading microservice capabilities…",
           "capabilitiesLoadErrorTitle": "Couldn't load capabilities",
@@ -9659,7 +10292,22 @@
           "rejectedCalloutTitle": "Parameters rejected by microservice",
           "rejectedReason": "This definition could not be loaded. You can register it manually.",
           "plannedCalloutTitle": "Planned capability",
-          "plannedCalloutMessage": "This capability is declared as PLANNED in {{ micro }}. You can register the parameter, but the microservice does not have it ready yet."
+          "plannedCalloutMessage": "This capability is declared as PLANNED in {{ micro }}. You can register the parameter, but the microservice does not have it ready yet.",
+          "detailsStepTitle": "Parameter definition",
+          "initialValueStepTitle": "Initial value",
+          "catalogInitialValueHint": "Review or adjust the initial value suggested by the microservice before confirming creation.",
+          "manualInitialValueHint": "Enter the initial value with which this parameter will start operating.",
+          "defaultValueBooleanLabel": "Enable by default (check to activate)",
+          "defaultValueBooleanHint": "Defines whether the parameter starts enabled or disabled in the system.",
+          "defaultValueIntegerHint": "Enter a whole number without decimals.",
+          "defaultValueDecimalHint": "Enter a number with decimal point (e.g. 10.5).",
+          "defaultValueStringHint": "Text with which the parameter is initialized.",
+          "defaultValueArrayHint": "List of items in brackets (e.g. [\"option1\", \"option2\"]).",
+          "defaultValueObjectHint": "Configuration structure in key-value format (JSON).",
+          "next": "Next",
+          "previous": "Previous",
+          "lockedCourseHint": "Locked as Course for this module (configurable per cohort).",
+          "lockedSystemHint": "Locked as System for this screen (global platform setting)."
         },
         "help": {
           "catalog": {
@@ -9817,8 +10465,6 @@
             "chart": "Chart",
             "levels": "By level"
           },
-          "captionOne": "{{ course }} · 1 student, {{ calculated }} with a computed risk; by days without activity and failed challenges",
-          "captionMany": "{{ course }} · {{ count }} students, {{ calculated }} with a computed risk; by days without activity and failed challenges",
           "chartCaption": "Students with a computed risk",
           "levelLink": "{{ level }}: view {{ count }} in the teacher panel",
           "share": "{{ share }} % of students with a computed risk",
@@ -9876,6 +10522,15 @@
         "updatedAt": "Updated {{ time }}"
       },
       "audit": {
+        "errors": {
+          "invalidFilter": "One of the search filters is not valid. Check the dates and the other filters, and search again.",
+          "invalidSession": "Your session is not valid. Sign in again.",
+          "forbidden": "You do not have permission to see the administrative audit.",
+          "network": "We could not reach the Backoffice. Check your internet connection and try again.",
+          "unavailable": "The Backoffice is not available. Try again in a few minutes.",
+          "timeout": "The Backoffice could not return the audit history in time. Try again in a few moments.",
+          "generic": "The administrative audit could not be loaded. Try again in a few moments; if it keeps happening, tell the Backoffice team."
+        },
         "events": {
           "parameterChanged": "Parameter change",
           "parameterConfirmed": "Parameter confirmed",
@@ -9932,6 +10587,7 @@
           "navLabel": "Audit pagination"
         },
         "export": {
+          "truncated": "The first {{ max }} records were exported. Narrow the filters to export the rest.",
           "label": "Export",
           "exporting": "Exporting…",
           "groupLabel": "Export the filtered audit; JSON and CSV up to {{ max }} records",
@@ -9941,11 +10597,14 @@
         "table": {
           "caption": "Administrative audit history",
           "loading": "Loading the audit history…",
+          "range": "Showing {{ from }}–{{ to }} of {{ total }}",
+          "rangeOpen": "Showing {{ from }}–{{ to }}",
           "columns": {
             "occurredAt": "When",
             "user": "User",
             "event": "Event",
-            "resource": "Resource and detail"
+            "resource": "Resource and detail",
+            "actions": "Actions"
           },
           "emptyTitle": "No audit records",
           "emptyDescription": "There are no administrative actions for the chosen filters.",
@@ -10760,6 +11419,7 @@
         "lastAttemptPrefix": "Last: ",
         "noticeSection": "Pedagogical reminder",
         "composeNotice": "Compose reminder",
+        "openProgress": "View full progress",
         "noticeHelp": "Send a pedagogical notice or direct reminder to the student without leaving this panel.",
         "noticeReasonLabel": "Reminder reason",
         "cancel": "Cancel",
@@ -10767,6 +11427,12 @@
         "sending": "Sending..."
       },
       "page": {
+        "loadingNames": "Loading the students’ names.",
+        "searchMissingOne": "The search does not include 1 student whose name could not be read.",
+        "searchMissingMany": "The search does not include {{ count }} students whose names could not be read.",
+        "loadingPanel": "Loading the course panel.",
+        "statusRefreshFailed": "The panel could not be refreshed. The latest data is shown.",
+        "statusLoaded": "Panel loaded. Showing {{ shown }} of {{ total }} students.",
         "title": "Teacher panel",
         "context": "The students of the course with their risk level, to know who to support first.",
         "freshnessUnknown": "Freshness not reported",
@@ -12120,11 +12786,10 @@
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
-      "slotsUsed": "{{ count }} of {{ total }} slots used · {{ perRow }} per row",
+      "slotsUsed": "{{ count }} slots used",
+      "slotsUsedOne": "1 slot used",
       "rowHint": "{{ scope }} items or general items",
       "slotWith": "{{ item }} in {{ scope }}",
-      "spareSlot": "{{ slot }}, spare",
-      "spareNote": "Spare: challenges use another item with the same effect first, the one you bought earlier.",
       "remove": "Remove",
       "equip": "Equip",
       "freeUnits": "{{ count }} free",
@@ -12335,7 +13000,7 @@
       "itemUse": {
         "title": "Which ones a challenge uses",
         "step1": "Each challenge sets how many of your equipped items it can use: the professor allows up to {{ max }}, or none.",
-        "step2": "One item of each effect is used, starting with the one you have had the longest. The greyed-out ones are spares."
+        "step2": "One item of each effect is used, starting with the one you have had the longest."
       }
     },
     "carousel": {}
@@ -12454,6 +13119,7 @@
         "classes": "Classes given",
         "absences": "Absences",
         "flagged": "You reached the course absence threshold.",
+        "flaggedStaff": "The student reached the course absence threshold.",
         "empty": "There is no attendance recorded yet.",
         "open": "View my attendance"
       },
@@ -12470,6 +13136,62 @@
       "agenda": {
         "title": "Upcoming challenges",
         "soon": "Soon you will see your deadlines and submissions here."
+      },
+      "staff": {
+        "routeTitle": "Student progress",
+        "practical": {
+          "title": "Practical deliveries",
+          "empty": "This student has no practical deliveries yet.",
+          "noAccess": "Only the professor of the course can open the delivery and the evidence of each attempt."
+        },
+        "attendanceClasses": {
+          "title": "Attendance by class",
+          "empty": "There is no attendance to show for this student.",
+          "cellAria": "Status of the student in the class of {{ date }}: {{ status }}"
+        },
+        "title": "Student progress",
+        "titleNamed": "{{ name }}'s progress",
+        "subtitle": "The student's progress, economy and results in this course.",
+        "group": {
+          "title": "Pick a group",
+          "hint": "This student is in more than one group. Pick one to see their progress on the map.",
+          "label": "Group",
+          "placeholder": "Pick a group",
+          "waiting": "Pick a group to see the progress on the map."
+        },
+        "notInCourse": {
+          "title": "This student is not in the course",
+          "body": "We could not find them among the students of this course, so there is no progress to show."
+        },
+        "risk": {
+          "title": "Academic risk",
+          "empty": "There is no risk computed for this student yet.",
+          "level": {
+            "high": "High risk",
+            "medium": "Medium risk",
+            "low": "Low risk",
+            "none": "Not computed"
+          },
+          "trend": {
+            "worsened": "Worse than the previous measurement",
+            "improved": "Better than the previous measurement",
+            "same": "Same as the previous measurement",
+            "unknown": "First measurement"
+          },
+          "factorsLabel": "Reasons for the risk level",
+          "noFactors": "There are no reasons recorded.",
+          "computedAt": "Computed on {{ date }}",
+          "factors": {
+            "inactivityOver10Days": "More than 10 days without activity",
+            "inactivity5To10Days": "Between 5 and 10 days without activity",
+            "failureRateOver60": "More than 60% of challenges failed",
+            "failureRate40To60": "Between 40% and 60% of challenges failed",
+            "approvalRate70Plus": "70% approval or more",
+            "insufficientSample": "Fewer than 3 challenges evaluated",
+            "livesExhausted": "Ran out of lives",
+            "moderatePerformanceGap": "Performance somewhat below expected"
+          }
+        }
       }
     }
   },
@@ -12511,6 +13233,25 @@
       "restore": "Restore default",
       "invalidTitle": "Check the value",
       "invalidJson": "The value must be valid JSON.",
+      "dynamicValue": {
+        "errors": {
+          "required": "A value is required.",
+          "numberType": "The value must be numeric.",
+          "integerType": "The value must be an integer.",
+          "numberRange": "The value must respect the declared bounds.",
+          "booleanType": "The value must be true or false.",
+          "stringType": "The value must be text.",
+          "stringBlank": "The text cannot be blank.",
+          "stringLength": "The character count does not respect the declared bounds.",
+          "stringPattern": "The text does not match the declared pattern.",
+          "arrayType": "The value must be a JSON list.",
+          "arrayRange": "The item count does not respect the declared bounds.",
+          "objectType": "The value must be a JSON object.",
+          "objectRequiredKeys": "Complete the required properties declared for this value.",
+          "objectProperties": "The property count does not respect the declared bounds.",
+          "objectValueRange": "Numeric values must respect the declared bounds."
+        }
+      },
       "errors": {
         "generic": "We couldn't save the parameters. Try again.",
         "invalid": "The backend rejected one of the values.",
@@ -12798,6 +13539,7 @@
         "deactivateDraft": "Couldn't remove the course draft.",
         "createSubject": "Check that the backend is running and that the institution exists.",
         "loadSubjects": "Couldn't load the subjects. Check that the backend is running.",
+        "loadCohortOptions": "Couldn't load the options to create the course cohort. Try again.",
         "createCourse": "Check that the backend is running and that the course data is valid.",
         "cloneCourse": "Couldn't clone the course. Check that the backend is running and the data is valid.",
         "createCourseForbidden": "Your role can't create courses. Ask a manager at your institution to do it.",
@@ -12890,7 +13632,8 @@
       "emptyTitle": "No subjects",
       "emptyDescription": "No subjects match your search.",
       "cardMode": {
-        "label": "Open courses in Adventure Mode"
+        "label": "Open courses in Adventure Mode",
+        "hint": "Adventure Mode opens the interactive 3D map; turned off shows the syllabus."
       }
     },
     "studentCard": {
@@ -13212,6 +13955,7 @@
       "myProgress": "My progress",
       "myAttempts": "My attempts",
       "general": "General",
+      "dashboard": "Summary",
       "chat": "Chat",
       "participants": "Participants",
       "attendance": "Attendance",
@@ -13249,6 +13993,10 @@
         "title": "Calibrate with a draft",
         "description": "Pick the resources, add skills and start a calibration"
       },
+      "dashboard": {
+        "title": "Summary",
+        "description": "Enrollment, attendance, progress and XP of the whole cohort."
+      },
       "participants": {
         "title": "Participants",
         "description": "Full roster of students and teaching staff of the course."
@@ -13266,8 +14014,12 @@
         "description": "Gradebook and course assessments."
       },
       "gradesCorrections": {
-        "title": "Pending corrections",
+        "title": "Open answer grading",
         "description": "Open answers of theoretical challenges waiting for a grade."
+      },
+      "gradesAppeals": {
+        "title": "Appeals",
+        "description": "Open question grades that students asked to review."
       },
       "groups": {
         "title": "Groups",
@@ -13406,6 +14158,7 @@
       "activatedBody": "The course is now active and its invitation code was generated successfully.",
       "clonedBody": "Course cloned successfully.",
       "cloneError": "Couldn't clone the course.",
+      "cloneOptionsError": "Couldn't load the options to clone the course. Try again.",
       "readOnlyArchived": "The course is archived: its settings can no longer be changed.",
       "readOnlyAccess": "You have read-only access to this course: you can view its settings, but not change them.",
       "activationErrors": {
@@ -13508,7 +14261,17 @@
         "cancel": "Keep editing"
       },
       "aiRequested": "AI request recorded. AI turns on by itself once the calibration is active.",
-      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
+      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active.",
+      "activationReadiness": {
+        "title": "Activation readiness status",
+        "description": "Review the conditions before setting this cohort to Active.",
+        "datesValid": "Course date range configured",
+        "datesInvalid": "Valid start and end dates are required",
+        "calibrationApproved": "AI calibration approved",
+        "calibrationPending": "AI calibration pending approval",
+        "calibrationNotRequired": "AI calibration not required (AI disabled)",
+        "rosterInfo": "Student roster (optional to activate)"
+      }
     },
     "settingsForm": {
       "identification": "Identification",
@@ -14237,6 +15000,7 @@
       "cohortGroups": "Course groups",
       "noGroups": "There are no groups in this course.",
       "withdrawn": "Participant withdrawn",
+      "progress": "View progress",
       "editAria": "Edit {{ name }}",
       "closeEdit": "Close editing",
       "editParticipant": "Edit participant",
@@ -14496,7 +15260,9 @@
       "memberCount": "{{ count }} members",
       "memberCountOne": "1 member",
       "addNoCount": "← Add",
-      "removeNoCount": "Remove →"
+      "removeNoCount": "Remove →",
+      "inOtherGroup": "Already in: {{ groups }}",
+      "selectAll": "All"
     },
     "professorAssignment": {
       "title": "Assign professor",
@@ -15376,7 +16142,7 @@
         "allGroups": "All groups",
         "status": "Status",
         "allStatuses": "All statuses",
-        "corrections": "Grade pending answers",
+        "corrections": "Grade pending",
         "submissions": "View submissions",
         "section": "Section",
         "allSections": "All sections",
@@ -15496,8 +16262,6 @@
         "optional": "Optional",
         "noAttempts": "No attempts yet.",
         "previousAttempts": "Previous attempts ({{ count }})",
-        "telemetry": "View telemetry",
-        "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}",
         "delivery": "View submission",
         "deliveryNamed": "View submission of {{ attempt }} in {{ challenge }}",
         "correct": "Grade submission",
@@ -16806,7 +17570,8 @@
         "subtitle": "Its code replaces what is in the editor.",
         "dropzoneLabel": "Drag the .html file",
         "dropzoneHint": "or click to choose it",
-        "maxSize": "Up to {{ mb }} MB"
+        "maxSize": "Up to {{ mb }} MB",
+        "rejectionMessage": "File {{ name }} exceeds the {{ mb }} MB limit. Select a smaller file or compress it before continuing."
       }
     }
   },
@@ -17590,6 +18355,7 @@
     "finishReviewOne": "1 open answer is left to grade: your professor grades it.",
     "finishReviewMany": "{{ count }} open answers are left to grade: your professor grades them.",
     "seeDetail": "See details",
+    "finishHome": "Go to home",
     "tourDone": "Quiz completed! {{ correct }} of {{ total }} correct.",
     "tourLook": "See how you did with each character",
     "prompt": {
@@ -17707,11 +18473,12 @@
     }
   },
   "manualCorrection": {
-    "title": "Pending grading",
-    "subtitle": "The open answers of your quizzes, from the oldest to the newest. Who wrote them is not shown.",
-    "deadlineBefore": "The next grading is due {{ timeLeft }} (",
-    "deadlineAfter": "). After that the grade can no longer be settled.",
-    "settledTitle": "Grade settled",
+    "help": {
+      "title": "Open answer grading",
+      "step1": "Here are the open answers of your quizzes, grouped by challenge. Who wrote them is not shown, so the grading stays fair.",
+      "step2": "Only you see the AI suggestions: the student only sees the grade and the feedback you write."
+    },
+    "title": "Open answer grading",
     "expiredTitle": "The grading deadline passed",
     "expiredBody": "The attempt was already closed without a grade, so that answer left your queue and the grade was not saved.",
     "staleTitle": "That answer is no longer in your queue",
@@ -17724,11 +18491,9 @@
     "emptyDescription": "When a student submits a quiz with open questions, their answers appear here.",
     "dueSoon": "Due soon",
     "previousScore": "Previous grade: {{ score }}",
-    "worth": "Worth {{ max }} / {{ scale }}",
+    "worth": "Up to {{ max }} points",
     "history": "History",
     "instructions": "Prompt:",
-    "rubric": "Rubric:",
-    "answer": "Answer",
     "noAnswer": "No answer.",
     "reasonLabel": "Reason for the change",
     "reasonPlaceholder": "Explain why you are changing the settled grade (at least 10 characters)",
@@ -17756,6 +18521,76 @@
       "lessThanHour": "in less than 1 h",
       "hours": "in {{ hours }} h",
       "days": "in {{ days }} days"
+    },
+    "group": {
+      "untitled": "Challenge {{ position }}",
+      "due": "Grading due {{ timeLeft }}",
+      "dueWithDate": "Grading due {{ timeLeft }} ({{ when }})",
+      "progressLabel": "Grading progress",
+      "progress": "{{ done }} of {{ total }} graded"
+    },
+    "card": {
+      "pending": "{{ count }} to grade",
+      "period": "Taken from {{ from }} to {{ to }}",
+      "until": "Submissions until {{ to }}",
+      "since": "Open since {{ from }}",
+      "done": "All graded",
+      "start": "Grade",
+      "review": "See graded"
+    },
+    "focus": {
+      "back": "Back",
+      "answerColumn": "Student's answer",
+      "criteriaColumn": "How to grade it",
+      "rubric": "Your rubric",
+      "position": "Answer {{ position }} of {{ total }}",
+      "navLabel": "Move between the answers",
+      "previous": "Previous",
+      "next": "Next",
+      "number": "Answer {{ position }}",
+      "stateGraded": "graded",
+      "statePending": "to grade",
+      "stateCurrent": "the one you are viewing",
+      "gradedBadge": "Graded",
+      "doneTitle": "Done! You graded every answer of this challenge",
+      "doneDescription": "The grades are settled. Tap a number to see how you graded each one."
+    },
+    "row": {
+      "suspect": "Suspicious",
+      "graded": "Graded · {{ points }} / {{ scale }}",
+      "challengeGraded": "It was the last one of that submission: the challenge grade is now calculated."
+    },
+    "suggestion": {
+      "rubricSource": "The AI, with your rubric:",
+      "termsSource": "By key terms:",
+      "rubricMet": "Meets the rubric",
+      "rubricNotMet": "Does not meet the rubric",
+      "correct": "Correct",
+      "incorrect": "Incorrect",
+      "points": "suggests {{ points }} / {{ scale }}",
+      "matched": "Found:",
+      "missing": "Missing:",
+      "private": "Only you see it: the student does not see this suggestion.",
+      "requested": "The AI suggestion is still being prepared.",
+      "unavailable": "The AI could not grade this answer. Grade it by hand.",
+      "noMaterial": "No material to suggest from: grade it by hand.",
+      "review": "The AI could not decide: review it yourself.",
+      "suspectTitle": "Suspicious answer",
+      "suspectBody": "It seems to carry instructions aimed at an AI. Read it carefully before grading it.",
+      "handedToAi": "If you do not grade it, the suggestion is settled at closing"
+    },
+    "feedback": {
+      "sent": "What you wrote to the student",
+      "none": "No feedback: the student only sees the grade.",
+      "label": "Feedback for the student (optional)",
+      "hint": "It is the only part of the correction the student sees.",
+      "useAsBase": "Use the AI justification as a starting point",
+      "replaceTitle": "Replace the feedback?",
+      "replaceMessage": "What you wrote is deleted and the AI justification is put in its place for you to edit.",
+      "replaceConfirm": "Replace",
+      "replaceCancel": "Cancel",
+      "accept": "Accept suggestion",
+      "acceptLabel": "Accept the AI suggestion: {{ points }}"
     },
     "validation": {
       "reasonRequired": "Write the reason for the change.",
@@ -18333,6 +19168,9 @@
     "htmlLoading": "Loading the page…",
     "htmlFailed": "We could not show the page. Try again in a moment."
   },
+  "inventoryLink": {
+    "label": "Inventory"
+  },
   "missingRule": {
     "requires": "Requires:",
     "done": "done",
@@ -18632,9 +19470,28 @@
     "shortcutsButton": "Keyboard shortcuts",
     "mentorAdvice": "Complete activities in order to reinforce your knowledge before the next challenge.",
     "nodesBadgeLabel": "{{ n }} nodes",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}",
+    "subsections": "Subsections of the unit",
+    "subsectionNodes": "{{ name }} · Nodes: {{ n }}",
+    "newNodeInSubsection": "+ Challenge",
+    "newNodeInSubsectionOf": "Add a challenge to the subsection {{ name }}",
+    "shortcutTraverse": "Navigate nodes and controls",
+    "shortcutNeighbor": "Navigate to neighboring node",
+    "shortcutSelect": "Select node",
+    "shortcutConnect": "Connect to another node",
+    "shortcutEdges": "Traverse connected edges",
+    "shortcutDelete": "Delete item",
+    "shortcutZoom": "Zoom and reset"
   },
   "entityEditor": {
+    "challengeSource": "Challenge source",
+    "challengeTabs": { "existing": "Existing challenge", "new": "New challenge" },
+    "newChallengeTitle": "A new challenge is authored in the Motor",
+    "newChallengeBody": "The authoring form belongs to the Motor: this button takes you there with what you already chose, and it comes back assigned to this node. This panel does not edit the challenge.",
+    "challengeOpening": "Opening the challenge editor…",
+    "challengeAuthoringUnavailable": "Your current role cannot create challenges. You can select an existing one.",
+    "scopeTitle": "Scope of these changes",
+    "scopeBody": "These changes apply only to this node in this course. They do not modify the challenge's general configuration in the catalog.",
     "challengeList": {
       "difficulty": "Difficulty",
       "allDifficulties": "All",
@@ -18648,7 +19505,7 @@
       "type": "Challenge type",
       "selected": "Chosen challenge: {{ title }}",
       "untitled": "Untitled challenge",
-      "emptyBody": "You have no challenges yet. Create one with «Create a new challenge».",
+      "emptyBody": "There are no published challenges available to select. Drafts do not appear in this catalog.",
       "types": {
         "ALL": "All",
         "THEORETICAL": "Theoretical",
@@ -19065,6 +19922,8 @@
     "editNodeHeading": "Edit node"
   },
   "roadmapNodes": {
+    "challengeDraftNotSaved": "We could not keep the node draft. Enable site storage before opening the challenge editor.",
+    "challengeAuthoringFailed": "We could not open the challenge editor. Your node data is preserved: try again or select an existing challenge.",
     "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
     "removeResourceConfirmTitle": "Delete this material?",
@@ -19451,12 +20310,6 @@
     }
   },
   "inventoryRm": {
-    "status": {
-      "AVAILABLE": "available",
-      "EQUIPPED": "equipped",
-      "RESERVED": "reserved",
-      "CONSUMED": "consumed"
-    },
     "error": {
       "notEnrolledTitle": "You are not enrolled in this course",
       "notEnrolledBody": "That is why there is no inventory to show. If you think this is a mistake, tell the course teacher.",
@@ -19467,17 +20320,46 @@
     },
     "title": "MY INVENTORY",
     "lives": "{{ current }} of {{ max }} lives",
-    "tally": "{{ free }} free · {{ reserved }} reserved · {{ coins }} coins",
+    "livesCurrent": "{{ current }} lives",
+    "livesOver": "{{ current }} lives (the course maximum is now {{ max }})",
+    "tally": "{{ free }} available · {{ reserved }} reserved · {{ coins }} coins",
+    "board": {
+      "title": "My backpack",
+      "hint": "Tap an item to add it to your team. Hover it or focus it to see what it does.",
+      "appliesTo": "Works in: {{ scope }}",
+      "owned": "You have {{ count }}",
+      "inTeam": "In your team: {{ count }}",
+      "total": "{{ items }} different items · {{ units }} units",
+      "tipPress": "Tap to add it to your team or take it out.",
+      "tipMore": "Tap to add another unit.",
+      "tipFull": "Your team is full. Take an item out to add this one.",
+      "tipRemove": "Tap to take it out of your team.",
+      "tipLocked": "Your data is out of date. Use “try again” above to refresh it.",
+      "type": "Challenge type",
+      "typeAny": "All"
+    },
+    "dock": {
+      "lives": "Lives",
+      "team": "Your team · {{ count }}",
+      "teamHint": "Tap an item of the team to take a unit out.",
+      "teamEmpty": "You have not picked any items yet.",
+      "full": "Your team is full. Take an item out to add another.",
+      "stale": "Your data is out of date. Use “try again” to refresh it before equipping.",
+      "equip": "Equip ({{ count }})",
+      "saveTeam": "Save team",
+      "saving": "Saving..."
+    },
+    "equipErrorTitle": "Could not equip",
+    "equipSomeGone": "Some unit was no longer available (for example, it is in use in a challenge) and was not equipped. The rest was saved.",
+    "equipTooMany": "Something was equipped from somewhere else in the meantime and your team no longer fits the backpack. Nothing was changed: take an item out and try again.",
+    "noneToEquipTitle": "You have no items to equip right now",
+    "noneToEquipBody": "Items that are in use or already spent do not show up here.",
     "staleTitle": "Outdated data",
     "staleDefault": "Accounting did not answer; the last known information is shown.",
     "lastRead": "Last read: {{ at }}",
     "retry": "try again",
     "emptyTitle": "You have no items yet",
     "emptyBody": "Items are earned by completing challenges.",
-    "state": "Status",
-    "type": "Type",
-    "appliesTo": "Applies to",
-    "uses": "Uses",
     "page": "INVENTORY",
     "back": "◀ Back",
     "loading": "Loading inventory...",
@@ -19799,6 +20681,19 @@
         },
         "cell": {
           "error": "The cell has an Excel error (#N/A, #DIV/0!, #REF!…): fix it or type the value"
+        },
+        "moodle": {
+          "multiple_correct": "It has more than one correct answer: a multiple choice question of the bank has only one",
+          "multiple_answer_mode": "It is set to allow several answers: in the bank the student picks only one. In Moodle, change it to \"One answer only\"",
+          "partial_credit": "An answer is worth part of the score or takes points away: the bank only grades answers that are worth all or nothing",
+          "multiple_numeric": "It has more than one numeric answer that gives points: the bank takes only one, with its tolerance",
+          "embedded_file": "It has an image, a video or a Moodle file: the bank does not import them yet",
+          "case_sensitive": "It tells upper case from lower case: the bank grades without telling them apart, so the question would grade differently",
+          "wildcard": "It uses the * wildcard: the bank grades without wildcards, so the question would grade differently",
+          "malformed": "The question could not be read from the Moodle XML file"
+        },
+        "gift": {
+          "malformed": "The question is not in GIFT format: check the braces { } and the = and ~ signs of its answers"
         }
       }
     },
@@ -19934,6 +20829,8 @@
     "pageStatus": "Page {{ page }} of {{ pages }}",
     "generate": "Generate with AI",
     "newQuestion": "New question",
+    "newQuestionByHand": "Write it by hand",
+    "newQuestionMenu": "How to create the question",
     "created": "Question created",
     "close": "Close",
     "searchLabel": "Search by statement",
@@ -20113,7 +21010,7 @@
     "import": {
       "open": "Import from file",
       "title": "Import questions from a file",
-      "intro": "Load several questions at once into the bank of this course from an Excel spreadsheet or a CSV. Rows with errors are reported and the rest are imported; a question you already imported is not repeated.",
+      "intro": "Load several questions at once into the bank of this course from an Excel spreadsheet, a CSV or a Moodle export (Moodle XML or GIFT). Questions with errors are reported and the rest are imported; a question you already imported is not repeated.",
       "template": {
         "title": "Download the template",
         "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
@@ -20124,12 +21021,13 @@
         "excel": "Fill it in Excel and upload it as it is. If you prefer the CSV, save it as \"CSV UTF-8 (Comma delimited)\": the plain CSV breaks accented characters and the file is rejected.",
         "downloading": "Downloading…",
         "failedTitle": "The template was not downloaded",
-        "failed": "We could not download the template. Try again in a few minutes."
+        "failed": "We could not download the template. Try again in a few minutes.",
+        "moodle": "Are your questions in Moodle? You do not need the template: export them from the Moodle question bank as \"Moodle XML\" or \"GIFT\" and upload that file."
       },
       "file": {
         "title": "Choose the completed file",
         "choose": "Choose file",
-        "hint": "An .xlsx or .csv file of up to {{ maxSize }} and {{ maxQuestions }} questions.",
+        "hint": "An .xlsx or .csv spreadsheet, or a Moodle .xml or .gift (.txt) export, of up to {{ maxSize }} and {{ maxQuestions }} questions.",
         "selected": "Chosen file:",
         "remove": "Remove",
         "send": "Import",
@@ -20137,7 +21035,7 @@
       },
       "invalidFile": {
         "title": "That file cannot be imported",
-        "extension": "It must be an .xlsx or .csv file.",
+        "extension": "It must be an .xlsx or .csv spreadsheet, or a Moodle .xml, .gift or .txt export.",
         "empty": "The file is empty.",
         "size": "The file is larger than {{ maxSize }}."
       },
@@ -20146,8 +21044,8 @@
         "empty": "The file is empty.",
         "format": "That format cannot be imported. Supported formats: {{ allowed }}.",
         "tooLarge": "The file is larger than {{ max }}.",
-        "encoding": "The file is not UTF-8. In Excel, save it as \"CSV UTF-8 (Comma delimited)\" and upload it again.",
-        "malformed": "The file cannot be read. If it is a CSV, check that there are no unclosed quotes or repeated columns; if it is from Excel, that it is saved as .xlsx (the .xls of Excel 97-2003 is not supported).",
+        "encoding": "The file is not in UTF-8. If it is a CSV, save it in Excel as \"CSV UTF-8 (Comma delimited)\"; if it is a GIFT, save it with the UTF-8 encoding. Then upload it again.",
+        "malformed": "The file cannot be read. If it is a CSV, check that no quotes are left open and no column is repeated; if it is from Excel, that it is saved as .xlsx (the .xls of Excel 97-2003 is not supported); if it is from Moodle, that it is the Moodle XML or GIFT export, unchanged.",
         "headerMissing": "Required columns are missing: {{ columns }}.",
         "headerUnknown": "The file has columns we do not recognize: {{ columns }}. Use the names of the template.",
         "tooManyRows": "The file has more than {{ max }} questions. Split it into several files.",
@@ -20181,7 +21079,17 @@
         "wholeRow": "Whole row",
         "unknownReason": "The row could not be imported.",
         "another": "Import another file",
-        "backToBank": "Back to the bank"
+        "backToBank": "Back to the bank",
+        "moodle": {
+          "row": "No. in the file",
+          "name": "Name in Moodle",
+          "partialTitle": "Import finished, with questions to review",
+          "duplicatesBody": "These questions of the file did not create a new one: they were already in your bank.",
+          "duplicatesCaption": "Questions of the file that were already in the bank, with their number in the file and a button to view them",
+          "errorsBody": "Fix these questions in Moodle, export them again and upload the file: the ones already imported are not repeated.",
+          "errorsCaption": "Questions that were not imported, with their number and name in the file and the reason of each error",
+          "unknownReason": "The question could not be imported."
+        }
       }
     }
   },
@@ -20344,6 +21252,43 @@
     "corrections": "Pending grading",
     "integrity": "Integrity review"
   },
+  "teacherAppeals": {
+    "title": "Pending appeals",
+    "subtitle": "Students asked for a review of their grade. Who appealed is not shown.",
+    "countOne": "1 pending appeal",
+    "countMany": "{{ count }} pending appeals",
+    "searching": "Looking for appeals...",
+    "loadErrorTitle": "We could not load the appeals",
+    "loadErrorDescription": "Try again in a few seconds.",
+    "retry": "Retry",
+    "emptyTitle": "You have no pending appeals",
+    "emptyDescription": "When a student appeals a grade, it shows up here.",
+    "instructions": "Instructions:",
+    "answer": "Student's answer",
+    "noAnswer": "No answer.",
+    "gradeAppealed": "Appealed grade: {{ points }} of {{ max }}",
+    "reason": "Student's reason",
+    "decisionLabel": "Decision",
+    "upheld": "Keep the grade",
+    "modified": "Change the grade",
+    "pointsLabel": "New grade (0 to {{ max }})",
+    "responseLabel": "Answer for the student",
+    "responseHint": "Between {{ min }} and {{ max }} characters. The student reads it.",
+    "resolve": "Resolve appeal",
+    "resolving": "Saving...",
+    "resolvedTitle": "Appeal resolved",
+    "resolvedUpheld": "The grade was kept.",
+    "resolvedModified": "The grade was changed.",
+    "staleTitle": "That appeal is no longer pending",
+    "staleBody": "Another teacher already resolved it. We refreshed the list.",
+    "resolveFailed": "The appeal could not be resolved.",
+    "validation": {
+      "decisionRequired": "Choose whether you keep or change the grade.",
+      "responseRequired": "Write the answer for the student.",
+      "responseTooShort": "The answer must have at least {{ min }} characters.",
+      "responseTooLong": "The answer can have up to {{ max }} characters."
+    }
+  },
   "desktopOnly": {
     "title": "A computer is required",
     "line1": "Practical challenges are solved in a desktop workspace.",
@@ -20367,24 +21312,50 @@
     "saved": "Answer saved: {{ text }}"
   },
   "rubricAuthoring": {
+    "plan": {
+      "title": "Your plan",
+      "groupSystem": "Corrected by the system",
+      "groupAi": "Corrected by the AI",
+      "instructions": "Instructions for the AI",
+      "assigned": "Assigned weight",
+      "assignedValue": "{{ total }} % of 100 %",
+      "over": "Over by {{ n }} %",
+      "under": "{{ n }} % left to assign",
+      "adjust": "Adjust to 100 %",
+      "review": "Review",
+      "notApplicable": "Does not apply to this language",
+      "collapse": "Collapse the plan",
+      "expand": "Expand the plan",
+      "looksAt": "What it looks at",
+      "untitled": "Untitled criterion",
+      "sections": "{{ count }} sections",
+      "noSections": "No sections yet",
+      "weightLabel": "Weight in the result",
+      "relative": "Relative weight {{ position }}",
+      "weightDown": "Lower the weight of {{ name }}",
+      "weightUp": "Raise the weight of {{ name }}",
+      "whenTitle": "When it counts",
+      "always": "Always",
+      "never": "Not applicable",
+      "whenAlways": "It always counts towards the grade: there is no condition.",
+      "minimumTitle": "Minimum to pass",
+      "approveTitle": "To pass",
+      "minimumMeta": "Minimum {{ value }} %",
+      "thresholdNote": "Correctness threshold: {{ n }} %. If the solution does not reach it, the other areas do not count.",
+      "whenGate": "Counts only if Correctness reaches {{ n }} %. If it does not, this area does not count.",
+      "gated": "With Correctness from {{ n }} %"
+    },
     "notApplicable": "This language does not evaluate this dimension. It contributes no weight to the grade.",
     "style": {
-      "open": "View criteria",
       "summary": "{{ active }} of {{ total }} criteria active",
       "weightless": "Style has no weight in the grade",
       "avoid": "Avoid",
       "prefer": "Prefer",
       "note": "Names that say little (for example tmp or data) are only suggested as an improvement: they do not take points off, whether the naming criterion is active or not.",
-      "readOnlyTitle": "Criteria of the scheme",
-      "readOnly": "These are the criteria the chosen scheme uses and they cannot be changed. To choose which ones apply, switch to \"Custom\" in the evaluation scheme.",
       "blockedTitle": "Style has no active criteria",
       "blocked": "Style weighs {{ weight }}% of the grade but no criterion is active, so there would be nothing to evaluate. Turn on at least one criterion or set the Style weight to 0 to be able to save.",
       "dialog": {
-        "title": "Style criteria",
-        "subtitle": "What the Style dimension measures",
         "intro": "Style measures how readable the student's code is. Every finding takes points off the dimension. Choose which criteria apply to this challenge; the change affects new submissions and the ones already graded are not recalculated.",
-        "apply": "Apply",
-        "cancel": "Cancel",
         "close": "Close"
       },
       "groups": {
@@ -20474,9 +21445,6 @@
       "complexity": "Complexity",
       "style": "Style",
       "customCriteria": "Custom criteria"
-    },
-    "weights": {
-      "legend": "Relative weight per area"
     },
     "threshold": {
       "label": "Correctness threshold"
@@ -20584,7 +21552,204 @@
       "CRITERION_PARTIAL": "An active criterion covers only part of its meaning in this language.",
       "generic": "Check this value."
     },
-    "saveInvalid": "The rubric has errors. Review the marked notices and save again."
+    "saveInvalid": "The rubric has errors. Review the marked notices and save again.",
+    "gradingPlan": {
+      "title": "Evaluation plan",
+      "intro": "One plan with what the system grades and what the AI grades. Weights are percentages of the final grade and must add up to exactly 100 %. Saving creates a candidate version: it activates by itself unless an AI evaluation is waiting for its prompt to be approved.",
+      "conflict": "The plan changed while you were editing. Your changes are still here: you can load the current version or keep editing.",
+      "invalidDetail": "The weights, references, parameters or language of the plan are not valid. Check that the weights add up to 100 % and that every evaluation applies to the challenge language.",
+      "threshold": {
+        "label": "Passing grade",
+        "hint": "Final grade (0 to 100) needed to pass."
+      },
+      "preset": {
+        "replaces": "Choosing a level replaces the evaluations of the plan. You can discard it before saving."
+      },
+      "status": {
+        "ok": "Nothing to review: the plan can be saved.",
+        "issues": "To review before saving: {{ count }}."
+      },
+      "state": {
+        "active": "Active: version {{ version }}",
+        "noActive": "There is no active version yet",
+        "candidate": "Candidate: version {{ version }}",
+        "waitingTitle": "The saved version is waiting for AI approval",
+        "waitingBody": "It is not active yet: {{ count }} AI prompts still need approval. New attempts keep using the active version."
+      },
+      "publish": {
+        "title": "What happens when you save",
+        "activates": "It activates right away: new attempts will use this plan.",
+        "waits": "It stays as a candidate and does not activate until you approve the prompt of: {{ items }}. After saving you can review and approve them here."
+      },
+      "saved": {
+        "active": "Plan saved and activated",
+        "waiting": "Plan saved as a candidate: the AI prompts still need approval"
+      },
+      "add": {
+        "open": "Add evaluation",
+        "title": "Add evaluation",
+        "subtitle": "Add something else to grade. You adjust its weight afterwards.",
+        "kind": "What do you want to add?",
+        "kinds": {
+          "dimension": "Dimension",
+          "catalog": "Catalog criterion",
+          "ai": "AI criterion"
+        },
+        "add": "Add",
+        "alreadyAdded": "Already in the plan",
+        "notApplicable": "This language does not evaluate this dimension",
+        "noCatalog": "There are no catalog criteria for this language.",
+        "full": "The plan reached its maximum number of evaluations.",
+        "aiHint": "The AI grades this criterion by reading the code. Write what it should look at: students see the name and the description.",
+        "criterionNotApplicable": "This language does not evaluate this criterion"
+      },
+      "item": {
+        "absolute": "Percentage of the final grade",
+        "minimum": "Minimum to pass",
+        "minimumHint": "Below this value (0 to 100) the attempt does not pass. Empty: no minimum.",
+        "noMinimum": "No minimum",
+        "advanced": "Exact weight and priority",
+        "advancedSummary": "Weight {{ weight }} % · priority {{ priority }}",
+        "weightExact": "Exact weight",
+        "weightHint": "Up to two decimals. All weights add up to 100 %.",
+        "priority": "Priority",
+        "priorityHint": "Whole number from 1. Higher ones are graded first.",
+        "noParams": "This evaluation has no parameters to configure.",
+        "remove": "Remove from the plan"
+      },
+      "prompt": {
+        "title": "AI prompt",
+        "pending": "Needs approval",
+        "approved": "Approved",
+        "note": "This is what the AI receives to grade. Review it: approving it approves exactly this version.",
+        "system": "System instructions",
+        "input": "Input data",
+        "schema": "Response format",
+        "template": "Template {{ version }}",
+        "approvedBy": "by {{ by }}",
+        "approve": "Approve prompt",
+        "approving": "Approving…",
+        "approvedToast": "Prompt approved",
+        "approveError": "The prompt could not be approved. Try again.",
+        "loadFailed": "The prompt could not be loaded for review."
+      },
+      "validation": {
+        "noItems": "The plan needs at least one evaluation.",
+        "weightTotal": "The weights add up to {{ total }} % and must add up to exactly 100 %.",
+        "weightRange": "The weight must be greater than 0 and at most 100.",
+        "weightDecimals": "The weight allows up to two decimals.",
+        "minimumRange": "The minimum must be between 0 and 100.",
+        "thresholdRange": "The passing grade must be between 0 and 100.",
+        "priorityInvalid": "The priority is a whole number from 1.",
+        "labelRequired": "The criterion name is missing.",
+        "descriptionRequired": "The criterion description is missing.",
+        "duplicateItem": "Two evaluations share the same identifier.",
+        "sectionTitleRequired": "The section title is missing.",
+        "sectionContentRequired": "The section content is missing.",
+        "server": "The server did not accept this value. Review it and save again.",
+        "paramRange": "The value must be between {{ min }} and {{ max }}.",
+        "paramInvalid": "The value is not valid for this parameter.",
+        "criterionNotApplicable": "This language does not evaluate this criterion: remove it from the plan.",
+        "dimensionNotApplicable": "This language does not evaluate this dimension: remove it from the plan.",
+        "duplicateRef": "This evaluation is already in the plan. It cannot be repeated.",
+        "thresholdDecimals": "The passing grade allows up to two decimals.",
+        "minimumDecimals": "The minimum allows up to two decimals.",
+        "labelTooLong": "The name can have up to 160 characters.",
+        "descriptionTooLong": "The description can have up to 8000 characters.",
+        "tooManyParams": "An evaluation allows up to 32 parameters.",
+        "styleChecksEmpty": "Choose at least one style criterion."
+      },
+      "look": {
+        "system": "The system grades it with fixed rules.",
+        "systemNote": "The result comes from the code, with no interpretation: it is always the same.",
+        "ai": "The AI grades it by reading the code.",
+        "aiNote": "Students see the name and the description; the private instructions stay hidden."
+      },
+      "when": {
+        "always": "It counts towards the grade in every attempt of this language.",
+        "partial": "Applies in part",
+        "order": "It is graded in position {{ order }}: higher priorities run first.",
+        "minimum": "If it does not reach {{ value }} %, the attempt does not pass even if the final grade adds up."
+      },
+      "conflictTitle": "The plan changed while you were editing",
+      "conflictBody": "Someone saved another version. If you load the current version, you lose your changes. If you keep editing, the next save is made on top of the current version.",
+      "conflictLoad": "Load the current version",
+      "conflictKeep": "Keep editing",
+      "simulation": {
+        "tabEdit": "Edit",
+        "tabTest": "Try it",
+        "title": "Try it yourself",
+        "intro": "Move the scores to see how minimums and the passing threshold affect the result. This simulation does not change the plan.",
+        "draftOnly": "Does not save changes",
+        "limit": "You can try up to 20 cases. No code is run and no AI model is called.",
+        "exampleStudent": "Example student",
+        "scenarioHigh": "Strong result",
+        "scenarioBorderline": "On the edge",
+        "scenarioLow": "Needs work",
+        "reset": "Reset",
+        "casesLabel": "Cases",
+        "caseHint": "Change the scores to see how each evaluation affects the result.",
+        "rulesLabel": "Conditions that determine whether the student passes",
+        "thresholdRule": "Passing threshold",
+        "ruleMet": "Meets",
+        "ruleFailed": "Not met",
+        "thresholdShort": "Threshold",
+        "contributionSummary": "Weighted contributions. Grade {{ grade }} out of 100; threshold {{ threshold }}.",
+        "caseTitle": "Case {{ number }}",
+        "caseDefault": "Simulated student {{ number }}",
+        "caseLabel": "Case name",
+        "stateLabel": "{{ item }} state",
+        "evaluated": "Evaluated",
+        "notApplicable": "Not applicable",
+        "scoreLabel": "Score for {{ item }} (0 to 100)",
+        "notApplicableNote": "Does not count; its weight is redistributed among the other applicable evaluations.",
+        "addCase": "Add case",
+        "removeCase": "Remove {{ label }}",
+        "run": "Simulate results",
+        "running": "Calculating…",
+        "oneCaseRequired": "Keep at least one case to try the plan.",
+        "noPlanItems": "Add at least one evaluation to the plan before trying it.",
+        "scoreRequired": "Enter a score between 0 and 100.",
+        "scoreRange": "The score must be between 0 and 100.",
+        "aiInteger": "AI criteria only accept whole-number scores.",
+        "errorTitle": "We could not calculate the simulation",
+        "errorBody": "Check that the draft and cases are valid. Your changes are still here; correct them and try again.",
+        "resultsTitle": "Simulation results",
+        "threshold": "Grade needed to pass:",
+        "passed": "Passes",
+        "notPassed": "Does not pass",
+        "noGrade": "No grade",
+        "itemResults": "Evaluation details",
+        "criterion": "Evaluation",
+        "systemSource": "System",
+        "aiSource": "AI",
+        "weight": "weight",
+        "minimumShort": "minimum",
+        "state": "State",
+        "noXp": "XP is not calculated in this simulation.",
+        "xpTitle": "Challenge XP",
+        "weightedResult": "Weighted grade",
+        "verdict": "Verdict",
+        "score": "Score",
+        "effectiveWeight": "Effective weight",
+        "contribution": "Contribution",
+        "minimum": "Minimum",
+        "noMinimum": "No minimum",
+        "minimumMet": "met",
+        "minimumFailed": "not met",
+        "reason": {
+          "passed": "The grade reaches the threshold and all configured minimums are met.",
+          "belowThreshold": "The grade is below the passing threshold.",
+          "minimumNotMet": "The grade reaches the threshold, but an evaluation minimum is not met.",
+          "combinedFailure": "The grade is below the threshold and an evaluation minimum is not met.",
+          "allNotApplicable": "No evaluations apply in this case, so a grade cannot be calculated.",
+          "unknown": "The outcome for this case could not be determined."
+        },
+        "fixPlanFirst": "Fix the plan issues before starting the simulation.",
+        "scorePrecision": "Scores may have up to 12 decimal places.",
+        "scoreHint": "Up to 12 decimals; AI criteria require a whole number."
+      }
+    }
   },
   "challengeProvisioning": {
     "creatingTitle": "Creating the GitHub repository…",
@@ -21947,6 +23112,13 @@
         "enabled": "Sounds enabled",
         "disabled": "Sounds muted",
         "switchLabel": "Toggle notification sound alerts"
+      },
+      "chatSound": {
+        "eyebrow": "Chat audio",
+        "title": "Chat sound",
+        "enabled": "Plays when a message arrives",
+        "disabled": "Messages without sound",
+        "switchLabel": "Toggle the sound of chat messages"
       }
     },
     "invitations": {
@@ -22623,7 +23795,8 @@
       "pointsSum": "Points add up to {{ total }}: they must add up to exactly 100 to save.",
       "review": "Review",
       "moreErrors": "...and {{ count }} more",
-      "targetChange": "Execution target: {{ from }} → {{ to }} (not in the YAML: assigned in Sandbox on save)."
+      "targetChange": "Execution target: {{ from }} → {{ to }} (not in the YAML: assigned in Sandbox on save).",
+      "stateBannerAria": "YAML status"
     },
     "limitsEdit": {
       "title": "Profile and limits",
@@ -23009,7 +24182,8 @@
         "conflict": "{{ filename }}: the post or community does not accept attachments.",
         "serverRejected": "{{ filename }}: the server rejected this file."
       },
-      "success": "Attachments uploaded."
+      "success": "Attachments uploaded.",
+      "rejectionMessage": "File {{ name }} exceeds the {{ maxSizeMb }} MB limit. Select a smaller file or compress it before continuing."
     },
     "moderators": {
       "status": {
@@ -23042,12 +24216,9 @@
         "subtitle": "The student will be able to moderate this cohort's community.",
         "closeLabel": "Close assign moderator panel",
         "requiredText": "Fields marked as required must be completed.",
-        "searchLabel": "Search student",
-        "searchHint": "Type a name to narrow the list. Only the first 20 matches are shown.",
-        "searchPlaceholder": "Student name",
-        "studentLabel": "Student (required)",
-        "studentHint": "Only students who are not already active moderators are listed.",
-        "studentPlaceholder": "Select a student",
+        "studentLabel": "Student",
+        "studentPlaceholder": "Search a student by name",
+        "studentNumber": "Student ID {{ number }}",
         "reasonLabel": "Reason (optional)",
         "reasonHint": "Why this student is being assigned. Up to 1000 characters.",
         "reasonPlaceholder": "For example: active and helpful in the forums",
@@ -23099,8 +24270,7 @@
           "assigned": "Moderator assigned.",
           "revoked": "Assignment revoked."
         },
-        "entryLink": "Manage moderators",
-        "back": "Back to moderation"
+        "entryLink": "Manage moderators"
       }
     },
     "markdown": {
@@ -23159,13 +24329,22 @@
         "tags": "Tags",
         "filterByTag": "Filter by the tag {{ tag }}",
         "moreTags": "{{ count }} more tags",
+        "votes": "votes",
+        "answers": "answers",
+        "noAnswers": "no answers",
+        "oneAnswer": "1 answer",
+        "multipleAnswers": "{{ count }} answers",
+        "oneVote": "1 vote",
+        "multipleVotes": "{{ count }} votes",
         "answersCount": "{{ count }} answers",
         "answersCountOne": "1 answer",
         "feature": "Feature",
         "unfeature": "Unfeature",
         "share": "Share",
         "shareCopied": "Post link copied.",
-        "shareFailed": "The link could not be copied. Copy it from the address bar."
+        "shareFailed": "The link could not be copied. Copy it from the address bar.",
+        "images": "Post images",
+        "files": "Post files"
       },
       "search": {
         "label": "Search the forum",
@@ -23304,7 +24483,69 @@
       "tabs": {
         "pending": "Pending",
         "resolved": "Resolved",
-        "dismissed": "Dismissed"
+        "dismissed": "Dismissed",
+        "audit": "Audit"
+      },
+      "audit": {
+        "title": "Moderation Audit",
+        "subtitle": "Immutable history of moderation actions in the cohort",
+        "emptyTitle": "No audit records",
+        "emptyDescription": "No moderation actions have been recorded in this cohort yet.",
+        "filterActionLabel": "Action",
+        "filterActionAll": "All actions",
+        "filterModeratorLabel": "Moderator",
+        "filterModeratorAll": "All moderators",
+        "filterReset": "Clear filters",
+        "filteredEmptyTitle": "No results for selected filters",
+        "filteredEmptyDescription": "Try changing the action or moderator filters.",
+        "table": {
+          "caption": "Moderation audit history",
+          "date": "Date",
+          "moderator": "Moderator",
+          "role": "Role",
+          "delegated": "Delegated",
+          "action": "Action",
+          "target": "Target",
+          "reason": "Reason"
+        },
+        "delegated": {
+          "yes": "Yes",
+          "no": "No"
+        },
+        "actions": {
+          "HIDE_CONTENT": "Hide content",
+          "RESTORE_CONTENT": "Restore content",
+          "CLOSE_QUESTION": "Close question",
+          "REOPEN": "Reopen question",
+          "LOCK": "Lock",
+          "UNLOCK": "Unlock",
+          "DUPLICATE": "Mark as duplicate",
+          "FEATURE": "Feature",
+          "DISMISS_REPORT": "Dismiss report"
+        },
+        "roles": {
+          "STUDENT": "Student",
+          "PROFESSOR": "Professor",
+          "PROFESSOR_READ_ONLY": "Professor (read-only)",
+          "GESTOR": "Manager",
+          "ADMIN": "Administrator"
+        },
+        "target": {
+          "viewPost": "View question",
+          "viewAnswer": "View answer",
+          "viewComment": "View comment",
+          "unknown": "View target"
+        },
+        "pagination": {
+          "noun": "records",
+          "showing": "Showing",
+          "of": "of",
+          "pageSize": "Per page",
+          "nav": "Audit pagination",
+          "previous": "Previous page",
+          "next": "Next page",
+          "page": "Page"
+        }
       },
       "column": {
         "content": "Content",
@@ -23761,8 +25002,13 @@
         "edit": "Edit",
         "archive": "Archive",
         "restore": "Restore",
-        "readOnlyHint": "This community is archived, so forums cannot be created or changed."
+        "readOnlyHint": "This community is archived, so forums cannot be created or changed.",
+        "createShort": "+ New forum",
+        "editShort": "Edit forum",
+        "archiveShort": "Archive"
       },
+      "allForums": "All forums",
+      "sectionLabel": "Community forums",
       "listTitle": "Forums",
       "archivedBadge": "Archived",
       "archivedNotice": "This forum is archived: you can read what is there, but no new questions can be asked.",
@@ -23785,7 +25031,8 @@
         "message": "\"{{ title }}\" will stay visible and readable, but nobody will be able to ask new questions. You can restore it whenever you want.",
         "confirm": "Archive",
         "cancel": "Cancel"
-      }
+      },
+      "selectLabel": "Forum"
     },
     "thread": {
       "answersCount": "Answers ({{ count }})",
@@ -23842,6 +25089,15 @@
           "loading": "Loading preview",
           "error": "Could not show {{ filename }}. Try downloading it.",
           "thumbnailError": "No preview"
+        },
+        "text": {
+          "copy": "Copy",
+          "copyAria": "Copy the content of {{ filename }}",
+          "copied": "Copied",
+          "copyError": "Could not copy. Download the file to use its content.",
+          "loading": "Loading the file content",
+          "error": "Could not show the file content. Try downloading it.",
+          "truncated": "The file is larger than 1 MB: only its start is shown. Download it to see it all."
         }
       },
       "errors": {
@@ -23920,6 +25176,8 @@
         "add": "Comment",
         "toggleAria": "Comment. Comments: {{ count }}",
         "countAria": "Comments: {{ count }}",
+        "toggleConversationAria": "Comment. Answers and comments: {{ count }}",
+        "countConversationAria": "Answers and comments: {{ count }}",
         "listLabel": "Comments",
         "deleted": "Comment deleted",
         "hidden": "Comment hidden by moderation",
@@ -23969,7 +25227,7 @@
     "postEditor": {
       "titleQuestion": "Ask a Question",
       "titleResolution": "Publish Challenge Resolution",
-      "subtitle": "Share your question or challenge resolution with your cohort",
+      "subtitle": "Questions and answers from your cohort · {{ course }}",
       "typeLabel": "Post type",
       "typeQuestion": "Question",
       "typeResolution": "Challenge Resolution",
@@ -24155,8 +25413,7 @@
     "management": {
       "title": "Management",
       "moderation": "Moderation",
-      "moderators": "Moderators",
-      "back": "Back to the community"
+      "moderators": "Moderators"
     },
     "tagExplorer": {
       "viewAll": "View all ({{ count }})",
@@ -24368,7 +25625,6 @@
     "goal": "Goal",
     "courseBuilder": "Course builder",
     "badge": "Badge",
-    "whitelistRequest": "Request whitelist access",
     "survey": "Answer survey",
     "iaAlerts": "AI alerts",
     "iaCalibration": "Course calibration",
@@ -24422,7 +25678,8 @@
       "successToastBody": "Thank you for your evaluation. You have completed the mandatory survey.",
       "errorToastTitle": "We couldn't send your evaluation",
       "errorToastBody": "Your answers are still here. Check your connection and try again.",
-      "noCohort": "No cohort identifier was given."
+      "noCohort": "No cohort identifier was given.",
+      "scaleHint": "Rate from 1 to 5 stars"
     },
     "matrix": {
       "label": "Evaluation matrix",
@@ -24600,9 +25857,6 @@
       "remove": "Remove criterion",
       "empty": "There are no criteria yet. Add at least one."
     },
-    "weights": {
-      "total": "Total weight: {{ total }}% of {{ expected }}%"
-    },
     "sections": {
       "title": "Private instructions",
       "hint": "They guide the evaluator and are never shown to students, not even in the published feedback.",
@@ -24739,6 +25993,101 @@
       "title": "Course Dashboard",
       "subtitle": "Academic metrics, performance, and overall cohort activity",
       "cohortSelector": "Selected Cohort",
+      "summary": {
+        "loading": "Loading the cohort summary…",
+        "updatedAt": "Courses data as of {{ date }}",
+        "progress": {
+          "title": "Progress and activity",
+          "loading": "Loading the cohort progress…",
+          "updatedAt": "Roadmap data as of {{ date }}",
+          "averageProgress": "Average progress",
+          "averageXp": "Average XP",
+          "active": "Active in the last 7 days",
+          "activeHint": "Out of {{ total }} students of the roadmap. It counts learning activity, not logins.",
+          "notAvailable": "Not available",
+          "reason": {
+            "noData": "This cohort has no activity or completed nodes yet.",
+            "insufficientSample": "Statistics not available because of the minimum sample rule.",
+            "unavailable": "The service did not report this figure."
+          },
+          "error": {
+            "title": "We couldn't load the progress",
+            "description": "The progress service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to this progress",
+            "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          }
+        },
+        "xp": {
+          "title": "XP generated per week",
+          "loading": "Loading the weekly XP…",
+          "updatedAt": "Roadmap data as of {{ date }}",
+          "period": "Last {{ weeks }} weeks, up to {{ to }}. It doesn't change the cards above.",
+          "caption": "XP generated per week in the last {{ weeks }} weeks, up to {{ to }}",
+          "weekColumn": "Week",
+          "xpColumn": "XP generated",
+          "activeColumn": "Active students",
+          "weekLabel": "Week {{ week }} ({{ range }})",
+          "notAvailable": "Not available",
+          "noData": {
+            "title": "There is no XP in these weeks yet",
+            "description": "Once students start earning XP, you will see it here week by week."
+          },
+          "insufficientSample": {
+            "title": "Series not available because of the minimum sample rule",
+            "description": "With few students the weekly XP is not shown, as it would be one person's."
+          },
+          "unavailable": {
+            "title": "We couldn't read the series",
+            "description": "The progress service sent weeks that can't be shown."
+          },
+          "error": {
+            "title": "We couldn't load the weekly XP",
+            "description": "The progress service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to the weekly XP",
+            "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          }
+        },
+        "error": {
+          "title": "We couldn't load the summary",
+          "description": "The courses service didn't respond. Try again in a few minutes."
+        },
+        "forbidden": {
+          "title": "You don't have access to this summary",
+          "description": "It's available to whoever manages the course and to teaching staff with edit permission."
+        },
+        "enrollment": {
+          "title": "Enrollment",
+          "validated": "Validated enrollments",
+          "pending": "Pending",
+          "rejected": "Rejected",
+          "withdrawn": "Withdrawals",
+          "withdrawnHint": "Counted apart: they are not part of the enrollments.",
+          "empty": "This cohort has no enrollments, withdrawals or invitations yet.",
+          "unfinished": "Invitations not completed past the deadline",
+          "unfinishedHint": "The cohort has no alert period configured.",
+          "unfinishedHintDays": "Cohort alert days: {{ days }}. They have not finished enrolling.",
+          "groups": "Groups",
+          "team": "Assigned team members",
+          "teamHint": "Includes whoever manages the course."
+        },
+        "attendance": {
+          "title": "Attendance",
+          "average": "Average attendance",
+          "classes": "Classes given",
+          "flagged": "Students flagged for attendance",
+          "flaggedHint": "They reached the cohort's absence threshold.",
+          "notAvailable": "Not available",
+          "reason": {
+            "noData": "No classes have been given yet.",
+            "insufficientSample": "Average not available because of the minimum sample rule.",
+            "unavailable": "The service did not report the average."
+          }
+        }
+      },
       "kpis": {
         "enrollment": "Total Enrollment",
         "activeStudents": "Active Students",
@@ -25070,7 +26419,7 @@
         "itemsAllowed": "Store items",
         "scoreRounding": "Score rounding",
         "coins": "Coins",
-        "xpMultiplier": "XP multiplier",
+        "xp": "Maximum XP to award",
         "tutorEnabled": "Tutor",
         "evaluatorEnabled": "Evaluator"
       },
@@ -25101,13 +26450,15 @@
         "rounding": "The score rounding is invalid.",
         "items": "The store items setting is invalid.",
         "xpConversion": "XP points cannot be converted for this difficulty.",
-        "xpMultiplier": "The XP multiplier must be between 0 and 10, with up to 2 decimal places."
+        "xpPoints": "XP must be a whole number inside the range of the difficulty."
       },
       "warnings": {
         "retiredLanguage": "The imported language is retired; choose a current one before saving.",
         "retiredModality": "The imported modality is retired; choose a current one before saving.",
         "unknownLanguage": "The imported language is not in the catalog; choose a current language before saving.",
         "unknownModality": "The imported modality is not in the catalog; choose a current modality before saving.",
+        "xpAdjusted": "The file XP was outside the difficulty range and was set to the nearest limit.",
+        "xpZeroAdjusted": "The file awarded no XP, but this difficulty requires a minimum: it was set to the difficulty minimum. Check it before saving.",
         "unknownFrontend": "The imported frontend is not available for this language; no frontend was selected."
       },
       "dropTitle": "Drop the .json here",
@@ -25164,7 +26515,9 @@
       "scoreOutOf": "out of {{max}}",
       "coinsLabel": "Coins for passing",
       "coinsSuffix": "coins",
-      "xpLabel": "XP for passing",
+      "xpLabel": "Maximum XP to award",
+      "xpFlatLabel": "XP to award",
+      "xpHelpName": "XP award rule",
       "xpSuffix": "XP",
       "attemptsLabel": "Attempts",
       "attemptsSuffix": "attempts",
@@ -25211,8 +26564,9 @@
       "thresholdHint": "Minimum score.",
       "coinsHint": "For the student's store.",
       "timeLimitPlaceholder": "No limit",
-      "xpStandardHint": "This is the standard XP for this difficulty: {{baseXp}}.",
-      "xpChangedHint": "The standard XP for this difficulty is {{baseXp}}.",
+      "xpStandardHint": "Empty uses the standard XP of this difficulty: {{baseXp}}. You can enter {{min}} to {{max}}.",
+      "xpChangedHint": "A full score earns up to the entered XP; lower passing scores earn proportionally. The standard is {{baseXp}}. Enter {{min}} to {{max}}.",
+      "xpFlatHint": "Awards a fixed {{ value }} XP when the student passes, regardless of score. Enter {{ min }} to {{ max }}.",
       "itemsAllowed": "Allowed",
       "itemsNotAllowed": "Not allowed",
       "timeLimitActionDisabledHint": "Only applies when there is a time limit per attempt.",
@@ -25310,7 +26664,8 @@
       },
       "validation": {
         "titleRequired": "Enter a title.",
-        "reviewTitle": "Review: title",
+        "reviewTitle": "The challenge title is missing",
+        "reviewTitleDetail": "Write a title in “The challenge” to continue.",
         "descriptionHtmlTooLong": "The HTML description cannot exceed 20,000 characters."
       }
     },
@@ -25404,6 +26759,98 @@
     "table": {
       "actions": "Actions",
       "empty": "No results"
+    }
+  },
+  "rectifyAnswers": {
+    "filters": {
+      "status": "Status",
+      "statusOptions": {
+        "none": "No appeal",
+        "appealed": "With appeal"
+      },
+      "question": "Question",
+      "allQuestions": "All questions",
+      "questionOption": "Question {{ number }}: {{ statement }} ({{ count }})",
+      "result": "Result",
+      "all": "All",
+      "results": {
+        "correct": "Correct",
+        "partial": "Partial",
+        "failed": "Failed"
+      },
+      "gradedBy": "Who assigned the grade",
+      "count": "Showing {{ shown }} of {{ total }} answers",
+      "empty": "No answers match the filters",
+      "clear": "Clear filters"
+    },
+    "title": "Revise answers",
+    "subtitle": "Review the graded open and short answers for this challenge. Answers are anonymous.",
+    "gradedBy": "Grade recorded by: {{ source }}",
+    "sources": {
+      "TEACHER": "Teacher",
+      "AI": "AI",
+      "AUTO": "Automatic"
+    },
+    "suggestion": "AI suggested grade: {{ score }}",
+    "noSuggestion": "No AI suggestion",
+    "questionTypes": {
+      "OPEN_ANSWER": "Open answer",
+      "SHORT_ANSWER": "Short answer"
+    },
+    "emptyTitle": "No answers to revise",
+    "emptyDescription": "This challenge has no graded open or short answers yet.",
+    "missingContent": "This challenge has no associated quiz.",
+    "saved": "The revised grade was recorded.",
+    "back": "Back to submissions",
+    "loadError": "Could not load the answers. Try again.",
+    "contentError": "Could not load the quiz for this challenge.",
+    "loading": "Loading graded answers...",
+    "loadErrorTitle": "Could not load the answers",
+    "expiredBody": "The deadline to revise this answer has passed. The previous grade remains and the revision was not saved.",
+    "bulk": {
+      "openButton": "Revise the {{ count }} answers",
+      "confirmButton": "Revise {{ count }} answers",
+      "modalTitle": "Bulk answer revision",
+      "selectQuestionHelp": "Choose a question to revise in bulk",
+      "questionHeading": "Question {{ number }}: {{ statement }}",
+      "worthPoints": "Worth {{ points }} points",
+      "divergentMaxTitle": "Conflicting maximum points",
+      "divergentMaxWarning": "Answers to this question have different maximum points. Assigning a custom fixed value is not allowed; choose Full score or Zero.",
+      "filterSummaryTitle": "What you will rectify",
+      "filterResult": "Only answers: {{ value }}",
+      "filterGradedBy": "Only grades set by: {{ value }}",
+      "filterCount": "Included answers: {{ count }}",
+      "modeLabel": "Choose grade to assign",
+      "modes": {
+        "FULL_SCORE": "Full score",
+        "ZERO": "Zero",
+        "POINTS": "Other value"
+      },
+      "customGradeLabel": "Grade in quiz scale (max: {{ max }})",
+      "reasonLabel": "Mandatory reason",
+      "reasonPlaceholder": "Explain the reason for this bulk revision (minimum 10 characters)",
+      "impactTitle": "What will change",
+      "impactWillChange": "Answers that change grade: {{ count }}",
+      "impactAlreadyHas": "Answers that already have this grade and are left as is: {{ count }}",
+      "impactPointsDelta": "Total point difference: {{ delta }}",
+      "impactPointsDeltaHint": "How much the answers that change go up or down, added together. If positive, they end up with more points in total than now.",
+      "progress": "Revising… {{ current }} of {{ total }}",
+      "summary": "Updated {{ updated }}, unchanged {{ unchanged }}, with error {{ failed }}",
+      "errorsTitle": "Reported errors",
+      "errors": {
+        "EXPIRED": "Correction deadline expired",
+        "NOT_FOUND": "Answer not found",
+        "INVALID_POINTS": "Invalid points for question",
+        "RECALCULATION_PENDING": "Recalculation pending",
+        "unknown": "Error processing answer"
+      },
+      "retryRemaining": "Retry remaining answers ({{ count }})",
+      "batchErrorTooLarge": "Request exceeds the maximum limit of 100 answers allowed by the server.",
+      "batchNetworkError": "Server communication error while processing batch.",
+      "batchErrorRejected": "The server rejected the request. Check the grade and the reason and try again.",
+      "confirmTitle": "Revise the answers?",
+      "confirmMessage": "The grade of {{ count }} answers will change and your reason will be saved. Undoing it means revising them one by one.",
+      "partialApplied": "{{ count }} answers applied before failure."
     }
   },
   "llmPromptApproval": {

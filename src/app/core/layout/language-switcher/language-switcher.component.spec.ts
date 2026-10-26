@@ -21,6 +21,7 @@ describe('LanguageSwitcherComponent', () => {
           'navbar.language': 'Idioma',
           'navbar.languages.es': 'Español',
           'navbar.languages.en': 'Inglés',
+          'navbar.languages.pt': 'Portugués',
         }),
       ],
     });
@@ -36,7 +37,7 @@ describe('LanguageSwitcherComponent', () => {
   it('names each language in full, in the active language, with the active one selected', () => {
     const labels = Array.from(getSelect().options).map(option => option.textContent?.trim());
 
-    expect(labels).toEqual(['Español', 'Inglés']);
+    expect(labels).toEqual(['Español', 'Inglés', 'Portugués']);
     expect(getSelect().value).toBe('es');
   });
 

@@ -63,6 +63,8 @@ import {
 } from './zombie-assets';
 import { CYBER, cyberDeckY } from './cyberpunk-kit';
 import { JAPAN_KIT } from './japan-kit';
+import { DESERT_KIT } from './desert-kit';
+import { desertExtraDecor } from './desert-decor';
 
 // Space (moon) biome: Quaternius' Ultimate Space Kit (CC0), lowercased into gltf/decoration/space/.
 // The kit is 4-8x bigger than the hexagon pack: world-3d.service.ts normalizes it (SPACE_SCALE).
@@ -151,6 +153,12 @@ export interface BiomeBuildings {
 }
 
 export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
+  desert: {
+    tower: { model: DESERT_KIT.tower },
+    annexes: [DESERT_KIT.annex],
+    castle: DESERT_KIT.castle,
+    castleScale: 1,
+  },
   // Radar tower: stilts + module + roof radar, which the kit makes to stack
   space: {
     tower: {
@@ -1220,7 +1228,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }
   }
 
-  // Desert bones: 2 skeletons on random free tiles (deterministic, without filling)
+  // Desert bones, campfire, windmill and ranch fences (Wild West immersion)
   if (desert) {
     for (let i = 0; i < 2; i++) {
       const boneSpot = free.find(t => !decor.some(d => d.q === t.q && d.r === t.r));
@@ -1234,7 +1242,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         s: 0.9 + rand() * 0.3,
       });
     }
+    decor.push(...desertExtraDecor(free, roads, decor, `${subjectId}:${u.id}`));
   }
+
   // Moon craters: 3 on free tiles spread along the seeded order (not the first ones in a row);
   // procedural and flat, so the student walks over them
   if (space) {
