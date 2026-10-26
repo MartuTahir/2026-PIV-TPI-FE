@@ -171,14 +171,21 @@ export class BadgesCatalogPageComponent {
   protected readonly badges = computed(() => (this.catalog.hasValue() ? this.catalog.value() : []));
   protected readonly loading = computed(() => !this.isStudent() && this.catalog.isLoading());
   protected readonly loadError = computed(
-    () => !this.isStudent() && (!this.courseCohortId() || !!this.catalog.error()),
+    () =>
+      !this.isStudent() &&
+      (!this.courseCohortId() || (!this.catalog.isLoading() && !!this.catalog.error())),
   );
   protected readonly loadSessionFailed = computed(() => isSessionFailure(this.catalog.error()));
+  protected readonly nodeOptionsFailed = computed(
+    () => !this.isStudent() && !!this.courseCohortId() && this.store.roadmapStatus() === 'error',
+  );
+  protected readonly nodeOptionsLoading = computed(
+    () => !this.isStudent() && !!this.courseCohortId() && this.store.roadmapStatus() === 'loading',
+  );
 
   constructor() {
     effect(() => {
-      const id = this.courseCohortId();
-      if (id && !this.isStudent()) untracked(() => this.store.open(id));
+      this.openRoadmap();
     });
   }
 
@@ -187,7 +194,14 @@ export class BadgesCatalogPageComponent {
   }
 
   protected retry(): void {
-    this.load();
+    if (!this.courseCohortId() || this.isStudent()) return;
+    if (this.store.roadmapStatus() === 'error') this.openRoadmap();
+    if (this.catalog.error() && !this.catalog.isLoading()) this.load();
+  }
+
+  private openRoadmap(): void {
+    const id = this.courseCohortId();
+    if (id && !this.isStudent()) untracked(() => this.store.open(id));
   }
 
   // â”€â”€ creation ("ï¼‹ New badge") â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
