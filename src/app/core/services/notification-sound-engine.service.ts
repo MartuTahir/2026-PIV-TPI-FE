@@ -7,6 +7,11 @@ import { environment } from '../../../environments/environment';
 export type NotificationSoundKind =
   'CHAT_INDIVIDUAL' | 'CHAT_GROUP' | 'CHALLENGES' | 'COURSES' | 'MARKET' | 'ACCOUNT' | 'SYSTEM';
 
+/** Chat chimes follow the chat preference, not the global sound. */
+export function isChatSound(kind: NotificationSoundKind): boolean {
+  return kind === 'CHAT_INDIVIDUAL' || kind === 'CHAT_GROUP';
+}
+
 /** Mapping from sound kind to static asset path. */
 export const SOUND_ASSET_PATHS: Readonly<Record<NotificationSoundKind, string>> = {
   CHAT_INDIVIDUAL: '/assets/sounds/chat-individual.wav',
@@ -160,7 +165,8 @@ export class NotificationSoundEngineService {
    */
   playSound(kind: NotificationSoundKind, eventId?: string | null): boolean {
     // 0. User Sound Preference check: if sound is disabled, suppress audio (HU2/29 CA4).
-    if (!this.userSoundEnabledState()) {
+    // The chat chime has its own preference, checked by the chat before it asks for a sound.
+    if (!this.userSoundEnabledState() && !isChatSound(kind)) {
       return false;
     }
 

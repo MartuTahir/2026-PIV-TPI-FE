@@ -602,6 +602,18 @@ describe('CommunityService', () => {
     expect(xhrConstructor).not.toHaveBeenCalled();
   });
 
+  it('uploads through the same-origin storage proxy, which strips cookies before storage', () => {
+    vi.stubGlobal('XMLHttpRequest', MockUploadXhr);
+    const proxiedUrl = `${globalThis.location.origin}/_s3/community-attachments/pending/a?X-Amz-Signature=x`;
+
+    service
+      .uploadAttachmentBytes(proxiedUrl, new File(['code'], 'Main.java'), 'text/x-java', vi.fn())
+      .subscribe();
+
+    expect(MockUploadXhr.last.method).toBe('PUT');
+    expect(MockUploadXhr.last.url).toBe(proxiedUrl);
+  });
+
   it('confirms an uploaded object against its post and upload id', () => {
     const attachment = {
       id: 'attachment-1',
@@ -816,7 +828,7 @@ describe('CommunityService', () => {
     const requestOf = (call: number): (() => Request) =>
       httpMock.resource.mock.calls[call][0] as () => Request;
 
-    it('asks for the stats of the cohort without a toast', () => {
+    it('asks for the summary of the cohort without a toast', () => {
       const cohortId = signal<string | undefined>(undefined);
       service.stats(cohortId);
 
@@ -824,7 +836,7 @@ describe('CommunityService', () => {
 
       cohortId.set(mockCohortId);
       const request = requestOf(0)();
-      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/stats`);
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/summary`);
       expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 

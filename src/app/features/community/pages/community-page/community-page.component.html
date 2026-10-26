@@ -219,65 +219,64 @@
             </generic-empty-state>
           </generic-card>
         } @else {
-          @if (selectedForum(); as forum) {
-            @if (forum.isArchived) {
-              <generic-callout tone="info">
-                {{ 'community.forums.archivedNotice' | t }}
-              </generic-callout>
-            }
-            @if (feed.isDiscovery()) {
-              <section class="forum-feed" aria-labelledby="selected-forum-title">
-                <app-community-discovery
-                  [cohortId]="cohortId()"
-                  [trending]="side.tagItems()"
-                  [trendingLoading]="side.tagsLoading()"
-                  [trendingFailed]="side.tagsFailed()"
-                  [news]="discovery.news()"
-                  [mostRated]="discovery.mostRated()"
-                  [accentColor]="cohortColor()"
-                  [canVote]="feed.canVote()"
-                  [currentUserId]="feed.currentUserId()"
-                  [votingIds]="feed.votingIds()"
-                  [canFeature]="canFeature()"
-                  (vote)="voteInDiscovery($event)"
-                  (featureRequested)="openFeature($event)"
-                  (tagSelected)="feed.setTag($event)"
-                  (seeAll)="feed.browseTab($event)"
-                  (retryNews)="discovery.reloadNews()"
-                  (retryMostRated)="discovery.reloadMostRated()"
-                />
-              </section>
-            } @else {
-              <section class="forum-feed" aria-labelledby="selected-forum-title">
-                <app-community-feed
-                  [cohortId]="cohortId()"
-                  [query]="feed.query()"
-                  [cards]="feed.cards()"
-                  [total]="feed.total()"
-                  [lockedCount]="feed.lockedCount()"
-                  [unlocksAt]="feed.unlocksAt()"
-                  [isLoading]="feed.feed.isLoading()"
-                  [hasError]="!!feed.feed.error()"
-                  [canAskQuestion]="canAskInForum()"
-                  [accentColor]="cohortColor()"
-                  [canVote]="feed.canVote()"
-                  [currentUserId]="feed.currentUserId()"
-                  [votingIds]="feed.votingIds()"
-                  [canFeature]="canFeature()"
-                  (vote)="feed.vote($event.postId, $event.value)"
-                  (featureRequested)="openFeature($event)"
-                  (sortChange)="feed.setTab($event)"
-                  (tagSelected)="feed.setTag($event)"
-                  (tagCleared)="feed.clearTag()"
-                  (clearFilters)="feed.clearFilters()"
-                  (pageChange)="feed.setPage($event)"
-                  (pageSizeChange)="feed.setPageSize($event)"
-                  (retry)="feed.reload()"
-                  (askQuestion)="openQuestionDrawer()"
-                  (publishResolution)="onPublishResolution()"
-                ></app-community-feed>
-              </section>
-            }
+          <!-- No forum selected is the «All forums» view: the feed lists every forum. -->
+          @if (selectedForum()?.isArchived) {
+            <generic-callout tone="info">
+              {{ 'community.forums.archivedNotice' | t }}
+            </generic-callout>
+          }
+          @if (feed.isDiscovery()) {
+            <section class="forum-feed" aria-labelledby="selected-forum-title">
+              <app-community-discovery
+                [cohortId]="cohortId()"
+                [trending]="side.tagItems()"
+                [trendingLoading]="side.tagsLoading()"
+                [trendingFailed]="side.tagsFailed()"
+                [news]="discovery.news()"
+                [mostRated]="discovery.mostRated()"
+                [accentColor]="cohortColor()"
+                [canVote]="feed.canVote()"
+                [currentUserId]="feed.currentUserId()"
+                [votingIds]="feed.votingIds()"
+                [canFeature]="canFeature()"
+                (vote)="voteInDiscovery($event)"
+                (featureRequested)="openFeature($event)"
+                (tagSelected)="feed.setTag($event)"
+                (seeAll)="feed.browseTab($event)"
+                (retryNews)="discovery.reloadNews()"
+                (retryMostRated)="discovery.reloadMostRated()"
+              />
+            </section>
+          } @else {
+            <section class="forum-feed" aria-labelledby="selected-forum-title">
+              <app-community-feed
+                [cohortId]="cohortId()"
+                [query]="feed.query()"
+                [cards]="feed.cards()"
+                [total]="feed.total()"
+                [lockedCount]="feed.lockedCount()"
+                [unlocksAt]="feed.unlocksAt()"
+                [isLoading]="feed.feed.isLoading()"
+                [hasError]="!!feed.feed.error()"
+                [canAskQuestion]="canAskInForum()"
+                [accentColor]="cohortColor()"
+                [canVote]="feed.canVote()"
+                [currentUserId]="feed.currentUserId()"
+                [votingIds]="feed.votingIds()"
+                [canFeature]="canFeature()"
+                (vote)="feed.vote($event.postId, $event.value)"
+                (featureRequested)="openFeature($event)"
+                (sortChange)="feed.setTab($event)"
+                (tagSelected)="feed.setTag($event)"
+                (tagCleared)="feed.clearTag()"
+                (clearFilters)="feed.clearFilters()"
+                (pageChange)="feed.setPage($event)"
+                (pageSizeChange)="feed.setPageSize($event)"
+                (retry)="feed.reload()"
+                (askQuestion)="openQuestionDrawer()"
+                (publishResolution)="onPublishResolution()"
+              ></app-community-feed>
+            </section>
           }
         }
       </div>
