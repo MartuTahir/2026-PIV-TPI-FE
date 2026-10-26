@@ -46,9 +46,12 @@ import {
 } from '../../data-access/course-section.models';
 
 import {
+  isEditableActivity,
   type PrerequisiteMode,
   type RuleGroup,
+  type RuleNode,
   type Section,
+  withSubsections,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { Biome } from '../../../roadmap/data-access/roadmap/biomes';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
@@ -68,7 +71,7 @@ import {
   type RequirementGroupDraft,
   type RequirementRef,
 } from '../../../roadmap/domain/requirement-picker';
-import { needsRuleTree } from '../../../roadmap/domain/rule-tree';
+import { isRuleGroup, needsRuleTree } from '../../../roadmap/domain/rule-tree';
 import {
   optionIdsOf,
   type PrerequisiteOption,
@@ -194,18 +197,32 @@ export class SectionEditorDrawerComponent implements OnInit {
             blocked: false,
             misplaced: false,
           }));
-    const elements: PrerequisiteOption[] = offered.map(candidate => ({
-      id: candidate.id,
-      kind: 'section',
-      name: candidate.name,
-      path: '',
-      blocked: candidate.blocked,
-    }));
-    const tree: PrerequisiteSection[] = elements.map(element => ({
-      element,
-      nodes: [],
-      sections: [],
-    }));
+    const all = withSubsections(this.store.sections());
+    const byId = new Map(all.map(section => [section.id, section]));
+    const elements: PrerequisiteOption[] = [];
+    const tree: PrerequisiteSection[] = offered.map(candidate => {
+      const element: PrerequisiteOption = {
+        id: candidate.id,
+        kind: 'section',
+        name: candidate.name,
+        path: '',
+        blocked: candidate.blocked,
+      };
+      elements.push(element);
+      const nodes: PrerequisiteOption[] = (byId.get(candidate.id)?.activities ?? [])
+        // A section rule can only require nodes that block on their own. A node whose flag is
+        // absent counts as mandatory, like the rest of the editor.
+        .filter(activity => isEditableActivity(activity) && activity.isMandatory !== false)
+        .map(activity => ({
+          id: activity.id,
+          kind: 'node',
+          name: activity.name,
+          path: candidate.name,
+          blocked: false,
+        }));
+      elements.push(...nodes);
+      return { element, nodes, sections: [] };
+    });
     return { sections: tree, elements };
   });
 
@@ -419,7 +436,24 @@ export class SectionEditorDrawerComponent implements OnInit {
       this.currentRuleDraft(),
       id => positions.get(id) ?? Number.MAX_SAFE_INTEGER,
     );
-    return needsRuleTree(tree) ? tree : undefined;
+    const typed = this.withElementTypes(tree);
+    const hasNode = this.ruleLeafIds().some(
+      id => this.ruleOptions().elements.find(element => element.id === id)?.kind === 'node',
+    );
+    return needsRuleTree(typed) || hasNode ? typed : undefined;
+  }
+
+  /** Explicit types are required when a section rule names a node. */
+  private withElementTypes(rule: RuleGroup): RuleGroup {
+    const kinds = new Map(this.ruleOptions().elements.map(element => [element.id, element.kind]));
+    const walk = (node: RuleNode): RuleNode =>
+      isRuleGroup(node)
+        ? { ...node, operands: node.operands.map(walk) }
+        : {
+            ...node,
+            elementType: kinds.get(node.elementId) === 'section' ? 'SECTION' : 'NODE',
+          };
+    return walk(rule) as RuleGroup;
   }
 
   private ruleModeOfSave(): PrerequisiteMode {
@@ -516,7 +550,10 @@ export class SectionEditorDrawerComponent implements OnInit {
         unit.id,
         {
           mode: this.ruleModeOfSave(),
-          prerequisiteIds: [...this.ruleLeafIds()],
+          prerequisiteIds: this.ruleLeafIds().filter(
+            id =>
+              this.ruleOptions().elements.find(element => element.id === id)?.kind === 'section',
+          ),
           rule: this.ruleTree(),
         },
         () => {

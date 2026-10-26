@@ -20,6 +20,7 @@ import { catchError, distinctUntilChanged, finalize, of, startWith, switchMap } 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { contentErrorMessage } from '../../../courses/data-access/course-content-error';
@@ -202,6 +203,7 @@ export interface N {
   boundary?: 'start' | 'end';
   orderNumber?: number;
   url?: string;
+  challengeId?: string;
   available?: boolean;
   challengeUnavailable?: boolean;
   visited?: boolean;
@@ -582,6 +584,11 @@ export class CourseMapPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly cohortGroups = inject(CohortGroupsService);
   private readonly roadmapRole = inject(RoadmapRoleService);
+  private readonly permissions = inject(PermissionsService);
+  /** The Motor preview is the same read the challenge route guards; keep both in sync. */
+  protected readonly canPreviewChallenges = computed(() =>
+    this.permissions.can('previewChallenges'),
+  );
   /**
    * Cohort of the course, when the map is opened from it: its AI switch decides whether a node may
    * use the platform AI. Without the context the switch stays available.
@@ -617,7 +624,6 @@ export class CourseMapPageComponent {
   /** Nodes that require the selected one: name and id, to warn and to open their prerequisites. */
   readonly removeDependents = signal<readonly { id: string; name: string }[]>([]);
   /** 1: the plain confirmation; 2: the teacher already pressed delete and is asked again. */
-  readonly removeStep = signal<1 | 2>(1);
   readonly collapsed = signal<string[]>([]);
   readonly showMinimap = signal(true);
   /**
@@ -1267,6 +1273,7 @@ export class CourseMapPageComponent {
           nodeType: type,
           boundary: member.boundary,
           url: activity?.resourceUrl,
+          challengeId: activity?.challengeId,
           available: (member.available ?? true) && (activity?.available ?? true),
           challengeUnavailable: activity?.challengeUnavailable ?? false,
           visited: done.has(member.id),
@@ -2440,7 +2447,10 @@ export class CourseMapPageComponent {
 
   /** Challenge behind a node, when the roadmap linked one. */
   challengeIdOf(nodeId: string): string | undefined {
-    return this.allActivities().find(activity => activity.id === nodeId)?.challengeId;
+    return (
+      this.allActivities().find(activity => activity.id === nodeId)?.challengeId ??
+      this.nodes().find(node => node.id === nodeId)?.challengeId
+    );
   }
 
   /**
@@ -2449,8 +2459,10 @@ export class CourseMapPageComponent {
    */
   openChallengePreview(nodeId = this.selected()?.id ?? ''): boolean {
     const challengeId = this.challengeIdOf(nodeId);
-    if (!challengeId || this.roadmapRole.role() !== 'TEACHER') return false;
-    void this.router.navigate(['/challenges', challengeId, 'view'], {
+    if (!challengeId || !this.canPreviewChallenges()) return false;
+    // The challenge route has the same capability guard; offering the preview without it would
+    // only send the person to a redirect. Double-click falls back to the editor when false.
+    void this.router.navigate(['/challenges', challengeId, 'preview'], {
       queryParams: {
         origin: 'roadmap',
         courseCohortId: this.store.courseCohortId(),
@@ -3473,14 +3485,12 @@ export class CourseMapPageComponent {
       .filter(connection => connection.nodeOriginId === s.id)
       .map(connection => connection.nodeDestinationId);
     this.removeDependents.set(dependents.map(id => ({ id, name: this.nodeNameOf(id) })));
-    this.removeStep.set(1);
     this.removeTarget.set({ sectionId: s.sectionId, id: s.id, label: s.label });
   }
 
   confirmRemoveSelected(): void {
     const target = this.removeTarget();
     this.removeTarget.set(null);
-    this.removeStep.set(1);
     if (!target) return;
     this.store.removeActivity(target.sectionId, target.id, () => {
       if (this.selId() === target.id) this.selId.set('');
@@ -3491,20 +3501,6 @@ export class CourseMapPageComponent {
 
   cancelRemoveSelected(): void {
     this.removeTarget.set(null);
-    this.removeStep.set(1);
-  }
-
-  /**
-   * The first press only warns when something depends on the node: the dialog switches to the
-   * second question instead of sending a delete the backend will refuse. Without dependents it
-   * goes straight to the request.
-   */
-  requestRemoveConfirmation(): void {
-    if (this.removeDependents().length === 0) {
-      this.confirmRemoveSelected();
-      return;
-    }
-    this.removeStep.set(2);
   }
 
   removeSelectedEdge(): void {

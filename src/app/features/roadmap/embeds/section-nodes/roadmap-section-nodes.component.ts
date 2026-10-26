@@ -42,6 +42,11 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
+  CatalogManageService,
+  mapOffer,
+} from '../../../marketplace/data-access/catalog-manage.service';
+import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
 } from '../../../challenges/utils/challenge-authoring-context.util';
@@ -263,6 +268,15 @@ export class RoadmapSectionNodesComponent {
   private readonly feedback = inject(SaveFeedbackService);
   /** Motor challenge pool (HU-47) read for the assistant. */
   readonly challengePoolStore = inject(ChallengePoolStore);
+  private readonly marketCatalog = inject(CatalogManageService);
+  private readonly marketOffers = this.marketCatalog.catalogResource(
+    () => this.store.courseCohortId() ?? undefined,
+  );
+  /** Offers of the course catalog, with the name and effect the teacher picks from. */
+  readonly itemOffers = computed<CourseCatalogManageOffer[]>(() => {
+    if (this.marketOffers.error()) return [];
+    return (this.marketOffers.value() ?? []).map(mapOffer);
+  });
   private readonly drafts = inject(NodeDraftStorage);
   private readonly toast = inject(ToastService);
 

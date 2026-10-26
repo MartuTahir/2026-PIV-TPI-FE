@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 
 import { type Observable, defer } from 'rxjs';
 
@@ -119,7 +119,6 @@ function createErrorKey(err: unknown, editing = false): string {
   imports: [
     PixelIconComponent,
     StudentBadgesComponent,
-    RouterLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -161,8 +160,15 @@ export class BadgesCatalogPageComponent {
       })
     : signal(this.route.snapshot?.paramMap ?? null);
 
+  /** The editor mounts this page as its `badges` child, under `teacher/course/:id`. */
+  private readonly parentParamMap = this.route.parent
+    ? toSignal(this.route.parent.paramMap, {
+        initialValue: this.route.parent.snapshot.paramMap,
+      })
+    : signal(null);
+
   protected readonly courseCohortId = computed(() => {
-    return this.paramMap()?.get('id') ?? '';
+    return this.paramMap()?.get('id') ?? this.parentParamMap()?.get('id') ?? '';
   });
 
   private readonly catalog = this.data.catalogResource(() =>

@@ -175,6 +175,11 @@
   color: var(--tpi-primary);
 }
 
+.rules-section > legend {
+  font-size: var(--fs-h3);
+  line-height: 1.3;
+}
+
 .help-icon {
   display: inline-flex;
   align-items: center;

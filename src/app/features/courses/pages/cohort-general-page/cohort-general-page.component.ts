@@ -24,7 +24,6 @@ import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
-  GenericDropdown,
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
@@ -120,7 +119,6 @@ function errorCode(error: unknown): string | undefined {
     CdkDragPlaceholder,
     GenericButton,
     GenericCallout,
-    GenericDropdown,
     GenericEmptyState,
     GenericIcon,
     GenericSelect,
@@ -187,12 +185,9 @@ function errorCode(error: unknown): string | undefined {
                 <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                   {{ 'courses.general.newSection' | t }}
                 </generic-button>
-                <generic-dropdown
-                  [label]="'courses.general.moreActions' | t"
-                  align="right"
-                  [items]="workspaceItems()"
-                  (itemSelect)="onWorkspaceAction($event)"
-                />
+                <generic-button variant="gold" size="sm" (click)="openRoadmapEditor()">
+                  {{ 'courses.general.roadmap' | t }}
+                </generic-button>
               }
               <generic-button
                 variant="ghost"
@@ -749,14 +744,6 @@ export class CohortGeneralPageComponent {
     return this.i18n.t('courses.general.contentSummary', { units, activities });
   });
 
-  /** Secondary actions grouped under "More actions" so the primary CTA stays alone. */
-  readonly workspaceItems = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'roadmap-map', label: this.i18n.t('courses.general.roadmapMap') },
-      { id: 'roadmap-badges', label: this.i18n.t('courses.general.roadmapBadges') },
-    ];
-  });
   private readonly subsectionsByParent = computed(() => {
     const grouped = new Map<string, SectionResponse[]>();
     const sections = this.isNonPrimaryRoadmap()
@@ -1104,24 +1091,18 @@ export class CohortGeneralPageComponent {
     this.isCreateSectionOpen.set(true);
   }
 
-  /** Runs a "More actions" entry: the roadmap map or the badge catalog of the cohort. */
-  onWorkspaceAction(item: GenericMenuItem): void {
+  /** Opens the roadmap editor for this course, keeping the selected group and roadmap. */
+  openRoadmapEditor(): void {
     const cohortId = this.cohortId();
     if (!cohortId) return;
-    if (item.id === 'roadmap-map') {
-      const groupId = this.selectedGroupId();
-      const roadmapId = this.selectedRoadmapId();
-      void this.router.navigate(['/roadmap/teacher/course', cohortId], {
-        queryParams: {
-          ...(groupId ? { group: groupId } : {}),
-          ...(roadmapId && this.isNonPrimaryRoadmap() ? { roadmap: roadmapId } : {}),
-        },
-      });
-      return;
-    }
-    if (item.id === 'roadmap-badges') {
-      void this.router.navigate(['/roadmap/badges', cohortId]);
-    }
+    const groupId = this.selectedGroupId();
+    const roadmapId = this.selectedRoadmapId();
+    void this.router.navigate(['/roadmap/teacher/course', cohortId], {
+      queryParams: {
+        ...(groupId ? { group: groupId } : {}),
+        ...(roadmapId && this.isNonPrimaryRoadmap() ? { roadmap: roadmapId } : {}),
+      },
+    });
   }
 
   /** Opens the subsection form under `parent`; only up to the fifth level. */

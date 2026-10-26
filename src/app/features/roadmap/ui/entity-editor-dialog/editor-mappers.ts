@@ -79,6 +79,19 @@ export function todayLocalDateTime(now: Date = new Date()): string {
 }
 
 /**
+ * A local date and time for a `datetime-local` field, with the current time and an optional
+ * number of days added. New nodes open now and close a week later by default.
+ */
+export function dateTimeFieldValue(now: Date = new Date(), addDays = 0): string {
+  const date = new Date(now.getTime() + addDays * 24 * 60 * 60 * 1000);
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
+/**
  * Whether the availability window closes before it opens, as the backend refuses it. Both ends
  * are ISO-8601 instants; a missing end means no bound, so it never conflicts.
  */

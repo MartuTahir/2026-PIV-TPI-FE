@@ -667,7 +667,6 @@
                 type="number"
                 inputmode="numeric"
                 [label]="'entityEditor.allowedRetries' | t"
-                [hint]="'entityEditor.allowedRetriesHint' | t"
                 [error]="retriesError()"
                 [(value)]="allowedRetriesField"
               />
@@ -675,15 +674,10 @@
                 type="number"
                 inputmode="numeric"
                 [label]="'entityEditor.timeLimit' | t"
-                [hint]="'entityEditor.timeLimitHint' | t"
                 [error]="timeLimitError()"
                 [(value)]="timeLimitField"
               />
             </div>
-            <!-- What an empty field inherits, with the challenge chosen right now. -->
-            @if (retriesHint()) {
-              <p class="field-hint" role="status">{{ retriesHint() }}</p>
-            }
           </fieldset>
         }
 
@@ -759,30 +753,38 @@
               </generic-tooltip>
             </legend>
             <p class="field-hint">{{ 'entityEditor.allowedItemsHint' | t }}</p>
-            @if (itemOffers().length) {
+            @if (selectableItemOffers().length) {
               <div class="item-offers">
-                @for (offer of itemOffers(); track offer.id) {
-                  <generic-checkbox
-                    [label]="offer.customName"
-                    [description]="
-                      itemEffectOf(offer)
-                        ? (offer.effectSummary ??
-                          ('entityEditor.itemEffects.' + itemEffectOf(offer) | t))
-                        : ('entityEditor.itemLifeNotAllowed' | t)
-                    "
-                    [checked]="hasItemOfferEffect(offer)"
-                    [disabled]="!itemEffectOf(offer)"
-                    (checkedChange)="toggleItemOffer(offer)"
-                  />
+                @for (offer of selectableItemOffers(); track offer.id) {
+                  <div class="item-offer">
+                    <generic-item-icon
+                      [kind]="itemKindOf(offer)"
+                      [tier]="offer.icon.shape"
+                      [variant]="offer.icon.variant"
+                      [size]="24"
+                    />
+                    <generic-checkbox
+                      [label]="offer.customName"
+                      [description]="
+                        offer.effectSummary ??
+                        ('entityEditor.itemEffects.' + itemEffectOf(offer) | t)
+                      "
+                      [checked]="hasItemOfferEffect(offer)"
+                      (checkedChange)="toggleItemOffer(offer)"
+                    />
+                  </div>
                 }
               </div>
             } @else {
               @for (option of itemEffectOptions(); track option.effect) {
-                <generic-checkbox
-                  [label]="option.labelKey | t"
-                  [checked]="hasItemEffect(option.effect)"
-                  (checkedChange)="toggleItemEffect(option.effect)"
-                />
+                <div class="item-offer">
+                  <generic-item-icon [kind]="itemKindOfEffect(option.effect)" [size]="24" />
+                  <generic-checkbox
+                    [label]="option.labelKey | t"
+                    [checked]="hasItemEffect(option.effect)"
+                    (checkedChange)="toggleItemEffect(option.effect)"
+                  />
+                </div>
               }
             }
           </fieldset>
@@ -830,7 +832,7 @@
         [id]="tabPanelId('rules')"
         [attr.aria-labelledby]="tabTabId('rules')"
       >
-        <fieldset class="editor-section">
+        <fieldset class="editor-section rules-section">
           <legend>
             {{ 'entityEditor.sections.rules' | t }} ·
             {{ 'rulesWizard.node.titleFor' | t: { name: title() } }}

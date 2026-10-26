@@ -17,6 +17,8 @@ export interface PrerequisiteOption {
   readonly path: string;
   /** Requiring it would close a cycle: shown, never pickable. A saved one stays pickable. */
   readonly blocked: boolean;
+  /** The section that holds the node being edited: shown, never picked nor expanded. */
+  readonly self?: boolean;
 }
 
 /** A section of the picker with its own row, its nodes and its own subsections. */
@@ -70,6 +72,7 @@ export function prerequisiteOptionsOf(
           sectionHoldsNode(section, ownerNodeId) ||
             closesRequiresCycle(section.id, ownerNodeId, links),
         ),
+        self: sectionHoldsNode(section, ownerNodeId),
       };
       elements.push(element);
       const nodes = section.activities

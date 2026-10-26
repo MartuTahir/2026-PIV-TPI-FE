@@ -764,7 +764,7 @@
         </generic-title>
         @if (s.kind === 'section' && zoneParentOf(s.id); as parent) {
           <!-- A zone (HU-58): back to the section that holds it -->
-          <generic-button variant="ghost" size="sm" (click)="select(parent.id)">
+          <generic-button class="side-back" variant="ghost" size="sm" (click)="select(parent.id)">
             ↩ {{ 'courseMap.backToSection' | t: { name: parent.name } }}
           </generic-button>
         }
@@ -786,9 +786,11 @@
 
         @if (s.kind === 'section') {
           <!-- Units belong to Courses; the reminder sits above what this panel does own (M-11). -->
-          <generic-callout tone="info" density="compact" class="side-note">
-            {{ 'courseMap.unitInCourses' | t }}
-          </generic-callout>
+          @if (!zoneParentOf(s.id)) {
+            <generic-callout tone="info" density="compact" class="side-note">
+              {{ 'courseMap.unitInCourses' | t }}
+            </generic-callout>
+          }
           <div class="side-stats">
             <generic-stat
               [label]="'courseMap.factNodes' | t"
@@ -852,7 +854,7 @@
         @if (s.kind === 'node' && !s.boundary) {
           <!-- One primary action, one secondary and a menu for the rest; the details fold away (M-11). -->
           <div class="side-primary">
-            @if (challengeIdOf(s.id)) {
+            @if (challengeIdOf(s.id) && canPreviewChallenges()) {
               <generic-button variant="primary" size="sm" (click)="openChallengePreview(s.id)">
                 {{ 'courseMap.viewChallenge' | t }}
               </generic-button>
@@ -879,7 +881,15 @@
               [title]="'courseMap.deleteConnectedTitle' | t"
             >
               <p class="side-text">
-                {{ 'courseMap.deleteConnectedBody' | t: { names: removeDependents().join(', ') } }}
+                {{
+                  'courseMap.deleteConnectedBody'
+                    | t
+                      : {
+                          names: removeDependents()
+                            .map(item => item.name)
+                            .join(', '),
+                        }
+                }}
               </p>
             </generic-callout>
           }
@@ -892,7 +902,7 @@
             [open]="requirementsSectionOpen()"
             (openChange)="requirementsSectionOpen.set($event)"
           >
-            <div class="side-rule-panel">
+            <div class="side-rule-panel side-fold-body">
               <app-requirements-rule-panel
                 [rows]="requirementRows()"
                 [mode]="requirementMode()"
@@ -907,6 +917,9 @@
               >
                 {{ 'requirementsPicker.open' | t }}
               </a>
+              <generic-button variant="ghost" size="sm" (click)="rulesNodeId.set(s.id)">
+                {{ 'courseMap.editRules' | t }}
+              </generic-button>
             </div>
           </generic-disclosure>
 
@@ -1228,16 +1241,16 @@
 />
 
 @if (removeTarget(); as target) {
-  <generic-modal
-    [open]="true"
+  <generic-confirm-modal
+    destructive
     [title]="'courseMap.deleteConfirmTitle' | t"
-    [closeLabel]="'common.actions.close' | t"
-    (openChange)="cancelRemoveSelected()"
+    [message]="'courseMap.deleteConfirmMessage' | t: { name: target.label }"
+    [confirmLabel]="'courseMap.delete' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    [open]="true"
+    (confirmed)="confirmRemoveSelected()"
+    (cancelled)="cancelRemoveSelected()"
   >
-    <p class="side-text">
-      {{ 'courseMap.deleteConfirmMessage' | t: { name: target.label } }}
-    </p>
-
     @if (removeDependents().length > 0) {
       <generic-callout
         tone="warning"
@@ -1257,55 +1270,5 @@
         </p>
       </generic-callout>
     }
-
-    @if (removeStep() === 2) {
-      <generic-callout tone="danger" density="compact" [title]="'courseMap.deleteSureTitle' | t">
-        <p class="side-text">
-          {{
-            'courseMap.deleteSureBody'
-              | t
-                : {
-                    name: target.label,
-                    names: removeDependents()
-                      .map(item => item.name)
-                      .join(', '),
-                  }
-          }}
-        </p>
-      </generic-callout>
-    }
-
-    <div class="side-actions">
-      <generic-button variant="ghost" size="sm" (click)="cancelRemoveSelected()">
-        {{ 'common.actions.cancel' | t }}
-      </generic-button>
-      @if (removeStep() === 1) {
-        @if (removeDependents().length > 0) {
-          <a
-            genericButton
-            variant="secondary"
-            size="sm"
-            [routerLink]="requirementsLink('node', removeDependents()[0].id)"
-          >
-            {{ 'courseMap.deleteChangePrerequisites' | t }}
-          </a>
-        }
-        <generic-button variant="danger" size="sm" (click)="requestRemoveConfirmation()">
-          {{ 'courseMap.delete' | t }}
-        </generic-button>
-      } @else {
-        <a
-          genericButton
-          variant="secondary"
-          size="sm"
-          [routerLink]="requirementsLink('node', removeDependents()[0].id)"
-        >
-          {{ 'courseMap.deleteBackToPrerequisites' | t }}
-        </a>
-        <generic-button variant="danger" size="sm" (click)="confirmRemoveSelected()">
-          {{ 'courseMap.deleteSure' | t }}
-        </generic-button>
-      }
-    </div>
-  </generic-modal>
+  </generic-confirm-modal>
 }

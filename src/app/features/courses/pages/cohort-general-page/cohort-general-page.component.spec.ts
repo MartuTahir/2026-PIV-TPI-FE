@@ -761,7 +761,7 @@ describe('CohortGeneralPageComponent', () => {
 
     component.openSectionSettings(section);
 
-    expect(component.editingSection()).toBe(section);
+    expect(component.drawerSection()).toBe(section);
     expect(navigateSpy).not.toHaveBeenCalled();
   });
 
@@ -1091,11 +1091,13 @@ describe('CohortGeneralPageComponent', () => {
     });
   });
 
-  it('renders the assistant wizard as a floating action button for writers', () => {
+  it('offers the roadmap editor from the content header for writers', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const fab = compiled.querySelector('.assistant-fab');
-    expect(fab).toBeTruthy();
-    expect(compiled.querySelector('.assistant-fab-container')).toBeTruthy();
+    const roadmapButton = Array.from(
+      compiled.querySelectorAll<HTMLElement>('.content-toolbar-actions generic-button'),
+    ).find(button => button.textContent?.includes('Roadmap'));
+    expect(roadmapButton).toBeTruthy();
+    expect(compiled.querySelector('.assistant-fab')).toBeNull();
   });
 
   it('does not display professor assignment actions on the general page', () => {
@@ -1695,13 +1697,9 @@ describe('CohortGeneralPageComponent empty sections', () => {
     expect(emptyFixture.componentInstance.isCreateSectionOpen()).toBe(true);
     expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
 
-    // The roadmap of the cohort is edited from here: its map, its badges and the sync of its units.
-    const component = emptyFixture.componentInstance;
-    expect(component.workspaceItems().map(item => item.label)).toEqual([
-      'Ver mapa del roadmap',
-      'Insignias del curso',
-    ]);
-    expect(compiled.textContent).toContain('Más acciones');
+    // The roadmap of the cohort is edited from here: one yellow button leads to the editor.
+    expect(compiled.textContent).toContain('Roadmap');
+    expect(compiled.textContent).not.toContain('Más acciones');
     expect(compiled.querySelector('app-roadmap-course-status')).toBeTruthy();
   });
 });

@@ -5,6 +5,7 @@ import {
   nodeEditNeedsFullReplace,
   toEditorBiome,
   toRoadmapBiome,
+  dateTimeFieldValue,
   todayFieldValue,
 } from './editor-mappers';
 import type { EditableActivity } from '../../data-access/roadmap/roadmap.models';
@@ -299,6 +300,14 @@ describe('todayFieldValue', () => {
   });
 });
 
+describe('dateTimeFieldValue', () => {
+  it('keeps the current time and can add the default week', () => {
+    const now = new Date(2026, 9, 25, 18, 42);
+    expect(dateTimeFieldValue(now)).toBe('2026-10-25T18:42');
+    expect(dateTimeFieldValue(now, 7)).toBe('2026-11-01T18:42');
+  });
+});
+
 describe('nodeEditNeedsFullReplace', () => {
   const challenge = activity({
     type: 'practical-challenge',
@@ -386,14 +395,24 @@ describe('editedNodeFromEditor and the write it asks for', () => {
 
     expect(
       editedNodeFromEditor(
-        result({ nodeType: 'practical-challenge', allowedRetries: 2, timeLimitMinutes: 45 }),
+        result({
+          nodeType: 'practical-challenge',
+          availableFrom: '2026-10-23T10:00:00Z',
+          allowedRetries: 2,
+          timeLimitMinutes: 45,
+        }),
         current,
       ).replaceBoundaries,
     ).toBe(false);
 
     expect(
       editedNodeFromEditor(
-        result({ nodeType: 'practical-challenge', allowedRetries: 3, timeLimitMinutes: 45 }),
+        result({
+          nodeType: 'practical-challenge',
+          availableFrom: '2026-10-23T10:00:00Z',
+          allowedRetries: 3,
+          timeLimitMinutes: 45,
+        }),
         current,
       ).replaceBoundaries,
     ).toBe(true);

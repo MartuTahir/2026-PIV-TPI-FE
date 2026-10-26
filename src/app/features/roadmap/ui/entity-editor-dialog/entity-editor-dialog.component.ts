@@ -25,6 +25,8 @@ import {
   GenericIcon,
   GenericInput,
   GenericImportButton,
+  GenericItemIcon,
+  type ItemKind,
   GenericModal,
   GenericOptionCards,
   type GenericOptionCard,
@@ -57,6 +59,7 @@ import type { ContentPreview } from '../../../courses/data-access/content-previe
 import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import { auctionItemKind } from '../../../marketplace/data-access/auction-manage-view';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import {
   challengePoolTypeOf,
@@ -119,6 +122,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import {
   countIsInvalid,
   countOf,
+  dateTimeFieldValue,
   isChallengeType,
   isoToLocalDateTime,
   localDateTimeToIso,
@@ -255,6 +259,7 @@ interface PublishedResource {
     GenericIcon,
     GenericInput,
     GenericImportButton,
+    GenericItemIcon,
     GenericModal,
     GenericOptionCards,
     GenericSearchField,
@@ -421,6 +426,11 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Effects of the items the node allows, as the editor keeps them. */
   readonly itemEffects = signal<ItemEffect[]>([]);
   readonly itemOffers = input<readonly CourseCatalogManageOffer[]>([]);
+
+  /** Market items the Motor can actually restrict: life items are used outside an attempt. */
+  readonly selectableItemOffers = computed(() =>
+    this.itemOffers().filter(offer => this.itemEffectOf(offer) !== undefined),
+  );
 
   /** Open tab of the node editor; the other kinds show their whole form at once. */
   readonly activeTab = signal<NodeEditorTab>('identity');
@@ -838,8 +848,14 @@ export class EntityEditorDialogComponent implements OnInit {
     this.ruleMode.set(this.initialRuleMode());
 
     this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
-    this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
-    this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
+    if (this.isNew() && !this.initialAvailableFrom() && !this.initialAvailableUntil()) {
+      // A new node opens now and closes a week later; both dates stay editable.
+      this.availableFromField.set(dateTimeFieldValue());
+      this.availableUntilField.set(dateTimeFieldValue(undefined, 7));
+    } else {
+      this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
+      this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
+    }
     this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
     this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
     this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
@@ -1474,6 +1490,16 @@ export class EntityEditorDialogComponent implements OnInit {
     if (offer.itemType === 'BOOST_XP') return 'XP_MULTIPLIER';
     if (offer.itemType === 'BOOST_COINS') return 'COIN_MULTIPLIER';
     return undefined;
+  }
+
+  itemKindOf(offer: CourseCatalogManageOffer): ItemKind {
+    return auctionItemKind(offer.itemType);
+  }
+
+  itemKindOfEffect(effect: ItemEffect): ItemKind {
+    if (effect === 'ABSORB_FAILURE') return 'shield';
+    if (effect === 'XP_MULTIPLIER') return 'xp-boost';
+    return 'coins-boost';
   }
 
   hasItemOfferEffect(offer: CourseCatalogManageOffer): boolean {

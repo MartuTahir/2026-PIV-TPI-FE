@@ -12164,7 +12164,12 @@
       "emptySearchBody": "No course matches the chosen filters.",
       "clearFilters": "Clear filters",
       "commission": "Com. {{ commission }}",
-      "noYear": "Other"
+      "noYear": "Other",
+      "standings": {
+        "promo": "promoted",
+        "regular": "regular",
+        "risk": "at risk"
+      }
     },
     "page": {
       "title": "Ranking",
@@ -12330,6 +12335,12 @@
       "roadmap": {
         "label": "Ranking scope",
         "course": "Entire course"
+      },
+      "summary": {
+        "label": "Students by zone",
+        "promo": "promoted",
+        "regular": "regular",
+        "free": "free"
       }
     },
     "detail": {
@@ -13547,7 +13558,8 @@
         "createCourseForbidden": "Your role can't create courses. Ask a manager at your institution to do it.",
         "createSubjectForbidden": "Your role can't create subjects. Ask a manager at your institution to do it.",
         "deactivateDraftForbidden": "You don't have permission to remove this draft."
-      }
+      },
+      "loadingAria": "Loading courses"
     },
     "card": {
       "ranking": "Ranking",
@@ -14467,7 +14479,8 @@
       "roadmapBadges": "Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",
-      "dragHint": "Drag a unit to change its order in the course."
+      "dragHint": "Drag a unit to change its order in the course.",
+      "roadmap": "Roadmap"
     },
     "sectionCard": {
       "outOfIndex": "Not in the index",
@@ -19086,7 +19099,8 @@
     "backToArchipelago": "Back to the archipelago",
     "pageHeading": "Roadmap unit",
     "castleBackWorlds": "Back to Archipelago",
-    "castleBackCourses": "Back to My Courses"
+    "castleBackCourses": "Back to My Courses",
+    "viewChallenge": "View challenge"
   },
   "roadmapLabels": {
     "biome": {
@@ -19551,7 +19565,8 @@
     "zoneDeleteMessage": "«{{ name }}» and its nodes are removed.",
     "zoneDeleteInnerFirst": "To delete it, first delete the subsections inside it.",
     "shortcutTraverse": "Navigate nodes and controls",
-    "shortcutNeighbor": "Navigate to neighboring node"
+    "shortcutNeighbor": "Navigate to neighboring node",
+    "editRules": "Rules"
   },
   "entityEditor": {
     "challengeList": {
@@ -19581,7 +19596,7 @@
     "difficulty": "Difficulty",
     "difficultyXp": "Awards {{ xp }} XP.",
     "allowedItems": "Items allowed in the challenge",
-    "allowedItemsHint": "Pick the market items the student may use in this challenge. Life items do not apply: they are used outside the attempt.",
+    "allowedItemsHint": "Pick the market items the student may use in this challenge.",
     "itemLifeNotAllowed": "Consumable outside the attempt: not enabled here.",
     "itemEffects": {
       "ABSORB_FAILURE": "Shield: absorbs one failure",
@@ -19680,7 +19695,7 @@
     "availableFrom": "Available from",
     "availableUntil": "Available until",
     "date": "Date",
-    "windowHint": "Empty = no bound. Outside the window the student sees the node but cannot start it.",
+    "windowHint": "Outside the availability window the student sees the node but cannot start it.",
     "windowOrder": "\"From\" has to be earlier than \"until\".",
     "allowedRetries": "Allowed attempts",
     "allowedRetriesHint": "Empty = uses the chosen challenge's. 0 = no retries.",
@@ -19717,7 +19732,7 @@
       "new": "New challenge"
     },
     "newChallengeTitle": "A new challenge is authored in the Motor",
-    "newChallengeBody": "The authoring form belongs to the Motor: this button takes you there with what you already chose, and it comes back assigned to this node. This panel does not edit the challenge.",
+    "newChallengeBody": "We take you to the Motor with the configuration you already chose in the panels. When you save it, it comes back assigned to this node.",
     "challengeOpening": "Opening the challenge editor…",
     "challengeAuthoringUnavailable": "Your current role cannot create challenges. You can select an existing one.",
     "materialSourceLink": "Link",
@@ -19762,7 +19777,7 @@
     "resourceRemovalError": "We could not remove this resource. Check your connection and try again."
   },
   "courseEditor": {
-    "backToCourse": "← Back to the subject",
+    "backToCourse": "Back to the course",
     "newCourse": "New course",
     "nameUnavailable": "Subject name unavailable",
     "nameUnavailableHint": "We could not load the subject name. Reload the page to try again.",
@@ -19783,9 +19798,9 @@
     "nodeMany": "{{ n }} nodes",
     "understood": "Got it",
     "editInCourse": "↗ Edit the nodes in the subject",
-    "tabNodes": "Nodes view",
-    "tabGuide": "Guide character",
-    "tabRoadmaps": "Roadmaps",
+    "tabNodes": "Graph",
+    "tabGuide": "Character",
+    "tabRoadmaps": "Course maps",
     "otherRoadmap": {
       "title": "You are editing a roadmap that is not the primary one",
       "body": "Changes to units and nodes go to this roadmap. Units are not synced with Courses: that only happens on the primary one.",
@@ -19796,7 +19811,8 @@
       "all": "All groups",
       "emptyTitle": "No roadmaps for this group",
       "emptyBody": "This group cannot see any roadmap yet. Assign at least one roadmap to it in the roadmap visibility settings."
-    }
+    },
+    "tabBadges": "Badges"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -20107,8 +20123,8 @@
     "notFound": "Archipelago not found",
     "backToClasses": "Back to My courses",
     "updated": "🗺️ Archipelago updated",
-    "enterDock": "⛵ SAIL TO THIS ISLAND →",
-    "enterIn": "⛵ SAIL / ENTER THE ISLAND →",
+    "enterDock": "ENTER THE ISLAND",
+    "enterIn": "ENTER THE ISLAND",
     "controlsAria": "Diorama controls",
     "atmosphereAria": "Archipelago lighting",
     "day": "Day",
@@ -27178,5 +27194,48 @@
       "keepBody": "New attempts of this challenge cannot start until you approve the prompt of the saved rubric.",
       "review": "Review and approve"
     }
+  },
+  "challengePreview": {
+    "title": "Challenge preview",
+    "subtitle": "Read-only content. It does not start attempts or consume lives, coins or items.",
+    "back": "Back to Challenges",
+    "loading": "Loading the preview…",
+    "errorTitle": "We could not load the preview",
+    "errorDescription": "Check your connection and try again.",
+    "retry": "Retry",
+    "noDescription": "This challenge has no description.",
+    "noAttempt": "This is a read-only view: it does not open attempts, spend lives or coins.",
+    "theoreticalTitle": "Theoretical content",
+    "questionsCount": "{{ n }} questions",
+    "noQuestions": "This content has no questions yet.",
+    "practicalTitle": "Practical preview",
+    "practicalBody": "Test execution is not available yet. This view does not start attempts or change your progress.",
+    "yes": "Yes",
+    "no": "No",
+    "noMaterial": "No linked material",
+    "noDueDate": "No deadline",
+    "fields": {
+      "version": "Version",
+      "mandatory": "Mandatory",
+      "retries": "Retries",
+      "threshold": "Approval threshold",
+      "material": "Material",
+      "dueDate": "Deadline"
+    },
+    "type": {
+      "THEORETICAL": "Theoretical",
+      "PRACTICAL": "Practical"
+    },
+    "difficulty": {
+      "BASIC": "Basic",
+      "MEDIUM": "Medium",
+      "ADVANCED": "Advanced"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "PUBLISHED": "Published",
+      "ARCHIVED": "Archived"
+    },
+    "backToRoadmap": "Back to the roadmap"
   }
 }

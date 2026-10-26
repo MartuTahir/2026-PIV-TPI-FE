@@ -12164,7 +12164,12 @@
       "emptySearchBody": "Nenhum curso corresponde aos filtros escolhidos.",
       "clearFilters": "Limpar filtros",
       "commission": "Com. {{ commission }}",
-      "noYear": "Outros"
+      "noYear": "Outros",
+      "standings": {
+        "promo": "promovidos",
+        "regular": "regulares",
+        "risk": "em risco"
+      }
     },
     "page": {
       "title": "Classificação",
@@ -12330,6 +12335,12 @@
       "roadmap": {
         "label": "Escopo de classificação",
         "course": "Todo o curso"
+      },
+      "summary": {
+        "label": "Estudantes por zona",
+        "promo": "promovidos",
+        "regular": "regulares",
+        "free": "livres"
       }
     },
     "detail": {
@@ -13547,7 +13558,8 @@
         "createSubjectForbidden": "Sua função não pode criar disciplinas. Peça a um gestor da sua instituição que o faça.",
         "deactivateDraftForbidden": "Você não tem permissão para excluir este rascunho.",
         "loadCohortOptions": "Não foi possível carregar as opções para criar o período letivo. Tente novamente."
-      }
+      },
+      "loadingAria": "Carregando cursos"
     },
     "card": {
       "ranking": "Classificação",
@@ -14467,7 +14479,8 @@
       "roadmapBadges": "Insígnias do curso",
       "staffActions": "Ações de gestão",
       "manageMarketplace": "Gerenciar vitrine",
-      "dragHint": "Arraste uma unidade para alterar sua ordem no percurso."
+      "dragHint": "Arraste uma unidade para alterar sua ordem no percurso.",
+      "roadmap": "Roadmap"
     },
     "sectionCard": {
       "outOfIndex": "Fora do índice",
@@ -19086,7 +19099,8 @@
     "backToArchipelago": "Voltar ao arquipélago",
     "pageHeading": "Unidade de roteiro",
     "castleBackWorlds": "Voltar ao Arquipélago",
-    "castleBackCourses": "Voltar para Meus Cursos"
+    "castleBackCourses": "Voltar para Meus Cursos",
+    "viewChallenge": "Ver desafio"
   },
   "roadmapLabels": {
     "biome": {
@@ -19554,7 +19568,8 @@
     "shortcutArrows": "Navegar al nodo vecino",
     "shortcutKeyArrows": "Flechas",
     "shortcutKeySpace": "Espacio",
-    "shortcutKeyDelete": "Supr"
+    "shortcutKeyDelete": "Supr",
+    "editRules": "Regras"
   },
   "entityEditor": {
     "challengeSource": "Origem do desafio",
@@ -19563,7 +19578,7 @@
       "new": "Desafio novo"
     },
     "newChallengeTitle": "O desafio novo é criado no Motor",
-    "newChallengeBody": "O formulário de autoria pertence ao Motor: daqui levamos você até ele com o que já escolheu e, ao salvá-lo, ele volta atribuído a este nó. Este painel não edita o desafio.",
+    "newChallengeBody": "Levamos você ao Motor com a configuração que você já escolheu nos painéis. Ao salvar, ele volta atribuído a este nó.",
     "challengeOpening": "Abrindo o editor de desafios…",
     "challengeAuthoringUnavailable": "Você não pode criar desafios com seu papel atual. Você pode escolher um existente.",
     "scopeTitle": "Alcance destas alterações",
@@ -19595,7 +19610,7 @@
     "difficulty": "Dificuldade",
     "difficultyXp": "Concede {{ xp }} XP.",
     "allowedItems": "Itens permitidos no desafio",
-    "allowedItemsHint": "Marque os itens de mercado que o aluno pode utilizar neste desafio. Itens de vida não se aplicam: eles são usados fora da tentativa.",
+    "allowedItemsHint": "Marque os itens do mercado que o aluno pode usar neste desafio.",
     "itemLifeNotAllowed": "Consumível fora da tentativa: não habilitado aqui.",
     "itemEffects": {
       "ABSORB_FAILURE": "Escudo: absorve uma falha",
@@ -19705,7 +19720,7 @@
     "availableFrom": "Disponível em",
     "availableUntil": "Disponível até",
     "date": "Data",
-    "windowHint": "Vazio = ilimitado. Fora da janela o aluno vê o nó, mas não consegue iniciá-lo.",
+    "windowHint": "Fora da disponibilidade o aluno vê o nó, mas não pode iniciá-lo.",
     "windowOrder": "“De” deve vir antes de “para”.",
     "allowedRetries": "Novas tentativas permitidas",
     "allowedRetriesHint": "Vazio = use aquele do desafio escolhido. 0 = sem novas tentativas.",
@@ -19765,7 +19780,7 @@
     }
   },
   "courseEditor": {
-    "backToCourse": "Voltar ao tópico",
+    "backToCourse": "Voltar ao curso",
     "newCourse": "Novo curso",
     "nameUnavailable": "Nome da disciplina não disponível",
     "nameUnavailableHint": "Não foi possível carregar o nome da disciplina. Recarregue a página para tentar novamente.",
@@ -19786,9 +19801,9 @@
     "nodeMany": "{{ n }} nós",
     "understood": "Entendido",
     "editInCourse": "↗ Edite os nós do caso",
-    "tabNodes": "Visualização de nós",
-    "tabGuide": "Personagem guia",
-    "tabRoadmaps": "Roteiros",
+    "tabNodes": "Grafo",
+    "tabGuide": "Personagem",
+    "tabRoadmaps": "Mapas do curso",
     "otherRoadmap": {
       "title": "Você está editando um roteiro que não é o principal",
       "body": "As alterações em unidades e nós vão para este roteiro. As unidades não sincronizam com as Matérias: isso só acontece na principal.",
@@ -19799,7 +19814,8 @@
       "all": "Todos os grupos",
       "emptyTitle": "Este grupo não tem roteiros visíveis",
       "emptyBody": "Este grupo ainda não pode ver nenhum roteiro. Atribua pelo menos uma das configurações de visibilidade do roteiro."
-    }
+    },
+    "tabBadges": "Insígnias"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -20110,8 +20126,8 @@
     "notFound": "Arquipélago não encontrado",
     "backToClasses": "Voltar para Meus cursos",
     "updated": "🗺️ Arquipélago Atualizado",
-    "enterDock": "⛵ NAVEGUE PARA ESTA ILHA →",
-    "enterIn": "⛵ SAÍDA/ENTRADA NA ILHA →",
+    "enterDock": "ENTRAR NA ILHA",
+    "enterIn": "ENTRAR NA ILHA",
     "controlsAria": "Controles de diorama",
     "atmosphereAria": "Iluminação do arquipélago",
     "day": "Dia",
@@ -27178,5 +27194,48 @@
       "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
       "empty": "Ainda não há outras unidades para escolher."
     }
+  },
+  "challengePreview": {
+    "title": "Prévia do desafio",
+    "subtitle": "Conteúdo somente leitura. Não inicia tentativas nem consome vidas, moedas ou itens.",
+    "back": "Voltar aos Desafios",
+    "loading": "Carregando a prévia…",
+    "errorTitle": "Não foi possível carregar a prévia",
+    "errorDescription": "Verifique sua conexão e tente novamente.",
+    "retry": "Tentar novamente",
+    "noDescription": "Este desafio não tem descrição.",
+    "noAttempt": "Esta é uma visualização somente leitura: não abre tentativas nem gasta vidas ou moedas.",
+    "theoreticalTitle": "Conteúdo teórico",
+    "questionsCount": "{{ n }} perguntas",
+    "noQuestions": "Este conteúdo ainda não tem perguntas.",
+    "practicalTitle": "Prévia do prático",
+    "practicalBody": "A execução de teste ainda não está disponível. Esta visualização não inicia tentativas nem altera seu progresso.",
+    "yes": "Sim",
+    "no": "Não",
+    "noMaterial": "Sem material vinculado",
+    "noDueDate": "Sem prazo",
+    "fields": {
+      "version": "Versão",
+      "mandatory": "Obrigatório",
+      "retries": "Tentativas",
+      "threshold": "Limite de aprovação",
+      "material": "Material",
+      "dueDate": "Prazo"
+    },
+    "type": {
+      "THEORETICAL": "Teórico",
+      "PRACTICAL": "Prático"
+    },
+    "difficulty": {
+      "BASIC": "Básica",
+      "MEDIUM": "Média",
+      "ADVANCED": "Avançada"
+    },
+    "status": {
+      "DRAFT": "Rascunho",
+      "PUBLISHED": "Publicado",
+      "ARCHIVED": "Arquivado"
+    },
+    "backToRoadmap": "Voltar ao roadmap"
   }
 }

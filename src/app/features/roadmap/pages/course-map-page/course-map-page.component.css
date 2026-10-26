@@ -659,6 +659,11 @@
   overflow-wrap: anywhere;
 }
 
+.side-back {
+  display: inline-flex;
+  margin-block: var(--space-2) var(--space-1);
+}
+
 .side-text {
   margin-top: var(--space-1);
   font-size: var(--fs-small);

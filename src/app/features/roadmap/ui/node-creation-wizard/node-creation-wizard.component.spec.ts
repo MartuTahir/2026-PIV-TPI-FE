@@ -15,7 +15,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { NodeWizardDraft } from '../../data-access/node-draft/node-draft.storage';
 import type { Section } from '../../data-access/roadmap/roadmap.models';
-import { todayFieldValue } from '../entity-editor-dialog/editor-mappers';
+import { dateTimeFieldValue } from '../entity-editor-dialog/editor-mappers';
 
 const UNITS: Section[] = [
   { id: 'u1', name: 'Unidad 1', xpThreshold: 0, order: 1, activities: [] },
@@ -574,10 +574,11 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(count).toBe(0);
   });
 
-  it('starts a new node available from today', async () => {
+  it('starts a new node available now and closes it a week later', async () => {
     const fixture = await create();
 
-    expect(fixture.componentInstance.availableFromField()).toBe(todayFieldValue());
+    expect(fixture.componentInstance.availableFromField()).toBe(dateTimeFieldValue());
+    expect(fixture.componentInstance.availableUntilField()).toBe(dateTimeFieldValue(undefined, 7));
   });
 
   it('explains on the detail step that the changes apply only to this node', async () => {

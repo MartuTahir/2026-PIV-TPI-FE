@@ -14,6 +14,7 @@ import {
   catchError,
   combineLatest,
   distinctUntilChanged,
+  forkJoin,
   map,
   of,
   startWith,
@@ -89,6 +90,7 @@ import { RankingOwnCharacterComponent } from '../../ui/ranking-own-character/ran
 import { ConfettiComponent } from '../../../../shared/ui/confetti/confetti.component';
 import {
   RankingCoursePickerComponent,
+  type CourseStandingCounts,
   type PickerStateChange,
 } from '../../ui/ranking-course-picker/ranking-course-picker.component';
 import { RankingGroupDetailComponent } from '../../ui/ranking-group-detail/ranking-group-detail.component';
@@ -444,15 +446,32 @@ export class RankingPageComponent {
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
+  /** Courses the ranking endpoint rejected for this user; they are no longer offered. */
+  private readonly rejectedCourseIds = signal<ReadonlySet<string>>(new Set());
+
   /** Courses to pick from, by the name the course shows everywhere else. */
   protected readonly choices = computed(() => {
     const isStudent = this.isStudent();
     const raw = this.myCourses.value()?.content ?? [];
-    const list = isStudent ? raw.filter(c => c.status === 'ACTIVE') : raw;
-    return list.map(course => ({
-      id: course.id,
-      name: cohortDisplayName(course),
-    }));
+    const showArchived = this.queryParams().get('archived') === '1';
+    const list = isStudent
+      ? raw.filter(c => c.status === 'ACTIVE')
+      : showArchived
+        ? raw
+        : raw.filter(c => c.status !== 'ARCHIVED');
+    const rejected = this.rejectedCourseIds();
+    const seen = new Set<string>();
+    return list
+      .filter(course => !rejected.has(course.id))
+      .filter(course => {
+        if (seen.has(course.id)) return false;
+        seen.add(course.id);
+        return true;
+      })
+      .map(course => ({
+        id: course.id,
+        name: cohortDisplayName(course),
+      }));
   });
 
   /** Name of the course currently being viewed; null when not found in myCourses. */
@@ -720,9 +739,15 @@ export class RankingPageComponent {
               ? this.data.getRoadmapRanking(roadmapId, group)
               : this.data.getRanking(id, group)
             ).pipe(
-              catchError((error: unknown) =>
-                of({ failure: error instanceof RankingLoadError ? error.kind : 'unknown' }),
-              ),
+              catchError((error: unknown) => {
+                const failure = error instanceof RankingLoadError ? error.kind : 'unknown';
+                // The backend has the last word on who belongs to a course: keep it out of the
+                // picker for the rest of the session (K-03).
+                if (failure === 'forbidden') {
+                  this.rejectedCourseIds.update(set => new Set(set).add(id));
+                }
+                return of({ failure });
+              }),
               startWith(undefined),
             )
           : of(undefined),
@@ -804,6 +829,50 @@ export class RankingPageComponent {
   protected readonly queryParams = toSignal(this.route.queryParamMap, {
     initialValue: convertToParamMap({}),
   });
+
+  /**
+   * Zone counts for the ranking course picker. It is a small summary, not the ranking page:
+   * one light read per course, cached by the resource until the course list changes.
+   */
+  private readonly courseStandingsResource = rxResource({
+    params: () => {
+      if (this.isStudent() || this.courseId()) return undefined;
+      return this.choices()
+        .map(course => course.id)
+        .sort()
+        .join(',');
+    },
+    stream: ({ params }) => {
+      if (!params) return of(new Map<string, CourseStandingCounts>());
+      const ids = params.split(',');
+      return forkJoin(
+        ids.map(id => {
+          const request = this.data.getRanking(id);
+          // A test double may not implement the optional summary read.
+          if (!request) return of([id, null] as const);
+          return request.pipe(
+            map(view => {
+              if (view.role !== 'TEACHER') return [id, null] as const;
+              const counts: CourseStandingCounts = { promo: 0, regular: 0, risk: 0 };
+              for (const row of view.rows) counts[standingOf(row)] += 1;
+              return [id, counts] as const;
+            }),
+            catchError(() => of([id, null] as const)),
+          );
+        }),
+      ).pipe(
+        map(entries => {
+          const counts = new Map<string, CourseStandingCounts>();
+          for (const [id, value] of entries) if (value) counts.set(id, value);
+          return counts;
+        }),
+      );
+    },
+  });
+
+  protected readonly courseStandings = computed(
+    () => this.courseStandingsResource.value() ?? new Map<string, CourseStandingCounts>(),
+  );
 
   /** Writes the picker's state in the URL in place (no history entry per key). */
   protected onPickerChange({ changes, firstPage }: PickerStateChange): void {
@@ -1174,7 +1243,8 @@ export class RankingPageComponent {
   private celebratedCourse: string | null = null;
   private readonly celebrate = effect(onCleanup => {
     const courseId = this.courseId();
-    if (!courseId || this.podium().length === 0 || this.celebratedCourse === courseId) return;
+    if (!courseId || !this.podium().some(step => step.lead) || this.celebratedCourse === courseId)
+      return;
     this.celebratedCourse = courseId;
     this.celebrating.set(true);
     const timer = setTimeout(() => this.celebrating.set(false), CELEBRATION_MS);
@@ -1184,19 +1254,18 @@ export class RankingPageComponent {
   /**
    * Podium of the first page without filters: the first three places of the whole course, by
    * position. Tied rows share their step, shown by the own row when it is one of them, so after a
-   * tie the bronze may be the 4th place. A row that has not earned anything yet (0 XP, or no grade
-   * in grade mode) is not on it; a step nobody reached stays, empty. No podium at all while nobody
-   * earned anything.
+   * tie the bronze may be the 4th place. Small courses keep their students here even before anyone
+   * earns XP; a step nobody reached stays, empty.
    */
   protected readonly podium = computed<PodiumStep[]>(() => {
     if (this.page() !== 0 || this.narrowed()) return [];
-    const byGrade = this.currentOrder() === 'SCORE';
-    const earned = this.lines().filter(l => (byGrade ? l.avgScore !== null : l.xp > 0));
-    const places = [...new Set(earned.map(l => l.position))].sort((x, y) => x - y).slice(0, 3);
-    if (places.length === 0) return [];
+    const ranked = this.lines();
+    // Small courses keep their students on the podium too: earning no XP yet is not a reason
+    // to leave them out of the ranking.
+    const places = [...new Set(ranked.map(l => l.position))].sort((x, y) => x - y).slice(0, 3);
     return PODIUM_STEPS.map((step, i) => {
       const position = places[i] ?? null;
-      const tied = earned.filter(l => l.position === position);
+      const tied = ranked.filter(l => l.position === position);
       const lead = tied.find(l => l.isMe) ?? tied[0] ?? null;
       return { ...step, position, lead, others: Math.max(0, tied.length - 1) };
     });
@@ -1331,6 +1400,19 @@ export class RankingPageComponent {
   protected openDetail(line: Line): void {
     this.selected.set(line.row);
   }
+
+  /** A podium step opens the detail of whoever holds it; an empty place has nothing to open. */
+  protected openPodiumStep(step: PodiumStep): void {
+    if (step.lead) this.selected.set(step.lead.row);
+  }
+
+  /** Students in each zone, for the summary above the cards (K-01). */
+  protected readonly standingCounts = computed(() => {
+    const counts: Record<Standing, number> = { promo: 0, regular: 0, risk: 0 };
+    // The summary describes the cards below it, so it follows the active filters.
+    for (const line of this.filteredLines()) counts[line.standing] += 1;
+    return counts;
+  });
 
   protected retry(): void {
     this.reloadCount.update(count => count + 1);

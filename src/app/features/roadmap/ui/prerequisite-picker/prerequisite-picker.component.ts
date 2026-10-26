@@ -32,6 +32,8 @@ export interface PrerequisiteRow {
   readonly path: string;
   /** Requiring it would close a cycle: shown, never pickable. */
   readonly blocked: boolean;
+  /** The section that holds the edited node: never picked nor expanded. */
+  readonly self: boolean;
   /** Elements already in the rule inside a section, nested ones included; 0 on a node. */
   readonly inside: number;
   /** Ids of the rows a header discloses: its nodes and its subsections; empty on a node. */
@@ -101,6 +103,7 @@ export interface PrerequisiteRow {
                 [attr.aria-expanded]="isOpen(row.id)"
                 [attr.aria-controls]="controlsOf(row)"
                 [attr.aria-label]="foldLabel(row)"
+                [disabled]="row.self"
                 (click)="toggleOpen(row.id)"
               >
                 <generic-icon [name]="foldIcon(row)" [size]="16" />
@@ -115,7 +118,7 @@ export interface PrerequisiteRow {
                 [attr.data-prerequisite-id]="row.id"
                 [attr.aria-pressed]="isPicked(row.id)"
                 [attr.aria-label]="rowLabel(row)"
-                [disabled]="row.blocked"
+                [disabled]="row.blocked || row.self"
                 (click)="pick(row)"
               >
                 <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
@@ -132,6 +135,7 @@ export interface PrerequisiteRow {
                 [attr.data-prerequisite-id]="row.id"
                 [attr.aria-expanded]="isOpen(row.id)"
                 [attr.aria-controls]="controlsOf(row)"
+                [disabled]="row.self"
                 (click)="toggleOpen(row.id)"
               >
                 <span class="fold-icon" aria-hidden="true">
@@ -163,7 +167,7 @@ export interface PrerequisiteRow {
               [attr.id]="rowId(row.id)"
               [attr.aria-pressed]="isPicked(row.id)"
               [attr.aria-label]="rowLabel(row)"
-              [disabled]="row.blocked"
+              [disabled]="row.blocked || row.self"
               (click)="pick(row)"
             >
               <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
@@ -402,20 +406,8 @@ export class PrerequisitePickerComponent {
   readonly cleared = output<void>();
 
   /** Every unit and subsection: the picker starts with the whole list folded. */
-  private readonly allSectionIds = computed<ReadonlySet<string>>(() => {
-    const ids = new Set<string>();
-    const walk = (list: readonly PrerequisiteSection[]): void => {
-      for (const section of list) {
-        ids.add(section.element.id);
-        walk(section.sections);
-      }
-    };
-    walk(this.sections());
-    return ids;
-  });
-
-  /** Sections the teacher closed; it starts with every section closed. */
-  private readonly closed = linkedSignal<ReadonlySet<string>>(() => this.allSectionIds());
+  /** Sections the teacher closed; it starts with every section open. */
+  private readonly closed = linkedSignal<ReadonlySet<string>>(() => new Set<string>());
 
   private readonly orders = computed(
     () => new Map(this.selected().map((id, index) => [id, index + 1])),
@@ -435,7 +427,8 @@ export class PrerequisitePickerComponent {
           inside: this.insideCount(section),
           childIds,
         });
-        if (!this.isOpen(section.element.id)) continue;
+        // The section that holds the edited node is neither required nor expanded.
+        if (section.element.self || !this.isOpen(section.element.id)) continue;
         for (const node of section.nodes) rows.push(this.rowOf(node, 'node', depth + 1));
         visit(section.sections, depth + 1);
       }
@@ -511,7 +504,7 @@ export class PrerequisitePickerComponent {
 
   /** A click on the text of a row, or Enter / Space on it: the element joins or leaves the rule. */
   pick(row: PrerequisiteRow): void {
-    if (row.blocked) return;
+    if (row.blocked || row.self) return;
     this.toggled.emit(row.id);
   }
 
@@ -563,6 +556,7 @@ export class PrerequisitePickerComponent {
       name: option.name,
       path: option.path,
       blocked: option.blocked,
+      self: option.self ?? false,
       inside: 0,
       childIds: [],
     };
@@ -601,6 +595,8 @@ export class PrerequisitePickerComponent {
 
   /** Folding is the same in both modes, so a section keeps its state when the mode changes. */
   toggleOpen(sectionId: string): void {
+    const section = this.rows().find(row => row.id === sectionId && row.kind === 'section');
+    if (section?.self) return;
     const closed = new Set(this.closed());
     if (closed.has(sectionId)) closed.delete(sectionId);
     else closed.add(sectionId);

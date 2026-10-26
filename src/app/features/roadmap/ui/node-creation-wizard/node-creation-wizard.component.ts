@@ -35,8 +35,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   countIsInvalid,
   countOf,
+  dateTimeFieldValue,
   localDateTimeToIso,
-  todayFieldValue,
   windowClosesBeforeItOpens,
 } from '../entity-editor-dialog/editor-mappers';
 import {
@@ -582,7 +582,6 @@ const NODE_NAME_MIN = 2;
                   type="number"
                   inputmode="numeric"
                   [label]="'entityEditor.allowedRetries' | t"
-                  [hint]="'entityEditor.allowedRetriesHint' | t"
                   [error]="retriesError()"
                   [(value)]="allowedRetriesField"
                 />
@@ -590,7 +589,6 @@ const NODE_NAME_MIN = 2;
                   type="number"
                   inputmode="numeric"
                   [label]="'entityEditor.timeLimit' | t"
-                  [hint]="'entityEditor.timeLimitHint' | t"
                   [error]="timeLimitError()"
                   [(value)]="timeLimitField"
                 />
@@ -865,8 +863,8 @@ export class NodeCreationWizardComponent implements OnInit {
    * Availability window and challenge limits, as the node editor asks them (T-41.2). A new node is
    * available from today; emptying the field leaves it without a start bound.
    */
-  readonly availableFromField = signal(todayFieldValue());
-  readonly availableUntilField = signal('');
+  readonly availableFromField = signal(dateTimeFieldValue());
+  readonly availableUntilField = signal(dateTimeFieldValue(undefined, 7));
   readonly allowedRetriesField = signal('');
   readonly timeLimitField = signal('');
 
