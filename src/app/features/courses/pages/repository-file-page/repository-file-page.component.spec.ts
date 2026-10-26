@@ -90,7 +90,7 @@ describe('RepositoryFilePageComponent', () => {
 
     expect(element.querySelector('h1')?.textContent).toContain('README.md');
     expect(element.textContent).toContain('utn/tp · docs/README.md');
-    expect(element.querySelector('app-content-preview h1')?.textContent).toContain('Hola');
+    expect(element.querySelector('app-content-preview h2')?.textContent).toContain('Hola');
     expect(element.textContent).not.toContain('# Hola');
     expect(element.querySelector('a[href*="github.com"]')).toBeNull();
   });
