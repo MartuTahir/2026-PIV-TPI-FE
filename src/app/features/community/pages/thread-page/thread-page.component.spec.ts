@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -1691,7 +1691,8 @@ describe('ThreadPageComponent', () => {
       await fixture.whenStable();
     });
 
-    it('opens confirm modal for post and soft deletes on confirm', () => {
+    it('opens confirm modal for post and, on confirm, goes back to the feed of its forum', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       component.requestDeletePost(mockPost);
       expect(component.isDeleteConfirmOpen()).toBe(true);
       expect(component.deleteTarget()).toEqual({ type: 'post', id: 'post-1' });
@@ -1700,8 +1701,10 @@ describe('ThreadPageComponent', () => {
 
       expect(communityService.deletePost).toHaveBeenCalledWith('post-1');
       expect(component.isDeleteConfirmOpen()).toBe(false);
-      expect(component.post()?.isDeleted).toBe(true);
       expect(toastService.success).toHaveBeenCalledWith('Publicación eliminada correctamente.');
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'c-100', 'community'], {
+        queryParams: { foro: 'f-1' },
+      });
     });
 
     it('cancels delete modal without calling service', () => {
@@ -1713,7 +1716,8 @@ describe('ThreadPageComponent', () => {
       expect(communityService.deletePost).not.toHaveBeenCalled();
     });
 
-    it('opens confirm modal for answer and soft deletes on confirm', () => {
+    it('opens confirm modal for answer and soft deletes on confirm, staying on the thread', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
       const answer = mockPost.answers[0];
       component.requestDeleteAnswer(answer);
       expect(component.isDeleteConfirmOpen()).toBe(true);
@@ -1725,6 +1729,7 @@ describe('ThreadPageComponent', () => {
       expect(component.isDeleteConfirmOpen()).toBe(false);
       expect(component.answers()[0].isDeleted).toBe(true);
       expect(toastService.success).toHaveBeenCalledWith('Respuesta eliminada correctamente.');
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 

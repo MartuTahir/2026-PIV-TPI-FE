@@ -20,7 +20,7 @@
           [title]="forum.title"
           [meta]="forum.isArchived ? ('community.forums.archivedBadge' | t) : ''"
           [class.is-selected]="forum.id === resolvedActiveId()"
-          (itemClick)="forumSelected.emit(forum.id)"
+          (itemClick)="forumSelected.emit(forum.id === resolvedActiveId() ? '' : forum.id)"
         />
       }
     </div>
