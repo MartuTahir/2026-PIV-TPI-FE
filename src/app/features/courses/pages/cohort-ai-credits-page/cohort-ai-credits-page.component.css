@@ -35,6 +35,17 @@ p {
   margin-block: var(--space-2);
 }
 
+/* The help sits beside the table title, never inside the heading. */
+.title-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.title-help > h2 {
+  margin: 0;
+}
+
 .section-head {
   display: flex;
   flex-wrap: wrap;

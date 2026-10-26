@@ -13586,6 +13586,12 @@
         "step1": "Credits the student can use now.",
         "step2": "Consumed and reserved credits are already deducted.",
         "step3": "Seeing 0 does not always mean AI is blocked: it is checked each time it is used."
+      },
+      "aiStudentCreditColumns": {
+        "title": "Student credit columns",
+        "step1": "Allocated: the total credits the student received, top-ups included. Consumed: what they already spent using AI.",
+        "step2": "Available: what they can still use; consumed and reserved credits are already deducted.",
+        "step3": "Status: shown only when there is something to warn about, such as debt, a limit that stops them or an account not initialized yet."
       }
     },
     "common": {
@@ -26525,20 +26531,14 @@
     },
     "administration": {
       "title": "Manage credits",
-      "all": "All active students",
       "allocation": "Set total allocation",
       "topUp": "Add top-up",
-      "recipient": "Recipient",
-      "chooseStudent": "Find a student",
       "operation": "Operation",
       "amount": "Credits",
       "amountHint": "Enter a positive whole multiple of 10, up to 13 digits, without separators. Example: 50000.",
-      "reason": "Reason",
-      "pendingTitle": "Submission awaiting activation",
-      "pending": "You can prepare an allocation or a top-up, but cannot submit it yet. Credit administration will be available soon.",
+      "reason": "Comments",
       "allocationHint": "Allocation replaces the total assigned to each recipient. It does not add to the previous balance.",
       "topUpHint": "A top-up adds this amount to the student’s current allocation.",
-      "singleTopUp": "Top-ups apply to one student at a time. Choose a student to continue.",
       "incomplete": "Administration requires the complete roster. Retry loading it before continuing.",
       "readOnly": "You have read-only access. Administration requires a teacher with write permission.",
       "review": "Review operation",
@@ -26548,12 +26548,24 @@
       "success": "Operation confirmed. Credit balances are being refreshed.",
       "saving": "Applying credits…",
       "invalidCredits": "Enter a positive integer multiple of 10, up to 13 digits, without separators.",
-      "reasonRequired": "Enter the reason for the operation.",
-      "reasonTooLong": "The reason can have up to {{ max }} characters.",
+      "reasonRequired": "Write a comment for a top-up.",
+      "reasonTooLong": "Comments can have up to {{ max }} characters.",
       "tooManyRecipients": "You selected {{ count }} students and one operation allows up to {{ max }}. Choose fewer recipients.",
       "budgetExceeded": "The course does not have enough credits for this operation. {{ available }} credits can still be allocated; check the amount or the recipients.",
-      "recipientRequired": "Choose a valid recipient.",
-      "fieldInvalid": "Check this field and try again."
+      "recipientRequired": "Choose at least one student.",
+      "fieldInvalid": "Check this field and try again.",
+      "recipients": "Recipients",
+      "noneSelected": "No student selected.",
+      "selectedCount": "{{ count }} student(s) selected",
+      "clearSelection": "Remove all",
+      "allStudents": "All active students ({{ count }})",
+      "search": "Find a student",
+      "searchPlaceholder": "Type a name",
+      "noMatches": "No active student matches the search.",
+      "moreMatches": "{{ count }} more. Keep typing to narrow it down.",
+      "allChosen": "All active students selected ({{ count }})",
+      "moreSelected": "and {{ count }} more",
+      "remove": "Remove {{ name }}"
     },
     "refresh": "Refresh data"
   },

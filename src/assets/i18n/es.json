@@ -13586,6 +13586,12 @@
         "step1": "Créditos que el alumno puede usar ahora.",
         "step2": "Ya descuentan lo consumido y lo reservado.",
         "step3": "Ver 0 no siempre significa que no pueda usar IA: se verifica cada vez que la usa."
+      },
+      "aiStudentCreditColumns": {
+        "title": "Columnas de créditos por alumno",
+        "step1": "Asignados: el total de créditos que recibió el alumno, recargas incluidas. Consumidos: lo que ya gastó usando IA.",
+        "step2": "Disponibles: lo que todavía puede usar; ya descuenta lo consumido y lo reservado.",
+        "step3": "Estado: aparece solo si hay algo que avisar, como deuda, un límite que lo frena o una cuenta sin inicializar."
       }
     },
     "common": {
@@ -26525,20 +26531,14 @@
     },
     "administration": {
       "title": "Administrar créditos",
-      "all": "Todos los alumnos activos",
       "allocation": "Asignar total",
       "topUp": "Sumar recarga",
-      "recipient": "Destinatario",
-      "chooseStudent": "Buscá un alumno",
       "operation": "Operación",
       "amount": "Cantidad de créditos",
       "amountHint": "Ingresá un entero positivo múltiplo de 10, de hasta 13 dígitos y sin separadores. Ejemplo: 50000.",
-      "reason": "Motivo",
-      "pendingTitle": "Envío pendiente de habilitación",
-      "pending": "Podés preparar una asignación o una recarga, pero todavía no enviarla. La administración de créditos estará disponible próximamente.",
+      "reason": "Comentarios",
       "allocationHint": "La asignación reemplaza el total asignado a cada destinatario. No se suma al saldo anterior.",
       "topUpHint": "La recarga suma esta cantidad a la asignación vigente del alumno.",
-      "singleTopUp": "Las recargas se realizan a un alumno por vez. Elegí un alumno para continuar.",
       "incomplete": "La administración requiere cargar la nómina completa. Reintentá su carga antes de continuar.",
       "readOnly": "Tenés permiso de consulta. La administración requiere un profesor con permiso de escritura.",
       "review": "Revisar operación",
@@ -26548,12 +26548,24 @@
       "success": "Operación confirmada. Se están actualizando los saldos de créditos.",
       "saving": "Aplicando créditos…",
       "invalidCredits": "Ingresá un entero positivo múltiplo de 10, de hasta 13 dígitos y sin separadores.",
-      "reasonRequired": "Ingresá el motivo de la operación.",
-      "reasonTooLong": "El motivo puede tener hasta {{ max }} caracteres.",
+      "reasonRequired": "En una recarga, escribí un comentario.",
+      "reasonTooLong": "Los comentarios pueden tener hasta {{ max }} caracteres.",
       "tooManyRecipients": "Seleccionaste {{ count }} alumnos y una operación admite hasta {{ max }}. Elegí menos destinatarios.",
       "budgetExceeded": "El curso no tiene créditos suficientes para esta operación. Todavía se pueden asignar {{ available }} créditos; revisá la cantidad o los destinatarios.",
-      "recipientRequired": "Elegí un destinatario válido.",
-      "fieldInvalid": "Revisá este campo y volvé a intentarlo."
+      "recipientRequired": "Elegí al menos un alumno.",
+      "fieldInvalid": "Revisá este campo y volvé a intentarlo.",
+      "recipients": "Destinatarios",
+      "noneSelected": "Ningún alumno seleccionado.",
+      "selectedCount": "{{ count }} alumno(s) seleccionado(s)",
+      "clearSelection": "Quitar todos",
+      "allStudents": "Todos los alumnos activos ({{ count }})",
+      "search": "Buscar alumno",
+      "searchPlaceholder": "Escribí un nombre",
+      "noMatches": "Ningún alumno activo coincide con la búsqueda.",
+      "moreMatches": "Hay {{ count }} más. Seguí escribiendo para acotar.",
+      "allChosen": "Todos los alumnos activos seleccionados ({{ count }})",
+      "moreSelected": "y {{ count }} más",
+      "remove": "Quitar a {{ name }}"
     },
     "refresh": "Actualizar datos"
   },

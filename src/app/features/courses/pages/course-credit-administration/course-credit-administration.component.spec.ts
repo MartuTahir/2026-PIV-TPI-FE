@@ -14,11 +14,9 @@ import { CourseCreditAdministrationComponent } from './course-credit-administrat
 describe('CourseCreditAdministrationComponent', () => {
   let fixture: ComponentFixture<CourseCreditAdministrationComponent>;
   const commands = {
-    enabled: true,
     execute: vi.fn((_command: CourseCreditCommand) => of({ policyVersion: 'CREDITS_V1' })),
   };
-  async function create(enabled = true): Promise<void> {
-    commands.enabled = enabled;
+  async function create(): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [CourseCreditAdministrationComponent],
       providers: [
@@ -42,7 +40,7 @@ describe('CourseCreditAdministrationComponent', () => {
   }
   function draft(): CourseCreditAdministrationComponent {
     const page = fixture.componentInstance;
-    page.target.set('a');
+    page.selected.set(['a']);
     page.credits.set('50000');
     page.reason.set('Authorized allocation');
     fixture.detectChanges();
@@ -52,15 +50,68 @@ describe('CourseCreditAdministrationComponent', () => {
     vi.clearAllMocks();
     commands.execute.mockReturnValue(of({ policyVersion: 'CREDITS_V1' }));
   });
-  it('allows preparing a draft but blocks review and direct submission before deployment', async () => {
-    await create(false);
+  it('takes only active recipients, can choose all of them and says when none is chosen', async () => {
+    await create();
     const page = draft();
-    expect(page.valid()).toBe(true);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Envío pendiente');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Envío pendiente');
+    page.selected.set(['a', 'gone']);
+    fixture.detectChanges();
+    expect(page.recipients()).toEqual(['a']);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      '1 alumno(s) seleccionado(s)',
+    );
+    page.query.set('an');
+    page.toggleAll(true);
+    expect(page.recipients()).toEqual(['a', 'b']);
+    expect(page.allSelected()).toBe(true);
+    // Everyone chosen: the search and its matches are gone.
+    expect(page.query()).toBe('');
+    page.clearSelection();
     page.review();
-    page.save();
+    expect(page.recipientError()).toContain('al menos un alumno');
     expect(page.confirming()).toBe(false);
-    expect(commands.execute).not.toHaveBeenCalled();
+  });
+  it('finds students by name, accents and case aside, and picks several of them', async () => {
+    await create();
+    fixture.componentRef.setInput(
+      'students',
+      Array.from({ length: 12 }, (_, i) => ({ id: `s${i}`, name: `Alumna Pérez ${i}` })),
+    );
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.query.set('PEREZ');
+    fixture.detectChanges();
+    expect(page.shownMatches()).toHaveLength(8);
+    expect(page.hiddenMatches()).toBe(4);
+    page.toggle('s3', true);
+    page.toggle('s7', true);
+    page.toggle('s1', true);
+    fixture.detectChanges();
+    expect(page.recipients()).toEqual(['s1', 's3', 's7']);
+    expect(page.chips().map(chip => chip.name)).toEqual([
+      'Alumna Pérez 1',
+      'Alumna Pérez 3',
+      'Alumna Pérez 7',
+    ]);
+    page.toggle('s3', false);
+    expect(page.recipients()).toEqual(['s1', 's7']);
+    page.query.set('nadie');
+    fixture.detectChanges();
+    expect(page.shownMatches()).toEqual([]);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ningún alumno activo');
+  });
+  it('sends an allocation without comments, but asks for them in a top-up', async () => {
+    await create();
+    const page = draft();
+    page.reason.set('');
+    fixture.detectChanges();
+    expect(page.valid()).toBe(true);
+    page.mode.set('topUp');
+    fixture.detectChanges();
+    expect(page.valid()).toBe(false);
+    page.review();
+    expect(page.reasonError()).toContain('comentario');
+    expect(page.confirming()).toBe(false);
   });
   it('requires confirmation, emits a refresh after success and never calculates a balance', async () => {
     await create();
@@ -81,10 +132,48 @@ describe('CourseCreditAdministrationComponent', () => {
     });
     expect(saved).toHaveBeenCalledOnce();
   });
+  it('clears the sent values after a success and keeps saying it, so a top-up is not sent twice', async () => {
+    await create();
+    const page = draft();
+    page.mode.set('topUp');
+    fixture.detectChanges();
+    page.review();
+    page.save();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(commands.execute).toHaveBeenCalledOnce();
+    expect([page.selected(), page.credits(), page.reason()]).toEqual([[], '', '']);
+    expect(page.success()).toBe(true);
+    expect(page.amountError()).toBe('');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Operación confirmada');
+    // The cleared form cannot repeat the operation.
+    page.review();
+    page.save();
+    expect(commands.execute).toHaveBeenCalledOnce();
+    // A new edit hides the previous success.
+    page.credits.set('100');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(page.success()).toBe(false);
+  });
+  it('offers a top-up only for one student and drops a drafted one when a second is chosen', async () => {
+    await create();
+    const page = draft();
+    const modes = (): string[] => page.modeOptions().map(option => option.value);
+    expect(modes()).toEqual(['allocation', 'topUp']);
+    page.mode.set('topUp');
+    fixture.detectChanges();
+    page.toggle('b', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(modes()).toEqual(['allocation']);
+    expect(page.mode()).toBe('allocation');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('un alumno por vez');
+  });
   it('assigns the same absolute total to all active recipients but restricts top-ups to one', async () => {
     await create();
     const page = draft();
-    page.target.set('*');
+    page.toggleAll(true);
     page.review();
     page.save();
     expect(commands.execute.mock.calls[0]?.[0]).toMatchObject({
@@ -92,12 +181,16 @@ describe('CourseCreditAdministrationComponent', () => {
       mode: 'allocation',
     });
     commands.execute.mockClear();
+    // The success cleared the form: the top-up is a new draft for everyone.
+    draft();
+    page.toggleAll(true);
     page.mode.set('topUp');
     page.review();
     page.save();
     expect(page.valid()).toBe(false);
+    expect(page.topUpTooMany()).toBe(true);
     expect(commands.execute).not.toHaveBeenCalled();
-    page.target.set('b');
+    page.selected.set(['b']);
     page.review();
     page.save();
     expect(commands.execute.mock.calls[0]?.[0]).toMatchObject({ studentIds: ['b'], mode: 'topUp' });
@@ -220,7 +313,7 @@ describe('CourseCreditAdministrationComponent', () => {
       Array.from({ length: 501 }, (_, i) => ({ id: `s${i}`, name: `Alumno ${i}` })),
     );
     const page = draft();
-    page.target.set('*');
+    page.toggleAll(true);
     fixture.detectChanges();
     expect(page.recipientError()).toContain('501');
     expect(page.valid()).toBe(false);

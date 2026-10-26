@@ -2,30 +2,80 @@
   @if (!canWrite()) {
     <generic-callout tone="info">{{ t('readOnly') }}</generic-callout>
   } @else {
-    @if (!enabled) {
-      <generic-callout tone="info" [title]="t('pendingTitle')">{{ t('pending') }}</generic-callout>
-    }
     <form [attr.aria-busy]="saving()" (submit)="$event.preventDefault(); review()">
-      <div class="fields">
-        <div class="recipient-field">
-          <span>{{ t('recipient') }}</span>
-          <generic-combobox
-            [ariaLabel]="t('recipient')"
-            [searchPlaceholder]="t('chooseStudent')"
-            [searchable]="true"
-            [emptyLabel]="'courseAiCredits.students.noMatches' | t"
-            [options]="recipientOptions()"
-            [(value)]="target"
-            [disabled]="!ready()"
-          />
-          @if (recipientError()) {
-            <p role="alert">{{ recipientError() }}</p>
+      <fieldset class="recipients" [disabled]="!ready()">
+        <legend class="recipients-label">{{ t('recipients') }}</legend>
+        <generic-checkbox
+          [label]="t('allStudents', { count: students().length })"
+          [checked]="allSelected()"
+          [disabled]="!ready() || !students().length"
+          (checkedChange)="toggleAll($event)"
+        />
+        <generic-input
+          [label]="t('search')"
+          [placeholder]="t('searchPlaceholder')"
+          [(value)]="query"
+          [disabled]="!ready() || allSelected()"
+        />
+        @if (query().trim() && !allSelected()) {
+          <div class="matches" role="group" [attr.aria-label]="t('search')">
+            @for (student of shownMatches(); track student.id) {
+              <generic-checkbox
+                [label]="student.name"
+                [checked]="isSelected(student.id)"
+                (checkedChange)="toggle(student.id, $event)"
+              />
+            } @empty {
+              <p class="note">{{ t('noMatches') }}</p>
+            }
+            @if (hiddenMatches()) {
+              <p class="note">{{ t('moreMatches', { count: hiddenMatches() }) }}</p>
+            }
+          </div>
+        }
+        <div class="chosen" role="status">
+          @if (allSelected()) {
+            <span>{{ t('allChosen', { count: recipients().length }) }}</span>
+          } @else if (recipients().length) {
+            <span>{{ t('selectedCount', { count: recipients().length }) }}</span>
+          } @else {
+            <span class="note">{{ t('noneSelected') }}</span>
+          }
+          @if (recipients().length) {
+            <generic-button variant="ghost" size="sm" (click)="clearSelection()">
+              {{ t('clearSelection') }}
+            </generic-button>
           }
         </div>
+        @if (chips().length) {
+          <ul class="chips">
+            @for (chip of chips(); track chip.id) {
+              <li>
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [ariaLabel]="t('remove', { name: chip.name })"
+                  (click)="toggle(chip.id, false)"
+                >
+                  {{ chip.name }} ×
+                </generic-button>
+              </li>
+            }
+            @if (hiddenChips()) {
+              <li class="note">{{ t('moreSelected', { count: hiddenChips() }) }}</li>
+            }
+          </ul>
+        }
+        @if (recipientError()) {
+          <p class="field-error" role="alert">{{ recipientError() }}</p>
+        }
+      </fieldset>
+      <div class="fields">
         <generic-select
           [label]="t('operation')"
           [options]="modeOptions()"
-          [(value)]="mode"
+          [value]="mode()"
+          (valueChange)="mode.set($event === 'topUp' ? 'topUp' : 'allocation')"
           [disabled]="!ready()"
         />
         <generic-input
@@ -41,13 +91,10 @@
           [error]="reasonError()"
           [(value)]="reason"
           [disabled]="!ready()"
-          [required]="true"
+          [required]="mode() === 'topUp'"
         />
       </div>
       <p>{{ t(mode() === 'topUp' ? 'topUpHint' : 'allocationHint') }}</p>
-      @if (mode() === 'topUp' && target() === '*') {
-        <generic-callout tone="warning">{{ t('singleTopUp') }}</generic-callout>
-      }
       @if (!rosterComplete()) {
         <p role="status">{{ t('incomplete') }}</p>
       }
@@ -57,7 +104,7 @@
       @if (success()) {
         <p role="status">{{ t('success') }}</p>
       }
-      <generic-button type="submit" variant="primary" [disabled]="!enabled || !ready() || !valid()">
+      <generic-button type="submit" variant="primary" [disabled]="!ready() || !valid()">
         {{ t(saving() ? 'saving' : 'review') }}
       </generic-button>
     </form>

@@ -13,7 +13,4 @@ export const environment = {
   // Practical challenge rubric tab edits the hybrid grading plan (`/grading-plan`) instead of the
   // legacy rubric. Off until the backend ships it; preview it with `npm run dev:grading-plan`.
   gradingPlanEnabled: false,
-  // Professor credit administration sends its writes (allocation and top-up in credits, llm-service
-  // PR #332). Off until that backend is deployed on the server; the form can be prepared meanwhile.
-  courseCreditWritesEnabled: false,
 };

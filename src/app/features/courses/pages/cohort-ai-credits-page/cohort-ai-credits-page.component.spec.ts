@@ -120,7 +120,10 @@ describe('CohortAiCreditsPageComponent', () => {
     const helps = [...host.querySelectorAll('app-help-hint button')].map(button =>
       button.getAttribute('aria-label'),
     );
-    expect(helps).toEqual(['Ayuda: Créditos disponibles']);
+    expect(helps).toEqual([
+      'Ayuda: Créditos disponibles',
+      'Ayuda: Columnas de créditos por alumno',
+    ]);
     const tabs = [...host.querySelectorAll<HTMLAnchorElement>('app-course-ai-section-nav a')];
     expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Consumo', 'Créditos']);
     expect(tabs[1].getAttribute('aria-current')).toBe('page');

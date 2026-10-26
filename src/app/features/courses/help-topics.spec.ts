@@ -29,6 +29,7 @@ describe('COURSES_HELP_TOPICS', () => {
     expect(Object.keys(COURSES_HELP_TOPICS).sort()).toEqual([
       'absenceAlert',
       'aiStudentAvailableCredits',
+      'aiStudentCreditColumns',
       'archiveCohort',
       'attendancePercent',
       'attendanceRanking',

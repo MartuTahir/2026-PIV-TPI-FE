@@ -1,20 +1,10 @@
 import { HttpContext } from '@angular/common/http';
-import { Injectable, InjectionToken, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
 import { type Observable, tap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { environment } from '../../../../environments/environment';
-
-/**
- * Whether the credit commands are sent. It reads `environment.courseCreditWritesEnabled`, off until
- * the credit-writing backend is merged AND deployed on the server; a spec provides its own value.
- */
-export const COURSE_CREDIT_WRITES_ENABLED = new InjectionToken<boolean>(
-  'COURSE_CREDIT_WRITES_ENABLED',
-  { providedIn: 'root', factory: (): boolean => environment.courseCreditWritesEnabled },
-);
 
 export interface CourseCreditCommand {
   subjectId: string;
@@ -37,29 +27,31 @@ export function isValidCreditAllocation(value: string): boolean {
   return /^[1-9][0-9]{0,11}0(?![\s\S])/.test(value);
 }
 
-/** Whether a reason is given and fits the contract. */
-export function isValidCreditReason(value: string): boolean {
-  return !!value.trim() && value.trim().length <= CREDIT_COMMAND_LIMITS.reason;
+/**
+ * Whether the comments fit the contract: optional (`null`) in an allocation, required in a top-up
+ * (`CreditTopUpInput.reason`, minLength 1), and never over 500 characters.
+ */
+export function isValidCreditReason(value: string, mode: CourseCreditCommand['mode']): boolean {
+  const reason = value.trim();
+  return (mode === 'allocation' || !!reason) && reason.length <= CREDIT_COMMAND_LIMITS.reason;
 }
 
 /** Credit commands only. Their results never replace the authoritative credit GETs. */
 @Injectable({ providedIn: 'root' })
 export class CourseCreditCommandsService {
   private readonly http = inject(HttpGenericService);
-  readonly enabled = inject(COURSE_CREDIT_WRITES_ENABLED);
   /** Retain uncertain operations across page navigation; identity is part of every key. */
   private readonly keys = new Map<string, string>();
 
   execute(command: CourseCreditCommand): Observable<unknown> {
     const ids = [...new Set(command.studentIds)].sort();
     if (
-      !this.enabled ||
       !command.subjectId ||
       !command.cohortId ||
       !ids.length ||
       ids.length > CREDIT_COMMAND_LIMITS.recipients ||
       !isValidCreditAllocation(command.credits) ||
-      !isValidCreditReason(command.reason) ||
+      !isValidCreditReason(command.reason, command.mode) ||
       (command.mode === 'topUp' && ids.length !== 1)
     )
       return throwError(() => new Error('Credit command unavailable or invalid'));
@@ -67,7 +59,8 @@ export class CourseCreditCommandsService {
     const key = this.keys.get(fingerprint) ?? crypto.randomUUID();
     this.keys.set(fingerprint, key);
     const base = `/llm/courses/${encodeURIComponent(command.cohortId)}/ai-budget/students`;
-    const body = { credits: command.credits, reason: command.reason };
+    // Empty comments of an allocation are sent as null, which its contract admits.
+    const body = { credits: command.credits, reason: command.reason.trim() || null };
     const options = {
       headers: { 'Idempotency-Key': key },
       context: new HttpContext().set(SKIP_ERROR_TOAST, true),

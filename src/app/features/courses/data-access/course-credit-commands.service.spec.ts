@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
-  COURSE_CREDIT_WRITES_ENABLED,
   CREDIT_COMMAND_LIMITS,
   CourseCreditCommandsService,
   type CourseCreditCommand,
@@ -33,7 +32,6 @@ describe('CourseCreditCommandsService', () => {
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        { provide: COURSE_CREDIT_WRITES_ENABLED, useValue: true },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -102,13 +100,23 @@ describe('CourseCreditCommandsService', () => {
     expect(next.request.headers.get('Idempotency-Key')).not.toBe(key);
     next.flush({ policy_version: 'CREDITS_V1' });
   });
-  it('accepts a reason of up to 500 characters and nothing longer or empty', () => {
-    expect(isValidCreditReason('x'.repeat(CREDIT_COMMAND_LIMITS.reason))).toBe(true);
-    expect(isValidCreditReason('x'.repeat(CREDIT_COMMAND_LIMITS.reason + 1))).toBe(false);
-    expect(isValidCreditReason('   ')).toBe(false);
+  it('accepts comments of up to 500 characters, optional in an allocation and required in a top-up', () => {
+    for (const mode of ['allocation', 'topUp'] as const) {
+      expect(isValidCreditReason('x'.repeat(CREDIT_COMMAND_LIMITS.reason), mode)).toBe(true);
+      expect(isValidCreditReason('x'.repeat(CREDIT_COMMAND_LIMITS.reason + 1), mode)).toBe(false);
+    }
+    expect(isValidCreditReason('   ', 'allocation')).toBe(true);
+    expect(isValidCreditReason('   ', 'topUp')).toBe(false);
+  });
+  it('sends empty comments of an allocation as null, as its contract admits', () => {
+    service.execute({ ...command, reason: '  ' }).subscribe();
+    const req = http.expectOne(base + '/student/credit-allocation');
+    expect(req.request.body).toEqual({ credits: '50000', reason: null });
+    req.flush({ policy_version: 'CREDITS_V1' });
   });
   it.each([
-    ['a reason over 500 characters', { reason: 'x'.repeat(501) }],
+    ['comments over 500 characters', { reason: 'x'.repeat(501) }],
+    ['a top-up without comments', { mode: 'topUp' as const, reason: ' ' }],
     ['more than 500 recipients', { studentIds: Array.from({ length: 501 }, (_, i) => `s${i}`) }],
     ['credits of 14 digits', { credits: '99999999999990' }],
   ])('sends nothing for %s', (_label, change) => {
@@ -127,21 +135,5 @@ describe('CourseCreditCommandsService', () => {
     const req = http.expectOne(base + '/bulk/credit-allocation');
     expect((req.request.body as { student_ids: string[] }).student_ids).toHaveLength(500);
     req.flush({ policy_version: 'CREDITS_V1' });
-  });
-  it('blocks real requests while deployment is pending', () => {
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    });
-    http = TestBed.inject(HttpTestingController);
-    service = TestBed.inject(CourseCreditCommandsService);
-    let failed = false;
-    service.execute(command).subscribe({
-      error: () => {
-        failed = true;
-      },
-    });
-    expect(failed).toBe(true);
-    http.expectNone(() => true);
   });
 });
