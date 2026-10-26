@@ -5703,7 +5703,7 @@
         "BLIND": "Cego"
       },
       "reservedTitle": "Reserva de moedas",
-      "reservedNote": "O que você oferta fica reservado até o fechamento, mesmo que superem seu lance. Se você não ganhar, volta aos seus disponíveis.",
+      "reservedNote": "Seus lances ficam reservados até o fechamento e voltam se não vencer.",
       "results": "{{ n }} leilões",
       "noun": "leilões",
       "noResults": "Não há leilões com estes filtros",
@@ -6420,6 +6420,8 @@
       },
       "auctions": {
         "title": "Leilões",
+        "rules": "Regras",
+        "baseLabel": "Base",
         "statusLabel": "Estado",
         "modeLabel": "Modalidade",
         "searchLabel": "Pesquisar leilões",
@@ -6515,6 +6517,9 @@
           "detail": "Ver detalhes",
           "cancel": "Cancelar leilão",
           "cancelShort": "Cancelar",
+          "close": "Encerrar leilão",
+          "closing": "Encerrando…",
+          "closingStatus": "Encerrando o leilão…",
           "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
@@ -6535,13 +6540,20 @@
           "discardTitle": "Descartar o rascunho?",
           "discardBody": "O rascunho é cancelado e deixa de aparecer entre seus rascunhos. Não pode ser desfeito.",
           "discardConfirm": "Descartar rascunho",
-          "keepDraft": "Manter rascunho"
+          "keepDraft": "Manter rascunho",
+          "closeTitle": "Encerrar o leilão agora?",
+          "closeBody": "Os lances são interrompidos neste momento. O lance mais alto ganha o lote e é cobrado; as moedas reservadas dos demais licitantes são liberadas. Se não houve lances, o leilão termina deserto. Não pode ser desfeito.",
+          "closeConfirm": "Encerrar leilão"
         },
         "toasts": {
           "opened": "Leilão aberto. Os estudantes agora podem dar lances.",
           "scheduled": "Leilão agendado para {{ date }}.",
           "cancelled": "Leilão cancelado. As moedas reservadas foram liberadas.",
           "discarded": "Rascunho descartado.",
+          "closed": "Leilão encerrado: o vencedor está sendo liquidado.",
+          "closedDeserted": "Leilão encerrado sem lances (deserto).",
+          "closeConflict": "O leilão já mudou (foi encerrado ou cancelado). Mostramos o estado atual.",
+          "closePendingBids": "Há lances sendo confirmados. Tente encerrar novamente em alguns segundos.",
           "draftSaved": "Rascunho de leilão salvo.",
           "saved": "Você salvou as alterações do leilão.",
           "error": "Não foi possível concluir a ação no leilão."
@@ -13746,9 +13758,9 @@
       },
       "dashboardSummary": {
         "title": "Resumo da coorte",
-        "step1": "O Resumo reúne os números de toda a coorte em quatro blocos: matrícula, presença, progresso e XP semanal.",
-        "step2": "Matrícula e presença são contadas por Cursos; o progresso e o XP são calculados por Roadmap, e cada bloco informa a data dos seus dados.",
-        "step3": "Se algo não puder ser calculado ou o grupo for muito pequeno, você verá «Não disponível» com o motivo: não significa que vale zero."
+        "step1": "O resumo reúne os números de toda a coorte em quatro blocos: matrículas, presença, progresso e XP semanal.",
+        "step2": "Cursos conta as matrículas e a presença; Roadmap calcula o progresso e o XP, e cada bloco informa a data dos dados.",
+        "step3": "Quando não é possível calcular algo ou o grupo é pequeno demais, você vê «Não disponível» com o motivo: isso não significa zero."
       }
     },
     "common": {
@@ -18473,6 +18485,8 @@
     "markCorrectForGap": "Marcar como resposta correta para esta lacuna",
     "openTitle": "Enunciado e rubrica",
     "openHelp": "Você a corrige: o questionário é corrigido depois.",
+    "aiCorrectionLabel": "Corrigir com IA",
+    "aiCorrectionHint": "A IA sugere uma nota e um retorno para cada resposta; você decide na fila de correção.",
     "promptLabel": "O que o aluno precisa fazer",
     "promptPlaceholder": "Ex.: «Explique com um exemplo seu»",
     "rubricLabel": "Rubrica (opcional)",
@@ -18919,7 +18933,7 @@
     },
     "title": "Correção de perguntas abertas",
     "expiredTitle": "O prazo de correção venceu",
-    "expiredBody": "A tentativa já foi encerrada sem nota, então aquela resposta saiu da sua fila e a nota não foi salva.",
+    "expiredBody": "Terminou o prazo para salvar notas, então aquela resposta saiu da sua fila e a nota não foi salva.",
     "staleTitle": "Essa resposta não está mais na sua fila",
     "staleBody": "Esta resposta não pode mais ser corrigida: ela saiu da fila e a nota não foi salva. Recarregue para ver o status atual.",
     "searching": "Procurando respostas pendentes...",
@@ -18963,8 +18977,10 @@
     },
     "group": {
       "untitled": "Desafio {{ position }}",
-      "due": "A correção vence {{ timeLeft }}",
-      "dueWithDate": "A correção vence {{ timeLeft }} ({{ when }})",
+      "teacherDue": "Seu prazo vence {{ timeLeft }}; depois, as respostas passam para a IA",
+      "teacherDueWithDate": "Seu prazo vence {{ timeLeft }} ({{ when }})",
+      "closes": "A correção fecha {{ timeLeft }}",
+      "closesWithDate": "A correção fecha {{ timeLeft }} ({{ when }})",
       "progressLabel": "Andamento da correção",
       "progress": "{{ done }} de {{ total }} corrigidas"
     },
@@ -19000,6 +19016,7 @@
       "challengeGraded": "Era a última dessa entrega: a nota do desafio já foi calculada."
     },
     "suggestion": {
+      "title": "Sugestão da IA",
       "rubricSource": "A IA, com a sua rubrica:",
       "termsSource": "Por termos-chave:",
       "rubricMet": "Atende à rubrica",
@@ -19015,8 +19032,16 @@
       "noMaterial": "Sem material para sugerir: corrija-a manualmente.",
       "review": "A IA não conseguiu decidir: revise você.",
       "suspectTitle": "Resposta suspeita",
-      "suspectBody": "Parece conter instruções dirigidas a uma IA. Leia com atenção antes de corrigi-la.",
-      "handedToAi": "Se você não a corrigir, a sugestão é lançada ao encerramento"
+      "suspectBody": "Parece conter instruções dirigidas a uma IA. Leia com atenção antes de corrigi-la."
+    },
+    "handoff": {
+      "badge": "Nas mãos da IA",
+      "settleableTitle": "Passou para a IA",
+      "settleableBody": "Tem uma nota sugerida que o sistema pode lançar no encerramento, só se todas as respostas pendentes da sua entrega também a tiverem. Se não, a entrega vence sem nota: corrija-a para garantir.",
+      "manualTitle": "Seu prazo venceu",
+      "confirmBody": "A IA sugere uma nota, mas ela precisa da sua confirmação. Aceite-a ou corrija-a antes do encerramento, ou a entrega vence sem nota.",
+      "termsBody": "Há uma nota sugerida por termos-chave, mas o sistema não a lança sozinho. Corrija-a antes do encerramento ou a entrega vence sem nota.",
+      "manualBody": "Não tem nota sugerida. Corrija-a antes do encerramento ou a entrega vence sem nota."
     },
     "feedback": {
       "sent": "O que você escreveu ao aluno",
@@ -19029,7 +19054,11 @@
       "replaceConfirm": "Substituir",
       "replaceCancel": "Cancelar",
       "accept": "Aceitar sugestão",
-      "acceptLabel": "Aceitar a sugestão da IA: {{ points }}"
+      "acceptLabel": "Aceitar a sugestão da IA: {{ points }}",
+      "acceptConfirmTitle": "Lançar a nota que a IA sugere?",
+      "acceptConfirmMessage": "{{ points }} / {{ scale }} é lançado como nota desta resposta, com a devolutiva que você escreveu. Para alterá-la depois, você terá que informar um motivo.",
+      "acceptConfirm": "Lançar nota sugerida",
+      "acceptCancel": "Cancelar"
     },
     "validation": {
       "reasonRequired": "Escreva o motivo da modificação.",
@@ -20092,8 +20121,20 @@
     "materialSourceLabel": "De onde vem o conteúdo?",
     "materialSourceUnit": "Material da unidade",
     "materialSourceUnitHint": "Escolha um arquivo que já está carregado nesta unidade.",
+    "materialSourceTitleRequired": "Insira um título antes de carregar ou criar o conteúdo.",
     "materialSourceNew": "Arquivo",
     "materialSourceNewHint": "PDF, apresentação, documento ou imagem que é enviado ao curso.",
+    "materialSourceLink": "Link",
+    "materialSourceLinkHint": "Uma página web que o aluno abre em outra aba.",
+    "materialSourceVideo": "Vídeo externo",
+    "materialSourceVideoHint": "YouTube ou Vimeo, com pré-visualização.",
+    "singleResourceLimitTitle": "Já há conteúdo vinculado",
+    "singleResourceLimit": "Cada conteúdo teórico aceita um único arquivo ou recurso. Exclua o atual antes de adicionar outro.",
+    "externalResourceSubtitle": "O recurso será publicado nesta seção.",
+    "externalResourceTitle": "Título",
+    "externalResourceUrl": "URL",
+    "externalResourceUrlPlaceholder": "https://…",
+    "externalResourceError": "Insira um URL válido (http ou https).",
     "linkedResourceMark": "Recurso vinculado",
     "linkedResourceToast": "Recurso vinculado com sucesso",
     "missingResourceTitle": "Não encontramos o novo recurso",
@@ -20165,17 +20206,6 @@
     "newChallengeBody": "Levamos você ao Motor com a configuração que você já escolheu nos painéis. Ao salvar, ele volta atribuído a este nó.",
     "challengeOpening": "Abrindo o editor de desafios…",
     "challengeAuthoringUnavailable": "Você não pode criar desafios com seu papel atual. Pode escolher um existente.",
-    "materialSourceLink": "Link",
-    "materialSourceLinkHint": "Uma página web que o aluno abre em outra aba.",
-    "materialSourceVideo": "Vídeo externo",
-    "materialSourceVideoHint": "YouTube ou Vimeo, com pré-visualização.",
-    "singleResourceLimitTitle": "Já há conteúdo vinculado",
-    "singleResourceLimit": "Cada conteúdo teórico aceita um único arquivo ou recurso. Exclua o atual antes de adicionar outro.",
-    "externalResourceSubtitle": "O recurso será publicado nesta seção.",
-    "externalResourceTitle": "Título",
-    "externalResourceUrl": "URL",
-    "externalResourceUrlPlaceholder": "https://…",
-    "externalResourceError": "Insira um URL válido (http ou https).",
     "materialSourceRichContent": "Conteúdo formatado",
     "materialSourceRichContentHint": "Escreva, cole ou carregue um arquivo HTML para esta leitura.",
     "materialSourceRichContentMarkdown": "Texto ou Markdown",
@@ -20625,8 +20655,8 @@
     "zoneAddFailed": "Não foi possível criar a zona",
     "sessionRequired": "Sua sessão não está ativa. Faça login para salvar seu progresso.",
     "syncArchived": "O curso está arquivado: suas unidades não estão mais sincronizadas com o conteúdo do curso.",
-    "syncNothing": "Não há nada para sincronizar: a sincronização com Disciplinas não está habilitada ou a disciplina ainda não tem unidades em Disciplinas.",
-    "syncForbidden": "Somente o professor responsável pela disciplina pode sincronizar suas unidades.",
+    "syncNothing": "Não há unidades para adicionar ao roadmap. Verifique se a disciplina tem unidades carregadas e se a atualização do roadmap está habilitada.",
+    "syncForbidden": "Você não pode sincronizar estas unidades. Peça ao professor responsável pela disciplina que faça isso.",
     "syncDown": "Os conteúdos do curso não respondem neste momento, então as unidades ficaram como estavam. Tente de novo mais tarde.",
     "syncInconsistent": "As seções deste curso têm dados inconsistentes, então não foi possível atualizar as unidades. Tentar de novo não resolve: peça a quem administra o curso que revise as seções.",
     "syncRejected": "A sincronização das unidades não pôde ser processada. Tentar novamente não resolve: se o problema persistir, entre em contato com o suporte.",

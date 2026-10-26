@@ -713,6 +713,49 @@ describe('RoadmapStore', () => {
       expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
     });
 
+    it('tells the teacher to ask the responsible professor when the sync is forbidden (403)', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(403);
+
+      store.syncSections();
+
+      const state = store.sectionSync();
+      if (state.status !== 'error') throw new Error('expected an error state');
+      expect(state.retryable).toBe(false);
+      expect(state.message).toContain('Pedile al profesor a cargo');
+    });
+
+    it('tells the teacher what to check when there are no units to add (404)', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(404);
+
+      store.syncSections();
+
+      const state = store.sectionSync();
+      if (state.status !== 'error') throw new Error('expected an error state');
+      expect(state.retryable).toBe(false);
+      expect(state.message).toContain('No hay unidades para agregar al roadmap');
+      expect(state.message).toContain('actualización del roadmap');
+    });
+
+    it('offers a retry on an unexpected answer (500)', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(500);
+
+      store.syncSections();
+
+      expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: true });
+    });
+
+    it('confirms a successful sync with a toast when it is not quiet', () => {
+      store.open(COURSE_SEED_ID);
+      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+
+      store.syncSections();
+
+      expect(ok).toHaveBeenCalledWith('Unidades sincronizadas con Materias');
+    });
+
     it('explains an inconsistent answer from Courses without jargon and without a retry (400)', () => {
       store.open(COURSE_SEED_ID);
       failWith(400, 'ROADMAP_COURSES_SECTION_ORDER_INVALID');
@@ -737,8 +780,7 @@ describe('RoadmapStore', () => {
       expect(state.message).not.toContain('inconsistente');
     });
 
-    // 404 is left out: `syncNothing` still names Materias (tracked by a different audit row)
-    it.each([400, 403, 409, 500, 503])(
+    it.each([400, 403, 404, 409, 500, 503])(
       'never names the backend services in the message of a failed sync (%i)',
       status => {
         store.open(COURSE_SEED_ID);

@@ -179,6 +179,11 @@ export interface AuctionCancelRequest {
   readonly version: number;
 }
 
+/** Body of `POST /auctions/{id}/close`: same lock as cancel. */
+export interface AuctionCloseRequest {
+  readonly version: number;
+}
+
 /**
  * Body of the "open this draft now" command. TODO(backend): `POST /{auctionId}/open` does not
  * exist in tpi-market (only schedule and cancel do); this is the shape the screen expects (same
