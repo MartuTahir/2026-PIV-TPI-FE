@@ -223,16 +223,13 @@ describe('ChallengeImportExportDrawerComponent', () => {
       host.detectChanges();
       await host.whenStable();
     };
-    const inset = (): string =>
-      document.documentElement.style.getPropertyValue('--tpi-drawer-inset-right');
 
-    it('opens without a backdrop, keeps the page usable, and moves the focus into the panel', async () => {
+    it('opens without a backdrop and moves the focus into the panel', async () => {
       await openDrawer();
       expect(dialog()).not.toBeNull();
       expect(dialog()?.getAttribute('aria-modal')).not.toBe('true');
       expect(hostRoot().querySelector('.backdrop')).toBeNull();
       expect(dialog()?.contains(document.activeElement)).toBe(true);
-      expect(inset()).not.toBe('');
     });
 
     it.each([
@@ -254,7 +251,6 @@ describe('ChallengeImportExportDrawerComponent', () => {
       expect(host.componentInstance.changes).toEqual([false]);
       expect(dialog()).toBeNull();
       expect(document.activeElement).toBe(opener());
-      expect(inset()).toBe('');
     });
 
     function dialogButton(name: string): HTMLButtonElement {

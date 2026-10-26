@@ -1,4 +1,4 @@
-<section class="create-page">
+<section class="create-page" [class.io-open]="importExportOpen()">
   @if (isEditing() && !isFormInitialized()) {
     @if (loadingFailed()) {
       <generic-empty-state
