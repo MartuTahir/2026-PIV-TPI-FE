@@ -17,6 +17,7 @@ import { map } from 'rxjs';
 
 import {
   GenericButton,
+  GenericConfirmModal,
   GenericButtonStyle,
   GenericIconButton,
   GenericInput,
@@ -32,6 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -167,6 +169,7 @@ function searchable(text: string): string {
     BackLinkComponent,
     ErrorStateComponent,
     GenericButton,
+    GenericConfirmModal,
     GenericButtonStyle,
     GenericIconButton,
     GenericInput,
@@ -184,7 +187,7 @@ function searchable(text: string): string {
   templateUrl: './requirements-picker-page.component.html',
   styleUrl: './requirements-picker-page.component.css',
 })
-export class RequirementsPickerPageComponent {
+export class RequirementsPickerPageComponent implements LeaveConfirmable {
   /** Translates every label, summary and screen-reader announcement of the screen. */
   private readonly i18n = inject(I18nPort);
   /**
@@ -1108,7 +1111,7 @@ export class RequirementsPickerPageComponent {
     if (this.invalidLeafIds().length > 0) {
       this.saveError.set(this.i18n.t('requirementsPicker.invalidBlock'));
       this.announcement.set(this.i18n.t('requirementsPicker.invalidBlock'));
-      this.focusById('requirements-rule-title');
+      this.focusById('requirements-access-title');
       return;
     }
     const rule = draftToRule(this.draft(), id => this.positions().get(id) ?? 0);
@@ -1153,6 +1156,8 @@ export class RequirementsPickerPageComponent {
    * «Cancelar» is only offered while nothing changed.
    */
   leave(saved = false): void {
+    // The screen's own way out never asks: it runs after a save or while nothing changed.
+    this.leaving = true;
     const target = this.returnUrl();
     if (!saved) {
       void this.router.navigateByUrl(target);
@@ -1162,6 +1167,38 @@ export class RequirementsPickerPageComponent {
     const tree = this.router.parseUrl(target);
     tree.queryParams = { ...tree.queryParams, requirementsUpdated: this.ownerId() };
     void this.router.navigateByUrl(tree);
+  }
+
+  /** Set by `leave()`, so the screen's own navigation passes the unsaved-changes guard. */
+  private leaving = false;
+
+  /** The «¿Salir sin guardar?» confirmation is open. */
+  readonly confirmLeave = signal(false);
+  private leaveResolver?: (leave: boolean) => void;
+
+  /** Message of the confirmation, naming the element whose prerequisites are being edited. */
+  readonly leaveMessage = computed(() =>
+    this.i18n.t('graphEditor.leave.message', { names: this.canvas()?.ownerName ?? '' }),
+  );
+
+  /**
+   * Asked by the shared unsaved-changes guard when the teacher leaves another way (Back, the
+   * sidebar, a link): with changes, a destructive confirmation offers to discard or stay.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (this.leaving || !this.dirty()) return true;
+    this.confirmLeave.set(true);
+    return new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+  }
+
+  /** «Descartar y salir» (`true`) drops the changes and lets the navigation go; «Seguir editando» stays. */
+  resolveLeave(leave: boolean): void {
+    this.confirmLeave.set(false);
+    if (leave) this.edited.set(null);
+    this.leaveResolver?.(leave);
+    this.leaveResolver = undefined;
   }
 
   /**

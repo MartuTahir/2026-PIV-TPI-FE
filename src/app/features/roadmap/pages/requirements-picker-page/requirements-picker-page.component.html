@@ -464,3 +464,14 @@
 
   <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 }
+
+<generic-confirm-modal
+  [destructive]="true"
+  [open]="confirmLeave()"
+  [title]="'graphEditor.leave.title' | t"
+  [message]="leaveMessage()"
+  [confirmLabel]="'graphEditor.leave.discard' | t"
+  [cancelLabel]="'graphEditor.leave.stay' | t"
+  (confirmed)="resolveLeave(true)"
+  (cancelled)="resolveLeave(false)"
+/>
