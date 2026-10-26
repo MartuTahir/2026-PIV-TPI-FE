@@ -115,16 +115,26 @@ describe('ChestsManagePageComponent', () => {
     expect(host().textContent).toContain('2 cofres');
   });
 
-  it('filters chests by search query', () => {
-    fixture.componentInstance.searchQuery.set('Novato');
+  it('keeps every server result and pagination available without a page-local search', () => {
+    mockChestsResource.value.set({
+      ...MOCK_PAGE,
+      page: { size: 6, totalElements: 8, totalPages: 2, number: 0 },
+    });
     fixture.detectChanges();
 
     expect(host().textContent).toContain('Cofre Novato');
-    expect(host().textContent).not.toContain('Cofre Maestro');
+    expect(host().textContent).toContain('Cofre Maestro');
+    expect(host().textContent).toContain('8 cofres');
+    expect(host().querySelector('generic-search-field')).toBeNull();
+    expect(host().querySelector('generic-pagination')).toBeTruthy();
   });
 
   it('shows empty state when no chests match filter', () => {
-    fixture.componentInstance.searchQuery.set('Inexistente');
+    fixture.componentInstance.selectedStatus.set('DEACTIVATED');
+    mockChestsResource.value.set({
+      content: [],
+      page: { size: 6, totalElements: 0, totalPages: 0, number: 0 },
+    });
     fixture.detectChanges();
 
     expect(host().textContent).toContain('No se encontraron cofres');

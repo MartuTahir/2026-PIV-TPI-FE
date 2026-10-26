@@ -15,7 +15,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericPagination,
-  GenericSearchField,
   GenericSkeleton,
   GenericViewToggle,
   ViewMode,
@@ -59,7 +58,6 @@ const STATUS_OPTIONS: (ChestStatus | 'ALL')[] = ['ALL', 'DRAFT', 'PUBLISHED', 'D
     GenericEmptyState,
     GenericIcon,
     GenericPagination,
-    GenericSearchField,
     GenericSkeleton,
     GenericViewToggle,
     CourseClosedNoticeComponent,
@@ -89,7 +87,6 @@ export class ChestsManagePageComponent {
   protected readonly readOnly = this.contextService.professorReadOnly(() => this.courseId());
 
   // Filters & pagination state
-  readonly searchQuery = signal('');
   readonly selectedStatus = signal<ChestStatus | 'ALL'>('ALL');
   readonly page = signal(0);
   readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
@@ -121,17 +118,6 @@ export class ChestsManagePageComponent {
     return this.chestsResource.value()?.content ?? [];
   });
 
-  protected readonly displayedChests = computed<readonly ChestResponse[]>(() => {
-    const query = this.searchQuery().trim().toLowerCase();
-    const chests = this.allChests();
-    if (!query) return chests;
-    return chests.filter(
-      c =>
-        c.name.toLowerCase().includes(query) ||
-        (c.description?.toLowerCase().includes(query) ?? false),
-    );
-  });
-
   protected readonly totalElements = computed(() => {
     return this.chestsResource.value()?.page.totalElements ?? 0;
   });
@@ -145,7 +131,7 @@ export class ChestsManagePageComponent {
   });
 
   protected readonly hasFilters = computed(() => {
-    return this.activeFiltersCount() > 0 || this.searchQuery().trim().length > 0;
+    return this.activeFiltersCount() > 0;
   });
 
   protected readonly statusOptions = computed(() =>
@@ -161,7 +147,7 @@ export class ChestsManagePageComponent {
   protected readonly createLink = computed(() => this.link(this.courseId(), 'chests', 'publish'));
 
   protected readonly countLabel = computed(() => {
-    const count = this.displayedChests().length;
+    const count = this.totalElements();
     return this.i18n.t('marketplace.chests.manage.list.count', { count });
   });
 
@@ -185,7 +171,6 @@ export class ChestsManagePageComponent {
   }
 
   protected clearFilters(): void {
-    this.searchQuery.set('');
     this.selectedStatus.set('ALL');
     this.page.set(0);
   }
