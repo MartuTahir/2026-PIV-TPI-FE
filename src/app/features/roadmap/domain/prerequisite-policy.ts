@@ -18,7 +18,9 @@ export interface PrerequisiteRef {
  * - `boundary`: the candidate node is a START/END boundary (or untyped), which the system wires;
  * - `containment`: a section would require something it holds (a zone or a node inside it, at any
  *   depth), or something it holds would require that section;
- * - `cycle`: the candidate already depends on the owner, directly or transitively.
+ * - `cycle`: the candidate already depends on the owner, directly or transitively, including
+ *   through unit opening: what a unit holds opens only after the unit's prerequisites, so a zone
+ *   or node cannot require something that waits for the unit around it (a deadlock).
  */
 export type PrerequisiteRejection =
   'missing' | 'self' | 'optional' | 'boundary' | 'containment' | 'cycle';
@@ -64,11 +66,20 @@ interface IndexedNode {
 /**
  * Build once for a picker, then validate its candidates without depending on display order.
  *
- * The dependency graph it checks cycles on has one vertex per typed ref and an edge from an owner
- * to each thing it requires: the leaves of a node's saved rule, the legacy edges of an editable
- * node saved without a rule, the leaves of a section's rule (or its `prerequisiteSectionIds`), and
- * from each section to every mandatory editable node it holds at any depth. Display order,
- * coordinates and unit position never add an edge.
+ * The dependency graph it checks cycles on has one vertex per typed ref, read as «this node is
+ * done» or «this section is complete», plus one gate vertex per section, read as «this section is
+ * open». An edge goes from a vertex to each thing it waits for:
+ * - a node waits for the leaves of its saved rule (or, for an editable node saved without a rule,
+ *   for the sources of its legacy edges), and for the gate of the section that lists it;
+ * - a section's gate waits for the leaves of the section's rule (or its `prerequisiteSectionIds`)
+ *   and for the gate of its parent section, so whatever a unit holds, at any depth, opens only
+ *   after the unit's own prerequisites are met;
+ * - a section's completion waits for its own gate and for every mandatory editable node it holds
+ *   at any depth.
+ *
+ * So the deadlock «zone z of unit u requires unit v, and v requires u» is a cycle: u cannot be
+ * completed without the mandatory nodes of z, which open only after v, which waits for u. Display
+ * order, coordinates and unit position never add an edge.
  *
  * @param sections Units of the roadmap; their zones may be listed or not, ids are deduplicated.
  * @param connections Roadmap edges; they only stand in for the rule of a node without one.
@@ -96,6 +107,11 @@ export function prerequisitePolicy(
   }
   /** Graph vertex of a ref: the kind prefix keeps a node and a section with the same id apart. */
   const key = (ref: PrerequisiteRef): string => `${ref.kind}:${ref.id}`;
+  /**
+   * Gate vertex of a section: the section is open, i.e. its own rule is met and so is the gate of
+   * every section around it. A `PrerequisiteRef` kind is never `gate`, so it cannot collide.
+   */
+  const gateKey = (sectionId: string): string => `gate:${sectionId}`;
   /** The section itself and every ancestor; a repeated id ends the walk, so a loop cannot hang. */
   const ancestorsOf = (sectionId: string): Set<string> => {
     const ancestors = new Set<string>();
@@ -106,23 +122,27 @@ export function prerequisitePolicy(
     }
     return ancestors;
   };
-  /** Owner key → keys of what it requires directly. */
+  /** Vertex → vertices it waits for directly. */
   const dependencies = new Map<string, Set<string>>();
-  /** Records that `owner` requires `prerequisite` directly. */
-  const add = (owner: PrerequisiteRef, prerequisite: PrerequisiteRef): void => {
-    const ownerKey = key(owner);
-    const targets = dependencies.get(ownerKey) ?? new Set<string>();
-    targets.add(key(prerequisite));
-    dependencies.set(ownerKey, targets);
+  /** Records that vertex `from` waits for vertex `to` directly. */
+  const link = (from: string, to: string): void => {
+    const targets = dependencies.get(from) ?? new Set<string>();
+    targets.add(to);
+    dependencies.set(from, targets);
   };
+  /** Records that `owner` requires `prerequisite` directly. */
+  const add = (owner: PrerequisiteRef, prerequisite: PrerequisiteRef): void =>
+    link(key(owner), key(prerequisite));
   // Existing wire leaves are untyped: their kind follows their owner until the adapter
   // explicitly supports mixed references. Never guess a leaf's type from its identifier.
-  for (const { activity } of nodes.values()) {
+  for (const { activity, sectionId } of nodes.values()) {
     if (activity.rule) {
       for (const id of ruleLeaves(activity.rule)) {
         add({ kind: 'node', id: activity.id }, { kind: 'node', id });
       }
     }
+    // Every node, optional or not, opens only once the section that lists it is open.
+    link(key({ kind: 'node', id: activity.id }), gateKey(sectionId));
   }
   for (const connection of connections) {
     const source = nodes.get(connection.nodeOriginId)?.activity;
@@ -134,9 +154,15 @@ export function prerequisitePolicy(
     }
   }
   for (const section of all) {
+    const gate = gateKey(section.id);
     // As for nodes, a saved tree is authoritative over the legacy flat list of required sections.
+    // The rule opens the section, and a section is complete only once it is open.
     const ids = section.rule ? ruleLeaves(section.rule) : (section.prerequisiteSectionIds ?? []);
-    for (const id of ids) add({ kind: 'section', id: section.id }, { kind: 'section', id });
+    for (const id of ids) link(gate, key({ kind: 'section', id }));
+    link(key({ kind: 'section', id: section.id }), gate);
+    // A zone opens only inside an open parent; cyclic parent metadata only loops gates together.
+    const parent = parents.get(section.id);
+    if (parent !== undefined) link(gate, gateKey(parent));
     // Completing a section includes its mandatory descendants. This detects cycles that
     // traverse a section requirement and a node prerequisite without making layout an edge.
     for (const { activity, sectionId } of nodes.values()) {
@@ -151,7 +177,7 @@ export function prerequisitePolicy(
   }
   // A picker validates every candidate against one owner: walking the reversed graph once per
   // owner makes each cycle check O(1) instead of one depth-first search per candidate.
-  /** Prerequisite key → keys of the owners that require it directly (the reversed graph). */
+  /** Vertex → vertices that wait for it directly (the reversed graph). */
   const dependents = new Map<string, string[]>();
   for (const [owner, targets] of dependencies) {
     for (const target of targets) {
@@ -162,7 +188,7 @@ export function prerequisitePolicy(
   }
   /** Memo of {@link reachersOf}, filled lazily per target. */
   const reachers = new Map<string, Set<string>>();
-  /** Every key that depends on `target` directly or transitively, `target` itself included. */
+  /** Every vertex that waits for `target` directly or transitively, `target` itself included. */
   const reachersOf = (target: string): Set<string> => {
     const cached = reachers.get(target);
     if (cached) return cached;
@@ -192,6 +218,16 @@ export function prerequisitePolicy(
     const container = ref.kind === 'section' ? ref.id : nodes.get(ref.id)?.sectionId;
     return container !== undefined && ancestorsOf(container).has(sectionId);
   };
+  /**
+   * The vertex a new requirement of `owner` would start from, so the cycle check asks whether the
+   * candidate already waits for it. A node's rule gates the node itself. A section's rule gates
+   * the section's gate, which everything it holds waits for: a zone requiring a unit that waits for
+   * the zone's own parent is a cycle. For a pair already refused for `containment`, the loop that
+   * holding closes on its own (the holder opens what it holds) is that reason, not a cycle, so the
+   * check starts from the section's completion and reports only a loop through saved rules.
+   */
+  const requiringVertex = (owner: PrerequisiteRef, nested: boolean): string =>
+    owner.kind === 'section' && !nested ? gateKey(owner.id) : key(owner);
   return (owner, candidate) => {
     const reasons: PrerequisiteRejection[] = [];
     // Without both refs there is nothing to inspect, so `missing` is the only reason given.
@@ -203,13 +239,13 @@ export function prerequisitePolicy(
       if (!isEditableActivity(node)) reasons.push('boundary');
     }
     // Containment and cycle are skipped for `self`: a ref trivially holds and reaches itself.
-    if (
-      key(owner) !== key(candidate) &&
+    const distinct = key(owner) !== key(candidate);
+    const nested =
+      distinct &&
       ((candidate.kind === 'section' && contains(candidate.id, owner)) ||
-        (owner.kind === 'section' && contains(owner.id, candidate)))
-    )
-      reasons.push('containment');
-    if (key(owner) !== key(candidate) && reaches(key(candidate), key(owner))) reasons.push('cycle');
+        (owner.kind === 'section' && contains(owner.id, candidate)));
+    if (nested) reasons.push('containment');
+    if (distinct && reaches(key(candidate), requiringVertex(owner, nested))) reasons.push('cycle');
     return { allowed: reasons.length === 0, reasons };
   };
 }

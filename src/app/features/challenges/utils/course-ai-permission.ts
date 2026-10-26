@@ -33,3 +33,28 @@ export function courseAiPermission(
   }
   return state.value.aiEnabled ? 'allowed' : 'denied';
 }
+
+/** The course context as {@link cohortContextAiPermission} reads it (`CohortContextFacade`). */
+export interface CohortContextAiState {
+  cohort: () => CourseCohortDetail | null;
+  isLoading: () => boolean;
+  error: () => unknown;
+}
+
+/**
+ * HU123: the same evaluation, read from the course context the course guards load. Pages under a
+ * course use it instead of reading the cohort again.
+ * @param cohortId the course the page is about
+ * @param context the course context
+ * @returns the AI permission of that course
+ */
+export function cohortContextAiPermission(
+  cohortId: string | null | undefined,
+  context: CohortContextAiState,
+): CourseAiPermission {
+  return courseAiPermission(cohortId, {
+    loading: context.isLoading(),
+    error: context.error(),
+    value: context.cohort() ?? undefined,
+  });
+}

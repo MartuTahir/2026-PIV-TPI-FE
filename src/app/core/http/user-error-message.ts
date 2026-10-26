@@ -3,10 +3,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { I18nParams, I18nPort } from '../i18n';
 import {
   ApiError,
+  ProblemDetails,
   errorCodeMessageKey,
   errorStatusMessageKey,
   hasAgreedMessage,
+  problemSlug,
   resolveErrorMessage,
+  translatedAgreedMessage,
 } from '../models/problem-details.model';
 
 /**
@@ -74,10 +77,17 @@ export function errorCodeMessage(error: unknown, i18n: I18nPort): string | null 
 export function userErrorMessage(error: unknown, i18n: I18nPort, fallback?: string): string {
   if (fallback === undefined && error instanceof ApiError)
     return resolveErrorMessage(i18n, error.problem, error.slug) ?? error.message;
+
+  const body = errorBody(error);
+  const slug = body ? problemSlug(body as unknown as ProblemDetails) : null;
+  const agreed =
+    (error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : undefined) ??
+    (slug ? translatedAgreedMessage(i18n, slug) : undefined);
+
   const statusKey = errorStatusMessageKey(errorStatus(error));
   return (
     errorCodeMessage(error, i18n) ??
-    (error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : undefined) ??
+    agreed ??
     fallback ??
     i18n.t(i18n.has(statusKey) ? statusKey : 'errors.unexpected')
   );

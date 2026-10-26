@@ -66,6 +66,8 @@
       "action": "Volver al inicio"
     },
     "byCode": {
+      "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Ese formato no conserva todas las preguntas o sus criterios. Elegí JSON para descargar el banco completo.",
+      "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "No se pudo descargar el banco: supera el máximo de {{ max }} preguntas por exportación. Consultá con quien administra el curso para continuar.",
       "FRONTEND_KIND_UNKNOWN": "El frontend elegido no está disponible. Recargá la página y elegí una opción del listado.",
       "FRONTEND_KIND_REQUIRES_JAVA": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
       "PRACTICAL_TEST_SOURCE_MISPLACED": "Los tests privados solo pueden estar dentro de la carpeta tests del repositorio, no en src/test ni en test. Mové el archivo a tests/src/test/java/ar/edu/utn/hidden/ y volvé a guardar.",
@@ -1220,6 +1222,7 @@
       },
       "found": "Qué encontramos",
       "noEvidence": "La corrección no informó detalles para esta evaluación.",
+      "xpExact": "XP de cada fila antes de aplicar ajustes y el boost del ítem.",
       "showMore": "Ver {{ count }} más",
       "lines": {
         "tests": "{{ passed }} de {{ total }} casos de prueba superados.",
@@ -1284,9 +1287,15 @@
       },
       "result": "Resultado del desafío",
       "pending": "Pendiente",
-      "notCourseGrade": "No es tu nota de la materia",
       "experience": "Experiencia",
       "experienceEarned": "XP ganada",
+      "xpRow": "+{{ value }} XP",
+      "boostBonus": "Boost de experiencia ({{ multiplier }}×): {{ delta }} XP",
+      "boostNoGain": "Se usó el boost de experiencia ({{ multiplier }}×), pero no sumó XP",
+      "aiAdjustment": "Ajuste por uso de IA ({{ score }}): {{ delta }} XP",
+      "capAdjustment": "Ajuste por tope del desafío: {{ delta }} XP",
+      "baseExperience": "XP base sin desglose por rúbrica: {{ value }}",
+      "adjustmentsLabel": "Ajustes aplicados a la experiencia",
       "noExperience": "Sin XP",
       "thisAttempt": "en este intento",
       "whenDone": "al terminar",
@@ -5703,7 +5712,7 @@
         "BLIND": "Ciega"
       },
       "reservedTitle": "Reserva de monedas",
-      "reservedNote": "Lo que ofertás queda reservado hasta el cierre, aunque te superen. Si no ganás, vuelve a tus disponibles.",
+      "reservedNote": "Tus pujas quedan reservadas hasta el cierre y se reintegran si no ganás.",
       "results": "{{ n }} subastas",
       "noun": "subastas",
       "noResults": "No hay subastas con esos filtros",
@@ -6420,6 +6429,8 @@
       },
       "auctions": {
         "title": "Subastas",
+        "rules": "Reglas",
+        "baseLabel": "Base",
         "statusLabel": "Estado",
         "modeLabel": "Modalidad",
         "searchLabel": "Buscar subastas",
@@ -6515,6 +6526,9 @@
           "detail": "Ver detalle",
           "cancel": "Cancelar subasta",
           "cancelShort": "Cancelar",
+          "close": "Cerrar subasta",
+          "closing": "Cerrando…",
+          "closingStatus": "Cerrando la subasta…",
           "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
@@ -6535,13 +6549,20 @@
           "discardTitle": "¿Descartar el borrador?",
           "discardBody": "El borrador se cancela y deja de aparecer entre tus borradores. No se puede deshacer.",
           "discardConfirm": "Descartar borrador",
-          "keepDraft": "Conservar borrador"
+          "keepDraft": "Conservar borrador",
+          "closeTitle": "¿Cerrar la subasta ahora?",
+          "closeBody": "Las ofertas se detienen en este momento. La oferta más alta gana el lote y se le cobra; las monedas reservadas de los demás oferentes se liberan. Si no hubo ofertas, la subasta termina desierta. No se puede deshacer.",
+          "closeConfirm": "Cerrar subasta"
         },
         "toasts": {
           "opened": "Subasta abierta. Los alumnos ya pueden ofertar.",
           "scheduled": "Subasta programada para el {{ date }}.",
           "cancelled": "Subasta cancelada. Se liberaron las monedas reservadas.",
           "discarded": "Borrador descartado.",
+          "closed": "Subasta cerrada: se está liquidando al ganador.",
+          "closedDeserted": "Subasta cerrada sin ofertas (desierta).",
+          "closeConflict": "La subasta ya cambió (se cerró o se canceló). Mostramos su estado actual.",
+          "closePendingBids": "Hay ofertas confirmándose. Reintentá el cierre en unos segundos.",
           "draftSaved": "Borrador de subasta guardado.",
           "saved": "Guardaste los cambios de la subasta.",
           "error": "No pudimos completar la acción sobre la subasta."
@@ -10657,6 +10678,13 @@
           "navLabel": "Accesos rápidos",
           "none": "Tu rol no tiene secciones del Backoffice disponibles."
         },
+        "dashboards": {
+          "title": "Dashboards",
+          "subtitle": "Acceso directo a dashboards de indicadores y reportes",
+          "all": "Ver todos",
+          "view": "Ver dashboard",
+          "previewUnavailable": "No hay datos de vista previa disponibles."
+        },
         "updatedAt": "Actualizado {{ time }}"
       },
       "audit": {
@@ -12110,7 +12138,8 @@
       "courseStatuses": {
         "ACTIVE": "Activo",
         "DRAFT": "Planificado",
-        "ARCHIVED": "Finalizado"
+        "ARCHIVED": "Finalizado",
+        "UNKNOWN": "Estado desconocido"
       },
       "users": {
         "title": "Métricas de Usuarios",
@@ -14461,7 +14490,7 @@
         "noRoster": "El padrón debe tener al menos un estudiante activo antes de activar el curso.",
         "calibration": "La calibración del curso debe estar aprobada antes de activarlo.",
         "forbidden": "No tenés permisos para activar este curso. La operación está reservada al Gestor y a los profesores con permiso de edición.",
-        "conflict": "El curso todavía no cumple todos los requisitos para activarse.",
+        "conflict": "El curso todavía no cumple los requisitos para activarse: tiene que estar en Borrador, tener al menos un estudiante activo en el padrón y, si usa IA, la calibración aprobada.",
         "generic": "No se pudo activar el curso. Intentá nuevamente en unos minutos."
       },
       "configErrors": {
@@ -14838,7 +14867,7 @@
       "addResource": "+ Añadir una actividad o recurso",
       "unavailableTitle": "Sección no disponible",
       "unavailableBody": "No se encontró la sección solicitada.",
-      "createSubsectionError": "No se pudo crear la subsección. Intentá nuevamente.",
+      "createSubsectionError": "No se pudo crear la subsección. Revisá el título y volvé a intentar; si sigue pasando, recargá la página.",
       "lockedContentBody": "Contenido bloqueado: cumplí los requisitos para desbloquearlo.",
       "breadcrumbSection": "Sección"
     },
@@ -15264,8 +15293,6 @@
         "role": "No se pudo actualizar el rol.",
         "group": "No se pudo actualizar el grupo.",
         "export": "Error al exportar participantes a CSV.",
-        "template": "No se pudo generar la plantilla CSV.",
-        "import": "Error al importar archivo CSV.",
         "reactivate": "No se pudo volver a activar al participante.",
         "reloadWarning": "No se pudo actualizar la nómina de participantes. Los datos mostrados pueden no estar actualizados."
       },
@@ -15276,7 +15303,6 @@
         "csvProcessed": "Padrón CSV procesado correctamente.",
         "added": "Se agregó {{ email }} al padrón.",
         "duplicate": "{{ email }} ya estaba en el padrón.",
-        "templateDownloaded": "Plantilla CSV descargada.",
         "reactivated": "Participante vuelto a activar correctamente."
       },
       "reactivateTitle": "Volver a activar al participante",
@@ -15346,8 +15372,7 @@
       "summary": "{{ count }} alumnos en el padrón",
       "exportErrorTitle": "No se pudo exportar el padrón",
       "paginationNoun": "alumnos",
-      "loadErrorFallback": "Error al cargar el padrón.",
-      "loadError": "No se pudieron obtener los alumnos del padrón. Verificá que el backend esté activo.",
+      "loadError": "No pudimos cargar el padrón de alumnos. Por favor, intentá nuevamente en unos minutos.",
       "noResultsDescription": "Probá ajustar la búsqueda o verificá que haya alumnos cargados para ese criterio.",
       "emptyDescription": "Todavía no se registraron alumnos en el padrón de este curso.",
       "exportError": "No se pudo generar el CSV del padrón. Intentalo nuevamente.",
@@ -15454,7 +15479,7 @@
         "reject": "La matrícula fue rechazada.",
         "withdraw": "La matrícula fue dada de baja."
       },
-      "decisionError": "No se pudo registrar la decisión. Intenta de nuevo."
+      "decisionError": "No se pudo registrar la decisión. Recargá la lista para ver si la inscripción ya cambió de estado y volvé a intentar."
     },
     "decisionModal": {
       "errorTitle": "No se pudo registrar la decisión",
@@ -18473,6 +18498,8 @@
     "markCorrectForGap": "Marcar como respuesta correcta para este hueco",
     "openTitle": "Consigna y rúbrica",
     "openHelp": "La corregís vos: el cuestionario se corrige en diferido.",
+    "aiCorrectionLabel": "Corregir con IA",
+    "aiCorrectionHint": "La IA propone una nota y una devolución para cada respuesta; vos decidís en la cola de corrección.",
     "promptLabel": "Qué tiene que hacer el alumno",
     "promptPlaceholder": "Ej.: «Explicalo con un ejemplo propio»",
     "rubricLabel": "Rúbrica (opcional)",
@@ -18919,7 +18946,7 @@
     },
     "title": "Corrección de preguntas abiertas",
     "expiredTitle": "Venció el plazo de corrección",
-    "expiredBody": "El intento ya se cerró sin nota, así que esa respuesta salió de tu cola y la nota no se guardó.",
+    "expiredBody": "Terminó el plazo para guardar notas, así que esa respuesta salió de tu cola y la nota no se guardó.",
     "staleTitle": "Esa respuesta ya no está en tu cola",
     "staleBody": "Esta respuesta ya no se puede corregir: salió de tu cola y la nota no se guardó. Recargá para ver el estado actual.",
     "searching": "Buscando respuestas pendientes...",
@@ -18963,8 +18990,10 @@
     },
     "group": {
       "untitled": "Desafío {{ position }}",
-      "due": "Vence la corrección {{ timeLeft }}",
-      "dueWithDate": "Vence la corrección {{ timeLeft }} ({{ when }})",
+      "teacherDue": "Tu plazo vence {{ timeLeft }}; después, las respuestas pasan a la IA",
+      "teacherDueWithDate": "Tu plazo vence {{ timeLeft }} ({{ when }})",
+      "closes": "La corrección cierra {{ timeLeft }}",
+      "closesWithDate": "La corrección cierra {{ timeLeft }} ({{ when }})",
       "progressLabel": "Avance de la corrección",
       "progress": "{{ done }} de {{ total }} corregidas"
     },
@@ -19000,6 +19029,7 @@
       "challengeGraded": "Era la última de esa entrega: la nota del desafío ya quedó calculada."
     },
     "suggestion": {
+      "title": "Sugerencia de la IA",
       "rubricSource": "La IA, con tu rúbrica:",
       "termsSource": "Por términos clave:",
       "rubricMet": "Cumple la rúbrica",
@@ -19015,8 +19045,16 @@
       "noMaterial": "Sin material para sugerir: corregila a mano.",
       "review": "La IA no pudo decidir: revisala vos.",
       "suspectTitle": "Respuesta sospechosa",
-      "suspectBody": "Parece traer instrucciones dirigidas a una IA. Leela con atención antes de corregirla.",
-      "handedToAi": "Si no la corregís, se asienta la sugerencia al cierre"
+      "suspectBody": "Parece traer instrucciones dirigidas a una IA. Leela con atención antes de corregirla."
+    },
+    "handoff": {
+      "badge": "En manos de la IA",
+      "settleableTitle": "Pasó a la IA",
+      "settleableBody": "Tiene una nota sugerida que el sistema puede asentar al cierre, solo si todas las respuestas pendientes de su entrega también la tienen. Si no, la entrega vence sin nota: corregila para asegurarte.",
+      "manualTitle": "Venció tu plazo",
+      "confirmBody": "La IA sugiere una nota, pero necesita que la confirmes. Aceptala o corregila antes del cierre, o la entrega vence sin nota.",
+      "termsBody": "Hay una nota sugerida por términos clave, pero el sistema no la asienta sola. Corregila antes del cierre o la entrega vence sin nota.",
+      "manualBody": "No tiene nota sugerida. Corregila antes del cierre o la entrega vence sin nota."
     },
     "feedback": {
       "sent": "Lo que le escribiste al alumno",
@@ -19029,7 +19067,11 @@
       "replaceConfirm": "Reemplazar",
       "replaceCancel": "Cancelar",
       "accept": "Aceptar sugerencia",
-      "acceptLabel": "Aceptar la sugerencia de la IA: {{ points }}"
+      "acceptLabel": "Aceptar la sugerencia de la IA: {{ points }}",
+      "acceptConfirmTitle": "¿Asentar la nota que sugiere la IA?",
+      "acceptConfirmMessage": "Se asienta {{ points }} / {{ scale }} como nota de esta respuesta, con la devolución que escribiste. Para cambiarla después vas a tener que indicar un motivo.",
+      "acceptConfirm": "Asentar nota sugerida",
+      "acceptCancel": "Cancelar"
     },
     "validation": {
       "reasonRequired": "Escribí el motivo de la modificación.",
@@ -20092,8 +20134,20 @@
     "materialSourceLabel": "¿De dónde sale el contenido?",
     "materialSourceUnit": "Material de la unidad",
     "materialSourceUnitHint": "Elegí un archivo que ya está cargado en esta unidad.",
+    "materialSourceTitleRequired": "Escribí un título antes de cargar o crear el contenido.",
     "materialSourceNew": "Archivo",
     "materialSourceNewHint": "PDF, presentación, documento o imagen que se sube al curso.",
+    "materialSourceLink": "Enlace",
+    "materialSourceLinkHint": "Una página web que el alumno abre en otra pestaña.",
+    "materialSourceVideo": "Video externo",
+    "materialSourceVideoHint": "Video externo con vista previa.",
+    "singleResourceLimitTitle": "Ya hay contenido vinculado",
+    "singleResourceLimit": "Cada contenido teórico admite un solo archivo o recurso. Eliminá el actual antes de agregar otro.",
+    "externalResourceSubtitle": "El recurso se publicará en esta sección.",
+    "externalResourceTitle": "Título",
+    "externalResourceUrl": "URL",
+    "externalResourceUrlPlaceholder": "https://…",
+    "externalResourceError": "Ingresá una URL válida (http o https).",
     "linkedResourceMark": "Recurso enlazado",
     "linkedResourceToast": "Recurso enlazado con éxito",
     "missingResourceTitle": "No encontramos el recurso nuevo",
@@ -20165,17 +20219,6 @@
     "newChallengeBody": "Te llevamos al Motor con la configuración que ya elegiste en los paneles. Al guardarlo, vuelve asignado a este nodo.",
     "challengeOpening": "Abriendo el editor de desafíos…",
     "challengeAuthoringUnavailable": "No podés crear desafíos con tu rol actual. Podés elegir uno existente.",
-    "materialSourceLink": "Enlace",
-    "materialSourceLinkHint": "Una página web que el alumno abre en otra pestaña.",
-    "materialSourceVideo": "Video externo",
-    "materialSourceVideoHint": "YouTube o Vimeo, con vista previa.",
-    "singleResourceLimitTitle": "Ya hay contenido vinculado",
-    "singleResourceLimit": "Cada contenido teórico admite un solo archivo o recurso. Eliminá el actual antes de agregar otro.",
-    "externalResourceSubtitle": "El recurso se publicará en esta sección.",
-    "externalResourceTitle": "Título",
-    "externalResourceUrl": "URL",
-    "externalResourceUrlPlaceholder": "https://…",
-    "externalResourceError": "Ingresá una URL válida (http o https).",
     "materialSourceRichContent": "Contenido enriquecido",
     "materialSourceRichContentHint": "Escribí, pegá o subí un archivo HTML para esta lectura.",
     "materialSourceRichContentMarkdown": "Texto o Markdown",
@@ -20625,8 +20668,8 @@
     "zoneAddFailed": "No se pudo crear la zona",
     "sessionRequired": "Tu sesión no está activa. Iniciá sesión para guardar tu progreso.",
     "syncArchived": "El curso está archivado: sus unidades ya no se sincronizan con los contenidos del curso.",
-    "syncNothing": "No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.",
-    "syncForbidden": "Solo el profesor a cargo de la materia puede sincronizar sus unidades.",
+    "syncNothing": "No hay unidades para agregar al roadmap. Revisá que la materia tenga unidades cargadas y que esté habilitada la actualización del roadmap.",
+    "syncForbidden": "No podés sincronizar estas unidades. Pedile al profesor a cargo de la materia que lo haga.",
     "syncDown": "Los contenidos del curso no responden en este momento, así que las unidades quedaron como estaban. Intentá de nuevo más tarde.",
     "syncInconsistent": "Las secciones de este curso tienen datos inconsistentes, así que no se pudieron actualizar las unidades. Reintentar no lo resuelve: pedile a quien administra el curso que revise las secciones.",
     "syncRejected": "No se pudo procesar la sincronización de las unidades. Reintentar no lo resuelve: si el problema continúa, contactá a soporte.",
@@ -21725,11 +21768,11 @@
     },
     "subtitle": "Creá y administrá las preguntas disponibles.",
     "import": {
-      "open": "Importar desde archivo",
-      "title": "Importar preguntas desde un archivo",
-      "intro": "Cargá varias preguntas de una vez en el banco de este curso desde una planilla de Excel, un CSV o una exportación de Moodle (Moodle XML o GIFT). Las preguntas con errores se informan y las demás se importan; una pregunta que ya importaste antes no se repite.",
+      "open": "Importar/Exportar",
+      "title": "Importar/Exportar preguntas",
+      "intro": "Importá preguntas desde un archivo o exportá el banco del curso.",
       "template": {
-        "title": "Descargá la plantilla",
+        "title": "Si usás Excel o CSV, descargá la plantilla",
         "body": "Tiene una columna por dato y un ejemplo de cada tipo: opción múltiple, verdadero/falso, respuesta corta, numérica y abierta.",
         "download": {
           "xlsx": "Descargar plantilla de Excel",
@@ -21742,17 +21785,17 @@
         "moodle": "¿Tus preguntas están en Moodle? No necesitás la plantilla: exportalas desde el banco de preguntas de Moodle en formato «Moodle XML» o «GIFT» y subí ese archivo."
       },
       "file": {
-        "title": "Elegí el archivo completado",
-        "choose": "Elegir archivo",
-        "hint": "Una planilla .xlsx o .csv, o una exportación de Moodle .xml o .gift (.txt), de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
+        "title": "Elegí una acción",
+        "choose": "Importar",
+        "hint": "Un archivo .json, .xlsx, .csv, .gift, .xml o .txt, de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
         "selected": "Archivo elegido:",
         "remove": "Quitar",
-        "send": "Importar",
+        "send": "Confirmar importación",
         "sending": "Importando…"
       },
       "invalidFile": {
         "title": "No se puede importar ese archivo",
-        "extension": "Tiene que ser una planilla .xlsx o .csv, o una exportación de Moodle .xml, .gift o .txt.",
+        "extension": "Tiene que ser un archivo .xlsx, .csv, .json, .xml, .gift o .txt.",
         "empty": "El archivo está vacío.",
         "size": "El archivo pasa el máximo de {{ maxSize }}."
       },
@@ -21762,7 +21805,7 @@
         "format": "Ese formato no se puede importar. Formatos admitidos: {{ allowed }}.",
         "tooLarge": "El archivo pasa el máximo de {{ max }}.",
         "encoding": "El archivo no está en UTF-8. Si es un CSV, en Excel guardalo como «CSV UTF-8 (delimitado por comas)»; si es un GIFT, guardalo con la codificación UTF-8. Después volvé a subirlo.",
-        "malformed": "No se puede leer el archivo. Si es un CSV, revisá que no haya comillas sin cerrar ni columnas repetidas; si es de Excel, que esté guardado como .xlsx (el .xls de Excel 97-2003 no se admite); si es de Moodle, que sea la exportación en Moodle XML o GIFT, sin cambios.",
+        "malformed": "No se puede leer el archivo. Para JSON, usá el respaldo exportado por el banco (schema_version: 1); para Excel o CSV, respetá la plantilla; para Moodle, usá XML o GIFT.",
         "headerMissing": "Faltan columnas obligatorias: {{ columns }}.",
         "headerUnknown": "El archivo tiene columnas que no reconocemos: {{ columns }}. Usá los nombres de la plantilla.",
         "tooManyRows": "El archivo tiene más de {{ max }} preguntas. Dividilo en varios archivos.",
@@ -21784,7 +21827,7 @@
         "duplicatesBody": "Estas filas no crearon una pregunta nueva: la pregunta ya estaba en tu banco.",
         "duplicatesCaption": "Filas cuya pregunta ya estaba en el banco, con la pregunta y un botón para verla",
         "errorsTitle": "No se importaron",
-        "errorsBody": "Corregí estas filas en tu planilla y volvé a subir el archivo: las preguntas que ya se importaron no se repiten.",
+        "errorsBody": "Corregí las preguntas indicadas y volvé a subir el archivo: las preguntas que ya se importaron no se repiten.",
         "errorsCaption": "Filas que no se importaron, con la columna y el motivo de cada error",
         "row": "Fila",
         "column": "Columna",
@@ -21807,6 +21850,21 @@
           "errorsCaption": "Preguntas que no se importaron, con su número y su nombre en el archivo y el motivo de cada error",
           "unknownReason": "La pregunta no se pudo importar."
         }
+      }
+    },
+    "export": {
+      "open": "Exportar",
+      "format": "Formato",
+      "download": "Descargar",
+      "cancel": "Cancelar",
+      "downloading": "Descargando…",
+      "failedTitle": "No se descargó el banco",
+      "formats": {
+        "json": "JSON (respaldo completo)",
+        "xlsx": "Excel (.xlsx)",
+        "csv": "CSV",
+        "gift": "Moodle GIFT",
+        "xml": "Moodle XML"
       }
     }
   },
@@ -26457,11 +26515,11 @@
       "subtitle": "Encuestas académicas de satisfacción y retroalimentación para la mejora continua.",
       "loading": "Cargando encuestas pendientes...",
       "errorTitle": "Error al cargar las encuestas",
+      "loadError": "No pudimos cargar las encuestas pendientes. Tocá Reintentar; si sigue pasando, probá de nuevo en unos minutos.",
       "retry": "Reintentar",
       "emptyTitle": "¡Estás al día!",
       "emptyDescription": "No tienes encuestas pendientes de completar en este momento.",
-      "startSurvey": "Completar evaluación",
-      "loadError": "No se pudieron cargar las encuestas pendientes."
+      "startSurvey": "Completar evaluación"
     },
     "respond": {
       "sectionLabel": "Sección {{ n }}",

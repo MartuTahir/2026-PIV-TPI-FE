@@ -22,11 +22,12 @@ import {
   draftToRule,
   emptyRequirementDraft,
   groupMarkedOperands,
+  removeDraftLeaf,
   setDraftMinXp,
   setDraftOp,
   type RequirementDraft,
 } from './requirement-picker';
-import { needsRuleTree, ruleLeaves, validateRule } from './rule-tree';
+import { needsRuleTree, ruleLeaves, validateRule, type RuleIssue } from './rule-tree';
 
 /** Course position of each element, as the canvas numbers them (`requirementItemsOf(...).index`). */
 const POSITION: ReadonlyMap<string, number> = new Map([
@@ -100,6 +101,30 @@ function unitWireOf(choice: RuleChoice): unknown {
 function readBack(wire: unknown): RuleGroup | undefined {
   return fromBackendRule(transformKeys(wire, snakeToCamel) as BackendRuleNode);
 }
+
+/**
+ * Why both screens refuse to save a rule, or undefined when they send it: the first `validateRule`
+ * issue other than `invalid-min-xp` (that one has its own check), exactly as `ruleProblemOf` in
+ * `graph-editor-page.component.ts` and `ruleProblem` in `requirements-picker-page.component.ts`.
+ */
+function saveBlockOf(rule: RuleGroup): RuleIssue['code'] | undefined {
+  return validateRule(rule).find(issue => issue.code !== 'invalid-min-xp')?.code;
+}
+
+/** A saved tree one level deeper than the editor builds: A AND (B OR (C AND D)). */
+const DEEPER_WIRE = {
+  op: 'AND',
+  operands: [
+    { element_id: 'a' },
+    {
+      op: 'OR',
+      operands: [
+        { element_id: 'b' },
+        { op: 'AND', operands: [{ element_id: 'c' }, { element_id: 'd' }] },
+      ],
+    },
+  ],
+};
 
 /**
  * Rule shapes the teacher's rule editors produce and the JSON they put on the wire.
@@ -350,12 +375,13 @@ describe('rule wire contract (draft to PATCH body)', () => {
     /*
      * Contract (current code): `draftToRule` drops only the empty groups directly under the root.
      * «Crear grupo» nests the new group in the active one, so pressing it twice in the graph editor
-     * builds group 2 inside group 1; both empty, they are sent, and `validateRule` flags the body.
+     * builds group 2 inside group 1; both empty, they stay in the rule, and `validateRule` flags it
+     * (the screens refuse it before sending: next test).
      * Given a and b are marked, then two empty groups are created one inside the other
-     * When the screen saves
-     * Then the tree body carries an empty group two levels deep (too-deep and empty-group).
+     * When the rule is built
+     * Then the tree carries an empty group two levels deep (too-deep and empty-group).
      */
-    it('sends an empty group nested inside another group: only root-level empty groups drop', () => {
+    it('keeps an empty group nested inside another group: only root-level empty groups drop', () => {
       const first = addEmptyDraftGroup(draftOf('a', 'b'), 0, 'OR');
       const second = addEmptyDraftGroup(first?.draft ?? emptyRequirementDraft(), 1, 'OR');
 
@@ -381,13 +407,21 @@ describe('rule wire contract (draft to PATCH body)', () => {
     });
 
     /*
-     * Audit mismatch: row 5 and "Lossy" #2 state that `draftToRule` drops every empty nested group
-     * (and `addSubgroup` in the graph editor says an empty group "is never sent as such"), but the
-     * code only filters the root's direct children: see the test above.
+     * Contract: a rule `validateRule` flags never leaves either screen (`ruleProblemOf` in the graph
+     * editor, `ruleProblem` in the prerequisites screen), so the empty group two levels deep that
+     * `draftToRule` keeps never reaches the backend's 400 `rule.empty-group` (audit row 5).
+     * Given the draft of the test above, an empty group inside an empty group
+     * When «Guardar» checks the rule before any request
+     * Then the save is blocked with `too-deep`, the first issue found.
      */
-    it.todo(
-      'drop empty groups at any depth in draftToRule (or block the save), as audit row 5 says: today an empty group two levels deep reaches PATCH /nodes/{id}/rules and the backend answers 400',
-    );
+    it('blocks the save of an empty group nested inside another group before any request', () => {
+      const first = addEmptyDraftGroup(draftOf('a', 'b'), 0, 'OR');
+      const second = addEmptyDraftGroup(first?.draft ?? emptyRequirementDraft(), 1, 'OR');
+
+      const choice = screenChoiceOf(second?.draft ?? emptyRequirementDraft());
+
+      expect(saveBlockOf(choice.rule ?? { op: 'AND', operands: [] })).toBe('too-deep');
+    });
   });
 
   /**
@@ -449,18 +483,22 @@ describe('rule wire contract (draft to PATCH body)', () => {
   });
 
   /**
-   * Leaves are untyped: `{ element_id }` only, the kind implied by the owner (node rules list
-   * nodes, unit rules list units). Audit row 2 marks typed leaves (`element_type`, backend #331)
-   * as Unknown; a typed leaf would need a new DTO field, so this pins its absence.
+   * A leaf is `{ element_id }`, the kind implied by the owner (node rules list nodes, unit rules
+   * list units), plus `element_type` only when it names another kind: the entity editor types a
+   * unit required by a node as `SECTION` (`BackendRuleLeaf.elementType`, backend #331; audit row 2
+   * still marks the backend side Unknown). A typed leaf has to survive the read, or the next save
+   * sends it untyped and the backend reads the unit id as a node.
    */
   describe('rule leaves (BackendRuleLeaf)', () => {
     /*
-     * Contract: `toBackendRule` writes `{ elementId }` and nothing else (audit row 2).
-     * Given a combined rule with leaves in the root and in a group
+     * Contract: the rule screens' drafts never type a leaf (`draftToRule` emits `{ elementId }`),
+     * so `toBackendRule` writes `element_id` alone for them; `element_type` only travels on a leaf
+     * that carries one (next test).
+     * Given a combined rule built by the graph editor or the prerequisites screen
      * When it is put on the wire
      * Then every leaf has exactly one key, `element_id`.
      */
-    it('never types a leaf: element_id is the only key of every leaf', () => {
+    it('never types a leaf of a screen draft: element_id is the only key of every leaf', () => {
       const wire = nodeWireOf(screenChoiceOf(groupedDraft(['a', 'b', 'c'], ['b', 'c'], 'OR')));
       const leafKeys: string[][] = [];
       const visit = (operand: Record<string, unknown>): void => {
@@ -476,13 +514,41 @@ describe('rule wire contract (draft to PATCH body)', () => {
 
       expect(leafKeys).toEqual([['element_id'], ['element_id'], ['element_id']]);
     });
+
+    /*
+     * Contract: a typed leaf is written with its type (`toBackendRule`) and read back with it
+     * (`readRule`), so saving the rule again re-sends it typed (audit row 2, lossy #1 fixed).
+     * Given a node rule "n-1 and unit s-1", the unit leaf typed SECTION as the entity editor builds it
+     * When it is put on the wire, echoed back by the backend and re-sent unchanged
+     * Then both bodies carry `{ element_id: 's-1', element_type: 'SECTION' }`.
+     */
+    it('writes element_type on a typed leaf and keeps it on read, so it is re-sent typed', () => {
+      const rule: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: 'n-1' }, { elementId: 's-1', elementType: 'SECTION' }],
+      };
+      const choice: RuleChoice = { mode: 'AND', prerequisiteIds: ['n-1', 's-1'], rule };
+
+      const wire = nodeWireOf(choice) as { rule: unknown };
+      const read = readBack(wire.rule);
+
+      const expected: Wire<BackendRuleTreeRequest> = {
+        rule: {
+          op: 'AND',
+          operands: [{ element_id: 'n-1' }, { element_id: 's-1', element_type: 'SECTION' }],
+        },
+      };
+      expect(wire).toEqual(expected);
+      expect(read).toEqual(rule);
+      expect(nodeWireOf({ ...choice, rule: read })).toEqual(expected);
+    });
   });
 
   /**
    * The read side of the same wire shape (`fromBackendRule`, after the response interceptor
    * camelCases it): what the editor shows after a reload, and therefore what it re-sends on the
-   * next save. Lossy reads listed in the audit ("Lossy frontend behavior found during the audit",
-   * items 1 and 3) are pinned as they are today.
+   * next save. Of the lossy reads listed in the audit ("Lossy frontend behavior found during the
+   * audit"), item 3 is pinned as it is today; item 1 is fixed: a leaf keeps its `element_type`.
    */
   describe('reading the wire rule back (fromBackendRule)', () => {
     /*
@@ -519,16 +585,43 @@ describe('rule wire contract (draft to PATCH body)', () => {
     });
 
     /*
-     * Contract: a leaf keeps only `elementId`; any other key the backend adds is dropped on read
-     * and the leaf is re-sent untyped (audit row 2, lossy behavior #1).
-     * Given the backend answers a leaf with `element_type: 'NODE'` (backend #331, unverified)
-     * When the editor reads it
-     * Then the leaf is `{ elementId }` only.
+     * Contract: a leaf keeps the `element_type` the backend answers, NODE or SECTION, and a null
+     * one reads as untyped (`readLeaf`; audit row 2, lossy behavior #1 fixed).
+     * Given the backend answers leaves typed SECTION and NODE, and one with `element_type: null`
+     * When the editor reads them
+     * Then the first two keep `elementType` and the last is `{ elementId }` only.
      */
-    it('drops an element_type the backend may add to a leaf', () => {
-      const read = readBack({ op: 'AND', operands: [{ element_id: 'a', element_type: 'NODE' }] });
+    it('keeps the element_type of a leaf, and reads a null one as untyped', () => {
+      const read = readBack({
+        op: 'AND',
+        operands: [
+          { element_id: 's-1', element_type: 'SECTION' },
+          { element_id: 'a', element_type: 'NODE' },
+          { element_id: 'b', element_type: null },
+        ],
+      });
 
-      expect(read).toEqual({ op: 'AND', operands: [{ elementId: 'a' }] });
+      expect(read).toEqual({
+        op: 'AND',
+        operands: [
+          { elementId: 's-1', elementType: 'SECTION' },
+          { elementId: 'a', elementType: 'NODE' },
+          { elementId: 'b' },
+        ],
+      });
+    });
+
+    /*
+     * Contract: a leaf typed with a kind the editor does not know makes the whole rule unreadable,
+     * so the caller falls back to the flat fields instead of re-sending it untyped (`readLeaf`).
+     * Given the backend answers a leaf with `element_type: 'COURSE'`
+     * When the editor reads it
+     * Then the rule reads as no rule (undefined).
+     */
+    it('refuses a leaf with an element_type it does not know', () => {
+      expect(
+        readBack({ op: 'AND', operands: [{ element_id: 'a', element_type: 'COURSE' }] }),
+      ).toBeUndefined();
     });
 
     /*
@@ -544,42 +637,37 @@ describe('rule wire contract (draft to PATCH body)', () => {
     });
 
     /*
-     * Contract (current code): reads accept any depth (`readRule`); `validateRule` flags more than
-     * one nested level (`MAX_RULE_NESTING`), but the two screens never call it before saving, so
-     * reopening and saving re-sends the deeper tree as read (backend limit unknown, audit row 4).
+     * Contract: reads accept any depth (`readRule`) and the draft rebuilds the tree as read, so a
+     * saved tree deeper than `MAX_RULE_NESTING` is shown whole, never cut down (backend limit
+     * unknown, audit row 4); `validateRule` flags it `too-deep`.
      * Given the backend answers A AND (B OR (C AND D))
-     * When the prerequisites screen reopens it and saves it unchanged
-     * Then the same deeper tree goes back on the wire, although `validateRule` says `too-deep`.
+     * When the prerequisites screen reopens it
+     * Then the draft converts back to the same wire tree, which `validateRule` flags.
      */
-    it('re-sends a deeper saved tree unchanged, although validateRule flags it too-deep', () => {
-      const wire = {
-        op: 'AND',
-        operands: [
-          { element_id: 'a' },
-          {
-            op: 'OR',
-            operands: [
-              { element_id: 'b' },
-              { op: 'AND', operands: [{ element_id: 'c' }, { element_id: 'd' }] },
-            ],
-          },
-        ],
-      };
-
-      const read = readBack(wire) ?? { op: 'AND', operands: [] };
+    it('reads a deeper saved tree whole, and the draft rebuilds it unchanged', () => {
+      const read = readBack(DEEPER_WIRE) ?? { op: 'AND', operands: [] };
       const reopened = draftFromRule(read, new Set(['a', 'b', 'c', 'd']));
 
       expect(validateRule(read).map(issue => issue.code)).toEqual(['too-deep']);
-      expect(nodeWireOf(screenChoiceOf(reopened.draft))).toEqual({ rule: wire });
+      expect(nodeWireOf(screenChoiceOf(reopened.draft))).toEqual({ rule: DEEPER_WIRE });
     });
 
     /*
-     * Audit mismatch: row 4 says a deeper saved tree "is shown but the editor would refuse to save
-     * it unchanged"; only the rules wizard (`unsupported()`) shows it read-only. The graph editor
-     * and the prerequisites screen re-send it (test above): the backend decides (`rule.too-deep`).
+     * Contract: neither screen re-sends such a tree: «Guardar» checks the rule with `validateRule`
+     * first (`ruleProblemOf` / `ruleProblem`) and refuses `too-deep` before any request, as audit
+     * row 4 assumes; only the rules wizard (`unsupported()`) shows it read-only instead.
+     * Given the deeper tree above, reopened and then edited (a removed from the root)
+     * When «Guardar» checks the rule
+     * Then the save is blocked with `too-deep`.
      */
-    it.todo(
-      'refuse (or flag) a rule deeper than MAX_RULE_NESTING before saving from the graph editor and the prerequisites screen, as audit row 4 assumes',
-    );
+    it('blocks saving an edited deeper tree with too-deep before any request', () => {
+      const read = readBack(DEEPER_WIRE) ?? { op: 'AND', operands: [] };
+      const reopened = draftFromRule(read, new Set(['a', 'b', 'c', 'd']));
+
+      const choice = screenChoiceOf(removeDraftLeaf(reopened.draft, 'a'));
+
+      expect(choice.rule && ruleLeaves(choice.rule)).toEqual(['b', 'c', 'd']);
+      expect(saveBlockOf(choice.rule ?? { op: 'AND', operands: [] })).toBe('too-deep');
+    });
   });
 });

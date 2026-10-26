@@ -59,12 +59,19 @@ describe('regionThemeOf', () => {
     expect(regionThemeOf(undefined)).toEqual({ icon: NEUTRAL_ICON, accent: 'neutral' });
   });
 
-  // Rule: a region without a biome gets the neutral theme (same as above).
-  // Given a unit whose stored biome is an empty string (what a cleared select can leave behind)
+  // Rule: a region without a biome gets the neutral theme, and a blank biome is no biome
+  // (regionThemeOf doc: «a missing or blank biome … falls back to the neutral theme»).
+  // Given a unit whose stored biome is an empty or blank string (what a cleared select leaves)
   // When its region theme is resolved
-  // Then it should get the neutral theme; today `('' && …) ?? NEUTRAL` returns the empty string
-  // itself, because `''` is falsy but not nullish, so the region has no icon and no accent
-  it.todo('falls back to the neutral theme when the stored biome is an empty string');
+  // Then it gets the neutral map icon and accent, never an empty string without icon or accent
+  it('falls back to the neutral theme when the stored biome is an empty string', () => {
+    for (const blank of ['', ' ']) {
+      expect(regionThemeOf(blank as Biome), JSON.stringify(blank)).toEqual({
+        icon: NEUTRAL_ICON,
+        accent: 'neutral',
+      });
+    }
+  });
 
   // Rule: only the backend names are themed; other spellings are unknown, not guessed.
   // Given 3D world biome ids ('meadow', 'lava') and a wrong-case backend name ('forest')
@@ -81,11 +88,16 @@ describe('regionThemeOf', () => {
     expect(regionThemeOf('pirate').icon).toBe(BIOME_LABEL.pirate.icon);
   });
 
-  // Rule: an unknown biome falls back to the neutral theme (same as above).
-  // Given biome strings that collide with Object.prototype keys ('constructor', '__proto__')
+  // Rule: an unknown biome falls back to the neutral theme; only own keys of the theme table count
+  // (regionThemeOf doc).
+  // Given biome strings that collide with Object.prototype keys ('constructor', '__proto__', …)
   // When their region theme is resolved
-  // Then they should get the neutral theme; today `THEMES[biome]` returns the prototype member
-  it.todo('falls back to the neutral theme for biome strings such as "constructor" or "__proto__"');
+  // Then they get the neutral theme instead of the prototype member behind that key
+  it('falls back to the neutral theme for biome strings such as "constructor" or "__proto__"', () => {
+    for (const key of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      expect(regionThemeOf(key as Biome), key).toEqual({ icon: NEUTRAL_ICON, accent: 'neutral' });
+    }
+  });
 });
 
 // Card glyphs: the only visual cue of a node's type on a compact card. A missing or duplicated

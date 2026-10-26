@@ -827,8 +827,9 @@ describe('HttpRoadmapAdapter', () => {
 
     const body = httpService.lastBody as Record<string, unknown>;
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
-    // A partial update carries only what changed: the window and the limits are not patchable.
-    expect(body).toEqual({ name: 'Final v2', livesPolicy: 'RECOVERY' });
+    // A partial update carries only what changed: the window and the limits are not patchable,
+    // and an exam has no lives policy (T-41.3), so the one the caller passed never travels.
+    expect(body).toEqual({ name: 'Final v2' });
     expect(body['lifeRecovery']).toBeUndefined();
     expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-2']);
     expect(activityId).toBe('n-2');

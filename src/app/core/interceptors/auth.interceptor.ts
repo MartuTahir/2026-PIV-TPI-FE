@@ -1,5 +1,4 @@
 import {
-  HttpContext,
   HttpContextToken,
   HttpErrorResponse,
   HttpEvent,
@@ -145,6 +144,25 @@ class ConnectionNoticeThrottle {
   }
 }
 
+/**
+ * Screens a person reaches before having a session, other than `/login` itself (which keeps its
+ * own handling): the 2FA step, password recovery, activation and invitations.
+ */
+const SIGN_IN_FLOW_PATHS: readonly string[] = [
+  '/verify-code',
+  '/forgot-password',
+  '/reset',
+  '/resend-activation',
+  '/activate',
+  '/staff-invitation',
+  '/invitation',
+];
+
+function onSignInFlowPage(url: string): boolean {
+  const path = url.split(/[?#]/)[0];
+  return SIGN_IN_FLOW_PATHS.some(base => path === base || path.startsWith(`${base}/`));
+}
+
 /** What the gateway answers, with its own HTML page, when the service behind it is down. */
 const GATEWAY_FAILURES: ReadonlySet<number> = new Set([502, 503, 504]);
 
@@ -182,16 +200,8 @@ export { httpStatusOf } from '../models/problem-details.model';
  * author names in the parameter history): the error still reaches the caller, but no
  * global toast is shown for it.
  */
-export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
-
-/**
- * Context for a request whose failure the screen shows itself, so the global toast is skipped.
- * Pass it as `{ context: skipErrorToast() }`. A new context per call, because the interceptor
- * writes to it. Session redirects (401) still happen.
- */
-export function skipErrorToast(): HttpContext {
-  return new HttpContext().set(SKIP_ERROR_TOAST, true);
-}
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../http/http-context-tokens';
+export { SKIP_ERROR_TOAST, skipErrorToast };
 
 /**
  * A text response (`responseType: 'text'`, e.g. the SSE chat) carries its problem+json as a raw
@@ -315,7 +325,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // holding the live session — until cookies are wiped by hand.
         // When SILENT_AUTH_CHECK is set (e.g. restoreSession on startup),
         // skip clearing and broadcast so we don't kick other tabs to /login.
-        if (!currentReq.context.get(SILENT_AUTH_CHECK)) {
+        // A 401 on a screen of the sign-in flow (2FA, password recovery, invitations) is a
+        // leftover call of a session that is already gone: it must not tear the flow down.
+        if (!currentReq.context.get(SILENT_AUTH_CHECK) && !onSignInFlowPage(router.url)) {
           authService.clearLocalSession();
           if (!router.url.startsWith('/login')) {
             void router.navigate(['/login'], { queryParams: { reason: slug } });
@@ -346,7 +358,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           router.url.startsWith('/vinculacion/callback') ||
           window.location.pathname.startsWith('/vinculacion/callback') ||
           window.location.pathname.startsWith('/onboarding/github/callback');
-        if (!router.url.startsWith('/onboarding') && !onLinkCallback) {
+        // The terms come before the onboarding (DEC-T01): a background call refused by the gateway
+        // while the terms are on screen must not take the person away from them.
+        if (
+          !router.url.startsWith('/onboarding') &&
+          router.url !== '/accept-terms' &&
+          !onLinkCallback
+        ) {
           announceGate('/onboarding', toast, i18n);
           void router.navigateByUrl('/onboarding');
         }
