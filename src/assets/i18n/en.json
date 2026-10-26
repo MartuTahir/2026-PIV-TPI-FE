@@ -26643,7 +26643,7 @@
     },
     "period": {
       "title": "Activity period",
-      "description": "Without dates: tokens for the current month and all history. Dates include both days and use UTC.",
+      "description": "Without dates: the whole history. Dates include both days and use UTC.",
       "granularity": "Group evolution by",
       "day": "Day",
       "week": "Week",
@@ -26711,12 +26711,10 @@
     },
     "activity": {
       "show": "Show",
-      "usage": "Features",
       "movements": "Credit movements",
       "reservations": "Credit reservations",
       "reservationHint": "Funds held for pending requests. This is not a charge: they may be used or released when the request closes.",
-      "movementsHint": "Recorded allocations, top-ups, consumption and adjustments.",
-      "periods": "Evolution"
+      "movementsHint": "Recorded allocations, top-ups, consumption and adjustments."
     },
     "summary": {
       "updated": "Updated: {{ date }}"

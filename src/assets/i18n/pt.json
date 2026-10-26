@@ -26494,7 +26494,7 @@
     },
     "period": {
       "title": "Período de atividade",
-      "description": "Sem datas: tokens do mês atual e todo o histórico. As datas incluem ambos os dias e usam UTC.",
+      "description": "Sem datas: todo o histórico. As datas incluem ambos os dias e usam UTC.",
       "granularity": "Agrupar evolução por",
       "day": "Dia",
       "week": "Semana",
@@ -26562,12 +26562,10 @@
     },
     "activity": {
       "show": "Ver",
-      "usage": "Funcionalidades",
       "movements": "Movimentos de créditos",
       "reservations": "Reservas de créditos",
       "reservationHint": "Saldo separado para solicitações pendentes. Não é uma cobrança: pode ser usado ou liberado ao encerrar a solicitação.",
-      "movementsHint": "Atribuições, recargas, consumos e ajustes registrados.",
-      "periods": "Evolução"
+      "movementsHint": "Atribuições, recargas, consumos e ajustes registrados."
     },
     "summary": {
       "updated": "Atualizado: {{ date }}"
