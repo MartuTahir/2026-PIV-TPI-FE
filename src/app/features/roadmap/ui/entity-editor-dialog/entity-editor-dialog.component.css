@@ -396,11 +396,13 @@
 }
 
 .material-source ::ng-deep .tpi-tpl-name,
-.material-source ::ng-deep .tpi-tpl-blurb {
+.material-source ::ng-deep .tpi-tpl-blurb,
+.material-source ::ng-deep .tpi-tpl-reason {
   grid-column: 2;
 }
 
-.material-source ::ng-deep .tpi-tpl-blurb {
+.material-source ::ng-deep .tpi-tpl-blurb,
+.material-source ::ng-deep .tpi-tpl-reason {
   margin: 0;
 }
 

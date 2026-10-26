@@ -175,6 +175,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
           provide: ExternalGroupsService,
           useValue: {
             watch: () => ({
+              hasValue: () => false,
               isLoading: signal(false),
               error: signal<unknown>(null),
               value: signal(undefined),
@@ -603,6 +604,7 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
           provide: ExternalGroupsService,
           useValue: {
             watch: () => ({
+              hasValue: () => false,
               isLoading: signal(false),
               error: signal<unknown>(null),
               value: signal(undefined),

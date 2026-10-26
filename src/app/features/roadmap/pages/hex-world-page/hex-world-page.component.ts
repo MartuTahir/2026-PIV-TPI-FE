@@ -1115,7 +1115,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!layout || !this.worldReady() || !progress || !unitId || !roadmapId) return;
       // Only a settled roadmap: while it reloads the nodes (and their lock state) are not final.
       if (this.store.roadmapStatus() !== 'ready') return;
-      const states = entries.map(entry => ({ id: entry.id, locked: entry.status === 'locked' }));
+      // Some content is never backend-locked at all: the fog is the only thing hiding it until the
+      // student reaches its stretch (worldUnlock/isOpenNode), so the fog has to count as locked too
+      // or that content would never celebrate.
+      const states = entries.map(entry => ({
+        id: entry.id,
+        locked: entry.status === 'locked' || !this.isOpenNode(entry.id),
+      }));
       untracked(() => {
         this.celebrations.update({ roadmapId, groupId, unitId }, states, id => {
           const entry = entries.find(candidate => candidate.id === id);
@@ -1768,9 +1774,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Plays one unlock of the open unit: the engine takes the camera to the node and pulses the gold
-   * ring, and the sign shows when the camera arrives. A node with no place in this world (a
-   * milestone) has nothing to point at: the runner moves on.
+   * Plays one unlock of the open unit: the engine takes the camera to the node and pulses its ring.
+   * The sign shows once the camera trip lands on the node, not while it is still travelling, so it
+   * does not sit there with a stale anchor during the trip. If the target has no place in this
+   * world, a toast still names what unlocked.
    */
   private playCelebration(target: UnlockTarget, done: () => void): boolean {
     this.celebrationDone = done;
@@ -1787,8 +1794,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       onArrive: () => this.showCelebration(target),
       onDone: finish,
     });
-    if (started) return true;
+    if (started) {
+      return true;
+    }
     this.celebrationDone = null;
+    this.showToast(`${this.i18n.t('unlockCelebration.nodeTitle')}: ${target.name}`);
     return false;
   }
 

@@ -10,6 +10,7 @@ try {
   // Already initialized by test runner
 }
 
+import { TokenStoreService } from '../../../core/services/token-store.service';
 import { ChatPanelDataService } from './chat-panel-data.service';
 import { ChatActivityService } from './chat-activity.service';
 import {
@@ -23,6 +24,12 @@ describe('ChatUnreadPollingService', () => {
   const refreshUnread = vi.fn();
   const live = signal(false);
   const activity = { live, start: vi.fn(), stop: vi.fn() };
+  const session = {
+    isAuthenticated: signal(true),
+    mustChangePassword: signal(false),
+    onboardingPending: signal(false),
+    termsReacceptanceRequired: signal(false),
+  };
   let visibility: DocumentVisibilityState;
   let service: ChatUnreadPollingService;
 
@@ -40,11 +47,16 @@ describe('ChatUnreadPollingService', () => {
     live.set(false);
     activity.start.mockReset();
     activity.stop.mockReset();
+    session.isAuthenticated.set(true);
+    session.mustChangePassword.set(false);
+    session.onboardingPending.set(false);
+    session.termsReacceptanceRequired.set(false);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         { provide: ChatPanelDataService, useValue: { unread, refreshUnread } },
         { provide: ChatActivityService, useValue: activity },
+        { provide: TokenStoreService, useValue: session },
       ],
     });
     service = TestBed.inject(ChatUnreadPollingService);
@@ -113,6 +125,31 @@ describe('ChatUnreadPollingService', () => {
     vi.advanceTimersByTime(CHAT_UNREAD_POLL_MS);
 
     expect(refreshUnread).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops on its own when the session closes, with no topbar left to stop it', () => {
+    service.start();
+    TestBed.tick();
+    refreshUnread.mockClear();
+
+    session.isAuthenticated.set(false);
+    TestBed.tick();
+    vi.advanceTimersByTime(CHAT_UNREAD_POLL_MS * 3);
+
+    expect(activity.stop).toHaveBeenCalledTimes(1);
+    expect(refreshUnread).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a password change', session.mustChangePassword],
+    ['the onboarding', session.onboardingPending],
+    ['the terms', session.termsReacceptanceRequired],
+  ])('is not open to the chat while %s is pending', (_gate, flag) => {
+    expect(service.sessionOpen()).toBe(true);
+
+    flag.set(true);
+
+    expect(service.sessionOpen()).toBe(false);
   });
 
   it('polls every 30 seconds', () => {

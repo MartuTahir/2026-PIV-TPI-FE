@@ -66,6 +66,8 @@
       "action": "Back to start"
     },
     "byCode": {
+      "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "This format cannot preserve every question or grading rule. Choose JSON for a complete backup.",
+      "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "The question bank exceeds the export limit of {{ max }} questions, so it could not be downloaded. Contact the course administrator to continue.",
       "FRONTEND_KIND_UNKNOWN": "The selected frontend is unavailable. Reload the page and choose an option from the list.",
       "FRONTEND_KIND_REQUIRES_JAVA": "The selected frontend can only be used with Java challenges. Choose Java or “No frontend”.",
       "PRACTICAL_TEST_SOURCE_MISPLACED": "Private tests can only live inside the repository tests folder, not in src/test or test. Move the file to tests/src/test/java/ar/edu/utn/hidden/ and save again.",
@@ -1220,6 +1222,7 @@
       },
       "found": "What we found",
       "noEvidence": "The correction reported no details for this evaluation.",
+      "xpExact": "XP per row before applying adjustments and the item boost.",
       "showMore": "Show {{ count }} more",
       "lines": {
         "tests": "{{ passed }} of {{ total }} test cases passed.",
@@ -1284,9 +1287,15 @@
       },
       "result": "Challenge result",
       "pending": "Pending",
-      "notCourseGrade": "It is not your course grade",
       "experience": "Experience",
       "experienceEarned": "XP earned",
+      "xpRow": "+{{ value }} XP",
+      "boostBonus": "Experience boost ({{ multiplier }}×): {{ delta }} XP",
+      "boostNoGain": "Experience boost ({{ multiplier }}×) used; it added no XP",
+      "aiAdjustment": "AI usage adjustment ({{ score }}): {{ delta }} XP",
+      "capAdjustment": "Challenge cap adjustment: {{ delta }} XP",
+      "baseExperience": "Base XP without a rubric split: {{ value }}",
+      "adjustmentsLabel": "Experience adjustments applied",
       "noExperience": "No XP",
       "thisAttempt": "in this attempt",
       "whenDone": "when it ends",
@@ -5703,7 +5712,7 @@
         "BLIND": "Blind"
       },
       "reservedTitle": "Coin reservation",
-      "reservedNote": "Your bid amount is held until closing, even if you are outbid. If you do not win, it returns to your available coins.",
+      "reservedNote": "Bids stay reserved until closing and return if you do not win.",
       "results": "{{ n }} auctions",
       "noun": "auctions",
       "noResults": "No auctions match these filters",
@@ -6420,6 +6429,8 @@
       },
       "auctions": {
         "title": "Auctions",
+        "rules": "Rules",
+        "baseLabel": "Base",
         "statusLabel": "Status",
         "modeLabel": "Bidding",
         "searchLabel": "Search auctions",
@@ -6515,6 +6526,9 @@
           "detail": "View details",
           "cancel": "Cancel auction",
           "cancelShort": "Cancel",
+          "close": "Close auction",
+          "closing": "Closing…",
+          "closingStatus": "Closing the auction…",
           "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
@@ -6535,13 +6549,20 @@
           "discardTitle": "Discard the draft?",
           "discardBody": "The draft is cancelled and leaves your drafts. This cannot be undone.",
           "discardConfirm": "Discard draft",
-          "keepDraft": "Keep draft"
+          "keepDraft": "Keep draft",
+          "closeTitle": "Close the auction now?",
+          "closeBody": "Bidding stops right now. The highest bid wins the lot and is charged; the coins held for the other bidders are released. If there were no bids, the auction ends deserted. This cannot be undone.",
+          "closeConfirm": "Close auction"
         },
         "toasts": {
           "opened": "Auction open. Students can bid now.",
           "scheduled": "Auction scheduled for {{ date }}.",
           "cancelled": "Auction cancelled. The reserved coins were released.",
           "discarded": "Draft discarded.",
+          "closed": "Auction closed: the winner is being settled.",
+          "closedDeserted": "Auction closed with no bids (deserted).",
+          "closeConflict": "The auction already changed (it was closed or cancelled). Showing its current state.",
+          "closePendingBids": "Some bids are still being confirmed. Try closing again in a few seconds.",
           "draftSaved": "Auction draft saved.",
           "saved": "You saved the auction changes.",
           "error": "We could not complete the auction action."
@@ -10657,6 +10678,13 @@
           "navLabel": "Quick links",
           "none": "Your role has no Backoffice sections available."
         },
+        "dashboards": {
+          "title": "Dashboards",
+          "subtitle": "Quick access to indicator and reporting dashboards",
+          "all": "View all",
+          "view": "View dashboard",
+          "previewUnavailable": "Preview data is not available."
+        },
         "updatedAt": "Updated {{ time }}"
       },
       "audit": {
@@ -12110,7 +12138,8 @@
       "courseStatuses": {
         "ACTIVE": "Active",
         "DRAFT": "Planned",
-        "ARCHIVED": "Finished"
+        "ARCHIVED": "Finished",
+        "UNKNOWN": "Unknown status"
       },
       "users": {
         "title": "User Metrics",
@@ -12143,6 +12172,32 @@
         "missing": "Complete the start and end dates.",
         "reversed": "The end date cannot be earlier than the start date.",
         "future": "The period cannot include future dates."
+      },
+      "help": {
+        "overview": {
+          "title": "General dashboards",
+          "step1": "Dashboards consolidate platform indicators regarding courses, users, and institutional economy.",
+          "step2": "You can narrow the metrics using the date filter to analyze a specific time period.",
+          "step3": "Data updates reactively integrating catalog, identity, and balance services."
+        },
+        "coursesOverview": {
+          "title": "Course metrics",
+          "step1": "Reflects the status of platform courses and cohorts (active, planned, and finished).",
+          "step2": "Allows evaluating academic distribution to plan teaching capacity and spots.",
+          "step3": "Data is provided by the administrative course catalog and updates automatically."
+        },
+        "usersOverview": {
+          "title": "User metrics",
+          "step1": "Shows the total and active volume of accounts across the institutional platform.",
+          "step2": "Breaks down participation by roles (students, professors, managers) and account statuses.",
+          "step3": "Data is provided by the central identity and users service."
+        },
+        "accountingOverview": {
+          "title": "Economy metrics",
+          "step1": "Consolidates the total circulation of coins and assigned lives across the platform.",
+          "step2": "Compares balances across courses to monitor the health of the reward model.",
+          "step3": "Integrates transactions from the general ledger and administrative wallets."
+        }
       }
     }
   },
@@ -13322,7 +13377,17 @@
         "verdictPassed": "Passed",
         "verdictFailed": "Failed",
         "verdictPending": "Pending",
-        "verdictNone": "Not graded"
+        "verdictNone": "Not graded",
+        "verdictNotDelivered": "Not delivered",
+        "drawer": {
+          "gradedButton": "Graded ({{ count }})",
+          "ungradedButton": "Not graded ({{ count }})",
+          "gradedTitle": "Graded challenges",
+          "ungradedTitle": "Challenges not graded",
+          "gradedEmpty": "There are no graded challenges yet.",
+          "ungradedEmpty": "There are no challenges left to grade.",
+          "close": "Close"
+        }
       },
       "attendance": {
         "title": "Attendance",
@@ -13353,12 +13418,14 @@
         "practical": {
           "title": "Practical deliveries",
           "empty": "This student has no practical deliveries yet.",
-          "noAccess": "Only the professor of the course can open the delivery and the evidence of each attempt."
+          "noAccess": "Only the professor of the course can open the delivery and the evidence of each attempt.",
+          "summary": "Challenges: {{ challenges }} · Attempts: {{ attempts }}"
         },
         "attendanceClasses": {
           "title": "Attendance by class",
           "empty": "There is no attendance to show for this student.",
-          "cellAria": "Status of the student in the class of {{ date }}: {{ status }}"
+          "cellAria": "Status of the student in the class of {{ date }}: {{ status }}",
+          "summary": "Classes: {{ classes }} · Absences: {{ absences }}"
         },
         "title": "Student progress",
         "titleNamed": "{{ name }}'s progress",
@@ -13401,8 +13468,21 @@
             "insufficientSample": "Fewer than 3 challenges evaluated",
             "livesExhausted": "Ran out of lives",
             "moderatePerformanceGap": "Performance somewhat below expected"
-          }
+          },
+          "summary": "{{ level }} · Factors: {{ count }}"
         }
+      },
+      "summary": {
+        "roadmap": "XP: {{ xp }} · Nodes: {{ done }} / {{ total }}",
+        "level": "Level {{ level }} · XP: {{ current }} / {{ required }}",
+        "levelMax": "Level {{ level }} · Max level",
+        "levelOnly": "Level {{ level }}",
+        "account": "Coins: {{ coins }} · Lives: {{ lives }} / {{ max }}",
+        "grade": "Grade: {{ score }} · Passed: {{ passed }} · Failed: {{ failed }}",
+        "gradeNoScore": "Passed: {{ passed }} · Failed: {{ failed }}",
+        "attendance": "Attendance: {{ percent }}% · Absences: {{ absences }}",
+        "attendanceNoPercent": "Classes given: {{ classes }} · Absences: {{ absences }}",
+        "ranking": "Position: {{ position }} / {{ total }} · Percentile: {{ percentile }}"
       }
     }
   },
@@ -13675,6 +13755,17 @@
         "step1": "Credits the student can use now.",
         "step2": "Consumed and reserved credits are already deducted.",
         "step3": "Seeing 0 does not always mean AI is blocked: it is checked each time it is used."
+      },
+      "aiReservedCredits": {
+        "title": "Reserved credits",
+        "step1": "Credits held while an AI operation is running or awaiting reconciliation.",
+        "step2": "They are not final consumption: they are confirmed or released when it finishes."
+      },
+      "studentProgressStaff": {
+        "title": "Student progress",
+        "step1": "Here you see how this student is doing in the course: their progress on the map, level, coins and lives, grade, attendance and ranking.",
+        "step2": "Each section opens with the arrow and shows a line with the essentials; you also get attendance class by class and their practical deliveries.",
+        "step3": "Only the professor of the course can open the delivery and the evidence of each attempt."
       },
       "aiStudentCreditColumns": {
         "title": "Student credit columns",
@@ -14399,7 +14490,7 @@
         "noRoster": "The roster must have at least one active student before activating the course.",
         "calibration": "The course calibration must be approved before activating it.",
         "forbidden": "You don't have permission to activate this course. Only the Manager and professors with edit permission can do it.",
-        "conflict": "The course doesn't meet all the requirements to be activated yet.",
+        "conflict": "The course doesn't meet the requirements to be activated yet: it must be a Draft, have at least one active student in the roster and, if it uses AI, an approved calibration.",
         "generic": "Couldn't activate the course. Try again in a few minutes."
       },
       "configErrors": {
@@ -14776,7 +14867,7 @@
       "addResource": "+ Add an activity or resource",
       "unavailableTitle": "Section unavailable",
       "unavailableBody": "The requested section wasn't found.",
-      "createSubsectionError": "Couldn't create the subsection. Try again.",
+      "createSubsectionError": "Couldn't create the subsection. Check the title and try again; if it keeps happening, reload the page.",
       "lockedContentBody": "Locked content: complete the requirements to unlock it.",
       "breadcrumbSection": "Section"
     },
@@ -15173,6 +15264,7 @@
       "studentNumber": "Student ID: {{ value }}",
       "irreversibleTitle": "Irreversible and audited action",
       "irreversibleBody": "The student will stop taking part in the course and lose access to its submissions. The withdrawal is recorded and audited with your user, the date and the reason you enter below.",
+      "irreversibleBodyStaff": "The teacher will lose access to managing this course. The withdrawal is recorded and audited with your user, the date and the reason you enter below.",
       "errorTitle": "Error",
       "reason": "Withdrawal reason",
       "reasonPlaceholder": "Enter the reason for the withdrawal (required, e.g. dropped out, student request)...",
@@ -15202,8 +15294,6 @@
         "role": "Couldn't update the role.",
         "group": "Couldn't update the group.",
         "export": "Error exporting participants to CSV.",
-        "template": "Couldn't generate the CSV template.",
-        "import": "Error importing the CSV file.",
         "reactivate": "Could not reactivate participant.",
         "reloadWarning": "Could not refresh the participants list. Displayed data might be outdated."
       },
@@ -15214,11 +15304,11 @@
         "csvProcessed": "CSV roster processed successfully.",
         "added": "{{ email }} was added to the roster.",
         "duplicate": "{{ email }} was already in the roster.",
-        "templateDownloaded": "CSV template downloaded.",
         "reactivated": "Participant reactivated successfully."
       },
       "reactivateTitle": "Reactivate participant",
       "reactivateConfirmText": "Are you sure you want to reactivate this student in the course? They will regain access to course activities.",
+      "reactivateConfirmTextStaff": "Are you sure you want to reactivate this teacher in the course? They will regain access to managing the course.",
       "confirmReactivate": "Confirm reactivation",
       "cancelReactivate": "Cancel",
       "retryReload": "Retry",
@@ -15284,8 +15374,7 @@
       "summary": "{{ count }} students in the roster",
       "exportErrorTitle": "Couldn't export the roster",
       "paginationNoun": "students",
-      "loadErrorFallback": "Error loading the roster.",
-      "loadError": "We couldn't get the roster students. Check that the backend is running.",
+      "loadError": "We couldn't load the student roster. Please try again in a few minutes.",
       "noResultsDescription": "Try adjusting the search or check there are students loaded for that criterion.",
       "emptyDescription": "No students have been registered in this course's roster yet.",
       "exportError": "Couldn't generate the roster CSV. Try again.",
@@ -15392,7 +15481,7 @@
         "reject": "The enrollment was rejected.",
         "withdraw": "The enrollment was withdrawn."
       },
-      "decisionError": "Couldn't record the decision. Try again."
+      "decisionError": "Couldn't record the decision. Reload the list to check whether the enrollment already changed its status, and try again."
     },
     "decisionModal": {
       "errorTitle": "Couldn't record the decision",
@@ -18411,6 +18500,8 @@
     "markCorrectForGap": "Mark as the correct answer for this gap",
     "openTitle": "Prompt and rubric",
     "openHelp": "You grade it: the quiz is graded later.",
+    "aiCorrectionLabel": "Correct with AI",
+    "aiCorrectionHint": "The AI suggests a score and feedback for each answer; you decide in the correction queue.",
     "promptLabel": "What the student has to do",
     "promptPlaceholder": "E.g.: «Explain it with your own example»",
     "rubricLabel": "Rubric (optional)",
@@ -18857,7 +18948,7 @@
     },
     "title": "Open answer grading",
     "expiredTitle": "The grading deadline passed",
-    "expiredBody": "The attempt was already closed without a grade, so that answer left your queue and the grade was not saved.",
+    "expiredBody": "The time to save grades is over, so that answer left your queue and the grade was not saved.",
     "staleTitle": "That answer is no longer in your queue",
     "staleBody": "This answer can no longer be graded: it left your queue and the grade was not saved. Reload to see the current state.",
     "searching": "Looking for pending answers...",
@@ -18901,8 +18992,10 @@
     },
     "group": {
       "untitled": "Challenge {{ position }}",
-      "due": "Grading due {{ timeLeft }}",
-      "dueWithDate": "Grading due {{ timeLeft }} ({{ when }})",
+      "teacherDue": "Your deadline ends {{ timeLeft }}; after that, the answers go to the AI",
+      "teacherDueWithDate": "Your deadline ends {{ timeLeft }} ({{ when }})",
+      "closes": "Grading closes {{ timeLeft }}",
+      "closesWithDate": "Grading closes {{ timeLeft }} ({{ when }})",
       "progressLabel": "Grading progress",
       "progress": "{{ done }} of {{ total }} graded"
     },
@@ -18938,6 +19031,7 @@
       "challengeGraded": "It was the last one of that submission: the challenge grade is now calculated."
     },
     "suggestion": {
+      "title": "AI suggestion",
       "rubricSource": "The AI, with your rubric:",
       "termsSource": "By key terms:",
       "rubricMet": "Meets the rubric",
@@ -18953,8 +19047,16 @@
       "noMaterial": "No material to suggest from: grade it by hand.",
       "review": "The AI could not decide: review it yourself.",
       "suspectTitle": "Suspicious answer",
-      "suspectBody": "It seems to carry instructions aimed at an AI. Read it carefully before grading it.",
-      "handedToAi": "If you do not grade it, the suggestion is settled at closing"
+      "suspectBody": "It seems to carry instructions aimed at an AI. Read it carefully before grading it."
+    },
+    "handoff": {
+      "badge": "In the hands of the AI",
+      "settleableTitle": "Handed to the AI",
+      "settleableBody": "It has a suggested grade the system can settle at closing, only if every pending answer of its submission has one too. If not, the submission expires without a grade: grade it to be sure.",
+      "manualTitle": "Your deadline ended",
+      "confirmBody": "The AI suggests a grade, but it needs your confirmation. Accept it or grade it before closing, or the submission expires without a grade.",
+      "termsBody": "There is a grade suggested by key terms, but the system does not settle it on its own. Grade it before closing or the submission expires without a grade.",
+      "manualBody": "It has no suggested grade. Grade it before closing or the submission expires without a grade."
     },
     "feedback": {
       "sent": "What you wrote to the student",
@@ -18967,7 +19069,11 @@
       "replaceConfirm": "Replace",
       "replaceCancel": "Cancel",
       "accept": "Accept suggestion",
-      "acceptLabel": "Accept the AI suggestion: {{ points }}"
+      "acceptLabel": "Accept the AI suggestion: {{ points }}",
+      "acceptConfirmTitle": "Settle the grade the AI suggests?",
+      "acceptConfirmMessage": "{{ points }} / {{ scale }} is settled as the grade of this answer, with the feedback you wrote. To change it later you will have to give a reason.",
+      "acceptConfirm": "Settle suggested grade",
+      "acceptCancel": "Cancel"
     },
     "validation": {
       "reasonRequired": "Write the reason for the change.",
@@ -19595,14 +19701,15 @@
   },
   "nodeWizard": {
     "title": "Node assistant",
-    "subtitle": "Unit, type, detail and review before saving",
+    "subtitle": "Unit, type, detail, prerequisites and review before saving",
     "step": {
       "kind": "1. What to create",
       "section": "2. Unit",
       "type": "3. Type",
       "detail": "4. Detail",
-      "review": "5. Review",
-      "sectionForm": "2. Unit"
+      "review": "6. Review",
+      "sectionForm": "2. Unit",
+      "prerequisites": "5. Prerequisites"
     },
     "kindQuestion": "What do you want to create?",
     "kindLabel": "Create",
@@ -19706,7 +19813,18 @@
     "positionOnly": "It will be the first node of “{{ unit }}”.",
     "positionStart": "First in the unit",
     "positionAfter": "After “{{ name }}”",
-    "positionEnd": "Last in the unit (after “{{ name }}”)"
+    "positionEnd": "Last in the unit (after “{{ name }}”)",
+    "nextPrerequisites": "Next: prerequisites →",
+    "backPrerequisites": "← Prerequisites",
+    "prerequisites": {
+      "title": "What has to be completed before «{{ name }}»?",
+      "hint": "Mark one or more nodes from any unit and add them to the rule together: the order on the map does not limit the choice. Those that cannot be required say why. It starts with the previous node of the unit; you can change or remove it.",
+      "newNode": "New node",
+      "noneBody": "No node of the course can be a prerequisite of this one yet. You can create it without prerequisites and add them later.",
+      "candidatesTitle": "Nodes it can require",
+      "invalidTitle": "Some prerequisites cannot be required",
+      "blockedTitle": "The rule needs a fix"
+    }
   },
   "courseMap": {
     "zoneRules": "Rules",
@@ -19729,7 +19847,7 @@
     "dragOnSibling": "Drop to swap with “{{ name }}”",
     "dragOnUnit": "Drop to move the node to “{{ name }}”",
     "draggingNode": "Moving “{{ name }}”",
-    "swapSaved": "The nodes and their prerequisites were swapped",
+    "swapSaved": "The nodes swapped places; their prerequisites did not change",
     "swapFailed": "The nodes could not be swapped",
     "moveSaved": "The node moved to another unit",
     "moveFailed": "The node could not be moved",
@@ -19918,7 +20036,11 @@
     "zoneDeleteInnerFirst": "To delete it, first delete the subsections inside it.",
     "shortcutTraverse": "Navigate nodes and controls",
     "shortcutNeighbor": "Navigate to neighboring node",
-    "editRules": "Rules"
+    "editRules": "Rules",
+    "openGraphEditor": "Edit in the learning map",
+    "openGraphEditorAria": "Edit the rule of “{{ name }}” in the learning map",
+    "cannotConnectReason": "The prerequisite cannot be created: the source node {{ reason }}.",
+    "moveRejected": "The node cannot be moved: {{ reason }}."
   },
   "entityEditor": {
     "challengeList": {
@@ -20014,8 +20136,20 @@
     "materialSourceLabel": "Where does the content come from?",
     "materialSourceUnit": "Unit material",
     "materialSourceUnitHint": "Pick a file already uploaded to this unit.",
+    "materialSourceTitleRequired": "Enter a title before uploading or creating the content.",
     "materialSourceNew": "File",
     "materialSourceNewHint": "A PDF, presentation, document, or image uploaded to the course.",
+    "materialSourceLink": "Link",
+    "materialSourceLinkHint": "A web page the student opens in another tab.",
+    "materialSourceVideo": "External video",
+    "materialSourceVideoHint": "External video with a preview.",
+    "singleResourceLimitTitle": "Content is already linked",
+    "singleResourceLimit": "Each theoretical content item allows only one file or resource. Remove the current one before adding another.",
+    "externalResourceSubtitle": "The resource will be published in this section.",
+    "externalResourceTitle": "Title",
+    "externalResourceUrl": "URL",
+    "externalResourceUrlPlaceholder": "https://…",
+    "externalResourceError": "Enter a valid URL (http or https).",
     "linkedResourceMark": "Resource linked",
     "linkedResourceToast": "Resource linked successfully",
     "missingResourceTitle": "We could not find the new resource",
@@ -20087,17 +20221,6 @@
     "newChallengeBody": "We take you to the Motor with the configuration you already chose in the panels. When you save it, it comes back assigned to this node.",
     "challengeOpening": "Opening the challenge editor…",
     "challengeAuthoringUnavailable": "Your current role cannot create challenges. You can select an existing one.",
-    "materialSourceLink": "Link",
-    "materialSourceLinkHint": "A web page the student opens in another tab.",
-    "materialSourceVideo": "External video",
-    "materialSourceVideoHint": "YouTube or Vimeo, with a preview.",
-    "singleResourceLimitTitle": "Content is already linked",
-    "singleResourceLimit": "Each theoretical content item allows only one file or resource. Remove the current one before adding another.",
-    "externalResourceSubtitle": "The resource will be published in this section.",
-    "externalResourceTitle": "Title",
-    "externalResourceUrl": "URL",
-    "externalResourceUrlPlaceholder": "https://…",
-    "externalResourceError": "Enter a valid URL (http or https).",
     "materialSourceRichContent": "Rich content",
     "materialSourceRichContentHint": "Write, paste, or upload an HTML file for this reading.",
     "materialSourceRichContentMarkdown": "Text or Markdown",
@@ -20164,7 +20287,8 @@
       "emptyTitle": "No roadmaps for this group",
       "emptyBody": "This group cannot see any roadmap yet. Assign at least one roadmap to it in the roadmap visibility settings."
     },
-    "tabBadges": "Badges"
+    "tabBadges": "Badges",
+    "tabGraph": "Learning map"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -20546,8 +20670,8 @@
     "zoneAddFailed": "The zone could not be created",
     "sessionRequired": "Your session is not active. Sign in to save your progress.",
     "syncArchived": "The course is archived: its units are no longer synced with the course contents.",
-    "syncNothing": "There is nothing to sync: syncing with Subjects is not enabled, or the subject has no units in Subjects yet.",
-    "syncForbidden": "Only the teacher in charge of the subject can sync its units.",
+    "syncNothing": "There are no units to add to the roadmap. Check that the subject has units and that roadmap updates are enabled.",
+    "syncForbidden": "You can't sync these units. Ask the teacher in charge of the subject to do it.",
     "syncDown": "The course contents are not answering right now, so the units were left as they were. Try again later.",
     "syncInconsistent": "This course's sections have inconsistent data, so its units could not be updated. Retrying will not fix it: ask whoever manages the course to review its sections.",
     "syncRejected": "The unit sync could not be processed. Retrying will not fix it: if the problem continues, contact support.",
@@ -20696,8 +20820,8 @@
     }
   },
   "requirementsPicker": {
-    "subtitleNode": "Pick the nodes the student has to complete first. Any other mandatory node in the course can be a prerequisite.",
-    "subtitleUnit": "Pick the units the student has to complete first. Only the units before it can be a prerequisite.",
+    "subtitleNode": "Choose what the student completes before entering.",
+    "subtitleUnit": "Choose what the student completes before entering.",
     "back": "Back",
     "open": "Pick prerequisites",
     "loading": "Loading the course map…",
@@ -20713,12 +20837,11 @@
     "headingUnitPrefix": "Prerequisites of the unit",
     "kindNode": "Node",
     "kindUnit": "Unit",
-    "canvasHintNode": "Units and nodes of the course. Pick the nodes the student has to complete first.",
-    "canvasHintUnit": "Units of the course in order. Pick the ones the student has to complete first.",
-    "noneTitle": "Nothing comes before",
-    "noneBody": "This element has nothing before it: it cannot ask for prerequisites.",
+    "canvasHintNode": "Units and nodes of the course. Mark one or more nodes and add them to the rule together; the ones that cannot be chosen say why.",
+    "canvasHintUnit": "Units of the course. Mark one or more and add them to the rule together; the ones that cannot be chosen say why.",
+    "noneTitle": "No candidates",
+    "noneBody": "No other element of the course can be a prerequisite of this one.",
     "sideTitle": "Prerequisite rule",
-    "droppedTitle": "Saved prerequisites were left out",
     "droppedBody": "{{ n }} elements of the saved rule no longer exist or cannot be required. They will not be saved.",
     "picked": "Picked ({{ n }})",
     "pickedEmpty": "Nothing picked yet.",
@@ -20756,7 +20879,9 @@
       "itemsCount": "{{ n }} nodes",
       "label": "Elements that can be a prerequisite",
       "self": "This is the element itself: it cannot be a prerequisite",
-      "later": "It comes after: it cannot be a prerequisite"
+      "blocked": "“{{ name }}” cannot be a prerequisite: it {{ reason }}.",
+      "inRule": "Already in the rule",
+      "refused": "Not allowed: it {{ reason }}"
     },
     "announce": {
       "picked": "“{{ name }}” picked as a prerequisite.",
@@ -20766,7 +20891,16 @@
       "groupMarked": "Group {{ n }} marked to be grouped.",
       "groupUnmarked": "Group {{ n }} unmarked.",
       "marked": "“{{ name }}” marked for grouping.",
-      "unmarked": "“{{ name }}” unmarked."
+      "unmarked": "“{{ name }}” unmarked.",
+      "batchMarked": "“{{ name }}” added to the selection ({{ n }} marked).",
+      "batchUnmarked": "“{{ name }}” removed from the selection ({{ n }} marked).",
+      "batchApplied": "{{ count }} elements added to “{{ group }}”.",
+      "batchNothing": "The marked elements were already in the rule: nothing changed.",
+      "batchRejected": "Nothing was added: some elements cannot be required.",
+      "activeGroup": "“{{ group }}” is now the active group.",
+      "groupCreated": "Group created: what you pick next goes there.",
+      "discarded": "Changes discarded.",
+      "combined": "Combined rule applied."
     },
     "editingTitle": "Prerequisite selection",
     "editingLead": "The student has to complete, in this order:",
@@ -20788,7 +20922,153 @@
       "blocked": "It cannot be chosen: it would close a prerequisite cycle.",
       "expandAria": "Show the content of “{{ name }}”",
       "collapseAria": "Hide the content of “{{ name }}”",
-      "collapsedCount": "{{ n }} items"
+      "collapsedCount": "{{ n }} items",
+      "any": "Any of",
+      "all": "All of these",
+      "empty": "Empty: pick items from the list.",
+      "fill": "Add here",
+      "filling": "Adding here",
+      "removeAria": "Remove the group and keep its items",
+      "anyOf": "Any of:",
+      "allOf": "All of these:"
+    },
+    "headingNode": "Prerequisites of {{ name }}",
+    "headingUnit": "Prerequisites of {{ name }}",
+    "invalidTitle": "Some saved prerequisites are no longer valid",
+    "invalidBody": "{{ n }} elements of the saved rule can no longer be required. They stay in the rule, marked as invalid: remove them to save.",
+    "invalidBlock": "Remove the invalid prerequisites before saving.",
+    "invalidNote": "Invalid: {{ reason }}",
+    "activeGroup": "Active group",
+    "useAsActive": "Add here",
+    "useAsActiveAria": "Use “{{ group }}” as the active group of the selection",
+    "batch": {
+      "title": "Selection ({{ n }})",
+      "empty": "Mark elements on the map to add them to the rule together.",
+      "target": "They go into: {{ group }}",
+      "applyActive": "Add to the active group",
+      "applyAnd": "Add as an AND group",
+      "applyOr": "Add as an OR group",
+      "clear": "Clear selection",
+      "rejectedTitle": "Nothing was added",
+      "rejectedBody": "These elements cannot be required and the rule did not change:",
+      "rejectedRow": "“{{ name }}”: it {{ reason }}",
+      "groupMissing": "The active group no longer exists. Choose another group and apply again."
+    },
+    "backToMap": "Back to the map",
+    "candidatesUnits": "Available units",
+    "candidatesNodes": "Available nodes",
+    "searchUnit": "Search unit",
+    "searchUnitPlaceholder": "Search unit…",
+    "searchNode": "Search node",
+    "searchNodePlaceholder": "Search node…",
+    "filter": {
+      "label": "Show",
+      "all": "All",
+      "available": "Available",
+      "picked": "Selected",
+      "allNodes": "All",
+      "pickedNodes": "Selected"
+    },
+    "currentUnit": "Current unit",
+    "currentNode": "Current node",
+    "noMatches": "Nothing matches the search or the filter.",
+    "nodeOne": "{{ n }} node",
+    "nodeMany": "{{ n }} nodes",
+    "short": {
+      "cycle": "Would create a circular dependency",
+      "other": "Cannot be a prerequisite"
+    },
+    "card": {
+      "picked": "Chosen as a prerequisite",
+      "unavailable": "Not available",
+      "why": "Why «{{ name }}» cannot be chosen",
+      "showContents": "Show contents",
+      "hideContents": "Hide contents",
+      "moreContents": "+ {{ n }} more",
+      "view": "view",
+      "viewAria": "Show the contents of {{ name }}",
+      "contents": "Unit contents",
+      "hideAria": "Hide the contents of {{ name }}",
+      "requires": "Requires {{ n }}",
+      "less": "Show less"
+    },
+    "ruleTitle": "Unlock rule",
+    "unlock": {
+      "questionUnit": "How does this unit unlock?",
+      "questionNode": "How does this node unlock?",
+      "auto": "Automatically",
+      "rules": "With prerequisites",
+      "match": "Completion",
+      "all": "All",
+      "allNodes": "All",
+      "any": "Any",
+      "matchHelpUnit": "All: every chosen unit must be completed. Any: one is enough.",
+      "matchHelpNode": "All: every chosen node must be completed. Any: one is enough."
+    },
+    "pickedUnits": "Selected units",
+    "pickedNodes": "Selected nodes",
+    "pickHintUnit": "Pick units from the list: one click adds them.",
+    "pickHintNode": "Pick nodes from the list: one click adds them.",
+    "advanced": "Advanced settings",
+    "advancedHint": "Combine items in groups, for example Unit 2 and (Unit 3 or Unit 4).",
+    "summary": {
+      "openUnit": "The unit will be available automatically.",
+      "openNode": "The node will be available automatically.",
+      "all": "To enter {{ name }}, the student must complete:",
+      "any": "To enter {{ name }}, the student must complete at least one:",
+      "groupAny": "at least one of: {{ items }}",
+      "groupAll": "all of these: {{ items }}",
+      "xp": "Needs at least {{ xp }} XP.",
+      "xpToo": "Also needs {{ xp }} XP.",
+      "none": "No prerequisites",
+      "one": "Requires {{ name }}",
+      "allUnits": "Requires the {{ n }} selected units",
+      "anyUnits": "Requires any of the {{ n }} units",
+      "allNodes": "Requires the {{ n }} selected nodes",
+      "anyNodes": "Requires any of the {{ n }} nodes",
+      "xpOnly": "Requires a minimum XP",
+      "advanced": "Advanced rule",
+      "combined": "Combined rule"
+    },
+    "cancelShort": "Cancel",
+    "unsaved": "Unsaved changes",
+    "access": {
+      "title": "Access settings",
+      "noneUnits": "No unit selected",
+      "noneNodes": "No node selected",
+      "oneUnit": "1 unit selected",
+      "manyUnits": "{{ n }} units selected",
+      "oneNode": "1 node selected",
+      "manyNodes": "{{ n }} nodes selected",
+      "match": "What must be completed?",
+      "addXp": "+ Minimum XP",
+      "removeXp": "Remove the XP condition"
+    },
+    "advancedClose": "Close the advanced settings",
+    "advancedRoot": "Main rule",
+    "advancedRootMatch": "The main rule asks for",
+    "groupCount": "{{ n }} items",
+    "noGroups": "No groups yet.",
+    "placeAria": "Where «{{ name }}» goes",
+    "natural": {
+      "lead": "Must complete: {{ rule }}",
+      "and": "and",
+      "or": "or",
+      "anyOf": "one of these: {{ items }}",
+      "allOf": "all of these: {{ items }}"
+    },
+    "combine": {
+      "title": "Combine conditions",
+      "hint": "Build combinations such as: Unit 2 and (Unit 3 or Unit 4).",
+      "edit": "Edit combination",
+      "close": "Close",
+      "places": "Where each item goes",
+      "emptyGroup": "Empty: move items into this group.",
+      "noGroups": "No groups yet. Create one and move items into it.",
+      "preview": "Result",
+      "rootAll": "Must complete ALL:",
+      "rootAny": "Must complete ANY OF:",
+      "apply": "Apply rule"
     }
   },
   "inventoryRm": {
@@ -21490,11 +21770,11 @@
     },
     "subtitle": "Create and manage the available questions.",
     "import": {
-      "open": "Import from file",
-      "title": "Import questions from a file",
-      "intro": "Load several questions at once into the bank of this course from an Excel spreadsheet, a CSV or a Moodle export (Moodle XML or GIFT). Questions with errors are reported and the rest are imported; a question you already imported is not repeated.",
+      "open": "Import/Export",
+      "title": "Import/Export questions",
+      "intro": "Import questions from a file or export this course's question bank.",
       "template": {
-        "title": "Download the template",
+        "title": "For Excel or CSV, download the template",
         "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
         "download": {
           "xlsx": "Download Excel template",
@@ -21507,17 +21787,17 @@
         "moodle": "Are your questions in Moodle? You do not need the template: export them from the Moodle question bank as \"Moodle XML\" or \"GIFT\" and upload that file."
       },
       "file": {
-        "title": "Choose the completed file",
-        "choose": "Choose file",
-        "hint": "An .xlsx or .csv spreadsheet, or a Moodle .xml or .gift (.txt) export, of up to {{ maxSize }} and {{ maxQuestions }} questions.",
+        "title": "Choose an action",
+        "choose": "Import",
+        "hint": "A .json, .xlsx, .csv, .gift, .xml or .txt file, up to {{ maxSize }} and {{ maxQuestions }} questions.",
         "selected": "Chosen file:",
         "remove": "Remove",
-        "send": "Import",
+        "send": "Confirm import",
         "sending": "Importing…"
       },
       "invalidFile": {
         "title": "That file cannot be imported",
-        "extension": "It must be an .xlsx or .csv spreadsheet, or a Moodle .xml, .gift or .txt export.",
+        "extension": "Choose an .xlsx, .csv, .json, .xml, .gift or .txt file.",
         "empty": "The file is empty.",
         "size": "The file is larger than {{ maxSize }}."
       },
@@ -21527,7 +21807,7 @@
         "format": "That format cannot be imported. Supported formats: {{ allowed }}.",
         "tooLarge": "The file is larger than {{ max }}.",
         "encoding": "The file is not in UTF-8. If it is a CSV, save it in Excel as \"CSV UTF-8 (Comma delimited)\"; if it is a GIFT, save it with the UTF-8 encoding. Then upload it again.",
-        "malformed": "The file cannot be read. If it is a CSV, check that no quotes are left open and no column is repeated; if it is from Excel, that it is saved as .xlsx (the .xls of Excel 97-2003 is not supported); if it is from Moodle, that it is the Moodle XML or GIFT export, unchanged.",
+        "malformed": "The file cannot be read. For JSON, use a bank export (schema_version: 1); for Excel or CSV, follow the template; for Moodle, use XML or GIFT.",
         "headerMissing": "Required columns are missing: {{ columns }}.",
         "headerUnknown": "The file has columns we do not recognize: {{ columns }}. Use the names of the template.",
         "tooManyRows": "The file has more than {{ max }} questions. Split it into several files.",
@@ -21549,7 +21829,7 @@
         "duplicatesBody": "These rows did not create a new question: the question was already in your bank.",
         "duplicatesCaption": "Rows whose question was already in the bank, with the question and a button to view it",
         "errorsTitle": "Not imported",
-        "errorsBody": "Fix these rows in your spreadsheet and upload the file again: the questions already imported are not repeated.",
+        "errorsBody": "Fix the questions listed below and upload the file again: previously imported questions are not duplicated.",
         "errorsCaption": "Rows that were not imported, with the column and the reason of each error",
         "row": "Row",
         "column": "Column",
@@ -21572,6 +21852,21 @@
           "errorsCaption": "Questions that were not imported, with their number and name in the file and the reason of each error",
           "unknownReason": "The question could not be imported."
         }
+      }
+    },
+    "export": {
+      "open": "Export",
+      "format": "Format",
+      "download": "Download",
+      "cancel": "Cancel",
+      "downloading": "Downloading…",
+      "failedTitle": "The bank was not downloaded",
+      "formats": {
+        "json": "JSON (complete backup)",
+        "xlsx": "Excel (.xlsx)",
+        "csv": "CSV",
+        "gift": "Moodle GIFT",
+        "xml": "Moodle XML"
       }
     }
   },
@@ -26222,11 +26517,11 @@
       "subtitle": "Academic satisfaction surveys and feedback for continuous improvement.",
       "loading": "Loading pending surveys...",
       "errorTitle": "Error loading surveys",
+      "loadError": "We couldn't load your pending surveys. Select Retry; if it keeps happening, try again in a few minutes.",
       "retry": "Retry",
       "emptyTitle": "You're all caught up!",
       "emptyDescription": "You have no pending surveys to complete right now.",
-      "startSurvey": "Complete evaluation",
-      "loadError": "The pending surveys could not be loaded."
+      "startSurvey": "Complete evaluation"
     },
     "respond": {
       "sectionLabel": "Section {{ n }}",
@@ -27986,6 +28281,325 @@
       "datasetsRejected": "Review the initial data: it must load successfully into the exercise schema.",
       "rejected": "The configuration was not saved because grading validation failed. Review the highlighted fields and save again. Your content is preserved.",
       "ddlSchemaHint": "Define only the initial structure, excluding tables the student must create. The current engine requires an initial schema and does not accept an empty database."
+    }
+  },
+  "prerequisitePolicy": {
+    "reason": {
+      "missing": "no longer exists in the course",
+      "self": "is this same element",
+      "optional": "is optional, so the student may skip it",
+      "boundary": "is a unit start or end wired by the system",
+      "containment": "contains this element or sits inside it",
+      "cycle": "would close a prerequisite cycle"
+    },
+    "reasonList": "{{ first }} (and {{ n }} more reasons)"
+  },
+  "graphEditor": {
+    "title": "Learning map",
+    "subtitle": "Choose a node to see and edit its unlock rule. The arrows show the saved rules.",
+    "loading": "Loading the learning map…",
+    "loadErrorTitle": "The map could not be opened",
+    "loadErrorBody": "Try again in a few seconds. If it keeps failing, check your session.",
+    "retry": "Retry",
+    "emptyTitle": "No nodes yet",
+    "emptyBody": "Add nodes to the course units to build their rules here.",
+    "toolbar": "Map tools",
+    "mode": {
+      "label": "Mode",
+      "select": "Select",
+      "connect": "Connect"
+    },
+    "filter": {
+      "label": "View",
+      "all": "All relations",
+      "requires": "Prerequisites only",
+      "info": "Informational only"
+    },
+    "showHidden": "Show hidden relations",
+    "node": {
+      "optional": "optional"
+    },
+    "graph": {
+      "caption": "Learning map of the course",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "zoomReset": "Reset view",
+      "requires": "Requires",
+      "unlocks": "Unlocks",
+      "inCycle": "Part of a cycle",
+      "connecting": "Source of the relation",
+      "pickTarget": "Source chosen. Choose the target.",
+      "proposed": "Choose the relation type in the bar above.",
+      "cancelled": "Relation cancelled",
+      "selected": "Selected",
+      "minimap": "Minimap",
+      "rejected": {
+        "self": "A node cannot be related to itself.",
+        "duplicate": "That relation is already drawn.",
+        "cycle": "Cannot relate them: it would close a cycle."
+      }
+    },
+    "relations": {
+      "title": "Relations",
+      "empty": "No relations to show with this filter.",
+      "requires": "“{{ target }}” requires “{{ source }}”",
+      "directed": "“{{ source }}” → “{{ target }}”: {{ label }}",
+      "symmetric": "“{{ source }}” and “{{ target }}”: {{ label }}",
+      "hidden": "{{ text }} (hidden)",
+      "selectHint": "Choose a relation to edit it in the panel."
+    },
+    "pending": {
+      "pair": "New relation: “{{ source }}” → “{{ target }}”",
+      "type": "Type",
+      "requiresType": "Requires · blocks",
+      "add": "Add relation",
+      "cancel": "Cancel",
+      "invalid": "That relation cannot be created: it already exists or does not fit these nodes.",
+      "title": "Create relation",
+      "more": "More options…",
+      "newTitle": "New relation",
+      "notSaved": "Pending: not saved yet.",
+      "source": "Source",
+      "target": "Target",
+      "create": "Create relation",
+      "duplicate": "this relation already exists",
+      "sentence": {
+        "REQUIRES": "“{{ target }}” requires “{{ source }}”",
+        "RECOMMENDS": "“{{ source }}” recommends “{{ target }}”",
+        "BELONGS_TO": "“{{ source }}” belongs to “{{ target }}”",
+        "PART_OF": "“{{ source }}” is part of “{{ target }}”",
+        "RELATED_TO": "“{{ source }}” and “{{ target }}” are related"
+      },
+      "createShort": "Create"
+    },
+    "panel": {
+      "tabData": "Data",
+      "tabRule": "Unlock rule",
+      "empty": "Choose a node on the map to see its rule.",
+      "otherDrafts": "Unsaved changes in: {{ names }}.",
+      "tabUnlock": "Unlock"
+    },
+    "data": {
+      "name": "Name",
+      "mandatory": "Mandatory to complete the unit",
+      "editHint": "The rest of the node is edited on the course map.",
+      "nameHint": "Between {{ min }} and {{ max }} characters.",
+      "nameTooShort": "The name needs at least {{ n }} characters.",
+      "nameTooLong": "The name allows up to {{ n }} characters.",
+      "mandatoryHint": "Only a mandatory node can be a prerequisite of another one.",
+      "mandatoryFixed": "This node type keeps its mandatory setting.",
+      "errorTitle": "The data was not saved",
+      "saveFailed": "The data was not saved. Try again; what you typed is still here.",
+      "save": "Save data",
+      "saving": "Saving…"
+    },
+    "rule": {
+      "root": "Main",
+      "subgroup": "Subgroup {{ n }}",
+      "opLabel": "How {{ group }} combines",
+      "opAnd": "All (AND)",
+      "opOr": "Any (OR)",
+      "xpLabel": "Minimum XP of {{ group }} (optional)",
+      "xpAtLeast": "≥ {{ xp }} XP",
+      "removeLeafAria": "Remove requirement {{ name }}",
+      "removeGroup": "Remove subgroup",
+      "removeGroupAria": "Remove {{ group }} and keep its elements",
+      "contains": "Contains {{ group }}",
+      "addRequirement": "+ Requirement",
+      "addSubgroup": "+ Subgroup",
+      "unlocksWith": "Unlocks with",
+      "discard": "Discard changes",
+      "save": "Save rule",
+      "unitRules": "Prerequisites of the unit “{{ unit }}”",
+      "configure": "Set up prerequisites",
+      "unitContext": "Unit: {{ unit }}",
+      "issue": {
+        "empty-group": "A group is empty: add items to it or remove it before saving.",
+        "duplicate-element": "A group repeats the same requirement: remove the repeated one.",
+        "too-deep": "The rule nests groups deeper than allowed: simplify it."
+      }
+    },
+    "picker": {
+      "unit": "Unit",
+      "allUnits": "All units"
+    },
+    "status": {
+      "clean": "No changes: this is the saved rule.",
+      "unsaved": "Unsaved changes.",
+      "saving": "Saving the rule…",
+      "saved": "Rule saved.",
+      "saveFailed": "The rule was not saved. Try again; your changes are still here."
+    },
+    "announce": {
+      "connectOn": "Connect mode: choose the source, then the target.",
+      "connectOff": "Select mode.",
+      "selected": "“{{ name }}”, {{ unit }}. Unlocks with: {{ rule }}.",
+      "leafRemoved": "“{{ name }}” removed from the rule (not saved).",
+      "subgroupAdded": "{{ group }} created and active.",
+      "discarded": "Changes discarded.",
+      "saved": "Rule of “{{ name }}” saved.",
+      "pending": "Proposed relation: “{{ source }}” → “{{ target }}”. Choose its type.",
+      "pendingCancelled": "Relation cancelled; nothing was created.",
+      "requiresDrafted": "“{{ source }}” added to the rule of “{{ target }}”. Save the rule to confirm it.",
+      "dataSaved": "Data of “{{ name }}” saved.",
+      "leafAdded": "{{ name }} added to {{ group }}."
+    },
+    "edge": {
+      "title": "Relation",
+      "opened": "Editing the relation: {{ text }}.",
+      "label": "Label",
+      "labelHint": "Leave it empty to use the name of the relation type.",
+      "visible": "Visible to students",
+      "errorTitle": "The change could not be applied",
+      "save": "Save",
+      "saved": "Relation saved.",
+      "saveFailed": "The relation was not saved. Try again; your changes are still here.",
+      "remove": "Remove relation",
+      "removeTitle": "Remove this relation?",
+      "removeMessage": "Only “{{ text }}” is removed. Other relations between these nodes stay.",
+      "removeConfirm": "Remove relation",
+      "removeCancel": "Cancel",
+      "removed": "Relation removed: {{ text }}.",
+      "removeFailed": "The relation was not removed. Try again.",
+      "requiresExplain": "“{{ source }}” is a requirement of the rule of “{{ target }}”. It is changed from that rule.",
+      "requiresPending": "It is already out of the draft of “{{ target }}”. Save that rule to confirm it.",
+      "editRule": "Edit full rule",
+      "removeFromDraft": "Remove from draft",
+      "removedFromDraft": "“{{ source }}” removed from the draft of “{{ target }}”. Save the rule to confirm it.",
+      "close": "Close",
+      "kicker": "Relation",
+      "labelPlaceholder": "Uses the type name",
+      "removeShort": "Remove",
+      "editRuleShort": "Edit rule",
+      "belongs": "Part of the unlock rule of «{{ target }}».",
+      "leaving": "No longer in the draft of «{{ target }}»: it goes once that rule is saved.",
+      "back": "Back",
+      "origin": "Origin",
+      "destination": "Destination",
+      "infoExplain": "Informational relation: it does not block access.",
+      "removeRelation": "Remove relation",
+      "belongsOrigin": "This relation is part of the unlock rule of the origin node.",
+      "pendingTitle": "Pending removal",
+      "pendingBody": "The relation will be removed when you save the rule changes.",
+      "undo": "Undo",
+      "undone": "The relation was restored."
+    },
+    "leave": {
+      "title": "Leave without saving the rules?",
+      "message": "There are unsaved rules in: {{ names }}. If you leave, they are discarded.",
+      "discard": "Discard and leave",
+      "stay": "Keep editing"
+    },
+    "canvas": {
+      "collapsed": "“{{ unit }}” collapsed: its nodes are hidden.",
+      "expanded": "“{{ unit }}” expanded.",
+      "unlocksWith": "Unlocks with {{ rule }}",
+      "draft": "The rule has unsaved changes",
+      "draftShort": "unsaved",
+      "source": "Source of the relation",
+      "pickTarget": "Source: “{{ name }}”. Choose the target.",
+      "nodeCount": "{{ n }} nodes",
+      "emptyUnit": "No nodes yet.",
+      "view": {
+        "collapsedAnnounce": "“{{ unit }}” collapsed.",
+        "summaryAnnounce": "“{{ unit }}” summarised: entry nodes and landmarks are shown.",
+        "expandedAnnounce": "“{{ unit }}” expanded: all its nodes are shown."
+      },
+      "expandAria": "Expand “{{ unit }}”",
+      "collapseAria": "Collapse “{{ unit }}”",
+      "addFirstNode": "+ Add first node",
+      "showMore": "+{{ n }} more",
+      "summarise": "Summarise",
+      "onPath": "Part of the selected node’s path",
+      "fit": "Fit",
+      "zoomTools": "Map zoom",
+      "grouped": "{{ n }} relations",
+      "groupExpanded": "The regions were expanded to show each relation.",
+      "bus": {
+        "requires": "{{ n }} requirements",
+        "info": "{{ n }} relations"
+      },
+      "handle": "Drag from here to another node to relate them",
+      "dragStarted": "Relating from “{{ name }}”: drop on another node, or Escape to cancel."
+    },
+    "legend": {
+      "label": "Line types",
+      "requires": "Requires",
+      "recommends": "Recommends",
+      "related": "Related"
+    },
+    "unit": {
+      "kind": "Map region",
+      "biome": "Biome",
+      "noBiome": "No biome",
+      "order": "Order",
+      "nodes": "Nodes",
+      "orderShort": "Order {{ n }}",
+      "rulesShort": "Prerequisites"
+    },
+    "connections": {
+      "title": "Connections ({{ n }})",
+      "label": "Connections",
+      "incoming": "Incoming",
+      "outgoing": "Outgoing"
+    },
+    "inspector": {
+      "open": "Inspector",
+      "close": "Hide the inspector"
+    },
+    "unlock": {
+      "stateLabel": "Status",
+      "stateAuto": "Unlocks automatically",
+      "stateEmpty": "No requirements yet",
+      "stateAll": "Requires every requirement",
+      "stateAny": "Requires any requirement",
+      "question": "How does it unlock?",
+      "auto": "Automatic",
+      "rules": "With requirements",
+      "autoNote": "Available automatically",
+      "group": "Requirement group",
+      "active": "Active",
+      "match": "Completion",
+      "matchHelp": "All: the student meets every requirement (AND). Any: one is enough (OR).",
+      "all": "All",
+      "any": "Any",
+      "xp": "Minimum XP",
+      "optional": "Optional",
+      "xpAria": "Minimum XP (optional)",
+      "xpPlaceholder": "No minimum",
+      "xpHelp": "Besides the requirements, the student needs at least this much XP.",
+      "requirements": "Requirements",
+      "add": "+ Add",
+      "addMenu": "Add to the requirements",
+      "addRequirement": "Requirement",
+      "addSubgroup": "Subgroup",
+      "noRequirements": "No requirements yet. Use «+ Add».",
+      "leafKind": "Required node",
+      "subgroupMeta": "{{ mode }} · {{ n }} items",
+      "addSelected": "Add ({{ n }})",
+      "countOne": "{{ n }} requirement",
+      "countMany": "{{ n }} requirements",
+      "info": "More information",
+      "pickerTitle": "Add requirement",
+      "searchLabel": "Search node",
+      "searchPlaceholder": "Search node…",
+      "unit": "Unit",
+      "added": "✓ Already in the rule",
+      "noResults": "No nodes match these filters.",
+      "tooMany": "Showing {{ shown }} of {{ total }}. Refine the search.",
+      "createGroup": "+ Create group",
+      "done": "Done",
+      "more": "+ {{ n }} more",
+      "less": "Show less",
+      "pickerSubtitle": "Search and pick a node as a requirement.",
+      "results": "Results"
+    },
+    "footer": {
+      "unsaved": "Unsaved",
+      "saved": "Saved",
+      "saving": "Saving…",
+      "discard": "Discard",
+      "save": "Save"
     }
   }
 }

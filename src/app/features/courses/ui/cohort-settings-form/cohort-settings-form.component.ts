@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { ACCENT_PRESETS } from '../../../../core/accent/accent-color';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
@@ -521,6 +522,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
 })
 export class CohortSettingsFormComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -1024,15 +1026,9 @@ export class CohortSettingsFormComponent {
     ];
   }
 
-  /** Formats an ISO date (`yyyy-MM-dd`) as a short date in the active language. */
+  /** Formats an ISO date (`yyyy-MM-dd`) with the platform date format (SYS-03/SYS-04). */
   private formatDate(isoDate: string): string {
-    const [year, month, day] = isoDate.split('-').map(Number);
-    if (!year || !month || !day) return isoDate;
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      year: '2-digit',
-    }).format(new Date(year, month - 1, day));
+    return this.regionalFormat.date(isoDate);
   }
 
   submit(): void {

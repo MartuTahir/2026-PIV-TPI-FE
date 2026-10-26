@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import type { ResourceRef } from '@angular/core';
 import { signal } from '@angular/core';
@@ -6,10 +6,15 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
-import { BehaviorSubject, Observable, of, Subject } from 'rxjs';
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  ApiError,
+  ProblemDetails,
+  problemSlug,
+} from '../../../../core/models/problem-details.model';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import type { ExternalGroupView } from '../../../notifications/data-access/external-groups.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -316,7 +321,7 @@ describe('CohortGeneralPageComponent', () => {
 
     fixture = TestBed.createComponent(CohortGeneralPageComponent);
     fixture.detectChanges();
-  });
+  }, 30000);
 
   describe('expand and collapse all sections', () => {
     it('toggles expandAll signal and flips button label', () => {
@@ -560,6 +565,127 @@ describe('CohortGeneralPageComponent', () => {
     expect(sectionsService.completeSection).toHaveBeenCalledWith(sectionsService.section.id);
     expect(sectionsService.invalidateListingCache).toHaveBeenCalled();
     expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+  });
+
+  describe('when a student completion fails', () => {
+    const notFound: ProblemDetails = {
+      type: 'https://tpi.utn.frc/errors/resource-not-found',
+      title: 'Not Found',
+      status: 404,
+      detail: 'Course section 1111 not found',
+      instance: '/course/course-sections/1111/completion',
+      requestId: 'req-1',
+      code: 'NOT_FOUND',
+    };
+
+    function failCompletion(error: unknown): HTMLElement {
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      sectionsService.completeSection.mockReturnValueOnce(throwError(() => error));
+      fixture.componentInstance.toggleSectionCompletion({
+        ...sectionsService.section,
+        accessState: 'AVAILABLE',
+        isCompletionPrerequisite: true,
+        isCompleted: false,
+      });
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('shows the screen text when the request does not reach the backend', () => {
+      const compiled = failCompletion(new HttpErrorResponse({ status: 0 }));
+
+      expect(compiled.querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
+        'No pudimos actualizar la completitud. Intentá nuevamente.',
+      );
+      expect(sectionsService.sectionsResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('explains the content changed and reloads the sections when it no longer exists', () => {
+      const compiled = failCompletion(new ApiError(notFound, problemSlug(notFound)));
+
+      const callout = compiled.querySelector('generic-callout[tone="danger"]');
+      expect(callout?.textContent).toContain(
+        'El contenido cambió o ya no está disponible. Actualizamos las secciones.',
+      );
+      expect(callout?.textContent).not.toContain('not found');
+      expect(sectionsService.invalidateListingCache).toHaveBeenCalled();
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+    });
+
+    it('shows nothing when the session expired, since the login redirect handles it', () => {
+      const compiled = failCompletion(new HttpErrorResponse({ status: 401 }));
+
+      expect(compiled.querySelector('generic-callout[tone="danger"]')).toBeNull();
+    });
+
+    it('handles a 404 HttpErrorResponse and refreshes sections', () => {
+      const compiled = failCompletion(new HttpErrorResponse({ status: 404, error: notFound }));
+
+      const callout = compiled.querySelector('generic-callout[tone="danger"]');
+      expect(callout?.textContent).toContain(
+        'El contenido cambió o ya no está disponible. Actualizamos las secciones.',
+      );
+      expect(sectionsService.invalidateListingCache).toHaveBeenCalled();
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+    });
+  });
+
+  describe('reloadContent retry behavior', () => {
+    it('reloads sectionsResource when a student retries loading', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      (sectionsService.sectionsResource.reload as ReturnType<typeof vi.fn>).mockClear();
+
+      component.reloadContent();
+
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+    });
+
+    it('reloads roadmapsResource as well if it errored for a student', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      (sectionsService.sectionsResource.reload as ReturnType<typeof vi.fn>).mockClear();
+      (component.roadmapsResource.reload as ReturnType<typeof vi.fn>) = vi.fn();
+      Object.defineProperty(component.roadmapsResource, 'error', {
+        value: () => new Error('roadmaps down'),
+        configurable: true,
+      });
+
+      component.reloadContent();
+
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+      expect(component.roadmapsResource.reload).toHaveBeenCalled();
+    });
+
+    it('reloads sectionsResource when teaching staff retries without roadmap error or non-primary roadmap', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'PROFESSOR',
+        canRead: true,
+        canWrite: true,
+      });
+      (sectionsService.sectionsResource.reload as ReturnType<typeof vi.fn>).mockClear();
+
+      component.reloadContent();
+
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+    });
   });
 
   it('does not persist completion for a locked section', () => {

@@ -66,6 +66,8 @@
       "action": "Volver al inicio"
     },
     "byCode": {
+      "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Ese formato no conserva todas las preguntas o sus criterios. Elegí JSON para descargar el banco completo.",
+      "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "No se pudo descargar el banco: supera el máximo de {{ max }} preguntas por exportación. Consultá con quien administra el curso para continuar.",
       "FRONTEND_KIND_UNKNOWN": "El frontend elegido no está disponible. Recargá la página y elegí una opción del listado.",
       "FRONTEND_KIND_REQUIRES_JAVA": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
       "PRACTICAL_TEST_SOURCE_MISPLACED": "Los tests privados solo pueden estar dentro de la carpeta tests del repositorio, no en src/test ni en test. Mové el archivo a tests/src/test/java/ar/edu/utn/hidden/ y volvé a guardar.",
@@ -1220,6 +1222,7 @@
       },
       "found": "Qué encontramos",
       "noEvidence": "La corrección no informó detalles para esta evaluación.",
+      "xpExact": "XP de cada fila antes de aplicar ajustes y el boost del ítem.",
       "showMore": "Ver {{ count }} más",
       "lines": {
         "tests": "{{ passed }} de {{ total }} casos de prueba superados.",
@@ -1284,9 +1287,15 @@
       },
       "result": "Resultado del desafío",
       "pending": "Pendiente",
-      "notCourseGrade": "No es tu nota de la materia",
       "experience": "Experiencia",
       "experienceEarned": "XP ganada",
+      "xpRow": "+{{ value }} XP",
+      "boostBonus": "Boost de experiencia ({{ multiplier }}×): {{ delta }} XP",
+      "boostNoGain": "Se usó el boost de experiencia ({{ multiplier }}×), pero no sumó XP",
+      "aiAdjustment": "Ajuste por uso de IA ({{ score }}): {{ delta }} XP",
+      "capAdjustment": "Ajuste por tope del desafío: {{ delta }} XP",
+      "baseExperience": "XP base sin desglose por rúbrica: {{ value }}",
+      "adjustmentsLabel": "Ajustes aplicados a la experiencia",
       "noExperience": "Sin XP",
       "thisAttempt": "en este intento",
       "whenDone": "al terminar",
@@ -5703,7 +5712,7 @@
         "BLIND": "Ciega"
       },
       "reservedTitle": "Reserva de monedas",
-      "reservedNote": "Lo que ofertás queda reservado hasta el cierre, aunque te superen. Si no ganás, vuelve a tus disponibles.",
+      "reservedNote": "Tus pujas quedan reservadas hasta el cierre y se reintegran si no ganás.",
       "results": "{{ n }} subastas",
       "noun": "subastas",
       "noResults": "No hay subastas con esos filtros",
@@ -6420,6 +6429,8 @@
       },
       "auctions": {
         "title": "Subastas",
+        "rules": "Reglas",
+        "baseLabel": "Base",
         "statusLabel": "Estado",
         "modeLabel": "Modalidad",
         "searchLabel": "Buscar subastas",
@@ -6515,6 +6526,9 @@
           "detail": "Ver detalle",
           "cancel": "Cancelar subasta",
           "cancelShort": "Cancelar",
+          "close": "Cerrar subasta",
+          "closing": "Cerrando…",
+          "closingStatus": "Cerrando la subasta…",
           "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
@@ -6535,13 +6549,20 @@
           "discardTitle": "¿Descartar el borrador?",
           "discardBody": "El borrador se cancela y deja de aparecer entre tus borradores. No se puede deshacer.",
           "discardConfirm": "Descartar borrador",
-          "keepDraft": "Conservar borrador"
+          "keepDraft": "Conservar borrador",
+          "closeTitle": "¿Cerrar la subasta ahora?",
+          "closeBody": "Las ofertas se detienen en este momento. La oferta más alta gana el lote y se le cobra; las monedas reservadas de los demás oferentes se liberan. Si no hubo ofertas, la subasta termina desierta. No se puede deshacer.",
+          "closeConfirm": "Cerrar subasta"
         },
         "toasts": {
           "opened": "Subasta abierta. Los alumnos ya pueden ofertar.",
           "scheduled": "Subasta programada para el {{ date }}.",
           "cancelled": "Subasta cancelada. Se liberaron las monedas reservadas.",
           "discarded": "Borrador descartado.",
+          "closed": "Subasta cerrada: se está liquidando al ganador.",
+          "closedDeserted": "Subasta cerrada sin ofertas (desierta).",
+          "closeConflict": "La subasta ya cambió (se cerró o se canceló). Mostramos su estado actual.",
+          "closePendingBids": "Hay ofertas confirmándose. Reintentá el cierre en unos segundos.",
           "draftSaved": "Borrador de subasta guardado.",
           "saved": "Guardaste los cambios de la subasta.",
           "error": "No pudimos completar la acción sobre la subasta."
@@ -10657,6 +10678,13 @@
           "navLabel": "Accesos rápidos",
           "none": "Tu rol no tiene secciones del Backoffice disponibles."
         },
+        "dashboards": {
+          "title": "Dashboards",
+          "subtitle": "Acceso directo a dashboards de indicadores y reportes",
+          "all": "Ver todos",
+          "view": "Ver dashboard",
+          "previewUnavailable": "No hay datos de vista previa disponibles."
+        },
         "updatedAt": "Actualizado {{ time }}"
       },
       "audit": {
@@ -12110,7 +12138,8 @@
       "courseStatuses": {
         "ACTIVE": "Activo",
         "DRAFT": "Planificado",
-        "ARCHIVED": "Finalizado"
+        "ARCHIVED": "Finalizado",
+        "UNKNOWN": "Estado desconocido"
       },
       "users": {
         "title": "Métricas de Usuarios",
@@ -12143,6 +12172,32 @@
         "missing": "Completá la fecha de inicio y de fin.",
         "reversed": "La fecha de fin no puede ser anterior a la de inicio.",
         "future": "El período no puede incluir fechas futuras."
+      },
+      "help": {
+        "overview": {
+          "title": "Dashboards generales",
+          "step1": "Los dashboards consolidan los indicadores de la plataforma sobre cursos, usuarios y economía institucional.",
+          "step2": "Podés acotar las métricas mediante el filtro de fechas para analizar un período específico.",
+          "step3": "Los datos se actualizan reactivamente integrando los servicios de catálogo, identidades y balances."
+        },
+        "coursesOverview": {
+          "title": "Métricas de cursos",
+          "step1": "Refleja el estado de los cursos y cohortes de la plataforma (activos, planificados y finalizados).",
+          "step2": "Permite evaluar la distribución académica para planificar la oferta docente y cupos.",
+          "step3": "Los datos provienen del catálogo administrativo de cursos y se actualizan automáticamente."
+        },
+        "usersOverview": {
+          "title": "Métricas de usuarios",
+          "step1": "Muestra el volumen total y activo de cuentas en la plataforma institucional.",
+          "step2": "Desglosa la participación por roles (estudiantes, profesores, gestores) y estados de cuenta.",
+          "step3": "Los datos provienen del servicio central de identidades y usuarios."
+        },
+        "accountingOverview": {
+          "title": "Métricas de economía",
+          "step1": "Consolida la circulación total de monedas y el saldo de vidas asignadas en la plataforma.",
+          "step2": "Compara los saldos por curso para supervisar la salud del modelo de recompensas.",
+          "step3": "Integra las transacciones del libro mayor y billeteras administrativas."
+        }
       }
     }
   },
@@ -13322,7 +13377,17 @@
         "verdictPassed": "Aprobado",
         "verdictFailed": "Desaprobado",
         "verdictPending": "Pendiente",
-        "verdictNone": "Sin corregir"
+        "verdictNone": "Sin corregir",
+        "verdictNotDelivered": "Sin entrega",
+        "drawer": {
+          "gradedButton": "Corregidos ({{ count }})",
+          "ungradedButton": "Sin corregir ({{ count }})",
+          "gradedTitle": "Desafíos corregidos",
+          "ungradedTitle": "Desafíos sin corregir",
+          "gradedEmpty": "Todavía no hay desafíos corregidos.",
+          "ungradedEmpty": "No hay desafíos sin corregir.",
+          "close": "Cerrar"
+        }
       },
       "attendance": {
         "title": "Asistencia",
@@ -13353,12 +13418,14 @@
         "practical": {
           "title": "Entregas prácticas",
           "empty": "Todavía no hay entregas prácticas de este alumno.",
-          "noAccess": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento."
+          "noAccess": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento.",
+          "summary": "Desafíos: {{ challenges }} · Intentos: {{ attempts }}"
         },
         "attendanceClasses": {
           "title": "Asistencia por clase",
           "empty": "No hay asistencia para mostrar de este alumno.",
-          "cellAria": "Estado del alumno en la clase del {{ date }}: {{ status }}"
+          "cellAria": "Estado del alumno en la clase del {{ date }}: {{ status }}",
+          "summary": "Clases: {{ classes }} · Ausencias: {{ absences }}"
         },
         "title": "Progreso del alumno",
         "titleNamed": "Progreso de {{ name }}",
@@ -13401,8 +13468,21 @@
             "insufficientSample": "Menos de 3 desafíos evaluados",
             "livesExhausted": "Se quedó sin vidas",
             "moderatePerformanceGap": "Rendimiento algo por debajo del esperado"
-          }
+          },
+          "summary": "{{ level }} · Factores: {{ count }}"
         }
+      },
+      "summary": {
+        "roadmap": "XP: {{ xp }} · Nodos: {{ done }} / {{ total }}",
+        "level": "Nivel {{ level }} · XP: {{ current }} / {{ required }}",
+        "levelMax": "Nivel {{ level }} · Nivel máximo",
+        "levelOnly": "Nivel {{ level }}",
+        "account": "Monedas: {{ coins }} · Vidas: {{ lives }} / {{ max }}",
+        "grade": "Nota: {{ score }} · Aprobados: {{ passed }} · Desaprobados: {{ failed }}",
+        "gradeNoScore": "Aprobados: {{ passed }} · Desaprobados: {{ failed }}",
+        "attendance": "Asistencia: {{ percent }}% · Faltas: {{ absences }}",
+        "attendanceNoPercent": "Clases dadas: {{ classes }} · Faltas: {{ absences }}",
+        "ranking": "Posición: {{ position }} / {{ total }} · Percentil: {{ percentile }}"
       }
     }
   },
@@ -13675,6 +13755,17 @@
         "step1": "Créditos que el alumno puede usar ahora.",
         "step2": "Ya descuentan lo consumido y lo reservado.",
         "step3": "Ver 0 no siempre significa que no pueda usar IA: se verifica cada vez que la usa."
+      },
+      "aiReservedCredits": {
+        "title": "Créditos reservados",
+        "step1": "Créditos retenidos mientras una operación de IA está en curso o pendiente de conciliación.",
+        "step2": "No son consumo definitivo: al terminar se confirman o se liberan."
+      },
+      "studentProgressStaff": {
+        "title": "Progreso del alumno",
+        "step1": "Acá ves cómo va este alumno en el curso: su avance en el mapa, su nivel, sus monedas y vidas, su nota, su asistencia y su ranking.",
+        "step2": "Cada sección se abre con la flecha y muestra una línea con lo principal; además tenés la asistencia clase por clase y sus entregas prácticas.",
+        "step3": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento."
       },
       "aiStudentCreditColumns": {
         "title": "Columnas de créditos por alumno",
@@ -14399,7 +14490,7 @@
         "noRoster": "El padrón debe tener al menos un estudiante activo antes de activar el curso.",
         "calibration": "La calibración del curso debe estar aprobada antes de activarlo.",
         "forbidden": "No tenés permisos para activar este curso. La operación está reservada al Gestor y a los profesores con permiso de edición.",
-        "conflict": "El curso todavía no cumple todos los requisitos para activarse.",
+        "conflict": "El curso todavía no cumple los requisitos para activarse: tiene que estar en Borrador, tener al menos un estudiante activo en el padrón y, si usa IA, la calibración aprobada.",
         "generic": "No se pudo activar el curso. Intentá nuevamente en unos minutos."
       },
       "configErrors": {
@@ -14776,7 +14867,7 @@
       "addResource": "+ Añadir una actividad o recurso",
       "unavailableTitle": "Sección no disponible",
       "unavailableBody": "No se encontró la sección solicitada.",
-      "createSubsectionError": "No se pudo crear la subsección. Intentá nuevamente.",
+      "createSubsectionError": "No se pudo crear la subsección. Revisá el título y volvé a intentar; si sigue pasando, recargá la página.",
       "lockedContentBody": "Contenido bloqueado: cumplí los requisitos para desbloquearlo.",
       "breadcrumbSection": "Sección"
     },
@@ -15173,6 +15264,7 @@
       "studentNumber": "Legajo: {{ value }}",
       "irreversibleTitle": "Acción irreversible y auditada",
       "irreversibleBody": "El alumno dejará de participar en la cursada y perderá el acceso a las entregas de este curso. La baja queda registrada de forma auditada con tu usuario, fecha y el motivo que ingreses a continuación.",
+      "irreversibleBodyStaff": "El docente dejará de tener acceso a la gestión de este curso. La baja queda registrada de forma auditada con tu usuario, fecha y el motivo que ingreses a continuación.",
       "errorTitle": "Error",
       "reason": "Motivo de la baja",
       "reasonPlaceholder": "Ingresá la justificación o motivo de la baja (obligatorio, ej. abandono de cursada, solicitud del alumno)...",
@@ -15202,8 +15294,6 @@
         "role": "No se pudo actualizar el rol.",
         "group": "No se pudo actualizar el grupo.",
         "export": "Error al exportar participantes a CSV.",
-        "template": "No se pudo generar la plantilla CSV.",
-        "import": "Error al importar archivo CSV.",
         "reactivate": "No se pudo volver a activar al participante.",
         "reloadWarning": "No se pudo actualizar la nómina de participantes. Los datos mostrados pueden no estar actualizados."
       },
@@ -15214,11 +15304,11 @@
         "csvProcessed": "Padrón CSV procesado correctamente.",
         "added": "Se agregó {{ email }} al padrón.",
         "duplicate": "{{ email }} ya estaba en el padrón.",
-        "templateDownloaded": "Plantilla CSV descargada.",
         "reactivated": "Participante vuelto a activar correctamente."
       },
       "reactivateTitle": "Volver a activar al participante",
       "reactivateConfirmText": "¿Estás seguro de que querés volver a activar a este alumno en el curso? Volverá a tener acceso a la cursada.",
+      "reactivateConfirmTextStaff": "¿Estás seguro de que querés volver a activar a este docente en el curso? Volverá a tener acceso a la gestión de la cursada.",
       "confirmReactivate": "Confirmar reactivación",
       "cancelReactivate": "Cancelar",
       "retryReload": "Reintentar",
@@ -15284,8 +15374,7 @@
       "summary": "{{ count }} alumnos en el padrón",
       "exportErrorTitle": "No se pudo exportar el padrón",
       "paginationNoun": "alumnos",
-      "loadErrorFallback": "Error al cargar el padrón.",
-      "loadError": "No se pudieron obtener los alumnos del padrón. Verificá que el backend esté activo.",
+      "loadError": "No pudimos cargar el padrón de alumnos. Por favor, intentá nuevamente en unos minutos.",
       "noResultsDescription": "Probá ajustar la búsqueda o verificá que haya alumnos cargados para ese criterio.",
       "emptyDescription": "Todavía no se registraron alumnos en el padrón de este curso.",
       "exportError": "No se pudo generar el CSV del padrón. Intentalo nuevamente.",
@@ -15392,7 +15481,7 @@
         "reject": "La matrícula fue rechazada.",
         "withdraw": "La matrícula fue dada de baja."
       },
-      "decisionError": "No se pudo registrar la decisión. Intenta de nuevo."
+      "decisionError": "No se pudo registrar la decisión. Recargá la lista para ver si la inscripción ya cambió de estado y volvé a intentar."
     },
     "decisionModal": {
       "errorTitle": "No se pudo registrar la decisión",
@@ -18411,6 +18500,8 @@
     "markCorrectForGap": "Marcar como respuesta correcta para este hueco",
     "openTitle": "Consigna y rúbrica",
     "openHelp": "La corregís vos: el cuestionario se corrige en diferido.",
+    "aiCorrectionLabel": "Corregir con IA",
+    "aiCorrectionHint": "La IA propone una nota y una devolución para cada respuesta; vos decidís en la cola de corrección.",
     "promptLabel": "Qué tiene que hacer el alumno",
     "promptPlaceholder": "Ej.: «Explicalo con un ejemplo propio»",
     "rubricLabel": "Rúbrica (opcional)",
@@ -18857,7 +18948,7 @@
     },
     "title": "Corrección de preguntas abiertas",
     "expiredTitle": "Venció el plazo de corrección",
-    "expiredBody": "El intento ya se cerró sin nota, así que esa respuesta salió de tu cola y la nota no se guardó.",
+    "expiredBody": "Terminó el plazo para guardar notas, así que esa respuesta salió de tu cola y la nota no se guardó.",
     "staleTitle": "Esa respuesta ya no está en tu cola",
     "staleBody": "Esta respuesta ya no se puede corregir: salió de tu cola y la nota no se guardó. Recargá para ver el estado actual.",
     "searching": "Buscando respuestas pendientes...",
@@ -18901,8 +18992,10 @@
     },
     "group": {
       "untitled": "Desafío {{ position }}",
-      "due": "Vence la corrección {{ timeLeft }}",
-      "dueWithDate": "Vence la corrección {{ timeLeft }} ({{ when }})",
+      "teacherDue": "Tu plazo vence {{ timeLeft }}; después, las respuestas pasan a la IA",
+      "teacherDueWithDate": "Tu plazo vence {{ timeLeft }} ({{ when }})",
+      "closes": "La corrección cierra {{ timeLeft }}",
+      "closesWithDate": "La corrección cierra {{ timeLeft }} ({{ when }})",
       "progressLabel": "Avance de la corrección",
       "progress": "{{ done }} de {{ total }} corregidas"
     },
@@ -18938,6 +19031,7 @@
       "challengeGraded": "Era la última de esa entrega: la nota del desafío ya quedó calculada."
     },
     "suggestion": {
+      "title": "Sugerencia de la IA",
       "rubricSource": "La IA, con tu rúbrica:",
       "termsSource": "Por términos clave:",
       "rubricMet": "Cumple la rúbrica",
@@ -18953,8 +19047,16 @@
       "noMaterial": "Sin material para sugerir: corregila a mano.",
       "review": "La IA no pudo decidir: revisala vos.",
       "suspectTitle": "Respuesta sospechosa",
-      "suspectBody": "Parece traer instrucciones dirigidas a una IA. Leela con atención antes de corregirla.",
-      "handedToAi": "Si no la corregís, se asienta la sugerencia al cierre"
+      "suspectBody": "Parece traer instrucciones dirigidas a una IA. Leela con atención antes de corregirla."
+    },
+    "handoff": {
+      "badge": "En manos de la IA",
+      "settleableTitle": "Pasó a la IA",
+      "settleableBody": "Tiene una nota sugerida que el sistema puede asentar al cierre, solo si todas las respuestas pendientes de su entrega también la tienen. Si no, la entrega vence sin nota: corregila para asegurarte.",
+      "manualTitle": "Venció tu plazo",
+      "confirmBody": "La IA sugiere una nota, pero necesita que la confirmes. Aceptala o corregila antes del cierre, o la entrega vence sin nota.",
+      "termsBody": "Hay una nota sugerida por términos clave, pero el sistema no la asienta sola. Corregila antes del cierre o la entrega vence sin nota.",
+      "manualBody": "No tiene nota sugerida. Corregila antes del cierre o la entrega vence sin nota."
     },
     "feedback": {
       "sent": "Lo que le escribiste al alumno",
@@ -18967,7 +19069,11 @@
       "replaceConfirm": "Reemplazar",
       "replaceCancel": "Cancelar",
       "accept": "Aceptar sugerencia",
-      "acceptLabel": "Aceptar la sugerencia de la IA: {{ points }}"
+      "acceptLabel": "Aceptar la sugerencia de la IA: {{ points }}",
+      "acceptConfirmTitle": "¿Asentar la nota que sugiere la IA?",
+      "acceptConfirmMessage": "Se asienta {{ points }} / {{ scale }} como nota de esta respuesta, con la devolución que escribiste. Para cambiarla después vas a tener que indicar un motivo.",
+      "acceptConfirm": "Asentar nota sugerida",
+      "acceptCancel": "Cancelar"
     },
     "validation": {
       "reasonRequired": "Escribí el motivo de la modificación.",
@@ -19595,14 +19701,15 @@
   },
   "nodeWizard": {
     "title": "Asistente de nodo",
-    "subtitle": "Unidad, tipo, detalle y revisión antes de guardar",
+    "subtitle": "Unidad, tipo, detalle, prerrequisitos y revisión antes de guardar",
     "step": {
       "kind": "1. Qué crear",
       "section": "2. Unidad",
       "type": "3. Tipo",
       "detail": "4. Detalle",
-      "review": "5. Revisión",
-      "sectionForm": "2. Unidad"
+      "review": "6. Revisión",
+      "sectionForm": "2. Unidad",
+      "prerequisites": "5. Prerrequisitos"
     },
     "kindQuestion": "¿Qué querés crear?",
     "kindLabel": "Crear",
@@ -19706,7 +19813,18 @@
     "positionOnly": "Va a ser el primer nodo de «{{ unit }}».",
     "positionStart": "Primero de la unidad",
     "positionAfter": "Después de «{{ name }}»",
-    "positionEnd": "Último de la unidad (después de «{{ name }}»)"
+    "positionEnd": "Último de la unidad (después de «{{ name }}»)",
+    "nextPrerequisites": "Siguiente: prerrequisitos →",
+    "backPrerequisites": "← Prerrequisitos",
+    "prerequisites": {
+      "title": "¿Qué hay que completar antes de «{{ name }}»?",
+      "hint": "Marcá uno o varios nodos de cualquier unidad y agregalos juntos a la regla: el orden en el mapa no limita la elección. Los que no se pueden pedir dicen por qué. Empieza con el nodo anterior de la unidad; podés cambiarlo o quitarlo.",
+      "newNode": "Nodo nuevo",
+      "noneBody": "Ningún nodo del curso puede ser prerrequisito de este todavía. Podés crearlo sin prerrequisitos y agregarlos después.",
+      "candidatesTitle": "Nodos que puede pedir",
+      "invalidTitle": "Hay prerrequisitos que no se pueden pedir",
+      "blockedTitle": "Falta corregir la regla"
+    }
   },
   "courseMap": {
     "zoneRules": "Reglas",
@@ -19729,7 +19847,7 @@
     "dragOnSibling": "Soltá para intercambiar con «{{ name }}»",
     "dragOnUnit": "Soltá para mover el nodo a «{{ name }}»",
     "draggingNode": "Moviendo «{{ name }}»",
-    "swapSaved": "Intercambiamos los nodos y sus prerrequisitos",
+    "swapSaved": "Intercambiamos el orden de los nodos; sus prerrequisitos no cambiaron",
     "swapFailed": "No pudimos intercambiar los nodos",
     "moveSaved": "El nodo se movió de unidad",
     "moveFailed": "No pudimos mover el nodo",
@@ -19918,7 +20036,11 @@
     "zoneDeleteInnerFirst": "Para borrarla, primero borrá las subsecciones que tiene adentro.",
     "shortcutTraverse": "Recorrer nodos y controles",
     "shortcutNeighbor": "Navegar al nodo vecino",
-    "editRules": "Reglas"
+    "editRules": "Reglas",
+    "openGraphEditor": "Editar en el mapa de aprendizaje",
+    "openGraphEditorAria": "Editar la regla de «{{ name }}» en el mapa de aprendizaje",
+    "cannotConnectReason": "No se puede crear el prerrequisito: el nodo de origen {{ reason }}.",
+    "moveRejected": "No se puede mover el nodo: {{ reason }}."
   },
   "entityEditor": {
     "challengeList": {
@@ -20014,8 +20136,20 @@
     "materialSourceLabel": "¿De dónde sale el contenido?",
     "materialSourceUnit": "Material de la unidad",
     "materialSourceUnitHint": "Elegí un archivo que ya está cargado en esta unidad.",
+    "materialSourceTitleRequired": "Escribí un título antes de cargar o crear el contenido.",
     "materialSourceNew": "Archivo",
     "materialSourceNewHint": "PDF, presentación, documento o imagen que se sube al curso.",
+    "materialSourceLink": "Enlace",
+    "materialSourceLinkHint": "Una página web que el alumno abre en otra pestaña.",
+    "materialSourceVideo": "Video externo",
+    "materialSourceVideoHint": "Video externo con vista previa.",
+    "singleResourceLimitTitle": "Ya hay contenido vinculado",
+    "singleResourceLimit": "Cada contenido teórico admite un solo archivo o recurso. Eliminá el actual antes de agregar otro.",
+    "externalResourceSubtitle": "El recurso se publicará en esta sección.",
+    "externalResourceTitle": "Título",
+    "externalResourceUrl": "URL",
+    "externalResourceUrlPlaceholder": "https://…",
+    "externalResourceError": "Ingresá una URL válida (http o https).",
     "linkedResourceMark": "Recurso enlazado",
     "linkedResourceToast": "Recurso enlazado con éxito",
     "missingResourceTitle": "No encontramos el recurso nuevo",
@@ -20087,17 +20221,6 @@
     "newChallengeBody": "Te llevamos al Motor con la configuración que ya elegiste en los paneles. Al guardarlo, vuelve asignado a este nodo.",
     "challengeOpening": "Abriendo el editor de desafíos…",
     "challengeAuthoringUnavailable": "No podés crear desafíos con tu rol actual. Podés elegir uno existente.",
-    "materialSourceLink": "Enlace",
-    "materialSourceLinkHint": "Una página web que el alumno abre en otra pestaña.",
-    "materialSourceVideo": "Video externo",
-    "materialSourceVideoHint": "YouTube o Vimeo, con vista previa.",
-    "singleResourceLimitTitle": "Ya hay contenido vinculado",
-    "singleResourceLimit": "Cada contenido teórico admite un solo archivo o recurso. Eliminá el actual antes de agregar otro.",
-    "externalResourceSubtitle": "El recurso se publicará en esta sección.",
-    "externalResourceTitle": "Título",
-    "externalResourceUrl": "URL",
-    "externalResourceUrlPlaceholder": "https://…",
-    "externalResourceError": "Ingresá una URL válida (http o https).",
     "materialSourceRichContent": "Contenido enriquecido",
     "materialSourceRichContentHint": "Escribí, pegá o subí un archivo HTML para esta lectura.",
     "materialSourceRichContentMarkdown": "Texto o Markdown",
@@ -20164,7 +20287,8 @@
       "emptyTitle": "Este grupo no tiene roadmaps visibles",
       "emptyBody": "Este grupo todavía no puede ver ningún roadmap. Asignale al menos uno desde la configuración de visibilidad de los roadmaps."
     },
-    "tabBadges": "Insignias"
+    "tabBadges": "Insignias",
+    "tabGraph": "Mapa de aprendizaje"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -20546,8 +20670,8 @@
     "zoneAddFailed": "No se pudo crear la zona",
     "sessionRequired": "Tu sesión no está activa. Iniciá sesión para guardar tu progreso.",
     "syncArchived": "El curso está archivado: sus unidades ya no se sincronizan con los contenidos del curso.",
-    "syncNothing": "No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.",
-    "syncForbidden": "Solo el profesor a cargo de la materia puede sincronizar sus unidades.",
+    "syncNothing": "No hay unidades para agregar al roadmap. Revisá que la materia tenga unidades cargadas y que esté habilitada la actualización del roadmap.",
+    "syncForbidden": "No podés sincronizar estas unidades. Pedile al profesor a cargo de la materia que lo haga.",
     "syncDown": "Los contenidos del curso no responden en este momento, así que las unidades quedaron como estaban. Intentá de nuevo más tarde.",
     "syncInconsistent": "Las secciones de este curso tienen datos inconsistentes, así que no se pudieron actualizar las unidades. Reintentar no lo resuelve: pedile a quien administra el curso que revise las secciones.",
     "syncRejected": "No se pudo procesar la sincronización de las unidades. Reintentar no lo resuelve: si el problema continúa, contactá a soporte.",
@@ -20696,8 +20820,8 @@
     }
   },
   "requirementsPicker": {
-    "subtitleNode": "Elegí los nodos que el alumno tiene que completar antes. Cualquier otro nodo obligatorio del curso puede ser prerrequisito.",
-    "subtitleUnit": "Elegí las unidades que el alumno tiene que completar antes. Solo las unidades anteriores pueden ser prerrequisito.",
+    "subtitleNode": "Definí qué debe completar el alumno antes de ingresar.",
+    "subtitleUnit": "Definí qué debe completar el alumno antes de ingresar.",
     "back": "Volver",
     "open": "Elegir prerrequisitos",
     "loading": "Cargando el mapa del curso…",
@@ -20713,12 +20837,11 @@
     "headingUnitPrefix": "Prerrequisitos de la unidad",
     "kindNode": "Nodo",
     "kindUnit": "Unidad",
-    "canvasHintNode": "Unidades y nodos del curso. Marcá los nodos que el alumno tiene que completar antes.",
-    "canvasHintUnit": "Unidades del curso en orden. Marcá las que el alumno tiene que completar antes.",
-    "noneTitle": "No hay nada antes",
-    "noneBody": "Este elemento no tiene otros antes: no puede pedir prerrequisitos.",
+    "canvasHintNode": "Unidades y nodos del curso. Marcá uno o varios nodos y agregalos juntos a la regla; los que no se pueden elegir dicen por qué.",
+    "canvasHintUnit": "Unidades del curso. Marcá una o varias y agregalas juntas a la regla; las que no se pueden elegir dicen por qué.",
+    "noneTitle": "No hay candidatos",
+    "noneBody": "Ningún otro elemento del curso puede ser prerrequisito de este.",
     "sideTitle": "Regla de prerrequisitos",
-    "droppedTitle": "Se quitaron prerrequisitos guardados",
     "droppedBody": "{{ n }} elementos de la regla guardada ya no existen o no se pueden exigir. No se van a guardar.",
     "picked": "Marcados ({{ n }})",
     "pickedEmpty": "Todavía no marcaste ninguno.",
@@ -20756,7 +20879,9 @@
       "itemsCount": "{{ n }} nodos",
       "label": "Elementos que pueden ser prerrequisito",
       "self": "Es este mismo: no puede ser prerrequisito",
-      "later": "Va después: no puede ser prerrequisito"
+      "blocked": "«{{ name }}» no puede ser prerrequisito: {{ reason }}.",
+      "inRule": "Ya está en la regla",
+      "refused": "No se puede: {{ reason }}"
     },
     "announce": {
       "picked": "«{{ name }}» marcado como prerrequisito.",
@@ -20766,7 +20891,16 @@
       "groupMarked": "Grupo {{ n }} marcado para agrupar.",
       "groupUnmarked": "Grupo {{ n }} desmarcado.",
       "marked": "«{{ name }}» marcado para agrupar.",
-      "unmarked": "«{{ name }}» desmarcado."
+      "unmarked": "«{{ name }}» desmarcado.",
+      "batchMarked": "«{{ name }}» agregado a la selección ({{ n }} marcados).",
+      "batchUnmarked": "«{{ name }}» quitado de la selección ({{ n }} marcados).",
+      "batchApplied": "{{ count }} elementos agregados a «{{ group }}».",
+      "batchNothing": "Los elementos marcados ya estaban en la regla: no cambió nada.",
+      "batchRejected": "No se agregó nada: hay elementos que no se pueden pedir.",
+      "activeGroup": "«{{ group }}» es ahora el grupo activo.",
+      "groupCreated": "Grupo creado: lo próximo que elijas se agrega ahí.",
+      "discarded": "Cambios descartados.",
+      "combined": "Regla combinada aplicada."
     },
     "editingTitle": "Selección de prerrequisitos",
     "editingLead": "El alumno tiene que completar, en este orden:",
@@ -20788,7 +20922,153 @@
       "blocked": "No se puede elegir: cerraría un ciclo de prerrequisitos.",
       "expandAria": "Mostrar el contenido de «{{ name }}»",
       "collapseAria": "Ocultar el contenido de «{{ name }}»",
-      "collapsedCount": "{{ n }} elementos"
+      "collapsedCount": "{{ n }} elementos",
+      "any": "Cualquiera de",
+      "all": "Todas estas",
+      "empty": "Vacío: elegí elementos de la lista.",
+      "fill": "Agregar acá",
+      "filling": "Agregando acá",
+      "removeAria": "Quitar el grupo y dejar sus elementos",
+      "anyOf": "Cualquiera de:",
+      "allOf": "Todas estas:"
+    },
+    "headingNode": "Prerrequisitos de {{ name }}",
+    "headingUnit": "Prerrequisitos de {{ name }}",
+    "invalidTitle": "Hay prerrequisitos guardados que ya no son válidos",
+    "invalidBody": "{{ n }} elementos de la regla guardada ya no se pueden pedir. Siguen en la regla, marcados como no válidos: quitalos para poder guardar.",
+    "invalidBlock": "Quitá los prerrequisitos no válidos antes de guardar.",
+    "invalidNote": "No válido: {{ reason }}",
+    "activeGroup": "Grupo activo",
+    "useAsActive": "Agregar acá",
+    "useAsActiveAria": "Usar «{{ group }}» como grupo activo de la selección",
+    "batch": {
+      "title": "Selección ({{ n }})",
+      "empty": "Marcá elementos en el mapa para agregarlos juntos a la regla.",
+      "target": "Se agregan a: {{ group }}",
+      "applyActive": "Agregar al grupo activo",
+      "applyAnd": "Agregar como grupo Y",
+      "applyOr": "Agregar como grupo O",
+      "clear": "Limpiar selección",
+      "rejectedTitle": "No se agregó nada",
+      "rejectedBody": "Estos elementos no se pueden pedir y la regla no cambió:",
+      "rejectedRow": "«{{ name }}»: {{ reason }}",
+      "groupMissing": "El grupo activo ya no existe. Elegí otro grupo y volvé a aplicar."
+    },
+    "backToMap": "Volver al mapa",
+    "candidatesUnits": "Unidades disponibles",
+    "candidatesNodes": "Nodos disponibles",
+    "searchUnit": "Buscar unidad",
+    "searchUnitPlaceholder": "Buscar unidad…",
+    "searchNode": "Buscar nodo",
+    "searchNodePlaceholder": "Buscar nodo…",
+    "filter": {
+      "label": "Mostrar",
+      "all": "Todas",
+      "available": "Disponibles",
+      "picked": "Seleccionadas",
+      "allNodes": "Todos",
+      "pickedNodes": "Seleccionados"
+    },
+    "currentUnit": "Unidad actual",
+    "currentNode": "Nodo actual",
+    "noMatches": "Nada coincide con la búsqueda o el filtro.",
+    "nodeOne": "{{ n }} nodo",
+    "nodeMany": "{{ n }} nodos",
+    "short": {
+      "cycle": "Crearía una dependencia circular",
+      "other": "No se puede usar como prerrequisito"
+    },
+    "card": {
+      "picked": "Elegido como prerrequisito",
+      "unavailable": "No disponible",
+      "why": "Por qué no se puede elegir «{{ name }}»",
+      "showContents": "Ver contenido",
+      "hideContents": "Ocultar contenido",
+      "moreContents": "+ {{ n }} más",
+      "view": "ver",
+      "viewAria": "Ver el contenido de {{ name }}",
+      "contents": "Contenido de la unidad",
+      "hideAria": "Ocultar el contenido de {{ name }}",
+      "requires": "Requiere {{ n }}",
+      "less": "Mostrar menos"
+    },
+    "ruleTitle": "Regla de desbloqueo",
+    "unlock": {
+      "questionUnit": "¿Cómo se desbloquea esta unidad?",
+      "questionNode": "¿Cómo se desbloquea este nodo?",
+      "auto": "Automáticamente",
+      "rules": "Con prerrequisitos",
+      "match": "Cumplimiento",
+      "all": "Todas",
+      "allNodes": "Todos",
+      "any": "Cualquiera",
+      "matchHelpUnit": "Todas: debe completar cada unidad elegida. Cualquiera: alcanza con completar una.",
+      "matchHelpNode": "Todos: debe completar cada nodo elegido. Cualquiera: alcanza con completar uno."
+    },
+    "pickedUnits": "Unidades seleccionadas",
+    "pickedNodes": "Nodos seleccionados",
+    "pickHintUnit": "Elegí unidades de la lista: un clic las agrega.",
+    "pickHintNode": "Elegí nodos de la lista: un clic los agrega.",
+    "advanced": "Configuración avanzada",
+    "advancedHint": "Combiná elementos en grupos, por ejemplo Unidad 2 y (Unidad 3 o Unidad 4).",
+    "summary": {
+      "openUnit": "La unidad estará disponible automáticamente.",
+      "openNode": "El nodo estará disponible automáticamente.",
+      "all": "Para acceder a {{ name }}, el alumno debe completar:",
+      "any": "Para acceder a {{ name }}, debe completar al menos uno:",
+      "groupAny": "al menos uno de: {{ items }}",
+      "groupAll": "todos estos: {{ items }}",
+      "xp": "Necesita al menos {{ xp }} XP.",
+      "xpToo": "Además necesita {{ xp }} XP.",
+      "none": "Sin prerrequisitos",
+      "one": "Requiere {{ name }}",
+      "allUnits": "Requiere las {{ n }} unidades seleccionadas",
+      "anyUnits": "Requiere cualquiera de las {{ n }} unidades",
+      "allNodes": "Requiere los {{ n }} nodos seleccionados",
+      "anyNodes": "Requiere cualquiera de los {{ n }} nodos",
+      "xpOnly": "Requiere un mínimo de XP",
+      "advanced": "Regla avanzada",
+      "combined": "Regla combinada"
+    },
+    "cancelShort": "Cancelar",
+    "unsaved": "Cambios sin guardar",
+    "access": {
+      "title": "Configuración de acceso",
+      "noneUnits": "Ninguna unidad seleccionada",
+      "noneNodes": "Ningún nodo seleccionado",
+      "oneUnit": "1 unidad seleccionada",
+      "manyUnits": "{{ n }} unidades seleccionadas",
+      "oneNode": "1 nodo seleccionado",
+      "manyNodes": "{{ n }} nodos seleccionados",
+      "match": "¿Qué debe completar?",
+      "addXp": "+ XP mínimo",
+      "removeXp": "Quitar la condición de XP"
+    },
+    "advancedClose": "Cerrar la configuración avanzada",
+    "advancedRoot": "Regla principal",
+    "advancedRootMatch": "La regla principal pide",
+    "groupCount": "{{ n }} elementos",
+    "noGroups": "Todavía no hay grupos.",
+    "placeAria": "Dónde va «{{ name }}»",
+    "natural": {
+      "lead": "Debe completar: {{ rule }}",
+      "and": "y",
+      "or": "o",
+      "anyOf": "una de estas: {{ items }}",
+      "allOf": "todas estas: {{ items }}"
+    },
+    "combine": {
+      "title": "Combinar condiciones",
+      "hint": "Creá combinaciones como: Unidad 2 y (Unidad 3 o Unidad 4).",
+      "edit": "Editar combinación",
+      "close": "Cerrar",
+      "places": "Dónde va cada elemento",
+      "emptyGroup": "Vacío: mové elementos a este grupo.",
+      "noGroups": "Todavía no hay grupos. Creá uno y mové elementos.",
+      "preview": "Así queda",
+      "rootAll": "Debe completar TODAS:",
+      "rootAny": "Debe completar CUALQUIERA DE:",
+      "apply": "Aplicar regla"
     }
   },
   "inventoryRm": {
@@ -21490,11 +21770,11 @@
     },
     "subtitle": "Creá y administrá las preguntas disponibles.",
     "import": {
-      "open": "Importar desde archivo",
-      "title": "Importar preguntas desde un archivo",
-      "intro": "Cargá varias preguntas de una vez en el banco de este curso desde una planilla de Excel, un CSV o una exportación de Moodle (Moodle XML o GIFT). Las preguntas con errores se informan y las demás se importan; una pregunta que ya importaste antes no se repite.",
+      "open": "Importar/Exportar",
+      "title": "Importar/Exportar preguntas",
+      "intro": "Importá preguntas desde un archivo o exportá el banco del curso.",
       "template": {
-        "title": "Descargá la plantilla",
+        "title": "Si usás Excel o CSV, descargá la plantilla",
         "body": "Tiene una columna por dato y un ejemplo de cada tipo: opción múltiple, verdadero/falso, respuesta corta, numérica y abierta.",
         "download": {
           "xlsx": "Descargar plantilla de Excel",
@@ -21507,17 +21787,17 @@
         "moodle": "¿Tus preguntas están en Moodle? No necesitás la plantilla: exportalas desde el banco de preguntas de Moodle en formato «Moodle XML» o «GIFT» y subí ese archivo."
       },
       "file": {
-        "title": "Elegí el archivo completado",
-        "choose": "Elegir archivo",
-        "hint": "Una planilla .xlsx o .csv, o una exportación de Moodle .xml o .gift (.txt), de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
+        "title": "Elegí una acción",
+        "choose": "Importar",
+        "hint": "Un archivo .json, .xlsx, .csv, .gift, .xml o .txt, de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
         "selected": "Archivo elegido:",
         "remove": "Quitar",
-        "send": "Importar",
+        "send": "Confirmar importación",
         "sending": "Importando…"
       },
       "invalidFile": {
         "title": "No se puede importar ese archivo",
-        "extension": "Tiene que ser una planilla .xlsx o .csv, o una exportación de Moodle .xml, .gift o .txt.",
+        "extension": "Tiene que ser un archivo .xlsx, .csv, .json, .xml, .gift o .txt.",
         "empty": "El archivo está vacío.",
         "size": "El archivo pasa el máximo de {{ maxSize }}."
       },
@@ -21527,7 +21807,7 @@
         "format": "Ese formato no se puede importar. Formatos admitidos: {{ allowed }}.",
         "tooLarge": "El archivo pasa el máximo de {{ max }}.",
         "encoding": "El archivo no está en UTF-8. Si es un CSV, en Excel guardalo como «CSV UTF-8 (delimitado por comas)»; si es un GIFT, guardalo con la codificación UTF-8. Después volvé a subirlo.",
-        "malformed": "No se puede leer el archivo. Si es un CSV, revisá que no haya comillas sin cerrar ni columnas repetidas; si es de Excel, que esté guardado como .xlsx (el .xls de Excel 97-2003 no se admite); si es de Moodle, que sea la exportación en Moodle XML o GIFT, sin cambios.",
+        "malformed": "No se puede leer el archivo. Para JSON, usá el respaldo exportado por el banco (schema_version: 1); para Excel o CSV, respetá la plantilla; para Moodle, usá XML o GIFT.",
         "headerMissing": "Faltan columnas obligatorias: {{ columns }}.",
         "headerUnknown": "El archivo tiene columnas que no reconocemos: {{ columns }}. Usá los nombres de la plantilla.",
         "tooManyRows": "El archivo tiene más de {{ max }} preguntas. Dividilo en varios archivos.",
@@ -21549,7 +21829,7 @@
         "duplicatesBody": "Estas filas no crearon una pregunta nueva: la pregunta ya estaba en tu banco.",
         "duplicatesCaption": "Filas cuya pregunta ya estaba en el banco, con la pregunta y un botón para verla",
         "errorsTitle": "No se importaron",
-        "errorsBody": "Corregí estas filas en tu planilla y volvé a subir el archivo: las preguntas que ya se importaron no se repiten.",
+        "errorsBody": "Corregí las preguntas indicadas y volvé a subir el archivo: las preguntas que ya se importaron no se repiten.",
         "errorsCaption": "Filas que no se importaron, con la columna y el motivo de cada error",
         "row": "Fila",
         "column": "Columna",
@@ -21572,6 +21852,21 @@
           "errorsCaption": "Preguntas que no se importaron, con su número y su nombre en el archivo y el motivo de cada error",
           "unknownReason": "La pregunta no se pudo importar."
         }
+      }
+    },
+    "export": {
+      "open": "Exportar",
+      "format": "Formato",
+      "download": "Descargar",
+      "cancel": "Cancelar",
+      "downloading": "Descargando…",
+      "failedTitle": "No se descargó el banco",
+      "formats": {
+        "json": "JSON (respaldo completo)",
+        "xlsx": "Excel (.xlsx)",
+        "csv": "CSV",
+        "gift": "Moodle GIFT",
+        "xml": "Moodle XML"
       }
     }
   },
@@ -26222,11 +26517,11 @@
       "subtitle": "Encuestas académicas de satisfacción y retroalimentación para la mejora continua.",
       "loading": "Cargando encuestas pendientes...",
       "errorTitle": "Error al cargar las encuestas",
+      "loadError": "No pudimos cargar las encuestas pendientes. Tocá Reintentar; si sigue pasando, probá de nuevo en unos minutos.",
       "retry": "Reintentar",
       "emptyTitle": "¡Estás al día!",
       "emptyDescription": "No tienes encuestas pendientes de completar en este momento.",
-      "startSurvey": "Completar evaluación",
-      "loadError": "No se pudieron cargar las encuestas pendientes."
+      "startSurvey": "Completar evaluación"
     },
     "respond": {
       "sectionLabel": "Sección {{ n }}",
@@ -27986,6 +28281,325 @@
       "datasetsRejected": "Revisá los datos iniciales: deben poder cargarse sobre el esquema del ejercicio.",
       "rejected": "No se guardó la configuración porque la corrección no pudo validarla. Revisá los campos señalados y volvé a guardar. Tu contenido se conserva.",
       "ddlSchemaHint": "Definí solo la estructura inicial, sin incluir las tablas que debe crear el alumno. El motor actual exige un esquema inicial y no admite una base vacía."
+    }
+  },
+  "prerequisitePolicy": {
+    "reason": {
+      "missing": "ya no existe en el curso",
+      "self": "es este mismo elemento",
+      "optional": "es opcional y el alumno puede saltearlo",
+      "boundary": "es un inicio o fin de unidad que arma el sistema",
+      "containment": "contiene a este elemento o está dentro de él",
+      "cycle": "formaría un ciclo de prerrequisitos"
+    },
+    "reasonList": "{{ first }} (y {{ n }} motivos más)"
+  },
+  "graphEditor": {
+    "title": "Mapa de aprendizaje",
+    "subtitle": "Elegí un nodo para ver y editar su regla de desbloqueo. Las flechas muestran las reglas guardadas.",
+    "loading": "Cargando el mapa de aprendizaje…",
+    "loadErrorTitle": "No se pudo abrir el mapa",
+    "loadErrorBody": "Volvé a intentar en unos segundos. Si sigue fallando, revisá tu sesión.",
+    "retry": "Reintentar",
+    "emptyTitle": "Todavía no hay nodos",
+    "emptyBody": "Agregá nodos a las unidades del curso para armar sus reglas acá.",
+    "toolbar": "Herramientas del mapa",
+    "mode": {
+      "label": "Modo",
+      "select": "Seleccionar",
+      "connect": "Relacionar"
+    },
+    "filter": {
+      "label": "Ver",
+      "all": "Todas las relaciones",
+      "requires": "Solo prerrequisitos",
+      "info": "Solo informativas"
+    },
+    "showHidden": "Mostrar relaciones ocultas",
+    "node": {
+      "optional": "opcional"
+    },
+    "graph": {
+      "caption": "Mapa de aprendizaje del curso",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "zoomReset": "Restablecer vista",
+      "requires": "Requiere",
+      "unlocks": "Habilita",
+      "inCycle": "Forma parte de un ciclo",
+      "connecting": "Origen de la relación",
+      "pickTarget": "Origen elegido. Elegí el destino.",
+      "proposed": "Elegí el tipo de relación en la barra de arriba.",
+      "cancelled": "Relación cancelada",
+      "selected": "Seleccionado",
+      "minimap": "Minimapa",
+      "rejected": {
+        "self": "Un nodo no puede relacionarse consigo mismo.",
+        "duplicate": "Esa relación ya está dibujada.",
+        "cycle": "No se puede relacionar: formaría un ciclo."
+      }
+    },
+    "relations": {
+      "title": "Relaciones",
+      "empty": "No hay relaciones para mostrar con este filtro.",
+      "requires": "«{{ target }}» requiere «{{ source }}»",
+      "directed": "«{{ source }}» → «{{ target }}»: {{ label }}",
+      "symmetric": "«{{ source }}» y «{{ target }}»: {{ label }}",
+      "hidden": "{{ text }} (oculta)",
+      "selectHint": "Elegí una relación para editarla en el panel."
+    },
+    "pending": {
+      "pair": "Nueva relación: «{{ source }}» → «{{ target }}»",
+      "type": "Tipo",
+      "requiresType": "Requiere · bloquea",
+      "add": "Agregar relación",
+      "cancel": "Cancelar",
+      "invalid": "No se puede crear esa relación: ya existe o no corresponde a estos nodos.",
+      "title": "Crear relación",
+      "more": "Más opciones…",
+      "newTitle": "Nueva relación",
+      "notSaved": "Pendiente: todavía no se guardó.",
+      "source": "Origen",
+      "target": "Destino",
+      "create": "Crear relación",
+      "duplicate": "ya existe esta relación",
+      "sentence": {
+        "REQUIRES": "«{{ target }}» requiere «{{ source }}»",
+        "RECOMMENDS": "«{{ source }}» recomienda «{{ target }}»",
+        "BELONGS_TO": "«{{ source }}» pertenece a «{{ target }}»",
+        "PART_OF": "«{{ source }}» es parte de «{{ target }}»",
+        "RELATED_TO": "«{{ source }}» y «{{ target }}» se relacionan"
+      },
+      "createShort": "Crear"
+    },
+    "panel": {
+      "tabData": "Datos",
+      "tabRule": "Regla de desbloqueo",
+      "empty": "Elegí un nodo del mapa para ver su regla.",
+      "otherDrafts": "Cambios sin guardar en: {{ names }}.",
+      "tabUnlock": "Desbloqueo"
+    },
+    "data": {
+      "name": "Nombre",
+      "mandatory": "Obligatorio para completar la unidad",
+      "editHint": "Los demás datos del nodo se editan en el mapa del curso.",
+      "nameHint": "Entre {{ min }} y {{ max }} caracteres.",
+      "nameTooShort": "El nombre necesita al menos {{ n }} caracteres.",
+      "nameTooLong": "El nombre admite hasta {{ n }} caracteres.",
+      "mandatoryHint": "Solo un nodo obligatorio puede ser prerrequisito de otro.",
+      "mandatoryFixed": "Este tipo de nodo mantiene su valor de obligatorio.",
+      "errorTitle": "No se guardaron los datos",
+      "saveFailed": "Los datos no se guardaron. Volvé a intentar; lo que escribiste sigue acá.",
+      "save": "Guardar datos",
+      "saving": "Guardando…"
+    },
+    "rule": {
+      "root": "Principal",
+      "subgroup": "Subgrupo {{ n }}",
+      "opLabel": "Cómo se combina {{ group }}",
+      "opAnd": "Todos (Y)",
+      "opOr": "Alguno (O)",
+      "xpLabel": "XP mínimo de {{ group }} (opcional)",
+      "xpAtLeast": "≥ {{ xp }} XP",
+      "removeLeafAria": "Quitar requisito {{ name }}",
+      "removeGroup": "Quitar subgrupo",
+      "removeGroupAria": "Quitar {{ group }} y dejar sus elementos",
+      "contains": "Contiene {{ group }}",
+      "addRequirement": "+ Requisito",
+      "addSubgroup": "+ Subgrupo",
+      "unlocksWith": "Se desbloquea con",
+      "discard": "Descartar cambios",
+      "save": "Guardar regla",
+      "unitRules": "Prerrequisitos de la unidad «{{ unit }}»",
+      "configure": "Configurar prerrequisitos",
+      "unitContext": "Unidad: {{ unit }}",
+      "issue": {
+        "empty-group": "Hay un grupo vacío: agregale elementos o quitalo antes de guardar.",
+        "duplicate-element": "Un grupo repite el mismo requisito: quitá el repetido.",
+        "too-deep": "La regla anida grupos más de lo permitido: simplificala."
+      }
+    },
+    "picker": {
+      "unit": "Unidad",
+      "allUnits": "Todas las unidades"
+    },
+    "status": {
+      "clean": "Sin cambios: la regla es la guardada.",
+      "unsaved": "Cambios sin guardar.",
+      "saving": "Guardando la regla…",
+      "saved": "Regla guardada.",
+      "saveFailed": "La regla no se guardó. Volvé a intentar; tus cambios siguen acá."
+    },
+    "announce": {
+      "connectOn": "Modo relacionar: elegí el origen y después el destino.",
+      "connectOff": "Modo seleccionar.",
+      "selected": "«{{ name }}», {{ unit }}. Se desbloquea con: {{ rule }}.",
+      "leafRemoved": "«{{ name }}» quitado de la regla (sin guardar).",
+      "subgroupAdded": "{{ group }} creado y activo.",
+      "discarded": "Cambios descartados.",
+      "saved": "Regla de «{{ name }}» guardada.",
+      "pending": "Relación propuesta: «{{ source }}» → «{{ target }}». Elegí el tipo.",
+      "pendingCancelled": "Relación cancelada; no se creó nada.",
+      "requiresDrafted": "«{{ source }}» agregado a la regla de «{{ target }}». Guardá la regla para confirmarlo.",
+      "dataSaved": "Datos de «{{ name }}» guardados.",
+      "leafAdded": "Se agregó {{ name }} a {{ group }}."
+    },
+    "edge": {
+      "title": "Relación",
+      "opened": "Editando la relación: {{ text }}.",
+      "label": "Etiqueta",
+      "labelHint": "Vacía usa el nombre del tipo de relación.",
+      "visible": "Visible para el alumno",
+      "errorTitle": "No se pudo aplicar el cambio",
+      "save": "Guardar",
+      "saved": "Relación guardada.",
+      "saveFailed": "La relación no se guardó. Volvé a intentar; tus cambios siguen acá.",
+      "remove": "Quitar relación",
+      "removeTitle": "¿Quitar esta relación?",
+      "removeMessage": "Se quita solo «{{ text }}». Las demás relaciones entre estos nodos siguen.",
+      "removeConfirm": "Quitar relación",
+      "removeCancel": "Cancelar",
+      "removed": "Relación quitada: {{ text }}.",
+      "removeFailed": "La relación no se quitó. Volvé a intentar.",
+      "requiresExplain": "«{{ source }}» es un requisito de la regla de «{{ target }}». Se cambia desde esa regla.",
+      "requiresPending": "Ya está fuera del borrador de «{{ target }}». Guardá esa regla para confirmarlo.",
+      "editRule": "Editar regla completa",
+      "removeFromDraft": "Quitar del borrador",
+      "removedFromDraft": "«{{ source }}» quitado del borrador de «{{ target }}». Guardá la regla para confirmarlo.",
+      "close": "Cerrar",
+      "kicker": "Relación",
+      "labelPlaceholder": "Usa el nombre del tipo",
+      "removeShort": "Quitar",
+      "editRuleShort": "Editar regla",
+      "belongs": "Pertenece a la regla de desbloqueo de «{{ target }}».",
+      "leaving": "Ya no está en el borrador de «{{ target }}»: se quita al guardar esa regla.",
+      "back": "Volver",
+      "origin": "Origen",
+      "destination": "Destino",
+      "infoExplain": "Relación informativa: no bloquea el acceso.",
+      "removeRelation": "Eliminar relación",
+      "belongsOrigin": "Esta relación forma parte de la regla de desbloqueo del nodo de origen.",
+      "pendingTitle": "Pendiente de eliminación",
+      "pendingBody": "La relación se eliminará cuando guardes los cambios de la regla.",
+      "undo": "Deshacer",
+      "undone": "Se restauró la relación."
+    },
+    "leave": {
+      "title": "¿Salir sin guardar las reglas?",
+      "message": "Hay reglas sin guardar en: {{ names }}. Si salís, se descartan.",
+      "discard": "Descartar y salir",
+      "stay": "Seguir editando"
+    },
+    "canvas": {
+      "collapsed": "«{{ unit }}» colapsada: sus nodos quedan ocultos.",
+      "expanded": "«{{ unit }}» expandida.",
+      "unlocksWith": "Se desbloquea con {{ rule }}",
+      "draft": "La regla tiene cambios sin guardar",
+      "draftShort": "sin guardar",
+      "source": "Origen de la relación",
+      "pickTarget": "Origen: «{{ name }}». Elegí el destino.",
+      "nodeCount": "{{ n }} nodos",
+      "emptyUnit": "Sin nodos todavía.",
+      "view": {
+        "collapsedAnnounce": "«{{ unit }}» colapsada.",
+        "summaryAnnounce": "«{{ unit }}» resumida: se ven los nodos de entrada y los hitos.",
+        "expandedAnnounce": "«{{ unit }}» expandida: se ven todos sus nodos."
+      },
+      "expandAria": "Expandir «{{ unit }}»",
+      "collapseAria": "Colapsar «{{ unit }}»",
+      "addFirstNode": "+ Agregar primer nodo",
+      "showMore": "+{{ n }} más",
+      "summarise": "Resumir",
+      "onPath": "Forma parte del recorrido del nodo seleccionado",
+      "fit": "Ajustar",
+      "zoomTools": "Zoom del mapa",
+      "grouped": "{{ n }} relaciones",
+      "groupExpanded": "Se expandieron las regiones para ver cada relación.",
+      "bus": {
+        "requires": "{{ n }} requisitos",
+        "info": "{{ n }} relaciones"
+      },
+      "handle": "Arrastrá desde acá hasta otro nodo para relacionarlos",
+      "dragStarted": "Relacionando desde «{{ name }}»: soltá sobre otro nodo, o Escape para cancelar."
+    },
+    "legend": {
+      "label": "Tipos de línea",
+      "requires": "Requiere",
+      "recommends": "Recomienda",
+      "related": "Relacionado"
+    },
+    "unit": {
+      "kind": "Región del mapa",
+      "biome": "Bioma",
+      "noBiome": "Sin bioma",
+      "order": "Orden",
+      "nodes": "Nodos",
+      "orderShort": "Orden {{ n }}",
+      "rulesShort": "Prerrequisitos"
+    },
+    "connections": {
+      "title": "Conexiones ({{ n }})",
+      "label": "Conexiones",
+      "incoming": "Entrantes",
+      "outgoing": "Salientes"
+    },
+    "inspector": {
+      "open": "Inspector",
+      "close": "Ocultar el inspector"
+    },
+    "unlock": {
+      "stateLabel": "Estado",
+      "stateAuto": "Se desbloquea automáticamente",
+      "stateEmpty": "Sin requisitos todavía",
+      "stateAll": "Requiere todos los requisitos",
+      "stateAny": "Requiere cualquiera de los requisitos",
+      "question": "¿Cómo se desbloquea?",
+      "auto": "Automático",
+      "rules": "Con requisitos",
+      "autoNote": "Disponible automáticamente",
+      "group": "Grupo de requisitos",
+      "active": "Activo",
+      "match": "Cumplimiento",
+      "matchHelp": "Todos: el alumno cumple cada requisito (Y). Cualquiera: alcanza con uno (O).",
+      "all": "Todos",
+      "any": "Cualquiera",
+      "xp": "XP mínimo",
+      "optional": "Opcional",
+      "xpAria": "XP mínimo (opcional)",
+      "xpPlaceholder": "Sin mínimo",
+      "xpHelp": "Además de los requisitos, el alumno necesita al menos este XP.",
+      "requirements": "Requisitos",
+      "add": "+ Agregar",
+      "addMenu": "Agregar a los requisitos",
+      "addRequirement": "Requisito",
+      "addSubgroup": "Subgrupo",
+      "noRequirements": "Todavía no hay requisitos. Usá «+ Agregar».",
+      "leafKind": "Nodo requerido",
+      "subgroupMeta": "{{ mode }} · {{ n }} elementos",
+      "addSelected": "Agregar ({{ n }})",
+      "countOne": "{{ n }} requisito",
+      "countMany": "{{ n }} requisitos",
+      "info": "Más información",
+      "pickerTitle": "Agregar requisito",
+      "searchLabel": "Buscar nodo",
+      "searchPlaceholder": "Buscar nodo…",
+      "unit": "Unidad",
+      "added": "✓ Ya está en la regla",
+      "noResults": "No encontramos nodos con esos filtros.",
+      "tooMany": "Mostrando {{ shown }} de {{ total }}. Refiná la búsqueda.",
+      "createGroup": "+ Crear grupo",
+      "done": "Listo",
+      "more": "+ {{ n }} más",
+      "less": "Mostrar menos",
+      "pickerSubtitle": "Buscá y elegí un nodo como requisito.",
+      "results": "Resultados"
+    },
+    "footer": {
+      "unsaved": "Sin guardar",
+      "saved": "Guardado",
+      "saving": "Guardando…",
+      "discard": "Descartar",
+      "save": "Guardar"
     }
   }
 }

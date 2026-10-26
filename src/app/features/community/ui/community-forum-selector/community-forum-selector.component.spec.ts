@@ -117,6 +117,17 @@ describe('CommunityForumSelectorComponent', () => {
     expect(spy).toHaveBeenCalledWith('f-3');
   });
 
+  it('emits an empty id when the person activates the selected forum, to unselect it', () => {
+    fixture.componentRef.setInput('selectedForumId', 'f-2');
+    fixture.detectChanges();
+    const spy = vi.fn();
+    component.forumSelected.subscribe(spy);
+
+    itemButton(1)?.click();
+
+    expect(spy).toHaveBeenCalledWith('');
+  });
+
   it('falls back to the first forum when the selected id is no longer listed', () => {
     fixture.componentRef.setInput('selectedForumId', 'gone');
     fixture.detectChanges();
