@@ -206,6 +206,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         )
       : [];
   });
+  protected readonly capabilityCatalogVersion = computed<number | null>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return null;
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner()
+      ? (response.catalog_version ?? null)
+      : null;
+  });
   protected readonly rejectedCapabilities = computed<ParameterRejection[]>(() => {
     if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
     const response = this.capabilitiesResource.value();
@@ -221,6 +228,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       return;
     }
     this.createParameterError.set(null);
+    this.capabilityOwner.set('T12_BACKOFFICE');
     this.isCreateDrawerOpen.set(true);
   }
 

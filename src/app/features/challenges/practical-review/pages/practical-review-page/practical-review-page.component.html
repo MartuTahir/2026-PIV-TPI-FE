@@ -106,6 +106,7 @@
               <ng-container [ngTemplateOutlet]="reviewMarkContent" />
             }
             @if (view() === 'ready') {
+              <ng-container [ngTemplateOutlet]="evaluationContent" />
               @if (gradingFeedback().published || gradingFeedback().draft) {
                 <app-grading-feedback
                   [view]="gradingFeedback()"
@@ -119,12 +120,12 @@
                   (discardDraft)="discardFeedbackDraft()"
                 />
               }
-              <!-- How the result was computed comes first, so the technical feedback is in view
-                   without scrolling past the other blocks. -->
-              <ng-container [ngTemplateOutlet]="evaluationContent" />
-              @if (!(gradingFeedback().published || gradingFeedback().draft)) {
-                <!-- The technical block measures what the internal grader found. When the LLM
-                     evaluator graded the attempt, its own feedback above is the feedback. -->
+              @if (
+                correctionData() ||
+                inlineResult() ||
+                !(gradingFeedback().published || gradingFeedback().draft)
+              ) {
+                <!-- Preserve available technical evidence alongside the published narrative. -->
                 <ng-container [ngTemplateOutlet]="feedbackContent" />
               }
             }
@@ -458,6 +459,27 @@
           />
           @if (breakdown(); as result) {
             <app-result-breakdown [breakdown]="result" [rectified]="!!current()?.rectification" />
+          } @else if (breakdownLoading() || correctionLoading()) {
+            <p role="status">{{ 'practicalReview.breakdown.loading' | t }}</p>
+            <generic-skeleton variant="text" [lines]="3" />
+          } @else if (breakdownFailed() || correctionFailure()) {
+            <generic-callout tone="danger" [title]="'practicalReview.breakdown.failed' | t">
+              {{ 'practicalReview.breakdown.failedBody' | t }}
+              <generic-button action variant="secondary" size="sm" (click)="reloadBreakdown()">
+                {{ 'practicalReview.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else {
+            <p role="status">{{ 'practicalReview.breakdown.unavailable' | t }}</p>
+          }
+          @if (breakdown() && llmCriteria.isLoading()) {
+            <p role="status">{{ 'practicalReview.breakdown.loading' | t }}</p>
+          } @else if (breakdown() && llmCriteria.error()) {
+            <generic-callout tone="danger" [title]="'practicalReview.breakdown.labelsFailed' | t">
+              <generic-button action variant="secondary" size="sm" (click)="llmCriteria.reload()">
+                {{ 'practicalReview.retry' | t }}
+              </generic-button>
+            </generic-callout>
           }
           <section
             aria-labelledby="ai-evaluation-title"
@@ -499,6 +521,7 @@
       </generic-section-card>
       <app-review-metrics
         mode="details"
+        [showTechnicalQuality]="!!correctionData()"
         [effectiveScore]="attemptScore()"
         [originalScore]="originalScore()"
         [verdict]="current()?.verdict ?? null"

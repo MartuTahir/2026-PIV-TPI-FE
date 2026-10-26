@@ -64,6 +64,12 @@ describe('ReviewMetricsComponent', () => {
     ]);
   });
 
+  it('omits nonexistent technical quality while preserving delivery information', () => {
+    render({ mode: 'details', showTechnicalQuality: false, quality: null, late: false });
+    expect(component.visibleMetrics().map(metric => metric.id)).toEqual(['delivery']);
+    expect(host.querySelector('[data-metric="quality"]')).toBeNull();
+  });
+
   it('labels the original score when the penalized score is missing', () => {
     render({ originalScore: 100, effectiveScore: null });
 

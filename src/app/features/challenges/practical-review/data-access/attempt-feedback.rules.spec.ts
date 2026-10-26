@@ -700,17 +700,15 @@ describe('resultBreakdown', () => {
     expect(remaining).toEqual(groupFindings(dimensions));
   });
 
-  it('preserves the academic threshold and its inclusivity without named criteria', () => {
-    for (const criteria of [[], [{ criterionId: 'tests', label: null, score: 50 }]]) {
-      const view = resultBreakdown(
-        dimensions,
-        result({ approvalThreshold: '6', maxScore: '10', thresholdInclusive: true, criteria }),
-      );
-      expect(view?.kind).toBe('dimensions');
-      expect(view?.passingThreshold).toBe(60);
-      expect(view?.thresholdInclusive).toBe(true);
-      expect(view?.total).toBe(42);
-    }
+  it('preserves the academic threshold and its inclusivity without criteria', () => {
+    const view = resultBreakdown(
+      dimensions,
+      result({ approvalThreshold: '6', maxScore: '10', thresholdInclusive: true, criteria: [] }),
+    );
+    expect(view?.kind).toBe('dimensions');
+    expect(view?.passingThreshold).toBe(60);
+    expect(view?.thresholdInclusive).toBe(true);
+    expect(view?.total).toBe(42);
   });
 
   it('prefers the named criteria Motor keeps, with their minimums and the threshold', () => {
@@ -752,15 +750,97 @@ describe('resultBreakdown', () => {
       belowMinimum: true,
       feedback: '7 of 14',
     });
-    expect(design).toMatchObject({ grader: 'ai', state: 'pending' });
+    expect(design).toMatchObject({ grader: 'ai', state: 'unavailable' });
   });
 
-  it('falls back to the dimensions while a criterion has no name', () => {
+  it('keeps criteria even when a label is absent', () => {
     const view = resultBreakdown(
       dimensions,
       result({ criteria: [{ criterionId: 'tests', label: null, score: 50 }] }),
     );
-    expect(view?.kind).toBe('dimensions');
+    expect(view?.kind).toBe('criteria');
+    expect(view?.rows[0]).toMatchObject({ label: 'tests', score: 50 });
+  });
+
+  it('joins pinned names by id and preserves incomplete mixed results without calculating numbers', () => {
+    const view = resultBreakdown(
+      undefined,
+      result({
+        criteria: [
+          {
+            criterionId: 'tests',
+            label: 'Tests',
+            source: 'DETERMINISTIC',
+            score: 0,
+            contribution: 0,
+          },
+          { criterionId: 'design', label: ' ', source: 'NON_DETERMINISTIC', score: null },
+        ],
+      }),
+      [
+        {
+          criterionId: 'design',
+          label: 'Pinned design',
+          description: 'Original expectations',
+          weight: '35',
+        },
+      ],
+    );
+    expect(view?.rows).toHaveLength(2);
+    expect(view?.rows[0]).toMatchObject({
+      score: 0,
+      contribution: 0,
+      weight: null,
+      grader: 'automatic',
+    });
+    expect(view?.rows[1]).toMatchObject({
+      label: 'Pinned design',
+      description: 'Original expectations',
+      weight: 35,
+      score: null,
+      contribution: null,
+      minimum: null,
+      grader: 'ai',
+    });
+  });
+
+  it('uses only published criterion identities and pinned weights when numeric results are absent', () => {
+    const view = resultBreakdown(
+      undefined,
+      result(),
+      [
+        { criterionId: 'design', label: 'Pinned design', description: 'Original', weight: 35 },
+        { criterionId: 'unused', label: 'Not evaluated', description: '', weight: 65 },
+      ],
+      {
+        grade: 85,
+        content: {
+          summary: 'Published',
+          criteria: [{ criterionId: 'design', feedback: 'Score 90 in prose' }],
+          comments: [],
+        },
+      },
+    );
+    expect(view?.rows).toHaveLength(1);
+    expect(view?.rows[0]).toMatchObject({
+      label: 'Pinned design',
+      weight: 35,
+      score: null,
+      contribution: null,
+      minimum: null,
+      state: 'unavailable',
+      feedback: 'Score 90 in prose',
+      testsTotal: null,
+    });
+    expect(view?.total).toBeNull();
+  });
+
+  it('does not create result rows from a pinned rubric alone', () => {
+    expect(
+      resultBreakdown(undefined, result(), [
+        { criterionId: 'design', label: 'Design', description: '', weight: 100 },
+      ]),
+    ).toBeNull();
   });
 
   it('returns null when no source can be shown', () => {
