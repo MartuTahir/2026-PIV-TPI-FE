@@ -583,7 +583,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   );
   /** Telegram and Discord groups that are ready to join. */
   readonly connectedGroups = computed(() => {
-    const view = this.groupsResource.value();
+    // A failed read (the user may not manage this course) counts as no groups, and never throws.
+    const view = this.groupsResource.hasValue() ? this.groupsResource.value() : undefined;
     if (!view) return 0;
     return (
       Number(view.telegram_ready && !!view.telegram_join_url) +

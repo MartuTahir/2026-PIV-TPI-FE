@@ -37,11 +37,13 @@ class ExternalGroupsServiceStub {
     isLoading: ReturnType<typeof signal<boolean>>;
     error: ReturnType<typeof signal<unknown>>;
     value: ReturnType<typeof signal<undefined>>;
+    hasValue: () => boolean;
   } {
     return {
       isLoading: signal(false),
       error: signal<unknown>(null),
       value: signal(undefined),
+      hasValue: (): boolean => false,
     };
   }
 
@@ -600,6 +602,7 @@ describe('CohortSettingsPageComponent', () => {
     vi.spyOn(groups, 'watch').mockReturnValue({
       isLoading: signal(false),
       error: signal<unknown>(null),
+      hasValue: () => true,
       value: signal({
         telegram_ready: true,
         telegram_join_url: 'https://t.me/+abc',
@@ -612,6 +615,26 @@ describe('CohortSettingsPageComponent', () => {
     withGroups.detectChanges();
 
     expect(withGroups.componentInstance.connectedGroups()).toBe(2);
+  });
+
+  it('counts no groups, and does not break, when reading them is forbidden', () => {
+    const groups = TestBed.inject(ExternalGroupsService) as unknown as {
+      watch: () => unknown;
+    };
+    vi.spyOn(groups, 'watch').mockReturnValue({
+      isLoading: signal(false),
+      error: signal<unknown>({ status: 403 }),
+      hasValue: () => false,
+      // Like an Angular resource in error, which throws when its value is read.
+      value: () => {
+        throw new Error('The resource is in error');
+      },
+      reload: vi.fn(),
+    });
+    const forbidden = TestBed.createComponent(CohortSettingsPageComponent);
+    forbidden.detectChanges();
+
+    expect(forbidden.componentInstance.connectedGroups()).toBe(0);
   });
 
   it('shows only the settings form, with the parameters in their own nav tab', () => {
