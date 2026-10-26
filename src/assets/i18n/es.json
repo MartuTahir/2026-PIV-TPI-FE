@@ -24063,7 +24063,13 @@
         "generating": "Abriendo Discord…",
         "unlink": "Desvincular",
         "unlinkConfirmTitle": "¿Desvincular Discord?",
-        "unlinkConfirmMessage": "Ya no vas a recibir avisos personales en Discord. Podés volver a vincularlo cuando quieras."
+        "unlinkConfirmMessage": "Ya no vas a recibir avisos personales en Discord. Podés volver a vincularlo cuando quieras.",
+        "dmUnreachableTitle": "Atención: mensajes directos no entregados",
+        "dmUnreachable": "Habilitá mensajes directos del bot o unite al servidor del curso para recibir alertas.",
+        "goToInvitations": "Ver invitaciones a servidores",
+        "callbackConfirming": "Confirmando la vinculación con Discord…",
+        "callbackCancelled": "Cancelaste la autorización de Discord.",
+        "callbackInvalid": "La vinculación de Discord venció o no contiene los parámetros esperados."
       },
       "matrix": {
         "categoryHeader": "Categoría",
@@ -24178,7 +24184,10 @@
       "linkTelegramBot": "Vincular bot de Telegram",
       "expiresAt": "Vence: {{ date }}",
       "loadError": "No se pudieron cargar los grupos del curso.",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "inviteBotConfirming": "Confirmando la instalación del bot en Discord…",
+      "inviteBotCancelled": "Cancelaste la instalación del bot en Discord.",
+      "inviteBotInvalid": "La invitación del bot venció o faltan parámetros requeridos."
     },
     "courseAlerts": {
       "title": "Alertas Tempranas de Inactividad",

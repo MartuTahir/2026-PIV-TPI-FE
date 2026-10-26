@@ -136,6 +136,26 @@
             </generic-button>
           }
         </div>
+        @if (isDiscordDmUnreachable()) {
+          <div class="integration-extra">
+            <generic-callout
+              tone="gold"
+              [title]="'notifications.personalPreferences.discord.dmUnreachableTitle' | t"
+            >
+              <p>{{ 'notifications.personalPreferences.discord.dmUnreachable' | t }}</p>
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                routerLink="/notifications"
+                [queryParams]="{ tab: 'invitations' }"
+              >
+                <generic-icon name="arrow-right" [size]="16" />
+                {{ 'notifications.personalPreferences.discord.goToInvitations' | t }}
+              </a>
+            </generic-callout>
+          </div>
+        }
       </article>
 
       <!-- Both chimes live in one card. Each switch still saves on its own. -->
