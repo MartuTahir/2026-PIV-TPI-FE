@@ -882,6 +882,7 @@
               [sections]="rulePickerOptions().sections"
               [selected]="selecting() ? ruleLeafIds() : []"
               [selecting]="selecting()"
+              [startCollapsed]="true"
               (toggled)="toggleRuleLeaf($event)"
               (cleared)="cancelRuleSelection()"
             />

@@ -397,6 +397,8 @@ export class PrerequisitePickerComponent {
   readonly selected = input<readonly string[]>([]);
   /** Whether the teacher is choosing: outside it nothing is picked, but every header still folds. */
   readonly selecting = input(false);
+  /** Start with every section folded; the node rule starts compact and expands on demand. */
+  readonly startCollapsed = input(false);
   /** Accessible name of the whole list. */
   readonly label = input('');
 
@@ -405,9 +407,10 @@ export class PrerequisitePickerComponent {
   /** Esc while selecting: the caller drops the pick it owns. */
   readonly cleared = output<void>();
 
-  /** Every unit and subsection: the picker starts with the whole list folded. */
-  /** Sections the teacher closed; it starts with every section open. */
-  private readonly closed = linkedSignal<ReadonlySet<string>>(() => new Set<string>());
+  /** Sections the teacher closed; it starts folded only when the host asks for it. */
+  private readonly closed = linkedSignal<ReadonlySet<string>>(() =>
+    this.startCollapsed() ? new Set(this.sectionIds(this.sections())) : new Set<string>(),
+  );
 
   private readonly orders = computed(
     () => new Map(this.selected().map((id, index) => [id, index + 1])),
@@ -436,6 +439,14 @@ export class PrerequisitePickerComponent {
     visit(this.sections(), 0);
     return rows;
   });
+
+  /** Every section of the tree, so a collapsed start can close the nested ones too. */
+  private sectionIds(sections: readonly PrerequisiteSection[]): string[] {
+    return sections.flatMap(section => [
+      section.element.id,
+      ...this.sectionIds(section.sections),
+    ]);
+  }
 
   isOpen(sectionId: string): boolean {
     return !this.closed().has(sectionId);

@@ -848,10 +848,20 @@ export class EntityEditorDialogComponent implements OnInit {
     this.ruleMode.set(this.initialRuleMode());
 
     this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
-    if (this.isNew() && !this.initialAvailableFrom() && !this.initialAvailableUntil()) {
-      // A new node opens now and closes a week later; both dates stay editable.
-      this.availableFromField.set(dateTimeFieldValue());
-      this.availableUntilField.set(dateTimeFieldValue(undefined, 7));
+    if (this.isNew()) {
+      // Every new node opens now and closes a week later; each bound is editable and a value
+      // already provided by the host wins.
+      const now = new Date();
+      this.availableFromField.set(
+        this.initialAvailableFrom()
+          ? isoToLocalDateTime(this.initialAvailableFrom())
+          : dateTimeFieldValue(now),
+      );
+      this.availableUntilField.set(
+        this.initialAvailableUntil()
+          ? isoToLocalDateTime(this.initialAvailableUntil())
+          : dateTimeFieldValue(now, 7),
+      );
     } else {
       this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
       this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
