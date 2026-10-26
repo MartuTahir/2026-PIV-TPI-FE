@@ -21,7 +21,7 @@ import {
   untracked,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -127,6 +127,7 @@ import {
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 
 export type { QuizSelection } from '../../ui/quiz-composer/quiz-composer.models';
 
@@ -304,6 +305,7 @@ export class ComposeQuizPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly title = inject(Title);
   private readonly i18n = inject(I18nPort);
+  private readonly courses = inject(CoursesService);
   private previousChallengeId: string | undefined;
   private draftSequence = 0;
   private editorSession = 0;
@@ -380,6 +382,25 @@ export class ComposeQuizPageComponent {
   readonly editorDiscardPending = signal(false);
   /** Whether the editor drawer is on screen: it hides while its discard question is asked. */
   readonly editorOpen = computed(() => this.editor() !== null && !this.editorDiscardPending());
+  /**
+   * HU123: the course the editor writes for, read when it opens: the page is reused across
+   * challenges, so the first visit's snapshot may be stale.
+   */
+  private readonly editorCourseId = signal<string | undefined>(undefined);
+  private readonly editorCourse = rxResource({
+    params: () => this.editorCourseId(),
+    stream: ({ params }) => this.courses.getCohortById(params),
+  });
+  /**
+   * HU123: whether an open question may ask the AI correction. Strict: only an explicit `true` of
+   * this same course; while it loads, or if it fails, the switch stays hidden.
+   */
+  readonly courseHasAi = computed(() => {
+    const courseId = this.editorCourseId();
+    if (!courseId || !this.editorCourse.hasValue()) return false;
+    const cohort = this.editorCourse.value();
+    return cohort.id === courseId && cohort.aiEnabled === true;
+  });
   /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
   readonly editorProblems = signal<string[]>([]);
   /** How the quiz list shows: one line per question, or compact cards in a grid. */
@@ -1505,6 +1526,10 @@ export class ComposeQuizPageComponent {
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
     this.editorProblems.set([]);
+    this.editorCourseId.set(
+      readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null).courseCohortId ??
+        undefined,
+    );
     this.editor.set({ ...state, session: ++this.editorSession });
   }
 

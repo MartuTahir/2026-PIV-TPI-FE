@@ -284,6 +284,7 @@
               [fieldErrors]="type === state.type ? state.fieldErrors : {}"
               [key]="'editor-' + session + '-' + type"
               [columns]="true"
+              [courseHasAi]="courseHasAi()"
             />
           </div>
         }

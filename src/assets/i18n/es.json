@@ -17766,6 +17766,8 @@
     "markCorrectForGap": "Marcar como respuesta correcta para este hueco",
     "openTitle": "Consigna y rúbrica",
     "openHelp": "La corregís vos: el cuestionario se corrige en diferido.",
+    "aiCorrectionLabel": "Corregir con IA",
+    "aiCorrectionHint": "La IA propone una nota y una devolución para cada respuesta; vos decidís en la cola de corrección.",
     "promptLabel": "Qué tiene que hacer el alumno",
     "promptPlaceholder": "Ej.: «Explicalo con un ejemplo propio»",
     "rubricLabel": "Rúbrica (opcional)",

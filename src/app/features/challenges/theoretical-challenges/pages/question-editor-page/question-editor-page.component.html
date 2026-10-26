@@ -47,6 +47,7 @@
         <app-theory-item-form
           class="editor-form"
           [columns]="true"
+          [courseHasAi]="courseHasAi()"
           [type]="type"
           [item]="seedFor(type)"
           [fieldErrors]="type === selectedType() ? fieldErrors() : {}"

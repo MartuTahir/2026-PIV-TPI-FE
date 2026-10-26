@@ -17564,6 +17564,8 @@
     "markCorrectForGap": "Marque como resposta correta para esta lacuna",
     "openTitle": "Slogan e rubrica",
     "openHelp": "Você corrige: o questionário é corrigido com atraso.",
+    "aiCorrectionLabel": "Corrigir com IA",
+    "aiCorrectionHint": "A IA sugere uma nota e um retorno para cada resposta; você decide na fila de correção.",
     "promptLabel": "O que o aluno tem que fazer?",
     "promptPlaceholder": "Ex: \"Explique com seu próprio exemplo\"",
     "rubricLabel": "Rubrica (opcional)",

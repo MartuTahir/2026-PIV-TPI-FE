@@ -17766,6 +17766,8 @@
     "markCorrectForGap": "Mark as the correct answer for this gap",
     "openTitle": "Prompt and rubric",
     "openHelp": "You grade it: the quiz is graded later.",
+    "aiCorrectionLabel": "Correct with AI",
+    "aiCorrectionHint": "The AI suggests a score and feedback for each answer; you decide in the correction queue.",
     "promptLabel": "What the student has to do",
     "promptPlaceholder": "E.g.: «Explain it with your own example»",
     "rubricLabel": "Rubric (optional)",

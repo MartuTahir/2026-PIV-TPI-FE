@@ -35,6 +35,7 @@ import {
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { bankUrl, routeCohortId } from '../../data-access/course-bank';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -116,6 +117,17 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
 
   /** HU111: the course whose bank the question belongs to; the editor goes back there. */
   private readonly cohortId = routeCohortId();
+
+  private readonly course = inject(CohortContextFacade);
+
+  /**
+   * Whether this course has AI, which an open answer needs to ask the AI correction. Strict: the
+   * cohort in context must be this route's course, or the switch would follow a stale one.
+   */
+  readonly courseHasAi = computed(() => {
+    const cohort = this.course.cohort();
+    return !!cohort && cohort.id === this.cohortId() && cohort.aiEnabled === true;
+  });
 
   /** The bank to go back to: the tab of the course. */
   readonly bankLink = computed(() => bankUrl(this.cohortId()));

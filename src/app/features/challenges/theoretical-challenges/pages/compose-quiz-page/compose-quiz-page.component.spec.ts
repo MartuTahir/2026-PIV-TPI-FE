@@ -16,6 +16,7 @@ import { expect, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { EditableContent, TeacherContent } from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { ItemCategoryService } from '../../data-access/item-category.service';
@@ -111,6 +112,8 @@ describe('ComposeQuizPageComponent', () => {
     affectedContents: [],
   };
   let fetchAll: ReturnType<typeof vi.fn>;
+  /** HU123: the course the composer writes for; without AI unless a test says otherwise. */
+  let getCohortById: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     compose = vi
@@ -126,6 +129,7 @@ describe('ComposeQuizPageComponent', () => {
     updateItem = vi.fn().mockReturnValue(of({ ...firstDetail, itemVersionId: 11 }));
     previewImpact = vi.fn().mockReturnValue(of(erratum));
     fetchAll = vi.fn().mockReturnValue(of([firstQuestion, secondQuestion]));
+    getCohortById = vi.fn().mockReturnValue(of({ id: courseCohortId, aiEnabled: false }));
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -142,6 +146,7 @@ describe('ComposeQuizPageComponent', () => {
           useValue: { getItem, createItem, updateItem, fetchAll, previewImpact },
         },
         { provide: ActivatedRoute, useValue: route },
+        { provide: CoursesService, useValue: { getCohortById } },
         {
           provide: ItemCategoryService,
           useValue: { categories: { value: (): never[] => [], hasValue: (): boolean => true } },
@@ -776,6 +781,27 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.editor()?.type).toBeNull();
       expect(page.editor()?.visited).toEqual([]);
+    });
+
+    it('offers the AI correction of a new open question in a course with AI, on by default (HU123)', async () => {
+      getCohortById.mockReturnValue(of({ id: courseCohortId, aiEnabled: true }));
+      await start();
+
+      createOpenAnswer('HTTP no guarda estado.');
+
+      expect(getCohortById).toHaveBeenCalledWith(courseCohortId);
+      const [draft] = page.selected();
+      expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(true);
+    });
+
+    it('offers no AI correction in a course without AI and sends nothing about it (HU123)', async () => {
+      await start();
+
+      createOpenAnswer('HTTP no guarda estado.');
+
+      const [draft] = page.selected();
+      expect(draft.kind === 'draft' && draft.request).toBeTruthy();
+      expect(draft.kind === 'draft' && 'aiCorrection' in draft.request).toBe(false);
     });
 
     it('lists what is missing instead of adding an incomplete question', async () => {

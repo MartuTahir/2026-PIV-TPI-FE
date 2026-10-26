@@ -34,6 +34,7 @@ import {
   GenericInput,
   GenericSelect,
   GenericSelectOption,
+  GenericSwitch,
   GenericTextarea,
   GenericFitPage,
 } from '@2026-p4-fe/ui';
@@ -470,6 +471,7 @@ interface FormSeed {
   openRubric: string;
   openGradingInstructions: string;
   openRubricRef: RubricRef | null;
+  aiCorrection: boolean;
   clozeText: string;
   clozeBlanks: ClozeBlankDraft[];
   calcVariables: CalculatedVariableDraft[];
@@ -505,6 +507,7 @@ const BLANK_SEED: FormSeed = {
   openRubric: '',
   openGradingInstructions: '',
   openRubricRef: null,
+  aiCorrection: true,
   clozeText: '',
   clozeBlanks: [],
   calcVariables: [newCalculatedVariable()],
@@ -630,6 +633,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       seed.openRubric = criterion?.rubric ?? '';
       seed.openGradingInstructions = criterion?.gradingInstructions ?? '';
       seed.openRubricRef = criterion?.gradingInstructions ? (criterion.rubricRef ?? null) : null;
+      seed.aiCorrection = item.aiCorrection === true;
       break;
     }
     case 'CLOZE': {
@@ -689,6 +693,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     GenericInput,
     GenericSelect,
     GenericFitPage,
+    GenericSwitch,
     GenericTextarea,
     HelpHintComponent,
     TPipe,
@@ -718,6 +723,9 @@ export class TheoryItemFormComponent {
    * editor without scrolling. Content marked `formLead` goes above the statement.
    */
   readonly columns = input(false);
+
+  /** Whether the course has AI: only then an open answer offers the AI correction switch. */
+  readonly courseHasAi = input(false);
 
   private readonly seed = computed(() => seedFrom(this.item()));
 
@@ -848,6 +856,8 @@ export class TheoryItemFormComponent {
   readonly openGradingInstructions = linkedSignal(() => this.seed().openGradingInstructions);
   /** The predefined rubric the grading criterion still is, if any. */
   readonly openRubricRef = linkedSignal(() => this.seed().openRubricRef);
+  /** Whether the AI suggests a score and feedback for each answer; a new question starts on. */
+  readonly aiCorrection = linkedSignal(() => this.seed().aiCorrection);
   /** The default rubric the criterion filled in by itself on a new question, or null. */
   private readonly autoCriterion = signal<{ text: string; ref: RubricRef | null } | null>(null);
 
@@ -1014,6 +1024,7 @@ export class TheoryItemFormComponent {
       openRubric: this.openRubric(),
       openGradingInstructions: this.openGradingInstructions(),
       openRubricRef: this.openRubricRef(),
+      aiCorrection: this.aiCorrection(),
       clozeText: this.clozeText(),
       clozeBlanks: this.clozeBlanks(),
       calcVariables: this.calcVariables(),
@@ -1836,6 +1847,10 @@ export class TheoryItemFormComponent {
       type,
       payload,
       ...(criterion === undefined ? {} : { criterion }),
+      // Without AI the switch is not shown: the field is left out so an update keeps the saved value.
+      ...(type === 'OPEN_ANSWER' && this.courseHasAi()
+        ? { aiCorrection: this.aiCorrection() }
+        : {}),
     };
   }
 

@@ -402,8 +402,10 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                       [editable]="current.status === 'IN_REVIEW'"
                       [selectable]="current.status === 'IN_REVIEW'"
                       [selected]="selectedIds().has(question.id)"
-                      [busy]="busyIds().has(question.id) || working()"
+                      [busy]="busyIds().has(question.id) || working() || importing()"
                       [highlighted]="highlightedIds().has(question.id)"
+                      [aiCorrection]="aiCorrectionOf(question.id)"
+                      (aiCorrectionChange)="setAiCorrection(question.id, $event)"
                       (selectedChange)="select(question.id, $event)"
                       (action)="act(question, $event)"
                     />
@@ -734,6 +736,39 @@ export class DraftReviewPageComponent {
     return current ? importableQuestions(current) : [];
   });
 
+  /**
+   * Open questions the professor imports without the AI correction, by question id. The draft does
+   * not store the choice, so a reload goes back to asking it for all of them.
+   */
+  private readonly aiCorrectionOff = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * Whether an open question is imported asking the AI correction; this page is only reachable in
+   * a course with AI, so it is on unless the professor turned it off.
+   * @param questionId the question of the draft
+   * @returns the choice for that question
+   */
+  protected aiCorrectionOf(questionId: string): boolean {
+    return !this.aiCorrectionOff().has(questionId);
+  }
+
+  /**
+   * Keeps the professor's choice of the AI correction of a question for the import.
+   * @param questionId the question of the draft
+   * @param enabled whether it is imported asking the AI correction
+   */
+  protected setAiCorrection(questionId: string, enabled: boolean): void {
+    this.aiCorrectionOff.update(off => {
+      const next = new Set(off);
+      if (enabled) {
+        next.delete(questionId);
+      } else {
+        next.add(questionId);
+      }
+      return next;
+    });
+  }
+
   /** HU111: the bank of the course of the request, where the questions land. */
   protected readonly bankLink = computed(() => bankUrl(this.cohortId()));
 
@@ -1003,7 +1038,14 @@ export class DraftReviewPageComponent {
       .pipe(
         concatMap(question => {
           // The questions arrive without a category: the professor sorts them from the bank.
-          const request = toImportedItem(question, generationRequestId, courseCohortId);
+          const request = toImportedItem(
+            question,
+            generationRequestId,
+            courseCohortId,
+            [],
+            Math.random,
+            this.aiCorrectionOf(question.id),
+          );
           const result: Observable<ImportResult> = request
             ? this.importer.importItem(request, courseCohortId).pipe(
                 map(({ created, outsideCourse }): ImportResult => ({

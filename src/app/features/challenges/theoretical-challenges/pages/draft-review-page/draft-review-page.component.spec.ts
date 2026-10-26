@@ -9,7 +9,7 @@ import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericSwitch } from '@2026-p4-fe/ui';
 
 import { DraftQuestion, DraftView } from '../../data-access/question-generator.models';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
@@ -506,6 +506,69 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
 
     expect(text(fixture)).toContain('1 creadas en tu banco.');
     expect(text(fixture)).toContain('1 ya estaban importadas.');
+  });
+
+  describe('AI correction of the open questions on import', () => {
+    const openQuestion = (id: string, position: number): DraftQuestion =>
+      question({
+        id,
+        position,
+        type: 'OPEN_ANSWER',
+        correctAnswer: undefined,
+        expectedAnswer: 'Una estructura LIFO',
+        reviewStatus: 'APPROVED',
+      });
+
+    const approvedDraft = (): DraftView =>
+      draftOf(
+        [
+          openQuestion('q-1', 1),
+          openQuestion('q-2', 2),
+          question({ id: 'q-3', position: 3, reviewStatus: 'APPROVED' }),
+        ],
+        { status: 'APPROVED' },
+      );
+
+    const switches = (fixture: ComponentFixture<DraftReviewPageComponent>): GenericSwitch[] =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericSwitch))
+        .map(element => element.componentInstance as GenericSwitch);
+
+    const importAll = (fixture: ComponentFixture<DraftReviewPageComponent>): void => {
+      click(fixture, 'Importar al banco');
+      answer(fixture, 'Importar 3');
+    };
+
+    it('offers one switch per open question, on by default', () => {
+      const fixture = render(approvedDraft());
+
+      expect(switches(fixture).map(candidate => candidate.checked())).toEqual([true, true]);
+    });
+
+    it('imports the open questions asking the AI correction and no other type', () => {
+      importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
+      const fixture = render(approvedDraft());
+
+      importAll(fixture);
+
+      const requests = importItem.mock.calls.map(call => call[0] as object);
+      expect(requests[0]).toMatchObject({ type: 'OPEN_ANSWER', aiCorrection: true });
+      expect(requests[1]).toMatchObject({ type: 'OPEN_ANSWER', aiCorrection: true });
+      expect(requests[2]).not.toHaveProperty('aiCorrection');
+    });
+
+    it('imports without the AI correction the question the professor turned off', () => {
+      importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
+      const fixture = render(approvedDraft());
+
+      switches(fixture)[1].checked.set(false);
+      fixture.detectChanges();
+      importAll(fixture);
+
+      const requests = importItem.mock.calls.map(call => call[0] as object);
+      expect(requests[0]).toMatchObject({ aiCorrection: true });
+      expect(requests[1]).toMatchObject({ aiCorrection: false });
+    });
   });
 
   describe('HU110 and HU111 on import', () => {
