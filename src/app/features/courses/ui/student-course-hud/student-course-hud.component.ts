@@ -42,12 +42,8 @@ export class StudentCourseHudComponent {
   protected readonly hasXpMetrics = computed(() => hasXpMetrics(this.stats()));
   protected readonly xpPercent = computed(() => xpPercent(this.stats()));
 
-  protected readonly displayXp = computed(() => {
-    const rawXp = this.stats().xp;
-    if (rawXp === null || rawXp === undefined) {
-      return `0 ${this.i18n.t('courses.studentCard.xp')}`;
-    }
-    const formatted = this.regionalFormat.number(rawXp);
-    return `${formatted} ${this.i18n.t('courses.studentCard.xp')}`;
-  });
+  protected readonly displayXp = computed(
+    () =>
+      `${this.regionalFormat.number(this.stats().xp ?? 0)} ${this.i18n.t('courses.studentCard.xp')}`,
+  );
 }
