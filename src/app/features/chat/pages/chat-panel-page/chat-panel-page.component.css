@@ -136,12 +136,36 @@ dialog.chat-expanded-overlay[open] {
   display: grid;
   grid-template-columns: 360px 1fr;
   background: var(--tpi-bg);
-  overflow: hidden;
+  overflow: visible;
   font-family: var(--font-ui);
 }
 
 dialog.chat-expanded-overlay[open]::backdrop {
   background: transparent;
+}
+
+/* Menus (reply, report) are moved into the dialog. They must sit above the columns
+   and let clicks through everywhere except the open menu.
+   The confirm lives in the dialog so the top layer does not cover it. It must not
+   take a grid column, and it must not catch clicks while it is closed. */
+.difusion-confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.difusion-confirm ::ng-deep .overlay {
+  pointer-events: auto;
+}
+
+dialog.chat-expanded-overlay > .cdk-overlay-container {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 dialog.chat-expanded-overlay[open].chat-expanded-overlay-difusion {
@@ -714,14 +738,22 @@ dialog.chat-expanded-overlay.chat-expanded-overlay-difusion .expanded-header {
 
 .difusion-rail-open.tpi-btn {
   flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
   width: auto;
   min-width: 0;
   justify-content: flex-start;
   text-align: left;
 }
 
+.difusion-rail-open.tpi-btn > span {
+  max-width: 100%;
+}
+
+/* The open campaign also carries a bar, so it does not rely on the tint alone. */
 .difusion-rail-open.tpi-btn.difusion-rail-open-active {
   background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--tpi-primary);
 }
 
 button.difusion-rail-delete.tpi-icon-btn {
@@ -842,6 +874,26 @@ button.difusion-rail-delete.tpi-icon-btn {
 
 .difusion-check {
   flex: 0 0 auto;
+}
+
+/* The name, the avatar and the course sit in one button, so the row selects with them too. */
+.difusion-person-hit {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.difusion-person-hit:disabled {
+  cursor: default;
 }
 
 .difusion-check ::ng-deep .tpi-check-text {

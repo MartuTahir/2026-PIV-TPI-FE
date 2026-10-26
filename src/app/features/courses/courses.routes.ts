@@ -49,6 +49,12 @@ export const COURSES_ROUTES: Routes = [
       ),
   },
   {
+    // A full page of its own, not a tab inside the cohort layout.
+    path: ':cohortId/community',
+    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
+    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+  },
+  {
     path: ':cohortId/chat',
     canActivate: [redirectChatGuard, pendingSurveyGuard],
     children: [],
@@ -81,10 +87,6 @@ export const COURSES_ROUTES: Routes = [
     canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
-      {
-        path: 'community',
-        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
-      },
       {
         path: 'general/resources/new',
         title: titleOf('courses.resourcesEditor.addTitle'),
@@ -370,6 +372,22 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        // HU122: the appeals the professor has to resolve, next to the correction queue. This is
+        // the only route to them: the professor reaches theory from the course, not /challenges.
+        path: 'grades/appeals',
+        title: titleOf('courses.routes.gradesAppeals.title'),
+        canMatch: [permissionGuard('correctAttempts')],
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component').then(
+            m => m.AppealQueuePageComponent,
+          ),
+        data: {
+          title: 'courses.routes.gradesAppeals.title',
+          description: 'courses.routes.gradesAppeals.description',
+        },
+      },
+      {
         // HU111: the professor's question bank of this course, with its editor, inside the course shell.
         path: 'question-bank',
         title: () => inject(I18nPort).t('theoryBankUi.title'),
@@ -439,6 +457,29 @@ export const COURSES_ROUTES: Routes = [
           title: 'courses.routes.groups.title',
           description: 'courses.routes.groups.description',
         },
+      },
+      {
+        path: 'ai-consumption/credits/students/:studentId',
+        title: titleOf('courseAiCredits.studentTitle'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/course-student-ai-credits-page/course-student-ai-credits-page.component').then(
+            m => m.CourseStudentAiCreditsPageComponent,
+          ),
+        data: {
+          title: 'courseAiCredits.studentTitle',
+          description: 'courseAiCredits.studentDescription',
+        },
+      },
+      {
+        path: 'ai-consumption/credits',
+        title: titleOf('courseAiCredits.title'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-credits-page/cohort-ai-credits-page.component').then(
+            m => m.CohortAiCreditsPageComponent,
+          ),
+        data: { title: 'courseAiCredits.title', description: 'courseAiCredits.description' },
       },
       {
         path: 'ai-consumption',

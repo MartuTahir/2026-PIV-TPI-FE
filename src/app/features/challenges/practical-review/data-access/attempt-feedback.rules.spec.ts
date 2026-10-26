@@ -22,6 +22,7 @@ import {
   qualityOf,
   readFailure,
   refactoringEvidenceView,
+  resultBreakdown,
   resultGate,
   rubricView,
   technicalFailureOf,
@@ -592,5 +593,188 @@ describe('countedAttemptView', () => {
 
   it('never marks an attempt as counted when the route has no attempt', () => {
     expect(countedAttemptView(counted(), null)?.isThisAttempt).toBe(false);
+  });
+});
+
+describe('resultBreakdown', () => {
+  const dimensions = correction({
+    quality: 42,
+    rubric: {
+      mode: 'preset',
+      correctnessThreshold: 60,
+      weights: { correctness: 50, performance: 20, complexity: 10, style: 20 },
+      styleChecks: ['NAMING'],
+    },
+    feedbackItems: [
+      item({ severity: 'INFO', dimension: 'STYLE', message: 'info' }),
+      item({ severity: 'ERROR', dimension: 'STYLE', message: 'error' }),
+      item({ severity: 'WARNING', dimension: 'OTHER', message: 'general' }),
+    ],
+    dimensions: [
+      {
+        dimension: 'STYLE',
+        source: 'STATIC',
+        state: 'COMPLETED',
+        subScore: 70,
+        weight: 20,
+        contribution: 0,
+      },
+      {
+        dimension: 'CORRECTNESS',
+        source: 'SANDBOX',
+        state: 'COMPLETED',
+        subScore: 50,
+        weight: 50,
+        contribution: 25,
+        evidence: {
+          testsPassed: 7,
+          testsTotal: 14,
+          failedCases: ['overweight'],
+          suites: [{ id: 'base', approved: false, earned: '3', max: 6 }],
+        },
+      },
+      {
+        dimension: 'PERFORMANCE',
+        state: 'PENDING_SANDBOX',
+        subScore: null,
+        weight: 20,
+        contribution: null,
+      },
+    ],
+  });
+
+  it('builds the dimension rows in canonical order with the numbers of the back', () => {
+    const view = resultBreakdown(dimensions, result());
+    expect(view?.kind).toBe('dimensions');
+    expect(view?.total).toBe(42);
+    expect(view?.rows.map(row => row.id)).toEqual(['CORRECTNESS', 'PERFORMANCE', 'STYLE']);
+    const [correctness, performance, style] = view?.rows ?? [];
+    expect(correctness.minimum).toBe(60);
+    expect(correctness.belowMinimum).toBe(true);
+    expect(correctness.measuredBy).toBe('SANDBOX');
+    expect(correctness.testsPassed).toBe(7);
+    expect(correctness.suites).toEqual([{ id: 'base', approved: false, earned: 3, max: 6 }]);
+    expect(performance.state).toBe('pending');
+    expect(performance.score).toBeNull();
+    expect(style.cappedByCorrectness).toBe(true);
+    expect(style.styleChecks).toEqual(['NAMING']);
+    expect(view?.minimumsMet).toBe(false);
+  });
+
+  it('attaches the findings to their dimension, errors first', () => {
+    const style = resultBreakdown(dimensions, result())?.rows.find(row => row.id === 'STYLE');
+    expect(style?.findings.map(finding => finding.message)).toEqual(['error', 'info']);
+  });
+
+  it('keeps findings without a displayed dimension and excludes only those already in rows', () => {
+    const data = correction({
+      ...dimensions,
+      feedbackItems: [
+        ...(dimensions.feedbackItems ?? []),
+        item({ dimension: null, severity: 'ERROR', message: 'no dimension' }),
+        item({ dimension: 'GENERAL', message: 'explicit general' }),
+        item({ dimension: 'COMPLEXITY', message: 'no row' }),
+      ],
+    });
+    const displayed = resultBreakdown(data, result())?.rows.flatMap(row => row.findings);
+    const groups = groupFindings(data, displayed);
+    expect(groups.map(group => group.dimension)).toEqual(['COMPLEXITY', 'GENERAL']);
+    expect(
+      groups.flatMap(group =>
+        group.buckets.flatMap(bucket => bucket.items.map(finding => finding.message)),
+      ),
+    ).toEqual(['no row', 'no dimension', 'general', 'explicit general']);
+    expect(groups.map(group => group.total)).toEqual([1, 3]);
+  });
+
+  it('keeps all structured findings when named criteria do not display them', () => {
+    const view = resultBreakdown(
+      dimensions,
+      result({ criteria: [{ criterionId: 'design', label: 'Design', score: 80 }] }),
+    );
+    expect(view?.kind).toBe('criteria');
+    const remaining = groupFindings(
+      dimensions,
+      view?.rows.flatMap(row => row.findings),
+    );
+    expect(remaining).toEqual(groupFindings(dimensions));
+  });
+
+  it('preserves the academic threshold and its inclusivity without named criteria', () => {
+    for (const criteria of [[], [{ criterionId: 'tests', label: null, score: 50 }]]) {
+      const view = resultBreakdown(
+        dimensions,
+        result({ approvalThreshold: '6', maxScore: '10', thresholdInclusive: true, criteria }),
+      );
+      expect(view?.kind).toBe('dimensions');
+      expect(view?.passingThreshold).toBe(60);
+      expect(view?.thresholdInclusive).toBe(true);
+      expect(view?.total).toBe(42);
+    }
+  });
+
+  it('prefers the named criteria Motor keeps, with their minimums and the threshold', () => {
+    const view = resultBreakdown(
+      dimensions,
+      result({
+        approvalThreshold: 6,
+        maxScore: 10,
+        thresholdInclusive: true,
+        requiredMinimumsMet: false,
+        criteria: [
+          {
+            criterionId: 'tests',
+            label: 'Tests',
+            description: 'Automatic tests',
+            source: 'DETERMINISTIC',
+            weight: 40,
+            effectiveWeight: 50,
+            minimum: 60,
+            minimumMet: false,
+            score: 50,
+            contribution: 25,
+            feedback: '7 of 14',
+          },
+          { criterionId: 'design', label: 'Design', source: 'NON_DETERMINISTIC', score: null },
+        ],
+      }),
+    );
+    expect(view?.kind).toBe('criteria');
+    expect(view?.passingThreshold).toBe(60);
+    expect(view?.thresholdInclusive).toBe(true);
+    expect(view?.minimumsMet).toBe(false);
+    const [tests, design] = view?.rows ?? [];
+    expect(tests).toMatchObject({
+      label: 'Tests',
+      grader: 'automatic',
+      weight: 50,
+      configuredWeight: 40,
+      belowMinimum: true,
+      feedback: '7 of 14',
+    });
+    expect(design).toMatchObject({ grader: 'ai', state: 'pending' });
+  });
+
+  it('falls back to the dimensions while a criterion has no name', () => {
+    const view = resultBreakdown(
+      dimensions,
+      result({ criteria: [{ criterionId: 'tests', label: null, score: 50 }] }),
+    );
+    expect(view?.kind).toBe('dimensions');
+  });
+
+  it('returns null when no source can be shown', () => {
+    expect(resultBreakdown(undefined, result())).toBeNull();
+    expect(resultBreakdown(correction(), undefined)).toBeNull();
+  });
+
+  it('keeps the criteria block weight only when the rubric configures it', () => {
+    const base = {
+      mode: 'preset',
+      weights: { correctness: 40, performance: 20, complexity: 20, style: 20 },
+    };
+    expect(rubricView(base)?.weights.map(w => w.dimension)).not.toContain('CUSTOM_CRITERIA');
+    const withBlock = rubricView({ ...base, weights: { ...base.weights, customCriteria: 10 } });
+    expect(withBlock?.weights.at(-1)).toEqual({ dimension: 'CUSTOM_CRITERIA', weight: 10 });
   });
 });
