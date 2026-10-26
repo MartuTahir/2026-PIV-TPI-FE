@@ -52,7 +52,9 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { NoticeDotComponent } from '../../../../core/ui/notice-dot/notice-dot.component';
+import { CreateWhitelistRequest } from '../../../admin/data-access/admin-users.model';
 import { AccountLinksState } from '../../data-access/account-links.state';
+import { whitelistRequestErrorMessage } from '../../data-access/whitelist-request-error';
 import {
   DESCRIPTION_MAX_LENGTH,
   UpdateProfileDetailsRequest,
@@ -79,6 +81,7 @@ import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profi
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
 import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
+import { WhitelistRequestDrawerComponent } from '../../ui/whitelist-request-drawer/whitelist-request-drawer.component';
 import { TrustedDevicesPanelComponent } from '../../ui/trusted-devices-card/trusted-devices-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { DyslexiaModeService } from '../../../../core/a11y/dyslexia-mode.service';
@@ -155,6 +158,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     NoticeDotComponent,
     BannerCropDialogComponent,
     ChangePasswordFormComponent,
+    WhitelistRequestDrawerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -332,6 +336,10 @@ export class ProfilePageComponent {
   protected readonly revokeConfirmOpen = signal(false);
   protected readonly revoking = signal(false);
   protected readonly photoRemoveConfirmOpen = signal(false);
+
+  protected readonly whitelistRequestOpen = signal(false);
+  protected readonly whitelistSaving = signal(false);
+  protected readonly whitelistError = signal<string | null>(null);
   protected readonly bannerRemoveConfirmOpen = signal(false);
   protected readonly passwordOpen = signal(false);
   protected readonly logoutConfirmOpen = signal(false);
@@ -658,6 +666,32 @@ export class ProfilePageComponent {
     afterNextRender(() => this.historyPanel()?.nativeElement.scrollIntoView({ block: 'start' }), {
       injector: this.injector,
     });
+  }
+
+  /** Sends the professor's request to enable another teacher's email, then closes the drawer. */
+  protected sendWhitelistRequest(request: CreateWhitelistRequest): void {
+    if (this.whitelistSaving()) return;
+    this.whitelistSaving.set(true);
+    this.whitelistError.set(null);
+    this.profileService.createWhitelistRequest(request).subscribe({
+      next: () => {
+        this.whitelistSaving.set(false);
+        this.whitelistRequestOpen.set(false);
+        this.toast.success(
+          this.i18n.t('profile.whitelistRequest.sentTitle'),
+          this.i18n.t('profile.whitelistRequest.sent'),
+        );
+      },
+      error: (error: unknown) => {
+        this.whitelistSaving.set(false);
+        this.whitelistError.set(whitelistRequestErrorMessage(error, this.i18n));
+      },
+    });
+  }
+
+  protected openWhitelistRequest(): void {
+    this.whitelistError.set(null);
+    this.whitelistRequestOpen.set(true);
   }
 
   /** Navigates to an in-app route from a button, which renders no link of its own. */

@@ -1,15 +1,18 @@
 import {
   Injectable,
+  Injector,
+  ResourceRef,
   Signal,
-  WritableSignal,
   computed,
   inject,
-  signal,
+  runInInjectionContext,
   untracked,
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
 import { PermissionsService } from '../../../core/services/permissions.service';
 
+import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { CohortRole } from '../../courses/data-access/course-cohort.models';
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
@@ -24,30 +27,28 @@ interface CourseContext {
   readonly readOnlyProfessor: boolean;
 }
 
+type CohortResource = ResourceRef<CourseCohortDetail | undefined>;
+
 /**
  * Course-cohort the user is browsing in the course market (vitrina, auctions,
  * collaborative goals), to show its name in the hub header.
  *
  * Every hub section is its own route, so the header is created again on each
- * tab change. Name and closed state are cached per course for the whole session: each
- * course is fetched once, so switching tabs neither repeats the request nor makes
- * the name flicker back to the "Curso" placeholder.
+ * tab change. Each course gets one cohort resource for the whole session: it is
+ * fetched once, so switching tabs neither repeats the request nor makes the name
+ * flicker back to the "Curso" placeholder. The resource owns loading, error and
+ * reload, so a failed lookup is retried with `reload()` instead of by hand.
  */
 @Injectable({ providedIn: 'root' })
 export class CourseMarketContextService {
   private readonly courses = inject(CoursesService);
   private readonly permissions = inject(PermissionsService);
+  private readonly injector = inject(Injector);
 
   /** Whether the hub offers the own-inventory section (students only). */
   readonly canSeeOwnInventory = computed(() => this.permissions.can('viewOwnInventory'));
 
-  /** Courses whose lookup failed and has not been retried or answered since. */
-  private readonly failures = signal<ReadonlySet<string>>(new Set());
-
-  /** Bumped by `retryCourse`, so every derived signal looks the course up again. */
-  private readonly retries = signal(0);
-
-  private readonly contexts = new Map<string, WritableSignal<CourseContext | null>>();
+  private readonly cohorts = new Map<string, CohortResource>();
 
   /** Calendar end date from the same cached cohort lookup. */
   courseEndDate(courseId: () => string | undefined): Signal<string | null> {
@@ -104,75 +105,67 @@ export class CourseMarketContextService {
    * offer `retryCourse` instead of waiting for an answer that is not coming.
    */
   courseFailed(courseId: () => string | undefined): Signal<boolean> {
-    const context = this.fromContext(courseId, current => current);
-    return computed(() => {
-      context(); // asks for the lookup, so a failure can come out of it
-      const id = courseId();
-      return id !== undefined && this.failures().has(id);
-    });
+    return this.fromCohort(courseId, cohort => cohort?.status() === 'error');
   }
 
   /** Asks for the course's cohort again after a failed lookup. */
   retryCourse(courseId: string): void {
-    this.failures.update(current => {
-      const next = new Set(current);
-      next.delete(courseId);
-      return next;
-    });
-    this.retries.update(count => count + 1);
+    this.cohorts.get(courseId)?.reload();
   }
 
   private fromContext<T>(
     courseId: () => string | undefined,
     pick: (context: CourseContext | null) => T,
   ): Signal<T> {
+    return this.fromCohort(courseId, cohort =>
+      pick(cohort?.hasValue() ? toContext(cohort.value()) : null),
+    );
+  }
+
+  /**
+   * Derives a signal from the cohort resource of `courseId()`. The first time a
+   * signal sees a course whose lookup failed, it reloads it: a header shown again
+   * retries the course, but a failing reload is not retried in a loop.
+   */
+  private fromCohort<T>(
+    courseId: () => string | undefined,
+    pick: (cohort: CohortResource | null) => T,
+  ): Signal<T> {
+    let shown: string | undefined;
     return computed(() => {
-      this.retries();
       const id = courseId();
       if (id === undefined || id === '') {
         return pick(null);
       }
-      return pick(untracked(() => this.contextOf(id))());
+      const cohort = this.cohortOf(id, id !== shown);
+      shown = id;
+      return pick(cohort);
     });
   }
 
-  private contextOf(courseId: string): Signal<CourseContext | null> {
-    const cached = this.contexts.get(courseId);
-    if (cached) {
-      return cached;
-    }
-    const context = signal<CourseContext | null>(null);
-    this.contexts.set(courseId, context);
-    this.courses.getCohortById(courseId).subscribe({
-      next: cohort => {
-        this.setFailed(courseId, false);
-        context.set({
-          name: cohortDisplayName(cohort),
-          endDate: cohort.endDate,
-          closed: isCohortClosed(cohort),
-          readOnlyProfessor: cohort.professorRole === CohortRole.ReadOnlyProfessor,
-        });
-      },
-      error: () => {
-        this.contexts.delete(courseId);
-        this.setFailed(courseId, true);
-      },
+  private cohortOf(courseId: string, retryFailed: boolean): CohortResource {
+    return untracked(() => {
+      const cached = this.cohorts.get(courseId);
+      if (cached) {
+        if (retryFailed && cached.status() === 'error') {
+          cached.reload();
+        }
+        return cached;
+      }
+      const cohort = runInInjectionContext(this.injector, () =>
+        rxResource({ stream: () => this.courses.getCohortById(courseId) }),
+      );
+      this.cohorts.set(courseId, cohort);
+      return cohort;
     });
-    return context;
   }
+}
 
-  private setFailed(courseId: string, failed: boolean): void {
-    this.failures.update(current => {
-      if (current.has(courseId) === failed) {
-        return current;
-      }
-      const next = new Set(current);
-      if (failed) {
-        next.add(courseId);
-      } else {
-        next.delete(courseId);
-      }
-      return next;
-    });
-  }
+function toContext(cohort: CourseCohortDetail): CourseContext {
+  return {
+    name: cohortDisplayName(cohort),
+    endDate: cohort.endDate,
+    closed: isCohortClosed(cohort),
+    readOnlyProfessor: cohort.professorRole === CohortRole.ReadOnlyProfessor,
+  };
 }

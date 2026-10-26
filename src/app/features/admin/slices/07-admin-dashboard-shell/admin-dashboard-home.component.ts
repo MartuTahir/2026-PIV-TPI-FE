@@ -407,18 +407,6 @@ export class AdminDashboardHomeComponent {
   });
 
   // ── Bars ─────────────────────────────────────────────────────────────────────────────────────
-  /** What the risk block says about the course on screen: which one, and how many students it has. */
-  readonly riskCaption = computed(() => {
-    this.i18n.lang();
-    const count = this.studentsInCourse();
-    return this.i18n.t(
-      count === 1
-        ? 'admin.backoffice.home.riskChart.captionOne'
-        : 'admin.backoffice.home.riskChart.captionMany',
-      { course: this.selectedCourseName(), count, calculated: this.studentsWithRisk() },
-    );
-  });
-
   /**
    * One card per risk level of the course, most urgent first: its name, count and share are text,
    * color only adds to them. Each one opens the teacher panel filtered by that level.

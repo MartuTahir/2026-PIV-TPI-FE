@@ -80,6 +80,7 @@ import {
 import { challengeMutationErrorKey } from '../../data-access/challenge-page-errors';
 import { ChallengeDefinitionCardComponent } from '../../ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import { ChallengeImportExportDrawerComponent } from '../../ui/challenge-import-export-drawer/challenge-import-export-drawer.component';
 import { ChallengeCreateFormValues } from '../../utils/challenge-import-export.util';
 import { DESCRIPTION_HTML_MAX_LENGTH, normalizeDescription } from '../../utils/challenge-html.util';
@@ -115,6 +116,7 @@ const isWorkspaceType = (value: string): boolean =>
     GenericButtonStyle,
     ChallengeDefinitionCardComponent,
     ChallengeRulesCardComponent,
+    CdkScrollable,
     ChallengeImportExportDrawerComponent,
     GenericButton,
     TPipe,
@@ -125,7 +127,13 @@ const isWorkspaceType = (value: string): boolean =>
     GenericSkeleton,
   ],
   templateUrl: './challenge-create-page.component.html',
-  styleUrl: './challenge-create-page.component.css',
+  // Split in cascade order so each sheet stays under the per-stylesheet budget.
+  styleUrls: [
+    './challenge-create-page.component.css',
+    './challenge-create-page.layout.css',
+    './challenge-create-page.cards.css',
+    './challenge-create-page.overrides.css',
+  ],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -95,6 +95,67 @@
         <p class="excerpt" aria-hidden="true"></p>
       }
 
+      @if (currentImage(); as image) {
+        <figure class="gallery" [attr.aria-label]="'community.feed.card.images' | t">
+          <img
+            class="gallery-image"
+            loading="lazy"
+            [src]="image.url"
+            [alt]="image.name"
+            (error)="onImageError(image.id)"
+          />
+          @if (images().length > 1) {
+            <figcaption class="gallery-controls">
+              <button
+                genericButton
+                class="gallery-prev"
+                variant="secondary"
+                size="sm"
+                iconOnly
+                type="button"
+                [attr.aria-label]="'community.thread.attachments.preview.previous' | t"
+                (click)="showImage(-1)"
+              >
+                <generic-icon name="arrow-left" [size]="16" aria-hidden="true" />
+              </button>
+              <span class="gallery-count" aria-hidden="true">
+                {{ imagePosition() }} / {{ images().length }}
+              </span>
+              <span class="tpi-sr-only" aria-live="polite">
+                {{
+                  'community.thread.attachments.preview.position'
+                    | t: { current: imagePosition(), total: images().length }
+                }}
+              </span>
+              <button
+                genericButton
+                class="gallery-next"
+                variant="secondary"
+                size="sm"
+                iconOnly
+                type="button"
+                [attr.aria-label]="'community.thread.attachments.preview.next' | t"
+                (click)="showImage(1)"
+              >
+                <generic-icon name="arrow-right" [size]="16" aria-hidden="true" />
+              </button>
+            </figcaption>
+          }
+        </figure>
+      }
+
+      @if (card().files.length > 0) {
+        <ul class="files" [attr.aria-label]="'community.feed.card.files' | t">
+          @for (file of card().files; track file.id) {
+            <li class="file-chip">
+              <generic-icon [name]="file.icon" [size]="16" aria-hidden="true" />
+              <span class="file-name" [attr.title]="file.name">{{ file.name }}</span>
+              <span class="file-size">{{ file.size }}</span>
+            </li>
+          }
+        </ul>
+      }
+
       <div class="actions">
         @if (card().tags.length > 0) {
           <ul class="tags" [attr.aria-label]="'community.feed.card.tags' | t">

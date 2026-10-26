@@ -160,11 +160,8 @@
               <a genericButton variant="secondary" size="sm" [routerLink]="riskRoute()">
                 {{ 'admin.backoffice.home.riskChart.link' | t }}
               </a>
-              @if (selectedCourse() && riskState() === 'ready') {
-                <span class="meta sub">{{ riskCaption() }}</span>
-                @if (riskFacts()) {
-                  <span class="meta sub">{{ riskFacts() }}</span>
-                }
+              @if (selectedCourse() && riskState() === 'ready' && riskFacts()) {
+                <span class="meta sub">{{ riskFacts() }}</span>
               }
             </div>
             @if (!selectedCourse()) {

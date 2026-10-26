@@ -12,6 +12,7 @@ import {
   GradingPlanService,
   GradingPlanWriteError,
   gradingPlanEndpoint,
+  gradingPlanSimulationEndpoint,
   planPromptApprovalEndpoint,
   planPromptsEndpoint,
 } from './grading-plan.service';
@@ -33,6 +34,10 @@ describe('GradingPlanService', () => {
     },
     put: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
       last = { method: 'PUT', path, body, options };
+      return reply$;
+    },
+    post: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
+      last = { method: 'POST', path, body, options };
       return reply$;
     },
   };
@@ -84,6 +89,9 @@ describe('GradingPlanService', () => {
     expect(planPromptApprovalEndpoint('c-1', 'v-1', 'names')).toBe(
       '/practical-challenge/challenges/c-1/grading-plan/versions/v-1/items/names/prompt/approval',
     );
+    expect(gradingPlanSimulationEndpoint('c-1')).toBe(
+      '/practical-challenge/challenges/c-1/grading-plan/simulations',
+    );
   });
 
   it('keeps every read disabled until its id or language is given', () => {
@@ -112,6 +120,38 @@ describe('GradingPlanService', () => {
     await firstValueFrom(service().save('c-1', null, document));
     const body = last?.body as { expectedCandidateVersionId: unknown };
     expect(body.expectedCandidateVersionId).toBeNull();
+  });
+
+  it('simulates the unsaved plan and hypothetical cases without exposing backend errors', async () => {
+    const cases = [
+      {
+        caseId: 'case-1',
+        label: 'Strong student',
+        items: [{ itemId: 'correctness', state: 'EVALUATED' as const, score: 85 }],
+      },
+    ];
+    const response = { passingThreshold: 60, cases: [] };
+    reply$ = of(response);
+
+    expect(await firstValueFrom(service().simulate('c-1', document, cases))).toEqual(response);
+    expect(last?.method).toBe('POST');
+    expect(last?.path).toBe(gradingPlanSimulationEndpoint('c-1'));
+    expect(last?.body).toEqual({ document, cases });
+    expect(last?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('normalizes simulation request failures to the authoring error type', async () => {
+    reply$ = failing(problem(400, 'VALIDATION_ERROR'));
+    const failure = await failureOf(
+      service().simulate('c-1', document, [
+        {
+          caseId: 'case-1',
+          items: [{ itemId: 'correctness', state: 'EVALUATED', score: 101 }],
+        },
+      ]),
+    );
+    expect(failure).toBeInstanceOf(GradingPlanWriteError);
+    expect(failure.status).toBe(400);
   });
 
   it('flags a 409 as a conflict', async () => {

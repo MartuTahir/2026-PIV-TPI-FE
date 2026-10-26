@@ -80,6 +80,17 @@ describe('llm-provider.models', () => {
     expect(toProviderProblem(new Error('boom')).status).toBe(0);
   });
 
+  it('toProviderProblem_readsAProblemBodyThatArrivedAsText', () => {
+    // `responseType: 'text'` (the SSE chat) leaves the problem+json as a raw string.
+    const failure = new HttpErrorResponse({
+      status: 409,
+      error: JSON.stringify({ error: 'model_limit', detail: 'Ya hay 3 modelos.' }),
+    });
+
+    expect(toProviderProblem(failure).error).toBe('model_limit');
+    expect(toProviderProblem(failure).detail).toBe('Ya hay 3 modelos.');
+  });
+
   it('protocolHelpers_workForEveryAdapter', () => {
     const openAi: ProviderProtocol = {
       key: 'openai-compatible',

@@ -25,7 +25,11 @@
     [attr.aria-label]="'challengeCreate.richText.toolbar' | t"
     (keydown)="onToolbarKeydown($event)"
   >
-    <generic-tooltip [text]="'challengeCreate.richText.boldTitle' | t" position="top">
+    <generic-tooltip
+      [text]="'challengeCreate.richText.boldTitle' | t"
+      position="top"
+      appearance="surface"
+    >
       <!-- TODO(ui-kit#K6): faltan iconos de formato (bold) en el kit -->
       <generic-button
         type="button"
@@ -42,7 +46,11 @@
         <b>B</b>
       </generic-button>
     </generic-tooltip>
-    <generic-tooltip [text]="'challengeCreate.richText.italicTitle' | t" position="top">
+    <generic-tooltip
+      [text]="'challengeCreate.richText.italicTitle' | t"
+      position="top"
+      appearance="surface"
+    >
       <!-- TODO(ui-kit#K6): faltan iconos de formato (italic) en el kit -->
       <generic-button
         type="button"
@@ -59,7 +67,11 @@
         <i>I</i>
       </generic-button>
     </generic-tooltip>
-    <generic-tooltip [text]="'challengeCreate.richText.codeTitle' | t" position="top">
+    <generic-tooltip
+      [text]="'challengeCreate.richText.codeTitle' | t"
+      position="top"
+      appearance="surface"
+    >
       <!-- TODO(ui-kit#K6): faltan iconos de formato (code) en el kit -->
       <generic-button
         type="button"
@@ -76,7 +88,11 @@
         <code>&lt;/&gt;</code>
       </generic-button>
     </generic-tooltip>
-    <generic-tooltip [text]="'challengeCreate.richText.linkTitle' | t" position="top">
+    <generic-tooltip
+      [text]="'challengeCreate.richText.linkTitle' | t"
+      position="top"
+      appearance="surface"
+    >
       <generic-button
         type="button"
         variant="ghost"
@@ -92,7 +108,11 @@
         <generic-icon name="link" [size]="14" />
       </generic-button>
     </generic-tooltip>
-    <generic-tooltip [text]="'challengeCreate.richText.listTitle' | t" position="top">
+    <generic-tooltip
+      [text]="'challengeCreate.richText.listTitle' | t"
+      position="top"
+      appearance="surface"
+    >
       <!-- TODO(ui-kit#K6): faltan iconos de formato (list) en el kit -->
       <generic-button
         type="button"
@@ -117,26 +137,49 @@
         ) | t
       "
       position="top"
+      appearance="surface"
     >
-      <generic-button
-        type="button"
-        variant="ghost"
-        size="sm"
-        iconOnly
+      <generic-popover
         class="rt-preview-toggle"
-        tabindex="-1"
-        [ariaLabel]="
+        [triggerLabel]="
           (previewOpen()
             ? 'challengeCreate.richText.hidePreview'
             : 'challengeCreate.richText.showPreview'
           ) | t
         "
-        [ariaExpanded]="previewOpen()"
-        ariaControls="challenge-preview-panel"
-        (click)="togglePreview()"
+        [panelLabel]="'challengeCreate.richText.preview' | t"
+        [placement]="previewPlacement()"
+        [alignment]="previewPlacement() === 'right' ? 'start' : 'end'"
+        [gap]="previewGap()"
+        [width]="previewWidth"
+        [closeOnOutsideClick]="false"
+        [closeOnFocusOut]="false"
+        [(open)]="previewOpen"
+        (pointerdown)="placePreview()"
+        (keydown)="placePreview()"
       >
-        <generic-icon name="eye" [size]="14" />
-      </generic-button>
+        <generic-icon popoverTrigger name="eye" [size]="14" />
+        <div #previewPanel class="rt-preview-panel">
+          <div class="rt-preview-head">
+            <strong>{{ 'challengeCreate.richText.preview' | t }}</strong>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              [ariaLabel]="'challengeCreate.richText.hidePreview' | t"
+              (click)="closePreview()"
+            >
+              <generic-icon name="close" [size]="14" />
+            </generic-button>
+          </div>
+          <iframe
+            #previewFrame
+            class="rt-preview-frame"
+            sandbox=""
+            [title]="'challengeCreate.richText.preview' | t"
+          ></iframe>
+        </div>
+      </generic-popover>
     </generic-tooltip>
   </div>
 </div>
@@ -200,30 +243,3 @@
 <div class="hint" role="tooltip" [hidden]="mode() !== 'manual'">
   {{ 'challengeCreate.richText.manualDescriptionHint' | t }}
 </div>
-@if (previewOpen()) {
-  <aside
-    id="challenge-preview-panel"
-    class="rt-preview-panel"
-    role="region"
-    [attr.aria-label]="'challengeCreate.richText.preview' | t"
-    (keydown.escape)="closePreview()"
-  >
-    <div class="rt-preview-head">
-      <strong>{{ 'challengeCreate.richText.preview' | t }}</strong>
-      <generic-button
-        variant="ghost"
-        size="sm"
-        iconOnly
-        [ariaLabel]="'challengeCreate.richText.hidePreview' | t"
-        (click)="closePreview()"
-      >
-        <generic-icon name="close" [size]="14" />
-      </generic-button>
-    </div>
-    <iframe
-      class="rt-preview-frame"
-      sandbox=""
-      [title]="'challengeCreate.richText.preview' | t"
-    ></iframe>
-  </aside>
-}

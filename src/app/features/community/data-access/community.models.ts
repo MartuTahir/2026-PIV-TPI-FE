@@ -155,6 +155,11 @@ export interface PostAttachment {
   contentType: string;
   uploadedByUserId: string;
   createdAt?: string;
+  /**
+   * Presigned GET for one hour, only for images (png, jpg) and text files (java, sql, json, txt);
+   * null or missing otherwise, and on the upload answer.
+   */
+  previewUrl?: string | null;
 }
 
 export interface AttachmentDownloadUrl {
@@ -205,18 +210,6 @@ export interface AttachmentUploadProgress {
  */
 export function getAttachmentDisplayName(attachment: PostAttachment): string {
   return attachment.filename || 'file';
-}
-
-/**
- * Determines whether an attachment represents an image based on MIME type or filename extension.
- */
-export function isImageAttachment(attachment: PostAttachment): boolean {
-  const type = attachment.contentType?.toLowerCase() ?? '';
-  if (type.startsWith('image/')) {
-    return true;
-  }
-  const name = getAttachmentDisplayName(attachment).toLowerCase();
-  return /\.(png|jpe?g|webp|gif|svg)$/i.test(name);
 }
 
 /**
@@ -613,12 +606,13 @@ export interface RevokeModeratorRequest {
 }
 
 /**
- * Activity numbers of a community (`GET /community/cohorts/{id}/stats`). The case converter leaves
+ * Activity numbers of a community (`GET /community/cohorts/{id}/summary`, open to any member). The case converter leaves
  * `_7d` as it is, so the active participants arrive as `activeParticipants_7d`.
  */
 export interface CohortStats {
-  posts: number;
-  questionsUnanswered: number;
+  /** Counts are never null from `/summary` (0 when empty); null is tolerated defensively. */
+  posts: number | null;
+  questionsUnanswered: number | null;
   activeParticipants_7d?: number;
   activeParticipants7d?: number;
   /** Median seconds to the first answer, or null while there is no answer yet. */
