@@ -4242,7 +4242,6 @@
         "removeFailed": "We couldn't remove the photo. Try again; if it keeps failing, check your connection."
       },
       "add": "Add photo",
-      "hint": "JPG, PNG or WebP · up to 5 MB",
       "removeConfirmTitle": "Remove your profile photo?",
       "removeConfirmText": "You'll see your initials instead of the photo. You can upload another one whenever you want."
     },
@@ -4431,6 +4430,7 @@
     "totp": {
       "title": "Authenticator",
       "loading": "Loading…",
+      "refreshFailed": "We could not sync the status of your authenticator app.",
       "on": "On",
       "off": "Off",
       "codesLeft": "Recovery codes available: {{ count }}.",
@@ -9072,8 +9072,6 @@
       "countOne": "{{ count }} user",
       "countMany": "{{ count }} users",
       "loadErrorTitle": "We could not load the users",
-      "createPanel": "New administrator",
-      "rolePanel": "Change user role",
       "search": {
         "label": "Search users",
         "placeholder": "Search by name or email…",

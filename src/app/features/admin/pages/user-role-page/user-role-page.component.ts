@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { Role } from '../../../../core/models/auth.model';
 import { AdminUsersService } from '../../data-access/admin-users.service';
@@ -22,6 +22,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericDrawer,
   GenericRadioGroup,
   GenericRadioOption,
   GenericTitle,
@@ -41,10 +42,11 @@ const ROLE_ERROR_COPY: ErrorCopy = {
   standalone: true,
   imports: [
     NgTemplateOutlet,
-    SidePanelComponent,
+    OverlayFocusDirective,
     GenericCard,
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericRadioGroup,
     GenericTitle,
     TPipe,
@@ -64,7 +66,7 @@ export class UserRolePageComponent {
   private readonly roleLabel = inject(RoleLabelPipe);
 
   readonly id = input.required<string>();
-  /** Renders as a side panel next to a table and emits `saved` instead of navigating. */
+  /** Renders as a drawer over a table and emits `saved` instead of navigating. */
   readonly embedded = input(false);
   /** Preselected; saving it again is blocked because nothing would change. */
   readonly currentRole = input<Role>();

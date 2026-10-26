@@ -4242,7 +4242,6 @@
         "removeFailed": "Não foi possível remover a foto. Tente novamente; Se ainda falhar, verifique sua conexão."
       },
       "add": "Adicionar foto",
-      "hint": "JPG, PNG ou WebP · até 5 MB",
       "removeConfirmTitle": "Remover sua foto de perfil?",
       "removeConfirmText": "Você verá suas iniciais de novo em vez da foto. Pode enviar outra quando quiser."
     },
@@ -4431,6 +4430,7 @@
     "totp": {
       "title": "Aplicativo autenticador",
       "loading": "Carregando…",
+      "refreshFailed": "Não foi possível sincronizar o status do seu aplicativo autenticador.",
       "on": "Ativado",
       "off": "Desativado",
       "codesLeft": "Códigos de recuperação disponíveis: {{ count }}.",
@@ -9072,8 +9072,6 @@
       "countOne": "{{ count }} usuário",
       "countMany": "{{ count }} usuários",
       "loadErrorTitle": "Não foi possível carregar usuários",
-      "createPanel": "Registro de administrador",
-      "rolePanel": "Alterar função do usuário",
       "search": {
         "label": "Pesquisar usuários",
         "placeholder": "Pesquise por nome ou e-mail…",
