@@ -680,9 +680,8 @@ describe('CohortGeneralPageComponent', () => {
     const menu = TestBed.inject(OverlayContainer).getContainerElement();
     const menuItems = menu.querySelectorAll('[role="menuitem"]');
     expect(disclosure?.open).toBe(false);
-    expect(menuItems.length).toBe(5);
-    expect(menu.textContent).toContain('Reglas de la unidad');
-    expect(menu.textContent).toContain('Configuración');
+    expect(menuItems.length).toBe(4);
+    expect(menu.textContent).not.toContain('Reglas de la unidad');
     expect(menu.textContent).toContain('Ver');
     expect(menu.textContent).not.toContain('Subir recursos');
     expect(menu.textContent).not.toContain('Añadir subsección');
@@ -690,7 +689,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(menu.textContent).toContain('Dar de baja');
   });
 
-  it('navigates to the routed settings screen for a section', () => {
+  it('opens the section editor drawer instead of navigating to settings', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const component = fixture.componentInstance;
@@ -698,14 +697,8 @@ describe('CohortGeneralPageComponent', () => {
 
     component.openSectionSettings(section);
 
-    expect(navigateSpy).toHaveBeenCalledWith([
-      '/courses',
-      'cohort-200',
-      'general',
-      'sections',
-      section.id,
-      'settings',
-    ]);
+    expect(component.editingSection()).toBe(section);
+    expect(navigateSpy).not.toHaveBeenCalled();
   });
 
   it('groups a subsection under its parent and never offers a third nesting level', () => {

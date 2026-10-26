@@ -113,22 +113,8 @@ export class GeneralSectionCardComponent {
   private readonly resources = viewChild(SectionResourcesContainerComponent);
   /** Native disclosure element of the section. */
   private readonly disclosureRef = viewChild<ElementRef<HTMLDetailsElement>>('disclosure');
-  /** Set while the section must open before its unit rules can be shown. */
-  private readonly pendingUnitRules = signal(false);
 
   constructor() {
-    // The roadmap editor only exists once the section is expanded, so the rules are opened as
-    // soon as the editor shows up on screen.
-    effect(() => {
-      if (!this.pendingUnitRules()) return;
-      const resources = this.resources();
-      if (!resources) return;
-      untracked(() => {
-        this.pendingUnitRules.set(false);
-        resources.openUnitRules();
-      });
-    });
-
     effect(() => {
       const state = this.bulkExpanded();
       if (state === null || state === undefined) return;
@@ -409,16 +395,10 @@ export class GeneralSectionCardComponent {
   }
 
   /**
-   * An entry of the section menu. The unit rules live in the roadmap editor of the section, which
-   * only exists while it is expanded, so the section opens first and the rules follow it; every
-   * other entry is the page's business.
+   * An entry of the section menu. Every entry is the page's business; the card only keeps the
+   * resource shortcuts that need the roadmap editor of the section.
    */
   onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
-    if (item.id === 'unit-rules') {
-      this.userOverrides.update(map => ({ ...map, [section.id]: true }));
-      this.pendingUnitRules.set(true);
-      return;
-    }
     this.action.emit({ section, item });
   }
 
@@ -428,7 +408,6 @@ export class GeneralSectionCardComponent {
     return [
       { id: 'view', label: this.i18n.t('courses.sectionCard.menu.view'), disabled },
       { id: 'settings', label: this.i18n.t('courses.sectionCard.menu.settings'), disabled },
-      { id: 'unit-rules', label: this.i18n.t('courses.sectionCard.menu.unitRules'), disabled },
       {
         id: 'visibility',
         label: this.i18n.t(

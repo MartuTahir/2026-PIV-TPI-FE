@@ -1537,13 +1537,16 @@ describe('EntityEditorDialogComponent — node panel (PR5)', () => {
     expect(root().textContent).not.toContain(es.entityEditor.allowedRetries);
   });
 
-  it('keeps the long explanations out of the flow: they live in a tooltip', async () => {
+  it('keeps the long explanations out of the flow: an info icon opens the tooltip', async () => {
     await openNode({ nodeType: 'practical-challenge' });
     component.activeTab.set('availability');
     fixture.detectChanges();
 
-    const help = Array.from(root().querySelectorAll('generic-tooltip')).map(tip => tip.textContent);
-    expect(help.join(' ')).toContain(es.entityEditor.help);
+    const labels = Array.from(root().querySelectorAll('generic-tooltip button')).map(
+      button => button.getAttribute('aria-label') ?? '',
+    );
+    expect(labels.length).toBe(4);
+    expect(labels.join(' ')).toContain(es.entityEditor.helpAbout.split('{{')[0].trim());
     expect(root().textContent).not.toContain(es.entityEditor.windowHint);
   });
 });

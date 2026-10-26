@@ -13521,6 +13521,10 @@
       "identificationHint": "Main information shown in the course content.",
       "summary": "Summary",
       "summaryHelp": "Short text shown in the section header.",
+      "descriptionSection": "Description",
+      "descriptionSectionHint": "Short summary under the title; it can be folded.",
+      "contentSection": "Content",
+      "contentSectionHint": "Section body; fold it so the view stays light.",
       "content": "Content",
       "format": "Content format",
       "formatOptions": {
@@ -18094,12 +18098,12 @@
     "deleteBlockedTitle": "This node cannot be deleted",
     "deleteBlockedBody": "It would leave these without a path from the start: {{ names }}. Connect that content to the rest of the path and try again.",
     "deleteConnectedTitle": "This node is connected",
-    "deleteConnectedBody": "It is a prerequisite of: {{ names }}. Deleting it leaves that content with no path from the start.",
+    "deleteConnectedBody": "It is a prerequisite of: {{ names }}. Deleting it removes that relationship from the path.",
     "deleteChangePrerequisites": "Change prerequisites",
     "deleteBackToPrerequisites": "Choose prerequisites again",
     "deleteSure": "Are you sure?",
-    "deleteSureTitle": "Delete anyway?",
-    "deleteSureBody": "It will try to delete “{{ name }}” even though other content depends on it. The server may refuse.",
+    "deleteSureTitle": "Delete and remove the relationship?",
+    "deleteSureBody": "“{{ name }}” will be deleted and the relationship with {{ names }} is removed.",
     "deleteConfirmMessage": "You are about to delete \"{{ name }}\" from the roadmap. This cannot be undone.",
     "moveUp": "↑ Move up",
     "moveDown": "↓ Move down",
@@ -18207,6 +18211,33 @@
     "subsectionNodes": "{{ name }} · Nodes: {{ n }}",
     "newNodeInSubsection": "+ Challenge",
     "newNodeInSubsectionOf": "Add a challenge to the subsection {{ name }}"
+  },
+  "sectionDrawer": {
+    "title": "Edit {{ name }}",
+    "subtitle": "Adjust the identity, the map and the unit rules.",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "tabs": {
+      "identity": "Identity",
+      "rules": "Rules"
+    },
+    "map": {
+      "title": "Map",
+      "biome": "Biome",
+      "biomeHint": "Visual look of the unit on the 2D map and in the 3D world."
+    },
+    "visibility": {
+      "title": "Visibility",
+      "summary": "Filter by group or commission and by date.",
+      "anyGroup": "Any group",
+      "hint": "If you pick a group, the section is only shown to its members. The dates limit when it is available; you can leave one or both empty.",
+      "loadError": "The current restrictions could not be read. The other changes are saved without touching them."
+    },
+    "rules": {
+      "title": "Unit rules",
+      "intro": "Choose which units must be completed before entering this one.",
+      "noUnit": "This section is not synced with the map yet. Sync it to edit its rules."
+    }
   },
   "entityEditor": {
     "challengeList": {
@@ -18317,6 +18348,8 @@
       "challengeLimits": "Challenge settings",
       "challengeParams": "Difficulty",
       "livesAndAi": "Lives and AI",
+      "lives": "Lives",
+      "ai": "AI",
       "appearanceLives": "Appearance and lives",
       "challengeDifficulty": "Challenge difficulty",
       "availability": "Availability window",
@@ -18335,6 +18368,7 @@
     "windowHint": "Empty = no bound. Outside the window the student sees the node but cannot start it.",
     "windowOrder": "\"From\" has to be earlier than \"until\".",
     "help": "Help",
+    "helpAbout": "Help about: {{ topic }}",
     "scopeTitle": "Scope of these changes",
     "scopeBody": "These changes apply to this node in this course only. They do not change the challenge's global configuration.",
     "allowedRetries": "Allowed attempts",

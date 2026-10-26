@@ -1,7 +1,6 @@
 import {
   CdkDrag,
   CdkDragDrop,
-  CdkDragHandle,
   CdkDragPlaceholder,
   CdkDropList,
   moveItemInArray,
@@ -17,17 +16,15 @@ import {
   Injector,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericDropdown,
   GenericEmptyState,
-  GenericIcon,
   GenericMenuItem,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
@@ -57,6 +54,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
+import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
   SectionFormModalComponent,
@@ -95,18 +93,15 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
   imports: [
     CdkDropList,
     CdkDrag,
-    CdkDragHandle,
     CdkDragPlaceholder,
-    RouterLink,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericDropdown,
     GenericEmptyState,
-    GenericIcon,
     GenericSpinner,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
+    SectionEditorDrawerComponent,
     SectionFormModalComponent,
     GeneralSectionCardComponent,
     RoadmapCourseStatusComponent,
@@ -272,6 +267,13 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
         [error]="sectionDeleteError()"
         (confirmed)="confirmSectionDelete()"
         (cancelled)="cancelSectionDelete()"
+      />
+    }
+    @if (editingSection(); as section) {
+      <app-section-editor-drawer
+        [section]="section"
+        (saved)="sectionsResource.reload()"
+        (closed)="editingSection.set(null)"
       />
     }
     @if (assistantOpen()) {
@@ -532,6 +534,7 @@ export class CohortGeneralPageComponent {
   /** A student completion mutation currently in flight. */
   readonly completingSectionId = signal<string | null>(null);
   readonly deleteSectionTarget = signal<SectionResponse | null>(null);
+  readonly editingSection = signal<SectionResponse | null>(null);
   readonly isDeletingSection = signal(false);
   readonly sectionDeleteError = signal('');
 
@@ -894,16 +897,7 @@ export class CohortGeneralPageComponent {
   }
 
   openSectionSettings(section: SectionResponse): void {
-    const cohortId = this.cohortId();
-    if (!cohortId) return;
-    void this.router.navigate([
-      '/courses',
-      cohortId,
-      'general',
-      'sections',
-      section.id,
-      'settings',
-    ]);
+    this.editingSection.set(section);
   }
 
   openSectionDetail(section: SectionResponse): void {

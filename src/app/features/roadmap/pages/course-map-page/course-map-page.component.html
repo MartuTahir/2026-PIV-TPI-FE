@@ -1209,7 +1209,16 @@
     @if (removeStep() === 2) {
       <generic-callout tone="danger" density="compact" [title]="'courseMap.deleteSureTitle' | t">
         <p class="side-text">
-          {{ 'courseMap.deleteSureBody' | t: { name: target.label } }}
+          {{
+            'courseMap.deleteSureBody'
+              | t
+                : {
+                    name: target.label,
+                    names: removeDependents()
+                      .map(item => item.name)
+                      .join(', '),
+                  }
+          }}
         </p>
       </generic-callout>
     }

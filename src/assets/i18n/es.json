@@ -13521,6 +13521,10 @@
       "identificationHint": "Información principal que se muestra en el contenido del curso.",
       "summary": "Resumen",
       "summaryHelp": "Texto breve que se muestra en el encabezado de la sección.",
+      "descriptionSection": "Descripción",
+      "descriptionSectionHint": "Resumen breve que acompaña el título; se puede plegar.",
+      "contentSection": "Contenido",
+      "contentSectionHint": "Cuerpo de la sección; se puede plegar para no cargar la vista.",
       "content": "Contenido",
       "format": "Formato de contenido",
       "formatOptions": {
@@ -18094,12 +18098,12 @@
     "deleteBlockedTitle": "No se puede borrar este nodo",
     "deleteBlockedBody": "Dejaría sin camino desde el inicio a: {{ names }}. Conectá ese contenido con el resto del recorrido y volvé a intentar.",
     "deleteConnectedTitle": "Este nodo está conectado",
-    "deleteConnectedBody": "Es prerrequisito de: {{ names }}. Si lo borrás, ese contenido se queda sin camino desde el inicio.",
+    "deleteConnectedBody": "Es prerrequisito de: {{ names }}. Si lo borrás, se quita esa relación del recorrido.",
     "deleteChangePrerequisites": "Cambiar prerrequisitos",
     "deleteBackToPrerequisites": "Volver a seleccionar prerrequisitos",
     "deleteSure": "¿Estás seguro?",
-    "deleteSureTitle": "¿Borrar igual?",
-    "deleteSureBody": "Se va a intentar borrar «{{ name }}» aunque otro contenido dependa de él. El servidor puede rechazarlo.",
+    "deleteSureTitle": "¿Borrar y quitar la relación?",
+    "deleteSureBody": "Se va a borrar «{{ name }}» y se quita la relación con {{ names }}.",
     "deleteConfirmMessage": "Vas a borrar «{{ name }}» del roadmap. Esta acción no se puede deshacer.",
     "moveUp": "↑ Subir",
     "moveDown": "↓ Bajar",
@@ -18207,6 +18211,33 @@
     "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
     "newNodeInSubsection": "+ Desafío",
     "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}"
+  },
+  "sectionDrawer": {
+    "title": "Editar {{ name }}",
+    "subtitle": "Ajustá la identidad, el mapa y las reglas de la unidad.",
+    "save": "Guardar cambios",
+    "saving": "Guardando…",
+    "tabs": {
+      "identity": "Identidad",
+      "rules": "Reglas"
+    },
+    "map": {
+      "title": "Mapa",
+      "biome": "Bioma",
+      "biomeHint": "Aspecto visual de la unidad en el mapa 2D y el mundo 3D."
+    },
+    "visibility": {
+      "title": "Visibilidad",
+      "summary": "Filtrar por grupo o comisión y por fecha.",
+      "anyGroup": "Cualquier grupo",
+      "hint": "Si elegís un grupo, la sección solo se muestra a sus integrantes. Las fechas limitan cuándo está disponible; podés dejar una o las dos vacías.",
+      "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas."
+    },
+    "rules": {
+      "title": "Reglas de la unidad",
+      "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
+      "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas."
+    }
   },
   "entityEditor": {
     "challengeList": {
@@ -18317,6 +18348,8 @@
       "challengeLimits": "Parámetros del desafío",
       "challengeParams": "Dificultad",
       "livesAndAi": "Vidas e IA",
+      "lives": "Vidas",
+      "ai": "IA",
       "appearanceLives": "Apariencia y vidas",
       "challengeDifficulty": "Dificultad del desafío",
       "availability": "Ventana de disponibilidad",
@@ -18335,6 +18368,7 @@
     "windowHint": "Vacío = sin límite. Fuera de la ventana el alumno ve el nodo, pero no puede empezarlo.",
     "windowOrder": "«Desde» tiene que ser anterior a «hasta».",
     "help": "Ayuda",
+    "helpAbout": "Ayuda sobre: {{ topic }}",
     "scopeTitle": "Alcance de estos cambios",
     "scopeBody": "Estos cambios aplican solo a este nodo en este curso. No modifican la configuración global del desafío.",
     "allowedRetries": "Reintentos permitidos",

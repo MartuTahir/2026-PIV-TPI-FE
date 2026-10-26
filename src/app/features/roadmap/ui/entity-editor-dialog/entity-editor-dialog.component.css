@@ -175,6 +175,25 @@
   color: var(--tpi-primary);
 }
 
+.help-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tpi-text-secondary);
+  cursor: help;
+}
+
+.help-icon:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
 .challenge-filters {
   display: grid;
   grid-template-columns: 1fr;
@@ -366,6 +385,15 @@
 .lives-field > generic-segmented {
   display: block;
   width: 100%;
+}
+
+.lives-field ::ng-deep .tpi-seg {
+  width: 100%;
+}
+
+.lives-field ::ng-deep .tpi-seg button {
+  flex: 1 1 50%;
+  justify-content: center;
 }
 
 /* Market item and its checkbox: the art is decorative, the checkbox carries the name. */

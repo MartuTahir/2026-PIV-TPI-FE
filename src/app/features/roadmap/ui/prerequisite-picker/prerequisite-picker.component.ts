@@ -8,7 +8,6 @@ import {
   input,
   output,
   linkedSignal,
-  signal,
 } from '@angular/core';
 
 import {
