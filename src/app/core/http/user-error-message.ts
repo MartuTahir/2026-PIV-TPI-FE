@@ -5,8 +5,10 @@ import {
   ApiError,
   ProblemDetails,
   errorCodeMessageKey,
+  errorStatusMessageKey,
   hasAgreedMessage,
   problemSlug,
+  resolveErrorMessage,
   translatedAgreedMessage,
 } from '../models/problem-details.model';
 
@@ -67,21 +69,26 @@ export function errorCodeMessage(error: unknown, i18n: I18nPort): string | null 
  * A screen with texts per status (for example a 409 that explains a refusal) checks
  * `errorCodeMessage` first and its status next, and calls this last: generic agreed types such as
  * `conflict` would otherwise replace its more specific text.
+ *
+ * `fallback` is optional: a screen with nothing better to say omits it and gets the agreed text of
+ * the status (`errors.byStatus.*`, `5xx` for 500+) or `errors.unexpected`. An `ApiError` without a
+ * fallback resolves like the interceptor does, so a field-validation answer keeps its own sentence.
  */
-export function userErrorMessage(error: unknown, i18n: I18nPort, fallback: string): string {
-  const specific = errorCodeMessage(error, i18n);
-  if (specific) return specific;
-
-  if (error instanceof ApiError) {
-    return hasAgreedMessage(error.slug) ? error.message : fallback;
-  }
+export function userErrorMessage(error: unknown, i18n: I18nPort, fallback?: string): string {
+  if (fallback === undefined && error instanceof ApiError)
+    return resolveErrorMessage(i18n, error.problem, error.slug) ?? error.message;
 
   const body = errorBody(error);
-  if (body) {
-    const slug = problemSlug(body as unknown as ProblemDetails);
-    const agreed = translatedAgreedMessage(i18n, slug);
-    if (agreed) return agreed;
-  }
+  const slug = body ? problemSlug(body as unknown as ProblemDetails) : null;
+  const agreed =
+    (error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : undefined) ??
+    (slug ? translatedAgreedMessage(i18n, slug) : undefined);
 
-  return fallback;
+  const statusKey = errorStatusMessageKey(errorStatus(error));
+  return (
+    errorCodeMessage(error, i18n) ??
+    agreed ??
+    fallback ??
+    i18n.t(i18n.has(statusKey) ? statusKey : 'errors.unexpected')
+  );
 }
