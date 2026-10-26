@@ -100,7 +100,7 @@ export class PostEditorPageComponent {
   private nextAttachmentUploadId = 0;
 
   protected readonly attemptsResource = this.attemptsService.resource(
-    () => ({ page: 0, size: 50, search: '', status: 'COMPLETED', type: '' }),
+    () => ({ page: 0, size: 48, search: '', status: 'COMPLETED', type: '' }),
     new HttpContext().set(SKIP_ERROR_TOAST, true),
   );
 
