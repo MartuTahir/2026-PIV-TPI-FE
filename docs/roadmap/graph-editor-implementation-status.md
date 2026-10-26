@@ -22,9 +22,26 @@ Main changes against the first version:
 
 Pending after the redesign:
 
-1. Specs written against the first version fail: the graph page («rejects F → E…», relation rows, focus on Escape), the canvas «picks a source then a target…» (connect now emits drop coordinates) and the requirements picker spec. They have to be rewritten for the new screens.
-2. Relate by dragging passes its jsdom spec (`learning-map-canvas.drag.spec.ts`) but still needs a check in a real browser.
-3. «Vista previa» (the student's perspective for teachers), search on the map and manual card dragging are not built.
+1. Relate by dragging passes its jsdom specs (`learning-map-canvas.drag.spec.ts`) but still needs a check in a real browser.
+2. «Vista previa» (the student's perspective for teachers), search on the map and manual card dragging are not built.
+
+### Test battery and open findings
+
+The specs of the first version were rewritten for the new screens, and a battery was added per part: layout (`map-layout`, `map-camera`, `region-packing`, `edge-router`, `region-theme`), canvas (component, drag, camera), inspector (`graph-editor-page.inspector.spec.ts`), prerequisites screen (`requirements-picker-page.flows.spec.ts`) and the backend wire contract (`rule-wire.contract.spec.ts`, `http-roadmap.contract.spec.ts`). Each test carries the rule it protects, its source and a Given / When / Then.
+
+Fixed while writing it: an invalid minimum XP alone no longer leaves the prerequisites screen silently; its summary reads the XP as the save does and ignores empty groups; the «Automático» stash is kept per node; the «Nueva relación» view uses the saved view's orientation.
+
+Still open, each pinned by an `it.todo` next to the code it concerns:
+
+| Area                | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Edge router         | The arrival lane offset can put the track behind the arrow tip or inside the card column from the 3rd arrival; lane offsets are unbounded against 22–30 px channels; relations between non-neighbouring regions cross the region in between; arrows into a collapsed region end below it; parallel relations between two regions share lanes; 8+ arrivals stack arrowheads; hops depend on routing order; bus members do not share one label point |
+| Layout              | An empty course gives a negative content box                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Region theme        | `regionThemeOf('')` and prototype keys do not fall back to the neutral theme                                                                                                                                                                                                                                                                                                                                                                       |
+| Canvas              | A source picked by clicks survives leaving connect mode; «Ajustar» on a zero-height viewport zooms to 35%; the auto-pan frame loop is not cancelled on destroy                                                                                                                                                                                                                                                                                     |
+| Inspector           | `saveState` / `saveError` are shared by every node, so another node's failed save shows in the open node's footer                                                                                                                                                                                                                                                                                                                                  |
+| Prerequisite policy | A unit can require a unit that waits for the owner's own unit (deadlock through containment); the node-level equivalent passes too                                                                                                                                                                                                                                                                                                                 |
+| Wire contract       | `draftToRule` drops only empty groups directly under the root: two nested empty groups («Crear grupo» twice) are sent and the backend answers 400, since no screen calls `validateRule` before saving; the graph editor and the prerequisites screen re-send a deeper saved tree as read (audit rows 4 and 5 say otherwise); a cleared relation label travels as `""`                                                                              |
 
 ## Implemented in this branch
 
