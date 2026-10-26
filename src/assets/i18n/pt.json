@@ -18925,7 +18925,7 @@
     },
     "title": "Correção de perguntas abertas",
     "expiredTitle": "O prazo de correção venceu",
-    "expiredBody": "A tentativa já foi encerrada sem nota, então aquela resposta saiu da sua fila e a nota não foi salva.",
+    "expiredBody": "Terminou o prazo para salvar notas, então aquela resposta saiu da sua fila e a nota não foi salva.",
     "staleTitle": "Essa resposta não está mais na sua fila",
     "staleBody": "Esta resposta não pode mais ser corrigida: ela saiu da fila e a nota não foi salva. Recarregue para ver o status atual.",
     "searching": "Procurando respostas pendentes...",
@@ -18969,8 +18969,10 @@
     },
     "group": {
       "untitled": "Desafio {{ position }}",
-      "due": "A correção vence {{ timeLeft }}",
-      "dueWithDate": "A correção vence {{ timeLeft }} ({{ when }})",
+      "teacherDue": "Seu prazo vence {{ timeLeft }}; depois, as respostas passam para a IA",
+      "teacherDueWithDate": "Seu prazo vence {{ timeLeft }} ({{ when }})",
+      "closes": "A correção fecha {{ timeLeft }}",
+      "closesWithDate": "A correção fecha {{ timeLeft }} ({{ when }})",
       "progressLabel": "Andamento da correção",
       "progress": "{{ done }} de {{ total }} corrigidas"
     },
@@ -19006,6 +19008,7 @@
       "challengeGraded": "Era a última dessa entrega: a nota do desafio já foi calculada."
     },
     "suggestion": {
+      "title": "Sugestão da IA",
       "rubricSource": "A IA, com a sua rubrica:",
       "termsSource": "Por termos-chave:",
       "rubricMet": "Atende à rubrica",
@@ -19021,8 +19024,16 @@
       "noMaterial": "Sem material para sugerir: corrija-a manualmente.",
       "review": "A IA não conseguiu decidir: revise você.",
       "suspectTitle": "Resposta suspeita",
-      "suspectBody": "Parece conter instruções dirigidas a uma IA. Leia com atenção antes de corrigi-la.",
-      "handedToAi": "Se você não a corrigir, a sugestão é lançada ao encerramento"
+      "suspectBody": "Parece conter instruções dirigidas a uma IA. Leia com atenção antes de corrigi-la."
+    },
+    "handoff": {
+      "badge": "Nas mãos da IA",
+      "settleableTitle": "Passou para a IA",
+      "settleableBody": "Tem uma nota sugerida que o sistema pode lançar no encerramento, só se todas as respostas pendentes da sua entrega também a tiverem. Se não, a entrega vence sem nota: corrija-a para garantir.",
+      "manualTitle": "Seu prazo venceu",
+      "confirmBody": "A IA sugere uma nota, mas ela precisa da sua confirmação. Aceite-a ou corrija-a antes do encerramento, ou a entrega vence sem nota.",
+      "termsBody": "Há uma nota sugerida por termos-chave, mas o sistema não a lança sozinho. Corrija-a antes do encerramento ou a entrega vence sem nota.",
+      "manualBody": "Não tem nota sugerida. Corrija-a antes do encerramento ou a entrega vence sem nota."
     },
     "feedback": {
       "sent": "O que você escreveu ao aluno",
@@ -19035,7 +19046,11 @@
       "replaceConfirm": "Substituir",
       "replaceCancel": "Cancelar",
       "accept": "Aceitar sugestão",
-      "acceptLabel": "Aceitar a sugestão da IA: {{ points }}"
+      "acceptLabel": "Aceitar a sugestão da IA: {{ points }}",
+      "acceptConfirmTitle": "Lançar a nota que a IA sugere?",
+      "acceptConfirmMessage": "{{ points }} / {{ scale }} é lançado como nota desta resposta, com a devolutiva que você escreveu. Para alterá-la depois, você terá que informar um motivo.",
+      "acceptConfirm": "Lançar nota sugerida",
+      "acceptCancel": "Cancelar"
     },
     "validation": {
       "reasonRequired": "Escreva o motivo da modificação.",

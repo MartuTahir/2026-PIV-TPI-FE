@@ -18931,7 +18931,7 @@
     },
     "title": "Open answer grading",
     "expiredTitle": "The grading deadline passed",
-    "expiredBody": "The attempt was already closed without a grade, so that answer left your queue and the grade was not saved.",
+    "expiredBody": "The time to save grades is over, so that answer left your queue and the grade was not saved.",
     "staleTitle": "That answer is no longer in your queue",
     "staleBody": "This answer can no longer be graded: it left your queue and the grade was not saved. Reload to see the current state.",
     "searching": "Looking for pending answers...",
@@ -18975,8 +18975,10 @@
     },
     "group": {
       "untitled": "Challenge {{ position }}",
-      "due": "Grading due {{ timeLeft }}",
-      "dueWithDate": "Grading due {{ timeLeft }} ({{ when }})",
+      "teacherDue": "Your deadline ends {{ timeLeft }}; after that, the answers go to the AI",
+      "teacherDueWithDate": "Your deadline ends {{ timeLeft }} ({{ when }})",
+      "closes": "Grading closes {{ timeLeft }}",
+      "closesWithDate": "Grading closes {{ timeLeft }} ({{ when }})",
       "progressLabel": "Grading progress",
       "progress": "{{ done }} of {{ total }} graded"
     },
@@ -19012,6 +19014,7 @@
       "challengeGraded": "It was the last one of that submission: the challenge grade is now calculated."
     },
     "suggestion": {
+      "title": "AI suggestion",
       "rubricSource": "The AI, with your rubric:",
       "termsSource": "By key terms:",
       "rubricMet": "Meets the rubric",
@@ -19027,8 +19030,16 @@
       "noMaterial": "No material to suggest from: grade it by hand.",
       "review": "The AI could not decide: review it yourself.",
       "suspectTitle": "Suspicious answer",
-      "suspectBody": "It seems to carry instructions aimed at an AI. Read it carefully before grading it.",
-      "handedToAi": "If you do not grade it, the suggestion is settled at closing"
+      "suspectBody": "It seems to carry instructions aimed at an AI. Read it carefully before grading it."
+    },
+    "handoff": {
+      "badge": "In the hands of the AI",
+      "settleableTitle": "Handed to the AI",
+      "settleableBody": "It has a suggested grade the system can settle at closing, only if every pending answer of its submission has one too. If not, the submission expires without a grade: grade it to be sure.",
+      "manualTitle": "Your deadline ended",
+      "confirmBody": "The AI suggests a grade, but it needs your confirmation. Accept it or grade it before closing, or the submission expires without a grade.",
+      "termsBody": "There is a grade suggested by key terms, but the system does not settle it on its own. Grade it before closing or the submission expires without a grade.",
+      "manualBody": "It has no suggested grade. Grade it before closing or the submission expires without a grade."
     },
     "feedback": {
       "sent": "What you wrote to the student",
@@ -19041,7 +19052,11 @@
       "replaceConfirm": "Replace",
       "replaceCancel": "Cancel",
       "accept": "Accept suggestion",
-      "acceptLabel": "Accept the AI suggestion: {{ points }}"
+      "acceptLabel": "Accept the AI suggestion: {{ points }}",
+      "acceptConfirmTitle": "Settle the grade the AI suggests?",
+      "acceptConfirmMessage": "{{ points }} / {{ scale }} is settled as the grade of this answer, with the feedback you wrote. To change it later you will have to give a reason.",
+      "acceptConfirm": "Settle suggested grade",
+      "acceptCancel": "Cancel"
     },
     "validation": {
       "reasonRequired": "Write the reason for the change.",
