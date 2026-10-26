@@ -13494,6 +13494,12 @@
         "title": "Créditos reservados",
         "step1": "Créditos retidos enquanto uma operação de IA está em andamento ou aguardando conciliação.",
         "step2": "Não são consumo definitivo: ao concluir, são confirmados ou liberados."
+      },
+      "studentProgressStaff": {
+        "title": "Progresso do aluno",
+        "step1": "Aqui você vê como este aluno está indo no curso: seu avanço no mapa, nível, moedas e vidas, nota, frequência e ranking.",
+        "step2": "Cada seção abre com a seta e mostra uma linha com o essencial; você também tem a frequência aula por aula e as entregas práticas.",
+        "step3": "Só o professor do curso pode abrir a entrega e a evidência de cada tentativa."
       }
     },
     "common": {

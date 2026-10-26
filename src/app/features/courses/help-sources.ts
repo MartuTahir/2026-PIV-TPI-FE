@@ -36,6 +36,9 @@ const STUDENT_OWNER = 'defined by Ornella Gonzalez (Group 01, Courses), 2026-10-
 /** llm-service credit contract the AI help rests on, at the commit it was checked against. */
 const AI_CREDITS_CONTRACT = 'tpi-llm@0ca4bded5:docs/contracts/equipos/creditos-estudiantes.md';
 
+/** Owner of the definition of the screen where staff read the progress of a student. */
+const PROGRESS_OWNER = 'approved by Damián Baigorria (Team 12, Backoffice), 2026-10-26';
+
 /** Owner of the AI consumption and credits definitions (UX review of PR #1442). */
 const AI_OWNER = 'defined by Agostina Chapeta (Group 07, llm-service), 2026-10-25';
 
@@ -177,6 +180,13 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${SCREEN}/ui/student-courses/student-courses.component.ts (L70-105 tabs, layout views and Adventure Mode switch)`,
     `${SCREEN}/pages/course-list-page/course-list-page.component.ts (L520-539 student active and archived courses)`,
     STUDENT_OWNER,
+  ],
+  studentProgressStaff: [
+    `${SCREEN}/pages/staff-student-progress-page/staff-student-progress-page.component.html (L26-54, the sections it draws: progress, attendance by class, practical deliveries and risk)`,
+    `${SCREEN}/ui/student-progress-view/student-progress-view.component.html (the sections of the shared view: map, level, economy, grade, attendance and ranking)`,
+    'src/app/core/services/permissions.service.ts (L56, viewAttemptEvidence: PROFESSOR only)',
+    `${SCREEN}/ui/student-staff-practical/student-staff-practical.component.html (L31-33, the notice shown to whoever cannot open the evidence)`,
+    PROGRESS_OWNER,
   ],
   aiStudentAvailableCredits: [
     `${AI_CREDITS_CONTRACT} (balance.available already deducts consumed and reserved; a visible zero is not a block)`,

@@ -13507,6 +13507,12 @@
         "title": "Reserved credits",
         "step1": "Credits held while an AI operation is running or awaiting reconciliation.",
         "step2": "They are not final consumption: they are confirmed or released when it finishes."
+      },
+      "studentProgressStaff": {
+        "title": "Student progress",
+        "step1": "Here you see how this student is doing in the course: their progress on the map, level, coins and lives, grade, attendance and ranking.",
+        "step2": "Each section opens with the arrow and shows a line with the essentials; you also get attendance class by class and their practical deliveries.",
+        "step3": "Only the professor of the course can open the delivery and the evidence of each attempt."
       }
     },
     "common": {

@@ -25,6 +25,7 @@ export type CoursesHelpTopicId =
   | 'qrAttendance'
   | 'suspicionAlerts'
   | 'studentCourses'
+  | 'studentProgressStaff'
   | 'aiStudentAvailableCredits'
   | 'aiReservedCredits';
 
@@ -228,6 +229,15 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.studentCourses.step1',
       'courses.help.studentCourses.step2',
       'courses.help.studentCourses.step3',
+    ],
+  },
+  studentProgressStaff: {
+    id: 'studentProgressStaff',
+    titleKey: 'courses.help.studentProgressStaff.title',
+    stepKeys: [
+      'courses.help.studentProgressStaff.step1',
+      'courses.help.studentProgressStaff.step2',
+      'courses.help.studentProgressStaff.step3',
     ],
   },
   aiStudentAvailableCredits: {
