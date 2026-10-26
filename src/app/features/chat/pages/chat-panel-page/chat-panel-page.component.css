@@ -136,12 +136,36 @@ dialog.chat-expanded-overlay[open] {
   display: grid;
   grid-template-columns: 360px 1fr;
   background: var(--tpi-bg);
-  overflow: hidden;
+  overflow: visible;
   font-family: var(--font-ui);
 }
 
 dialog.chat-expanded-overlay[open]::backdrop {
   background: transparent;
+}
+
+/* Menus (reply, report) are moved into the dialog. They must sit above the columns
+   and let clicks through everywhere except the open menu.
+   The confirm lives in the dialog so the top layer does not cover it. It must not
+   take a grid column, and it must not catch clicks while it is closed. */
+.difusion-confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.difusion-confirm ::ng-deep .overlay {
+  pointer-events: auto;
+}
+
+dialog.chat-expanded-overlay > .cdk-overlay-container {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 dialog.chat-expanded-overlay[open].chat-expanded-overlay-difusion {

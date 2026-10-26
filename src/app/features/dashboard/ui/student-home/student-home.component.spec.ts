@@ -115,31 +115,13 @@ describe('StudentHomeComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('progressMeta_whenTheCourseHasLevelAndXp_returnsTheSummary', () => {
-    const component = fixture.componentInstance as unknown as {
-      progressMeta(cohortId: string): string;
-    };
-    expect(component.progressMeta('cohort-1')).toBe('Nivel 2 · 120 XP');
-  });
-
-  it('progressMeta_whenTheCourseHasNoXp_returnsThePendingNote', () => {
-    stats.set(new Map([['cohort-1', { level: 2, xp: null, coins: 5, lives: 2, maxLives: 3 }]]));
-    const component = fixture.componentInstance as unknown as {
-      progressMeta(cohortId: string): string;
-    };
-    expect(component.progressMeta('cohort-1')).toBe(
-      'Todavía no hay datos de progreso para este curso.',
-    );
-  });
-
-  it('render_whenThereAreCourses_showsTheProgressCardWithItsLink', () => {
+  it('render_whenThereAreCourses_doesNotShowProgressCardOnDashboard', () => {
     fixture.detectChanges();
-    expect(text()).toContain('Mi progreso');
-    expect(text()).toContain('Nivel 2 · 120 XP');
+    expect(text()).not.toContain('Mi progreso');
     const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map(
       link => link.getAttribute('href'),
     );
-    expect(links).toContain('/courses/cohort-1/progress');
+    expect(links).not.toContain('/courses/cohort-1/progress');
   });
 
   it('render_whenThereAreNoCourses_showsTheEmptyState', () => {

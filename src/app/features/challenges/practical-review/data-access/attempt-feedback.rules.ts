@@ -10,9 +10,11 @@ import {
   DIMENSION_TYPES,
   DimensionEvidence,
   DimensionResult,
+  DimensionType,
   FEEDBACK_SEVERITIES,
   FeedbackItem,
   FeedbackSeverity,
+  MotorAttemptCriterion,
   MotorAttemptResult,
   MotorAttemptReview,
   NodeCountedAttempt,
@@ -138,10 +140,15 @@ export interface FindingGroup {
   total: number;
 }
 
-/** Findings grouped by dimension, then by severity (errors first). */
-export function groupFindings(correction: Correction): FindingGroup[] {
+/** Findings grouped by dimension and severity, excluding findings already shown elsewhere. */
+export function groupFindings(
+  correction: Correction,
+  displayedFindings: readonly FeedbackItem[] = [],
+): FindingGroup[] {
+  const displayed = new Set(displayedFindings);
   const byDimension = new Map<string, FeedbackItem[]>();
   for (const item of allFindings(correction)) {
+    if (displayed.has(item)) continue;
     const declared = item.dimension ?? '';
     const dimension = (DIMENSION_TYPES as readonly string[]).includes(declared)
       ? declared
@@ -349,14 +356,37 @@ export interface RubricView {
   styleChecks: string[] | null;
 }
 
+/** Raw percentage of one dimension in the rubric weights, or null when the rubric has none. */
+function weightOf(
+  weights: NonNullable<CorrectionRubric['weights']>,
+  dimension: DimensionType,
+): number | null {
+  switch (dimension) {
+    case 'CORRECTNESS':
+      return toNumber(weights.correctness);
+    case 'PERFORMANCE':
+      return toNumber(weights.performance);
+    case 'COMPLEXITY':
+      return toNumber(weights.complexity);
+    case 'STYLE':
+      return toNumber(weights.style);
+    case 'CUSTOM_CRITERIA':
+      return toNumber(weights.customCriteria);
+  }
+}
+
 /** Normalizes the rubric snapshot; null when the correction predates it. */
 export function rubricView(rubric: CorrectionRubric | null | undefined): RubricView | null {
   if (!rubric) return null;
-  const weights = rubric.weights
-    ? DIMENSION_TYPES.map(dimension => ({
-        dimension,
-        weight: rubric.weights?.[dimension.toLowerCase() as 'style'] ?? 0,
-      }))
+  const raw = rubric.weights;
+  const weights = raw
+    ? DIMENSION_TYPES.flatMap(dimension => {
+        const weight = weightOf(raw, dimension);
+        // The criteria block only exists in rubrics that configure it.
+        return dimension === 'CUSTOM_CRITERIA' && weight === null
+          ? []
+          : [{ dimension, weight: weight ?? 0 }];
+      })
     : [];
   return {
     mode: rubric.mode === 'custom' ? 'custom' : 'preset',
@@ -556,4 +586,268 @@ export function countedAttemptView(
       rule !== null && (COUNTED_ATTEMPT_RULES as readonly string[]).includes(rule) ? rule : null,
     attemptsLeft: toNumber(counted.attemptsLeft),
   };
+}
+/** Who grades a row of the breakdown: fixed rules or an LLM; null when the source does not say. */
+export type BreakdownGrader = 'automatic' | 'ai' | null;
+
+/** Where a row of the breakdown stands. */
+export type BreakdownRowState =
+  'graded' | 'pending' | 'pendingReview' | 'notApplicable' | 'notGraded';
+
+/** One test suite of the run, as the student may see it. */
+export interface BreakdownSuite {
+  readonly id: string;
+  readonly approved: boolean | null;
+  readonly earned: number | null;
+  readonly max: number | null;
+}
+
+/** One evaluation of the result: what it weighs, what it scored, what it added and why. */
+export interface BreakdownRow {
+  readonly id: string;
+  /** Engine dimension of the row, named through the dictionary; null for rubric criteria. */
+  readonly dimension: string | null;
+  /** Name of a rubric criterion, as the teacher wrote it; null for dimensions. */
+  readonly label: string | null;
+  /** Public expectations of a criterion; dimensions are described by the dictionary. */
+  readonly description: string | null;
+  readonly grader: BreakdownGrader;
+  /** `SANDBOX` or `STATIC` for dimensions; null otherwise. */
+  readonly measuredBy: string | null;
+  readonly state: BreakdownRowState;
+  /** Percentage applied to the row, already redistributed by the back. */
+  readonly weight: number | null;
+  /** Percentage the teacher configured, only when it differs from the applied one. */
+  readonly configuredWeight: number | null;
+  readonly score: number | null;
+  readonly contribution: number | null;
+  readonly minimum: number | null;
+  /** Whether the row did not reach its minimum. */
+  readonly belowMinimum: boolean;
+  /** Whether a graded row adds nothing because correctness stayed under its minimum. */
+  readonly cappedByCorrectness: boolean;
+  readonly testsPassed: number | null;
+  readonly testsTotal: number | null;
+  readonly failedCases: readonly string[];
+  readonly suites: readonly BreakdownSuite[];
+  readonly avgExecutionTimeMs: number | null;
+  readonly avgRamKb: number | null;
+  readonly timedOutCount: number | null;
+  /** One line per criterion of the criteria block. */
+  readonly summaries: readonly string[];
+  /** Published explanation of a rubric criterion. */
+  readonly feedback: string | null;
+  /** Findings of the row, errors first. */
+  readonly findings: readonly FeedbackItem[];
+  /** Active style criteria; only for the style dimension. */
+  readonly styleChecks: readonly string[] | null;
+}
+
+/** Where the rows of the breakdown come from. */
+export type BreakdownKind = 'criteria' | 'dimensions';
+
+/** How the result of the attempt was computed, row by row. */
+export interface ResultBreakdown {
+  readonly kind: BreakdownKind;
+  readonly rows: readonly BreakdownRow[];
+  /** Total the rows add up to, 0-100, as the back computed it; null while it is not known. */
+  readonly total: number | null;
+  /** Score that passes, on the 0-100 scale of the rows; null when the back does not send it. */
+  readonly passingThreshold: number | null;
+  readonly thresholdInclusive: boolean;
+  /** Whether every minimum was met; null when the source has no minimums. */
+  readonly minimumsMet: boolean | null;
+}
+
+const SEVERITY_ORDER: Readonly<Record<FeedbackSeverity, number>> = {
+  ERROR: 0,
+  WARNING: 1,
+  INFO: 2,
+};
+
+function bySeverity(left: FeedbackItem, right: FeedbackItem): number {
+  return SEVERITY_ORDER[severityOf(left)] - SEVERITY_ORDER[severityOf(right)];
+}
+
+function rowStateOf(state: string): BreakdownRowState {
+  switch (state) {
+    case 'COMPLETED':
+      return 'graded';
+    case 'PENDING_SANDBOX':
+      return 'pending';
+    case 'PENDING_REVIEW':
+      return 'pendingReview';
+    case 'NOT_APPLICABLE':
+      return 'notApplicable';
+    default:
+      return 'notGraded';
+  }
+}
+
+function suitesOf(evidence: DimensionEvidence | null): BreakdownSuite[] {
+  return (evidence?.suites ?? []).map(suite => ({
+    id: suite.id,
+    approved: suite.approved ?? null,
+    earned: toNumber(suite.earned),
+    max: toNumber(suite.max),
+  }));
+}
+
+/** Findings of the correction by dimension, errors first. */
+function findingsByDimension(correction: Correction): Map<string, FeedbackItem[]> {
+  const byDimension = new Map<string, FeedbackItem[]>();
+  for (const item of allFindings(correction)) {
+    const key = item.dimension ?? GENERAL_DIMENSION;
+    byDimension.set(key, [...(byDimension.get(key) ?? []), item]);
+  }
+  for (const items of byDimension.values()) items.sort(bySeverity);
+  return byDimension;
+}
+
+function dimensionBreakdown(
+  correction: Correction,
+  academicResult: MotorAttemptResult | undefined,
+): ResultBreakdown | null {
+  const results = new Map((correction.dimensions ?? []).map(row => [row.dimension, row]));
+  const findings = findingsByDimension(correction);
+  const rubric = correction.rubric ?? null;
+  const threshold = toNumber(rubric?.correctnessThreshold);
+  const correctness = results.get('CORRECTNESS');
+  const correctnessScore =
+    correctness?.state === 'COMPLETED' ? toNumber(correctness.subScore) : null;
+  const correctnessBelow =
+    threshold !== null && correctnessScore !== null && correctnessScore < threshold;
+  const rows = DIMENSION_TYPES.flatMap((dimension): BreakdownRow[] => {
+    const result = results.get(dimension);
+    if (!result) return [];
+    const evidence = result.evidence ?? null;
+    const state = rowStateOf(result.state);
+    const score = state === 'graded' ? toNumber(result.subScore) : null;
+    const contribution = toNumber(result.contribution);
+    const isCorrectness = dimension === 'CORRECTNESS';
+    return [
+      {
+        id: dimension,
+        dimension,
+        label: null,
+        description: null,
+        grader: 'automatic',
+        measuredBy: result.source ?? null,
+        state,
+        weight: toNumber(result.weight),
+        configuredWeight: null,
+        score,
+        contribution,
+        minimum: isCorrectness ? threshold : null,
+        belowMinimum: isCorrectness && correctnessBelow,
+        // The back zeroes the other contributions once correctness is under its minimum.
+        cappedByCorrectness:
+          !isCorrectness && correctnessBelow && contribution === 0 && (score ?? 0) > 0,
+        testsPassed: toNumber(evidence?.testsPassed),
+        testsTotal: toNumber(evidence?.testsTotal),
+        failedCases: evidence?.failedCases ?? [],
+        suites: suitesOf(evidence),
+        avgExecutionTimeMs: toNumber(evidence?.avgExecutionTimeMs),
+        avgRamKb: toNumber(evidence?.avgRamKb),
+        timedOutCount: toNumber(evidence?.timedOutCount),
+        summaries: evidence?.findings ?? [],
+        feedback: null,
+        findings: findings.get(dimension) ?? [],
+        styleChecks: dimension === 'STYLE' ? (rubric?.styleChecks ?? null) : null,
+      },
+    ];
+  });
+  if (rows.length === 0) return null;
+  return {
+    kind: 'dimensions',
+    rows,
+    total: qualityOf(correction),
+    passingThreshold: academicResult ? thresholdOf(academicResult) : null,
+    thresholdInclusive: academicResult?.thresholdInclusive === true,
+    minimumsMet: threshold === null || correctnessScore === null ? null : !correctnessBelow,
+  };
+}
+
+function graderOf(source: string | null | undefined): BreakdownGrader {
+  if (source === 'DETERMINISTIC') return 'automatic';
+  return source === 'NON_DETERMINISTIC' ? 'ai' : null;
+}
+
+/** Threshold of the result on the 0-100 scale of the criteria; null without a usable scale. */
+function thresholdOf(result: MotorAttemptResult): number | null {
+  const threshold = toNumber(result.approvalThreshold);
+  const max = toNumber(result.maxScore);
+  if (threshold === null) return null;
+  if (max === null || max === 100) return threshold;
+  return max > 0 ? (threshold * 100) / max : null;
+}
+
+/** Rubric criteria Motor keeps for the grade; only usable when every one has a name. */
+function criteriaBreakdown(
+  result: MotorAttemptResult | undefined,
+  correction: Correction | undefined,
+): ResultBreakdown | null {
+  const list = result?.criteria ?? [];
+  if (!result || list.length === 0 || list.some(criterion => !criterion.label?.trim())) {
+    return null;
+  }
+  const rows = list.map((criterion: MotorAttemptCriterion): BreakdownRow => {
+    const score = toNumber(criterion.score);
+    const weight = toNumber(criterion.weight);
+    const effective = toNumber(criterion.effectiveWeight);
+    return {
+      id: criterion.criterionId,
+      dimension: null,
+      label: criterion.label?.trim() ?? null,
+      description: criterion.description?.trim() ? criterion.description.trim() : null,
+      grader: graderOf(criterion.source),
+      measuredBy: null,
+      state: criterion.notApplicable ? 'notApplicable' : score === null ? 'pending' : 'graded',
+      weight: effective ?? weight,
+      configuredWeight: effective !== null && effective !== weight ? weight : null,
+      score,
+      contribution: toNumber(criterion.contribution),
+      minimum: toNumber(criterion.minimum),
+      belowMinimum: criterion.minimumMet === false,
+      cappedByCorrectness: false,
+      testsPassed: null,
+      testsTotal: null,
+      failedCases: [],
+      suites: [],
+      avgExecutionTimeMs: null,
+      avgRamKb: null,
+      timedOutCount: null,
+      summaries: [],
+      feedback: criterion.feedback?.trim() ? criterion.feedback.trim() : null,
+      findings: [],
+      styleChecks: null,
+    };
+  });
+  return {
+    kind: 'criteria',
+    rows,
+    total: correction ? qualityOf(correction) : null,
+    passingThreshold: thresholdOf(result),
+    thresholdInclusive: result.thresholdInclusive === true,
+    minimumsMet: result.requiredMinimumsMet ?? null,
+  };
+}
+
+/**
+ * How the result of the attempt was computed. The rubric criteria Motor keeps for the grade win,
+ * since they are what set it; without them, the engine dimensions of the correction. Each source
+ * is used only when it can name its rows, and every number is the back's: the screen never
+ * recomputes a weight, a total or a minimum.
+ * @param correction the correction that set the grade, when it is visible
+ * @param result Motor's result of the attempt
+ * @returns the breakdown, or null when no source can be shown
+ */
+export function resultBreakdown(
+  correction: Correction | undefined,
+  result: MotorAttemptResult | undefined,
+): ResultBreakdown | null {
+  return (
+    criteriaBreakdown(result, correction) ??
+    (correction ? dimensionBreakdown(correction, result) : null)
+  );
 }

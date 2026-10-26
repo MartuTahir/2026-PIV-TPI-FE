@@ -78,7 +78,9 @@ describe('NotificationChannelsComponent', () => {
     setCategoryEnabled: ReturnType<typeof vi.fn>;
     soundEnabled: ReturnType<typeof vi.fn>;
     setSoundEnabled: ReturnType<typeof vi.fn>;
-    categories: ReturnType<typeof vi.fn>;
+    chatSoundEnabled: ReturnType<typeof vi.fn>;
+    setChatSoundEnabled: ReturnType<typeof vi.fn>;
+    categories: ReturnType<typeof signal<Record<string, boolean>>>;
   };
 
   function host(): HTMLElement {
@@ -113,7 +115,15 @@ describe('NotificationChannelsComponent', () => {
       setCategoryEnabled: vi.fn(),
       soundEnabled: vi.fn(() => true),
       setSoundEnabled: vi.fn(),
-      categories: vi.fn(() => ({})),
+      chatSoundEnabled: vi.fn(() => true),
+      setChatSoundEnabled: vi.fn(),
+      categories: signal({
+        MENSAJES: true,
+        DESAFIOS: true,
+        NOTAS: true,
+        SUBASTAS: true,
+        SISTEMA: true,
+      }),
     };
 
     TestBed.configureTestingModule({
@@ -134,6 +144,7 @@ describe('NotificationChannelsComponent', () => {
     expect(host().querySelectorAll('.integration-card').length).toBe(3);
     expect(host().textContent).toContain('123***789');
     expect(host().textContent).toContain('Alertas Sonoras');
+    expect(host().textContent).toContain('Sonido del chat');
     expect(host().querySelectorAll('.prefs-row:not(.prefs-head)').length).toBe(
       ALL_NOTIFICATION_CATEGORIES.length,
     );
@@ -238,6 +249,22 @@ describe('NotificationChannelsComponent', () => {
 
       expect(mockWebPreferences.setCategoryEnabled).toHaveBeenNthCalledWith(1, 'MENSAJES', false);
       expect(mockWebPreferences.setCategoryEnabled).toHaveBeenNthCalledWith(2, 'MENSAJES', true);
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('saves the chat sound apart from the global sound', () => {
+      component.setChatSoundEnabled(false);
+      expect(mockWebPreferences.setChatSoundEnabled).toHaveBeenCalledWith(false);
+      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith({
+        chat_sound_enabled: false,
+      });
+      expect(mockWebPreferences.setSoundEnabled).not.toHaveBeenCalled();
+    });
+
+    it('puts the chat sound back when it cannot be saved', () => {
+      mockWebPreferences.updatePreferences.mockReturnValueOnce(throwError(() => new Error('down')));
+      component.setChatSoundEnabled(false);
+      expect(mockWebPreferences.setChatSoundEnabled).toHaveBeenLastCalledWith(true);
       expect(toast.error).toHaveBeenCalled();
     });
 

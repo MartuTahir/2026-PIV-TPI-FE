@@ -127,114 +127,116 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
         [summary]="looksAtSummary()"
         [open]="true"
       >
-        <div class="look">
-          <generic-icon class="look-icon" [name]="isAi() ? 'bot' : 'sliders'" [size]="20" />
-          <div class="look-text">
-            <strong>
-              {{
-                (isAi()
-                  ? 'rubricAuthoring.gradingPlan.look.ai'
-                  : 'rubricAuthoring.gradingPlan.look.system'
-                ) | t
-              }}
-            </strong>
-            <span>
-              {{
-                (isAi()
-                  ? 'rubricAuthoring.gradingPlan.look.aiNote'
-                  : 'rubricAuthoring.gradingPlan.look.systemNote'
-                ) | t
-              }}
-            </span>
-          </div>
-          @if (criterion(); as catalog) {
-            <generic-tooltip [text]="catalog.description" position="left">
-              <generic-button
-                variant="quiet"
-                size="sm"
-                [iconOnly]="true"
-                [ariaLabel]="'rubricAuthoring.criterion.info' | t: { name: catalog.name }"
-              >
-                <generic-status-icon tone="info" [size]="16" />
-              </generic-button>
-            </generic-tooltip>
-          }
-        </div>
-
-        @if (isAi()) {
-          <div class="fields">
-            <generic-input
-              [label]="'llmGradingRubric.criteria.label' | t"
-              [placeholder]="'llmGradingRubric.criteria.labelPlaceholder' | t"
-              [value]="item().configuration.label"
-              [disabled]="disabled()"
-              [required]="true"
-              [error]="firstIssue('label')"
-              (valueChange)="itemChange.emit({ label: $event })"
-            />
-            <generic-textarea
-              [label]="'llmGradingRubric.criteria.description' | t"
-              [placeholder]="'llmGradingRubric.criteria.descriptionPlaceholder' | t"
-              [hint]="'llmGradingRubric.criteria.descriptionHint' | t"
-              [value]="item().configuration.description"
-              [rows]="3"
-              [disabled]="disabled()"
-              [required]="true"
-              [error]="firstIssue('description')"
-              (valueChange)="itemChange.emit({ description: $event })"
-            />
-            <p class="line">{{ 'llmGradingRubric.criteria.id' | t: { id: item().itemId } }}</p>
-          </div>
-        } @else if (isStyle()) {
-          <app-rubric-style-criteria
-            [selected]="styleShown()"
-            [available]="styleAvailable()"
-            [defaults]="styleDefaults()"
-            [styleWeight]="item().weight"
-            [disabled]="disabled()"
-            (selectedChange)="styleChange.emit($event)"
-          />
-        } @else if (criterion(); as catalog) {
-          @if (category()) {
-            <p class="line">
-              <generic-badge size="sm" appearance="outline">{{ category() }}</generic-badge>
-            </p>
-          }
-          @if (support().applicability !== 'APPLICABLE') {
-            <p class="note">
-              <generic-badge
-                size="sm"
-                appearance="outline"
-                [tone]="support().applicability === 'PARTIAL' ? 'gold' : 'neutral'"
-              >
+        <div class="disclosure-content">
+          <div class="look">
+            <generic-icon class="look-icon" [name]="isAi() ? 'bot' : 'sliders'" [size]="20" />
+            <div class="look-text">
+              <strong>
                 {{
-                  (support().applicability === 'PARTIAL'
-                    ? 'rubricAuthoring.criterion.partial'
-                    : 'rubricAuthoring.criterion.notApplicable'
+                  (isAi()
+                    ? 'rubricAuthoring.gradingPlan.look.ai'
+                    : 'rubricAuthoring.gradingPlan.look.system'
                   ) | t
                 }}
-              </generic-badge>
-              @if (support().reason) {
-                <span>
-                  {{ 'rubricAuthoring.criterion.reason' | t: { reason: support().reason } }}
-                </span>
-              }
-            </p>
-          }
-          <div class="fields">
-            @for (param of catalog.params; track param.id) {
-              <app-rubric-param-field
-                [param]="param"
-                [value]="paramValue(param.id)"
-                [error]="firstIssue('param:' + param.id)"
-                [disabled]="disabled()"
-                (valueChange)="paramChange.emit({ id: param.id, value: $event })"
-              />
-            } @empty {
-              <p class="line">{{ 'rubricAuthoring.gradingPlan.item.noParams' | t }}</p>
+              </strong>
+              <span>
+                {{
+                  (isAi()
+                    ? 'rubricAuthoring.gradingPlan.look.aiNote'
+                    : 'rubricAuthoring.gradingPlan.look.systemNote'
+                  ) | t
+                }}
+              </span>
+            </div>
+            @if (criterion(); as catalog) {
+              <generic-tooltip [text]="catalog.description" position="left">
+                <generic-button
+                  variant="quiet"
+                  size="sm"
+                  [iconOnly]="true"
+                  [ariaLabel]="'rubricAuthoring.criterion.info' | t: { name: catalog.name }"
+                >
+                  <generic-status-icon tone="info" [size]="16" />
+                </generic-button>
+              </generic-tooltip>
             }
           </div>
-        }
+
+          @if (isAi()) {
+            <div class="fields">
+              <generic-input
+                [label]="'llmGradingRubric.criteria.label' | t"
+                [placeholder]="'llmGradingRubric.criteria.labelPlaceholder' | t"
+                [value]="item().configuration.label"
+                [disabled]="disabled()"
+                [required]="true"
+                [error]="firstIssue('label')"
+                (valueChange)="itemChange.emit({ label: $event })"
+              />
+              <generic-textarea
+                [label]="'llmGradingRubric.criteria.description' | t"
+                [placeholder]="'llmGradingRubric.criteria.descriptionPlaceholder' | t"
+                [hint]="'llmGradingRubric.criteria.descriptionHint' | t"
+                [value]="item().configuration.description"
+                [rows]="3"
+                [disabled]="disabled()"
+                [required]="true"
+                [error]="firstIssue('description')"
+                (valueChange)="itemChange.emit({ description: $event })"
+              />
+              <p class="line">{{ 'llmGradingRubric.criteria.id' | t: { id: item().itemId } }}</p>
+            </div>
+          } @else if (isStyle()) {
+            <app-rubric-style-criteria
+              [selected]="styleShown()"
+              [available]="styleAvailable()"
+              [defaults]="styleDefaults()"
+              [styleWeight]="item().weight"
+              [disabled]="disabled()"
+              (selectedChange)="styleChange.emit($event)"
+            />
+          } @else if (criterion(); as catalog) {
+            @if (category()) {
+              <p class="line">
+                <generic-badge size="sm" appearance="outline">{{ category() }}</generic-badge>
+              </p>
+            }
+            @if (support().applicability !== 'APPLICABLE') {
+              <p class="note">
+                <generic-badge
+                  size="sm"
+                  appearance="outline"
+                  [tone]="support().applicability === 'PARTIAL' ? 'gold' : 'neutral'"
+                >
+                  {{
+                    (support().applicability === 'PARTIAL'
+                      ? 'rubricAuthoring.criterion.partial'
+                      : 'rubricAuthoring.criterion.notApplicable'
+                    ) | t
+                  }}
+                </generic-badge>
+                @if (support().reason) {
+                  <span>
+                    {{ 'rubricAuthoring.criterion.reason' | t: { reason: support().reason } }}
+                  </span>
+                }
+              </p>
+            }
+            <div class="fields">
+              @for (param of catalog.params; track param.id) {
+                <app-rubric-param-field
+                  [param]="param"
+                  [value]="paramValue(param.id)"
+                  [error]="firstIssue('param:' + param.id)"
+                  [disabled]="disabled()"
+                  (valueChange)="paramChange.emit({ id: param.id, value: $event })"
+                />
+              } @empty {
+                <p class="line">{{ 'rubricAuthoring.gradingPlan.item.noParams' | t }}</p>
+              }
+            </div>
+          }
+        </div>
       </generic-disclosure>
 
       <generic-disclosure
@@ -243,18 +245,20 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
         [title]="'rubricAuthoring.plan.whenTitle' | t"
         [summary]="whenSummary()"
       >
-        <p class="line">{{ 'rubricAuthoring.gradingPlan.when.always' | t }}</p>
-        @if (support().applicability !== 'APPLICABLE' && support().reason) {
-          <p class="line">
-            {{ 'rubricAuthoring.criterion.reason' | t: { reason: support().reason } }}
-          </p>
-        }
-        <p class="line">{{ 'rubricAuthoring.gradingPlan.when.order' | t: { order: order() } }}</p>
-        @if (item().minimum !== null) {
-          <p class="line">
-            {{ 'rubricAuthoring.gradingPlan.when.minimum' | t: { value: item().minimum ?? 0 } }}
-          </p>
-        }
+        <div class="disclosure-content">
+          <p class="line">{{ 'rubricAuthoring.gradingPlan.when.always' | t }}</p>
+          @if (support().applicability !== 'APPLICABLE' && support().reason) {
+            <p class="line">
+              {{ 'rubricAuthoring.criterion.reason' | t: { reason: support().reason } }}
+            </p>
+          }
+          <p class="line">{{ 'rubricAuthoring.gradingPlan.when.order' | t: { order: order() } }}</p>
+          @if (item().minimum !== null) {
+            <p class="line">
+              {{ 'rubricAuthoring.gradingPlan.when.minimum' | t: { value: item().minimum ?? 0 } }}
+            </p>
+          }
+        </div>
       </generic-disclosure>
 
       <generic-disclosure
@@ -264,18 +268,20 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
         [summary]="minimumSummary()"
         [open]="item().minimum !== null"
       >
-        <div class="fields fields-row">
-          <generic-input
-            type="number"
-            inputmode="decimal"
-            unit="%"
-            [label]="'rubricAuthoring.gradingPlan.item.minimum' | t"
-            [hint]="'rubricAuthoring.gradingPlan.item.minimumHint' | t"
-            [value]="item().minimum === null ? '' : '' + item().minimum"
-            [disabled]="disabled()"
-            [error]="firstIssue('minimum')"
-            (valueChange)="itemChange.emit({ minimum: numberOf($event, null) })"
-          />
+        <div class="disclosure-content">
+          <div class="fields fields-row">
+            <generic-input
+              type="number"
+              inputmode="decimal"
+              unit="%"
+              [label]="'rubricAuthoring.gradingPlan.item.minimum' | t"
+              [hint]="'rubricAuthoring.gradingPlan.item.minimumHint' | t"
+              [value]="item().minimum === null ? '' : '' + item().minimum"
+              [disabled]="disabled()"
+              [error]="firstIssue('minimum')"
+              (valueChange)="itemChange.emit({ minimum: numberOf($event, null) })"
+            />
+          </div>
         </div>
       </generic-disclosure>
 
@@ -289,28 +295,30 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
             | t: { weight: item().weight, priority: item().priority }
         "
       >
-        <div class="fields fields-row">
-          <generic-input
-            type="number"
-            inputmode="decimal"
-            unit="%"
-            [label]="'rubricAuthoring.gradingPlan.item.weightExact' | t"
-            [hint]="'rubricAuthoring.gradingPlan.item.weightHint' | t"
-            [value]="'' + item().weight"
-            [disabled]="disabled()"
-            [error]="firstIssue('weight')"
-            (valueChange)="itemChange.emit({ weight: numberOf($event, 0) ?? 0 })"
-          />
-          <generic-input
-            type="number"
-            inputmode="numeric"
-            [label]="'rubricAuthoring.gradingPlan.item.priority' | t"
-            [hint]="'rubricAuthoring.gradingPlan.item.priorityHint' | t"
-            [value]="'' + item().priority"
-            [disabled]="disabled()"
-            [error]="firstIssue('priority')"
-            (valueChange)="itemChange.emit({ priority: numberOf($event, 0) ?? 0 })"
-          />
+        <div class="disclosure-content">
+          <div class="fields fields-row">
+            <generic-input
+              type="number"
+              inputmode="decimal"
+              unit="%"
+              [label]="'rubricAuthoring.gradingPlan.item.weightExact' | t"
+              [hint]="'rubricAuthoring.gradingPlan.item.weightHint' | t"
+              [value]="'' + item().weight"
+              [disabled]="disabled()"
+              [error]="firstIssue('weight')"
+              (valueChange)="itemChange.emit({ weight: numberOf($event, 0) ?? 0 })"
+            />
+            <generic-input
+              type="number"
+              inputmode="numeric"
+              [label]="'rubricAuthoring.gradingPlan.item.priority' | t"
+              [hint]="'rubricAuthoring.gradingPlan.item.priorityHint' | t"
+              [value]="'' + item().priority"
+              [disabled]="disabled()"
+              [error]="firstIssue('priority')"
+              (valueChange)="itemChange.emit({ priority: numberOf($event, 0) ?? 0 })"
+            />
+          </div>
         </div>
       </generic-disclosure>
 
