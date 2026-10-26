@@ -6515,6 +6515,9 @@
           "detail": "Ver detalle",
           "cancel": "Cancelar subasta",
           "cancelShort": "Cancelar",
+          "close": "Cerrar subasta",
+          "closing": "Cerrando…",
+          "closingStatus": "Cerrando la subasta…",
           "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
@@ -6535,13 +6538,20 @@
           "discardTitle": "¿Descartar el borrador?",
           "discardBody": "El borrador se cancela y deja de aparecer entre tus borradores. No se puede deshacer.",
           "discardConfirm": "Descartar borrador",
-          "keepDraft": "Conservar borrador"
+          "keepDraft": "Conservar borrador",
+          "closeTitle": "¿Cerrar la subasta ahora?",
+          "closeBody": "Las ofertas se detienen en este momento. La oferta más alta gana el lote y se le cobra; las monedas reservadas de los demás oferentes se liberan. Si no hubo ofertas, la subasta termina desierta. No se puede deshacer.",
+          "closeConfirm": "Cerrar subasta"
         },
         "toasts": {
           "opened": "Subasta abierta. Los alumnos ya pueden ofertar.",
           "scheduled": "Subasta programada para el {{ date }}.",
           "cancelled": "Subasta cancelada. Se liberaron las monedas reservadas.",
           "discarded": "Borrador descartado.",
+          "closed": "Subasta cerrada: se está liquidando al ganador.",
+          "closedDeserted": "Subasta cerrada sin ofertas (desierta).",
+          "closeConflict": "La subasta ya cambió (se cerró o se canceló). Mostramos su estado actual.",
+          "closePendingBids": "Hay ofertas confirmándose. Reintentá el cierre en unos segundos.",
           "draftSaved": "Borrador de subasta guardado.",
           "saved": "Guardaste los cambios de la subasta.",
           "error": "No pudimos completar la acción sobre la subasta."

@@ -243,6 +243,7 @@ export interface AuctionCardView {
   readonly canEdit: boolean;
   readonly canDiscard: boolean;
   readonly canCancel: boolean;
+  readonly canClose: boolean;
   readonly version: number | undefined;
 }
 
@@ -314,6 +315,7 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     canEdit: auction.status === 'DRAFT' || auction.status === 'SCHEDULED',
     canDiscard: auction.status === 'DRAFT',
     canCancel: auction.status === 'SCHEDULED' || auction.status === 'OPEN',
+    canClose: auction.status === 'OPEN',
     version: auction.version,
   };
 }

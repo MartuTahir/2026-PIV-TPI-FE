@@ -6515,6 +6515,9 @@
           "detail": "Ver detalhes",
           "cancel": "Cancelar leilão",
           "cancelShort": "Cancelar",
+          "close": "Encerrar leilão",
+          "closing": "Encerrando…",
+          "closingStatus": "Encerrando o leilão…",
           "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
@@ -6535,13 +6538,20 @@
           "discardTitle": "Descartar o rascunho?",
           "discardBody": "O rascunho é cancelado e deixa de aparecer entre seus rascunhos. Não pode ser desfeito.",
           "discardConfirm": "Descartar rascunho",
-          "keepDraft": "Manter rascunho"
+          "keepDraft": "Manter rascunho",
+          "closeTitle": "Encerrar o leilão agora?",
+          "closeBody": "Os lances são interrompidos neste momento. O lance mais alto ganha o lote e é cobrado; as moedas reservadas dos demais licitantes são liberadas. Se não houve lances, o leilão termina deserto. Não pode ser desfeito.",
+          "closeConfirm": "Encerrar leilão"
         },
         "toasts": {
           "opened": "Leilão aberto. Os estudantes agora podem dar lances.",
           "scheduled": "Leilão agendado para {{ date }}.",
           "cancelled": "Leilão cancelado. As moedas reservadas foram liberadas.",
           "discarded": "Rascunho descartado.",
+          "closed": "Leilão encerrado: o vencedor está sendo liquidado.",
+          "closedDeserted": "Leilão encerrado sem lances (deserto).",
+          "closeConflict": "O leilão já mudou (foi encerrado ou cancelado). Mostramos o estado atual.",
+          "closePendingBids": "Há lances sendo confirmados. Tente encerrar novamente em alguns segundos.",
           "draftSaved": "Rascunho de leilão salvo.",
           "saved": "Você salvou as alterações do leilão.",
           "error": "Não foi possível concluir a ação no leilão."
