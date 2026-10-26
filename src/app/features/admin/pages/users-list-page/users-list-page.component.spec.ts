@@ -202,6 +202,17 @@ describe('UsersListPageComponent', () => {
     expect(card?.querySelector('.tpi-popover-trigger a')).toBeNull();
   });
 
+  it('shows the profile photo of an account that has one and the initials of one that does not', async () => {
+    const users = buildUsers(25);
+    users[24] = { ...users[24], avatarUrl: 'https://storage/avatar-24.png' };
+    await load(users);
+    expect(
+      rows()[0].querySelector<HTMLImageElement>('generic-avatar img')?.getAttribute('src'),
+    ).toBe('https://storage/avatar-24.png');
+    expect(rows()[1].querySelector('generic-avatar img')).toBeNull();
+    expect(rows()[1].querySelector('generic-avatar .tpi-initials')).not.toBeNull();
+  });
+
   it('puts the email in its own cell, with the full address as a tooltip', async () => {
     await load(buildUsers(25));
     const email = rows()[0].querySelector<HTMLElement>('.email');
