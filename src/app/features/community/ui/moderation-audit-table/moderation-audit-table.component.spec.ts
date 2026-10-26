@@ -5,7 +5,8 @@ import { NEVER, Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
-import { MiniProfile, MiniProfileService } from '../../../../core/services/mini-profile.service';
+import { MiniProfile } from '../../../../core/models/mini-profile.model';
+import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import type { ModerationAuditItem } from '../../data-access/community.models';
 import { ModerationAuditTableComponent } from './moderation-audit-table.component';
 
