@@ -3,7 +3,7 @@
 ## Verified revisions and scope
 
 - Original frontend PR HEAD: 182a8846ddbca62e8d7cdbc3962eb20d8862dab2, branch feature/sql-challenge-mock-redesign, base develop.
-- Updated frontend develop consulted and merged normally: 3d064cf4abadce83d7f8b8ff417cbbd23c876d7f. Merge-base before integration: 98ff773282b13d236a898a612be56d253e9662a9. No history was rewritten; the isolated auxiliary branch preserves the author's commits.
+- Updated frontend develop first integrated at 3d064cf4abadce83d7f8b8ff417cbbd23c876d7f, then at 755946594b6f6ddd3edbe3dd4f8c98d608bada71 with the upstream regression-test fixes. Merge-base before integration: 98ff773282b13d236a898a612be56d253e9662a9. No history was rewritten; the isolated auxiliary branch preserves the author's commits.
 - Backend develop inspected read-only: 9d857421a176f1d6184fa67994000bdbb113d97d.
 - Preserve the three-step design, existing components and task options. No new optional controls, hidden dataset editor, SQL/JavaScript default or Sandbox setting changes.
 
@@ -16,6 +16,8 @@ All variants have language SQL and challenge type SQL_QUERY. The internal kind i
 | QUERY         | Exercise name, statement, initial schema, reference query                      | kind: QUERY, schema, datasets (1–5 entries), reference | Rows returned by the reference versus rows returned by the student's query on each dataset                             |
 | DML           | Exercise name, statement, initial schema, reference script, verification query | kind: DML, schema, datasets, reference, verify_query   | Run each script separately from the same initial schema/seed; compare the rows of verify_query on the resulting states |
 | DDL           | Exercise name, statement, initial schema, reference script, verification query | kind: DDL, schema, datasets, reference, verify_query   | Same final-state comparison; the verification can inspect the catalog of the created structures                        |
+
+The private JSON document uses schema_version: 1, type: SQL_QUERY, kind, scoring_mode, schema, datasets: [{ id, seed }], reference, verify_query (required for DML/DDL, retained if already entered for QUERY), and compare: { ordered, column_names, numeric_tolerance }.
 
 The visible dataset already present in the model satisfies the required collection. Its seed can be empty. QUERY keeps its existing visible INSERT editor. Following the requested scope, DML/DDL gain no optional seed controls and no hidden-dataset editor is added. Existing dataset records, seeds and comparison settings remain intact across type changes and round trips. Only the first dataset is public to the student.
 
@@ -50,12 +52,12 @@ For exercises with genuine initial structures, provide only those structures in 
 
 Unit/component tests exercise every supported kind, exact serialized file content, required fields, metadata hydration, type switching and preservation, save/reopen/save, completion/HTTP errors, loading recovery, duplicate suppression and edits during save. Existing tests cover SQL routes, creation hand-off, course context, Java/JavaScript and private student projections. Browser evidence uses local Chromium with intercepted API responses, not a running backend or deployment. Local screenshots and request logs are kept outside the repository.
 
-A known unrelated component assertion still expects the Java frontend label “Sin frontend” while the dictionary says “Ninguno”; the assertion and dictionary entry are unchanged from the PR's original HEAD. Other failures, if any, must be reported with actual results rather than hidden or bypassed.
+The initial run exposed five existing failures (the Java frontend label and four evidence telemetry assertions). Their fixes arrived on develop during this task and were integrated by a normal merge; the final suite has no failing tests.
 
 ## Actual verification results
 
-- Expanded Angular suite (practical challenges, creation page and definition card): 216 passing files and 2 failing files; 3,332 passed tests, 5 failed tests, 1 expected failure (3,338 total). The five failures are the unchanged Java frontend label assertion and four unchanged evidence telemetry assertions, already recorded on PR #1586. The telemetry implementation and spec match the original PR HEAD, and the original Java assertion and frontend label were checked directly with git show.
-- Direct pure contract/serialization tests: 20 passed, including the final invalid-tolerance round-trip cases.
-- check:fast passed for the changed files before the last scalar serialization refinement; the normal commit and push hooks verify the final snapshot again. ui:review:pr reported no new blockers or suggestions on changed lines; the Impeccable mechanical scan reported no primary findings.
+- Final expanded Angular suite (practical challenges, creation page and definition card): **218 files passed; 3,340 tests passed and 1 expected failure (3,341 total)**. The final run includes all three SQL kinds, exact HTTP wire payloads, completion/503 recovery, save/reopen/save, duplicate suppression, edits during save, creation, Java/JavaScript, student privacy and the upstream regression fixes.
+- Direct pure contract/serialization tests: 20 passed, including invalid-tolerance round trips. Invalid local numeric text is preserved for validation instead of silently becoming zero.
+- check:fast and all commit hooks passed. ui:review:pr reported no new blockers or suggestions on changed lines; the Impeccable mechanical scan reported no primary findings. The normal push hook runs the complete verify for the final commit without bypasses.
 - Local Chrome/Playwright run with intercepted API responses passed QUERY, DML and DDL: complete required fields, save, reopen, preserve schema/data/reference, reject then recover, switch kind without deleting verification, and keep reference/verification out of the student preview. Four save requests included one deliberately rejected request. No JavaScript page exceptions remained. Auxiliary authentication-refresh/chat requests produced mock/network warnings; this run does not verify those integrations. Desktop and 390-pixel screenshots and request/key logs are under the temporary sql-authoring-pr1586-browser directory, not committed.
-- No ng build, new dependency, backend execution, deployment or deployed end-to-end test was performed. Actual SQL execution/readiness and publication/student availability must still be checked against the running backend after deployment.
+- No ng build, new dependency, backend execution, deployment or deployed end-to-end test was performed. Actual SQL execution/readiness and publication/student availability must still be checked against the running backend after deployment. No screen-reader or complete keyboard-only audit is claimed.
