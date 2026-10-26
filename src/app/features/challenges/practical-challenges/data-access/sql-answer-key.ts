@@ -86,11 +86,17 @@ export const toSqlAnswerKeyFile = (key: SqlAnswerKeyDraft): string => {
     schema: key.schema,
     datasets: key.datasets.map(dataset => ({ id: dataset.id.trim(), seed: dataset.seed })),
     reference: key.reference,
-    ...(asksVerifyQuery(key.kind) ? { verify_query: key.verifyQuery } : {}),
+    ...(asksVerifyQuery(key.kind) || key.verifyQuery.trim()
+      ? { verify_query: key.verifyQuery }
+      : {}),
     compare: {
       ordered: key.ordered,
       column_names: key.columnNames,
-      numeric_tolerance: Number.isFinite(tolerance) ? tolerance : 0,
+      // Preserve invalid local input until validation, rather than silently storing zero.
+      numeric_tolerance:
+        key.numericTolerance.trim() && Number.isFinite(tolerance)
+          ? tolerance
+          : key.numericTolerance,
     },
   };
   return `${JSON.stringify(body, null, 2)}\n`;
@@ -106,8 +112,10 @@ const asText = (value: unknown): string =>
       ? String(value)
       : '';
 
-const asKind = (value: unknown): SqlKind =>
-  value === 'DML' || value === 'DDL' || value === 'QUERY' ? value : 'QUERY';
+const asKind = (value: unknown): SqlKind | undefined => {
+  const kind = typeof value === 'string' ? value.trim().toUpperCase() : undefined;
+  return kind === 'DML' || kind === 'DDL' || kind === 'QUERY' ? kind : undefined;
+};
 
 /**
  * Reads an answer key file written by {@link toSqlAnswerKeyFile} (or any JSON key).
@@ -122,11 +130,13 @@ export const fromSqlAnswerKeyFile = (content: string): SqlAnswerKeyDraft | undef
     return undefined;
   }
   if (!isRecord(parsed)) return undefined;
+  const kind = asKind(parsed['kind']);
+  if (!kind) return undefined;
   const compare = isRecord(parsed['compare']) ? parsed['compare'] : {};
   const datasets = Array.isArray(parsed['datasets']) ? parsed['datasets'].filter(isRecord) : [];
   const empty = emptySqlAnswerKey();
   return {
-    kind: asKind(parsed['kind']),
+    kind,
     scoringMode: parsed['scoring_mode'] === 'PROPORTIONAL' ? 'PROPORTIONAL' : 'ALL_OR_NOTHING',
     schema: asText(parsed['schema']),
     datasets: datasets.length

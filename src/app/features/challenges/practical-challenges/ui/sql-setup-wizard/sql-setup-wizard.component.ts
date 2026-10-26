@@ -44,7 +44,13 @@ import {
   asksDatasetRows,
   asksVerifyQuery,
 } from '../../data-access/sql-answer-key';
-import { SQL_SETUP_STEPS, SQL_TITLE_MAX_LENGTH } from '../../data-access/sql-setup';
+import {
+  SQL_SETUP_STEPS,
+  SQL_TITLE_MAX_LENGTH,
+  SqlSetupField,
+  SqlSetupIssue,
+  sqlSetupProblems,
+} from '../../data-access/sql-setup';
 import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.component';
 import { SqlCodeFieldComponent } from '../sql-code-field/sql-code-field.component';
 
@@ -63,7 +69,7 @@ interface SetupStepItem {
  * (name, statement, kind of task and the text the editor starts with), the tables and data it
  * works on (the rows only for a query), and how it is graded (reference solution, the verification
  * query that data and definition tasks need, and the comparison rules). The steps can be visited in any order from the list
- * beside the card, and nothing is required: saving sends whatever the professor wrote. "Vista del
+ * beside the card; saving requires the fields of the selected backend exercise kind. "Vista del
  * alumno" shows what the student will read. It only emits changes: the page keeps the working copy
  * and saves it.
  */
@@ -112,6 +118,20 @@ export class SqlSetupWizardComponent {
 
   /** Why the last save failed, empty when it did not. */
   readonly saveError = input('');
+  readonly fieldIssues = input<readonly SqlSetupIssue[]>([]);
+  protected readonly validationVisited = signal(false);
+  protected readonly validationIssues = computed(() => [
+    ...sqlSetupProblems(this.keyDraft(), this.statement(), this.exerciseName()),
+    ...this.fieldIssues(),
+  ]);
+
+  protected fieldError(field: SqlSetupField): string {
+    if (!this.validationVisited() && this.fieldIssues().length === 0) return '';
+    return this.validationIssues()
+      .filter(issue => issue.field === field)
+      .map(issue => this.i18n.t(issue.key))
+      .join(' ');
+  }
 
   readonly exerciseNameChange = output<string>();
   readonly statementChange = output<string>();
@@ -208,6 +228,7 @@ export class SqlSetupWizardComponent {
   protected goTo(index: number): void {
     if (index < 0 || index >= this.totalSteps) return;
     this.step.set(index);
+    if (index === this.totalSteps - 1) this.validationVisited.set(true);
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLElement>('#sql-setup-step-title')?.focus(),
       { injector: this.injector },
@@ -217,7 +238,7 @@ export class SqlSetupWizardComponent {
   /** The main button: the next step, or the save on the last one. */
   protected next(): void {
     if (this.isLastStep()) {
-      if (!this.saving()) this.save.emit();
+      if (!this.saving() && this.validationIssues().length === 0) this.save.emit();
       return;
     }
     this.goTo(this.step() + 1);

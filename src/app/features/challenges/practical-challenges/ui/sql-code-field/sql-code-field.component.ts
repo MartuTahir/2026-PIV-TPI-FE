@@ -13,6 +13,8 @@ import { TPipe } from '../../../../../core/i18n';
 
 import { EditorHistory, MonacoEditorComponent } from '../monaco/monaco-editor.component';
 
+let nextSqlFieldId = 0;
+
 /** Who sees the text of a field, shown as a badge next to its label. */
 export type SqlCodeFieldAudience = 'student' | 'teacher' | 'none';
 
@@ -35,7 +37,13 @@ export type SqlCodeFieldAudience = 'student' | 'teacher' | 'none';
         <generic-badge tone="gold" size="sm">{{ 'sqlSetup.badges.hidden' | t }}</generic-badge>
       }
     </div>
-    <div class="frame">
+    <div
+      class="frame"
+      role="group"
+      [attr.aria-label]="label()"
+      [attr.aria-invalid]="error() ? true : null"
+      [attr.aria-describedby]="error() ? errorId : null"
+    >
       <div class="bar">
         <span class="file">{{ fileName() }}</span>
         @if (note()) {
@@ -87,6 +95,9 @@ export type SqlCodeFieldAudience = 'student' | 'teacher' | 'none';
         </div>
       }
     </div>
+    @if (error()) {
+      <p class="error" [id]="errorId" role="alert">{{ error() }}</p>
+    }
     @if (hint()) {
       <p class="hint">{{ hint() }}</p>
     }
@@ -95,6 +106,8 @@ export type SqlCodeFieldAudience = 'student' | 'teacher' | 'none';
 export class SqlCodeFieldComponent {
   /** Visible name of the field; it also names the editor for screen readers. */
   readonly label = input.required<string>();
+  readonly error = input('');
+  protected readonly errorId = 'sql-field-error-' + nextSqlFieldId++;
 
   /** Keeps the label for screen readers only, when the text around already names the field. */
   readonly labelHidden = input(false);

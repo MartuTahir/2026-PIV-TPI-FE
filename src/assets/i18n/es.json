@@ -22626,6 +22626,27 @@
       "starter": "Tu editor al comenzar",
       "emptyStarter": "Editor vacío.",
       "solutionHidden": "La solución del profesor no se muestra en esta vista."
+    },
+    "validation": {
+      "title": "Completá estos datos antes de guardar",
+      "titleRequired": "Ingresá el nombre del ejercicio.",
+      "titleTooLong": "El nombre admite hasta 100 caracteres.",
+      "statementRequired": "Escribí la consigna del ejercicio.",
+      "schemaRequired": "Completá el esquema inicial de la base.",
+      "schemaTooLong": "El esquema admite hasta 20.000 caracteres.",
+      "referenceRequired": "Escribí la solución de referencia que usará la corrección.",
+      "referenceTooLong": "La solución de referencia admite hasta 10.000 caracteres.",
+      "verifyRequired": "Escribí la consulta que comprueba el estado final después de ejecutar la solución.",
+      "verifyTooLong": "La consulta de verificación admite hasta 10.000 caracteres.",
+      "datasetsInvalid": "La clave necesita entre 1 y 5 conjuntos de datos con identificadores únicos válidos.",
+      "seedTooLong": "Los datos iniciales de cada conjunto admiten hasta 100.000 caracteres.",
+      "toleranceInvalid": "La tolerancia numérica guardada debe ser un número mayor o igual a cero.",
+      "schemaRejected": "Revisá el esquema inicial: usá sentencias CREATE, ALTER o INSERT válidas para la base del ejercicio.",
+      "referenceRejected": "Revisá la solución de referencia: debe ejecutarse correctamente con el tipo de tarea y los datos iniciales.",
+      "verifyRejected": "Revisá la consulta de verificación: debe ser una única consulta SELECT que lea el estado final y produzca el resultado esperado.",
+      "datasetsRejected": "Revisá los datos iniciales: deben poder cargarse sobre el esquema del ejercicio.",
+      "rejected": "No se guardó la configuración porque la corrección no pudo validarla. Revisá los campos señalados y volvé a guardar. Tu contenido se conserva.",
+      "ddlSchemaHint": "Definí solo la estructura inicial, sin incluir las tablas que debe crear el alumno. El motor actual exige un esquema inicial y no admite una base vacía."
     }
   },
   "inlineAuthoring": {

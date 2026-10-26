@@ -72,11 +72,11 @@ describe('SQL answer key', () => {
     expect(fromSqlAnswerKeyFile('{"kind":"DDL"}')?.datasets).toEqual([{ id: 'visible', seed: '' }]);
   });
 
-  it('leaves the verify query out of a query, which does not use it', () => {
+  it('preserves a verification query when switching to QUERY without requiring or running it', () => {
     const body = JSON.parse(
       toSqlAnswerKeyFile({ ...validQuery, verifyQuery: 'SELECT 1' }),
     ) as Record<string, unknown>;
-    expect(body['verify_query']).toBeUndefined();
+    expect(body['verify_query']).toBe('SELECT 1');
   });
 
   it('asks for the verification query of data and definition tasks, and the rows of a query', () => {

@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -7,6 +7,8 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { emptySqlAnswerKey } from '../../data-access/sql-answer-key';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
@@ -39,7 +41,7 @@ describe('SQL setup HTTP lifecycle', () => {
     TestBed.configureTestingModule({
       imports: [ChallengeContentPageComponent],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
         provideSpanishI18n(),
@@ -76,7 +78,7 @@ describe('SQL setup HTTP lifecycle', () => {
     http.verify();
   });
 
-  const respondSql = async (): Promise<void> => {
+  const respondSql = async (files: { path: string; content: string }[] = []): Promise<void> => {
     await tick();
     http.expectOne(endpoint(ID)).flush({
       id: ID,
@@ -86,7 +88,7 @@ describe('SQL setup HTTP lifecycle', () => {
       language: 'SQL',
       provisioningStatus: 'READY',
     });
-    http.expectOne(endpoint(ID) + '/template/files').flush([]);
+    http.expectOne(endpoint(ID) + '/template/files').flush(files);
     await tick();
     http.expectOne(endpoint(ID) + '/content/status').flush({ complete: false, missing: [] });
     await tick();
@@ -193,5 +195,154 @@ describe('SQL setup HTTP lifecycle', () => {
     expect(nextDetail.cancelled).toBe(true);
     expect(nextFiles.cancelled).toBe(true);
     http.expectNone(request => request.url.includes('provisioning'));
+  });
+  const answerSavedReads = async (files: { path: string; content: string }[]): Promise<void> => {
+    await tick();
+    http.match(endpoint(ID) + '/template/files').forEach(request => request.flush(files));
+    http
+      .match(endpoint(ID) + '/content/status')
+      .forEach(request => request.flush({ complete: true, missing: [] }));
+    await tick();
+  };
+
+  it.each(['QUERY', 'DML', 'DDL'] as const)(
+    'saves and reopens %s with the exact wire key and no Git polling',
+    async kind => {
+      await respondSql();
+      await respondEngine();
+      const page = fixture.componentInstance;
+      const key = {
+        ...emptySqlAnswerKey(),
+        kind,
+        schema: 'CREATE TABLE source (id INT);',
+        datasets: [{ id: 'visible', seed: 'INSERT INTO source VALUES (1);' }],
+        reference:
+          kind === 'QUERY'
+            ? 'SELECT id FROM source'
+            : kind === 'DML'
+              ? 'UPDATE source SET id = 2;'
+              : 'CREATE TABLE target (id INT);',
+        verifyQuery:
+          kind === 'QUERY'
+            ? ''
+            : kind === 'DML'
+              ? 'SELECT id FROM source'
+              : "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'target'",
+      };
+      page.onSqlKey(key);
+      page.onSqlStarter('-- Student starter');
+      page.saveSqlSetup();
+      page.saveSqlSetup();
+      const write = http.expectOne(endpoint(ID) + '/template/sync');
+      expect(write.request.method).toBe('POST');
+      const body = write.request.body as {
+        files: { path: string; content: string }[];
+        deleted_paths: string[];
+        expected_refs: unknown;
+      };
+      expect(body.deleted_paths).toEqual([]);
+      expect(body.expected_refs).toBeDefined();
+      const sent = JSON.parse(
+        body.files.find(file => file.path === 'tests/answer-key.yml')!.content,
+      ) as Record<string, unknown>;
+      expect(sent['type']).toBe('SQL_QUERY');
+      expect(sent['kind']).toBe(kind);
+      expect(sent['schema']).toBe(key.schema);
+      expect(sent['datasets']).toEqual(key.datasets);
+      expect(sent['reference']).toBe(key.reference);
+      expect(sent['verify_query']).toBe(kind === 'QUERY' ? undefined : key.verifyQuery);
+      write.flush({ commit_sha: 'saved-1', branch: 'main', committed_at: '2026-10-26T00:00:00Z' });
+      await answerSavedReads(body.files);
+      expect(page.savingContent()).toBe(false);
+      fixture.destroy();
+      fixture = TestBed.createComponent(ChallengeContentPageComponent);
+      fixture.componentRef.setInput('challengeId', ID);
+      await respondSql(body.files);
+      await respondEngine();
+      expect(fixture.componentInstance.sqlKey()).toEqual(key);
+      expect(fixture.componentInstance.sqlStarter()).toBe('-- Student starter');
+      fixture.componentInstance.onSqlKey({ ...key, ordered: true });
+      fixture.componentInstance.saveSqlSetup();
+      const second = http.expectOne(endpoint(ID) + '/template/sync');
+      const files = (second.request.body as { files: { path: string; content: string }[] }).files;
+      const edited = JSON.parse(
+        files.find(file => file.path === 'tests/answer-key.yml')!.content,
+      ) as Record<string, unknown>;
+      expect(edited['kind']).toBe(kind);
+      expect(edited['schema']).toBe(key.schema);
+      expect(edited['datasets']).toEqual(key.datasets);
+      second.flush({ commit_sha: 'saved-2', branch: 'main', committed_at: '2026-10-26T00:00:01Z' });
+      await answerSavedReads(files);
+      http.expectNone(request => /provisioning|bug-fix|refactoring/.test(request.url));
+    },
+  );
+
+  it.each([400, 503])(
+    'keeps content and leaves loading after HTTP %s, then allows a retry',
+    async status => {
+      await respondSql();
+      await respondEngine();
+      const page = fixture.componentInstance;
+      const key = {
+        ...emptySqlAnswerKey(),
+        kind: 'DDL' as const,
+        schema: 'CREATE TABLE source (id INT);',
+        reference: 'CREATE TABLE target (id INT);',
+        verifyQuery:
+          "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'target'",
+      };
+      page.onSqlKey(key);
+      page.saveSqlSetup();
+      http.expectOne(endpoint(ID) + '/template/sync').flush(
+        status === 400
+          ? {
+              code: 'PRACTICAL_CHALLENGE_CONTENT_INCOMPLETE',
+              type: 'https://tpi.utn.frc/errors/incomplete-challenge-content',
+              detail:
+                'it is missing: tests/answer-key.yml: schema is required, tests/answer-key.yml: verify_query is required for DDL exercises',
+            }
+          : {},
+        { status, statusText: 'Rejected' },
+      );
+      await tick();
+      expect(page.savingContent()).toBe(false);
+      expect(page.contentSaved()).toBe(false);
+      expect(page.contentError()).toBeTruthy();
+      expect(page.sqlKey()).toEqual(key);
+      expect(page.sqlRemoteIssues().map(issue => issue.field)).toEqual(
+        status === 400 ? ['schema', 'verifyQuery'] : [],
+      );
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'verify_query is required',
+      );
+      page.saveSqlSetup();
+      const retry = http.expectOne(endpoint(ID) + '/template/sync');
+      const files = (retry.request.body as { files: { path: string; content: string }[] }).files;
+      retry.flush({ commit_sha: 'retry', branch: 'main', committed_at: '2026-10-26T00:00:00Z' });
+      await answerSavedReads(files);
+      expect(page.savingContent()).toBe(false);
+      expect(page.contentSaved()).toBe(true);
+    },
+  );
+
+  it('does not mark newer edits saved or navigate away when an in-flight save completes', async () => {
+    await respondSql();
+    await respondEngine();
+    const page = fixture.componentInstance;
+    const key = {
+      ...emptySqlAnswerKey(),
+      schema: 'CREATE TABLE source (id INT);',
+      reference: 'SELECT id FROM source',
+    };
+    page.onSqlKey(key);
+    page.saveSqlSetup();
+    const write = http.expectOne(endpoint(ID) + '/template/sync');
+    const sentFiles = (write.request.body as { files: { path: string; content: string }[] }).files;
+    page.onSqlKey({ ...key, reference: 'SELECT id FROM source ORDER BY id' });
+    write.flush({ commit_sha: 'saved', branch: 'main', committed_at: '2026-10-26T00:00:00Z' });
+    await answerSavedReads(sentFiles);
+    expect(page.sqlKey().reference).toBe('SELECT id FROM source ORDER BY id');
+    expect(page.contentSaved()).toBe(false);
+    expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
   });
 });

@@ -142,16 +142,16 @@ describe('SqlSetupWizardComponent', () => {
     expect(saves).toBe(1);
   });
 
-  it('saves whatever was written: nothing is required', async () => {
+  it('blocks incomplete content and identifies the required fields without emitting a save', async () => {
     setUp('', '', { ...complete, schema: '', reference: '' });
     buttonWithText('Corrección', 'generic-list-item button').click();
     await settle();
     buttonWithText('Guardar y subir').click();
     await settle();
 
-    expect(saves).toBe(1);
-    expect(elementOf(fixture).querySelector('generic-callout')).toBeNull();
-    expect(elementOf(fixture).querySelector('[aria-required="true"], [required]')).toBeNull();
+    expect(saves).toBe(0);
+    expect(elementOf(fixture).querySelector('generic-callout')).not.toBeNull();
+    expect(buttonWithText('Guardar y subir').disabled).toBe(true);
   });
 
   it('asks a query for its dataset rows and not for a verification query', async () => {
@@ -174,6 +174,22 @@ describe('SqlSetupWizardComponent', () => {
       expect(textOf(fixture)).toContain('Consulta de verificación');
     }
   });
+
+  it.each(['QUERY', 'DML', 'DDL'] as const)(
+    'allows a complete %s key and retains existing dataset content',
+    async kind => {
+      setUp('Exercise', 'Statement', {
+        ...complete,
+        kind,
+        verifyQuery: kind === 'QUERY' ? '' : 'SELECT id FROM Clientes',
+      });
+      buttonWithText('Corrección', 'generic-list-item button').click();
+      await settle();
+      expect(buttonWithText('Guardar y subir').disabled).toBe(false);
+      buttonWithText('Guardar y subir').click();
+      expect(saves).toBe(1);
+    },
+  );
 
   it('marks the kind picked in the options', async () => {
     elementOf(fixture)

@@ -83,3 +83,7 @@
     margin-inline-start: auto;
   }
 }
+
+.error {
+  color: var(--tpi-danger);
+}

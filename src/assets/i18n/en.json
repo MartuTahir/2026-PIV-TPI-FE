@@ -22626,6 +22626,27 @@
       "starter": "Your editor at the start",
       "emptyStarter": "Empty editor.",
       "solutionHidden": "The teacher's solution is not shown in this view."
+    },
+    "validation": {
+      "title": "Complete these fields before saving",
+      "titleRequired": "Enter the exercise name.",
+      "titleTooLong": "The name allows up to 100 characters.",
+      "statementRequired": "Write the exercise statement.",
+      "schemaRequired": "Complete the initial database schema.",
+      "schemaTooLong": "The schema allows up to 20,000 characters.",
+      "referenceRequired": "Write the reference solution used for grading.",
+      "referenceTooLong": "The reference solution allows up to 10,000 characters.",
+      "verifyRequired": "Write the query that checks the final state after running the solution.",
+      "verifyTooLong": "The verification query allows up to 10,000 characters.",
+      "datasetsInvalid": "The key needs between 1 and 5 datasets with unique valid identifiers.",
+      "seedTooLong": "Each dataset seed allows up to 100,000 characters.",
+      "toleranceInvalid": "The stored numeric tolerance must be a number greater than or equal to zero.",
+      "schemaRejected": "Review the initial schema: use valid CREATE, ALTER or INSERT statements for the exercise database.",
+      "referenceRejected": "Review the reference solution: it must run successfully with the selected task kind and initial data.",
+      "verifyRejected": "Review the verification query: it must be a single SELECT query that reads the final state and produces the expected result.",
+      "datasetsRejected": "Review the initial data: it must load successfully into the exercise schema.",
+      "rejected": "The configuration was not saved because grading validation failed. Review the highlighted fields and save again. Your content is preserved.",
+      "ddlSchemaHint": "Define only the initial structure, excluding tables the student must create. The current engine requires an initial schema and does not accept an empty database."
     }
   },
   "inlineAuthoring": {

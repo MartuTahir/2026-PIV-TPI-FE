@@ -2180,24 +2180,26 @@ describe('ChallengeContentPageComponent', () => {
       expect(page.draft().some(file => file.path === 'starter.sql')).toBe(false);
     });
 
-    it('saves an SQL setup with empty fields: nothing in it is required', () => {
+    it('rejects an incomplete SQL setup before any HTTP mutation', () => {
       seedSql([]);
       const page = fixture.componentInstance;
       page.onStatementChange('');
       page.saveSqlSetup();
 
-      expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
-      expect(page.contentError()).toBeUndefined();
+      expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+      expect(page.contentError()).toBeTruthy();
+      expect(page.savingContent()).toBe(false);
     });
 
-    it('keeps the saved name when the name is cleared, since the engine refuses an empty one', () => {
+    it('does not silently replace a cleared exercise name', () => {
       seedSql([]);
       const page = fixture.componentInstance;
       page.onSqlTitle('  ');
       page.saveSqlSetup();
 
       expect(engineStub.updateChallenge).not.toHaveBeenCalled();
-      expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
+      expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+      expect(page.contentError()).toBeTruthy();
     });
 
     it('leaves a key written by hand untouched and says so', () => {

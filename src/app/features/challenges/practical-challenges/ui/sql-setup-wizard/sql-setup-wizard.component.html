@@ -70,6 +70,8 @@
                   [label]="'sqlSetup.fields.title' | t"
                   [hint]="'sqlSetup.fields.titleHint' | t"
                   [maxlength]="titleMaxLength"
+                  [required]="true"
+                  [error]="fieldError('title')"
                   [value]="exerciseName()"
                   (valueChange)="exerciseNameChange.emit($event)"
                 />
@@ -84,6 +86,8 @@
                   [hint]="'sqlSetup.fields.statementHint' | t"
                   [placeholder]="'sqlSetup.fields.statementPlaceholder' | t"
                   [rows]="8"
+                  [required]="true"
+                  [error]="fieldError('statement')"
                   [value]="statement()"
                   (valueChange)="statementChange.emit($event)"
                 />
@@ -129,7 +133,13 @@
                   [note]="'sqlSetup.fields.schemaNote' | t"
                   [history]="true"
                   [value]="keyDraft().schema"
-                  [hint]="'sqlSetup.fields.schemaHint' | t"
+                  [error]="fieldError('schema')"
+                  [hint]="
+                    (keyDraft().kind === 'DDL'
+                      ? 'sqlSetup.validation.ddlSchemaHint'
+                      : 'sqlSetup.fields.schemaHint'
+                    ) | t
+                  "
                   (valueChange)="patch({ schema: $event })"
                 />
               </div>
@@ -149,6 +159,7 @@
                     [fileName]="'sqlSetup.datasets.file' | t"
                     [history]="true"
                     [value]="visibleSeed()"
+                    [error]="fieldError('datasets')"
                     [height]="{ min: 160, max: 420 }"
                     (valueChange)="patchDataset(0, { seed: $event })"
                   />
@@ -164,6 +175,7 @@
                   [fileName]="'sqlSetup.fields.referenceFile' | t"
                   [note]="'sqlSetup.fields.referenceNote' | t"
                   [value]="keyDraft().reference"
+                  [error]="fieldError('reference')"
                   [hint]="'sqlSetup.fields.referenceHint' | t"
                   (valueChange)="patch({ reference: $event })"
                 />
@@ -176,6 +188,7 @@
                     [label]="'sqlSetup.fields.verify' | t"
                     [fileName]="'sqlSetup.fields.verifyFile' | t"
                     [value]="keyDraft().verifyQuery"
+                    [error]="fieldError('verifyQuery')"
                     [hint]="'sqlSetup.fields.verifyHint' | t"
                     [height]="{ min: 120, max: 320 }"
                     (valueChange)="patch({ verifyQuery: $event })"
@@ -218,6 +231,15 @@
         </div>
       </section>
 
+      @if (isLastStep() && validationIssues().length > 0) {
+        <generic-callout tone="warning" [title]="'sqlSetup.validation.title' | t">
+          <ul>
+            @for (issue of validationIssues(); track $index) {
+              <li>{{ issue.key | t }}</li>
+            }
+          </ul>
+        </generic-callout>
+      }
       <footer class="card-foot">
         <p class="position">
           {{ 'sqlSetup.footer' | t: { current: step() + 1, total: totalSteps, name: stepName() } }}
@@ -232,7 +254,7 @@
           <generic-button
             variant="primary"
             size="md"
-            [disabled]="isLastStep() && saving()"
+            [disabled]="isLastStep() && (saving() || validationIssues().length > 0)"
             (click)="next()"
           >
             {{ nextLabel() }}
