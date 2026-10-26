@@ -13,9 +13,15 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
+  GenericDataItem,
+  GenericDataList,
   GenericDisclosure,
   GenericEmptyState,
   GenericInput,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -48,9 +54,11 @@ import { AdminCreditAmountComponent } from '../../ui/admin-credit-amount/admin-c
 import { AdminCreditTokenUsageComponent } from '../../ui/admin-credit-token-usage/admin-credit-token-usage.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 
-/** One feature of the course, as the screen lists it. */
-interface FeatureRow {
+/** One feature of the course, as the table lists it. */
+interface FeatureRow extends GenericTableRow {
+  [key: string]: string;
   key: string;
+  feature: string;
   label: string;
   attempts: string;
   tokens: string;
@@ -77,9 +85,12 @@ interface FeatureRow {
     NgTemplateOutlet,
     GenericButton,
     GenericCallout,
+    GenericDataList,
     GenericDisclosure,
     GenericEmptyState,
     GenericInput,
+    GenericTable,
+    GenericTableCell,
     GenericTitle,
     HelpHintComponent,
     CoursePickerComponent,
@@ -202,9 +213,21 @@ export class AiCreditsCoursePageComponent {
     return policy
       ? this.i18n.t('admin.aiConsumption.credits.policy.conversionValue', {
           factor: formatCreditDecimal(policy.factor, this.i18n.locale()),
-          version: policy.version,
         })
       : this.i18n.t('admin.aiConsumption.credits.policy.summary');
+  });
+
+  /** Columns of the features table: the numbers right-aligned, as on the Funcionalidades screen. */
+  protected readonly featureColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string =>
+      this.i18n.t('admin.aiConsumption.credits.course.columns.' + key);
+    return [
+      { key: 'feature', header: header('feature') },
+      { key: 'attempts', header: header('attempts'), align: 'right' },
+      { key: 'tokens', header: header('tokens'), align: 'right' },
+      { key: 'cost', header: header('cost'), align: 'right' },
+    ];
   });
 
   // ── Policy ──
@@ -284,16 +307,29 @@ export class AiCreditsCoursePageComponent {
   }
 
   /**
-   * Rounding rules of the policy, each with the amounts it applies to.
+   * The policy as label-value pairs: the conversion with the locale's grouping, the formula, the
+   * precision and what each kind of amount is rounded towards, in words.
    *
-   * @param rounding rounding of the policy.
-   * @returns one rule per kind of amount.
+   * @param policy policy as the service sent it.
+   * @returns the pairs to list.
    */
-  roundingRules(rounding: AdminCreditPolicy['rounding']): { target: string; mode: string }[] {
+  policyItems(policy: AdminCreditPolicy): GenericDataItem[] {
+    this.i18n.lang();
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t('admin.aiConsumption.credits.policy.' + key, params);
     return [
-      { target: 'available', mode: rounding.available },
-      { target: 'amounts', mode: rounding.amounts },
-      { target: 'debt', mode: rounding.debt },
+      {
+        label: t('conversion'),
+        value: t('conversionValue', {
+          factor: formatCreditDecimal(policy.factor, this.i18n.locale()),
+        }),
+      },
+      { label: t('version'), value: policy.version },
+      { label: t('formula'), value: policy.formula, wide: true },
+      { label: t('scale'), value: t('scaleValue', { scale: policy.exactScale }) },
+      { label: t('roundingOf.available'), value: t('roundingMode.' + policy.rounding.available) },
+      { label: t('roundingOf.amounts'), value: t('roundingMode.' + policy.rounding.amounts) },
+      { label: t('roundingOf.debt'), value: t('roundingMode.' + policy.rounding.debt) },
     ];
   }
 
@@ -306,6 +342,7 @@ export class AiCreditsCoursePageComponent {
       key: group.key ?? '',
       // A feature the screen does not know, or none at all, keeps a neutral label.
       label: domainLabel(group.key ?? '', this.i18n),
+      feature: domainLabel(group.key ?? '', this.i18n),
       attempts: numbers.format(usage.recordedAttempts),
       tokens:
         usage.tokensTotal === null

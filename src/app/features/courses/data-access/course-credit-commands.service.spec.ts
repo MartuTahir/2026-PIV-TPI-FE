@@ -8,9 +8,11 @@ import { caseConverterInterceptor } from '../../../core/interceptors/case-conver
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   COURSE_CREDIT_WRITES_ENABLED,
+  CREDIT_COMMAND_LIMITS,
   CourseCreditCommandsService,
   type CourseCreditCommand,
   isValidCreditAllocation,
+  isValidCreditReason,
 } from './course-credit-commands.service';
 
 const command: CourseCreditCommand = {
@@ -39,9 +41,12 @@ describe('CourseCreditCommandsService', () => {
   });
   afterEach(() => http.verify());
   it('accepts only canonical positive multiples of ten without rounding', () => {
-    for (const amount of ['10', '50000', '90071992547409930'])
+    // 9999999999990 is the contract maximum: 13 digits (OpenAPI 4.29.0, maxLength 13).
+    for (const amount of ['10', '50000', '9999999999990'])
       expect(isValidCreditAllocation(amount)).toBe(true);
     for (const amount of [
+      '99999999999990',
+      '90071992547409930',
       '',
       '0',
       '00',
@@ -96,6 +101,32 @@ describe('CourseCreditCommandsService', () => {
     const next = http.expectOne(base + '/student/top-ups/credits');
     expect(next.request.headers.get('Idempotency-Key')).not.toBe(key);
     next.flush({ policy_version: 'CREDITS_V1' });
+  });
+  it('accepts a reason of up to 500 characters and nothing longer or empty', () => {
+    expect(isValidCreditReason('x'.repeat(CREDIT_COMMAND_LIMITS.reason))).toBe(true);
+    expect(isValidCreditReason('x'.repeat(CREDIT_COMMAND_LIMITS.reason + 1))).toBe(false);
+    expect(isValidCreditReason('   ')).toBe(false);
+  });
+  it.each([
+    ['a reason over 500 characters', { reason: 'x'.repeat(501) }],
+    ['more than 500 recipients', { studentIds: Array.from({ length: 501 }, (_, i) => `s${i}`) }],
+    ['credits of 14 digits', { credits: '99999999999990' }],
+  ])('sends nothing for %s', (_label, change) => {
+    let failed = false;
+    service.execute({ ...command, ...change }).subscribe({
+      error: () => {
+        failed = true;
+      },
+    });
+    expect(failed).toBe(true);
+    http.expectNone(() => true);
+  });
+  it('sends a bulk allocation of exactly 500 recipients', () => {
+    const studentIds = Array.from({ length: CREDIT_COMMAND_LIMITS.recipients }, (_, i) => `s${i}`);
+    service.execute({ ...command, studentIds }).subscribe();
+    const req = http.expectOne(base + '/bulk/credit-allocation');
+    expect((req.request.body as { student_ids: string[] }).student_ids).toHaveLength(500);
+    req.flush({ policy_version: 'CREDITS_V1' });
   });
   it('blocks real requests while deployment is pending', () => {
     TestBed.resetTestingModule();

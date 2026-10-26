@@ -20,46 +20,8 @@
       (retry)="retryPolicy()"
     >
       @if (policyData(); as policy) {
-        <dl class="policy">
-          <div>
-            <dt>{{ 'admin.aiConsumption.credits.policy.conversion' | t }}</dt>
-            <dd>
-              {{
-                'admin.aiConsumption.credits.policy.conversionValue'
-                  | t: { factor: policy.factor, version: policy.version }
-              }}
-            </dd>
-          </div>
-          <div>
-            <dt>{{ 'admin.aiConsumption.credits.policy.formula' | t }}</dt>
-            <dd>
-              <code>{{ policy.formula }}</code>
-            </dd>
-          </div>
-          <div>
-            <dt>{{ 'admin.aiConsumption.credits.policy.scale' | t }}</dt>
-            <dd>
-              {{
-                'admin.aiConsumption.credits.policy.scaleValue' | t: { scale: policy.exactScale }
-              }}
-            </dd>
-          </div>
-          <div>
-            <dt>{{ 'admin.aiConsumption.credits.policy.rounding' | t }}</dt>
-            <dd>
-              <ul class="rounding">
-                @for (rule of roundingRules(policy.rounding); track rule.target) {
-                  <li>
-                    {{ 'admin.aiConsumption.credits.policy.roundingTarget.' + rule.target | t }}:
-                    {{ rule.mode }}
-                    ({{ 'admin.aiConsumption.credits.policy.roundingMode.' + rule.mode | t }})
-                  </li>
-                }
-              </ul>
-            </dd>
-          </div>
-        </dl>
-        <p class="meta">{{ 'admin.aiConsumption.credits.policy.note' | t }}</p>
+        <generic-data-list [items]="policyItems(policy)" [columns]="2" />
+        <p class="meta policy-note">{{ 'admin.aiConsumption.credits.policy.note' | t }}</p>
       }
     </app-consumption-state>
   }
@@ -124,12 +86,9 @@
   >
     @if (summaryData(); as data) {
       <section class="block" aria-labelledby="ai-credits-balance-title">
-        <div class="title-row">
-          <generic-title [level]="2" id="ai-credits-balance-title">
-            {{ 'admin.aiConsumption.credits.course.balanceTitle' | t }}
-          </generic-title>
-          <app-help-hint [topic]="help.creditsBalance" />
-        </div>
+        <generic-title [level]="2" id="ai-credits-balance-title">
+          {{ 'admin.aiConsumption.credits.course.balanceTitle' | t }}
+        </generic-title>
         <p class="meta">
           {{
             'admin.aiConsumption.credits.course.accounts'
@@ -165,13 +124,19 @@
           <ng-container [ngTemplateOutlet]="balanceStats" />
         }
         <ng-template #balanceStats>
-          <div class="stats">
-            @for (key of balanceKeys; track key) {
-              <app-admin-credit-amount
-                [label]="'admin.aiConsumption.credits.balance.' + key | t"
-                [amount]="data.financial.balance[key] ?? null"
-              />
-            }
+          <div class="amounts">
+            <div class="title-row">
+              <span class="meta">{{ 'admin.aiConsumption.help.creditsBalance.title' | t }}</span>
+              <app-help-hint [topic]="help.creditsBalance" />
+            </div>
+            <div class="stats">
+              @for (key of balanceKeys; track key) {
+                <app-admin-credit-amount
+                  [label]="'admin.aiConsumption.credits.balance.' + key | t"
+                  [amount]="data.financial.balance[key] ?? null"
+                />
+              }
+            </div>
           </div>
         </ng-template>
         @if (qualityWarnings().length > 0) {
@@ -235,32 +200,32 @@
           </p>
         }
         @if (features().length > 0) {
-          <generic-disclosure
-            [flush]="true"
-            [title]="'admin.aiConsumption.credits.course.featuresTitle' | t"
-            [summary]="
-              'admin.aiConsumption.credits.course.featuresSummary' | t: { count: features().length }
-            "
+          <generic-title [level]="3">
+            {{ 'admin.aiConsumption.credits.course.featuresTitle' | t }}
+          </generic-title>
+          <div
+            class="table-wrapper"
+            role="region"
+            [attr.aria-label]="'admin.aiConsumption.credits.course.featuresTitle' | t"
           >
-            <ul class="features">
-              @for (feature of features(); track feature.key) {
-                <li>
-                  <span class="feature-name">{{ feature.label }}</span>
-                  <span>
-                    {{
-                      'admin.aiConsumption.credits.course.attempts' | t: { count: feature.attempts }
-                    }}
-                  </span>
-                  <span>
-                    {{ 'admin.aiConsumption.credits.course.tokens' | t: { value: feature.tokens } }}
-                  </span>
-                  <span>
-                    {{ 'admin.aiConsumption.credits.course.cost' | t: { value: feature.cost } }}
-                  </span>
-                </li>
-              }
-            </ul>
-          </generic-disclosure>
+            <generic-table
+              [columns]="featureColumns()"
+              [rows]="features()"
+              [searchable]="false"
+              [pageSize]="features().length"
+              [caption]="'admin.aiConsumption.credits.course.featuresTitle' | t"
+            >
+              <ng-template genericTableCell="attempts" let-row>
+                <span class="num-cell">{{ row.attempts }}</span>
+              </ng-template>
+              <ng-template genericTableCell="tokens" let-row>
+                <span class="num-cell">{{ row.tokens }}</span>
+              </ng-template>
+              <ng-template genericTableCell="cost" let-row>
+                <span class="num-cell cost-val">{{ row.cost }}</span>
+              </ng-template>
+            </generic-table>
+          </div>
         }
       </section>
     }

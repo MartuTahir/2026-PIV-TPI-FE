@@ -9220,7 +9220,7 @@
     "aiConsumption": {
       "credits": {
         "title": "Credits of the course students",
-        "lead": "Credits of the student accounts of a course, added up, and their AI usage. It is not the available budget of the course and shows no individual student. Every query is recorded.",
+        "lead": "Credits of the student accounts of a course, added up, and their AI usage.",
         "course": {
           "picker": "Course",
           "emptyTitle": "Pick a course",
@@ -9233,16 +9233,18 @@
           "physicalCost": "Recorded physical cost",
           "costIncomplete": "(known subtotal · incomplete)",
           "featuresTitle": "By feature",
-          "featuresSummary": "Features with usage: {{ count }}",
-          "attempts": "Attempts: {{ count }}",
-          "tokens": "Tokens: {{ value }}",
-          "cost": "Cost: {{ value }}",
-          "partialValue": "{{ value }} (incomplete)"
+          "partialValue": "{{ value }} (incomplete)",
+          "columns": {
+            "feature": "Feature",
+            "attempts": "Attempts",
+            "tokens": "Tokens",
+            "cost": "Physical cost"
+          }
         },
         "period": {
           "title": "Period",
           "default": "No custom dates",
-          "description": "Filters the physical statistics, the movements and the calls; the balance stays the current one. Without dates, the history reads the whole reconstructible history and the physical statistics and calls read the current month up to today. Dates in UTC, both days included, up to 366 days.",
+          "description": "Filters the AI usage; the balance is always the current one.",
           "from": "From",
           "to": "To",
           "apply": "Apply",
@@ -9304,22 +9306,22 @@
           "title": "How credits are calculated",
           "summary": "Official conversion, formula and rounding. It cannot be edited.",
           "conversion": "Conversion",
-          "conversionValue": "1 USD = {{ factor }} credits ({{ version }})",
+          "conversionValue": "1 USD = {{ factor }} credits",
           "formula": "Formula",
           "scale": "Precision",
           "scaleValue": "{{ scale }} decimals in exact credits",
-          "rounding": "Rounding",
-          "roundingTarget": {
-            "available": "Available",
-            "amounts": "Amounts",
-            "debt": "Debt"
-          },
           "roundingMode": {
-            "FLOOR": "towards negative infinity",
-            "DOWN": "towards zero",
-            "CEILING": "towards positive infinity"
+            "FLOOR": "Downwards",
+            "DOWN": "Towards zero",
+            "CEILING": "Upwards"
           },
-          "note": "Credits represent the economic budget. A call's tokens and physical cost may differ from the charge posted to the student."
+          "note": "Credits represent the economic budget. A call's tokens and physical cost may differ from the charge posted to the student.",
+          "version": "Version",
+          "roundingOf": {
+            "available": "Rounding of the available",
+            "amounts": "Rounding of the amounts",
+            "debt": "Rounding of the debt"
+          }
         }
       },
       "estimated": {
@@ -9328,10 +9330,10 @@
       },
       "help": {
         "creditsBalance": {
-          "title": "Student credits",
-          "step1": "Allocated is what the accounts received; consumed, what was already charged; reserved, what is set aside while a request is resolved (not a spend).",
-          "step2": "Available is what is left to use. Debt is the spend beyond what was allocated.",
-          "step3": "Shortfall including reservations also counts what is reserved: it is not another debt."
+          "title": "What each amount means",
+          "step1": "Available: what the accounts still have to use. Allocated: what they received.",
+          "step2": "Consumed: what was already charged for AI usage. Reserved: what is set aside while a request is resolved; it is not a spend yet.",
+          "step3": "Debt: what was spent beyond the allocation. Shortfall including reservations: the debt counting what is reserved too; it is not a separate debt."
         },
         "creditsCourse": {
           "title": "Credits of the course students",
@@ -26546,7 +26548,7 @@
       "chooseStudent": "Find a student",
       "operation": "Operation",
       "amount": "Credits",
-      "amountHint": "Enter a positive whole multiple of 10, up to 18 digits, without separators. Example: 50000.",
+      "amountHint": "Enter a positive whole multiple of 10, up to 13 digits, without separators. Example: 50000.",
       "reason": "Reason",
       "pendingTitle": "Submission awaiting activation",
       "pending": "You can prepare an allocation or a top-up, but cannot submit it yet. Credit administration will be available soon.",
@@ -26561,8 +26563,11 @@
       "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
       "success": "Operation confirmed. Credit balances are being refreshed.",
       "saving": "Applying credits…",
-      "invalidCredits": "Enter a positive integer multiple of 10, up to 18 digits, without separators.",
+      "invalidCredits": "Enter a positive integer multiple of 10, up to 13 digits, without separators.",
       "reasonRequired": "Enter the reason for the operation.",
+      "reasonTooLong": "The reason can have up to {{ max }} characters.",
+      "tooManyRecipients": "You selected {{ count }} students and one operation allows up to {{ max }}. Choose fewer recipients.",
+      "budgetExceeded": "The course does not have enough credits for this operation. {{ available }} credits can still be allocated; check the amount or the recipients.",
       "recipientRequired": "Choose a valid recipient.",
       "fieldInvalid": "Check this field and try again."
     },

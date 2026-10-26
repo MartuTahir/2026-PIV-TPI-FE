@@ -9220,7 +9220,7 @@
     "aiConsumption": {
       "credits": {
         "title": "Créditos de los alumnos del curso",
-        "lead": "Créditos de las cuentas de los alumnos de un curso, sumados, y su uso de IA. No es la bolsa disponible del curso ni muestra alumnos individuales. Cada consulta queda registrada.",
+        "lead": "Créditos de las cuentas de los alumnos de un curso, sumados, y su uso de IA.",
         "course": {
           "picker": "Curso",
           "emptyTitle": "Elegí un curso",
@@ -9233,16 +9233,18 @@
           "physicalCost": "Costo físico registrado",
           "costIncomplete": "(subtotal conocido · incompleto)",
           "featuresTitle": "Por funcionalidad",
-          "featuresSummary": "Funcionalidades con uso: {{ count }}",
-          "attempts": "Intentos: {{ count }}",
-          "tokens": "Tokens: {{ value }}",
-          "cost": "Costo: {{ value }}",
-          "partialValue": "{{ value }} (incompleto)"
+          "partialValue": "{{ value }} (incompleto)",
+          "columns": {
+            "feature": "Funcionalidad",
+            "attempts": "Intentos",
+            "tokens": "Tokens",
+            "cost": "Costo físico"
+          }
         },
         "period": {
           "title": "Período",
           "default": "Sin fechas personalizadas",
-          "description": "Filtra las estadísticas físicas, los movimientos y las llamadas; el saldo sigue siendo el actual. Sin fechas, el historial consulta toda la historia reconstruible y las estadísticas físicas y llamadas, el mes actual hasta hoy. Fechas en UTC, ambos días incluidos, hasta 366 días.",
+          "description": "Filtra el uso de IA; el saldo siempre es el actual.",
           "from": "Desde",
           "to": "Hasta",
           "apply": "Aplicar",
@@ -9304,22 +9306,22 @@
           "title": "Cómo se calculan los créditos",
           "summary": "Conversión oficial, fórmula y redondeo. No se puede editar.",
           "conversion": "Conversión",
-          "conversionValue": "1 USD = {{ factor }} créditos ({{ version }})",
+          "conversionValue": "1 USD = {{ factor }} créditos",
           "formula": "Fórmula",
           "scale": "Precisión",
           "scaleValue": "{{ scale }} decimales en los créditos exactos",
-          "rounding": "Redondeo",
-          "roundingTarget": {
-            "available": "Disponible",
-            "amounts": "Importes",
-            "debt": "Deuda"
-          },
           "roundingMode": {
-            "FLOOR": "hacia menos infinito",
-            "DOWN": "hacia cero",
-            "CEILING": "hacia más infinito"
+            "FLOOR": "Hacia abajo",
+            "DOWN": "Hacia cero",
+            "CEILING": "Hacia arriba"
           },
-          "note": "Los créditos representan el presupuesto económico. Los tokens y el costo físico de una llamada pueden diferir del cargo imputado al alumno."
+          "note": "Los créditos representan el presupuesto económico. Los tokens y el costo físico de una llamada pueden diferir del cargo imputado al alumno.",
+          "version": "Versión",
+          "roundingOf": {
+            "available": "Redondeo del disponible",
+            "amounts": "Redondeo de los importes",
+            "debt": "Redondeo de la deuda"
+          }
         }
       },
       "estimated": {
@@ -9328,10 +9330,10 @@
       },
       "help": {
         "creditsBalance": {
-          "title": "Créditos de los alumnos",
-          "step1": "Asignado es lo que recibieron las cuentas; consumido, lo ya cobrado; reservado, lo apartado mientras se resuelve una solicitud (no es gasto).",
-          "step2": "Disponible es lo que queda para usar. Deuda es el gasto que superó lo asignado.",
-          "step3": "Déficit con reservas suma también lo reservado: no es otra deuda."
+          "title": "Qué significa cada importe",
+          "step1": "Disponible: lo que les queda a las cuentas para usar. Asignado: lo que recibieron.",
+          "step2": "Consumido: lo ya cobrado por el uso de IA. Reservado: lo apartado mientras se resuelve una solicitud; todavía no es gasto.",
+          "step3": "Deuda: lo gastado por encima de lo asignado. Déficit con reservas: la deuda contando también lo reservado; no es una deuda aparte."
         },
         "creditsCourse": {
           "title": "Créditos de los alumnos del curso",
@@ -26546,7 +26548,7 @@
       "chooseStudent": "Buscá un alumno",
       "operation": "Operación",
       "amount": "Cantidad de créditos",
-      "amountHint": "Ingresá un entero positivo múltiplo de 10, de hasta 18 dígitos y sin separadores. Ejemplo: 50000.",
+      "amountHint": "Ingresá un entero positivo múltiplo de 10, de hasta 13 dígitos y sin separadores. Ejemplo: 50000.",
       "reason": "Motivo",
       "pendingTitle": "Envío pendiente de habilitación",
       "pending": "Podés preparar una asignación o una recarga, pero todavía no enviarla. La administración de créditos estará disponible próximamente.",
@@ -26561,8 +26563,11 @@
       "confirmTopUp": "Se sumarán {{ credits }} créditos a la asignación vigente del alumno.",
       "success": "Operación confirmada. Se están actualizando los saldos de créditos.",
       "saving": "Aplicando créditos…",
-      "invalidCredits": "Ingresá un entero positivo múltiplo de 10, de hasta 18 dígitos y sin separadores.",
+      "invalidCredits": "Ingresá un entero positivo múltiplo de 10, de hasta 13 dígitos y sin separadores.",
       "reasonRequired": "Ingresá el motivo de la operación.",
+      "reasonTooLong": "El motivo puede tener hasta {{ max }} caracteres.",
+      "tooManyRecipients": "Seleccionaste {{ count }} alumnos y una operación admite hasta {{ max }}. Elegí menos destinatarios.",
+      "budgetExceeded": "El curso no tiene créditos suficientes para esta operación. Todavía se pueden asignar {{ available }} créditos; revisá la cantidad o los destinatarios.",
       "recipientRequired": "Elegí un destinatario válido.",
       "fieldInvalid": "Revisá este campo y volvé a intentarlo."
     },

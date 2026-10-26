@@ -180,6 +180,65 @@ describe('CourseCreditAdministrationComponent', () => {
       expect(page.invalidFields().size).toBe(0);
     },
   );
+  it('blocks credits over 13 digits and a reason over 500 characters before review', async () => {
+    await create();
+    const page = draft();
+    page.credits.set('99999999999990');
+    page.review();
+    expect(page.amountError()).toContain('13 dígitos');
+    expect(page.confirming()).toBe(false);
+    page.credits.set('9999999999990');
+    page.reason.set('x'.repeat(501));
+    fixture.detectChanges();
+    expect(page.reasonError()).toContain('500');
+    expect(page.valid()).toBe(false);
+    page.reason.set('x'.repeat(500));
+    fixture.detectChanges();
+    expect(page.reasonError()).toBe('');
+    expect(page.valid()).toBe(true);
+  });
+  it('blocks "all" over 500 students and says why, instead of splitting the operation', async () => {
+    await create();
+    fixture.componentRef.setInput(
+      'students',
+      Array.from({ length: 501 }, (_, i) => ({ id: `s${i}`, name: `Alumno ${i}` })),
+    );
+    const page = draft();
+    page.target.set('*');
+    fixture.detectChanges();
+    expect(page.recipientError()).toContain('501');
+    expect(page.valid()).toBe(false);
+    page.review();
+    page.save();
+    expect(commands.execute).not.toHaveBeenCalled();
+  });
+  it('says how many credits the course still admits when the pool is exceeded', async () => {
+    await create();
+    const page = draft();
+    // The body of the llm-service for a credit write over the pool (AiConsumptionExceptionHandler).
+    commands.execute.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: {
+              status: 409,
+              code: 'LLM_ALLOCATION_EXCEEDS_BUDGET',
+              error: 'budget_exceeded',
+              availableCredits: '12340',
+              params: { availableCredits: '12340' },
+              detail: 'PRIVATE',
+            },
+          }),
+      ),
+    );
+    page.review();
+    page.save();
+    fixture.detectChanges();
+    expect(page.error()).toContain('12.340');
+    expect(page.error()).not.toContain('PRIVATE');
+    expect(page.saving()).toBe(false);
+  });
   it('keeps an unscoped 422 at form level instead of blaming the amount', async () => {
     await create();
     const page = draft();

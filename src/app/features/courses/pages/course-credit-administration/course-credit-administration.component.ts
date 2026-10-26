@@ -25,11 +25,14 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { errorBody, userErrorMessage } from '../../../../core/http/user-error-message';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { formatCreditDecimal } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import type { CourseCreditQuery } from '../../data-access/course-ai-credit.models';
 import {
+  CREDIT_COMMAND_LIMITS,
   CourseCreditCommandsService,
   type CourseCreditCommand,
   isValidCreditAllocation,
+  isValidCreditReason,
 } from '../../data-access/course-credit-commands.service';
 
 /** Course administration uses credits end to end; no client-side monetary conversion. */
@@ -77,22 +80,28 @@ export class CourseCreditAdministrationComponent {
         ? this.t('invalidCredits')
         : '',
   );
-  readonly reasonError = computed(() =>
-    this.invalidFields().has('reason')
-      ? this.t('fieldInvalid')
-      : this.submitted() && !this.reason().trim()
-        ? this.t('reasonRequired')
-        : '',
-  );
-  readonly recipientError = computed(() =>
-    ['student', 'student_id', 'student_ids', 'studentId', 'studentIds'].some(field =>
-      this.invalidFields().has(field),
+  readonly reasonError = computed(() => {
+    if (this.invalidFields().has('reason')) return this.t('fieldInvalid');
+    // A reason over the contract limit is said as soon as it is typed, not only on review.
+    if (this.reason().trim().length > CREDIT_COMMAND_LIMITS.reason)
+      return this.t('reasonTooLong', { max: CREDIT_COMMAND_LIMITS.reason });
+    return this.submitted() && !this.reason().trim() ? this.t('reasonRequired') : '';
+  });
+  readonly recipientError = computed(() => {
+    if (
+      ['student', 'student_id', 'student_ids', 'studentId', 'studentIds'].some(field =>
+        this.invalidFields().has(field),
+      )
     )
-      ? this.t('fieldInvalid')
-      : this.submitted() && !this.recipients().length
-        ? this.t('recipientRequired')
-        : '',
-  );
+      return this.t('fieldInvalid');
+    // "All" over the bulk limit cannot be sent in one atomic operation, nor split silently.
+    if (this.recipients().length > CREDIT_COMMAND_LIMITS.recipients)
+      return this.t('tooManyRecipients', {
+        count: this.recipients().length,
+        max: CREDIT_COMMAND_LIMITS.recipients,
+      });
+    return this.submitted() && !this.recipients().length ? this.t('recipientRequired') : '';
+  });
   readonly recipientOptions = computed(() => [
     { value: '*', label: this.t('all') },
     ...this.students().map(student => ({ value: student.id, label: student.name })),
@@ -111,8 +120,9 @@ export class CourseCreditAdministrationComponent {
   readonly valid = computed(
     () =>
       isValidCreditAllocation(this.credits()) &&
-      !!this.reason().trim() &&
+      isValidCreditReason(this.reason()) &&
       this.recipients().length > 0 &&
+      this.recipients().length <= CREDIT_COMMAND_LIMITS.recipients &&
       (this.mode() === 'allocation' ||
         (this.mode() === 'topUp' && this.target() !== '*' && this.recipients().length === 1)),
   );
@@ -226,8 +236,38 @@ export class CourseCreditAdministrationComponent {
                 : [],
             ),
           );
-          this.error.set(userErrorMessage(error, this.i18n));
+          const available = availableCredits(error);
+          this.error.set(
+            available === null
+              ? userErrorMessage(error, this.i18n)
+              : this.t('budgetExceeded', {
+                  available: formatCreditDecimal(available, this.i18n.locale()),
+                }),
+          );
         },
       });
   }
+}
+
+/**
+ * Credits the course pool still admits, when the service rejected a write for exceeding it
+ * (409 `budget_exceeded`, `available_credits`, also in `params.availableCredits`). The value is
+ * shown as sent: the front never computes what is missing.
+ */
+function availableCredits(error: unknown): string | null {
+  const body = errorBody(error);
+  if (body?.['error'] !== 'budget_exceeded' && body?.['code'] !== 'LLM_ALLOCATION_EXCEEDS_BUDGET')
+    return null;
+  const params = body['params'];
+  const candidates = [
+    body['availableCredits'],
+    body['available_credits'],
+    typeof params === 'object' && params !== null
+      ? (params as Record<string, unknown>)['availableCredits']
+      : undefined,
+  ];
+  const value = candidates.find(
+    (candidate): candidate is string => typeof candidate === 'string' && /^\d+$/.test(candidate),
+  );
+  return value ?? null;
 }

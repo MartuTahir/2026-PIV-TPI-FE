@@ -5,11 +5,15 @@ import { type Observable, tap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { environment } from '../../../../environments/environment';
 
-/** Enable only after the credit-writing backend is merged AND deployed. */
+/**
+ * Whether the credit commands are sent. It reads `environment.courseCreditWritesEnabled`, off until
+ * the credit-writing backend is merged AND deployed on the server; a spec provides its own value.
+ */
 export const COURSE_CREDIT_WRITES_ENABLED = new InjectionToken<boolean>(
   'COURSE_CREDIT_WRITES_ENABLED',
-  { providedIn: 'root', factory: (): boolean => false },
+  { providedIn: 'root', factory: (): boolean => environment.courseCreditWritesEnabled },
 );
 
 export interface CourseCreditCommand {
@@ -21,9 +25,21 @@ export interface CourseCreditCommand {
   reason: string;
 }
 
-/** Provisional handoff format. The 18-digit UI input guard is not a published backend maximum. */
+/**
+ * Limits of the credit commands in the llm-service contract (OpenAPI 4.29.0, `CreditAllocationInput`,
+ * `CreditBulkAllocationInput` and `CreditTopUpInput`): credits as a positive multiple of 10 of up
+ * to 13 digits, a reason of up to 500 characters and up to 500 students in one bulk allocation.
+ */
+export const CREDIT_COMMAND_LIMITS = { digits: 13, reason: 500, recipients: 500 } as const;
+
+/** Positive multiple of 10, without separators nor leading zeros, of up to 13 digits. */
 export function isValidCreditAllocation(value: string): boolean {
-  return /^[1-9][0-9]{0,16}0(?![\s\S])/.test(value);
+  return /^[1-9][0-9]{0,11}0(?![\s\S])/.test(value);
+}
+
+/** Whether a reason is given and fits the contract. */
+export function isValidCreditReason(value: string): boolean {
+  return !!value.trim() && value.trim().length <= CREDIT_COMMAND_LIMITS.reason;
 }
 
 /** Credit commands only. Their results never replace the authoritative credit GETs. */
@@ -41,8 +57,9 @@ export class CourseCreditCommandsService {
       !command.subjectId ||
       !command.cohortId ||
       !ids.length ||
+      ids.length > CREDIT_COMMAND_LIMITS.recipients ||
       !isValidCreditAllocation(command.credits) ||
-      !command.reason.trim() ||
+      !isValidCreditReason(command.reason) ||
       (command.mode === 'topUp' && ids.length !== 1)
     )
       return throwError(() => new Error('Credit command unavailable or invalid'));

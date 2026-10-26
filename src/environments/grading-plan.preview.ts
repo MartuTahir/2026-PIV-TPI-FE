@@ -12,4 +12,6 @@ export const environment = {
   customNotificationSoundsEnabled: true,
   // Local preview ONLY (`npm run dev:grading-plan`): environment.ts with the grading plan on.
   gradingPlanEnabled: true,
+  // Same as environment.ts: credit writes stay off until the backend is deployed.
+  courseCreditWritesEnabled: false,
 };
