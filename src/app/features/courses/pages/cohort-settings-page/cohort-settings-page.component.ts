@@ -96,35 +96,20 @@ function cohortIdFromRoute(route: ActivatedRoute): string | null {
   return null;
 }
 
-/** Backend activation messages mapped to i18n keys. */
-const ACTIVATION_ERROR_KEYS: Readonly<Record<string, string>> = {
-  'Only a DRAFT Course Cohort can be activated': 'courses.settings.activationErrors.notDraft',
-  'Course Cohort requires at least one active roster entry':
-    'courses.settings.activationErrors.noRoster',
-  'Course Cohort calibration must be APPROVED': 'courses.settings.activationErrors.calibration',
-};
+/**
+ * Message for a failed activation: the text of the backend `code` when it has one, otherwise the
+ * screen text for its status. The backend text is never matched nor shown: it is English and may
+ * change wording. The agreed type is skipped on purpose: tpi-course sends the generic `conflict` and
+ * `access-denied` types on every 409 and 403, and their texts say less than the screen's.
+ */
+function activationErrorMessage(error: unknown, i18n: I18nPort): string {
+  return courseCodeMessage(error, i18n) ?? i18n.t(activationErrorKey(errorStatus(error)));
+}
 
-/** i18n key of the message for a failed activation. */
-function activationErrorKey(error: HttpErrorResponse): string {
-  const body: unknown = error.error;
-  let backendMessage = '';
-  if (typeof body === 'object' && body !== null) {
-    if ('message' in body && typeof body.message === 'string') {
-      backendMessage = body.message;
-    } else if ('detail' in body && typeof body.detail === 'string') {
-      backendMessage = body.detail;
-    }
-  }
-
-  if (backendMessage in ACTIVATION_ERROR_KEYS) {
-    return ACTIVATION_ERROR_KEYS[backendMessage];
-  }
-  if (error.status === 403) {
-    return 'courses.settings.activationErrors.forbidden';
-  }
-  if (error.status === 409) {
-    return 'courses.settings.activationErrors.conflict';
-  }
+/** Screen text for an activation failure without a known code. */
+function activationErrorKey(status: number): string {
+  if (status === 403) return 'courses.settings.activationErrors.forbidden';
+  if (status === 409) return 'courses.settings.activationErrors.conflict';
   return 'courses.settings.activationErrors.generic';
 }
 
@@ -167,24 +152,20 @@ function configurationErrorKey(error: unknown): string {
   }
 }
 
-/** Backend message for a failed removal, or a translated fallback. */
-function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): string {
-  const body: unknown = error.error;
-  if (
-    typeof body === 'object' &&
-    body !== null &&
-    'message' in body &&
-    typeof body.message === 'string'
-  ) {
-    return body.message;
-  }
-  if (error.status === 403) {
-    return i18n.t('courses.settings.deleteErrors.forbidden');
-  }
-  if (error.status === 409) {
-    return i18n.t('courses.settings.deleteErrors.conflict');
-  }
-  return i18n.t('courses.settings.deleteErrors.generic');
+/**
+ * Message for a failed removal: the text of the backend `code` when it has one, otherwise the
+ * screen text for its status. Never the backend `message`/`detail`, and not the generic text of the
+ * agreed type, for the same reason as {@link activationErrorMessage}.
+ */
+function deleteCohortErrorMessage(error: unknown, i18n: I18nPort): string {
+  return courseCodeMessage(error, i18n) ?? i18n.t(deleteCohortErrorKey(errorStatus(error)));
+}
+
+/** Screen text for a removal failure without a known code. */
+function deleteCohortErrorKey(status: number): string {
+  if (status === 403) return 'courses.settings.deleteErrors.forbidden';
+  if (status === 409) return 'courses.settings.deleteErrors.conflict';
+  return 'courses.settings.deleteErrors.generic';
 }
 
 /** Settings container for lifecycle operations on the current Course Cohort. */
@@ -915,7 +896,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
         },
         error: (error: HttpErrorResponse) => {
           this.isConfirmationOpen.set(false);
-          this.errorMessage.set(this.i18n.t(activationErrorKey(error)));
+          this.errorMessage.set(activationErrorMessage(error, this.i18n));
         },
       });
   }

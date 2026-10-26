@@ -37,11 +37,12 @@ const THEMES: Record<Biome, RegionTheme> = {
 const NEUTRAL: RegionTheme = { icon: '🗺️', accent: 'neutral' };
 
 /**
- * Theme of a region by its stored biome. A missing biome, or a value the front end does not know,
- * falls back to the neutral theme.
+ * Theme of a region by its stored biome. A missing or blank biome, or a value the front end does
+ * not know, falls back to the neutral theme. Only own keys of the table count, so a stored string
+ * such as `constructor` or `__proto__` never resolves to an `Object.prototype` member.
  */
 export function regionThemeOf(biome: Biome | undefined): RegionTheme {
-  return (biome && THEMES[biome]) ?? NEUTRAL;
+  return biome && Object.hasOwn(THEMES, biome) ? THEMES[biome] : NEUTRAL;
 }
 
 /**

@@ -459,11 +459,31 @@ describe('LearningMapCanvasComponent', () => {
     ]);
   });
 
-  // Suspected bug (confirmed with a throwaway check): `connectFrom` survives leaving
-  // «Relacionar». The card keeps its «Origen» mark in «Seleccionar», and on coming back the very
-  // next click completes a relation from that stale source without the teacher picking it again.
-  // The page cannot reset it (internal signal).
-  it.todo('forgets a picked source when connect mode is switched off');
+  // Rule: a picked source belongs to one visit to «Relacionar»: leaving the mode drops it
+  // silently (component: connectFrom is linked to connectMode).
+  // Given «Introducción» picked as source,
+  // When the mode switches to «Seleccionar» and back, and «Entrega final» is pressed,
+  // Then the source mark is gone with nothing announced, and that press picks a new source
+  // instead of completing a relation from the stale one.
+  it('forgets a picked source when connect mode is switched off', () => {
+    const connections = collect(fixture.componentInstance.connect);
+    setInput('connectMode', true);
+    clickButton(card('A'));
+    const picked = announcement();
+
+    setInput('connectMode', false);
+    expect(card('A').classList.contains('is-source')).toBe(false);
+    expect(text(host().querySelector('#lm-desc-A'))).not.toContain('Origen de la relación');
+    expect(announcement()).toBe(picked);
+
+    setInput('connectMode', true);
+    expect(card('A').getAttribute('aria-pressed')).toBe('false');
+    clickButton(card('E'));
+
+    expect(connections).toEqual([]);
+    expect(card('E').classList.contains('is-source')).toBe(true);
+    expect(announcement()).toBe('Origen: «Entrega final». Elegí el destino.');
+  });
 });
 
 /**

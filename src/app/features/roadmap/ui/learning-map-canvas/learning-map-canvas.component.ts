@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -217,7 +218,10 @@ const LABELS_ALL_FROM = 0.95;
 export class LearningMapCanvasComponent {
   /** Translates the texts built here: announcements, card descriptions, grouped and bus labels. */
   private readonly i18n = inject(I18nPort);
-  /** Disconnects the viewport's resize observer when the canvas goes away. */
+  /**
+   * Disconnects the viewport's resize observer and cancels a pending auto-pan frame when the
+   * canvas goes away.
+   */
   private readonly destroyRef = inject(DestroyRef);
   /** Computes positions; a provided {@link MAP_LAYOUT_ENGINE} swaps dagre out, canvas untouched. */
   private readonly engine =
@@ -286,14 +290,23 @@ export class LearningMapCanvasComponent {
   protected readonly metrics = MAP_METRICS;
   /** Space between an arrow tip and its card; the paths here use {@link ARROW_GAP} directly. */
   protected readonly arrowGap = ARROW_GAP;
+  /**
+   * {@link SUMMARY_THRESHOLD} for the template: an expanded region above it offers «Resumir», the
+   * same count that decides its default view.
+   */
+  protected readonly summaryThreshold = SUMMARY_THRESHOLD;
 
   /** Views the teacher chose; regions not listed use their default. Presentation only. */
   private readonly views = signal<ReadonlyMap<string, RegionView>>(new Map());
   /**
    * Source picked by the first activation in connect mode; cleared by the second one, Escape or a
-   * handle drag.
+   * handle drag. Linked to `connectMode`: switching the mode resets it silently, so a source picked
+   * before leaving «Relacionar» never completes a relation after coming back.
    */
-  protected readonly connectFrom = signal<string | null>(null);
+  protected readonly connectFrom = linkedSignal<boolean, string | null>({
+    source: this.connectMode,
+    computation: () => null,
+  });
   /** Text of the polite live region: view changes, picked source, drag start, cancellations. */
   protected readonly announcement = signal('');
   /** The camera over the world: the only thing that moves when the teacher navigates. */
@@ -308,7 +321,7 @@ export class LearningMapCanvasComponent {
   private minimapPointer: number | null = null;
   /** The relation drag in progress, or `null`: drives the preview line and the drop states. */
   protected readonly relationDrag = signal<RelationDragState | null>(null);
-  /** Pending frame of the auto-pan loop, cancelled when the drag stops. */
+  /** Pending frame of the auto-pan loop, cancelled when the drag stops or the canvas goes away. */
   private autoPanFrame: number | null = null;
   /**
    * Last client position of the dragging pointer: auto-pan frames re-test it while the pointer
@@ -610,7 +623,11 @@ export class LearningMapCanvasComponent {
       this.viewportSize.set({ width: element.clientWidth, height: element.clientHeight });
       observer?.observe(element);
     });
-    this.destroyRef.onDestroy(() => observer?.disconnect());
+    this.destroyRef.onDestroy(() => {
+      observer?.disconnect();
+      // A drag still in progress would otherwise keep re-arming frames on a destroyed view.
+      this.cancelAutoPan();
+    });
     // First layout with a known viewport: frame the whole map once; later changes keep the view.
     effect(() => {
       const layout = this.layout();
@@ -877,6 +894,11 @@ export class LearningMapCanvasComponent {
       this.viewport().nativeElement.releasePointerCapture?.(drag.pointerId);
     }
     this.relationDrag.set(null);
+    this.cancelAutoPan();
+  }
+
+  /** Cancels the pending auto-pan frame, if any, which ends the loop. */
+  private cancelAutoPan(): void {
     if (this.autoPanFrame !== null) cancelAnimationFrame(this.autoPanFrame);
     this.autoPanFrame = null;
   }
@@ -891,13 +913,18 @@ export class LearningMapCanvasComponent {
    * Near a viewport edge the camera drifts towards it, faster the closer the pointer gets, so a
    * relation can reach a card that is off screen. The temporary line follows through the camera.
    * The band is 48 px wide and the drift tops out at 14 px per frame. Without
-   * `requestAnimationFrame` (tests) it does nothing; the loop ends by itself once the drag is gone.
+   * `requestAnimationFrame` (tests) it does nothing. Only one loop runs at a time; it ends by
+   * itself once the drag is gone, and the canvas cancels it when destroyed.
    */
   private scheduleAutoPan(): void {
     if (typeof requestAnimationFrame === 'undefined') return;
+    this.cancelAutoPan();
     const step = (): void => {
       const drag = this.relationDrag();
-      if (!drag) return;
+      if (!drag) {
+        this.autoPanFrame = null;
+        return;
+      }
       const rect = this.viewport().nativeElement.getBoundingClientRect();
       const edge = 48;
       const speed = (distance: number): number =>
@@ -975,13 +1002,14 @@ export class LearningMapCanvasComponent {
   /**
    * «Ajustar»: frames the regions' bounding box plus some air, never enlarged past 100%. It does
    * not define the world's limits; the camera stays free afterwards. Relations are left out, so a
-   * long route never shrinks the whole map. Does nothing while the viewport has no width or the
+   * long route never shrinks the whole map. Like the initial fit, it keeps the camera while the
+   * viewport has no width or no height (fitting into nothing picks the minimum zoom), and while the
    * map has no content.
    */
   protected fit(): void {
     const content = this.layout().content;
     const size = this.viewportSize();
-    if (size.width === 0 || content.width <= 0) return;
+    if (size.width === 0 || size.height === 0 || content.width <= 0 || content.height <= 0) return;
     this.setCamera(fitCamera(content, size));
   }
 

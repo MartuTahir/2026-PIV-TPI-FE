@@ -548,10 +548,25 @@ describe('LearningMapCanvasComponent fit', () => {
     expect(zoomLabel()).toBe('115%');
   });
 
-  // Suspected bug (confirmed with a throwaway check): `fit()` only guards a zero width. With a
-  // measured width but a zero height (hidden or not yet laid out pane), «Ajustar» or `0` fits
-  // into nothing and drops to 35 %, the very regression the initial fit guards against.
-  it.todo('keeps the camera when «Ajustar» is pressed on a viewport with no height');
+  // Rule: «Ajustar» and `0` guard width and height like the initial fit, since fitting into a
+  // zero-height box picks the 35 % minimum (component: fit; learning-map-editor.md › Camera).
+  // Given a viewport 800 px wide but with no height (hidden pane), zoomed to 115 %,
+  // When the teacher presses «Ajustar» and then `0`,
+  // Then the camera stays exactly where it was, at 115 %.
+  it('keeps the camera when «Ajustar» is pressed on a viewport with no height', () => {
+    resize(800, 0);
+    click('Acercar');
+    const before = camera();
+    expect(zoomLabel()).toBe('115%');
+
+    click('Ajustar');
+    expect(camera()).toEqual(before);
+    press(viewport(), '0');
+    fixture.detectChanges();
+
+    expect(camera()).toEqual(before);
+    expect(zoomLabel()).toBe('115%');
+  });
 });
 
 /**

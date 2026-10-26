@@ -343,10 +343,24 @@ describe('graph engine at 150 nodes', () => {
     });
 
     it('keeps every saved dependency valid when nodes move across units and into zones', () => {
-      expect(nodeMoveViolations(graph.sections, graph.connections, id(9, 14), 'z0')).toEqual([]);
-      // u6 requires unit u5: u5 then completes through a node of u6, which reaches no section.
-      expect(nodeMoveViolations(graph.sections, graph.connections, id(6, 3), 'u5')).toEqual([]);
+      // Rule: a move is valid when no saved dependency ends up waiting for itself.
+      // Given: a loose node (index 14, outside the chain) of the first unit.
+      // When: it moves into the zone of the last unit, or a loose node moves to the next unit.
+      // Then: no saved dependency breaks.
+      expect(nodeMoveViolations(graph.sections, graph.connections, id(0, 14), 'z9')).toEqual([]);
+      expect(nodeMoveViolations(graph.sections, graph.connections, id(5, 14), 'u6')).toEqual([]);
       expect(nodeMoveViolations(graph.sections, graph.connections, id(6, 3), 'ghost')).toBeNull();
+    });
+
+    it('refuses a move that makes a unit wait for one of its own mandatory nodes', () => {
+      // Rule: every node opens only after its unit opens, and a unit completes only after its
+      // mandatory nodes (prerequisite policy, section gates).
+      // Given: n6-3 requires n6-2, which opens only after u6, and u6 requires unit u5.
+      // When: n6-3 moves into u5 as a mandatory node.
+      // Then: u5 would wait for n6-3, which waits for u6, which waits for u5: a deadlock.
+      const violations = nodeMoveViolations(graph.sections, graph.connections, id(6, 3), 'u5');
+      expect(violations).not.toBeNull();
+      expect(violations!.length).toBeGreaterThan(0);
     });
   });
 
@@ -380,7 +394,8 @@ describe('graph engine at 150 nodes', () => {
 
     it(`preflights a semantic move in under ${BUDGET_MOVE_MS} ms`, () => {
       const { value, ms } = elapsed(() =>
-        nodeMoveViolations(graph.sections, graph.connections, graph.chain[25], 'z9'),
+        // A loose node: moving a chain node backwards into a later zone is a deadlock now.
+        nodeMoveViolations(graph.sections, graph.connections, id(4, 14), 'z9'),
       );
       expect(value).toEqual([]);
       expect(ms).toBeLessThan(BUDGET_MOVE_MS);

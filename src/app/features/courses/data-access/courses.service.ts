@@ -167,6 +167,7 @@ export class CoursesService {
     return this.httpService.patch<CourseCohortResponse>(
       `/course/course-cohorts/${cohortId}/activate`,
       aiEnabled === undefined ? {} : { aiEnabled },
+      inlineErrorOptions(),
     );
   }
 
@@ -186,7 +187,11 @@ export class CoursesService {
 
   /** Logically deactivates a Course Cohort. */
   deactivateCourseCohort(cohortId: string): Observable<void> {
-    return this.httpService.patch<void>(`/course/course-cohorts/${cohortId}/deactivate`, {});
+    return this.httpService.patch<void>(
+      `/course/course-cohorts/${cohortId}/deactivate`,
+      {},
+      inlineErrorOptions(),
+    );
   }
 
   /** Retrieves the safe Git configuration of a Course Cohort. */
@@ -361,6 +366,7 @@ export class CoursesService {
     }
     return this.httpService.getBlob(
       COHORT_ROSTER_EXPORT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId)),
+      inlineErrorOptions(),
     );
   }
 
@@ -590,6 +596,7 @@ export class CoursesService {
     return this.httpService.post<EnrollmentResponse, { reason: string }>(
       `/course/enrollments/${enrollmentId}/approve-exception`,
       { reason },
+      inlineErrorOptions(),
     );
   }
 
@@ -598,6 +605,7 @@ export class CoursesService {
     return this.httpService.post<EnrollmentResponse, { reason: string }>(
       `/course/enrollments/${enrollmentId}/reject`,
       { reason },
+      inlineErrorOptions(),
     );
   }
 
@@ -606,6 +614,7 @@ export class CoursesService {
     return this.httpService.post<EnrollmentResponse, { reason: string }>(
       `/course/enrollments/${enrollmentId}/withdraw`,
       { reason },
+      inlineErrorOptions(),
     );
   }
 
