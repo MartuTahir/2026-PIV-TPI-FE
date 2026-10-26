@@ -13681,6 +13681,12 @@
         "step1": "Atribuídos: o total de créditos que o aluno recebeu, recargas incluídas. Consumidos: o que já gastou usando IA.",
         "step2": "Disponíveis: o que ainda pode usar; já desconta o consumido e o reservado.",
         "step3": "Estado: aparece só quando há algo a avisar, como dívida, um limite que o impede ou uma conta não inicializada."
+      },
+      "dashboardSummary": {
+        "title": "Resumo da coorte",
+        "step1": "O resumo reúne os números de toda a coorte em quatro blocos: matrículas, presença, progresso e XP semanal.",
+        "step2": "Cursos conta as matrículas e a presença; Roadmap calcula o progresso e o XP, e cada bloco informa a data dos dados.",
+        "step3": "Quando não é possível calcular algo ou o grupo é pequeno demais, você vê «Não disponível» com o motivo: isso não significa zero."
       }
     },
     "common": {
@@ -20019,6 +20025,7 @@
     "materialSourceLabel": "De onde vem o conteúdo?",
     "materialSourceUnit": "Material da unidade",
     "materialSourceUnitHint": "Escolha um arquivo que já está carregado nesta unidade.",
+    "materialSourceTitleRequired": "Insira um título antes de carregar ou criar o conteúdo.",
     "materialSourceNew": "Arquivo",
     "materialSourceNewHint": "PDF, apresentação, documento ou imagem que é enviado ao curso.",
     "materialSourceLink": "Link",
@@ -26367,7 +26374,8 @@
           "forbidden": {
             "title": "Você não tem acesso a este progresso",
             "description": "Quem administra o curso e quem o leciona, se for dono da coorte, o vê."
-          }
+          },
+          "summary": "Progresso médio: {{ progress }} · Ativos em 7 dias: {{ active }}"
         },
         "xp": {
           "title": "XP gerado por semana",
@@ -26399,7 +26407,8 @@
           "forbidden": {
             "title": "Você não tem acesso ao XP semanal",
             "description": "Quem administra o curso e quem o leciona, se for dono da coorte, o vê."
-          }
+          },
+          "summary": "Últimas {{ weeks }} semanas, até {{ to }}"
         },
         "error": {
           "title": "Não conseguimos carregar o resumo",
@@ -26422,7 +26431,8 @@
           "unfinishedHintDays": "Dias de aviso da coorte: {{ days }}. Ainda não terminaram de se inscrever.",
           "groups": "Grupos",
           "team": "Pessoas da equipe atribuídas",
-          "teamHint": "Inclui quem gerencia o curso."
+          "teamHint": "Inclui quem gerencia o curso.",
+          "summary": "Validadas: {{ validated }} · Pendentes: {{ pending }} · Cancelamentos: {{ withdrawn }}"
         },
         "attendance": {
           "title": "Presença",
@@ -26435,8 +26445,10 @@
             "noData": "Ainda não houve aulas.",
             "insufficientSample": "Média indisponível pela regra de amostra mínima.",
             "unavailable": "O serviço não informou a média."
-          }
-        }
+          },
+          "summary": "Média: {{ average }} · Aulas dadas: {{ classes }}"
+        },
+        "sectionLoading": "Carregando…"
       },
       "kpis": {
         "enrollment": "Matrícula total",

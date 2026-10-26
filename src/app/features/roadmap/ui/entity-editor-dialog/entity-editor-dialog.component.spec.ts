@@ -342,6 +342,56 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     });
   });
 
+  it('asks before going back or cancelling after the teacher writes code', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.title.set('Lectura de prueba');
+    component.setMaterialSource('html');
+    component.setRichContentSource('<h2>Cambio sin guardar</h2>');
+    let cancelled = false;
+    component.cancelled.subscribe(() => (cancelled = true));
+
+    component.requestCloseHtmlEditor();
+
+    expect(component.htmlEditorOpen()).toBe(true);
+    expect(component.richContentLeaveConfirmationOpen()).toBe(true);
+
+    component.keepEditingRichContent();
+    component.requestCancel();
+
+    expect(cancelled).toBe(false);
+    expect(component.htmlEditorOpen()).toBe(true);
+    expect(component.richContentLeaveConfirmationOpen()).toBe(true);
+
+    component.confirmDiscardRichContent();
+
+    expect(cancelled).toBe(true);
+    expect(component.richContentSource()).toBe('');
+  });
+
+  it('goes back without confirmation when the rich content was not changed', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.title.set('Lectura de prueba');
+    component.setMaterialSource('html');
+    component.requestCloseHtmlEditor();
+
+    expect(component.htmlEditorOpen()).toBe(false);
+    expect(component.richContentLeaveConfirmationOpen()).toBe(false);
+  });
+
   it('does not offer the removed unit material source', async () => {
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -387,10 +437,15 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     component.contentId.set('uploaded-content');
 
     component.title.set('Lectura de prueba');
+    expect(component.materialSourceOptions().every(option => option.disabled)).toBe(true);
+    expect(component.materialSourceOptions()[0]?.disabledReason).toBe(
+      es.entityEditor.singleResourceLimit,
+    );
     component.setMaterialSource('new');
     fixture.detectChanges();
 
     expect(component.uploadModalOpen()).toBe(false);
+    expect(component.materialSource()).toBeUndefined();
     expect(component.resourceLimitError()).toBe(es.entityEditor.singleResourceLimit);
     expect(text()).toContain(es.entityEditor.singleResourceLimit);
   });

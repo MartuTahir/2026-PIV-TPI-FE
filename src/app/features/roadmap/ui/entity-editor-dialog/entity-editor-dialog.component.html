@@ -3,7 +3,7 @@
   [open]="true"
   [size]="htmlEditorOpen() ? 'xl' : 'lg'"
   [title]="heading() || ('entityEditor.defaultHeading' | t)"
-  (closed)="cancelled.emit()"
+  (closed)="requestCancel()"
 >
   <!-- Always present, so a notice that appears later is announced; the callouts are not live. -->
   <p class="tpi-sr-only" aria-live="polite">{{ liveNotice() }}</p>
@@ -17,7 +17,7 @@
           variant="ghost"
           size="sm"
           [disabled]="htmlSaving()"
-          (click)="closeHtmlEditor()"
+          (click)="requestCloseHtmlEditor()"
         >
           ← {{ 'courses.htmlPage.backShort' | t }}
         </button>
@@ -919,7 +919,11 @@
         {{ (htmlCanSave() ? 'courses.htmlPage.readyNote' : 'courses.htmlPage.pendingNote') | t }}
       </p>
       <div>
-        <generic-button variant="ghost" [disabled]="htmlSaving()" (click)="closeHtmlEditor()">
+        <generic-button
+          variant="ghost"
+          [disabled]="htmlSaving()"
+          (click)="requestCloseHtmlEditor()"
+        >
           {{ 'courses.common.cancel' | t }}
         </generic-button>
         <generic-button variant="primary" [disabled]="!htmlCanSave()" (click)="saveHtmlEditor()">
@@ -930,7 +934,7 @@
       @if (blockingError()) {
         <p class="blocking-error" role="status">{{ blockingError() }}</p>
       }
-      <generic-button variant="ghost" size="sm" (click)="cancelled.emit()">
+      <generic-button variant="ghost" size="sm" (click)="requestCancel()">
         {{ 'entityEditor.cancel' | t }}
       </generic-button>
       <generic-button size="sm" [disabled]="!canSave()" (click)="save()">
@@ -939,3 +943,14 @@
     }
   </div>
 </generic-drawer>
+
+<generic-confirm-modal
+  [open]="richContentLeaveConfirmationOpen()"
+  [title]="'courses.htmlPage.leave.title' | t"
+  [message]="'courses.htmlPage.leave.body' | t"
+  [confirmLabel]="'courses.htmlPage.leave.confirm' | t"
+  [cancelLabel]="'courses.htmlPage.leave.cancel' | t"
+  [destructive]="true"
+  (confirmed)="confirmDiscardRichContent()"
+  (cancelled)="keepEditingRichContent()"
+/>
