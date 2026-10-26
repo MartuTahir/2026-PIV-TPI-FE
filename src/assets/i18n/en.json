@@ -23732,7 +23732,10 @@
         "generating": "Opening Discord…",
         "unlink": "Unlink",
         "unlinkConfirmTitle": "Unlink Discord?",
-        "unlinkConfirmMessage": "You will no longer receive personal notices on Discord. You can link it again at any time."
+        "unlinkConfirmMessage": "You will no longer receive personal notices on Discord. You can link it again at any time.",
+        "dmUnreachableTitle": "Attention: direct messages not delivered",
+        "dmUnreachable": "Enable direct messages from the bot or join the course server to receive alerts.",
+        "goToInvitations": "View server invitations"
       },
       "matrix": {
         "categoryHeader": "Category",

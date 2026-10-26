@@ -23732,7 +23732,10 @@
         "generating": "Abriendo Discord…",
         "unlink": "Desvincular",
         "unlinkConfirmTitle": "¿Desvincular Discord?",
-        "unlinkConfirmMessage": "Ya no vas a recibir avisos personales en Discord. Podés volver a vincularlo cuando quieras."
+        "unlinkConfirmMessage": "Ya no vas a recibir avisos personales en Discord. Podés volver a vincularlo cuando quieras.",
+        "dmUnreachableTitle": "Atención: mensajes directos no entregados",
+        "dmUnreachable": "Habilitá mensajes directos del bot o unite al servidor del curso para recibir alertas.",
+        "goToInvitations": "Ver invitaciones a servidores"
       },
       "matrix": {
         "categoryHeader": "Categoría",

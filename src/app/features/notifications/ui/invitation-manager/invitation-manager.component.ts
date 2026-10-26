@@ -6,6 +6,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 
 import {
   GenericBadge,
@@ -232,6 +233,7 @@ import { ExternalGroupsPanelComponent } from '../external-groups-panel/external-
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InvitationManagerComponent {
+  private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly invitations = inject(ExternalInvitationsService);
   private readonly cohortPage = inject(CoursesService).getMyCohortsResource(
@@ -241,12 +243,27 @@ export class InvitationManagerComponent {
   );
 
   readonly courses = this.invitations.managedCourses(signal(true));
-  protected readonly rows = computed<readonly ManagedCourse[]>(() => this.courses.value() ?? []);
+  protected readonly rows = computed<readonly ManagedCourse[]>(() => {
+    const raw = this.courses.value() ?? [];
+    return raw.map(course => ({
+      ...course,
+      courseId:
+        (course.courseId ? course.courseId : (course as { course_id?: string }).course_id) ?? '',
+      courseName:
+        course.courseName ?? (course as { course_name?: string | null }).course_name ?? null,
+    }));
+  });
 
   /** Course being configured; the first one until the professor picks another. */
   readonly selectedId = linkedSignal<readonly ManagedCourse[], string | null>({
     source: this.rows,
     computation: (rows, previous) => {
+      const paramCourseId =
+        this.route.snapshot.queryParamMap.get('course_id') ??
+        this.route.snapshot.queryParamMap.get('courseId');
+      if (paramCourseId && rows.some(row => row.courseId === paramCourseId)) {
+        return paramCourseId;
+      }
       const kept = previous?.value;
       return kept && rows.some(row => row.course_id === kept) ? kept : (rows[0]?.course_id ?? null);
     },
