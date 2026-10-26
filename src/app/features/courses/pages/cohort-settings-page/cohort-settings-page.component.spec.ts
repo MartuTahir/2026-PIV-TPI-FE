@@ -538,6 +538,33 @@ describe('CohortSettingsPageComponent', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it('starts the GitHub App installation and redirects in the same tab', () => {
+    const redirectUrl = 'https://github.com/apps/piv/installations/new';
+    service.startCohortGithubInstallation.mockReturnValue(
+      of({ flowId: 'flow-1', redirectUrl, expiresAt: '2026-10-22T12:00:00Z' }),
+    );
+    const redirect = vi.spyOn(component, 'redirect').mockImplementation(() => undefined);
+
+    component.startGitLink('cohort-1');
+
+    expect(service.startCohortGithubInstallation).toHaveBeenCalledWith('cohort-1');
+    expect(redirect).toHaveBeenCalledWith(redirectUrl);
+    expect(component.gitLinking()).toBe(true);
+  });
+
+  it('explains a forbidden installation start without leaving the screen', () => {
+    service.startCohortGithubInstallation.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 403 })),
+    );
+    const redirect = vi.spyOn(component, 'redirect').mockImplementation(() => undefined);
+
+    component.startGitLink('cohort-1');
+
+    expect(redirect).not.toHaveBeenCalled();
+    expect(component.gitLinking()).toBe(false);
+    expect(component.gitLinkError()).toBe('courses.settingsForm.gitStartErrors.forbidden');
+  });
+
   it('feeds the integrations summary from the canonical Git state', async () => {
     service.gitValue.set({
       provider: 'GITHUB',
@@ -925,6 +952,75 @@ describe('CohortSettingsPageComponent', () => {
       aiEnabled: false,
     });
     expect(facade.cohort()?.aiEnabled).toBe(false);
+  });
+
+  it('passes the saved authoring preference to the form and applies the canonical response', () => {
+    facade.setCohort({ ...cohort, aiEnabled: false, authoringEnabled: true });
+    fixture.detectChanges();
+    const form = fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+      .componentInstance as CohortSettingsFormComponent;
+    expect(form.authoringSwitch()).toBe(true);
+    expect(component.authoringEnabled()).toBe(true);
+
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      of({ ...cohort, aiEnabled: false, authoringEnabled: false }),
+    );
+    component.save({ authoringEnabled: false });
+    fixture.detectChanges();
+
+    expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
+      authoringEnabled: false,
+    });
+    expect(facade.cohort()?.authoringEnabled).toBe(false);
+    expect(facade.cohort()?.aiEnabled).toBe(false);
+  });
+
+  it('saves AI and authoring together when both change', () => {
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      of({ ...cohort, aiEnabled: true, authoringEnabled: true }),
+    );
+
+    component.save({ aiEnabled: true, authoringEnabled: true });
+    fixture.detectChanges();
+
+    expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
+      aiEnabled: true,
+      authoringEnabled: true,
+    });
+    expect(facade.cohort()?.aiEnabled).toBe(true);
+    expect(facade.cohort()?.authoringEnabled).toBe(true);
+  });
+
+  it('saves an authoring-only change without touching AI or starting calibration', () => {
+    facade.setCohort({ ...cohort, aiEnabled: false, authoringEnabled: false });
+    fixture.detectChanges();
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      of({ ...cohort, aiEnabled: false, authoringEnabled: true }),
+    );
+
+    component.save({ authoringEnabled: true });
+    fixture.detectChanges();
+
+    expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
+      authoringEnabled: true,
+    });
+    expect(service.activateCourseCohort).not.toHaveBeenCalled();
+    expect(facade.cohort()?.aiEnabled).toBe(false);
+    expect(facade.cohort()?.authoringEnabled).toBe(true);
+    expect(text()).toContain('Cambios guardados');
+  });
+
+  it('does not save the authoring preference on a read-only or archived cohort', () => {
+    facade.setCohort({ ...cohort, status: 'ARCHIVED', authoringEnabled: false });
+    fixture.detectChanges();
+    component.save({ authoringEnabled: true });
+
+    withMembership(false);
+    facade.setCohort({ ...cohort, authoringEnabled: false });
+    fixture.detectChanges();
+    component.save({ authoringEnabled: true });
+
+    expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
   it('lets an active cohort request AI before the calibration', () => {

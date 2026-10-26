@@ -15,6 +15,7 @@ import {
   gradingFeedbackOf,
   hasFeedbackContent,
   hasUnpublishedDraft,
+  isFixedPlanSummary,
   rebaseWorkingCopy,
   sameContent,
   sameCopy,
@@ -225,5 +226,18 @@ describe('grading feedback rules', () => {
     const blankComment = { ...working, comments: [{ ...working.comments[0], body: ' ' }] };
     expect(hasBlankText(blankComment, [])).toBe(true);
     expect(hasBlankText(blankComment, [working.comments[0].commentId])).toBe(false);
+  });
+});
+
+describe('isFixedPlanSummary', () => {
+  it('knows the summary the backend writes by itself, and only that one', () => {
+    expect(
+      isFixedPlanSummary(
+        '  Automatic evaluation completed. Consult the original criterion breakdown and required minima.  ',
+      ),
+    ).toBe(true);
+    expect(isFixedPlanSummary('Buen trabajo en general.')).toBe(false);
+    expect(isFixedPlanSummary('Automatic evaluation completed.')).toBe(false);
+    expect(isFixedPlanSummary(null)).toBe(false);
   });
 });

@@ -268,6 +268,17 @@ describe('CoursesService', () => {
     expect(error).toBe(failure);
   });
 
+  it('can suppress global error toasts for lookup failures handled by the screen', () => {
+    service.getInstitutionByName('UTN', { quiet: true }).subscribe();
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    service.getCourseBasesByInstitution('inst-1', { quiet: true }).subscribe();
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    service.getProfessors({ quiet: true }).subscribe();
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('sends the professor invitation payload as an object for the interceptor to convert', () => {
     let response: CourseCohortProfessorItem | undefined;
     service
@@ -535,6 +546,51 @@ describe('CoursesService', () => {
     expect(result?.courseBaseName).toBe('Sistemas Operativos');
     expect(result?.professorRole).toBe('PROFESSOR');
     expect(result?.settings).toEqual({ displayName: 'Comisión Noche' });
+    // The /me summary does not invent flags the backend did not send.
+    expect(result?.aiEnabled).toBeUndefined();
+    expect(result?.authoringEnabled).toBeUndefined();
+  });
+
+  it('keeps the real authorship and AI flags in the /me fallback', () => {
+    httpService.getResponses.set(
+      '/course/course-cohorts/cohort-fallback',
+      throwError(() => new Error('404 Not Found')),
+    );
+
+    const mockPage: CourseCohortPageResponse = {
+      content: [
+        {
+          id: 'cohort-fallback',
+          courseBaseName: 'Sistemas Operativos',
+          status: 'ACTIVE',
+          startDate: '2026-08-01',
+          endDate: '2026-11-30',
+          professorRole: 'PROFESSOR',
+          aiEnabled: false,
+          authoringEnabled: true,
+          calibrationStatus: 'PENDING',
+        },
+      ],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1,
+    };
+    httpService.getResponses.set('/course/course-cohorts/me?size=100', of(mockPage));
+
+    let result: CourseCohortDetail | undefined;
+    service.getCohortById('cohort-fallback').subscribe(c => (result = c));
+
+    expect(result?.aiEnabled).toBe(false);
+    expect(result?.authoringEnabled).toBe(true);
+    expect(result?.calibrationStatus).toBe('PENDING');
+  });
+
+  it('sends only the authoring preference when only that preference changes', () => {
+    service.updateCohortConfiguration('cohort-1', { authoringEnabled: true }).subscribe();
+
+    expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-1');
+    expect(httpService.patchBody).toEqual({ authoringEnabled: true });
   });
 
   it('sends only the changed configuration fields as an object in a PATCH', () => {

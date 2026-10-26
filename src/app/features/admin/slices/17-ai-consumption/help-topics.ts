@@ -17,6 +17,9 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
   Record<
     | 'balanceByProvider'
     | 'courseUsage'
+    | 'creditsBalance'
+    | 'creditsCourse'
+    | 'creditsUsage'
     | 'domainUsage'
     | 'monthSummary'
     | 'monthMetrics'
@@ -41,6 +44,32 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
     stepKeys: [
       'admin.aiConsumption.help.courseUsage.step1',
       'admin.aiConsumption.help.courseUsage.step2',
+    ],
+  },
+  creditsBalance: {
+    id: 'creditsBalance',
+    titleKey: 'admin.aiConsumption.help.creditsBalance.title',
+    stepKeys: [
+      'admin.aiConsumption.help.creditsBalance.step1',
+      'admin.aiConsumption.help.creditsBalance.step2',
+      'admin.aiConsumption.help.creditsBalance.step3',
+    ],
+  },
+  creditsCourse: {
+    id: 'creditsCourse',
+    titleKey: 'admin.aiConsumption.help.creditsCourse.title',
+    stepKeys: [
+      'admin.aiConsumption.help.creditsCourse.step1',
+      'admin.aiConsumption.help.creditsCourse.step2',
+    ],
+  },
+  creditsUsage: {
+    id: 'creditsUsage',
+    titleKey: 'admin.aiConsumption.help.creditsUsage.title',
+    stepKeys: [
+      'admin.aiConsumption.help.creditsUsage.step1',
+      'admin.aiConsumption.help.creditsUsage.step2',
+      'admin.aiConsumption.help.creditsUsage.step3',
     ],
   },
   domainUsage: {

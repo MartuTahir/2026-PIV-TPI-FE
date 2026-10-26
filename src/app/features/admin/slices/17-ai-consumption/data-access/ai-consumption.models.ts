@@ -2,12 +2,18 @@ import { DecimalUsd } from './decimal-usd';
 
 /**
  * Models of the AI consumption screens (Backoffice, Tema 12), as the llm-service (Tema 07) answers
- * them under `/api/llm/admin/**`. The contract is the OpenAPI `llm-service.openapi.yaml`: 3.6.0 for
- * summary, providers, domains and timeseries; 3.7.0 (not merged yet) for users and course budget.
+ * them under `/api/llm/admin/**`. The contract is aligned with `llm-service.openapi.yaml` 4.27.0:
+ * summary, providers, domains, timeseries and the per-credential keys [4.17.0]. `GET
+ * /consumption/providers` is a `ProviderBalanceList`: one row per provider with the sum of its keys
+ * (`keys`, `withoutKeyUsd`), not one row per vault key. `balance.undeclaredProviders` came in 4.24.0;
+ * the 4.26.0 change (decision models) does not touch consumption. Users and course budget remain
+ * 3.7.0 (not merged yet).
  *
  * The wire is snake_case; `caseConverterInterceptor` turns the keys of every body into camelCase,
  * so these models are camelCase. Values are not converted: domain names, enums and dates arrive as
  * the service sends them. Amounts are always `DecimalUsd` strings and percentages are strings too.
+ * A version in brackets names the contract version that introduced that endpoint or field, not the
+ * current one.
  */
 
 /** A percentage as the service sends it, with two decimals (`"25.00"`). */
@@ -101,6 +107,11 @@ export interface FundsBalance {
   fundedUsd: DecimalUsd;
   consumedUsd: DecimalUsd;
   remainingUsd: DecimalUsd;
+  /**
+   * Providers with usage that never had their funds declared [4.24.0]. Optional: a service older
+   * than 4.24.0 does not send it, and an absent value means none.
+   */
+  undeclaredProviders?: number;
 }
 
 /** `GET /api/llm/admin/consumption/summary` [3.6.0]. */
@@ -382,19 +393,4 @@ export interface CourseBudget {
   availableUsd: DecimalUsd;
   consumedUsd: DecimalUsd;
   version: number;
-}
-
-/**
- * Body of `PUT /api/llm/admin/consumption/ceiling`: the monthly ceiling, in force from the current
- * month. Not in the llm-service contract yet: the screen runs against the mock until it is.
- */
-export interface CeilingRequest {
-  ceilingUsd: DecimalUsd;
-  /** Mandatory. */
-  reason: string;
-}
-
-/** The ceiling in force after the admin sets it. */
-export interface CeilingResponse {
-  ceilingUsd: DecimalUsd;
 }

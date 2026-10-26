@@ -20,6 +20,16 @@
   color: var(--tpi-text-secondary);
 }
 
+/* A note, not a failure: the figures above stay valid, only part of the spend has no declaration
+   behind it. The bar keeps it readable without color. */
+.undeclared {
+  margin: 0;
+  padding-left: var(--space-2);
+  border-left: 3px solid var(--tpi-warning);
+  color: var(--tpi-text);
+  font-size: var(--fs-ui);
+}
+
 .stats {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));

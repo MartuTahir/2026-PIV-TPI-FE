@@ -94,7 +94,9 @@ import {
 } from '../../domain/world-gen/world-gen';
 import { CourseMentorService } from '../../data-access/mentor/course-mentor.service';
 import { genQuestion, type Question } from '../../domain/quiz/math';
+import { AssetCacheService } from '../../engine/asset-cache.service';
 import { World3dService } from '../../engine/world-3d.service';
+import { completeWorldInitialization } from '../../engine/world-initialization';
 import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
@@ -108,6 +110,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 
@@ -239,7 +242,7 @@ function isLookupFailure(err: unknown): boolean {
     Icon3dComponent,
     UnlockBannerComponent,
   ],
-  providers: [World3dService],
+  providers: [World3dService, AssetCacheService],
   templateUrl: './hex-world-page.component.html',
   styleUrl: './hex-world-page.component.css',
 })
@@ -274,6 +277,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
   private readonly document = inject(DOCUMENT);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
@@ -290,6 +294,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly worldReady = signal(false);
   /** Route + biome the drawn world was built from; a change to it triggers a rebuild. */
   private appliedWorldKey = '';
+  private worldInitializationGeneration = 0;
+  private worldPageDestroyed = false;
 
   /** Sign of the unlock celebration on screen, over its node when the 3D knows the screen point. */
   protected readonly celebrationBanner = signal<{
@@ -513,6 +519,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const challenge = this.challenge();
     return challenge ? this.activityOf(challenge.moduleId) : undefined;
   });
+
+  protected readonly canPreviewChallenges = computed(() =>
+    this.permissions.can('previewChallenges'),
+  );
+
+  /** Opens the Motor preview with the challenge content; it never starts an attempt. */
+  protected openChallengePreview(activity: Activity): void {
+    if (!activity.challengeId) return;
+    void this.router.navigate(['/challenges', activity.challengeId, 'preview'], {
+      queryParams: {
+        origin: 'roadmap',
+        courseCohortId: this.aid(),
+        nodeId: activity.id,
+        returnUrl: this.router.url,
+      },
+    });
+  }
 
   /** Labels for the read-only challenge detail of the teacher preview. */
   protected readonly NODE_TYPE_LABEL = NODE_TYPE_LABEL;
@@ -1151,6 +1174,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private async initWorld(): Promise<void> {
+    const generation = ++this.worldInitializationGeneration;
+    const isCurrent = (): boolean =>
+      !this.worldPageDestroyed && generation === this.worldInitializationGeneration;
     this.worldReady.set(false);
     this.lookupFailed.set(false);
     this.missing.set(false);
@@ -1169,6 +1195,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.store.open(id, inputRoadmap);
     }
     const found = await this.findSection(id, sectionId);
+    if (!isCurrent()) return;
     // Leaving for the group picker is not a missing unit: no "unit not found" flash meanwhile.
     if (found === 'group-picker') return;
     if (found === 'lookup-failed') {
@@ -1209,6 +1236,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // The avatar is global: load the student's one before building, whatever the course.
     let avatarSpec: Avatar | AvatarBuild = 'Knight';
     await this.avatarModular.load();
+    if (!isCurrent()) return;
     const saved = this.avatarModular.read();
     if (saved) {
       this.avatarName.set(saved.characterClass);
@@ -1218,11 +1246,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         avatarSpec = 'Knight';
       }
     }
-    this.layout = withCourseMentor(this.layout, await mentor);
+    const mentorLook = await mentor;
+    if (!isCurrent()) return;
+    this.layout = withCourseMentor(this.layout, mentorLook);
     this.currentLayout.set(this.layout);
 
-    this.world3d
-      .init(
+    void completeWorldInitialization(
+      this.world3d.init(
         this.cv().nativeElement,
         this.layout,
         avatarSpec,
@@ -1248,8 +1278,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           isOpenNode: nodeId => this.isOpenNode(nodeId),
         },
         this.theme.environment(),
-      )
-      .then(() => {
+      ),
+      () => {
         this.world3d.setEffectsEnabled(this.theme.effects());
         this.setView(this.theme.cameraView());
         const savedPos = consumeReturnPosition(id, u.id);
@@ -1258,12 +1288,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         }
         this.loading.set(false);
         this.worldReady.set(true);
-      })
-      .catch((e: unknown) => {
+      },
+      (e: unknown) => {
         this.logger.error('Failed to load the 3D world', e);
         this.error.set(this.i18n.t('hexWorld.loadFailedHint'));
         this.loading.set(false);
-      });
+      },
+      isCurrent,
+    );
   }
 
   /**
@@ -2364,6 +2396,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.worldPageDestroyed = true;
+    this.worldInitializationGeneration++;
     document.removeEventListener('visibilitychange', this.onVisibility);
     clearTimeout(this.departureTimer);
     this.celebrationDone = null;
