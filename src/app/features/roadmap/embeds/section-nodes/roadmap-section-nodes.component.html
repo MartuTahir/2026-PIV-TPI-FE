@@ -240,6 +240,7 @@
     <app-node-creation-wizard
       [sections]="store.sections()"
       [initialSectionId]="sectionId"
+      [connections]="store.connections()"
       [initialDraft]="wizardDraft()"
       [canCreateChallenge]="canAuthorChallenges()"
       [challengeAuthoring]="challengeAuthoring()"
