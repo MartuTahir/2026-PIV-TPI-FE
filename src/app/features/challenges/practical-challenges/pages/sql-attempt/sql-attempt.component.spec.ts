@@ -33,6 +33,9 @@ class EditorStub {
   readonly runOnCtrlEnter = input(false);
   readonly escapePressed = output<void>();
   readonly runShortcut = output<void>();
+  readonly historyChange = output<{ canUndo: boolean; canRedo: boolean }>();
+  readonly undo = vi.fn();
+  readonly redo = vi.fn();
 }
 
 const view = (overrides: Partial<SqlAttemptViewWire> = {}): SqlAttemptViewWire => ({
@@ -108,6 +111,7 @@ const graded = {
 describe('SqlAttemptComponent', () => {
   let fixture: ComponentFixture<SqlAttemptComponent>;
   let http: HttpTestingController;
+  const toast = { error: vi.fn(), success: vi.fn(), warning: vi.fn() };
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -117,7 +121,7 @@ describe('SqlAttemptComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
-        { provide: ToastService, useValue: { error: vi.fn() } },
+        { provide: ToastService, useValue: toast },
       ],
     });
     TestBed.overrideComponent(SqlAttemptComponent, {
@@ -125,6 +129,9 @@ describe('SqlAttemptComponent', () => {
       add: { imports: [EditorStub] },
     });
     http = TestBed.inject(HttpTestingController);
+    toast.error.mockClear();
+    toast.success.mockClear();
+    toast.warning.mockClear();
     fixture = TestBed.createComponent(SqlAttemptComponent);
     fixture.componentRef.setInput('attemptId', ATTEMPT);
   });
@@ -282,19 +289,114 @@ describe('SqlAttemptComponent', () => {
     expect(textOf(fixture)).toContain('2 filas');
   });
 
-  it('does not let a script with nothing but comments run', async () => {
+  it('says a script with nothing but comments cannot run, without calling the server', async () => {
     await load(view({ sql: '-- nada todavía' }));
 
-    expect(buttonWithText('Probar').disabled).toBe(true);
-    expect(textOf(fixture)).toContain('Escribí tu script para poder probarlo.');
+    buttonWithText('Probar').click();
+    await settle();
+
+    expect(toast.warning).toHaveBeenCalledWith('Escribí una consulta para probarla.');
+    http.expectNone(`${BASE}/sql/run`);
   });
 
-  it('blocks run and submit when the script is longer than the server accepts', async () => {
+  it('says an empty script cannot be submitted instead of asking to confirm it', async () => {
+    await load(view({ sql: '-- nada todavía' }));
+
+    buttonWithText('Entregar').click();
+    await settle();
+
+    expect(toast.warning).toHaveBeenCalledWith('Escribí tu consulta antes de entregar.');
+    expect(fixture.componentInstance.confirmOpen()).toBe(false);
+  });
+
+  it('stops run and submit when the script is longer than the server accepts', async () => {
     await load(view({ sql: 'SELECT '.repeat(10) }));
 
-    expect(buttonWithText('Probar').disabled).toBe(true);
-    expect(buttonWithText('Entregar').disabled).toBe(true);
     expect(textOf(fixture)).toContain('te pasaste del máximo');
+    buttonWithText('Probar').click();
+    buttonWithText('Entregar').click();
+    await settle();
+
+    expect(toast.warning).toHaveBeenCalledTimes(2);
+    expect(toast.warning).toHaveBeenCalledWith(
+      'Tu script supera los 40 caracteres: acortalo para probarlo o entregarlo.',
+    );
+    expect(fixture.componentInstance.confirmOpen()).toBe(false);
+    http.expectNone(`${BASE}/sql/run`);
+  });
+
+  it('undoes and redoes in the editor, and turns the buttons on with its history', async () => {
+    await load();
+    const history = (name: string): HTMLButtonElement =>
+      elementOf(fixture).querySelector<HTMLButtonElement>(`.history button[aria-label="${name}"]`)!;
+
+    expect(history('Deshacer').disabled).toBe(true);
+    expect(history('Rehacer').disabled).toBe(true);
+    editor().historyChange.emit({ canUndo: true, canRedo: false });
+    fixture.detectChanges();
+    expect(history('Deshacer').disabled).toBe(false);
+
+    history('Deshacer').click();
+    expect(editor().undo).toHaveBeenCalledTimes(1);
+    editor().historyChange.emit({ canUndo: false, canRedo: true });
+    fixture.detectChanges();
+    history('Rehacer').click();
+    expect(editor().redo).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the query changed after the last run until it runs again', async () => {
+    await load();
+
+    buttonWithText('Probar').click();
+    http.expectOne(`${BASE}/sql/run`).flush(ok);
+    await settle();
+    expect(textOf(fixture)).toContain('Prueba · 2 filas · 14 ms');
+
+    editor().value.set('SELECT 2');
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Consulta modificada · volvé a probar');
+  });
+
+  it('warns on submit when the current version was not tried', async () => {
+    await load();
+
+    buttonWithText('Entregar').click();
+    await settle();
+    expect(textOf(fixture)).toContain('Todavía no probaste esta versión.');
+  });
+
+  it('confirms the submission of a tried version without the warning', async () => {
+    await load();
+
+    buttonWithText('Probar').click();
+    http.expectOne(`${BASE}/sql/run`).flush(ok);
+    await settle();
+    buttonWithText('Entregar').click();
+    await settle();
+
+    expect(textOf(fixture)).toContain('Se enviará la versión actual de tu consulta');
+    expect(textOf(fixture)).not.toContain('Todavía no probaste esta versión.');
+  });
+
+  it('goes back to the starter text once the student confirms it', async () => {
+    await load();
+
+    buttonWithText('Volver al texto inicial').click();
+    await settle();
+    expect(textOf(fixture)).toContain('¿Volvés al texto inicial?');
+    const confirm = Array.from(
+      elementOf(fixture).querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+    ).filter(button => button.textContent?.includes('Volver al texto inicial'));
+    confirm.at(-1)?.click();
+    await settle();
+
+    expect(editor().value()).toBe('-- Escribí tu consulta\nSELECT\n');
+  });
+
+  it('offers no way back to the starter when the script already is the starter', async () => {
+    await load(view({ sql: '-- Escribí tu consulta\nSELECT\n' }));
+
+    expect(textOf(fixture)).not.toContain('Volver al texto inicial');
   });
 
   it('autosaves the script with its revision, in the answer endpoint', async () => {
@@ -312,7 +414,7 @@ describe('SqlAttemptComponent', () => {
     save.flush({ revision: 2, saved_at: '2026-10-22T10:01:00Z' });
     fixture.detectChanges();
 
-    expect(textOf(fixture)).toContain('Script guardado.');
+    expect(textOf(fixture)).toContain('Consulta guardada.');
   });
 
   it('reports a save made from another tab and locks the editor', async () => {
@@ -335,13 +437,15 @@ describe('SqlAttemptComponent', () => {
 
     buttonWithText('Entregar').click();
     await settle();
-    expect(textOf(fixture)).toContain('¿Entregar tu script?');
-    buttonWithText('Sí, entregar').click();
+    expect(textOf(fixture)).toContain('¿Entregás esta consulta?');
+    buttonWithText('Confirmar entrega').click();
     await settle();
     http.expectOne(`${BASE}/answer/submit`).flush(graded);
     await settle();
 
     const text = textOf(fixture);
+    expect(text).toContain('Entregaste tu consulta');
+    expect(toast.success).toHaveBeenCalledWith('Entrega completada');
     expect(text).toContain('Nota: 33.33 de 100');
     expect(text).toContain('Datos de ejemplo');
     expect(text).toContain('Esperado');
@@ -384,7 +488,7 @@ describe('SqlAttemptComponent', () => {
 
     buttonWithText('Entregar').click();
     await settle();
-    buttonWithText('Sí, entregar').click();
+    buttonWithText('Confirmar entrega').click();
     await settle();
     http
       .expectOne(`${BASE}/answer/submit`)
@@ -460,8 +564,10 @@ describe('SqlAttemptComponent', () => {
     await load(view({ visible_tables: undefined }));
 
     expect(textOf(fixture)).not.toContain('Tablas disponibles');
-    expect(textOf(fixture)).not.toContain('Estructura de tablas');
-    expect(textOf(fixture)).toContain('Ver SQL');
+    expect(textOf(fixture)).not.toContain('Datos de prueba');
+    expect(elementOf(fixture).querySelectorAll('app-sql-reference generic-code-block').length).toBe(
+      2,
+    );
     expect(buttonWithText('Probar').disabled).toBe(false);
   });
 
@@ -484,14 +590,14 @@ describe('SqlAttemptComponent', () => {
     await load(view({ deadline: null }));
 
     expect(elementOf(fixture).querySelector('generic-countdown-timer')).toBeNull();
-    expect(textOf(fixture)).not.toContain('Tiempo restante');
+    expect(textOf(fixture)).not.toContain('Tiempo para entregar');
   });
 
   it('lets the page be the only scroll: no block has an overflow or a max-height of its own', async () => {
     await load();
 
     const blocks = elementOf(fixture).querySelectorAll<HTMLElement>(
-      '.sql, .head, .workspace, .info, .reference, .work, .card, .editor',
+      '.sql, .heading, .workspace, .left, .right, .panel, .reference, .editor, .result',
     );
     expect(blocks.length).toBeGreaterThan(5);
     for (const block of Array.from(blocks)) {
@@ -504,10 +610,11 @@ describe('SqlAttemptComponent', () => {
   it('wraps the header so the time left never overflows it', async () => {
     await load(view({ deadline: new Date(Date.now() + 3600_000).toISOString() }));
 
-    const head = elementOf(fixture).querySelector<HTMLElement>('.head');
-    const deadline = elementOf(fixture).querySelector<HTMLElement>('.deadline');
+    const head = elementOf(fixture).querySelector<HTMLElement>('.heading');
+    expect(elementOf(fixture).querySelector('.deadline')?.textContent).toContain(
+      'Tiempo para entregar',
+    );
     expect(getComputedStyle(head!).flexWrap).toBe('wrap');
-    expect(getComputedStyle(deadline!).flexWrap).toBe('wrap');
     expect(getComputedStyle(head!).minWidth).not.toBe('');
   });
 
@@ -526,7 +633,7 @@ describe('SqlAttemptComponent', () => {
     http.expectOne(`${BASE}/sql/run`).flush(many);
     await settle();
     const resultRows = (): number =>
-      elementOf(fixture).querySelectorAll('#sql-run-title ~ app-sql-result-table tbody tr').length;
+      elementOf(fixture).querySelectorAll('.result app-sql-result-table tbody tr').length;
     expect(resultRows()).toBe(10);
 
     buttonWithText('Mostrar 20 más').click();

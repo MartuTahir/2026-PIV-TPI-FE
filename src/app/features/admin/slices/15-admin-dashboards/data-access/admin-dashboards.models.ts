@@ -37,7 +37,7 @@ export interface AccountingMetricsData {
 
 /** Port for administrative accounting/economy data. Decoupled from personal student wallet. */
 export interface AdminAccountingSource {
-  getAccountingData(): Observable<AccountingMetricsData>;
+  getAccountingData(from?: string, to?: string): Observable<AccountingMetricsData>;
 }
 
 export const ADMIN_ACCOUNTING_SOURCE = new InjectionToken<AdminAccountingSource>(
@@ -45,7 +45,7 @@ export const ADMIN_ACCOUNTING_SOURCE = new InjectionToken<AdminAccountingSource>
   {
     providedIn: 'root',
     factory: (): AdminAccountingSource => ({
-      getAccountingData: (): Observable<AccountingMetricsData> =>
+      getAccountingData: (_from?: string, _to?: string): Observable<AccountingMetricsData> =>
         of({
           totalCoins: 0,
           totalLives: 0,

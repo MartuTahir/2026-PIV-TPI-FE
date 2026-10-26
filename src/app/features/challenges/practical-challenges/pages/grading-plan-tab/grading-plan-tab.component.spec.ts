@@ -365,13 +365,14 @@ describe('GradingPlanTabComponent', () => {
     render(waiting);
     expect(service['prompts']).toHaveBeenCalledWith('challenge-1', 'v-1');
     expect(tab().waiting()).toBe(true);
-    expect(tab().showPrompt(ai('names', 40))).toBe(true);
-    expect(tab().showPrompt(item('correctness', 60))).toBe(false);
+    expect(tab().showReview()).toBe(true);
+    expect(tab().reviewEntries()).toEqual([entry]);
+    expect(tab().reviewWeights().get('names')).toBe(40);
 
     service['read'].mockReturnValue(
       of(stateOf(documentOf([item('correctness', 60), ai('names', 40)]))),
     );
-    tab().approvePrompt(entry);
+    tab().approvePrompts([entry]);
 
     expect(service['approvePrompt']).toHaveBeenCalledWith(
       'challenge-1',
@@ -381,6 +382,85 @@ describe('GradingPlanTabComponent', () => {
     );
     expect(service['read']).toHaveBeenCalledWith('challenge-1');
     expect(stateResource.set).toHaveBeenCalled();
+    expect(tab().approving()).toBeNull();
+  });
+
+  it('reviews the prompts of all the AI items together and approves the pending ones in order', () => {
+    const other: PlanPromptEntry = {
+      ...entry,
+      itemId: 'tone',
+      prompt: { ...entry.prompt, rubricVersionId: 'r-2' },
+    };
+    const approved: PlanPromptEntry = {
+      ...entry,
+      itemId: 'style',
+      prompt: { ...entry.prompt, rubricVersionId: 'r-3', approvalStatus: 'APPROVED' },
+    };
+    service['prompts'].mockReturnValue(of([approved, entry, other]));
+    render(
+      stateOf(documentOf([ai('names', 30), ai('style', 30), ai('tone', 40)]), {
+        active: null,
+        pendingPromptItemIds: ['names', 'tone'],
+      }),
+    );
+
+    expect(tab().showReview()).toBe(true);
+    expect(
+      tab()
+        .reviewEntries()
+        .map(value => value.itemId),
+    ).toEqual(['names', 'style', 'tone']);
+
+    service['read'].mockReturnValue(of(stateOf(documentOf([ai('names', 30)]))));
+    tab().approvePrompts([entry, other]);
+
+    expect(service['approvePrompt'].mock.calls).toEqual([
+      ['challenge-1', 'v-1', 'names', entry.prompt],
+      ['challenge-1', 'v-1', 'tone', other.prompt],
+    ]);
+    expect(service['read']).toHaveBeenCalledTimes(1);
+    expect(tab().approving()).toBeNull();
+  });
+
+  it('hides the review while an AI item on screen is not the saved one', () => {
+    render(
+      stateOf(documentOf([item('correctness', 60), ai('names', 40)]), {
+        active: null,
+        pendingPromptItemIds: ['names'],
+      }),
+    );
+    expect(tab().showReview()).toBe(true);
+
+    const edited = tab().draft()!;
+    tab().draft.set({
+      ...edited,
+      items: edited.items.map(value =>
+        value.itemId === 'names'
+          ? { ...value, configuration: { ...value.configuration, label: 'Edited' } }
+          : value,
+      ),
+    });
+
+    expect(tab().showReview()).toBe(false);
+  });
+
+  it('stops at the first prompt that fails and reads the plan again', () => {
+    const other: PlanPromptEntry = { ...entry, itemId: 'tone' };
+    service['prompts'].mockReturnValue(of([entry, other]));
+    render(
+      stateOf(documentOf([ai('names', 60), ai('tone', 40)]), {
+        active: null,
+        pendingPromptItemIds: ['names', 'tone'],
+      }),
+    );
+    service['approvePrompt'].mockReturnValue(failing(new GradingPlanWriteError(400, 'stale')));
+    service['read'].mockClear();
+
+    tab().approvePrompts([entry, other]);
+
+    expect(service['approvePrompt']).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalled();
+    expect(service['read']).toHaveBeenCalledWith('challenge-1');
     expect(tab().approving()).toBeNull();
   });
 
@@ -394,7 +474,7 @@ describe('GradingPlanTabComponent', () => {
     service['prompts'].mockClear();
     service['approvePrompt'].mockReturnValue(failing(new GradingPlanWriteError(400, 'stale')));
 
-    tab().approvePrompt(entry);
+    tab().approvePrompts([entry]);
 
     expect(toast.error).toHaveBeenCalled();
     expect(service['prompts']).toHaveBeenCalledWith('challenge-1', 'v-1');
@@ -411,7 +491,7 @@ describe('GradingPlanTabComponent', () => {
     const readResponse = new Subject<GradingPlanState>();
     service['read'].mockReturnValue(readResponse.asObservable());
 
-    tab().approvePrompt(entry);
+    tab().approvePrompts([entry]);
     tab().changeSections([{ sectionId: 's', title: 'Edited', content: 'Keep' }]);
     readResponse.next(refreshed);
     readResponse.complete();

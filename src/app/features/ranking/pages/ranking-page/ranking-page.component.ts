@@ -385,7 +385,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     TPipe,
   ],
   templateUrl: './ranking-page.component.html',
-  styleUrl: './ranking-page.component.css',
+  styleUrls: ['./ranking-page.component.css', './ranking-page.rows.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RankingPageComponent {

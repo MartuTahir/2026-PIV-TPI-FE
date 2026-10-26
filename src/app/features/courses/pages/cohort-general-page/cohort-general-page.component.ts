@@ -993,6 +993,10 @@ export class CohortGeneralPageComponent {
       this.openSectionResources(section);
       return;
     }
+    if (item.id === 'add-repository') {
+      this.openRepositoryBoard(section);
+      return;
+    }
     if (item.id === 'add-subsection') {
       this.openCreateSubsection(section);
       return;
@@ -1301,6 +1305,16 @@ export class CohortGeneralPageComponent {
     void this.router.navigate(
       ['/courses', cohortId, 'general', 'sections', section.id, 'settings'],
       { queryParams: { tab: 'resources' } },
+    );
+  }
+
+  /** «Repositorio de GitHub»: chooses what students see of a repository, then back here. */
+  openRepositoryBoard(section: SectionResponse): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    void this.router.navigate(
+      ['/courses', cohortId, 'general', 'sections', section.id, 'repository'],
+      { queryParams: { returnUrl: this.router.url } },
     );
   }
 

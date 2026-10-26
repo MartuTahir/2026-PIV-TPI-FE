@@ -211,12 +211,11 @@ generic-tabs {
   color: var(--text-secondary, var(--tpi-text-secondary));
 }
 
+/* Cancel and Apply sit at the right of the footer. */
 .io-modal-footer {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
   width: 100%;
-}
-
-.io-modal-footer .io-modal-apply {
-  margin-left: auto;
 }

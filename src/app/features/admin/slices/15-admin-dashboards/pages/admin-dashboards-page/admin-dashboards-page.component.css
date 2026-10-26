@@ -9,6 +9,29 @@
   margin: 0 auto;
 }
 
+.filters-toolbar {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-4);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.toolbar-field {
+  flex: 1 1 12rem;
+  max-width: 16rem;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: flex-end;
+  align-self: flex-end;
+  padding-bottom: var(--space-1);
+}
+
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));

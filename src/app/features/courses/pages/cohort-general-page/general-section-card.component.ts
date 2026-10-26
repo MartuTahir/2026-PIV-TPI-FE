@@ -1,3 +1,4 @@
+import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -52,6 +53,7 @@ export interface SectionCardAction {
   selector: 'app-general-section-card',
   standalone: true,
   imports: [
+    CdkDragHandle,
     GenericBadge,
     GenericDropdown,
     GenericIcon,
@@ -324,14 +326,14 @@ export class GeneralSectionCardComponent {
       event.stopPropagation();
       return;
     }
+    // Only the handle starts a drag, so a press that did not move is a plain toggle, however long.
     const moved = this.wasDragged;
     const dragging = this.isDragging();
-    const heldDown = this.pointerDownTime > 0 && Date.now() - this.pointerDownTime > 250;
 
     this.pointerDownTime = 0;
     this.wasDragged = false;
 
-    if (moved || dragging || heldDown) {
+    if (moved || dragging) {
       event.preventDefault();
       event.stopPropagation();
     }
@@ -375,7 +377,9 @@ export class GeneralSectionCardComponent {
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
     // The guided assistant is offered here: its floating button was removed (E-12).
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
+    const items = buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
+    // A repository is a content of Courses: a roadmap of its own publishes none.
+    return this.roadmapOnly() ? items.filter(item => item.id !== 'add-repository') : items;
   }
 
   /**
