@@ -4,11 +4,7 @@
     headingId="credits-title"
     [heading]="'courseAiCredits.title' | t"
     [description]="'courseAiCredits.description' | t"
-  >
-    <generic-button actions variant="secondary" (click)="refresh()">
-      {{ 'courseAiCredits.refresh' | t }}
-    </generic-button>
-  </app-course-tab-header>
+  />
   @if (context.cohortId(); as cohort) {
     <app-course-ai-section-nav [cohortId]="cohort" active="credits" />
   }

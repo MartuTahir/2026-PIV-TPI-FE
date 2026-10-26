@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -300,7 +301,10 @@ export class CohortAiCreditsPageComponent {
       }
       if (this.summary.status() === 'resolved' && this.summary.hasValue()) {
         const data = this.summary.value();
-        if (data?.courseCohortId === query.cohortId) this.retained.set({ query, data });
+        if (data?.courseCohortId === query.cohortId) {
+          this.retained.set({ query, data });
+          this.refreshStudentsOnChange(query.cohortId, data);
+        }
       }
     });
     refreshCourseCreditsAutomatically(() => this.refreshSummary());
@@ -314,7 +318,10 @@ export class CohortAiCreditsPageComponent {
     effect(() => this.cursor.setStudentsQuery(this.context.query()));
     loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
   }
-  /** Automatic refresh deliberately excludes roster and student scans. */
+  /**
+   * Automatic refresh reads only the light course summary; the student scan follows only when
+   * the summary shows that something changed (see `refreshStudentsOnChange`).
+   */
   refreshSummary(): void {
     if (
       this.context.query() &&
@@ -323,17 +330,18 @@ export class CohortAiCreditsPageComponent {
     )
       this.summary.reload();
   }
-  refresh(): void {
-    if (
-      !this.context.query() ||
-      this.summary.isLoading() ||
-      !canRetryCourseCredits(this.summary.error())
-    )
-      return;
-    this.summary.reload();
-    this.cursor.refreshStudentsInBackground();
-    if (!this.roster.isLoading() && canRetryCourseCredits(this.roster.error()))
-      this.roster.reload();
+  /** Balance of the course last seen, to tell a real change from a repeated summary. */
+  private seenBalance: { cohortId: string; balance: string } | undefined;
+  /**
+   * There is no push from llm-service: an allocation, a top-up or an AI use shows as a change of
+   * the course balance, and only then are the student pages read again, in the background.
+   */
+  private refreshStudentsOnChange(cohortId: string, data: ProfessorCreditSummary): void {
+    const balance = JSON.stringify(data.financial.balance);
+    const seen = this.seenBalance;
+    this.seenBalance = { cohortId, balance };
+    if (seen?.cohortId === cohortId && seen.balance !== balance)
+      untracked(() => this.cursor.refreshStudentsInBackground());
   }
   /** Invalidate even an in-flight read that may have started before the write succeeded. */
   refreshAfterWrite(): void {

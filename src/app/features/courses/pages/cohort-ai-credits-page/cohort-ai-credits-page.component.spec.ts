@@ -213,20 +213,17 @@ describe('CohortAiCreditsPageComponent', () => {
   it('keeps the last balance with a notice on a temporary refresh failure and hides it on denial', async () => {
     await load();
     const page = fixture.componentInstance;
-    page.refresh();
+    page.refreshSummary();
     tick();
     request(BASE).flush({}, { status: 503, statusText: 'Unavailable' });
-    request(BASE + '/students').flush(students);
     await settle();
     expect(text()).toContain('No pudimos actualizar los créditos');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-credit-amount'),
     ).not.toBeNull();
-    page.refresh();
+    page.summary.reload();
     tick();
     request(BASE).flush({}, { status: 403, statusText: 'Denied' });
-    for (const pending of http.match(req => req.url === BASE + '/students'))
-      pending.flush(students);
     await settle();
     expect((fixture.nativeElement as HTMLElement).querySelector('app-credit-amount')).toBeNull();
     expect(text()).toContain('No tenés permiso para hacer esto.');
@@ -310,12 +307,35 @@ describe('CohortAiCreditsPageComponent', () => {
   it('refreshes only the summary automatically and leaves the roster and student pages alone', async () => {
     await load();
     const page = fixture.componentInstance;
+    expect(text()).not.toContain('Actualizar datos');
     page.refreshSummary();
     tick();
     request(BASE).flush(summary);
+    await settle();
     http.expectNone(req => req.url === BASE + '/students');
     expect(roster.reload).not.toHaveBeenCalled();
+    expect(page.allLoaded()).toBe(true);
+  });
+  it('reads the student pages again only when the course balance changed', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    page.refreshSummary();
+    tick();
+    request(BASE).flush({
+      ...summary,
+      financial: {
+        ...summary.financial,
+        balance: {
+          ...summary.financial.balance,
+          consumed: { ...summary.financial.balance.consumed, exact_credits: '999999.000' },
+        },
+      },
+    });
+    // The re-read of the students stays open, so the test cannot wait for a stable page yet.
+    await pending();
+    request(BASE + '/students').flush(students);
     await settle();
+    expect(roster.reload).not.toHaveBeenCalled();
     expect(page.allLoaded()).toBe(true);
   });
   it('ends loading with an error when the backend repeats a student cursor', async () => {
