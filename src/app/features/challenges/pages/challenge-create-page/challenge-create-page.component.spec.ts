@@ -1725,6 +1725,43 @@ describe('ChallengeCreatePageComponent', () => {
       expect(parentFactory?.()).toBeNull();
     });
 
+    it('binds course parent breadcrumb and says backToCourse on cancel button when viewing in read-only mode from a course', async () => {
+      let parentFactory: (() => { label: string; path: string } | null) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        parentFactory = factory;
+      });
+
+      await openWithContext(
+        {
+          origin: 'course',
+          courseCohortId: COHORT_ID,
+          returnUrl: COURSE_RETURN_URL,
+        },
+        'challenge-existing-1',
+      );
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      expect(component.isReadOnly()).toBe(true);
+      expect(parentFactory?.()).toEqual({
+        label: 'Programming',
+        path: COURSE_RETURN_URL,
+      });
+      expect(component.cancelButtonKey()).toBe('challengeForm.backToCourse');
+      const cancelBtn = (fixture.nativeElement as HTMLElement).querySelector('.btn-cancel');
+      expect(cancelBtn?.textContent).toContain('Volver al curso');
+    });
+
+    it('displays backToCatalog on cancel button when viewing read-only without course origin', async () => {
+      await openWithContext({}, 'challenge-existing-1');
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      expect(component.cancelButtonKey()).toBe('challengeForm.backToCatalog');
+      const cancelBtn = (fixture.nativeElement as HTMLElement).querySelector('.btn-cancel');
+      expect(cancelBtn?.textContent).toContain('Volver al catálogo');
+    });
+
     it('keeps the modality of the edited challenge over the one in the URL', async () => {
       await openWithContext(
         { origin: 'course', type: 'THEORETICAL', returnUrl: COURSE_RETURN_URL },

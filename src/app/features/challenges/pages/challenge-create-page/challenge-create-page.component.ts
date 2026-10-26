@@ -287,16 +287,21 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly fieldsDisabled = computed(
     () => this.submitting() || this.isReadOnly() || !!this.createdChallenge(),
   );
+  readonly cancelButtonKey = computed(() => {
+    if (!this.isReadOnly()) return 'challengeForm.cancel';
+    return this.authoringContext().origin === 'course'
+      ? 'challengeForm.backToCourse'
+      : 'challengeForm.backToCatalog';
+  });
   /** Course-section context carried by the entry URL, propagated to the next authoring screen. */
   readonly authoringContext = computed(() =>
     readChallengeAuthoringContext(this.queryParamMap() ?? null),
   );
-  readonly aiCohortId = computed(() =>
-    this.isEditing() ? null : (this.authoringContext().courseCohortId ?? null),
-  );
-  /** Fresh read of the origin cohort on every visit: the cached teaching list is not trusted for AI. */
+  readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
+  readonly aiCohortId = computed(() => (this.isEditing() ? null : this.courseCohortId()));
+  /** Fresh read of the origin cohort on every visit: used for breadcrumbs and AI permission. */
   readonly aiCohortResource = inject(HttpGenericService).resource<CourseCohortDetail>(() => {
-    const id = this.aiCohortId();
+    const id = this.courseCohortId();
     if (!id) return undefined;
     return {
       url: `/course/course-cohorts/${encodeURIComponent(id)}`,
@@ -763,7 +768,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     inject(BreadcrumbService).bindParentCrumb(() => {
       const context = this.authoringContext();
       if (context.origin !== 'course') return null;
-      const courseId = this.aiCohortId();
+      const courseId = this.courseCohortId();
       if (!courseId) return null;
       const course = this.aiCohortResource.hasValue() ? this.aiCohortResource.value() : undefined;
       if (course?.id === courseId) {

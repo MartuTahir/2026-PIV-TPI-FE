@@ -154,7 +154,7 @@
       [disabled]="submitting()"
       (click)="requestCancel()"
     >
-      {{ (isReadOnly() ? 'challengeForm.backToCatalog' : 'challengeForm.cancel') | t }}
+      {{ cancelButtonKey() | t }}
     </button>
     @if (!isReadOnly() && (!isEditing() || isFormInitialized())) {
       <button
