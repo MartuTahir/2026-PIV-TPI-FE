@@ -2127,6 +2127,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (!draft || !draftLeafIds(draft).includes(relation.sourceId)) return;
     this.beforeRemoval.set({ key: relation.key, draft });
     this.commit(removeDraftLeaf(draft, relation.sourceId), relation.targetId);
+    // Removing the last requirement leaves an open draft: the target keeps «Con requisitos»
+    // instead of falling back to «Automático» while the removal is still pending.
+    if (relation.targetId === this.selectedId()) this.unlockIntent.set('rules');
     this.announce('graphEditor.edge.pendingTitle');
   }
 
