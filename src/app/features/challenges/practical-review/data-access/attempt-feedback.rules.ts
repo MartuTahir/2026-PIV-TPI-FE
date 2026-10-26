@@ -852,7 +852,9 @@ function criteriaBreakdown(
       avgRamKb: null,
       timedOutCount: null,
       summaries: [],
-      feedback: nonBlankText(criterion.feedback) ?? nonBlankText(explanation?.feedback),
+      // What the student reads is the published explanation, which the teacher may have edited;
+      // Motor's copy is only the original, kept for when nothing was published.
+      feedback: nonBlankText(explanation?.feedback) ?? nonBlankText(criterion.feedback),
       findings: [],
       styleChecks: null,
     };

@@ -2695,6 +2695,63 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).toContain(WIRE_FEEDBACK.content.comments[0].body);
     });
 
+    it('shows the explanation the teacher edited, not the original Motor kept', async () => {
+      await openReady(
+        [],
+        review({
+          criteria: [
+            {
+              criterion_id: 'code_quality',
+              label: 'Calidad de código',
+              source: 'NON_DETERMINISTIC',
+              score: 80,
+              contribution: 80,
+              weight: 100,
+              feedback: 'Texto original de Motor.',
+            },
+          ],
+        }),
+      );
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: {
+          published: {
+            ...WIRE_FEEDBACK,
+            teacher_modified: true,
+            content: {
+              ...WIRE_FEEDBACK.content,
+              criteria: [
+                { criterion_id: 'code_quality', feedback: 'Texto editado por el docente.' },
+              ],
+            },
+          },
+          draft: null,
+        },
+      });
+
+      expect(fixture.componentInstance.breakdown()?.rows[0].feedback).toBe(
+        'Texto editado por el docente.',
+      );
+      expect(fixture.componentInstance.criteriaInTable()).toBe(true);
+      expect(text()).toContain('Texto editado por el docente.');
+      expect(text()).not.toContain('Texto original de Motor.');
+    });
+
+    it('keeps the list of explanations when the row carries another text', async () => {
+      await openReady();
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: { published: WIRE_FEEDBACK, draft: null },
+      });
+
+      expect(fixture.componentInstance.criteriaInTable()).toBe(false);
+      expect(text()).toContain('Mejorar los nombres.');
+    });
+
     it('shows loading, failure and retry for pinned names without hiding result rows', async () => {
       await openReady([], review({ criteria: [{ criterion_id: 'code_quality', score: 80 }] }));
       await answerStudentDelivery();

@@ -919,3 +919,45 @@ describe('resultBreakdown with the minimums of the grading plan', () => {
     });
   });
 });
+
+describe('resultBreakdown explanations', () => {
+  const published = {
+    feedbackId: 'f1',
+    grade: 80,
+    origin: 'AUTOMATIC',
+    teacherModified: true,
+    revision: 2,
+    publishedAt: '2026-10-20T12:00:00Z',
+    content: {
+      summary: 'Resumen.',
+      criteria: [{ criterionId: 'design', feedback: 'Texto editado por el docente.' }],
+      comments: [],
+    },
+  };
+
+  it('shows the published explanation when the teacher edited the one Motor kept', () => {
+    const view = resultBreakdown(
+      correction(),
+      result({
+        criteria: [{ criterionId: 'design', score: 80, feedback: 'Texto original de Motor.' }],
+      }),
+      [],
+      published,
+    );
+
+    expect(view?.rows[0].feedback).toBe('Texto editado por el docente.');
+  });
+
+  it('keeps what Motor sent when nothing was published for the criterion', () => {
+    const view = resultBreakdown(
+      correction(),
+      result({
+        criteria: [{ criterionId: 'design', score: 80, feedback: 'Texto original de Motor.' }],
+      }),
+      [],
+      { ...published, content: { ...published.content, criteria: [] } },
+    );
+
+    expect(view?.rows[0].feedback).toBe('Texto original de Motor.');
+  });
+});

@@ -647,15 +647,21 @@ export class PracticalReviewPageComponent {
     return this.isTeacher ? view : { ...view, draft: null };
   });
   /**
-   * Whether the table already carries the explanation of every criterion of the publication. It
-   * does when the rows are the criteria of the grade; the rows of the engine dimensions do not.
+   * Whether the table already carries the explanation of every criterion of the publication, word
+   * for word. It does when the rows are the criteria of the grade; the rows of the engine
+   * dimensions do not, and a row that kept another text (an explanation that was edited after
+   * the grade) does not either.
    */
   readonly criteriaInTable = computed(() => {
     const explained = this.gradingFeedback().published?.content.criteria ?? [];
     const rows = this.breakdown()?.rows ?? [];
-    return explained.every(item =>
-      rows.some(row => row.id === item.criterionId && row.feedback !== null),
-    );
+    return explained.every(item => {
+      const text = item.feedback.trim();
+      return (
+        text === '' ||
+        rows.some(row => row.id === item.criterionId && row.feedback?.trim() === text)
+      );
+    });
   });
 
   /**
