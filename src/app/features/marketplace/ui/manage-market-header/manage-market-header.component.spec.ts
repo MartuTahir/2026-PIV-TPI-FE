@@ -9,7 +9,7 @@ describe('ManageMarketHeaderComponent', () => {
   let fixture: ComponentFixture<ManageMarketHeaderComponent>;
 
   async function render(
-    section: 'store' | 'goals' | 'auctions' | 'analysis',
+    section: 'store' | 'goals' | 'auctions' | 'chests' | 'analysis',
     options: { courseName?: string | null } = {},
   ): Promise<void> {
     await TestBed.configureTestingModule({
@@ -32,18 +32,20 @@ describe('ManageMarketHeaderComponent', () => {
     return Array.from(elementOf(fixture).querySelectorAll<HTMLAnchorElement>('nav a'));
   }
 
-  it('links the four sections of the professor market, in order', async () => {
+  it('links the five sections of the professor market, in order', async () => {
     await render('store');
     expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
       'Tienda',
       'Metas colaborativas',
       'Subastas',
+      'Cofres',
       'Análisis',
     ]);
     expect(tabs().map(tab => tab.getAttribute('href'))).toEqual([
       '/courses/C1/market',
       '/courses/C1/market/goals',
       '/courses/C1/market/auctions',
+      '/courses/C1/market/chests',
       '/courses/C1/market/sales',
     ]);
   });
