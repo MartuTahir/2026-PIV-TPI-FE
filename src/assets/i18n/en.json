@@ -1082,6 +1082,7 @@
     },
     "teacher": {
       "back": "Back to tracking",
+      "crumbTracking": "Tracking",
       "openDelivery": "View the delivery",
       "tabs": {
         "summary": {
@@ -4370,6 +4371,11 @@
       "dyslexia": {
         "title": "Dyslexia mode",
         "step1": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on."
+      },
+      "whitelistRequest": {
+        "title": "Request access",
+        "step1": "You ask for a colleague's or assistant's email to be enabled before they sign up.",
+        "step2": "An administrator or manager reviews the request. The email must be institutional."
       },
       "signOut": {
         "title": "Sign out",
@@ -10193,8 +10199,6 @@
             "chart": "Chart",
             "levels": "By level"
           },
-          "captionOne": "{{ course }} · 1 student, {{ calculated }} with a computed risk; by days without activity and failed challenges",
-          "captionMany": "{{ course }} · {{ count }} students, {{ calculated }} with a computed risk; by days without activity and failed challenges",
           "chartCaption": "Students with a computed risk",
           "levelLink": "{{ level }}: view {{ count }} in the teacher panel",
           "share": "{{ share }} % of students with a computed risk",
@@ -10333,7 +10337,8 @@
             "occurredAt": "When",
             "user": "User",
             "event": "Event",
-            "resource": "Resource and detail"
+            "resource": "Resource and detail",
+            "actions": "Actions"
           },
           "emptyTitle": "No audit records",
           "emptyDescription": "There are no administrative actions for the chosen filters.",
@@ -13268,6 +13273,7 @@
         "deactivateDraft": "Couldn't remove the course draft.",
         "createSubject": "Check that the backend is running and that the institution exists.",
         "loadSubjects": "Couldn't load the subjects. Check that the backend is running.",
+        "loadCohortOptions": "Couldn't load the options to create the course cohort. Try again.",
         "createCourse": "Check that the backend is running and that the course data is valid.",
         "cloneCourse": "Couldn't clone the course. Check that the backend is running and the data is valid.",
         "createCourseForbidden": "Your role can't create courses. Ask a manager at your institution to do it.",
@@ -13360,7 +13366,8 @@
       "emptyTitle": "No subjects",
       "emptyDescription": "No subjects match your search.",
       "cardMode": {
-        "label": "Open courses in Adventure Mode"
+        "label": "Open courses in Adventure Mode",
+        "hint": "Adventure Mode opens the interactive 3D map; turned off shows the syllabus."
       }
     },
     "studentCard": {
@@ -13881,6 +13888,7 @@
       "activatedBody": "The course is now active and its invitation code was generated successfully.",
       "clonedBody": "Course cloned successfully.",
       "cloneError": "Couldn't clone the course.",
+      "cloneOptionsError": "Couldn't load the options to clone the course. Try again.",
       "readOnlyArchived": "The course is archived: its settings can no longer be changed.",
       "readOnlyAccess": "You have read-only access to this course: you can view its settings, but not change them.",
       "activationErrors": {
@@ -13983,7 +13991,17 @@
         "cancel": "Keep editing"
       },
       "aiRequested": "AI request recorded. AI turns on by itself once the calibration is active.",
-      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
+      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active.",
+      "activationReadiness": {
+        "title": "Activation readiness status",
+        "description": "Review the conditions before setting this cohort to Active.",
+        "datesValid": "Course date range configured",
+        "datesInvalid": "Valid start and end dates are required",
+        "calibrationApproved": "AI calibration approved",
+        "calibrationPending": "AI calibration pending approval",
+        "calibrationNotRequired": "AI calibration not required (AI disabled)",
+        "rosterInfo": "Student roster (optional to activate)"
+      }
     },
     "settingsForm": {
       "identification": "Identification",
@@ -14972,7 +14990,9 @@
       "memberCount": "{{ count }} members",
       "memberCountOne": "1 member",
       "addNoCount": "← Add",
-      "removeNoCount": "Remove →"
+      "removeNoCount": "Remove →",
+      "inOtherGroup": "Already in: {{ groups }}",
+      "selectAll": "All"
     },
     "professorAssignment": {
       "title": "Assign professor",
@@ -20470,6 +20490,8 @@
     "pageStatus": "Page {{ page }} of {{ pages }}",
     "generate": "Generate with AI",
     "newQuestion": "New question",
+    "newQuestionByHand": "Write it by hand",
+    "newQuestionMenu": "How to create the question",
     "created": "Question created",
     "close": "Close",
     "searchLabel": "Search by statement",
@@ -24971,7 +24993,6 @@
     "goal": "Goal",
     "courseBuilder": "Course builder",
     "badge": "Badge",
-    "whitelistRequest": "Request whitelist access",
     "survey": "Answer survey",
     "iaAlerts": "AI alerts",
     "iaCalibration": "Course calibration",
