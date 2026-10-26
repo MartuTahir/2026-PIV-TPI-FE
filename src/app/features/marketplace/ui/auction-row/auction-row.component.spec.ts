@@ -1,0 +1,175 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericBadge, GenericItemIcon } from '@2026-p4-fe/ui';
+
+import { I18nPort } from '../../../../core/i18n';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AuctionListItem } from '../../data-access/auction-manage.models';
+import { AuctionAction, toAuctionCardView } from '../../data-access/auction-manage-view';
+import { AuctionRowComponent } from './auction-row.component';
+
+/** `dd/MM/yyyy HH:mm` a person reads, in the runner's zone, for a tpi-market UTC date-time. */
+function localText(utc: string): string {
+  const date = new Date(`${utc}Z`);
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return (
+    `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
+const AUCTION: AuctionListItem = {
+  id: 'a1',
+  status: 'OPEN',
+  mode: 'VISIBLE',
+  version: 4,
+  lot: {
+    templateId: 'shield',
+    itemType: 'SHIELD',
+    name: 'Escudo del final',
+    configuration: { charges: 2, applicableChallenges: 'THEORETICAL_ONLY' },
+  },
+  baseAmount: 120,
+  minIncrement: 10,
+  endsAt: '2026-10-21T18:00:00',
+  bestBid: 1260,
+  inFinalPhase: false,
+};
+
+describe('AuctionRowComponent', () => {
+  let fixture: ComponentFixture<AuctionRowComponent>;
+
+  // Two days before the open auction closes (tpi-market sends UTC), so its countdown still runs.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(Date.UTC(2026, 9, 19, 18, 0, 0)));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  async function render(auction: Partial<AuctionListItem> = {}): Promise<HTMLElement> {
+    await TestBed.configureTestingModule({
+      imports: [AuctionRowComponent],
+      providers: [provideRouter([]), provideSpanishI18n()],
+    }).compileComponents();
+    const view = toAuctionCardView(TestBed.inject(I18nPort), { ...AUCTION, ...auction });
+    fixture = TestBed.createComponent(AuctionRowComponent);
+    fixture.componentRef.setInput('auction', view);
+    fixture.componentRef.setInput('detailLink', ['/marketplace/manage/C1/auctions', view.id]);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function squash(text: string | null | undefined): string {
+    return (text ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  function badges(): { text: string; appearance: string; size: string }[] {
+    return fixture.debugElement.queryAll(By.directive(GenericBadge)).map(badge => {
+      const chip = badge.componentInstance as GenericBadge;
+      return {
+        text: squash((badge.nativeElement as HTMLElement).textContent),
+        appearance: chip.appearance(),
+        size: chip.size(),
+      };
+    });
+  }
+
+  it('shows the state as the only solid chip, the bidding mode and the final phase, all compact', async () => {
+    await render({ inFinalPhase: true });
+
+    expect(badges()).toEqual([
+      { text: 'En curso', appearance: 'solid', size: 'sm' },
+      { text: 'Puja visible', appearance: 'outline', size: 'sm' },
+      { text: 'Fase final ciega', appearance: 'soft', size: 'sm' },
+    ]);
+  });
+
+  it('names the lot on one line, shows it whole on hover and links its detail', async () => {
+    const root = await render();
+
+    const heading = root.querySelector('h2');
+    expect(squash(heading?.textContent)).toBe('Escudo del final');
+    expect(heading?.getAttribute('title')).toBe('Escudo del final');
+    expect(heading?.querySelector('a')?.getAttribute('href')).toBe(
+      '/marketplace/manage/C1/auctions/a1',
+    );
+    expect(squash(root.querySelector('.lot-meta')?.textContent)).toBe(
+      'Escudo · Cargas: 2 · Solo teóricos',
+    );
+    expect(root.querySelector('.art generic-item-icon')).not.toBeNull();
+  });
+
+  it('draws the icon frozen in the lot, like its card', async () => {
+    await render({ lot: { ...AUCTION.lot, iconShape: 4, iconVariant: 'amber' } });
+
+    const icon = fixture.debugElement.query(By.css('.art generic-item-icon'))
+      .componentInstance as GenericItemIcon;
+    expect(icon.tier()).toBe(4);
+    expect(icon.variant()).toBe('amber');
+  });
+
+  it('shows the best bid, the base and raise, and the countdown of an open auction', async () => {
+    const root = await render();
+
+    expect(squash(root.querySelector('.bid')?.textContent)).toBe('Mejor oferta 1.260');
+    expect(squash(root.querySelector('.rules')?.textContent)).toBe('Base: 120 · +10 por puja');
+    expect(squash(root.querySelector('.when generic-countdown-timer')?.textContent)).toBe(
+      '2 d 0 h',
+    );
+  });
+
+  it('keeps the bid of a blind auction hidden behind a lock', async () => {
+    const root = await render({ mode: 'BLIND', minIncrement: undefined });
+
+    expect(squash(root.querySelector('.bid')?.textContent)).toBe(
+      'Mejor oferta Oculta hasta el cierre',
+    );
+    expect(root.querySelector('.bid generic-icon[name="lock"]')).not.toBeNull();
+    expect(badges()[1]?.text).toBe('Puja ciega');
+  });
+
+  it.each([
+    [
+      'SCHEDULED',
+      { scheduledStartAt: '2026-10-28T09:00:00' },
+      `Abre el ${localText('2026-10-28T09:00:00')}`,
+    ],
+    ['DRAFT', {}, 'Sin programar'],
+    ['CANCELLED', {}, 'Cancelada'],
+    ['CLOSED', {}, `Cerró el ${localText('2026-10-21T18:00:00')}`],
+  ] as const)('says when a %s auction opens or ended', async (status, extra, when) => {
+    const root = await render({ status, ...extra });
+
+    expect(squash(root.querySelector('.when')?.textContent)).toBe(when);
+    expect(root.querySelector('generic-countdown-timer')).toBeNull();
+  });
+
+  it('names its actions after the lot and reports them from the row', async () => {
+    const root = await render();
+    const actions: AuctionAction[] = [];
+    fixture.componentInstance.action.subscribe(action => actions.push(action));
+
+    const cancel = root.querySelector<HTMLElement>(
+      '.actions button[aria-label="Cancelar subasta: Escudo del final"]',
+    );
+    expect(root.querySelector('.actions a')?.getAttribute('aria-label')).toBe(
+      'Ver detalle: Escudo del final',
+    );
+    cancel?.click();
+
+    expect(actions).toEqual(['cancel']);
+  });
+
+  it('dims the art of an ended auction and keeps a live one in colour', async () => {
+    const ended = await render({ status: 'CLOSED' });
+    expect(ended.querySelector('article')?.classList).toContain('is-inactive');
+
+    fixture.componentRef.setInput('auction', toAuctionCardView(TestBed.inject(I18nPort), AUCTION));
+    fixture.detectChanges();
+    expect(ended.querySelector('article')?.classList).not.toContain('is-inactive');
+  });
+});
