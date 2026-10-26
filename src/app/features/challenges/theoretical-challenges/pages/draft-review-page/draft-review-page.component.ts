@@ -31,6 +31,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { MascotComponent } from '../../../../../core/ui/mascot/mascot.component';
+
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
 import { TheoryTranslate } from '../../data-access/theory-translate';

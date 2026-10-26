@@ -60,6 +60,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { HttpGenericService } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
 import { courseAiPermission } from '../../../utils/course-ai-permission';
 import {
