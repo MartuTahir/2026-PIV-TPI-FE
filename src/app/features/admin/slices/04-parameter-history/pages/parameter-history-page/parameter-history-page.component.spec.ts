@@ -372,7 +372,7 @@ describe('ParameterHistoryPageComponent', () => {
       fixture.detectChanges();
 
       expect(element().querySelector('generic-tooltip')).toBeNull();
-      expect(element().querySelector('[role="tooltip"]')).toBeNull();
+      expect(document.querySelector('[role="tooltip"]')).toBeNull();
       expect(name?.hasAttribute('tabindex')).toBe(false);
       expect(element().textContent).not.toContain('usr-admin-1');
     });
@@ -386,7 +386,7 @@ describe('ParameterHistoryPageComponent', () => {
     it('should keep the job hidden until the author is hovered or focused', async () => {
       await createFixture({ value: [systemEntry] });
 
-      expect(element().querySelector('[role="tooltip"]')).toBeNull();
+      expect(document.querySelector('[role="tooltip"]')).toBeNull();
       expect(authorName()?.hasAttribute('aria-describedby')).toBe(false);
     });
 
@@ -397,7 +397,7 @@ describe('ParameterHistoryPageComponent', () => {
       name?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
 
-      const tooltip = element().querySelector('[role="tooltip"]');
+      const tooltip = document.querySelector('[role="tooltip"]');
       expect(name?.getAttribute('tabindex')).toBe('0');
       expect(tooltip?.textContent?.trim()).toBe('SYSTEM_SEED');
       expect(name?.getAttribute('aria-describedby')).toBe(tooltip?.id);
@@ -411,7 +411,7 @@ describe('ParameterHistoryPageComponent', () => {
         ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       fixture.detectChanges();
 
-      expect(element().querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('SYSTEM_SEED');
+      expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('SYSTEM_SEED');
     });
 
     it('should hide the job again when the focus leaves the author name', async () => {
@@ -423,7 +423,7 @@ describe('ParameterHistoryPageComponent', () => {
       name?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
       fixture.detectChanges();
 
-      expect(element().querySelector('[role="tooltip"]')).toBeNull();
+      expect(document.querySelector('[role="tooltip"]')).toBeNull();
       expect(name?.hasAttribute('aria-describedby')).toBe(false);
     });
 
@@ -434,7 +434,7 @@ describe('ParameterHistoryPageComponent', () => {
       fixture.detectChanges();
 
       expect(authorName()?.textContent?.trim()).toBe('Sistema');
-      expect(element().querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('SYSTEM_SEED');
+      expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('SYSTEM_SEED');
     });
   });
 

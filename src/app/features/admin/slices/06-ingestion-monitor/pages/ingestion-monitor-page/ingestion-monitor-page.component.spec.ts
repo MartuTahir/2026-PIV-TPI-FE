@@ -258,7 +258,9 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN
     expect(cardLight).toBe('Con errores');
     expect(trigger?.textContent?.trim()).toBe(cardLight);
-    expect(element().querySelector('.view-head [role="tooltip"]')?.textContent).toBe(
+    // The kit renders the bubble in an overlay: reach it through the trigger it describes.
+    const tooltip = document.getElementById(trigger?.getAttribute('aria-describedby') ?? '');
+    expect(tooltip?.textContent).toBe(
       'Con errores: más del 5 % de los eventos recibidos fallaron (histórico).',
     );
   });

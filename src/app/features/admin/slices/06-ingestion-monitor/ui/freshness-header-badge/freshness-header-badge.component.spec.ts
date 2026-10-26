@@ -240,25 +240,25 @@ describe('FreshnessHeaderBadgeComponent', () => {
     const trigger = element().querySelector('button.trigger');
     trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     fixture.detectChanges();
-    expect(element().querySelector('[role="tooltip"]')).not.toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).not.toBeNull();
 
     // WHEN
     trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
 
     // THEN: it stays hidden until the focus leaves and comes back, as it does with a real Tab
-    expect(element().querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
     trigger?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     fixture.detectChanges();
-    expect(element().querySelector('[role="tooltip"]')).not.toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).not.toBeNull();
   });
 
   it('tooltip_triggerFocused_showsTheDetail', () => {
     // GIVEN
     fixture.componentRef.setInput('stats', [buildStats()]);
     fixture.detectChanges();
-    expect(element().querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
 
     // WHEN
     element()
@@ -267,7 +267,7 @@ describe('FreshnessHeaderBadgeComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(element().querySelector('[role="tooltip"]')?.textContent).toContain(
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
       'Todas las fuentes recibieron eventos en los últimos 15 min.',
     );
   });

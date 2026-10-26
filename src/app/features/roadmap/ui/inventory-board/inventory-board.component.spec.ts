@@ -136,9 +136,8 @@ describe('InventoryBoardComponent', () => {
       tiles(fixture)[0].focus();
       tiles(fixture)[0].dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
-      const tip = (fixture.nativeElement as HTMLElement).querySelector(
-        '[role="tooltip"] .tip-action',
-      );
+      // The kit renders the bubble in an overlay, outside the board.
+      const tip = document.querySelector('[role="tooltip"] .tip-action');
       return tip?.textContent?.trim() ?? '';
     }
 

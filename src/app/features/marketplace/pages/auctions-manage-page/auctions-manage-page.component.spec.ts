@@ -216,7 +216,7 @@ describe('AuctionsManagePageComponent', () => {
     const create = Array.from(element().querySelectorAll('a')).find(
       link => link.textContent?.trim() === 'Nueva subasta',
     );
-    expect(create?.getAttribute('href')).toBe('/marketplace/manage/C1/auctions/new');
+    expect(create?.getAttribute('href')).toBe('/courses/C1/market/auctions/new');
     expect(
       element().querySelector('generic-view-toggle [role="group"]')?.getAttribute('aria-label'),
     ).toBe('Vista de las subastas');
@@ -326,7 +326,7 @@ describe('AuctionsManagePageComponent', () => {
     const first = Array.from(element().querySelectorAll('a')).find(
       link => link.textContent?.trim() === 'Crear la primera subasta',
     );
-    expect(first?.getAttribute('href')).toBe('/marketplace/manage/C1/auctions/new');
+    expect(first?.getAttribute('href')).toBe('/courses/C1/market/auctions/new');
   });
 
   it('offers no "Abrir ahora" while tpi-market has no endpoint to open a draft', async () => {
@@ -463,5 +463,48 @@ describe('AuctionsManagePageComponent', () => {
         link => link.textContent?.trim() === 'Nueva subasta',
       ),
     ).toBe(false);
+  });
+
+  describe('view', () => {
+    const VIEW_KEY = 'tpi.view.marketplace.auctions';
+
+    beforeEach(() => localStorage.removeItem(VIEW_KEY));
+    afterEach(() => localStorage.removeItem(VIEW_KEY));
+
+    it('remembers the view chosen with the toggle for the next visit', async () => {
+      await render();
+      await answer();
+
+      buttonNamed('Lista')?.click();
+      fixture.detectChanges();
+
+      expect(element().querySelector('generic-table')).not.toBeNull();
+      expect(localStorage.getItem(VIEW_KEY)).toBe('list');
+    });
+
+    it('opens in the view remembered from a previous visit', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await render();
+      await answer();
+
+      expect(element().querySelector('generic-table')).not.toBeNull();
+      expect(cards()).toEqual([]);
+    });
+
+    it('shows one card skeleton per auction of a page while loading', async () => {
+      await render();
+
+      expect(element().querySelectorAll('[aria-busy="true"] .tpi-skeleton-card').length).toBe(8);
+      await answer();
+    });
+
+    it('shows one row skeleton per auction of a page while loading in the list view', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await render();
+
+      expect(element().querySelectorAll('[aria-busy="true"] generic-skeleton').length).toBe(8);
+      expect(element().querySelector('.tpi-skeleton-card')).toBeNull();
+      await answer();
+    });
   });
 });
