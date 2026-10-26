@@ -468,7 +468,6 @@
   height: 100%;
 }
 
-
 /* a little more air between the rows of each card, kept together at the top */
 .create-page .board .card > .grid2 {
   row-gap: var(--space-4);

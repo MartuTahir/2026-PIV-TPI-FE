@@ -529,6 +529,11 @@ describe('TeacherPanelStudentDetailComponent', () => {
       icon => (icon.componentInstance as GenericIcon).name() === 'heart',
     );
     expect(filledHearts.length).toBe(3);
+
+    // The lives badge above the row keeps its own heart, asserted apart from the hearts row.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.lives-loss-indicator generic-icon'),
+    ).not.toBeNull();
   });
 
   it('inlineNotice_whenOpenClicked_showsTextareaAndControls', () => {

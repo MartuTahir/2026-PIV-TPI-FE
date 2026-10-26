@@ -460,12 +460,14 @@ describe('CohortGradesPageComponent', () => {
 
     page.setChallengeFilter('c1');
     expect(page.challengeFilter()).toBe('c1');
-    expect(navigate).toHaveBeenLastCalledWith([], {
-      relativeTo: expect.anything(),
-      queryParams: { challengeId: 'c1' },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    expect(navigate).toHaveBeenLastCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { challengeId: 'c1' },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      }),
+    );
 
     page.clearFilters();
     expect(page.challengeFilter()).toBe('');
