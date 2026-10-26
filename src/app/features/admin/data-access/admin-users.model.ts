@@ -11,6 +11,8 @@ export interface AdminUser {
   accountStatus: AccountStatus;
   legajo?: string;
   createdAt?: string;
+  /** Presigned GET url (valid ~1h), or null when the account has no avatar. */
+  avatarUrl?: string | null;
 }
 
 /** Body of `PATCH /api/users/{id}/role` (users-service `RoleChangeRequest`, one role per account). */

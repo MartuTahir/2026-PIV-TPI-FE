@@ -6,6 +6,7 @@ import { RegionalFormatService } from '../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
+import { breakdownRowName } from '../../data-access/breakdown-row-name';
 import { breakdownColor } from '../result-breakdown/breakdown-colors';
 
 /** Prefix of every text of the summary. */
@@ -261,7 +262,9 @@ export class ResultSummaryComponent {
   }
 
   private nameOf(row: BreakdownRow): string {
-    return row.label ?? this.i18n.t(`practicalReview.dimension.${row.dimension ?? ''}`);
+    return breakdownRowName(row, dimension =>
+      this.i18n.t(`practicalReview.dimension.${dimension}`),
+    );
   }
 
   private t(key: string, params?: I18nParams): string {

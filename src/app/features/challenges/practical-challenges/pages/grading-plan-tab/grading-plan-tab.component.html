@@ -210,19 +210,7 @@
               (paramChange)="changeParam(index, $event)"
               (remove)="removeItem(index)"
               (styleChange)="applyStyleChecks($event)"
-            >
-              @if (showPrompt(item)) {
-                <app-grading-plan-prompt
-                  itemPrompt
-                  [entry]="promptOf(item.itemId)"
-                  [loading]="promptsLoading()"
-                  [failed]="promptsFailed()"
-                  [approving]="approving() === item.itemId"
-                  (approve)="approvePrompt($event)"
-                  (retry)="retryPrompts()"
-                />
-              }
-            </app-grading-plan-item-panel>
+            ></app-grading-plan-item-panel>
           }
           <app-grading-plan-instructions
             [hidden]="activeKey() !== 'instructions'"
@@ -231,6 +219,17 @@
             [disabled]="saving()"
             (sectionsChange)="changeSections($event)"
           />
+          @if (showReview()) {
+            <app-grading-plan-prompt
+              [entries]="reviewEntries()"
+              [weights]="reviewWeights()"
+              [loading]="promptsLoading()"
+              [failed]="promptsFailed()"
+              [approving]="approving() !== null"
+              (approve)="approvePrompts($event)"
+              (retry)="retryPrompts()"
+            />
+          }
         } @else {
           <app-grading-plan-simulation
             [document]="doc"
