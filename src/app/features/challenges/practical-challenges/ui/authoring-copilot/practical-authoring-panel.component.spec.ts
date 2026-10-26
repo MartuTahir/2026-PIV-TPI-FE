@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
+import { PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS } from '../../data-access/practical-authoring.service';
+
 import { AuthoringFileChange } from './practical-authoring-acceptance';
 import {
   AuthoringCopilotPhase,
@@ -137,6 +139,19 @@ describe('PracticalAuthoringPanelComponent', () => {
     control('copilot-generate').click();
 
     expect(instructions).toEqual(['agregá validación']);
+  });
+
+  it('blocks an instruction over the enriched limit without truncating the typed text', () => {
+    setup('idle');
+    const tooLong = 'x'.repeat(PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS + 1);
+    fixture.componentInstance.instruction.set(tooLong);
+    fixture.detectChanges();
+
+    expect(instructionField().value).toBe(tooLong);
+    expect(control('copilot-generate').disabled).toBe(true);
+    expect(host().textContent).toContain(
+      `hasta ${PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS} caracteres`,
+    );
   });
 
   it('disables the native instruction and generate, and emits nothing, while disabled', () => {

@@ -224,11 +224,13 @@ export class AuthoringWorktreeComponent {
       const status = file ? this.statusByPath().get(path) : undefined;
       const selectable = file && this.selectablePaths().has(path);
       const included = selectable && this.includedPaths().has(path);
+      const hiddenTests = this.isRootTestsFolder(row, path);
       row.setAttribute('role', 'treeitem');
       row.setAttribute(
         'aria-label',
         [
           path,
+          hiddenTests ? this.i18n.t('practicalAuthoringV2.status.hiddenTestsAria') : '',
           status ? this.statusLabel(status.kind) : '',
           status?.proposed ? this.i18n.t('practicalAuthoringV2.status.proposed') : '',
           selectable
@@ -261,6 +263,7 @@ export class AuthoringWorktreeComponent {
       row.classList.toggle('worktree-file--deleted', status?.kind === 'deleted');
       this.decoratePathSegments(row, path, selectedPath);
       this.decorateStatus(row, path, status, selectable, included);
+      this.decorateHiddenTests(row, hiddenTests);
     }
   }
   private statusLabel(kind: AuthoringWorktreeStatusKind): string {
@@ -306,6 +309,40 @@ export class AuthoringWorktreeComponent {
     includeState.textContent = this.i18n.t(
       included ? 'practicalAuthoringV2.status.included' : 'practicalAuthoringV2.status.excluded',
     );
+  }
+  /**
+   * Marks the root tests/ folder, including a compressed chain such as
+   * tests/src/test/java. A nested folder below it and an unrelated
+   * src/tests folder are not marked.
+   */
+  private isRootTestsFolder(row: HTMLElement, path: string): boolean {
+    if (!row.querySelector('.monaco-tree-arrow')) return false;
+    if (path !== 'tests' && !path.startsWith('tests/')) return false;
+    const parent = this.parentFolderPath(row);
+    return parent !== 'tests' && !parent.startsWith('tests/');
+  }
+  private parentFolderPath(row: HTMLElement): string {
+    const own = row.closest('monaco-tree-file');
+    const parent = own?.parentElement?.closest('monaco-tree-file');
+    const parentRow = parent?.querySelector<HTMLElement>(':scope > .monaco-tree-row');
+    return parentRow ? this.pathOf(parentRow) : '';
+  }
+  private decorateHiddenTests(row: HTMLElement, hiddenTests: boolean): void {
+    const name = row.querySelector<HTMLElement>('.monaco-tree-name');
+    if (!name) return;
+    let marker = name.querySelector<HTMLElement>('[data-worktree-hidden-tests]');
+    if (!hiddenTests) {
+      marker?.remove();
+      return;
+    }
+    if (!marker) {
+      marker = document.createElement('span');
+      marker.className = 'worktree-status worktree-hidden-tests';
+      marker.dataset['worktreeHiddenTests'] = '';
+      marker.setAttribute('aria-hidden', 'true');
+      name.append(marker);
+    }
+    marker.textContent = this.i18n.t('practicalAuthoringV2.status.hiddenTests');
   }
   private decoratePathSegments(row: HTMLElement, path: string, selectedPath: string | null): void {
     const name = row.querySelector<HTMLElement>('.monaco-tree-name');

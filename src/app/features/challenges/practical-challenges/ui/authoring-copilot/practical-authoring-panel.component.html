@@ -215,6 +215,12 @@
             [label]="'practicalAuthoringCopilot.instruction.label' | t"
             [hint]="'practicalAuthoringCopilot.instruction.hint' | t"
             [placeholder]="'practicalAuthoringCopilot.instruction.placeholder' | t"
+            [error]="
+              instructionTooLong()
+                ? ('practicalAuthoringCopilot.instruction.tooLong'
+                  | t: { max: instructionMaxLength })
+                : ''
+            "
             [required]="true"
             [rows]="4"
             [disabled]="!enabled() || busy()"

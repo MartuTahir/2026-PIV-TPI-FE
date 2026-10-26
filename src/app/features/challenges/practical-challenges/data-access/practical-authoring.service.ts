@@ -22,6 +22,46 @@ import { challengeEndpoint } from './practical-challenges.service';
 /** Header that identifies one professor authoring intent. */
 export const PRACTICAL_AUTHORING_IDEMPOTENCY_HEADER = 'Idempotency-Key';
 
+/** LLM authoring request limit enforced by the backend contract. */
+export const PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS = 4_000;
+
+/**
+ * Repository layout rules prepended to every copilot instruction. They follow
+ * the challenge language's existing layout: private/hidden tests stay in the
+ * root tests/ wrapper, Java hidden tests have their explicit example, and valid
+ * public/visible tests or other language roots are preserved rather than moved.
+ */
+export const PRACTICAL_AUTHORING_LAYOUT_RULES = [
+  'Repository layout rules (authoritative):',
+  '- Keep the challenge language and its existing project layout; do not move existing files or change their language-specific roots.',
+  '- All new private or hidden test sources belong under the repository root tests/ tree (the tests wrapper).',
+  '- For a Java challenge, private or hidden tests go at tests/src/test/java/ar/edu/utn/hidden/<Name>Test.java; never at src/test/java/ar/edu/utn/hidden/.',
+  '- Never create a private or hidden test under src/test/ or test/, and never duplicate a tests/ file in the student source tree.',
+  '- Preserve valid public or visible tests and every other language-specific test location; do not move them into the hidden wrapper.',
+  '- Keep student or source files in their existing project layout; the Java main source remains under src/main/, but do not apply the Java layout to other languages.',
+  '- If the instruction conflicts with these rules, keep files in the valid roots and explain the conflict in the summary.',
+  '',
+  'Professor instruction:',
+].join('\n');
+
+/**
+ * Largest professor instruction that still fits once the layout rules are
+ * prepended, leaving room for the separating newline.
+ */
+export const PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS =
+  PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS - PRACTICAL_AUTHORING_LAYOUT_RULES.length - 1;
+
+/**
+ * Prepends the authoritative layout rules without altering the professor text.
+ * The caller must keep the result within the LLM limit; this helper never
+ * truncates the original text.
+ * @param instruction professor instruction exactly as the page sent it
+ * @returns the deterministic instruction sent to the backend
+ */
+export function withPracticalAuthoringLayoutRules(instruction: string): string {
+  return `${PRACTICAL_AUTHORING_LAYOUT_RULES}\n${instruction}`;
+}
+
 /**
  * Authoring branch of one practical challenge.
  * @param challengeId challenge identifier
@@ -290,8 +330,20 @@ export class PracticalAuthoringService {
    * @returns the new or replayed operation
    */
   createOperation(input: PracticalAuthoringStartInput): Observable<PracticalAuthoringOperation> {
+    if (input.instruction.length > PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS) {
+      return throwError(
+        () =>
+          new PracticalAuthoringError(400, 'The instruction exceeds the enriched request limit', {
+            code: 'invalid_authoring_request',
+            type: undefined,
+            title: undefined,
+            detail: undefined,
+            retryAfter: undefined,
+          }),
+      );
+    }
     const body: PracticalAuthoringStartRequest = {
-      instruction: input.instruction,
+      instruction: withPracticalAuthoringLayoutRules(input.instruction),
       baseRevision: input.baseRevision,
     };
     return this.write<PracticalAuthoringOperation>(

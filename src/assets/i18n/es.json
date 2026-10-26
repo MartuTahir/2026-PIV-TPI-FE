@@ -68,6 +68,7 @@
     "byCode": {
       "FRONTEND_KIND_UNKNOWN": "El frontend elegido no está disponible. Recargá la página y elegí una opción del listado.",
       "FRONTEND_KIND_REQUIRES_JAVA": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
+      "PRACTICAL_TEST_SOURCE_MISPLACED": "Los tests privados solo pueden estar dentro de la carpeta tests del repositorio, no en src/test ni en test. Mové el archivo a tests/src/test/java/ar/edu/utn/hidden/ y volvé a guardar.",
       "NOTIFICATIONS_MAIL_NOT_FOUND": "No encontramos un envío de mail registrado para ese evento. Revisá que el evento sea correcto.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "Esa notificación ya no está disponible. Es posible que la hayas eliminado desde otro dispositivo; actualizá la lista.",
       "NOTIFICATIONS_TRIGGER_NOT_FOUND": "No encontramos ese disparador de notificaciones. Puede haber sido eliminado; actualizá la lista.",
@@ -22062,7 +22063,8 @@
     "instruction": {
       "label": "Qué querés cambiar",
       "hint": "Describí el cambio sobre la revisión guardada. Se combina con tus ediciones locales sin pisarlas; no se guarda nada solo.",
-      "placeholder": "Por ejemplo: agregá validación de nulos y un test para el caso vacío."
+      "placeholder": "Por ejemplo: agregá validación de nulos y un test para el caso vacío.",
+      "tooLong": "La instrucción admite hasta {{ max }} caracteres porque el copiloto agrega las reglas de ubicación. Acortala y volvé a intentar."
     },
     "generate": "Generar propuesta",
     "gate": {
@@ -22330,6 +22332,8 @@
       "proposed": "Propuesto",
       "included": "Incluido",
       "excluded": "Excluido",
+      "hiddenTests": "Ocultos",
+      "hiddenTestsAria": "Contiene tests ocultos",
       "addToAcceptance": "Incluir {{ path }} en la aceptación",
       "removeFromAcceptance": "Quitar {{ path }} de la aceptación"
     },

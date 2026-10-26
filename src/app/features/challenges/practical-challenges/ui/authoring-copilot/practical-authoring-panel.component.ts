@@ -19,6 +19,8 @@ import {
 
 import { TPipe } from '../../../../../core/i18n';
 
+import { PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS } from '../../data-access/practical-authoring.service';
+
 import { AuthoringFileChange } from './practical-authoring-acceptance';
 
 /** Lifecycle of the copilot as the panel renders it. */
@@ -92,6 +94,10 @@ export class PracticalAuthoringPanelComponent {
   readonly titleId = 'practical-authoring-copilot-title';
 
   readonly instruction = signal('');
+  readonly instructionMaxLength = PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS;
+  readonly instructionTooLong = computed(
+    () => this.instruction().trim().length > this.instructionMaxLength,
+  );
   readonly selected = computed(() => new Set(this.selectedPaths()));
 
   readonly busy = computed(() => {
@@ -102,7 +108,11 @@ export class PracticalAuthoringPanelComponent {
   readonly deciding = computed(() => this.phase() === 'deciding');
   readonly readOnly = computed(() => this.phase() === 'uncertain');
   readonly canGenerate = computed(
-    () => this.enabled() && !this.busy() && this.instruction().trim().length > 0,
+    () =>
+      this.enabled() &&
+      !this.busy() &&
+      this.instruction().trim().length > 0 &&
+      !this.instructionTooLong(),
   );
   readonly canAccept = computed(() => !this.busy() && this.selected().size > 0);
   readonly phaseKey = computed(() => `practicalAuthoringCopilot.phase.${this.phase()}`);

@@ -146,4 +146,40 @@ describe('AuthoringWorktreeComponent', () => {
     expect(row.getAttribute('aria-label')).toBe('Main.java, Modificado, Incluido');
     expect(row.querySelector('[data-worktree-include-state]')?.textContent).toBe('Incluido');
   });
+
+  it('tags only the root tests folder, including a compressed chain, with text and an aria label', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.insertAdjacentHTML(
+      'beforeend',
+      `<monaco-tree-file>
+        <div class="monaco-tree-row"><i class="monaco-tree-arrow open"></i><div class="monaco-tree-name">tests/src/test/java</div></div>
+        <monaco-tree-file>
+          <div class="monaco-tree-row"><i class="monaco-tree-arrow open"></i><div class="monaco-tree-name">ar/edu/utn/hidden</div></div>
+          <monaco-tree-file><div class="monaco-tree-row"><div class="monaco-tree-name">HiddenTest.java</div></div></monaco-tree-file>
+        </monaco-tree-file>
+      </monaco-tree-file>
+      <monaco-tree-file>
+        <div class="monaco-tree-row"><i class="monaco-tree-arrow open"></i><div class="monaco-tree-name">src</div></div>
+        <monaco-tree-file>
+          <div class="monaco-tree-row"><i class="monaco-tree-arrow open"></i><div class="monaco-tree-name">tests</div></div>
+        </monaco-tree-file>
+      </monaco-tree-file>`,
+    );
+    fixture.componentRef.setInput('statuses', [
+      { path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java', kind: 'modified' },
+    ]);
+    (fixture.componentInstance as unknown as { decorateRows(): void }).decorateRows();
+
+    const rows = Array.from(host.querySelectorAll<HTMLElement>('.monaco-tree-row'));
+    const rootTests = rows[0];
+    const nested = rows[1];
+    const sourceTests = rows[4];
+    expect(rootTests.querySelector('[data-worktree-hidden-tests]')?.textContent).toBe('Ocultos');
+    expect(rootTests.getAttribute('aria-label')).toBe(
+      'tests/src/test/java, Contiene tests ocultos',
+    );
+    expect(nested.querySelector('[data-worktree-hidden-tests]')).toBeNull();
+    expect(sourceTests.querySelector('[data-worktree-hidden-tests]')).toBeNull();
+    expect(rows[2].querySelector('.worktree-status')?.textContent).toBe('Modificado');
+  });
 });

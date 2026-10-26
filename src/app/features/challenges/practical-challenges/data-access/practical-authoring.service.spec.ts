@@ -15,6 +15,9 @@ import { caseConverterInterceptor } from '../../../../core/interceptors/case-con
 
 import {
   PRACTICAL_AUTHORING_IDEMPOTENCY_HEADER,
+  PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS,
+  PRACTICAL_AUTHORING_LAYOUT_RULES,
+  PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS,
   PracticalAuthoringError,
   PracticalAuthoringService,
   newPracticalAuthoringIdempotencyKey,
@@ -24,6 +27,7 @@ import {
   practicalAuthoringPendingProposalEndpoint,
   practicalAuthoringProposalEndpoint,
   toPracticalAuthoringError,
+  withPracticalAuthoringLayoutRules,
 } from './practical-authoring.service';
 import {
   isPracticalAuthoringOperationActive,
@@ -205,9 +209,12 @@ describe('PracticalAuthoringService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.get(PRACTICAL_AUTHORING_IDEMPOTENCY_HEADER)).toBe('intent-1');
     expect(request.request.body).toEqual({
-      instruction: 'Agregá validación de rango.',
+      instruction: withPracticalAuthoringLayoutRules('Agregá validación de rango.'),
       base_revision: 'abc123',
     });
+    const body = request.request.body as { instruction: string };
+    expect(body.instruction.startsWith(PRACTICAL_AUTHORING_LAYOUT_RULES)).toBe(true);
+    expect(body.instruction.endsWith('Agregá validación de rango.')).toBe(true);
 
     request.flush(operationWire(), { status: 202, statusText: 'Accepted' });
 
@@ -223,6 +230,45 @@ describe('PracticalAuthoringService', () => {
       expiresAt: '2026-10-23T10:10:00Z',
       errorCode: null,
     });
+  });
+
+  it('builds the same guided instruction for the same input and keeps the professor text whole', () => {
+    const instruction = '  Agregá un test privado para el caso vacío.  ';
+    const first = withPracticalAuthoringLayoutRules(instruction);
+    const second = withPracticalAuthoringLayoutRules(instruction);
+
+    expect(first).toBe(second);
+    expect(first.endsWith(instruction)).toBe(true);
+    expect(first).toContain('tests/src/test/java/ar/edu/utn/hidden/');
+    expect(first).toContain('Never create a private or hidden test');
+    expect(first).toContain('src/main/');
+  });
+
+  it('rejects an instruction over the enriched LLM limit without sending it or truncating it', async () => {
+    const instruction = 'x'.repeat(PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS + 1);
+
+    const result = await firstValueFrom(
+      service.createOperation({
+        challengeId: 'challenge-1',
+        instruction,
+        baseRevision: 'abc123',
+        idempotencyKey: 'intent-1',
+      }),
+    ).catch((failure: unknown) => failure);
+
+    expect(result).toBeInstanceOf(PracticalAuthoringError);
+    expect((result as PracticalAuthoringError).status).toBe(400);
+    expect((result as PracticalAuthoringError).code).toBe('invalid_authoring_request');
+    http.expectNone('/api/practical-challenge/challenges/challenge-1/authoring/operations');
+  });
+
+  it('keeps the whole enriched request within the 4000-character contract at the boundary', () => {
+    const instruction = 'x'.repeat(PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS);
+
+    const guided = withPracticalAuthoringLayoutRules(instruction);
+
+    expect(guided.length).toBe(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
+    expect(guided.endsWith(instruction)).toBe(true);
   });
 
   it('reads a replayed 200 answer as camelCase and keeps the same request key', async () => {
