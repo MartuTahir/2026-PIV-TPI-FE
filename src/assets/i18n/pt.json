@@ -399,7 +399,10 @@
       "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esse convite não está mais disponível: o professor pausou ou mudou o grupo. Atualize a lista.",
       "ENGINE_CHALLENGE_UNAVAILABLE": "Este desafio não está disponível para iniciar uma tentativa neste momento.",
       "PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED": "Este desafio ainda não está habilitado: seu autor precisa aprovar a correção automática.",
-      "ROADMAP_UNAVAILABLE": "Não foi possível verificar se você pode iniciar este desafio agora. Tente novamente em alguns minutos."
+      "ROADMAP_UNAVAILABLE": "Não foi possível verificar se você pode iniciar este desafio agora. Tente novamente em alguns minutos.",
+      "invalid_amount": "A quantidade de créditos é inválida. Confira o formato e os limites permitidos antes de tentar novamente.",
+      "budget_exceeded": "O orçamento disponível não cobre esta operação. Atualize os saldos e confira a quantidade antes de tentar novamente.",
+      "idempotency_conflict": "A referência da operação já pertence a outra solicitação. Atualize os dados e revise a ação antes de enviá-la novamente."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -809,11 +812,136 @@
     },
     "breakdown": {
       "title": "Como seu resultado foi calculado",
+      "loading": "Carregando os detalhes…",
+      "failed": "Não foi possível carregar os detalhes",
+      "failedBody": "Tente novamente para consultar os critérios e resultados disponíveis.",
+      "unavailable": "Os detalhes não estão disponíveis: nenhum resultado por critério ou dimensão foi informado.",
+      "labelsFailed": "Não foi possível carregar os nomes da rubrica fixada. Tente novamente.",
       "scope": "Cada avaliação tem um peso, um desempenho e uma contribuição para o resultado.",
       "partialScore": "{{ score }} de 100",
       "score": "Pontuação parcial",
       "weight": "Peso",
       "contribution": "Contribuição para a qualidade"
+    },
+    "resultBreakdown": {
+      "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",
+      "caption": "Divisão do resultado por avaliação",
+      "columns": {
+        "name": "Avaliação",
+        "weight": "Peso",
+        "score": "Desempenho",
+        "contribution": "Pontuação que soma"
+      },
+      "percent": "{{ value }} %",
+      "scoreOf": "{{ score }} / 100",
+      "belowMinimum": "Abaixo do mínimo",
+      "meetsMinimumMarker": "Atinge o mínimo:",
+      "capped": "Não soma",
+      "state": {
+        "graded": "Corrigida",
+        "pending": "Pendente",
+        "pendingReview": "Em revisão docente",
+        "notApplicable": "Não se aplica",
+        "notGraded": "Sem nota",
+        "unavailable": "Indisponível"
+      },
+      "found": "O que encontramos",
+      "noEvidence": "A correção não informou detalhes para esta avaliação.",
+      "showMore": "Ver mais {{ count }}",
+      "lines": {
+        "tests": "{{ passed }} de {{ total }} casos de teste aprovados.",
+        "failedCases": "Não passaram: {{ cases }}.",
+        "suite": "Suíte {{ id }}: {{ detail }}.",
+        "suitePoints": "{{ earned }} de {{ max }} pontos",
+        "suiteApproved": "aprovada",
+        "suiteNotApproved": "não aprovada",
+        "avgTime": "Tempo médio de execução: {{ value }} ms.",
+        "avgRam": "Memória média: {{ value }}.",
+        "timeouts": "{{ count }} casos esgotaram o tempo."
+      },
+      "grader": {
+        "automatic": "Automática",
+        "automaticHelp": "O sistema corrige com regras fixas: a mesma entrega sempre dá o mesmo resultado.",
+        "ai": "Com IA",
+        "aiHelp": "Uma IA corrige seguindo os critérios do seu professor; por isso vem com o que encontrou no seu código."
+      },
+      "measuredBy": {
+        "SANDBOX": "Executando seu código com casos de teste",
+        "STATIC": "Lendo seu código, sem executá-lo"
+      },
+      "facts": {
+        "grader": "Correção",
+        "measuredBy": "Como é medido",
+        "criterion": "Critério",
+        "minimum": "Mínimo",
+        "minimumValue": "{{ value }} / 100",
+        "minimumCorrectness": "{{ value }} / 100 para que as outras avaliações somem",
+        "configuredWeight": "Peso configurado",
+        "styleChecks": "Critérios de estilo",
+        "contribution": "Soma"
+      },
+      "account": {
+        "graded": "{{ score }} × {{ weight }} % = {{ contribution }} pontos",
+        "notGraded": "{{ state }} · vale {{ weight }} % do resultado",
+        "capped": "Não soma porque a correção ficou abaixo do seu mínimo."
+      },
+      "description": {
+        "CORRECTNESS": "Quantos casos de teste sua solução passa. É a avaliação principal: abaixo do seu mínimo, as outras não somam.",
+        "PERFORMANCE": "Tempo de execução e memória da sua solução nos casos de teste.",
+        "COMPLEXITY": "Complexidade estrutural do seu código: aninhamento e ramificações.",
+        "STYLE": "Convenções de nomes e tamanho dos métodos.",
+        "CUSTOM_CRITERIA": "Critérios que seu professor configurou para este desafio."
+      },
+      "total": {
+        "quality": "Qualidade técnica",
+        "criteria": "Resultado da correção"
+      },
+      "rectified": {
+        "title": "A nota foi retificada depois desta correção",
+        "body": "A divisão mostra a correção original; a nota vigente é a do cabeçalho."
+      }
+    },
+    "resultSummary": {
+      "checksLabel": "Motivos do resultado",
+      "status": {
+        "pass": "Cumprido:",
+        "fail": "Não cumprido:",
+        "pending": "Pendente:",
+        "off": "Não soma:"
+      },
+      "result": "Resultado do desafio",
+      "pending": "Pendente",
+      "notCourseGrade": "Não é sua nota da disciplina",
+      "experience": "Experiência",
+      "experienceEarned": "XP ganha",
+      "noExperience": "Sem XP",
+      "thisAttempt": "nesta tentativa",
+      "whenDone": "ao terminar",
+      "coins": "+{{ value }} moedas",
+      "verdict": {
+        "passed": "Você foi aprovado no desafio.",
+        "passedOver": "Você superou os {{ value }} pontos e cumpriu todas as condições.",
+        "failed": "Você não foi aprovado no desafio.",
+        "failedUnder": "Seu resultado não chegou aos {{ value }} pontos.",
+        "failedMinimum": "Seu resultado supera os {{ value }} pontos, mas {{ names }} ficou abaixo do seu mínimo.",
+        "failedMinimumOnly": "{{ names }} ficou abaixo do seu mínimo.",
+        "pending": "A correção ainda não terminou."
+      },
+      "check": {
+        "over": "Mais de {{ value }} pontos",
+        "atLeast": "{{ value }} pontos ou mais",
+        "minimum": "{{ name }}: pelo menos {{ value }}",
+        "percent": "{{ value }} %",
+        "pending": "Pendente",
+        "capped": "{{ name }} não soma (correção abaixo do mínimo)"
+      },
+      "segmentPending": "pendente",
+      "marker": {
+        "over": "Para aprovar: mais de {{ value }}",
+        "atLeast": "Para aprovar: {{ value }} ou mais"
+      },
+      "gateFlag": "{{ name }} abaixo do mínimo",
+      "barTotal": "Total {{ value }} de 100"
     },
     "telemetry": {
       "title": "Telemetria de correção",
@@ -1156,125 +1284,6 @@
         "endLine": "A linha final deve ser maior ou igual à inicial."
       },
       "requiredText": "Este texto não pode ficar vazio."
-    },
-    "resultBreakdown": {
-      "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",
-      "caption": "Divisão do resultado por avaliação",
-      "columns": {
-        "name": "Avaliação",
-        "weight": "Peso",
-        "score": "Desempenho",
-        "contribution": "Pontuação que soma"
-      },
-      "percent": "{{ value }} %",
-      "scoreOf": "{{ score }} / 100",
-      "belowMinimum": "Abaixo do mínimo",
-      "meetsMinimumMarker": "Atinge o mínimo:",
-      "capped": "Não soma",
-      "state": {
-        "graded": "Corrigida",
-        "pending": "Pendente",
-        "pendingReview": "Em revisão docente",
-        "notApplicable": "Não se aplica",
-        "notGraded": "Sem nota"
-      },
-      "found": "O que encontramos",
-      "noEvidence": "A correção não informou detalhes para esta avaliação.",
-      "showMore": "Ver mais {{ count }}",
-      "lines": {
-        "tests": "{{ passed }} de {{ total }} casos de teste aprovados.",
-        "failedCases": "Não passaram: {{ cases }}.",
-        "suite": "Suíte {{ id }}: {{ detail }}.",
-        "suitePoints": "{{ earned }} de {{ max }} pontos",
-        "suiteApproved": "aprovada",
-        "suiteNotApproved": "não aprovada",
-        "avgTime": "Tempo médio de execução: {{ value }} ms.",
-        "avgRam": "Memória média: {{ value }}.",
-        "timeouts": "{{ count }} casos esgotaram o tempo."
-      },
-      "grader": {
-        "automatic": "Automática",
-        "automaticHelp": "O sistema corrige com regras fixas: a mesma entrega sempre dá o mesmo resultado.",
-        "ai": "Com IA",
-        "aiHelp": "Uma IA corrige seguindo os critérios do seu professor; por isso vem com o que encontrou no seu código."
-      },
-      "measuredBy": {
-        "SANDBOX": "Executando seu código com casos de teste",
-        "STATIC": "Lendo seu código, sem executá-lo"
-      },
-      "facts": {
-        "grader": "Correção",
-        "measuredBy": "Como é medido",
-        "criterion": "Critério",
-        "minimum": "Mínimo",
-        "minimumValue": "{{ value }} / 100",
-        "minimumCorrectness": "{{ value }} / 100 para que as outras avaliações somem",
-        "configuredWeight": "Peso configurado",
-        "styleChecks": "Critérios de estilo",
-        "contribution": "Soma"
-      },
-      "account": {
-        "graded": "{{ score }} × {{ weight }} % = {{ contribution }} pontos",
-        "notGraded": "{{ state }} · vale {{ weight }} % do resultado",
-        "capped": "Não soma porque a correção ficou abaixo do seu mínimo."
-      },
-      "description": {
-        "CORRECTNESS": "Quantos casos de teste sua solução passa. É a avaliação principal: abaixo do seu mínimo, as outras não somam.",
-        "PERFORMANCE": "Tempo de execução e memória da sua solução nos casos de teste.",
-        "COMPLEXITY": "Complexidade estrutural do seu código: aninhamento e ramificações.",
-        "STYLE": "Convenções de nomes e tamanho dos métodos.",
-        "CUSTOM_CRITERIA": "Critérios que seu professor configurou para este desafio."
-      },
-      "total": {
-        "quality": "Qualidade técnica",
-        "criteria": "Resultado da correção"
-      },
-      "rectified": {
-        "title": "A nota foi retificada depois desta correção",
-        "body": "A divisão mostra a correção original; a nota vigente é a do cabeçalho."
-      }
-    },
-    "resultSummary": {
-      "checksLabel": "Motivos do resultado",
-      "status": {
-        "pass": "Cumprido:",
-        "fail": "Não cumprido:",
-        "pending": "Pendente:",
-        "off": "Não soma:"
-      },
-      "result": "Resultado do desafio",
-      "pending": "Pendente",
-      "notCourseGrade": "Não é sua nota da disciplina",
-      "experience": "Experiência",
-      "experienceEarned": "XP ganha",
-      "noExperience": "Sem XP",
-      "thisAttempt": "nesta tentativa",
-      "whenDone": "ao terminar",
-      "coins": "+{{ value }} moedas",
-      "verdict": {
-        "passed": "Você foi aprovado no desafio.",
-        "passedOver": "Você superou os {{ value }} pontos e cumpriu todas as condições.",
-        "failed": "Você não foi aprovado no desafio.",
-        "failedUnder": "Seu resultado não chegou aos {{ value }} pontos.",
-        "failedMinimum": "Seu resultado supera os {{ value }} pontos, mas {{ names }} ficou abaixo do seu mínimo.",
-        "failedMinimumOnly": "{{ names }} ficou abaixo do seu mínimo.",
-        "pending": "A correção ainda não terminou."
-      },
-      "check": {
-        "over": "Mais de {{ value }} pontos",
-        "atLeast": "{{ value }} pontos ou mais",
-        "minimum": "{{ name }}: pelo menos {{ value }}",
-        "percent": "{{ value }} %",
-        "pending": "Pendente",
-        "capped": "{{ name }} não soma (correção abaixo do mínimo)"
-      },
-      "segmentPending": "pendente",
-      "marker": {
-        "over": "Para aprovar: mais de {{ value }}",
-        "atLeast": "Para aprovar: {{ value }} ou mais"
-      },
-      "gateFlag": "{{ name }} abaixo do mínimo",
-      "barTotal": "Total {{ value }} de 100"
     }
   },
   "challengeForm": {
@@ -2939,7 +2948,6 @@
     "challenge": "Desafio",
     "breadcrumb": "Acompanhamento",
     "back": "Voltar ao desafio",
-    "backToCourse": "Voltar ao curso",
     "navigation": "Trilha de navegação",
     "cohort": "Curso",
     "missingContextTitle": "Falta o contexto do curso",
@@ -2959,10 +2967,6 @@
     "finished": "Concluído",
     "finishedHint": "Inclui cancelado, expirado e abandonado",
     "notStarted": "Sem começar",
-    "appealedQuestions": "Perguntas com recurso",
-    "appealsTooltip": "Recursos de alunos pendentes de revisão neste questionário",
-    "appealsError": "Não foi possível consultar os recursos",
-    "appealsNoContent": "Sem questionário associado",
     "summaryNote": "O resumo conta alunos únicos com base na última tentativa; A tabela mostra uma linha por tentativa. Inclui inscritos ativos e históricos com tentativas. A pontuação é o valor informado pelo corretor, sem escala fixa.",
     "otherCount": "Outros estados: {{ count }}.",
     "empty": "Não há alunos nem entregas",
@@ -3014,7 +3018,12 @@
     },
     "viewDelivery": "Ver entrega",
     "viewDeliveryFor": "Consulte entrega de {{ label }}",
-    "unknownTitle": "Desafio"
+    "unknownTitle": "Desafio",
+    "backToCourse": "Voltar ao curso",
+    "appealedQuestions": "Perguntas com recurso",
+    "appealsTooltip": "Recursos de alunos pendentes de revisão neste questionário",
+    "appealsError": "Não foi possível consultar os recursos",
+    "appealsNoContent": "Sem questionário associado"
   },
   "challengeLibrary": {
     "title": "Biblioteca de Desafios",
@@ -6407,10 +6416,6 @@
           "VISIBLE": "Lance visível",
           "BLIND": "Lance cego"
         },
-        "modeShort": {
-          "VISIBLE": "Visível",
-          "BLIND": "Cego"
-        },
         "sort": {
           "schedule": "Fechar para abrir ou fechar",
           "updated": "Última edição",
@@ -6450,7 +6455,6 @@
           "hidden": "Escondido até fechar",
           "hiddenShort": "Oculto",
           "none": "Ainda sem ofertas",
-          "noneShort": "Nenhuma oferta",
           "deserted": "Ninguém deu lance"
         },
         "base": "Base: {{ amount }}",
@@ -6462,15 +6466,6 @@
         "notScheduled": "Não programado",
         "countdown": "Tempo restante",
         "countdownEnded": "Fechando",
-        "table": {
-          "caption": "Leilões",
-          "lot": "Lote",
-          "status": "Estado",
-          "mode": "Modalidade",
-          "best": "Melhor oferta",
-          "ends": "Encerramento",
-          "actions": "Ações"
-        },
         "actions": {
           "openNow": "Abrir agora",
           "schedule": "Agendar",
@@ -6478,7 +6473,8 @@
           "discard": "Descartar rascunho",
           "detail": "Ver detalhes",
           "cancel": "Cancelar leilão",
-          "cancelShort": "Cancelar"
+          "cancelShort": "Cancelar",
+          "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
           "openTitle": "Abrir leilão agora?",
@@ -6999,6 +6995,13 @@
       "page": "{{ page }}/{{ total }}",
       "previousPage": "Mensagens anteriores",
       "nextPage": "Próximas mensagens",
+      "coursesLabel": "Cursos",
+      "allCourses": "Todos os cursos",
+      "selectPeople": "Selecionar pessoas",
+      "selectAll": "Selecionar tudo",
+      "emptyPeople": "Não há pessoas neste curso.",
+      "selectedSingular": "{{ count }} selecionado",
+      "selectedPlural": "{{ count }} selecionado",
       "sending": "Enviando…",
       "partial": "Chegou a {{ sent }} de {{ total }} pessoas",
       "failedRecipients": "Não chegou a: {{ names }}. Você pode escrever para elas pelo chat individual.",
@@ -7018,13 +7021,6 @@
       "cancel": "Cancelar",
       "deleted": "Você excluiu a difusão {{ name }}",
       "deleteFailed": "Não conseguimos excluir a difusão. Ela continua no seu histórico: tente novamente em um momento.",
-      "coursesLabel": "Cursos",
-      "allCourses": "Todos os cursos",
-      "selectPeople": "Selecionar pessoas",
-      "selectAll": "Selecionar tudo",
-      "emptyPeople": "Não há pessoas neste curso.",
-      "selectedSingular": "{{ count }} selecionado",
-      "selectedPlural": "{{ count }} selecionado",
       "errors": {
         "title": "A mensagem não foi enviada",
         "validation": "Revise o nome, a mensagem e as pessoas escolhidas.",
@@ -7086,6 +7082,9 @@
       }
     },
     "desk": {
+      "adminsLoadErrorTitle": "Não conseguimos carregar a Administração",
+      "adminsLoadErrorBody": "Não foi possível consultar o diretório. Tente novamente para voltar a buscar administradores.",
+      "adminsLoading": "Carregando administradores",
       "railLabel": "Cursos e pessoas",
       "title": "Bate-papo",
       "loadingPeople": "Carregando pessoas",
@@ -8036,16 +8035,6 @@
     "authorUnavailable": "Autor não disponível no momento"
   },
   "admin": {
-    "teamNames": {
-      "T01": "Usuários",
-      "T02": "Cursos",
-      "T03": "Desafios",
-      "T05": "Práticos",
-      "T07": "Avaliação com IA",
-      "T08": "Banco",
-      "T10": "Roadmap",
-      "T12": "Backoffice"
-    },
     "placeholder": {
       "title": "Seção em construção",
       "description": "Esta seção está em construção. A equipe irá concluí-lo em breve."
@@ -8345,21 +8334,6 @@
         }
       },
       "createThreshold": "Novo limite",
-      "new": "Novo",
-      "newItem": {
-        "title": "Novo",
-        "subtitle": "Escolha o que deseja criar.",
-        "question": "O que você deseja criar?",
-        "close": "Fechar",
-        "alert": {
-          "title": "Novo alerta",
-          "description": "Um aviso para alunos de um curso, sem limite envolvido."
-        },
-        "threshold": {
-          "title": "Novo limite",
-          "description": "O intervalo aceitável de um indicador; fora dele, um alerta é disparado."
-        }
-      },
       "thresholdsCaption": "Limites de alerta configurados",
       "manual": {
         "create": "Novo alerta",
@@ -8499,6 +8473,21 @@
         "breached": "O valor registrado ({{ value }}) violou o limite configurado.",
         "noMin": "sem mín.",
         "noMax": "sem máx."
+      },
+      "new": "Novo",
+      "newItem": {
+        "title": "Novo",
+        "subtitle": "Escolha o que deseja criar.",
+        "question": "O que você deseja criar?",
+        "close": "Fechar",
+        "alert": {
+          "title": "Novo alerta",
+          "description": "Um aviso para alunos de um curso, sem limite envolvido."
+        },
+        "threshold": {
+          "title": "Novo limite",
+          "description": "O intervalo aceitável de um indicador; fora dele, um alerta é disparado."
+        }
       }
     },
     "reportBuilder": {
@@ -8721,9 +8710,6 @@
       }
     },
     "parameterEditor": {
-      "reasonTooLong": "O motivo não pode ultrapassar {{ max }} caracteres.",
-      "lowXpLine": "“{{ name }}” concede {{ xp }}, menos que {{ bases }}.",
-      "discardMessage": "Se sair agora, as alterações serão perdidas. Para salvá-las, volte ao formulário e pressione “Salvar alteração”.",
       "removeAria": "Excluir {{ name }}",
       "newOption": "a nova opção",
       "frequencyLabel": "Frequência de atualização",
@@ -8739,7 +8725,10 @@
       "addOption": "Adicionar opção",
       "newNumericValueLabel": "Novo valor numérico",
       "newNumericValuePlaceholder": "Insira o novo valor numérico",
-      "newTextValueLabel": "Novo valor de texto"
+      "newTextValueLabel": "Novo valor de texto",
+      "reasonTooLong": "O motivo não pode ultrapassar {{ max }} caracteres.",
+      "lowXpLine": "“{{ name }}” concede {{ xp }}, menos que {{ bases }}.",
+      "discardMessage": "Se sair agora, as alterações serão perdidas. Para salvá-las, volte ao formulário e pressione “Salvar alteração”."
     },
     "kpiDashboard": {
       "title": "KPIs de satisfação",
@@ -9146,6 +9135,8 @@
       "emptyEnabled": "Ainda não há e-mails ativados.",
       "pageStatus": "Página {{ page }} de {{ pages }} · {{ count }} e-mails",
       "noun": "e-mails",
+      "nounRequests": "solicitações",
+      "requestsRange": "Mostrando {{ from }}–{{ to }} de {{ total }} solicitações",
       "approveNote": "Após a aprovação, o e-mail é habilitado como",
       "approve": "Aprovar",
       "reject": "Rejeitar",
@@ -9358,7 +9349,9 @@
           "funded": "Contribuído",
           "consumed": "Consumido",
           "remaining": "Restante",
-          "noFunds": "Nenhum fundo aportado"
+          "noFunds": "Nenhum fundo aportado",
+          "undeclaredOne": "1 fornecedor com uso não tem fundos declarados: seu consumo não tem saldo do qual ser descontado.",
+          "undeclaredMany": "{{ count }} fornecedores com uso não têm fundos declarados: seu consumo não tem saldo do qual ser descontado."
         },
         "empty": {
           "title": "Nenhum consumo este mês",
@@ -9760,6 +9753,102 @@
     },
     "backoffice": {
       "ingestion": {
+        "eventsCaption": "Últimos eventos de ingestão de tópicos",
+        "noEventsTitle": "Nenhum evento de ingestão",
+        "noEventsDescription": "Nenhum evento ainda foi registrado para esta seleção.",
+        "statusLabel": "Estado",
+        "statusProcessed": "Processados",
+        "statusDuplicate": "Duplicados",
+        "statusError": "Com erro",
+        "clearFilters": "Limpar filtros",
+        "noFilterResultsTitle": "Nenhum resultado para os filtros selecionados",
+        "noFilterResultsDescription": "Tente alterar ou limpar os filtros de status aplicados.",
+        "colEvent": "Evento",
+        "colStatus": "Estado",
+        "colRegisteredDate": "Data de registro",
+        "colScope": "Escopo",
+        "scopePlatform": "Plataforma / Global",
+        "scopeUnknown": "Sem dados",
+        "noSourcesTitle": "Sem fontes de ingestão",
+        "noSourcesDescription": "O back-end não relatou nenhuma fonte de evento.",
+        "summaryCaption": "Resumo das fontes de ingestão",
+        "colTopic": "Tema",
+        "colLastEvent": "Último evento",
+        "colLastHour": "Última hora",
+        "colProcessed": "Processados",
+        "colDuplicates": "Duplicados",
+        "colErrors": "Erros",
+        "colErrorRatio": "Taxa de erro",
+        "viewEvents": "Ver eventos",
+        "viewEventsOf": "Ver eventos de {{ name }}",
+        "thresholdNote": "Atrasado: mais de {{ minutes }} min sem receber eventos.",
+        "inLastHour": "na última hora",
+        "errorsHistorical": "de erros (histórico)",
+        "withError": "com erro",
+        "unprocessedEvents": "Eventos que não puderam ser processados",
+        "ageMinutes": "{{ minutes }} minutos atrás",
+        "ageHours": "{{ hours }} horas atrás",
+        "ageHoursMinutes": "{{ hours }} h {{ minutes }} minuto atrás",
+        "ageDays": "{{ days }} dias atrás",
+        "ageNone": "—",
+        "summaryAllGood": "Todos em dia",
+        "summaryLate": "{{ late }} de {{ total }}  {{ lateWord }}",
+        "summaryDegraded": "{{ degraded }} de {{ total }} com erros",
+        "summaryBoth": "{{ late }} de {{ total }}  {{ lateWord }} e {{ degraded }} com erros",
+        "delayedSingular": "tarde",
+        "delayedPlural": "tarde",
+        "viewMode": "Modo de exibição",
+        "viewCardsLabel": "Cartões",
+        "viewCards": "Ver como cartões",
+        "viewListLabel": "Tabela",
+        "viewList": "Ver como tabela",
+        "viewEventsOfWithStatus": "Ver eventos de {{ name }}, status {{ status }}",
+        "pageTitle": "Monitor de dados",
+        "pageDescription": "Veja atividades recentes, status e erros para cada fonte de evento.",
+        "actionsHeader": "Ações",
+        "topics": "Tópicos",
+        "notUpdatedTitle": "Não atualizado",
+        "freshnessFailed": "Não foi possível atualizar a atualização; Os últimos dados recebidos são exibidos.",
+        "eventsFailed": "Os eventos não puderam ser atualizados; Os últimos recebidos são mostrados.",
+        "loadEventsError": "Não foi possível carregar os eventos de ingestão. Toque em Tentar novamente; Se isso ainda acontecer, verifique sua conexão.",
+        "loadingEvents": "Carregando eventos de ingestão...",
+        "loadingFreshness": "Carregando atualizações por tópico...",
+        "freshnessLoadError": "Não foi possível carregar a atualização por tópico. Toque em Tentar novamente; Se isso ainda acontecer, verifique sua conexão.",
+        "eventsErrorTitle": "Não foi possível carregar os eventos",
+        "freshnessErrorTitle": "Não foi possível carregar a atualização por tópico",
+        "retry": "Tentar novamente",
+        "help": {
+          "dataMonitor": {
+            "title": "Monitor de dados",
+            "step1": "Apresenta os eventos que os restantes temas da plataforma enviam para o Backoffice, agrupados pelo tema que os publica.",
+            "step2": "Processados são os eventos aceitos; Duplicatas, reenvios de um evento já recebido, que são descartados; Erros, aqueles que não puderam ser processados.",
+            "step3": "São totais acumulados. O último minuto conta aqueles aceitos nos últimos 60 minutos. A tela é atualizada a cada 5 segundos durante a visualização."
+          },
+          "sourceStates": {
+            "title": "Status de cada tópico",
+            "step1": "Atrasado: Mais minutos do que o limite de atualização (PAR-23, 15 por padrão) se passaram sem eventos aceitos. Nenhum evento: O tópico ainda não possui eventos aceitos.",
+            "step2": "Falha: você está atualizado, mas mais de 5% dos seus eventos falharam. A taxa de erro é Erros ÷ (Processados + Erros) desde o início; duplicatas não contam.",
+            "step3": "Atualizado: eventos recebidos dentro do limite e não mais que 5% falharam. Os tópicos que precisam de atenção aparecem primeiro."
+          }
+        },
+        "health": {
+          "noEvents": {
+            "label": "Nenhum evento",
+            "detail": "Sem eventos: Esta fonte ainda não publicou nenhum evento."
+          },
+          "delayed": {
+            "label": "Atrasado"
+          },
+          "withErrors": {
+            "label": "Com erros",
+            "detail": "Falha: Mais de {{ percent }} % dos eventos recebidos falharam (histórico)."
+          },
+          "upToDate": {
+            "label": "Atualizado",
+            "detail": "Atualizado: eventos recebidos nos últimos {{ minutes }} min.",
+            "detailWithErrors": "Atualizado: você recebeu eventos nos últimos {{ minutes }} minutos e não mais do que {{ percent }}% dos seus eventos falharam."
+          }
+        },
         "freshnessBadge": {
           "notUpdated": "Sem atualizar",
           "refreshFailed": "Não foi possível atualizar a atualidade dos dados. Último estado conhecido: {{ status }}.",
@@ -9940,102 +10029,6 @@
           "UNASSIGNED": "desatribuído",
           "UPDATED": "atualizado",
           "USER": "usuário"
-        },
-        "eventsCaption": "Últimos eventos de ingestão de tópicos",
-        "noEventsTitle": "Nenhum evento de ingestão",
-        "noEventsDescription": "Nenhum evento ainda foi registrado para esta seleção.",
-        "statusLabel": "Estado",
-        "statusProcessed": "Processados",
-        "statusDuplicate": "Duplicados",
-        "statusError": "Com erro",
-        "clearFilters": "Limpar filtros",
-        "noFilterResultsTitle": "Nenhum resultado para os filtros selecionados",
-        "noFilterResultsDescription": "Tente alterar ou limpar os filtros de status aplicados.",
-        "colEvent": "Evento",
-        "colStatus": "Estado",
-        "colRegisteredDate": "Data de registro",
-        "colScope": "Escopo",
-        "scopePlatform": "Plataforma / Global",
-        "scopeUnknown": "Sem dados",
-        "noSourcesTitle": "Sem fontes de ingestão",
-        "noSourcesDescription": "O back-end não relatou nenhuma fonte de evento.",
-        "summaryCaption": "Resumo das fontes de ingestão",
-        "colTopic": "Tema",
-        "colLastEvent": "Último evento",
-        "colLastHour": "Última hora",
-        "colProcessed": "Processados",
-        "colDuplicates": "Duplicados",
-        "colErrors": "Erros",
-        "colErrorRatio": "Taxa de erro",
-        "viewEvents": "Ver eventos",
-        "viewEventsOf": "Ver eventos de {{ name }}",
-        "thresholdNote": "Atrasado: mais de {{ minutes }} min sem receber eventos.",
-        "inLastHour": "na última hora",
-        "errorsHistorical": "de erros (histórico)",
-        "withError": "com erro",
-        "unprocessedEvents": "Eventos que não puderam ser processados",
-        "ageMinutes": "{{ minutes }} minutos atrás",
-        "ageHours": "{{ hours }} horas atrás",
-        "ageHoursMinutes": "{{ hours }} h {{ minutes }} minuto atrás",
-        "ageDays": "{{ days }} dias atrás",
-        "ageNone": "—",
-        "summaryAllGood": "Todos em dia",
-        "summaryLate": "{{ late }} de {{ total }}  {{ lateWord }}",
-        "summaryDegraded": "{{ degraded }} de {{ total }} com erros",
-        "summaryBoth": "{{ late }} de {{ total }}  {{ lateWord }} e {{ degraded }} com erros",
-        "delayedSingular": "tarde",
-        "delayedPlural": "tarde",
-        "viewMode": "Modo de exibição",
-        "viewCardsLabel": "Cartões",
-        "viewCards": "Ver como cartões",
-        "viewListLabel": "Tabela",
-        "viewList": "Ver como tabela",
-        "viewEventsOfWithStatus": "Ver eventos de {{ name }}, status {{ status }}",
-        "pageTitle": "Monitor de dados",
-        "pageDescription": "Veja atividades recentes, status e erros para cada fonte de evento.",
-        "actionsHeader": "Ações",
-        "topics": "Tópicos",
-        "notUpdatedTitle": "Não atualizado",
-        "freshnessFailed": "Não foi possível atualizar a atualização; Os últimos dados recebidos são exibidos.",
-        "eventsFailed": "Os eventos não puderam ser atualizados; Os últimos recebidos são mostrados.",
-        "loadEventsError": "Não foi possível carregar os eventos de ingestão. Toque em Tentar novamente; Se isso ainda acontecer, verifique sua conexão.",
-        "loadingEvents": "Carregando eventos de ingestão...",
-        "loadingFreshness": "Carregando atualizações por tópico...",
-        "freshnessLoadError": "Não foi possível carregar a atualização por tópico. Toque em Tentar novamente; Se isso ainda acontecer, verifique sua conexão.",
-        "eventsErrorTitle": "Não foi possível carregar os eventos",
-        "freshnessErrorTitle": "Não foi possível carregar a atualização por tópico",
-        "retry": "Tentar novamente",
-        "help": {
-          "dataMonitor": {
-            "title": "Monitor de dados",
-            "step1": "Apresenta os eventos que os restantes temas da plataforma enviam para o Backoffice, agrupados pelo tema que os publica.",
-            "step2": "Processados são os eventos aceitos; Duplicatas, reenvios de um evento já recebido, que são descartados; Erros, aqueles que não puderam ser processados.",
-            "step3": "São totais acumulados. O último minuto conta aqueles aceitos nos últimos 60 minutos. A tela é atualizada a cada 5 segundos durante a visualização."
-          },
-          "sourceStates": {
-            "title": "Status de cada tópico",
-            "step1": "Atrasado: Mais minutos do que o limite de atualização (PAR-23, 15 por padrão) se passaram sem eventos aceitos. Nenhum evento: O tópico ainda não possui eventos aceitos.",
-            "step2": "Falha: você está atualizado, mas mais de 5% dos seus eventos falharam. A taxa de erro é Erros ÷ (Processados + Erros) desde o início; duplicatas não contam.",
-            "step3": "Atualizado: eventos recebidos dentro do limite e não mais que 5% falharam. Os tópicos que precisam de atenção aparecem primeiro."
-          }
-        },
-        "health": {
-          "noEvents": {
-            "label": "Nenhum evento",
-            "detail": "Sem eventos: Esta fonte ainda não publicou nenhum evento."
-          },
-          "delayed": {
-            "label": "Atrasado"
-          },
-          "withErrors": {
-            "label": "Com erros",
-            "detail": "Falha: Mais de {{ percent }} % dos eventos recebidos falharam (histórico)."
-          },
-          "upToDate": {
-            "label": "Atualizado",
-            "detail": "Atualizado: eventos recebidos nos últimos {{ minutes }} min.",
-            "detailWithErrors": "Atualizado: você recebeu eventos nos últimos {{ minutes }} minutos e não mais do que {{ percent }}% dos seus eventos falharam."
-          }
         }
       },
       "title": "Backoffice",
@@ -10522,15 +10515,6 @@
         "updatedAt": "Atualizado {{ time }}"
       },
       "audit": {
-        "errors": {
-          "invalidFilter": "Algum filtro da busca não é válido. Revise as datas e os demais filtros e busque novamente.",
-          "invalidSession": "Sua sessão não é válida. Faça login novamente.",
-          "forbidden": "Você não tem permissão para ver a auditoria administrativa.",
-          "network": "Não conseguimos nos conectar ao Backoffice. Verifique sua conexão com a internet e tente novamente.",
-          "unavailable": "O Backoffice não está disponível. Tente novamente em alguns minutos.",
-          "timeout": "O Backoffice não conseguiu devolver o histórico de auditoria a tempo. Tente novamente em instantes.",
-          "generic": "Não foi possível carregar a auditoria administrativa. Tente novamente em instantes; se continuar acontecendo, avise a equipe do Backoffice."
-        },
         "events": {
           "parameterChanged": "Alteração de parâmetro",
           "parameterConfirmed": "Parâmetro confirmado",
@@ -10587,18 +10571,16 @@
           "navLabel": "Paginação de auditoria"
         },
         "export": {
-          "truncated": "Foram exportados os primeiros {{ max }} registros. Restrinja os filtros para exportar o restante.",
           "label": "Exportar",
           "exporting": "Exportando…",
           "groupLabel": "Exporte a auditoria vazada; JSON e CSV até {{ max }} registros",
           "pdfFailed": "Não foi possível gerar o PDF da auditoria. Tente novamente em alguns minutos.",
-          "pdfTimeout": "O PDF está demorando mais que o esperado. Tente novamente em alguns minutos."
+          "pdfTimeout": "O PDF está demorando mais que o esperado. Tente novamente em alguns minutos.",
+          "truncated": "Foram exportados os primeiros {{ max }} registros. Restrinja os filtros para exportar o restante."
         },
         "table": {
           "caption": "Histórico de auditoria administrativa",
           "loading": "Carregando histórico de auditoria…",
-          "range": "Mostrando {{ from }}–{{ to }} de {{ total }}",
-          "rangeOpen": "Mostrando {{ from }}–{{ to }}",
           "columns": {
             "occurredAt": "Quando",
             "user": "Usuário",
@@ -10617,7 +10599,9 @@
           "changedFields": "Campos que foram alterados: {{ count }}",
           "removedFields": "Campos removidos: {{ count }}",
           "createdValue": "Novo: {{ value }}",
-          "removedValue": "Removido: {{ value }}"
+          "removedValue": "Removido: {{ value }}",
+          "range": "Mostrando {{ from }}–{{ to }} de {{ total }}",
+          "rangeOpen": "Mostrando {{ from }}–{{ to }}"
         },
         "diff": {
           "heading": "Antes e depois",
@@ -10666,6 +10650,15 @@
           "futureDate": "Você não pode escolher uma data futura.",
           "entity": "Entidade/Tema",
           "allEntities": "Todos os tópicos"
+        },
+        "errors": {
+          "invalidFilter": "Algum filtro da busca não é válido. Revise as datas e os demais filtros e busque novamente.",
+          "invalidSession": "Sua sessão não é válida. Faça login novamente.",
+          "forbidden": "Você não tem permissão para ver a auditoria administrativa.",
+          "network": "Não conseguimos nos conectar ao Backoffice. Verifique sua conexão com a internet e tente novamente.",
+          "unavailable": "O Backoffice não está disponível. Tente novamente em alguns minutos.",
+          "timeout": "O Backoffice não conseguiu devolver o histórico de auditoria a tempo. Tente novamente em instantes.",
+          "generic": "Não foi possível carregar a auditoria administrativa. Tente novamente em instantes; se continuar acontecendo, avise a equipe do Backoffice."
         }
       },
       "notifications": {
@@ -11040,6 +11033,23 @@
         "readOnlyNoteWithKey": "O modelo da plataforma é definido pela administração. Se desejar, você pode usar sua própria chave neste curso.",
         "keyAction": "Usar minha chave",
         "platformTest": "A administração prova isso",
+        "chat": {
+          "heading": "Teste de chat",
+          "open": "Testar no chat",
+          "openSlot": "Testar no chat {{ slot }}",
+          "messageLabel": "Mensagem de teste",
+          "placeholder": "Escreva uma mensagem para o modelo…",
+          "hint": "Enter envia a mensagem; Shift + Enter adiciona uma quebra de linha.",
+          "send": "Enviar",
+          "sending": "Enviando…",
+          "thinking": "Aguardando a resposta…",
+          "tokens": "Tokens: {{ input }} de entrada, {{ output }} de saída",
+          "errorTitle": "Não foi possível concluir o teste",
+          "error": "Não foi possível concluir a resposta do modelo. Tente novamente.",
+          "emptyMessage": "Escreva uma mensagem antes de enviar.",
+          "empty": "O modelo não retornou texto.",
+          "tooLong": "A mensagem é muito longa (máximo {{ max }} caracteres)."
+        },
         "notOffered": "O fornecedor não oferece mais este modelo",
         "notApplied": "As alterações não serão aplicadas até que você salve.",
         "discard": "Descartar",
@@ -11943,7 +11953,26 @@
         "courseCol": "Curso",
         "coinsCol": "Moedas disponíveis",
         "livesCol": "Vidas"
+      },
+      "filters": {
+        "label": "Filtragem por data",
+        "from": "Desde",
+        "to": "Até",
+        "reset": "Redefinir para uma semana",
+        "missing": "Preencha a data de início e de término.",
+        "reversed": "A data de término não pode ser anterior à data de início.",
+        "future": "O período não pode incluir datas futuras."
       }
+    },
+    "teamNames": {
+      "T01": "Usuários",
+      "T02": "Cursos",
+      "T03": "Desafios",
+      "T05": "Práticos",
+      "T07": "Avaliação com IA",
+      "T08": "Banco",
+      "T10": "Roadmap",
+      "T12": "Backoffice"
     }
   },
   "onboarding": {
@@ -13458,6 +13487,17 @@
         "step1": "Em Em andamento você vê as disciplinas ativas que está cursando agora e em Histórico as disciplinas arquivadas cursadas para consultar seu material e suas anotações.",
         "step2": "Você pode alternar a visualização entre cartões, linhas ou porta 3D.",
         "step3": "Se você ativar \"Cursos abertos no Modo Aventura\", ao entrar em um percurso você vai diretamente para o mapa de desafio interativo em vez do painel clássico."
+      },
+      "aiStudentAvailableCredits": {
+        "title": "Créditos disponíveis",
+        "step1": "Créditos que o aluno pode usar agora.",
+        "step2": "O consumo e as reservas já foram descontados.",
+        "step3": "Ver 0 nem sempre impede o uso da IA: a disponibilidade é verificada em cada solicitação."
+      },
+      "aiReservedCredits": {
+        "title": "Créditos reservados",
+        "step1": "Créditos retidos enquanto uma operação de IA está em andamento ou aguardando conciliação.",
+        "step2": "Não são consumo definitivo: ao concluir, são confirmados ou liberados."
       }
     },
     "common": {
@@ -13479,6 +13519,7 @@
       "ARCHIVED": "Arquivado"
     },
     "list": {
+      "loadingAria": "Carregando cursos",
       "student": {
         "loading": "Carregando seus cursos...",
         "errorTitle": "Erro ao carregar seus cursos",
@@ -13539,12 +13580,12 @@
         "deactivateDraft": "Não foi possível cancelar a inscrição do rascunho do curso.",
         "createSubject": "Verifique se o backend está ativo e se a instituição existe.",
         "loadSubjects": "Os cursos base não puderam ser carregados. Verifique se o back-end está ativo.",
-        "loadCohortOptions": "Não foi possível carregar as opções para criar o período letivo. Tente novamente.",
         "createCourse": "Verifique se o backend está ativo e se os dados do curso são válidos.",
         "cloneCourse": "O curso não pôde ser clonado. Verifique se o backend está ativo e os dados são válidos.",
         "createCourseForbidden": "Sua função não pode criar cursos. Peça a um gerente da sua instituição para fazer isso.",
         "createSubjectForbidden": "Sua função não pode criar disciplinas. Peça a um gestor da sua instituição que o faça.",
-        "deactivateDraftForbidden": "Você não tem permissão para excluir este rascunho."
+        "deactivateDraftForbidden": "Você não tem permissão para excluir este rascunho.",
+        "loadCohortOptions": "Não foi possível carregar as opções para criar o período letivo. Tente novamente."
       }
     },
     "card": {
@@ -14017,10 +14058,6 @@
         "title": "Correção pendente",
         "description": "Respostas abertas a desafios teóricos aguardando nota."
       },
-      "gradesAppeals": {
-        "title": "Recursos",
-        "description": "Notas de perguntas abertas que os alunos pediram para revisar."
-      },
       "groups": {
         "title": "Grupos",
         "description": "Criação de grupos e administração de seus alunos."
@@ -14088,6 +14125,10 @@
       "calibrationOverlay": {
         "title": "Editor de rubricas do desafio",
         "description": "Dimensões, pesos e publicação da rubrica de um desafio"
+      },
+      "gradesAppeals": {
+        "title": "Recursos",
+        "description": "Notas de perguntas abertas que os alunos pediram para revisar."
       }
     },
     "archiveErrors": {
@@ -14158,7 +14199,6 @@
       "activatedBody": "O curso estava ativo e seu código de convite foi gerado corretamente.",
       "clonedBody": "Curso clonado com sucesso.",
       "cloneError": "O curso não pôde ser clonado.",
-      "cloneOptionsError": "Não foi possível carregar as opções para clonar o curso. Tente novamente.",
       "readOnlyArchived": "O curso está arquivado: suas configurações não podem mais ser modificadas.",
       "readOnlyAccess": "Você tem acesso somente leitura a este curso: você pode ver suas configurações, mas não pode modificá-las.",
       "activationErrors": {
@@ -14262,6 +14302,7 @@
       },
       "aiRequested": "Pedido de IA registrado. A IA liga sozinha quando a calibração estiver ativa.",
       "aiRequestOnSave": "Sem uma calibração aprovada, o salvamento registra a solicitação de IA e é ativado quando a calibração se torna ativa.",
+      "cloneOptionsError": "Não foi possível carregar as opções para clonar o curso. Tente novamente.",
       "activationReadiness": {
         "title": "Status dos requisitos para ativação",
         "description": "Revise as condições prévias antes de definir a turma como Ativa.",
@@ -17473,7 +17514,11 @@
       "requiredLegend": "Os campos com * são obrigatórios.",
       "topUpReason": "Aumento uniforme na tarefa solicitada pelo professor da coorte.",
       "tooMany": "A operação atende até 500 alunos ativos.",
-      "partial": "Recarga confirmada para {{ success }} aluno(s); {{ failed }} pendente(s). Tente novamente a mesma quantia para continuar sem repetir as recargas confirmadas."
+      "partial": "Recarga confirmada para {{ success }} aluno(s); {{ failed }} pendente(s). Tente novamente a mesma quantia para continuar sem repetir as recargas confirmadas.",
+      "periodTitle": "Consumo do período",
+      "appliedRange": "Período aplicado: de {{ from }} a {{ to }} (UTC).",
+      "periodCost": "Custo estimado do período (USD)",
+      "overviewHint": "Totais desde o início do curso; não mudam com o período escolhido."
     },
     "preview": {
       "routeTitle": "Visualização do arquivo",
@@ -17573,6 +17618,11 @@
         "maxSize": "Até {{ mb }} MB",
         "rejectionMessage": "O arquivo {{ name }} excede o limite de {{ mb }} MB. Selecione um arquivo mais leve ou comprima-o antes de continuar."
       }
+    },
+    "aiSections": {
+      "label": "Seções de IA do curso",
+      "consumption": "Consumo",
+      "credits": "Créditos"
     }
   },
   "attemptLaunch": {
@@ -18473,11 +18523,6 @@
     }
   },
   "manualCorrection": {
-    "help": {
-      "title": "Correção de perguntas abertas",
-      "step1": "Aqui estão as respostas abertas dos seus questionários, agrupadas por desafio. Não é mostrado quem as escreveu, para que a correção seja justa.",
-      "step2": "As sugestões da IA só você vê: o aluno vê apenas a nota e o retorno que você escrever."
-    },
     "title": "Correção pendente",
     "expiredTitle": "Prazo de correção expirou",
     "expiredBody": "A tentativa já foi encerrada sem nota, então aquela resposta saiu da sua fila e a nota não foi salva.",
@@ -18521,6 +18566,20 @@
       "lessThanHour": "em menos de 1 hora",
       "hours": "em {{ hours }} horas",
       "days": "em {{ days }} dias"
+    },
+    "validation": {
+      "reasonRequired": "Escreva o motivo da modificação.",
+      "reasonTooShort": "O motivo deve ter pelo menos {{ min }} caracteres.",
+      "reasonInvalid": "Escreva um motivo válido com uma explicação clara.",
+      "reasonRejected": "O servidor rejeitou o motivo. Verifique o texto e tente novamente.",
+      "gradeRequired": "Escreva a nota.",
+      "gradeRange": "A pontuação deve estar entre 0 e {{ max }}.",
+      "gradeDecimals": "Use até 2 casas decimais."
+    },
+    "help": {
+      "title": "Correção de perguntas abertas",
+      "step1": "Aqui estão as respostas abertas dos seus questionários, agrupadas por desafio. Não é mostrado quem as escreveu, para que a correção seja justa.",
+      "step2": "As sugestões da IA só você vê: o aluno vê apenas a nota e o retorno que você escrever."
     },
     "group": {
       "untitled": "Desafio {{ position }}",
@@ -18591,15 +18650,6 @@
       "replaceCancel": "Cancelar",
       "accept": "Aceitar sugestão",
       "acceptLabel": "Aceitar a sugestão da IA: {{ points }}"
-    },
-    "validation": {
-      "reasonRequired": "Escreva o motivo da modificação.",
-      "reasonTooShort": "O motivo deve ter pelo menos {{ min }} caracteres.",
-      "reasonInvalid": "Escreva um motivo válido com uma explicação clara.",
-      "reasonRejected": "O servidor rejeitou o motivo. Verifique o texto e tente novamente.",
-      "gradeRequired": "Escreva a nota.",
-      "gradeRange": "A pontuação deve estar entre 0 e {{ max }}.",
-      "gradeDecimals": "Use até 2 casas decimais."
     }
   },
   "roscoCreator": {
@@ -21254,43 +21304,6 @@
     "bank": "Banco de perguntas",
     "corrections": "Correção pendente",
     "integrity": "Revisão de integridade"
-  },
-  "teacherAppeals": {
-    "title": "Recursos pendentes",
-    "subtitle": "Os alunos pediram a revisão da nota. Não é mostrado quem recorreu.",
-    "countOne": "1 recurso pendente",
-    "countMany": "{{ count }} recursos pendentes",
-    "searching": "Buscando recursos...",
-    "loadErrorTitle": "Não foi possível trazer os recursos",
-    "loadErrorDescription": "Tente novamente em alguns segundos.",
-    "retry": "Tentar novamente",
-    "emptyTitle": "Você não tem recursos pendentes",
-    "emptyDescription": "Quando um aluno recorrer de uma nota, ele aparece aqui.",
-    "instructions": "Enunciado:",
-    "answer": "Resposta do aluno",
-    "noAnswer": "Sem resposta.",
-    "gradeAppealed": "Nota contestada: {{ points }} de {{ max }}",
-    "reason": "Motivo do aluno",
-    "decisionLabel": "Decisão",
-    "upheld": "Manter a nota",
-    "modified": "Alterar a nota",
-    "pointsLabel": "Nova nota (0 a {{ max }})",
-    "responseLabel": "Resposta para o aluno",
-    "responseHint": "Entre {{ min }} e {{ max }} caracteres. O aluno a lê.",
-    "resolve": "Resolver recurso",
-    "resolving": "Salvando...",
-    "resolvedTitle": "Recurso resolvido",
-    "resolvedUpheld": "A nota foi mantida.",
-    "resolvedModified": "A nota foi alterada.",
-    "staleTitle": "Esse recurso não está mais pendente",
-    "staleBody": "Outro docente já o resolveu. Atualizamos a caixa de entrada.",
-    "resolveFailed": "Não foi possível resolver o recurso.",
-    "validation": {
-      "decisionRequired": "Escolha se você mantém ou altera a nota.",
-      "responseRequired": "Escreva a resposta para o aluno.",
-      "responseTooShort": "A resposta deve ter pelo menos {{ min }} caracteres.",
-      "responseTooLong": "A resposta pode ter até {{ max }} caracteres."
-    }
   },
   "desktopOnly": {
     "title": "Requer um computador",
@@ -24059,7 +24072,6 @@
         "requiredText": "Preencha os campos marcados como obrigatórios.",
         "studentLabel": "Aluno",
         "studentPlaceholder": "Pesquise um aluno pelo nome",
-        "studentNumber": "Matrícula {{ number }}",
         "reasonLabel": "Motivo (opcional)",
         "reasonHint": "Por que você está designando este aluno? Até 1000 caracteres.",
         "reasonPlaceholder": "Por exemplo: participe muito e ajude nos fóruns",
@@ -24072,7 +24084,8 @@
           "studentRequired": "Escolha um aluno.",
           "reasonTooLong": "O motivo pode ter no máximo 1.000 caracteres.",
           "expiresAtPast": "A expiração deve ser uma data e hora futuras."
-        }
+        },
+        "studentNumber": "Matrícula {{ number }}"
       },
       "revoke": {
         "title": "Revogar {{ name }}",
@@ -24170,9 +24183,9 @@
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por tag {{ tag }}",
         "moreTags": "{{ count }} marca mais",
-        "votes": "votos",
-        "answers": "respostas",
-        "noAnswers": "sem respostas",
+        "votes": "Votos",
+        "answers": "Respostas",
+        "noAnswers": "Sem respostas",
         "oneAnswer": "1 resposta",
         "multipleAnswers": "{{ count }} respostas",
         "oneVote": "1 voto",
@@ -24184,8 +24197,8 @@
         "share": "Compartilhar",
         "shareCopied": "Copiamos o link da publicação.",
         "shareFailed": "O link não pôde ser copiado. Copie-o da barra de endereço.",
-        "images": "Imagens da publicação",
-        "files": "Arquivos da publicação"
+        "files": "Arquivos da publicação",
+        "images": "Imagens da publicação"
       },
       "search": {
         "label": "Pesquise no fórum",
@@ -24327,67 +24340,6 @@
         "dismissed": "Rejeitado",
         "audit": "Auditoria"
       },
-      "audit": {
-        "title": "Auditoria de Moderação",
-        "subtitle": "Histórico imutável de ações de moderação na turma",
-        "emptyTitle": "Nenhum registro de auditoria",
-        "emptyDescription": "Ainda não foram registradas ações de moderação nesta turma.",
-        "filterActionLabel": "Ação",
-        "filterActionAll": "Todas as ações",
-        "filterModeratorLabel": "Moderador",
-        "filterModeratorAll": "Todos os moderadores",
-        "filterReset": "Limpar filtros",
-        "filteredEmptyTitle": "Nenhum resultado para os filtros selecionados",
-        "filteredEmptyDescription": "Tente alterar os filtros de ação ou de moderador.",
-        "table": {
-          "caption": "Histórico de auditoria de moderação",
-          "date": "Data",
-          "moderator": "Moderador",
-          "role": "Papel",
-          "delegated": "Por delegação",
-          "action": "Ação",
-          "target": "Alvo",
-          "reason": "Motivo"
-        },
-        "delegated": {
-          "yes": "Sim",
-          "no": "Não"
-        },
-        "actions": {
-          "HIDE_CONTENT": "Ocultar conteúdo",
-          "RESTORE_CONTENT": "Restaurar conteúdo",
-          "CLOSE_QUESTION": "Fechar pergunta",
-          "REOPEN": "Reabrir pergunta",
-          "LOCK": "Bloquear",
-          "UNLOCK": "Desbloquear",
-          "DUPLICATE": "Marcar como duplicada",
-          "FEATURE": "Destacar",
-          "DISMISS_REPORT": "Descartar denúncia"
-        },
-        "roles": {
-          "STUDENT": "Aluno",
-          "PROFESSOR": "Professor",
-          "PROFESSOR_READ_ONLY": "Professor (somente leitura)",
-          "GESTOR": "Gestor",
-          "ADMIN": "Administrador"
-        },
-        "target": {
-          "viewPost": "Ver pergunta",
-          "viewAnswer": "Ver resposta",
-          "viewComment": "Ver comentário",
-          "unknown": "Ver alvo"
-        },
-        "pagination": {
-          "noun": "registros",
-          "showing": "Mostrando",
-          "of": "de",
-          "pageSize": "Por página",
-          "nav": "Paginação da auditoria",
-          "previous": "Página anterior",
-          "next": "Próxima página",
-          "page": "Página"
-        }
-      },
       "column": {
         "content": "Conteúdo",
         "reason": "Motivo",
@@ -24490,6 +24442,67 @@
         "visible": "Visível",
         "restored": "Restaurado",
         "gone": "Já não existe"
+      },
+      "audit": {
+        "title": "Auditoria de Moderação",
+        "subtitle": "Histórico imutável de ações de moderação na turma",
+        "emptyTitle": "Nenhum registro de auditoria",
+        "emptyDescription": "Ainda não foram registradas ações de moderação nesta turma.",
+        "filterActionLabel": "Ação",
+        "filterActionAll": "Todas as ações",
+        "filterModeratorLabel": "Moderador",
+        "filterModeratorAll": "Todos os moderadores",
+        "filterReset": "Limpar filtros",
+        "filteredEmptyTitle": "Nenhum resultado para os filtros selecionados",
+        "filteredEmptyDescription": "Tente alterar os filtros de ação ou de moderador.",
+        "table": {
+          "caption": "Histórico de auditoria de moderação",
+          "date": "Data",
+          "moderator": "Moderador",
+          "role": "Papel",
+          "delegated": "Por delegação",
+          "action": "Ação",
+          "target": "Alvo",
+          "reason": "Motivo"
+        },
+        "delegated": {
+          "yes": "Sim",
+          "no": "Não"
+        },
+        "actions": {
+          "HIDE_CONTENT": "Ocultar conteúdo",
+          "RESTORE_CONTENT": "Restaurar conteúdo",
+          "CLOSE_QUESTION": "Fechar pergunta",
+          "REOPEN": "Reabrir pergunta",
+          "LOCK": "Bloquear",
+          "UNLOCK": "Desbloquear",
+          "DUPLICATE": "Marcar como duplicada",
+          "FEATURE": "Destacar",
+          "DISMISS_REPORT": "Descartar denúncia"
+        },
+        "roles": {
+          "STUDENT": "Aluno",
+          "PROFESSOR": "Professor",
+          "PROFESSOR_READ_ONLY": "Professor (somente leitura)",
+          "GESTOR": "Gestor",
+          "ADMIN": "Administrador"
+        },
+        "target": {
+          "viewPost": "Ver pergunta",
+          "viewAnswer": "Ver resposta",
+          "viewComment": "Ver comentário",
+          "unknown": "Ver alvo"
+        },
+        "pagination": {
+          "noun": "registros",
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginação da auditoria",
+          "previous": "Página anterior",
+          "next": "Próxima página",
+          "page": "Página"
+        }
       }
     },
     "postModeration": {
@@ -24932,12 +24945,12 @@
           "thumbnailError": "Sem prévia"
         },
         "text": {
+          "copied": "Copiado",
           "copy": "Copiar",
           "copyAria": "Copiar o conteúdo de {{ filename }}",
-          "copied": "Copiado",
           "copyError": "Não foi possível copiar. Baixe o arquivo para usar o conteúdo.",
-          "loading": "Carregando o conteúdo do arquivo",
           "error": "Não foi possível mostrar o conteúdo do arquivo. Tente baixá-lo.",
+          "loading": "Carregando o conteúdo do arquivo",
           "truncated": "O arquivo tem mais de 1 MB: só o início é mostrado. Baixe-o para vê-lo completo."
         }
       },
@@ -25017,8 +25030,6 @@
         "add": "Comentar",
         "toggleAria": "Comente. Comentários: {{ count }}",
         "countAria": "Comentários: {{ count }}",
-        "toggleConversationAria": "Comentar. Respostas e comentários: {{ count }}",
-        "countConversationAria": "Respostas e comentários: {{ count }}",
         "listLabel": "Comentários",
         "deleted": "Comentário excluído",
         "hidden": "Comentário oculto para moderação",
@@ -25044,7 +25055,9 @@
           "cancel": "Cancelar",
           "deleting": "Excluindo...",
           "success": "Comentário excluído."
-        }
+        },
+        "countConversationAria": "Respostas e comentários: {{ count }}",
+        "toggleConversationAria": "Comentar. Respostas e comentários: {{ count }}"
       },
       "filterByTag": "Veja as perguntas marcadas com {{ tag }}",
       "forumArchivedNotice": "Este fórum está arquivado: é somente leitura. Você não pode responder, comentar, votar ou editar."
@@ -26602,6 +26615,386 @@
       "empty": "Nenhum resultado"
     }
   },
+  "llmPromptApproval": {
+    "title": "Revise e aprove o prompt de correção",
+    "subtitle": "É isso que é enviado à IA para corrigir os envios para este desafio.",
+    "close": "Fechar",
+    "later": "Agora não",
+    "approve": "Aprovar este prompt",
+    "approving": "Aprovando…",
+    "approved": "Alerta aprovado. O avaliador LLM agora pode ser usado neste desafio.",
+    "confirm": "Li todo o prompt e concordo",
+    "confirmHint": "Você aprova esta versão exata. Se você alterar a rubrica, terá que aprová-la novamente.",
+    "private": "Só você vê",
+    "template": "Modelo: {{ version }}",
+    "fingerprint": "Pegada: {{ value }} …",
+    "why": {
+      "title": "Por que você tem que aprovar?",
+      "body": "O avaliador LLM corrige com este prompt. Até que você aprove, você não poderá ativar ou iniciar novas tentativas com o LLM. A aprovação não altera sua rubrica nem as tentativas já existentes."
+    },
+    "stale": {
+      "title": "A rubrica mudou enquanto você estava revisando",
+      "body": "Carregamos a versão mais recente. Verifique novamente antes de aprovar: nada do anterior foi aprovado."
+    },
+    "empty": {
+      "title": "Ainda não há rubrica salva",
+      "body": "Salve primeiro os critérios do avaliador LLM. Então você poderá revisar e aprovar o prompt."
+    },
+    "document": {
+      "label": "Prompt completo",
+      "intro": "Este é o prompt completo, escrito em Markdown, lido pela IA. A única coisa que muda a cada correção são os dados da última seção.",
+      "rules": "Regras da plataforma",
+      "criteria": "O que avaliar",
+      "guidance": "Suas instruções privadas",
+      "data": "Dados para cada correção",
+      "dataBody": "Esses dados são somados a cada correção, que completa o sistema com o que o aluno apresentou e os resultados de suas provas:"
+    },
+    "criteria": {
+      "weight": "Peso {{ weight }}%"
+    },
+    "placeholders": {
+      "attempt_language": "Linguagem do aluno",
+      "attempt_frozen_statement": "Enunciado do desafio",
+      "attempt_file_path": "Nome de cada arquivo",
+      "attempt_file_content": "Código de cada arquivo",
+      "sandbox_tests_total": "Testes executados",
+      "sandbox_case_outcomes_reported": "Casos de teste relatados",
+      "sandbox_case_outcomes_passed": "Casos aprovados",
+      "sandbox_case_outcomes_timed_out": "Casos que ultrapassaram o tempo",
+      "refactoring": "Medida de refatoração"
+    },
+    "errors": {
+      "loadTitle": "Não foi possível carregar o prompt",
+      "loadBody": "Não foi possível ler o prompt salvo. Tente novamente.",
+      "retry": "Tentar novamente",
+      "approve": "Não foi possível aprovar o prompt. Tente novamente.",
+      "forbidden": "Somente a pessoa que criou o desafio pode aprovar sua solicitação."
+    },
+    "pending": {
+      "title": "O prompt precisa ser aprovado",
+      "activateBody": "O avaliador LLM não é ativado até que você aprove o prompt. Entretanto o desafio continua com o motor interno.",
+      "keepBody": "Novas tentativas neste desafio não podem começar até que você passe no prompt da rubrica salva.",
+      "review": "Revise e aprove"
+    }
+  },
+  "aiCredits": {
+    "retry": "Tentar novamente",
+    "loading": "Carregando créditos…",
+    "unknown": "Sem dados",
+    "unknownHint": "Não há evidências suficientes; isso não significa zero.",
+    "exactAmount": "Detalhe exato: {{ value }} créditos",
+    "asOf": "Saldo consultado: {{ date }} UTC",
+    "disabled": {
+      "title": "Este curso não tem IA habilitada",
+      "description": "Você pode continuar usando as outras seções do curso."
+    },
+    "balance": {
+      "title": "Saldo atual",
+      "allocated": "Atribuídos",
+      "consumed": "Consumidos",
+      "reserved": "Reservados",
+      "available": "Disponíveis",
+      "debt": "Dívida",
+      "commitmentShortfall": "Valor faltante para cobrir compromissos",
+      "current": "Os créditos de IA não são as moedas do curso.",
+      "notEnforced": "Neste curso, seu saldo não limita o uso de IA."
+    },
+    "availability": {
+      "title": "Disponibilidade de assistência com IA",
+      "status": {
+        "NOT_ENFORCED": "Sem limite de créditos",
+        "INITIALIZATION_REQUIRED": "Conta não inicializada",
+        "PENDING_COURSE_POOL": "Aguardando orçamento do curso",
+        "INSUFFICIENT_BUDGET": "Saldo insuficiente",
+        "CHECK_ON_REQUEST": "Verificado em cada solicitação"
+      },
+      "explanation": {
+        "NOT_ENFORCED": "A assistência com IA deste curso não é limitada por créditos.",
+        "INITIALIZATION_REQUIRED": "Sua conta de créditos ainda não foi inicializada. Consulte a equipe docente.",
+        "PENDING_COURSE_POOL": "A atribuição aguarda recursos do curso. Consulte a equipe docente.",
+        "INSUFFICIENT_BUDGET": "O orçamento disponível não cobre novos usos pagos. Consulte a equipe docente.",
+        "CHECK_ON_REQUEST": "Ao solicitar assistência, são verificados saldo, preço e capacidade. Este estado não garante que a próxima solicitação possa ser realizada."
+      },
+      "initialization": {
+        "UNINITIALIZED": "Conta aguardando inicialização.",
+        "PENDING_POOL": "Inicialização aguardando orçamento do curso.",
+        "READY": "Conta inicializada."
+      }
+    },
+    "debt": {
+      "title": "Há compromissos pendentes de cobertura",
+      "description": "A dívida corresponde ao consumo contabilizado acima da atribuição. O valor faltante também considera reservas: não é outra cobrança nem deve ser somado à dívida."
+    },
+    "financialQuality": {
+      "title": "Há informações pendentes ou estimadas",
+      "pending": "Solicitações pendentes: {{ count }}. Evidências posteriores podem ajustar os créditos.",
+      "estimated": "O consumo inclui liquidações estimadas.",
+      "partial": "O consumo inclui liquidações com evidências parciais."
+    },
+    "breakdown": {
+      "title": "Detalhe dos movimentos acumulados",
+      "description": "Estes valores já estão incluídos no saldo: não devem ser somados novamente.",
+      "historicalConsumption": "Consumo histórico",
+      "settledConsumption": "Consumo liquidado",
+      "topUps": "Recargas",
+      "settlementAdjustments": "Ajustes de liquidação",
+      "unavailable": "Não há detalhamento completo dos ajustes. O consumo líquido informado continua sendo o do saldo."
+    },
+    "tokens": {
+      "period": "Período informado: {{ from }} a {{ to }} (UTC).",
+      "input": "Tokens de entrada",
+      "output": "Tokens de saída",
+      "total": "Total de tokens",
+      "incomplete": "Subtotal conhecido · incompleto",
+      "recorded": "Total informado",
+      "attempts": "Solicitações registradas: {{ recorded }} · parciais: {{ partial }} · sem evidências: {{ unknown }} · pendentes: {{ pending }}.",
+      "estimates": "Inclui estimativas",
+      "legacy": "Inclui registros históricos"
+    },
+    "usage": {
+      "title": "Seu uso de IA",
+      "description": "Medido em tokens (partes de texto). Não são créditos.",
+      "period": "De {{ from }} a {{ to }}",
+      "input": "O que você enviou",
+      "output": "O que a IA respondeu",
+      "total": "Total"
+    },
+    "period": {
+      "from": "De",
+      "to": "Até",
+      "apply": "Aplicar período",
+      "clear": "Limpar datas",
+      "invalid": "Preencha as duas datas válidas, em ordem, com no máximo 366 dias."
+    },
+    "history": {
+      "view": "Apresentação do histórico",
+      "cards": "Cartões",
+      "list": "Lista",
+      "emptyTitle": "Não há registros para mostrar",
+      "emptyPage": "Esta página está vazia, mas há uma continuação disponível. Use Ver mais.",
+      "empty": "Ainda não há registros nesta visualização.",
+      "loaded": "Registros carregados: {{ count }}.",
+      "asOf": "Última página consultada: {{ date }} UTC. As páginas podem refletir momentos diferentes.",
+      "more": "Ver mais",
+      "late": "Evidência posterior"
+    },
+    "direction": {
+      "CREDIT": "Créditos a favor",
+      "DEBIT": "Créditos descontados",
+      "NONE": "Sem alteração contabilizada",
+      "NOT_POSTED": "Reserva sem cobrança contabilizada"
+    },
+    "reservation": {
+      "title": "Detalhe da reserva",
+      "description": "A reserva não deve ser somada ao consumo.",
+      "unknownRelease": "O valor liberado não está registrado por completo. Não é reconstruído nem interpretado como zero.",
+      "closed": "Encerramento registrado: {{ date }} UTC."
+    },
+    "reservationStates": {
+      "OPEN": "Aberta",
+      "CLOSED": "Fechada",
+      "HELD": "Com retenção",
+      "NO_RETAINED_BALANCE": "Sem saldo retido",
+      "EXPOSED": "Exposta",
+      "CONFIRMED": "Confirmada",
+      "RELEASED": "Liberada",
+      "unknown": "Estado sem evidências suficientes"
+    },
+    "kinds": {
+      "INITIAL_ALLOCATION": "Atribuição inicial",
+      "TOP_UP": "Recarga",
+      "ALLOCATION": "Alteração de atribuição",
+      "HISTORICAL_CONSUMPTION": "Consumo histórico",
+      "CONSUMPTION": "Consumo",
+      "ADJUSTMENT": "Ajuste",
+      "RECONCILIATION": "Conciliação",
+      "SETTLEMENT": "Liquidação",
+      "REQUEST_ENVELOPE": "Reserva de solicitação",
+      "ATTEMPT_RETENTION": "Retenção de assistência",
+      "FIXED_RESERVATION": "Reserva de operação",
+      "unknown": "Movimento registrado"
+    },
+    "qualities": {
+      "CALCULATED": "Calculado",
+      "ESTIMATED": "Estimado",
+      "PARTIAL": "Parcial",
+      "UNKNOWN": "Sem evidências suficientes",
+      "RECORDED": "Registrado",
+      "CURRENT_STATE": "Estado atual",
+      "PENDING": "Pendente",
+      "unknown": "Qualidade não informada"
+    },
+    "errors": {
+      "title": "Não foi possível carregar os créditos",
+      "authentication": "Sua sessão não está disponível. Entre novamente para consultar seus créditos."
+    }
+  },
+  "courseAiCredits": {
+    "title": "Créditos",
+    "description": "Consulte os saldos e administre as atribuições de créditos dos seus alunos.",
+    "studentTitle": "Créditos do aluno",
+    "studentDescription": "Saldo atual, disponibilidade e histórico do aluno neste curso.",
+    "readOnly": "Você pode consultar estes dados, mas não modificá-los.",
+    "financial": {
+      "title": "Créditos dos alunos",
+      "current": "O saldo é atual e não muda ao filtrar datas. Já inclui recargas e ajustes.",
+      "aggregate": "O total não garante saldo para cada aluno. A dívida e o valor faltante são mostrados separadamente."
+    },
+    "period": {
+      "title": "Período de atividade",
+      "description": "Sem datas: tokens do mês atual e todo o histórico. As datas incluem ambos os dias e usam UTC.",
+      "granularity": "Agrupar evolução por",
+      "day": "Dia",
+      "week": "Semana",
+      "month": "Mês"
+    },
+    "physical": {
+      "title": "Atividade de IA",
+      "separation": "Custo de IA do período. Pode incluir usos que não descontam créditos do aluno.",
+      "tokens": "Tokens registrados",
+      "scope": "IA do curso ou do aluno consultado. Inclui toda a atividade atribuída, não apenas assistência.",
+      "group": "Funcionalidade / período",
+      "cost": "Custo em USD",
+      "incomplete": "{{ value }} · subtotal incompleto",
+      "quality": "{{ reported }} tentativas com tokens informados; {{ estimated }} custos estimados; {{ unknown }} custos desconhecidos.",
+      "domains": "Consumo por funcionalidade",
+      "evolution": "Evolução por período",
+      "chart": "Tokens informados por período",
+      "chartHint": "Inclui os tokens com dados disponíveis. Se faltarem registros, o total pode ser parcial.",
+      "unknownPeriod": "Período não identificado",
+      "empty": "Sem atividade registrada neste período",
+      "tokenDetails": "Detalhe dos tokens e da qualidade dos dados",
+      "caveats": "Há registros com cobertura limitada ou estimada. Consulte o detalhe dos tokens."
+    },
+    "students": {
+      "title": "Gasto por aluno",
+      "name": "Aluno",
+      "unknownName": "Nome do aluno não disponível",
+      "namesUnavailable": "Não foi possível carregar os nomes. Os valores continuam disponíveis.",
+      "cost": "Gasto no período (USD)",
+      "consumed": "Consumidos",
+      "domains": "Em quê",
+      "moreDomains": "+{{ count }}",
+      "alert": "Estado",
+      "noLimit": "Neste curso, os créditos não limitam o uso de IA.",
+      "noMatches": "Nenhum aluno da lista corresponde à busca.",
+      "creditsTitle": "Créditos por aluno",
+      "allocated": "Atribuídos",
+      "available": "Disponíveis",
+      "noRecords": "Sem registros de IA",
+      "noRecordsValue": "—",
+      "noStudents": "Sem alunos para mostrar",
+      "uninitialized": "Conta não inicializada",
+      "noUsage": "Sem uso de IA no período"
+    },
+    "reservation": {
+      "original": "Valor original",
+      "currentHeld": "Retido atualmente",
+      "releasedAmount": "Liberação creditada"
+    },
+    "layout": {
+      "students": "Alunos",
+      "activity": "Atividade",
+      "history": "Histórico",
+      "balanceTitle": "Saldo atual",
+      "balanceHint": "Saldo atual; não muda ao filtrar datas.",
+      "exactBalance": "Detalhe exato do saldo",
+      "exactHint": "Ver os valores com todas as casas decimais.",
+      "filterHint": "Sem filtro de datas",
+      "consumedHint": "Consumidos desde o início, com ajustes aplicados.",
+      "availableHint": "Disponíveis agora para assistência com IA.",
+      "held": "{{ amount }} créditos reservados para solicitações pendentes.",
+      "accountDetails": "Detalhe da conta e disponibilidade",
+      "balanceTab": "Saldo exato",
+      "movementsTab": "Movimentos"
+    },
+    "activity": {
+      "show": "Ver",
+      "usage": "Funcionalidades",
+      "movements": "Movimentos de créditos",
+      "reservations": "Reservas de créditos",
+      "reservationHint": "Saldo separado para solicitações pendentes. Não é uma cobrança: pode ser usado ou liberado ao encerrar a solicitação.",
+      "movementsHint": "Atribuições, recargas, consumos e ajustes registrados.",
+      "periods": "Evolução"
+    },
+    "summary": {
+      "updated": "Atualizado: {{ date }}"
+    },
+    "balance": {
+      "title": "Créditos do curso",
+      "hint": "Saldo atual de todas as contas de alunos.",
+      "refreshFailed": "Não foi possível atualizar os créditos. Exibindo os últimos dados obtidos.",
+      "reservedTitle": "Créditos reservados",
+      "equation": "Disponíveis = Atribuídos − Consumidos − Reservados. O cálculo usa valores exatos; por isso, os inteiros exibidos podem não fechar exatamente."
+    },
+    "administration": {
+      "title": "Administrar créditos",
+      "all": "Todos os alunos ativos",
+      "allocation": "Atribuir total",
+      "topUp": "Somar recarga",
+      "recipient": "Destinatário",
+      "chooseStudent": "Buscar aluno",
+      "operation": "Operação",
+      "amount": "Quantidade de créditos",
+      "amountHint": "Informe um inteiro positivo múltiplo de 10, com até 18 dígitos e sem separadores. Exemplo: 50000.",
+      "reason": "Motivo",
+      "pendingTitle": "Envio aguardando habilitação",
+      "pending": "Você pode preparar uma atribuição ou recarga, mas ainda não enviá-la. A administração de créditos estará disponível em breve.",
+      "allocationHint": "A atribuição substitui o total atribuído a cada destinatário. Não é somada ao saldo anterior.",
+      "topUpHint": "A recarga soma esta quantidade à atribuição vigente do aluno.",
+      "singleTopUp": "As recargas são feitas para um aluno por vez. Escolha um aluno para continuar.",
+      "incomplete": "A administração exige a lista completa de alunos. Tente carregá-la novamente antes de continuar.",
+      "readOnly": "Você tem permissão de consulta. A administração exige um professor com permissão de escrita.",
+      "review": "Revisar operação",
+      "confirm": "Confirmar",
+      "confirmAllocation": "O total atribuído será de {{ credits }} créditos para {{ count }} aluno(s). Isso substitui a atribuição anterior.",
+      "confirmTopUp": "Serão somados {{ credits }} créditos à atribuição vigente do aluno.",
+      "success": "Operação confirmada. Atualizando os saldos de créditos.",
+      "saving": "Aplicando créditos…",
+      "invalidCredits": "Informe um inteiro positivo múltiplo de 10, com até 18 dígitos e sem separadores.",
+      "reasonRequired": "Informe o motivo da operação.",
+      "recipientRequired": "Escolha um destinatário válido.",
+      "fieldInvalid": "Confira este campo e tente novamente."
+    },
+    "refresh": "Atualizar dados"
+  },
+  "teacherAppeals": {
+    "title": "Recursos pendentes",
+    "subtitle": "Os alunos pediram a revisão da nota. Não é mostrado quem recorreu.",
+    "countOne": "1 recurso pendente",
+    "countMany": "{{ count }} recursos pendentes",
+    "searching": "Buscando recursos...",
+    "loadErrorTitle": "Não foi possível trazer os recursos",
+    "loadErrorDescription": "Tente novamente em alguns segundos.",
+    "retry": "Tentar novamente",
+    "emptyTitle": "Você não tem recursos pendentes",
+    "emptyDescription": "Quando um aluno recorrer de uma nota, ele aparece aqui.",
+    "instructions": "Enunciado:",
+    "answer": "Resposta do aluno",
+    "noAnswer": "Sem resposta.",
+    "gradeAppealed": "Nota contestada: {{ points }} de {{ max }}",
+    "reason": "Motivo do aluno",
+    "decisionLabel": "Decisão",
+    "upheld": "Manter a nota",
+    "modified": "Alterar a nota",
+    "pointsLabel": "Nova nota (0 a {{ max }})",
+    "responseLabel": "Resposta para o aluno",
+    "responseHint": "Entre {{ min }} e {{ max }} caracteres. O aluno a lê.",
+    "resolve": "Resolver recurso",
+    "resolving": "Salvando...",
+    "resolvedTitle": "Recurso resolvido",
+    "resolvedUpheld": "A nota foi mantida.",
+    "resolvedModified": "A nota foi alterada.",
+    "staleTitle": "Esse recurso não está mais pendente",
+    "staleBody": "Outro docente já o resolveu. Atualizamos a caixa de entrada.",
+    "resolveFailed": "Não foi possível resolver o recurso.",
+    "validation": {
+      "decisionRequired": "Escolha se você mantém ou altera a nota.",
+      "responseRequired": "Escreva a resposta para o aluno.",
+      "responseTooShort": "A resposta deve ter pelo menos {{ min }} caracteres.",
+      "responseTooLong": "A resposta pode ter até {{ max }} caracteres."
+    }
+  },
   "rectifyAnswers": {
     "filters": {
       "status": "Situação",
@@ -26692,68 +27085,6 @@
       "confirmTitle": "Retificar as respostas?",
       "confirmMessage": "A nota de {{ count }} respostas vai mudar e o seu motivo será salvo. Desfazer exige retificá-las uma a uma.",
       "partialApplied": "Foram aplicadas {{ count }} respostas antes da interrupção por erro."
-    }
-  },
-  "llmPromptApproval": {
-    "title": "Revise e aprove o prompt de correção",
-    "subtitle": "É isso que é enviado à IA para corrigir os envios para este desafio.",
-    "close": "Fechar",
-    "later": "Agora não",
-    "approve": "Aprovar este prompt",
-    "approving": "Aprovando…",
-    "approved": "Alerta aprovado. O avaliador LLM agora pode ser usado neste desafio.",
-    "confirm": "Li todo o prompt e concordo",
-    "confirmHint": "Você aprova esta versão exata. Se você alterar a rubrica, terá que aprová-la novamente.",
-    "private": "Só você vê",
-    "template": "Modelo: {{ version }}",
-    "fingerprint": "Pegada: {{ value }} …",
-    "why": {
-      "title": "Por que você tem que aprovar?",
-      "body": "O avaliador LLM corrige com este prompt. Até que você aprove, você não poderá ativar ou iniciar novas tentativas com o LLM. A aprovação não altera sua rubrica nem as tentativas já existentes."
-    },
-    "stale": {
-      "title": "A rubrica mudou enquanto você estava revisando",
-      "body": "Carregamos a versão mais recente. Verifique novamente antes de aprovar: nada do anterior foi aprovado."
-    },
-    "empty": {
-      "title": "Ainda não há rubrica salva",
-      "body": "Salve primeiro os critérios do avaliador LLM. Então você poderá revisar e aprovar o prompt."
-    },
-    "document": {
-      "label": "Prompt completo",
-      "intro": "Este é o prompt completo, escrito em Markdown, lido pela IA. A única coisa que muda a cada correção são os dados da última seção.",
-      "rules": "Regras da plataforma",
-      "criteria": "O que avaliar",
-      "guidance": "Suas instruções privadas",
-      "data": "Dados para cada correção",
-      "dataBody": "Esses dados são somados a cada correção, que completa o sistema com o que o aluno apresentou e os resultados de suas provas:"
-    },
-    "criteria": {
-      "weight": "Peso {{ weight }}%"
-    },
-    "placeholders": {
-      "attempt_language": "Linguagem do aluno",
-      "attempt_frozen_statement": "Enunciado do desafio",
-      "attempt_file_path": "Nome de cada arquivo",
-      "attempt_file_content": "Código de cada arquivo",
-      "sandbox_tests_total": "Testes executados",
-      "sandbox_case_outcomes_reported": "Casos de teste relatados",
-      "sandbox_case_outcomes_passed": "Casos aprovados",
-      "sandbox_case_outcomes_timed_out": "Casos que ultrapassaram o tempo",
-      "refactoring": "Medida de refatoração"
-    },
-    "errors": {
-      "loadTitle": "Não foi possível carregar o prompt",
-      "loadBody": "Não foi possível ler o prompt salvo. Tente novamente.",
-      "retry": "Tentar novamente",
-      "approve": "Não foi possível aprovar o prompt. Tente novamente.",
-      "forbidden": "Somente a pessoa que criou o desafio pode aprovar sua solicitação."
-    },
-    "pending": {
-      "title": "O prompt precisa ser aprovado",
-      "activateBody": "O avaliador LLM não é ativado até que você aprove o prompt. Entretanto o desafio continua com o motor interno.",
-      "keepBody": "Novas tentativas neste desafio não podem começar até que você passe no prompt da rubrica salva.",
-      "review": "Revise e aprove"
     }
   }
 }

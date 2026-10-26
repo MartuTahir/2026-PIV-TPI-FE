@@ -282,10 +282,12 @@ describe('GeneralSectionCardComponent', () => {
     const component = fixture.componentInstance;
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-repository', label: 'Repositorio de GitHub' },
       { id: 'add-challenge', label: 'Desafío' },
     ]);
     expect(component.contentActionItems(true).map(item => item.id)).toEqual([
       'add-resource',
+      'add-repository',
       'add-challenge',
       'add-subsection',
     ]);
@@ -479,7 +481,7 @@ describe('GeneralSectionCardComponent', () => {
     expect(fixture.componentInstance.sectionExpanded()).toBe(true);
   });
 
-  it('expands or collapses when expandAll input changes', () => {
+  it('expands or collapses when bulkExpanded input changes', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(false);
 
@@ -542,7 +544,7 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('.section-chevron')).toBeNull();
   });
 
-  it('prevents summary toggle when mouse was dragged or held down', () => {
+  it('prevents summary toggle when mouse was dragged', () => {
     fixture.detectChanges();
     const event = new MouseEvent('click', { cancelable: true });
     const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
@@ -575,6 +577,23 @@ describe('GeneralSectionCardComponent', () => {
     expect(preventDefaultSpy).toHaveBeenCalled();
   });
 
+  it('toggles after a long press that did not move, since only the handle starts a drag', () => {
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    component.onSummaryPointerDown(
+      new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 }),
+    );
+    now.mockReturnValue(1_600);
+
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+    component.onSummaryClick(event);
+
+    expect(preventDefaultSpy).not.toHaveBeenCalled();
+    now.mockRestore();
+  });
+
   it('prevents summary toggle when isDragging input is true', () => {
     fixture.componentRef.setInput('isDragging', true);
     fixture.detectChanges();
@@ -603,7 +622,7 @@ describe('GeneralSectionCardComponent', () => {
     expect(preventDefaultSpy).not.toHaveBeenCalled();
   });
 
-  it('displays descriptive stats for subsections and fallback activities', () => {
+  it('displays descriptive stats for subsections and published resources', () => {
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
     fixture.componentRef.setInput('resourceCounts', new Map([[SECTION.id, 2]]));
     fixture.componentRef.setInput('section', {

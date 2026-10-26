@@ -3,7 +3,7 @@ import '@angular/compiler';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 try {
@@ -14,6 +14,7 @@ try {
 
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 import { AdminDashboardsPageComponent } from './admin-dashboards-page.component';
 import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
 import {
@@ -91,6 +92,50 @@ describe('AdminDashboardsPageComponent', () => {
 
     component.onTabSelected('accounting');
     expect(component.selectedTab()).toBe('accounting');
+  });
+
+  it('defaults date filter to one week (from 7 days ago to today)', (): void => {
+    expect(component.fromDate()).toBe(weekAgoIsoDate());
+    expect(component.toDate()).toBe(todayIsoDate());
+    expect(component.hasCustomFilter()).toBe(false);
+    expect(component.dateRangeError()).toBeNull();
+  });
+
+  it('renders the filter toolbar with from and to date inputs', (): void => {
+    const host = fixture.nativeElement as HTMLElement;
+    const toolbar = host.querySelector<HTMLElement>('.filters-toolbar');
+    expect(toolbar).not.toBeNull();
+    expect(toolbar?.getAttribute('role')).toBe('search');
+
+    const inputs = host.querySelectorAll('generic-input');
+    expect(inputs.length).toBe(2);
+  });
+
+  it('validates date range when reversed (to < from)', (): void => {
+    component.setFromDate('2026-10-25');
+    component.setToDate('2026-10-20');
+    fixture.detectChanges();
+
+    expect(component.dateRangeError()).toBe(i18n.t('admin.dashboards.filters.reversed'));
+  });
+
+  it('validates date range when future dates are entered', (): void => {
+    component.setFromDate('2099-01-01');
+    component.setToDate('2099-01-07');
+    fixture.detectChanges();
+
+    expect(component.dateRangeError()).toBe(i18n.t('admin.dashboards.filters.future'));
+  });
+
+  it('allows resetting dates back to one week default', (): void => {
+    component.setFromDate('2026-09-01');
+    component.setToDate('2026-09-10');
+    expect(component.hasCustomFilter()).toBe(true);
+
+    component.resetDates();
+    expect(component.fromDate()).toBe(weekAgoIsoDate());
+    expect(component.toDate()).toBe(todayIsoDate());
+    expect(component.hasCustomFilter()).toBe(false);
   });
 
   it('provides WCAG 2.2 AA accessible tabpanel containers matching GenericTabs aria-controls', (): void => {
@@ -196,5 +241,19 @@ describe('AdminDashboardsPageComponent', () => {
       { label: 'Planned', value: 1 },
       { label: 'Finished', value: 1 },
     ]);
+  });
+
+  it('safely recovers when accounting metrics or course metrics fail, keeping reactive pipeline alive', (): void => {
+    fakeDashboardsService.getAccountingMetrics = (): Observable<never> =>
+      throwError(() => new Error('Accounting unavailable'));
+    fakeDashboardsService.getCourseMetrics = (): Observable<never> =>
+      throwError(() => new Error('Courses unavailable'));
+
+    component.setFromDate('2026-10-01');
+    component.setToDate('2026-10-10');
+    fixture.detectChanges();
+
+    expect(component.accountingMetrics().totalCoins).toBe(0);
+    expect(component.courseMetrics().totalCourses).toBe(0);
   });
 });
