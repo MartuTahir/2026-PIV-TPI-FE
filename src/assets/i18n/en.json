@@ -21023,11 +21023,11 @@
     },
     "subtitle": "Create and manage the available questions.",
     "import": {
-      "open": "Import from file",
-      "title": "Import questions from a file",
-      "intro": "Load several questions at once into the bank of this course from an Excel spreadsheet, a CSV or a Moodle export (Moodle XML or GIFT). Questions with errors are reported and the rest are imported; a question you already imported is not repeated.",
+      "open": "Import/Export",
+      "title": "Import/Export questions",
+      "intro": "Import questions from a file or export this course's question bank.",
       "template": {
-        "title": "Download the template",
+        "title": "For Excel or CSV, download the template",
         "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
         "download": {
           "xlsx": "Download Excel template",
@@ -21040,17 +21040,17 @@
         "moodle": "Are your questions in Moodle? You do not need the template: export them from the Moodle question bank as \"Moodle XML\" or \"GIFT\" and upload that file."
       },
       "file": {
-        "title": "Choose the completed file",
-        "choose": "Choose file",
-        "hint": "An .xlsx or .csv spreadsheet, or a Moodle .xml or .gift (.txt) export, of up to {{ maxSize }} and {{ maxQuestions }} questions.",
+        "title": "Choose an action",
+        "choose": "Import",
+        "hint": ".json, .xlsx, .csv, .gift, .xml",
         "selected": "Chosen file:",
         "remove": "Remove",
-        "send": "Import",
+        "send": "Confirm import",
         "sending": "Importing…"
       },
       "invalidFile": {
         "title": "That file cannot be imported",
-        "extension": "It must be an .xlsx or .csv spreadsheet, or a Moodle .xml, .gift or .txt export.",
+        "extension": "Choose an .xlsx, .csv, .json, .xml, .gift or .txt file.",
         "empty": "The file is empty.",
         "size": "The file is larger than {{ maxSize }}."
       },
@@ -21060,7 +21060,7 @@
         "format": "That format cannot be imported. Supported formats: {{ allowed }}.",
         "tooLarge": "The file is larger than {{ max }}.",
         "encoding": "The file is not in UTF-8. If it is a CSV, save it in Excel as \"CSV UTF-8 (Comma delimited)\"; if it is a GIFT, save it with the UTF-8 encoding. Then upload it again.",
-        "malformed": "The file cannot be read. If it is a CSV, check that no quotes are left open and no column is repeated; if it is from Excel, that it is saved as .xlsx (the .xls of Excel 97-2003 is not supported); if it is from Moodle, that it is the Moodle XML or GIFT export, unchanged.",
+        "malformed": "The file cannot be read. For JSON, use a bank export (schema_version: 1); for Excel or CSV, follow the template; for Moodle, use XML or GIFT.",
         "headerMissing": "Required columns are missing: {{ columns }}.",
         "headerUnknown": "The file has columns we do not recognize: {{ columns }}. Use the names of the template.",
         "tooManyRows": "The file has more than {{ max }} questions. Split it into several files.",
@@ -21082,7 +21082,7 @@
         "duplicatesBody": "These rows did not create a new question: the question was already in your bank.",
         "duplicatesCaption": "Rows whose question was already in the bank, with the question and a button to view it",
         "errorsTitle": "Not imported",
-        "errorsBody": "Fix these rows in your spreadsheet and upload the file again: the questions already imported are not repeated.",
+        "errorsBody": "Fix the questions listed below and upload the file again: previously imported questions are not duplicated.",
         "errorsCaption": "Rows that were not imported, with the column and the reason of each error",
         "row": "Row",
         "column": "Column",
@@ -21106,6 +21106,25 @@
           "unknownReason": "The question could not be imported."
         }
       }
+    },
+    "export": {
+      "open": "Export",
+      "format": "Format",
+      "download": "Download",
+      "cancel": "Cancel",
+      "downloading": "Downloading…",
+      "failedTitle": "The bank was not downloaded",
+      "formats": {
+        "json": "JSON (complete backup)",
+        "xlsx": "Excel (.xlsx)",
+        "csv": "CSV",
+        "gift": "Moodle GIFT",
+        "xml": "Moodle XML"
+      },
+      "lossy": "This format cannot preserve every question or grading rule. Choose JSON for a complete backup.",
+      "limit": "A download supports up to 200 questions. Reduce the bank or export a smaller set.",
+      "forbidden": "You do not have permission to export this course bank.",
+      "failed": "We could not download the bank. Try again in a few minutes."
     }
   },
   "theoryQuestion": {

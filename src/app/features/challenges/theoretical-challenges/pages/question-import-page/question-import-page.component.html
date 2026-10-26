@@ -40,14 +40,58 @@
         <h2 #fileHeading id="import-file-title" class="step-title" tabindex="-1">
           {{ 'theoryBankUi.import.file.title' | t }}
         </h2>
-        <generic-import-button
-          [accept]="accept"
-          [multiple]="false"
-          [label]="'theoryBankUi.import.file.choose' | t"
-          [disabled]="submitting()"
-          (filesSelected)="onFilesSelected($event)"
-        />
+        <div class="file-actions">
+          <generic-import-button
+            variant="secondary"
+            size="md"
+            [accept]="accept"
+            [multiple]="false"
+            [label]="'theoryBankUi.import.file.choose' | t"
+            [disabled]="submitting() || exporting()"
+            (filesSelected)="onFilesSelected($event)"
+          />
+          <generic-button
+            #exportTrigger
+            variant="secondary"
+            size="md"
+            [disabled]="submitting() || exporting()"
+            [ariaExpanded]="exportOpen()"
+            [ariaControls]="exportOpen() ? 'question-export-options' : null"
+            (click)="toggleExport()"
+          >
+            <generic-icon name="logout" [size]="16" />
+            {{ 'theoryBankUi.export.open' | t }}
+          </generic-button>
+        </div>
         <p class="hint">{{ 'theoryBankUi.import.file.hint' | t: limits }}</p>
+
+        @if (exportOpen()) {
+          <section
+            id="question-export-options"
+            class="export-options"
+            [attr.aria-busy]="exporting()"
+            [attr.aria-label]="'theoryBankUi.export.open' | t"
+          >
+            <generic-select
+              [label]="'theoryBankUi.export.format' | t"
+              [options]="exportFormats()"
+              [value]="exportFormat()"
+              [disabled]="exporting()"
+              (valueChange)="selectExportFormat($event)"
+            />
+            <div class="file-actions">
+              <generic-button variant="primary" [disabled]="exporting()" (click)="downloadBank()">
+                {{
+                  (exporting() ? 'theoryBankUi.export.downloading' : 'theoryBankUi.export.download')
+                    | t
+                }}
+              </generic-button>
+              <generic-button variant="ghost" [disabled]="exporting()" (click)="toggleExport()">
+                {{ 'theoryBankUi.export.cancel' | t }}
+              </generic-button>
+            </div>
+          </section>
+        }
 
         @if (selectedFile(); as file) {
           <div class="staged">
@@ -63,7 +107,11 @@
             >
               {{ 'theoryBankUi.import.file.remove' | t }}
             </generic-button>
-            <generic-button variant="primary" [disabled]="submitting()" (click)="submit()">
+            <generic-button
+              variant="primary"
+              [disabled]="submitting() || exporting()"
+              (click)="submit()"
+            >
               {{
                 (submitting()
                   ? 'theoryBankUi.import.file.sending'
@@ -78,6 +126,11 @@
   </generic-card>
 
   <div class="status" aria-live="polite">
+    @if (exportFailure(); as reason) {
+      <generic-callout tone="danger" [title]="'theoryBankUi.export.failedTitle' | t">
+        <p>{{ reason | t }}</p>
+      </generic-callout>
+    }
     @if (templateFailed()) {
       <generic-callout tone="danger" [title]="'theoryBankUi.import.template.failedTitle' | t">
         <p>{{ 'theoryBankUi.import.template.failed' | t }}</p>

@@ -18,6 +18,10 @@ import {
   QuestionImportTemplateFormat,
 } from '../../data-access/question-file-import.models';
 import { QuestionFileImportService } from '../../data-access/question-file-import.service';
+import {
+  QuestionFileExportService,
+  QuestionExportFormat,
+} from '../../data-access/question-file-export.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 
 import {
@@ -29,6 +33,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
   let fixture: ComponentFixture<QuestionImportPageComponent>;
   const importFile = vi.fn<(cohortId: string, file: File) => Observable<QuestionImportResult>>();
   const downloadTemplate = vi.fn<(format: QuestionImportTemplateFormat) => Observable<Blob>>();
+  const exportFile = vi.fn<(cohortId: string, format: QuestionExportFormat) => Observable<Blob>>();
   const saveBlob = vi.fn<(blob: Blob, name: string) => void>();
   const reload = vi.fn();
 
@@ -42,8 +47,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
   const csv = (name = 'preguntas.csv'): File => new File(['type,statement\n'], name);
 
   /** What the page says about a file of another format. */
-  const EXTENSION_TEXT =
-    'Tiene que ser una planilla .xlsx o .csv, o una exportación de Moodle .xml, .gift o .txt.';
+  const EXTENSION_TEXT = 'Tiene que ser un archivo .xlsx, .csv, .json, .xml, .gift o .txt.';
 
   /** HU109: a GIFT where one question has two correct answers, as the backend reports it. */
   const moodleResult = (): QuestionImportResult =>
@@ -116,6 +120,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
   beforeEach(() => {
     importFile.mockReset();
     downloadTemplate.mockReset();
+    exportFile.mockReset();
     saveBlob.mockReset();
     reload.mockReset();
     TestBed.configureTestingModule({
@@ -123,6 +128,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: QuestionFileImportService, useValue: { importFile, downloadTemplate } },
+        { provide: QuestionFileExportService, useValue: { exportFile } },
         { provide: ExportService, useValue: { saveBlob } },
         { provide: TheoryBankService, useValue: { reload } },
         { provide: ActivatedRoute, useValue: courseRoute('course-1') },
@@ -136,6 +142,56 @@ describe('QuestionImportPageComponent (HU108)', () => {
         '.template-actions [data-format]',
       ),
     );
+
+  it('opens the export formats and downloads the selected format for the current course', () => {
+    const blob = new Blob(['bank']);
+    exportFile.mockReturnValue(of(blob));
+    render();
+    const root = fixture.nativeElement as HTMLElement;
+    const exportButton = Array.from(root.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === 'Exportar',
+    );
+    exportButton?.click();
+    refresh();
+    expect(exportFile).not.toHaveBeenCalled();
+    const select = root.querySelector<HTMLSelectElement>('#question-export-options select');
+    expect(select).not.toBeNull();
+    expect(Array.from(select!.options).map(option => option.value)).toEqual([
+      'json',
+      'xlsx',
+      'csv',
+      'gift',
+      'xml',
+    ]);
+    select!.value = 'xlsx';
+    select!.dispatchEvent(new Event('change', { bubbles: true }));
+    refresh();
+    const downloadButton = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('#question-export-options button'),
+    ).find(button => button.textContent?.trim() === 'Descargar');
+    downloadButton?.click();
+
+    expect(exportFile).toHaveBeenCalledWith('course-1', 'xlsx');
+    expect(saveBlob).toHaveBeenCalledWith(blob, expect.stringMatching(/\.xlsx$/));
+    expect(importFile).not.toHaveBeenCalled();
+  });
+
+  it('prevents concurrent exports and offers JSON after a format compatibility rejection', () => {
+    const pending = new Subject<Blob>();
+    exportFile.mockReturnValue(pending);
+    const page = render();
+    page.selectExportFormat('csv');
+    page.downloadBank();
+    page.downloadBank();
+    expect(exportFile).toHaveBeenCalledTimes(1);
+    expect(page.exporting()).toBe(true);
+
+    pending.error(new ApiError({ status: 422, title: 'Internal detail' } as ProblemDetails, null));
+    refresh();
+    expect(page.exporting()).toBe(false);
+    expect(pageText()).toContain('Elegí JSON');
+    expect(pageText()).not.toContain('Internal detail');
+  });
 
   it('offers the Excel template first and the CSV second, both from the backend', () => {
     render();
@@ -222,7 +278,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
     render();
 
     expect(pageText()).toContain('¿Tus preguntas están en Moodle? No necesitás la plantilla');
-    expect(pageText()).toContain('o una exportación de Moodle .xml o .gift (.txt)');
+    expect(pageText()).toContain('.json, .xlsx, .csv, .gift, .xml');
   });
 
   it('HU109 CA7 - shows each error of a Moodle export with its number and its name in the file', () => {

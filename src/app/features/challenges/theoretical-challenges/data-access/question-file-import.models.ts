@@ -22,6 +22,7 @@ export const MOODLE_IMPORT_EXTENSIONS: readonly string[] = ['.xml', '.gift', '.t
 export const QUESTION_IMPORT_EXTENSIONS: readonly string[] = [
   '.xlsx',
   '.csv',
+  '.json',
   ...MOODLE_IMPORT_EXTENSIONS,
 ];
 
@@ -30,6 +31,7 @@ export const QUESTION_IMPORT_ACCEPT = [
   ...QUESTION_IMPORT_EXTENSIONS,
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'text/csv',
+  'application/json',
   'application/xml',
   'text/xml',
   'text/plain',

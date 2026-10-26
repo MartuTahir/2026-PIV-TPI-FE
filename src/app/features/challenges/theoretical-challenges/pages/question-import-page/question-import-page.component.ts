@@ -18,6 +18,9 @@ import {
   GenericCallout,
   GenericCard,
   GenericImportButton,
+  GenericIcon,
+  GenericSelect,
+  GenericSelectOption,
   GenericStat,
   GenericTable,
   GenericTableAction,
@@ -28,6 +31,12 @@ import { finalize } from 'rxjs';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ExportService } from '../../../../../core/services/export.service';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
+import {
+  QUESTION_EXPORT_FORMATS,
+  QuestionFileExportService,
+  QuestionExportFormat,
+} from '../../data-access/question-file-export.service';
 import { bankUrl, editQuestionUrl, routeCohortId } from '../../data-access/course-bank';
 import {
   ImportFailure,
@@ -55,7 +64,7 @@ import { TheoryBankService } from '../../data-access/theory-bank.service';
 export const OPEN_EXISTING_ACTION = 'open';
 
 /**
- * HU108: imports questions into the bank of a course from a file.
+ * Imports questions from a file and exports the bank of the current course.
  *
  * A routed page, not a modal (`overlays-and-disclosure` §1): importing creates questions, and the
  * result can list many rows. The professor downloads the template, picks the file and sends it;
@@ -82,6 +91,8 @@ export const OPEN_EXISTING_ACTION = 'open';
     GenericCallout,
     GenericCard,
     GenericImportButton,
+    GenericIcon,
+    GenericSelect,
     GenericStat,
     GenericTable,
     TPipe,
@@ -91,6 +102,7 @@ export const OPEN_EXISTING_ACTION = 'open';
 })
 export class QuestionImportPageComponent {
   private readonly imports = inject(QuestionFileImportService);
+  private readonly exports = inject(QuestionFileExportService);
   private readonly bank = inject(TheoryBankService);
   private readonly files = inject(ExportService);
   private readonly router = inject(Router);
@@ -104,6 +116,7 @@ export class QuestionImportPageComponent {
 
   /** Heading of the result: the focus lands on it when the import finishes. */
   private readonly resultHeading = viewChild<ElementRef<HTMLElement>>('resultHeading');
+  private readonly exportTrigger = viewChild<GenericButton>('exportTrigger');
 
   protected readonly accept = QUESTION_IMPORT_ACCEPT;
   protected readonly templateFormats = QUESTION_IMPORT_TEMPLATE_FORMATS;
@@ -120,6 +133,66 @@ export class QuestionImportPageComponent {
   private readonly _downloading = signal<QuestionImportTemplateFormat | undefined>(undefined);
   private readonly _templateFailed = signal(false);
   private readonly _source = signal<QuestionImportSource>('sheet');
+
+  readonly exportOpen = signal(false);
+  readonly exporting = signal(false);
+  readonly exportFormat = signal<QuestionExportFormat>('json');
+  readonly exportFailure = signal<string | undefined>(undefined);
+  readonly exportFormats = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return QUESTION_EXPORT_FORMATS.map(value => ({
+      value,
+      label: this.i18n.t(`theoryBankUi.export.formats.${value}`),
+    }));
+  });
+
+  /** Shows the inline format picker without starting a download. */
+  toggleExport(): void {
+    if (this.exporting() || this.submitting()) return;
+    this.exportOpen.update(open => !open);
+    if (!this.exportOpen()) {
+      afterNextRender(() => this.exportTrigger()?.focus(), { injector: this.injector });
+    }
+  }
+
+  /** Keeps only a format the backend supports. */
+  selectExportFormat(value: string): void {
+    const format = QUESTION_EXPORT_FORMATS.find(candidate => candidate === value);
+    if (format) this.exportFormat.set(format);
+  }
+
+  /** Downloads the complete bank in the selected format. */
+  downloadBank(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId || this.exporting() || this.submitting()) return;
+    const format = this.exportFormat();
+    this.exporting.set(true);
+    this.exportFailure.set(undefined);
+    this.exports
+      .exportFile(cohortId, format)
+      .pipe(
+        finalize(() => this.exporting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: blob => {
+          const timestamp = new Date().toISOString().replaceAll(/[:.]/g, '');
+          this.files.saveBlob(blob, `bank_items_export_${timestamp}.${format}`);
+        },
+        error: (error: unknown) => {
+          const status = httpStatusOf(error);
+          const reason =
+            status === 422
+              ? 'lossy'
+              : status === 400
+                ? 'limit'
+                : status === 403
+                  ? 'forbidden'
+                  : 'failed';
+          this.exportFailure.set(`theoryBankUi.export.${reason}`);
+        },
+      });
+  }
 
   /** The file ready to be sent, once it passed the checks. */
   readonly selectedFile = this._selectedFile.asReadonly();
@@ -286,6 +359,8 @@ export class QuestionImportPageComponent {
     if (!file) {
       return;
     }
+    this.exportOpen.set(false);
+    this.exportFailure.set(undefined);
     const problem = importFileProblem(file);
     this._fileProblem.set(problem);
     this._selectedFile.set(problem ? undefined : file);
@@ -304,7 +379,7 @@ export class QuestionImportPageComponent {
   submit(): void {
     const cohortId = this.cohortId();
     const file = this.selectedFile();
-    if (!cohortId || !file || this.submitting()) {
+    if (!cohortId || !file || this.submitting() || this.exporting()) {
       return;
     }
     this._submitting.set(true);

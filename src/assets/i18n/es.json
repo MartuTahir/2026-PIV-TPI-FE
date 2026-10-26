@@ -21023,11 +21023,11 @@
     },
     "subtitle": "Creá y administrá las preguntas disponibles.",
     "import": {
-      "open": "Importar desde archivo",
-      "title": "Importar preguntas desde un archivo",
-      "intro": "Cargá varias preguntas de una vez en el banco de este curso desde una planilla de Excel, un CSV o una exportación de Moodle (Moodle XML o GIFT). Las preguntas con errores se informan y las demás se importan; una pregunta que ya importaste antes no se repite.",
+      "open": "Importar/Exportar",
+      "title": "Importar/Exportar preguntas",
+      "intro": "Importá preguntas desde un archivo o exportá el banco del curso.",
       "template": {
-        "title": "Descargá la plantilla",
+        "title": "Si usás Excel o CSV, descargá la plantilla",
         "body": "Tiene una columna por dato y un ejemplo de cada tipo: opción múltiple, verdadero/falso, respuesta corta, numérica y abierta.",
         "download": {
           "xlsx": "Descargar plantilla de Excel",
@@ -21040,17 +21040,17 @@
         "moodle": "¿Tus preguntas están en Moodle? No necesitás la plantilla: exportalas desde el banco de preguntas de Moodle en formato «Moodle XML» o «GIFT» y subí ese archivo."
       },
       "file": {
-        "title": "Elegí el archivo completado",
-        "choose": "Elegir archivo",
-        "hint": "Una planilla .xlsx o .csv, o una exportación de Moodle .xml o .gift (.txt), de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
+        "title": "Elegí una acción",
+        "choose": "Importar",
+        "hint": ".json, .xlsx, .csv, .gift, .xml",
         "selected": "Archivo elegido:",
         "remove": "Quitar",
-        "send": "Importar",
+        "send": "Confirmar importación",
         "sending": "Importando…"
       },
       "invalidFile": {
         "title": "No se puede importar ese archivo",
-        "extension": "Tiene que ser una planilla .xlsx o .csv, o una exportación de Moodle .xml, .gift o .txt.",
+        "extension": "Tiene que ser un archivo .xlsx, .csv, .json, .xml, .gift o .txt.",
         "empty": "El archivo está vacío.",
         "size": "El archivo pasa el máximo de {{ maxSize }}."
       },
@@ -21060,7 +21060,7 @@
         "format": "Ese formato no se puede importar. Formatos admitidos: {{ allowed }}.",
         "tooLarge": "El archivo pasa el máximo de {{ max }}.",
         "encoding": "El archivo no está en UTF-8. Si es un CSV, en Excel guardalo como «CSV UTF-8 (delimitado por comas)»; si es un GIFT, guardalo con la codificación UTF-8. Después volvé a subirlo.",
-        "malformed": "No se puede leer el archivo. Si es un CSV, revisá que no haya comillas sin cerrar ni columnas repetidas; si es de Excel, que esté guardado como .xlsx (el .xls de Excel 97-2003 no se admite); si es de Moodle, que sea la exportación en Moodle XML o GIFT, sin cambios.",
+        "malformed": "No se puede leer el archivo. Para JSON, usá el respaldo exportado por el banco (schema_version: 1); para Excel o CSV, respetá la plantilla; para Moodle, usá XML o GIFT.",
         "headerMissing": "Faltan columnas obligatorias: {{ columns }}.",
         "headerUnknown": "El archivo tiene columnas que no reconocemos: {{ columns }}. Usá los nombres de la plantilla.",
         "tooManyRows": "El archivo tiene más de {{ max }} preguntas. Dividilo en varios archivos.",
@@ -21082,7 +21082,7 @@
         "duplicatesBody": "Estas filas no crearon una pregunta nueva: la pregunta ya estaba en tu banco.",
         "duplicatesCaption": "Filas cuya pregunta ya estaba en el banco, con la pregunta y un botón para verla",
         "errorsTitle": "No se importaron",
-        "errorsBody": "Corregí estas filas en tu planilla y volvé a subir el archivo: las preguntas que ya se importaron no se repiten.",
+        "errorsBody": "Corregí las preguntas indicadas y volvé a subir el archivo: las preguntas que ya se importaron no se repiten.",
         "errorsCaption": "Filas que no se importaron, con la columna y el motivo de cada error",
         "row": "Fila",
         "column": "Columna",
@@ -21106,6 +21106,25 @@
           "unknownReason": "La pregunta no se pudo importar."
         }
       }
+    },
+    "export": {
+      "open": "Exportar",
+      "format": "Formato",
+      "download": "Descargar",
+      "cancel": "Cancelar",
+      "downloading": "Descargando…",
+      "failedTitle": "No se descargó el banco",
+      "formats": {
+        "json": "JSON (respaldo completo)",
+        "xlsx": "Excel (.xlsx)",
+        "csv": "CSV",
+        "gift": "Moodle GIFT",
+        "xml": "Moodle XML"
+      },
+      "lossy": "Ese formato no conserva todas las preguntas o sus criterios. Elegí JSON para descargar el banco completo.",
+      "limit": "La descarga admite hasta 200 preguntas. Reducí el banco o exportá un conjunto más pequeño.",
+      "forbidden": "No tenés permiso para exportar las preguntas de este curso.",
+      "failed": "No pudimos descargar el banco. Volvé a intentar en unos minutos."
     }
   },
   "theoryQuestion": {
