@@ -31,6 +31,23 @@ const UNTYPED: ProblemDetails = {
 
 describe('userErrorMessage', () => {
   const i18n = spanishI18n();
+  it('preserves the specific credit budget conflict instead of a generic load error', () => {
+    const error = new HttpErrorResponse({
+      status: 409,
+      error: { code: 'budget_exceeded', detail: 'PRIVATE' },
+    });
+    expect(userErrorMessage(error, i18n)).toBe(i18n.t('errors.byCode.budget_exceeded'));
+    expect(userErrorMessage(error, i18n)).not.toContain('PRIVATE');
+  });
+  it('uses the central status text when the screen supplies no fallback', () => {
+    for (const status of [403, 409, 422, 503]) {
+      const error = new HttpErrorResponse({ status, error: { detail: 'PRIVATE' } });
+      expect(userErrorMessage(error, i18n)).toBe(
+        i18n.t(`errors.byStatus.${status >= 500 ? '5xx' : status}`),
+      );
+      expect(userErrorMessage(error, i18n)).not.toContain('PRIVATE');
+    }
+  });
 
   it('translates the backend code with its params, never the backend detail', () => {
     const error = new HttpErrorResponse({

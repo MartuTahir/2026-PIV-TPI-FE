@@ -125,7 +125,13 @@ const isWorkspaceType = (value: string): boolean =>
     GenericSkeleton,
   ],
   templateUrl: './challenge-create-page.component.html',
-  styleUrl: './challenge-create-page.component.css',
+  // Split in cascade order so each sheet stays under the per-stylesheet budget.
+  styleUrls: [
+    './challenge-create-page.component.css',
+    './challenge-create-page.layout.css',
+    './challenge-create-page.cards.css',
+    './challenge-create-page.overrides.css',
+  ],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

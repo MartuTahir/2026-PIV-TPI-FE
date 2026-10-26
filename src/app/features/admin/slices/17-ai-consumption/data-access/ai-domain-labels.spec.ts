@@ -17,6 +17,19 @@ function lookup(dictionary: unknown, key: string): unknown {
     );
 }
 
+/** Domain that runs through one of the model functions, and the function code of `admin.llm`. */
+const FUNCTION_BY_DOMAIN: Readonly<Record<string, string>> = {
+  tutor: 'TUTOR',
+  agent: 'AGENT',
+  moderation: 'MODERATOR',
+  evaluator: 'EVALUATOR',
+  generator: 'GENERATOR',
+  open_answer_grader: 'OPEN_ANSWER_GRADER',
+  practical_grader: 'PRACTICAL_GRADER',
+  authoring: 'AUTHORING',
+  rag: 'EMBEDDING',
+};
+
 describe('domainLabelKey', () => {
   it('turns the snake_case domain into the camelCase key of the dictionaries', () => {
     expect(domainLabelKey('personalized_challenge')).toBe(
@@ -31,6 +44,17 @@ describe('domainLabelKey', () => {
     for (const domain of AI_DOMAINS) {
       expect(typeof lookup(es, domainLabelKey(domain))).toBe('string');
       expect(typeof lookup(en, domainLabelKey(domain))).toBe('string');
+    }
+  });
+
+  it('names each domain as the model function it runs through', () => {
+    // GIVEN the function configured in the providers screen for each domain
+    // WHEN the consumption screens label that domain
+    // THEN both screens call the same function by the same name, in both languages
+    for (const [domain, fn] of Object.entries(FUNCTION_BY_DOMAIN)) {
+      const functionNameKey = `admin.llm.functions.${fn}.name`;
+      expect(lookup(es, domainLabelKey(domain))).toBe(lookup(es, functionNameKey));
+      expect(lookup(en, domainLabelKey(domain))).toBe(lookup(en, functionNameKey));
     }
   });
 });

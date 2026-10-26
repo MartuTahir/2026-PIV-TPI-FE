@@ -15,6 +15,7 @@ import { ParameterHistoryEntry } from '../../data-access/parameter-history.model
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
 import { AdminUser } from '../../../../data-access/admin-users.model';
 import { ParameterHistoryPageComponent } from './parameter-history-page.component';
+import { tooltipOf } from '../../../../../../testing/tooltip.testing';
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -397,7 +398,7 @@ describe('ParameterHistoryPageComponent', () => {
       name?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
 
-      const tooltip = document.querySelector('[role="tooltip"]');
+      const tooltip = tooltipOf(name);
       expect(name?.getAttribute('tabindex')).toBe('0');
       expect(tooltip?.textContent?.trim()).toBe('SYSTEM_SEED');
       expect(name?.getAttribute('aria-describedby')).toBe(tooltip?.id);
@@ -411,7 +412,9 @@ describe('ParameterHistoryPageComponent', () => {
         ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       fixture.detectChanges();
 
-      expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('SYSTEM_SEED');
+      expect(tooltipOf(element().querySelector('generic-tooltip'))?.textContent?.trim()).toBe(
+        'SYSTEM_SEED',
+      );
     });
 
     it('should hide the job again when the focus leaves the author name', async () => {
@@ -434,7 +437,7 @@ describe('ParameterHistoryPageComponent', () => {
       fixture.detectChanges();
 
       expect(authorName()?.textContent?.trim()).toBe('Sistema');
-      expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('SYSTEM_SEED');
+      expect(tooltipOf(authorName())?.textContent?.trim()).toBe('SYSTEM_SEED');
     });
   });
 

@@ -33,6 +33,12 @@ const STUDENT_OWNER = 'defined by Ornella Gonzalez (Group 01, Courses), 2026-10-
  * nothing here travels in the bundle. The type asks for one entry per topic and each entry for at
  * least one source: a help without evidence does not compile.
  */
+/** llm-service credit contract the AI help rests on, at the commit it was checked against. */
+const AI_CREDITS_CONTRACT = 'tpi-llm@0ca4bded5:docs/contracts/equipos/creditos-estudiantes.md';
+
+/** Owner of the AI consumption and credits definitions (UX review of PR #1442). */
+const AI_OWNER = 'defined by Agostina Chapeta (Group 07, llm-service), 2026-10-25';
+
 export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSources>> = {
   restrictions: [
     `${CONTRACT} (L1738-1743, L4066-4129)`,
@@ -171,5 +177,13 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${SCREEN}/ui/student-courses/student-courses.component.ts (L70-105 tabs, layout views and Adventure Mode switch)`,
     `${SCREEN}/pages/course-list-page/course-list-page.component.ts (L520-539 student active and archived courses)`,
     STUDENT_OWNER,
+  ],
+  aiStudentAvailableCredits: [
+    `${AI_CREDITS_CONTRACT} (balance.available already deducts consumed and reserved; a visible zero is not a block)`,
+    AI_OWNER,
+  ],
+  aiReservedCredits: [
+    `${AI_CREDITS_CONTRACT} (reservations protect balance before final consumption; released or settled later)`,
+    AI_OWNER,
   ],
 };
