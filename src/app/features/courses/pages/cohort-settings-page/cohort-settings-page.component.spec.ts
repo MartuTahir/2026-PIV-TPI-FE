@@ -14,7 +14,6 @@ import { expect, it, MockInstance, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
-import { InstitutionResponse } from '../../data-access/course-base.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
@@ -47,12 +46,6 @@ class ExternalGroupsServiceStub {
 }
 
 class CoursesServiceStub {
-  getInstitutionByName = vi.fn<
-    (name: string, options?: { quiet?: boolean }) => Observable<InstitutionResponse>
-  >(() => of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' }));
-  getCourseBasesByInstitution = vi.fn<
-    (institutionId: string) => Observable<{ id: string; name: string }[]>
-  >(() => of([{ id: 'base-1', name: 'Programación IV' }]));
   getCohortById = vi.fn<(id: string) => Observable<CourseCohortDetail>>();
   activateCourseCohort =
     vi.fn<(id: string, aiEnabled?: boolean) => Observable<CourseCohortResponse>>();
@@ -83,6 +76,12 @@ class CoursesServiceStub {
   cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<{ id: string }>>(() =>
     of({ id: 'cohort-2' }),
   );
+  getInstitutionByName = vi.fn<(name: string) => Observable<{ id: string; name: string }>>(() =>
+    of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' }),
+  );
+  getCourseBasesByInstitution = vi.fn<
+    (institutionId: string) => Observable<{ id: string; name: string }[]>
+  >(() => of([{ id: 'base-1', name: 'Programación IV' }]));
   getAssignableProfessors = vi.fn<() => Observable<{ id: string; name: string }[]>>(() =>
     of([{ id: 'prof-1', name: 'Prof. Paz' }]),
   );
