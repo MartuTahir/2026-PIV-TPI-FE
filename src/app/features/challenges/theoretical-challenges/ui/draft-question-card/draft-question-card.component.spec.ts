@@ -594,6 +594,7 @@ describe('DraftQuestionCardComponent AI correction switch', () => {
   const render = (value: DraftQuestion, inputs: Record<string, unknown> = {}): void => {
     fixture = TestBed.createComponent(DraftQuestionCardComponent);
     fixture.componentRef.setInput('question', value);
+    fixture.componentRef.setInput('courseHasAi', true);
     for (const [name, input] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, input);
     }
@@ -621,6 +622,12 @@ describe('DraftQuestionCardComponent AI correction switch', () => {
     render(question(OPEN as Partial<DraftQuestion>), { aiCorrection: false });
 
     expect(aiSwitch()?.checked()).toBe(false);
+  });
+
+  it('does not offer the switch when the course has no AI', () => {
+    render(question(OPEN as Partial<DraftQuestion>), { courseHasAi: false });
+
+    expect(aiSwitch()).toBeUndefined();
   });
 
   it('does not offer the switch on the other types', () => {

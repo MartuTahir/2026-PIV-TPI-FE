@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -28,6 +29,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { MascotComponent } from '../../../../../core/ui/mascot/mascot.component';
@@ -404,6 +406,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                       [selected]="selectedIds().has(question.id)"
                       [busy]="busyIds().has(question.id) || working() || importing()"
                       [highlighted]="highlightedIds().has(question.id)"
+                      [courseHasAi]="courseHasAi()"
                       [aiCorrection]="aiCorrectionOf(question.id)"
                       (aiCorrectionChange)="setAiCorrection(question.id, $event)"
                       (selectedChange)="select(question.id, $event)"
@@ -593,11 +596,21 @@ export class DraftReviewPageComponent {
 
   private readonly generator = inject(QuestionGeneratorService);
   private readonly importer = inject(QuestionImportService);
+  private readonly course = inject(CohortContextFacade);
 
   /** The cohort of the request, from the route. */
   readonly cohortId = input.required<string>();
   /** The generation request, from the route. */
   readonly requestId = input.required<string>();
+
+  /**
+   * Whether the request's course has AI, which an open question needs to ask the AI correction.
+   * Strict: the cohort in context must be this route's course, or the switch would follow a stale one.
+   */
+  protected readonly courseHasAi = computed(() => {
+    const cohort = this.course.cohort();
+    return !!cohort && cohort.id === this.cohortId() && cohort.aiEnabled === true;
+  });
 
   /** The latest version of the draft (E4). */
   protected readonly draftResource = this.generator.draftResource(
@@ -743,8 +756,8 @@ export class DraftReviewPageComponent {
   private readonly aiCorrectionOff = signal<ReadonlySet<string>>(new Set());
 
   /**
-   * Whether an open question is imported asking the AI correction; this page is only reachable in
-   * a course with AI, so it is on unless the professor turned it off.
+   * Whether an open question is imported asking the AI correction: on unless the professor turned
+   * it off.
    * @param questionId the question of the draft
    * @returns the choice for that question
    */
@@ -771,6 +784,11 @@ export class DraftReviewPageComponent {
 
   /** HU111: the bank of the course of the request, where the questions land. */
   protected readonly bankLink = computed(() => bankUrl(this.cohortId()));
+
+  constructor() {
+    // The page is outside the course layout, so nobody else puts this course in context.
+    effect(() => this.course.loadCohort(this.cohortId()));
+  }
 
   protected readonly importing = signal(false);
   protected readonly importedCount = signal(0);
@@ -1028,6 +1046,7 @@ export class DraftReviewPageComponent {
     const questions = this.importable();
     const generationRequestId = this.requestId();
     const courseCohortId = this.cohortId();
+    const courseHasAi = this.courseHasAi();
     if (questions.length === 0 || this.importing()) {
       return;
     }
@@ -1044,7 +1063,7 @@ export class DraftReviewPageComponent {
             courseCohortId,
             [],
             Math.random,
-            this.aiCorrectionOf(question.id),
+            courseHasAi ? this.aiCorrectionOf(question.id) : undefined,
           );
           const result: Observable<ImportResult> = request
             ? this.importer.importItem(request, courseCohortId).pipe(

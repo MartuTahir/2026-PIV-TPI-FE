@@ -99,9 +99,21 @@ describe('toImportedItem (HU87, contract section 9)', () => {
     });
   });
 
-  it('OPEN_ANSWER asks the AI correction by default', () => {
+  it('OPEN_ANSWER leaves the AI correction out unless the caller decides it', () => {
     expect(
       toImportedItem(question({ type: 'OPEN_ANSWER', options: undefined }), 'req-1'),
+    ).not.toHaveProperty('aiCorrection');
+  });
+  it('OPEN_ANSWER carries the AI correction when the caller turns it on', () => {
+    expect(
+      toImportedItem(
+        question({ type: 'OPEN_ANSWER', options: undefined }),
+        'req-1',
+        'c-1',
+        [],
+        Math.random,
+        true,
+      ),
     ).toMatchObject({ aiCorrection: true });
   });
   it('OPEN_ANSWER carries the professor choice when the AI correction is turned off', () => {

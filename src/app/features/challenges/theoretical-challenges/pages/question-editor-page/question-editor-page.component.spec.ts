@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { WritableSignal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -59,6 +59,9 @@ describe('QuestionEditorPageComponent', () => {
   const toastSuccess = vi.fn();
   const toastError = vi.fn();
   const toastStub = { success: toastSuccess, error: toastError };
+
+  /** The course the facade says is in context; each test sets it with `withCohort`. */
+  const cohortContext = signal<{ id: string; aiEnabled?: boolean } | null>(null);
 
   let fixture: ComponentFixture<QuestionEditorPageComponent>;
   let navigateSpy: MockInstance<Router['navigate']>;
@@ -220,12 +223,14 @@ describe('QuestionEditorPageComponent', () => {
     toastSuccess.mockReset();
     toastError.mockReset();
     courseParams = new BehaviorSubject(convertToParamMap({ cohortId: 'course-1' }));
+    cohortContext.set(null);
 
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         ...provideOpenAnswerRubricStub(),
+        { provide: CohortContextFacade, useValue: { cohort: cohortContext } },
         { provide: TheoryBankService, useValue: serviceStub },
         { provide: ItemCategoryService, useValue: categoryStub },
         { provide: ToastService, useValue: toastStub },
@@ -2302,8 +2307,7 @@ describe('QuestionEditorPageComponent', () => {
     };
 
     const withCohort = (cohort: { id: string; aiEnabled?: boolean } | null): void => {
-      // The rubric stub provides the course context as a signal the spec can set.
-      (TestBed.inject(CohortContextFacade).cohort as WritableSignal<unknown>).set(cohort);
+      cohortContext.set(cohort);
     };
 
     it('tells the form the course has AI only for this course with AI on', () => {

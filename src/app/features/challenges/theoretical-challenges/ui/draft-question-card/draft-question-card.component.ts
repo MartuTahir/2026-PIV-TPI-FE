@@ -496,7 +496,9 @@ export class DraftQuestionCardComponent {
   readonly selected = model(false);
   /** The professor asked to review, edit or regenerate the question. */
   readonly action = output<DraftQuestionAction>();
-  /** Whether an open question is imported asking the AI correction; the generator only runs in courses with AI. */
+  /** Whether the course has AI; without it the switch is not offered. */
+  readonly courseHasAi = input(false);
+  /** Whether an open question is imported asking the AI correction. */
   readonly aiCorrection = input(true);
   /** The professor turned the AI correction of the question on or off. */
   readonly aiCorrectionChange = output<boolean>();
@@ -526,10 +528,15 @@ export class DraftQuestionCardComponent {
     this.triedToSave() ? validateQuestionEdit(this.question().type, this.draft(), this.t) : [],
   );
 
-  /** Only an open question can be imported asking the AI correction, and a discarded one is not imported. */
+  /** Only an open question of a course with AI can be imported asking the AI correction, and a discarded one is not imported. */
   protected readonly asksAiCorrection = computed(() => {
     const q = this.question();
-    return q.type === 'OPEN_ANSWER' && q.reviewStatus !== 'DISCARDED' && !q.generationFailed;
+    return (
+      this.courseHasAi() &&
+      q.type === 'OPEN_ANSWER' &&
+      q.reviewStatus !== 'DISCARDED' &&
+      !q.generationFailed
+    );
   });
 
   protected readonly approvable = computed(() => canApproveQuestion(this.question()));

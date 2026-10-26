@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 
@@ -85,6 +86,8 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
   let resource: FakeDraftResource;
   let generator: Record<string, Mock>;
   let importItem: Mock;
+  let cohort: WritableSignal<{ id: string; aiEnabled?: boolean } | null>;
+  let loadCohort: Mock;
 
   beforeEach(() => {
     const value = signal<DraftView | undefined>(undefined);
@@ -103,6 +106,12 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       openDraftVersion: vi.fn(),
     };
     importItem = vi.fn();
+    // The course of the request, with AI: the switch of the open questions depends on it.
+    cohort = signal<{ id: string; aiEnabled?: boolean } | null>({
+      id: 'cohort-1',
+      aiEnabled: true,
+    });
+    loadCohort = vi.fn();
     TestBed.configureTestingModule({
       imports: [DraftReviewPageComponent],
       providers: [
@@ -113,6 +122,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
           useValue: { ...generator, draftResource: (): FakeDraftResource => resource },
         },
         { provide: QuestionImportService, useValue: { importItem } },
+        { provide: CohortContextFacade, useValue: { cohort, loadCohort } },
       ],
     });
   });
@@ -568,6 +578,29 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       const requests = importItem.mock.calls.map(call => call[0] as object);
       expect(requests[0]).toMatchObject({ aiCorrection: true });
       expect(requests[1]).toMatchObject({ aiCorrection: false });
+    });
+
+    it('asks for the course of the request', () => {
+      render(approvedDraft());
+
+      expect(loadCohort).toHaveBeenCalledWith('cohort-1');
+    });
+
+    it.each([
+      ['a course without AI', { id: 'cohort-1', aiEnabled: false }],
+      ['another course', { id: 'cohort-2', aiEnabled: true }],
+      ['no course loaded yet', null],
+    ])('offers no switch and imports without the field with %s', (_label, context) => {
+      cohort.set(context);
+      importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
+      const fixture = render(approvedDraft());
+
+      expect(switches(fixture)).toHaveLength(0);
+      importAll(fixture);
+
+      const requests = importItem.mock.calls.map(call => call[0] as object);
+      expect(requests[0]).not.toHaveProperty('aiCorrection');
+      expect(requests[1]).not.toHaveProperty('aiCorrection');
     });
   });
 

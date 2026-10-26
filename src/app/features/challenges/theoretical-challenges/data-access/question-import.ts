@@ -98,8 +98,8 @@ const toClozeBlank = (blank: DraftQuestionBlank): { payload: unknown; key: Cloze
  * @param courseCohortId the cohort the request belongs to (HU91)
  * @param categoryIds HU110: the professor's categories for the question; none is the default
  * @param random where the shuffle of `MATCHING` and `ORDERING` draws from
- * @param aiCorrection whether an `OPEN_ANSWER` asks for the AI correction; the generator only runs
- * in courses with AI, so it is on unless the professor turned it off. Other types ignore it
+ * @param aiCorrection whether an `OPEN_ANSWER` asks for the AI correction; undefined (a course
+ * without AI) leaves the field out, so the backend keeps its default. Other types ignore it
  * @returns the body of `POST /items`, or undefined for a type the bank cannot hold
  */
 export const toImportedItem = (
@@ -108,7 +108,7 @@ export const toImportedItem = (
   courseCohortId?: string,
   categoryIds: readonly number[] = [],
   random: () => number = Math.random,
-  aiCorrection = true,
+  aiCorrection?: boolean,
 ): ImportedItemRequest | undefined => {
   const origin: ItemOrigin = { generationRequestId, position: question.position, courseCohortId };
   const item = (
@@ -148,7 +148,7 @@ export const toImportedItem = (
           { instructions: question.statement },
           { rubric: question.expectedAnswer },
         ),
-        aiCorrection,
+        ...(aiCorrection !== undefined ? { aiCorrection } : {}),
       };
     case 'MATCHING': {
       // The right side goes shuffled: in order, each concept would sit next to its definition.
