@@ -1,10 +1,11 @@
-<!-- TODO(ui-kit#256): the design shows this panel without a backdrop so the form stays visible. -->
+<!-- Without a backdrop, as in the design: the form stays visible and usable beside it. -->
 <generic-drawer
   side="right"
   size="md"
+  [modal]="false"
+  [push]="true"
   [open]="open()"
   (openChange)="openChange.emit($event)"
-  (closed)="close()"
   [title]="'challengeCreate.io.title' | t"
   [closeLabel]="'common.actions.close' | t"
 >

@@ -176,22 +176,29 @@ export class ChallengeImportExportDrawerComponent {
     const file = files[0];
     if (!file) return;
     this.fileName.set(file.name);
-    this.onJsonChange(await file.text());
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      // The file can vanish or lose its permission after being picked: report it, do not throw.
+      this.onJsonChange('');
+      this.result.set({
+        ok: false,
+        values: null,
+        warnings: [],
+        errors: ['challengeCreate.io.errors.unreadableFile'],
+      });
+      this.focusReportAction();
+      return;
+    }
+    this.onJsonChange(text);
     this.review();
   }
 
   review(): void {
     this.fileName.set(this.fileName() || this.i18n.t('challengeCreate.io.pastedJson'));
     this.result.set(parseImport(this.stripFence(this.rawJson()), this.catalogs()));
-    afterNextRender(
-      () => {
-        const id = this.result()?.ok ? 'impApply' : 'impBack';
-        const el = this.document.getElementById(id);
-        const btn = el?.querySelector<HTMLElement>('button') ?? el;
-        btn?.focus();
-      },
-      { injector: this.injector },
-    );
+    this.focusReportAction();
   }
 
   onPaste(event: ClipboardEvent): void {
@@ -334,6 +341,19 @@ export class ChallengeImportExportDrawerComponent {
       event.preventDefault();
       this.close();
     }
+  }
+
+  /** Moves the focus to the report's next step: apply when valid, otherwise try another file. */
+  private focusReportAction(): void {
+    afterNextRender(
+      () => {
+        const id = this.result()?.ok ? 'impApply' : 'impBack';
+        const el = this.document.getElementById(id);
+        const btn = el?.querySelector<HTMLElement>('button') ?? el;
+        btn?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private stripFence(text: string): string {
