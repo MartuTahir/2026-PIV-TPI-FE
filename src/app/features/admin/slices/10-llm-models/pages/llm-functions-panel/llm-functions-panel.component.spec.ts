@@ -1014,12 +1014,15 @@ describe('LlmFunctionsPanelComponent', () => {
       const banner = host.querySelector('generic-callout[role="alert"]');
       expect(banner?.textContent).toContain('Las 3 tarjetas de candidato están ocupadas');
       expect(banner?.textContent).toContain('descartá uno de los candidatos');
-      // Every slot holder can be dropped from the banner, not only the calibration target.
+      // Every slot holder can be dropped from the banner, not only the calibration target; d3 is
+      // the evaluator in use, so it is left out.
       const rows = banner?.querySelectorAll('.slot-holder') ?? [];
-      expect(rows.length).toBe(3);
+      expect(rows.length).toBe(2);
       expect(rows[1]?.textContent).toContain('d8 · Groq');
 
-      (rows[1]?.querySelector('button') as HTMLButtonElement).click();
+      const drop = rows[1]?.querySelector('button');
+      expect(drop).toBeTruthy();
+      drop?.click();
       fixture.detectChanges();
 
       expect(models['dropEvaluatorCandidate']).toHaveBeenCalledWith('d8');
