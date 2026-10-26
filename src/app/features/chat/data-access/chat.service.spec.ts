@@ -314,6 +314,26 @@ describe('ChatService', () => {
     expect(httpStub.postOptions).toBeUndefined();
   });
 
+  it('reads one page of the read state with page and size', () => {
+    service.readState('channel-7', 1).subscribe();
+
+    expect(httpStub.getEndpoint).toBe('/notifications/chat/channels/channel-7/read-state');
+    expect(httpStub.getOptions?.params).toEqual({ page: 1, size: 50 });
+    expect(httpStub.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('sends the Idempotency-Key header of campaign mutations when given', () => {
+    service
+      .createBroadcast({ name: 'Aviso', body: 'Hola', recipients: [] }, 'create-key')
+      .subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/broadcasts');
+    expect(httpStub.postOptions?.headers).toEqual({ 'Idempotency-Key': 'create-key' });
+
+    service.appendBroadcastMessage('b-1', 'Otro', 'append-key').subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/broadcasts/b-1/messages');
+    expect(httpStub.postOptions?.headers).toEqual({ 'Idempotency-Key': 'append-key' });
+  });
+
   it('sends POST /chat/messages as camelCase and returns the backend payload', () => {
     let result: ChatMessageDto | undefined;
 

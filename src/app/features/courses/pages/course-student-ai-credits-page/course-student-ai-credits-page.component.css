@@ -1,0 +1,66 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--page-gap);
+  color: var(--tpi-text);
+  min-width: 0;
+}
+
+.page > *,
+section {
+  min-width: 0;
+}
+
+section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.filters > generic-input,
+.filters > generic-select {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+h3 {
+  margin-block: var(--space-3) var(--space-1);
+}
+
+p {
+  font-size: var(--fs-small);
+  max-inline-size: 75ch;
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+  margin-block: var(--space-2);
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+  margin-block: var(--space-4);
+}
+
+.credit-panel,
+.filter-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.activity-controls {
+  max-inline-size: 24rem;
+}

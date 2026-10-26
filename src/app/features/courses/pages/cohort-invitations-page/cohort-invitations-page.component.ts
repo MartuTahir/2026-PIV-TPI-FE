@@ -215,7 +215,7 @@ export class CohortInvitationsPageComponent {
   readonly rows = computed<InvitationRow[]>(() => {
     const now = this.now();
     const lang = this.i18n.lang();
-    const locale = lang === 'es' ? 'es-AR' : 'en';
+    const locale = lang === 'es' ? 'es-AR' : lang === 'pt' ? 'pt-BR' : 'en';
     return this.entries().map(entry => ({
       entry,
       studentNumber: entry.studentNumber ?? '—',

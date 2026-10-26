@@ -399,7 +399,10 @@
       "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esa invitación ya no está disponible: el docente pausó o cambió el grupo. Actualizá la lista.",
       "ENGINE_CHALLENGE_UNAVAILABLE": "Este desafío no está disponible para empezar un intento en este momento.",
       "PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED": "Este desafío todavía no está habilitado: falta que su autor apruebe la corrección automática.",
-      "ROADMAP_UNAVAILABLE": "No pudimos comprobar si podés empezar este desafío ahora. Probá de nuevo en unos minutos."
+      "ROADMAP_UNAVAILABLE": "No pudimos comprobar si podés empezar este desafío ahora. Probá de nuevo en unos minutos.",
+      "invalid_amount": "La cantidad de créditos no es válida. Revisá el formato y los límites permitidos antes de reintentar.",
+      "budget_exceeded": "El presupuesto disponible no alcanza para esta operación. Actualizá los saldos y revisá la cantidad antes de reintentar.",
+      "idempotency_conflict": "La operación usa una referencia que ya corresponde a otra solicitud. Actualizá los datos y revisá la acción antes de enviarla nuevamente."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -798,16 +801,18 @@
       "PERFORMANCE": "Rendimiento",
       "COMPLEXITY": "Complejidad",
       "STYLE": "Estilo",
-      "GENERAL": "General"
+      "GENERAL": "General",
+      "CUSTOM_CRITERIA": "Criterios del profesor"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Pendiente de ejecución",
       "NOT_APPLICABLE": "No aplica",
-      "NOT_GRADED": "Sin calificar"
+      "NOT_GRADED": "Sin calificar",
+      "PENDING_REVIEW": "Pendiente de revisión docente"
     },
     "breakdown": {
-      "title": "Desglose por dimensión",
-      "scope": "Cada dimensión tiene un puntaje parcial, un peso y un aporte a la calidad técnica.",
+      "title": "Cómo se calculó tu resultado",
+      "scope": "Cada evaluación tiene un peso, un logro y un aporte al resultado.",
       "partialScore": "{{ score }} de 100",
       "score": "Puntaje parcial",
       "weight": "Peso",
@@ -1154,6 +1159,125 @@
         "endLine": "La línea final debe ser mayor o igual a la inicial."
       },
       "requiredText": "Este texto no puede quedar vacío."
+    },
+    "resultBreakdown": {
+      "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
+      "caption": "Desglose del resultado por evaluación",
+      "columns": {
+        "name": "Evaluación",
+        "weight": "Peso",
+        "score": "Logro",
+        "contribution": "Puntaje que aporta"
+      },
+      "percent": "{{ value }} %",
+      "scoreOf": "{{ score }} / 100",
+      "belowMinimum": "Bajo el mínimo",
+      "meetsMinimumMarker": "Cumple el mínimo:",
+      "capped": "No suma",
+      "state": {
+        "graded": "Corregida",
+        "pending": "Pendiente",
+        "pendingReview": "En revisión docente",
+        "notApplicable": "No aplica",
+        "notGraded": "Sin calificar"
+      },
+      "found": "Qué encontramos",
+      "noEvidence": "La corrección no informó detalles para esta evaluación.",
+      "showMore": "Ver {{ count }} más",
+      "lines": {
+        "tests": "{{ passed }} de {{ total }} casos de prueba superados.",
+        "failedCases": "No pasaron: {{ cases }}.",
+        "suite": "Suite {{ id }}: {{ detail }}.",
+        "suitePoints": "{{ earned }} de {{ max }} puntos",
+        "suiteApproved": "aprobada",
+        "suiteNotApproved": "no aprobada",
+        "avgTime": "Tiempo de ejecución promedio: {{ value }} ms.",
+        "avgRam": "Memoria promedio: {{ value }}.",
+        "timeouts": "{{ count }} casos agotaron el tiempo."
+      },
+      "grader": {
+        "automatic": "Automática",
+        "automaticHelp": "La corrige el sistema con reglas fijas: la misma entrega siempre da el mismo resultado.",
+        "ai": "Con IA",
+        "aiHelp": "La corrige una IA siguiendo los criterios de tu profesor; por eso viene con lo que encontró en tu código."
+      },
+      "measuredBy": {
+        "SANDBOX": "Ejecutando tu código con casos de prueba",
+        "STATIC": "Leyendo tu código, sin ejecutarlo"
+      },
+      "facts": {
+        "grader": "Corrección",
+        "measuredBy": "Cómo se mide",
+        "criterion": "Criterio",
+        "minimum": "Mínimo",
+        "minimumValue": "{{ value }} / 100",
+        "minimumCorrectness": "{{ value }} / 100 para que sumen las demás evaluaciones",
+        "configuredWeight": "Peso configurado",
+        "styleChecks": "Criterios de estilo",
+        "contribution": "Aporta"
+      },
+      "account": {
+        "graded": "{{ score }} × {{ weight }} % = {{ contribution }} puntos",
+        "notGraded": "{{ state }} · vale {{ weight }} % del resultado",
+        "capped": "No suma porque la correctitud quedó por debajo de su mínimo."
+      },
+      "description": {
+        "CORRECTNESS": "Cuántos casos de prueba pasa tu solución. Es la evaluación principal: si queda por debajo de su mínimo, las demás no suman.",
+        "PERFORMANCE": "Tiempo de ejecución y memoria de tu solución en los casos de prueba.",
+        "COMPLEXITY": "Complejidad estructural de tu código: anidamiento y ramificaciones.",
+        "STYLE": "Convenciones de nombres y tamaño de los métodos.",
+        "CUSTOM_CRITERIA": "Criterios que configuró tu profesor para este desafío."
+      },
+      "total": {
+        "quality": "Calidad técnica",
+        "criteria": "Resultado de la corrección"
+      },
+      "rectified": {
+        "title": "La nota se corrigió después de esta corrección",
+        "body": "El desglose muestra la corrección original; la nota vigente es la del encabezado."
+      }
+    },
+    "resultSummary": {
+      "checksLabel": "Motivos del resultado",
+      "status": {
+        "pass": "Cumplido:",
+        "fail": "No cumplido:",
+        "pending": "Pendiente:",
+        "off": "No suma:"
+      },
+      "result": "Resultado del desafío",
+      "pending": "Pendiente",
+      "notCourseGrade": "No es tu nota de la materia",
+      "experience": "Experiencia",
+      "experienceEarned": "XP ganada",
+      "noExperience": "Sin XP",
+      "thisAttempt": "en este intento",
+      "whenDone": "al terminar",
+      "coins": "+{{ value }} monedas",
+      "verdict": {
+        "passed": "Aprobaste el desafío.",
+        "passedOver": "Superaste los {{ value }} puntos y cumpliste todas las condiciones.",
+        "failed": "No aprobaste el desafío.",
+        "failedUnder": "Tu resultado no llegó a los {{ value }} puntos.",
+        "failedMinimum": "Tu resultado supera los {{ value }} puntos, pero {{ names }} quedó por debajo de su mínimo.",
+        "failedMinimumOnly": "{{ names }} quedó por debajo de su mínimo.",
+        "pending": "La corrección todavía no terminó."
+      },
+      "check": {
+        "over": "Más de {{ value }} puntos",
+        "atLeast": "{{ value }} puntos o más",
+        "minimum": "{{ name }}: al menos {{ value }}",
+        "percent": "{{ value }} %",
+        "pending": "Pendiente",
+        "capped": "{{ name }} no suma (correctitud bajo el mínimo)"
+      },
+      "segmentPending": "pendiente",
+      "marker": {
+        "over": "Para aprobar: más de {{ value }}",
+        "atLeast": "Para aprobar: {{ value }} o más"
+      },
+      "gateFlag": "{{ name }} bajo el mínimo",
+      "barTotal": "Total {{ value }} de 100"
     }
   },
   "challengeForm": {
@@ -2818,6 +2942,7 @@
     "challenge": "Desafío",
     "breadcrumb": "Seguimiento",
     "back": "Volver al desafío",
+    "backToCourse": "Volver al curso",
     "navigation": "Migas de navegación",
     "cohort": "Curso",
     "missingContextTitle": "Falta el contexto de la cursada",
@@ -2837,6 +2962,10 @@
     "finished": "Finalizados",
     "finishedHint": "Incluye anulados, vencidos y abandonados",
     "notStarted": "Sin empezar",
+    "appealedQuestions": "Preguntas con apelación",
+    "appealsTooltip": "Apelaciones de alumnos pendientes de revisar en este cuestionario",
+    "appealsError": "No se pudieron consultar las apelaciones",
+    "appealsNoContent": "Sin cuestionario asociado",
     "summaryNote": "El resumen cuenta alumnos únicos según su último intento; la tabla muestra una fila por intento. Incluye matriculados activos e históricos con intentos. El puntaje es el valor que informa el corrector, sin una escala fija.",
     "otherCount": "Otros estados: {{ count }}.",
     "empty": "No hay alumnos ni entregas",
@@ -6281,10 +6410,6 @@
           "VISIBLE": "Puja visible",
           "BLIND": "Puja ciega"
         },
-        "modeShort": {
-          "VISIBLE": "Visible",
-          "BLIND": "Ciega"
-        },
         "sort": {
           "schedule": "Próxima a abrir o cerrar",
           "updated": "Última edición",
@@ -6324,7 +6449,6 @@
           "hidden": "Oculta hasta el cierre",
           "hiddenShort": "Oculta",
           "none": "Todavía sin ofertas",
-          "noneShort": "Sin ofertas",
           "deserted": "Nadie ofertó"
         },
         "base": "Base: {{ amount }}",
@@ -6336,15 +6460,6 @@
         "notScheduled": "Sin programar",
         "countdown": "Tiempo restante",
         "countdownEnded": "Cerrando",
-        "table": {
-          "caption": "Subastas",
-          "lot": "Lote",
-          "status": "Estado",
-          "mode": "Modalidad",
-          "best": "Mejor oferta",
-          "ends": "Cierre",
-          "actions": "Acciones"
-        },
         "actions": {
           "openNow": "Abrir ahora",
           "schedule": "Programar",
@@ -6352,7 +6467,8 @@
           "discard": "Descartar borrador",
           "detail": "Ver detalle",
           "cancel": "Cancelar subasta",
-          "cancelShort": "Cancelar"
+          "cancelShort": "Cancelar",
+          "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
           "openTitle": "¿Abrir la subasta ahora?",
@@ -6854,8 +6970,8 @@
       "empty": "No hay participantes con ese nombre."
     },
     "difusion": {
-      "sent": "Enviaste la difusión a {{ count }} personas",
-      "sendFailed": "La difusión quedó en el historial de este navegador. El servidor todavía no la guardó.",
+      "sent": "Enviaste el mensaje a {{ count }} personas",
+      "sendFailed": "No pudimos enviar el mensaje de la difusión. Revisá la conexión y probá de nuevo: el texto sigue en el campo.",
       "history": "Historial",
       "historyEmpty": "Elegí una difusión o enviá el primer mensaje.",
       "recipients": "{{ count }} destinatarios",
@@ -6873,13 +6989,43 @@
       "page": "{{ page }}/{{ total }}",
       "previousPage": "Mensajes anteriores",
       "nextPage": "Mensajes siguientes",
+      "sending": "Enviando…",
+      "partial": "Llegó a {{ sent }} de {{ total }} personas",
+      "failedRecipients": "No llegó a: {{ names }}. Podés escribirles por su chat individual.",
+      "unknownRecipient": "una persona que ya no figura en tus cursos",
+      "delivered": "Entregado a {{ sent }} de {{ total }}",
+      "failedCount": "{{ count }} sin entregar",
+      "messageCount": "{{ count }} mensajes",
+      "lastSent": "Último envío: {{ when }}",
+      "audienceLocked": "Una difusión siempre escribe a las mismas personas. Para otra audiencia, creá una difusión nueva.",
+      "loading": "Cargando difusiones…",
+      "retry": "Reintentar",
+      "deleteNamed": "Eliminar la difusión {{ name }}",
+      "deleteTitle": "¿Eliminar la difusión «{{ name }}»?",
+      "deleteBody": "Se borra la difusión y su historial. Los mensajes que ya llegaron siguen en el chat de cada persona.",
+      "deleteConfirm": "Eliminar difusión",
+      "deleting": "Eliminando…",
+      "cancel": "Cancelar",
+      "deleted": "Eliminaste la difusión {{ name }}",
+      "deleteFailed": "No pudimos eliminar la difusión. Sigue en tu historial: probá de nuevo en un momento.",
       "coursesLabel": "Cursos",
       "allCourses": "Todos los cursos",
       "selectPeople": "Seleccionar personas",
       "selectAll": "Seleccionar todos",
       "emptyPeople": "No hay personas en este curso.",
       "selectedSingular": "{{ count }} seleccionada",
-      "selectedPlural": "{{ count }} seleccionadas"
+      "selectedPlural": "{{ count }} seleccionadas",
+      "errors": {
+        "title": "No se envió el mensaje",
+        "validation": "Revisá el nombre, el mensaje y las personas elegidas.",
+        "forbidden": "Solo quien creó la difusión puede seguir escribiéndole. Creá una difusión nueva para esta audiencia.",
+        "notFound": "Esta difusión ya no existe. Creá una nueva para seguir escribiendo.",
+        "conflict": "La difusión cambió mientras la enviabas. Volvé a abrirla e intentá de nuevo.",
+        "historyTitle": "No pudimos cargar tus difusiones",
+        "history": "Revisá la conexión y probá de nuevo.",
+        "threadTitle": "No pudimos abrir la difusión",
+        "thread": "No vas a poder enviar hasta que la abras de nuevo o empieces una difusión nueva."
+      }
     },
     "newGroup": {
       "action": "Nuevo grupo",
@@ -6948,6 +7094,99 @@
       "openError": "No se pudo abrir la conversación.",
       "pickPersonTitle": "Elegí con quién hablar",
       "pickPersonLead": "A la izquierda están tus cursos, la sala grupal y las personas. El mensaje se abre en este panel."
+    },
+    "pins": {
+      "title": "Anclados",
+      "badge": "Anclado",
+      "pin": "Anclar",
+      "unpin": "Desanclar",
+      "goTo": "Ver mensaje",
+      "kind": {
+        "poll": "Encuesta",
+        "audio": "Nota de voz"
+      },
+      "pinned": "Anclaste el mensaje",
+      "unpinned": "Desanclaste el mensaje",
+      "errorTitle": "No se pudo cambiar los anclados",
+      "errors": {
+        "limit": "Ya hay 3 mensajes anclados. Desanclá uno para anclar este.",
+        "gone": "Ese mensaje ya no está disponible. La lista de anclados se actualizó.",
+        "forbidden": "Solo los miembros del canal del curso pueden anclar mensajes.",
+        "generic": "No pudimos guardar el cambio. Probá de nuevo en un momento."
+      }
+    },
+    "poll": {
+      "open": "Crear encuesta",
+      "tooltip": "Encuesta",
+      "eyebrow": "Encuesta",
+      "single": "Una opción",
+      "multiple": "Varias opciones",
+      "voters": "{{ count }} votantes",
+      "closed": "Cerrada",
+      "optionsLabel": "Opciones",
+      "pickUpTo": "Elegí hasta {{ max }} opciones",
+      "results": "Resultados",
+      "yourVote": "Tu voto",
+      "result": "{{ count }} votos ({{ percent }} %)",
+      "vote": "Votar",
+      "changeVote": "Cambiar voto",
+      "voting": "Guardando…",
+      "close": "Cerrar encuesta",
+      "createTitle": "Nueva encuesta",
+      "question": "Pregunta",
+      "questionPlaceholder": "¿Qué querés preguntarle al curso?",
+      "option": "Opción {{ number }}",
+      "removeOption": "Quitar la opción {{ number }}",
+      "addOption": "Agregar opción",
+      "modeLabel": "Respuestas",
+      "modeSingle": "Una opción",
+      "modeMultiple": "Varias opciones",
+      "cancel": "Cancelar",
+      "create": "Publicar encuesta",
+      "creating": "Publicando…",
+      "errorTitle": "No se publicó la encuesta",
+      "errors": {
+        "closed": "La encuesta ya se cerró: no recibe más votos.",
+        "forbidden": "No podés hacer eso en esta encuesta. Solo quien la creó o un docente puede cerrarla.",
+        "gone": "La encuesta ya no está disponible.",
+        "invalid": "Revisá la encuesta: necesita una pregunta y al menos dos opciones con texto.",
+        "generic": "No pudimos guardar la encuesta. Probá de nuevo en un momento."
+      }
+    },
+    "audio": {
+      "open": "Grabar nota de voz",
+      "tooltip": "Grabar audio",
+      "recorderLabel": "Grabadora de nota de voz",
+      "idle": "Tocá Grabar para empezar. El navegador te va a pedir el micrófono.",
+      "asking": "Esperando el permiso del micrófono…",
+      "recording": "Grabando · {{ time }}",
+      "ready": "Nota de voz de {{ time }}. Escuchala antes de enviarla.",
+      "record": "Grabar",
+      "stop": "Detener",
+      "cancel": "Cancelar",
+      "discard": "Descartar",
+      "send": "Enviar nota de voz",
+      "sending": "Enviando…",
+      "close": "Cerrar",
+      "listen": "Escuchar nota de voz",
+      "listenWithTime": "Escuchar nota de voz · {{ time }}",
+      "loading": "Cargando nota de voz…",
+      "loadFailed": "No pudimos cargar la nota de voz. Probá de nuevo.",
+      "missing": "La nota de voz ya no está disponible.",
+      "playerLabel": "Reproductor de la nota de voz de {{ time }}",
+      "previewLabel": "Reproducir la nota de voz grabada",
+      "noPlayer": "Tu navegador no puede reproducir notas de voz.",
+      "errorTitle": "No se puede enviar la nota de voz",
+      "errors": {
+        "unsupported": "Este navegador no puede grabar audio. Probá con una versión reciente de Chrome, Edge o Firefox.",
+        "denied": "No diste permiso para usar el micrófono. Habilitalo en la configuración del navegador y probá de nuevo.",
+        "device": "No encontramos un micrófono disponible. Revisá que esté conectado y que otra app no lo esté usando.",
+        "tooLarge": "La nota de voz pesa más de 16 MB. Grabá una más corta.",
+        "empty": "La grabación quedó vacía. Probá grabar de nuevo.",
+        "rejected": "El servidor no aceptó la grabación: solo se admiten notas de voz webm u ogg de hasta 16 MB.",
+        "forbidden": "No podés enviar mensajes en esta conversación.",
+        "generic": "No pudimos enviar la nota de voz. Probá de nuevo en un momento."
+      }
     }
   },
   "theoretical": {
@@ -8096,6 +8335,21 @@
         }
       },
       "createThreshold": "Nuevo umbral",
+      "new": "Nuevo",
+      "newItem": {
+        "title": "Nuevo",
+        "subtitle": "Elige qué quieres crear.",
+        "question": "¿Qué quieres crear?",
+        "close": "Cerrar",
+        "alert": {
+          "title": "Nueva alerta",
+          "description": "Un aviso para alumnos de un curso, sin umbral de por medio."
+        },
+        "threshold": {
+          "title": "Nuevo umbral",
+          "description": "El rango aceptable de un indicador; si se sale, se dispara una alerta."
+        }
+      },
       "thresholdsCaption": "Umbrales de alerta configurados",
       "manual": {
         "create": "Nueva alerta",
@@ -10776,6 +11030,23 @@
         "readOnlyNoteWithKey": "El modelo de la plataforma lo define la administración. Si querés, podés usar tu propia key en este curso.",
         "keyAction": "Usar mi key",
         "platformTest": "Lo prueba la administración",
+        "chat": {
+          "heading": "Prueba de chat",
+          "open": "Probar en chat",
+          "openSlot": "Probar en chat {{ slot }}",
+          "messageLabel": "Mensaje de prueba",
+          "placeholder": "Escribí un mensaje para el modelo…",
+          "hint": "Enter envía el mensaje; Shift + Enter agrega un salto de línea.",
+          "send": "Enviar",
+          "sending": "Enviando…",
+          "thinking": "Esperando la respuesta…",
+          "tokens": "Tokens: {{ input }} de entrada, {{ output }} de salida",
+          "errorTitle": "No se pudo completar la prueba",
+          "error": "No se pudo completar la respuesta del modelo. Reintentá la operación.",
+          "emptyMessage": "Escribí un mensaje antes de enviarlo.",
+          "empty": "El modelo no devolvió texto.",
+          "tooLong": "El mensaje es demasiado largo (máximo {{ max }} caracteres)."
+        },
         "notOffered": "El proveedor ya no ofrece este modelo",
         "notApplied": "Los cambios no se aplican hasta que guardes.",
         "discard": "Descartar",
@@ -13194,6 +13465,17 @@
         "step1": "En En curso ves las materias activas que estás cursando ahora y en Historial las cursadas archivadas para consultar su material y tus notas.",
         "step2": "Podés alternar la vista entre tarjetas, filas o el puerto 3D.",
         "step3": "Si activás «Abrir cursos en Modo Aventura», al entrar a un curso vas directo al mapa interactivo de desafíos en lugar del panel clásico."
+      },
+      "aiStudentAvailableCredits": {
+        "title": "Créditos disponibles",
+        "step1": "Créditos que el alumno puede usar ahora.",
+        "step2": "Ya descuentan lo consumido y lo reservado.",
+        "step3": "Ver 0 no siempre significa que no pueda usar IA: se verifica cada vez que la usa."
+      },
+      "aiReservedCredits": {
+        "title": "Créditos reservados",
+        "step1": "Créditos retenidos mientras una operación de IA está en curso o pendiente de conciliación.",
+        "step2": "No son consumo definitivo: al terminar se confirman o se liberan."
       }
     },
     "common": {
@@ -13750,8 +14032,12 @@
         "description": "Libro de calificaciones y evaluaciones de la cursada."
       },
       "gradesCorrections": {
-        "title": "Corrección pendiente",
+        "title": "Corrección de preguntas abiertas",
         "description": "Respuestas abiertas de los desafíos teóricos que esperan nota."
+      },
+      "gradesAppeals": {
+        "title": "Apelaciones",
+        "description": "Notas de preguntas abiertas que los alumnos pidieron revisar."
       },
       "groups": {
         "title": "Grupos",
@@ -17119,9 +17405,6 @@
       "discardTopUp": "Descartar recarga pendiente",
       "discardTopUpTitle": "¿Descartar la recarga pendiente?",
       "discardTopUpMessage": "Los alumnos ya confirmados conservan su saldo. Los pendientes no lo recibirán salvo que inicies una nueva recarga.",
-      "rosterLoadingTitle": "Cargando el padrón del curso",
-      "rosterIncompleteTitle": "No pudimos completar el padrón",
-      "rosterProgress": "Se muestran {{ loaded }} de {{ total }} alumnos del padrón. Las asignaciones quedan deshabilitadas hasta completar la carga. Si faltan datos, reintentá.",
       "formerStudent": "Alumno fuera del padrón actual",
       "formerStudentReason": "Asignación histórica: no figura en el padrón actual y no recibe nuevas asignaciones.",
       "historicalAllocations": "Se incluyen {{ count }} asignaciones históricas de alumnos que no figuran en el padrón actual. Siguen contando en el presupuesto y se muestran solo para consulta.",
@@ -17129,7 +17412,7 @@
       "conflict": "La operación entró en conflicto con el estado actual. Actualizá los datos y revisá el resultado antes de reintentar.",
       "title": "Inteligencia artificial",
       "description": "Gestioná el consumo y presupuesto de IA del curso.",
-      "overview": "Presupuesto del curso",
+      "overview": "Presupuesto del curso (acumulado)",
       "total": "Presupuesto total (USD)",
       "spent": "Consumido estimado (USD)",
       "available": "Disponible para asignar (USD)",
@@ -17204,7 +17487,14 @@
       "requiredLegend": "Los campos con * son obligatorios.",
       "topUpReason": "Incremento uniforme de asignación solicitado por el docente desde la cohorte.",
       "tooMany": "La operación admite hasta 500 alumnos activos.",
-      "partial": "Recarga confirmada para {{ success }} alumno(s); {{ failed }} pendiente(s). Reintentá el mismo monto para continuar sin repetir las recargas confirmadas."
+      "partial": "Recarga confirmada para {{ success }} alumno(s); {{ failed }} pendiente(s). Reintentá el mismo monto para continuar sin repetir las recargas confirmadas.",
+      "periodTitle": "Consumo del período",
+      "appliedRange": "Período aplicado: del {{ from }} al {{ to }} (UTC).",
+      "periodCost": "Costo estimado del período (USD)",
+      "overviewHint": "Totales desde el inicio del curso; no cambian con el período elegido.",
+      "rosterLoadingTitle": "Cargando el padrón del curso",
+      "rosterIncompleteTitle": "No pudimos completar el padrón",
+      "rosterProgress": "Se muestran {{ loaded }} de {{ total }} alumnos del padrón. Las asignaciones quedan deshabilitadas hasta completar la carga. Si faltan datos, reintentá."
     },
     "preview": {
       "routeTitle": "Vista previa del archivo",
@@ -17304,6 +17594,11 @@
         "maxSize": "Hasta {{ mb }} MB",
         "rejectionMessage": "El archivo {{ name }} supera el límite de {{ mb }} MB. Seleccioná un archivo más liviano o comprimilo antes de continuar."
       }
+    },
+    "aiSections": {
+      "label": "Secciones de IA del curso",
+      "consumption": "Consumo",
+      "credits": "Créditos"
     }
   },
   "attemptLaunch": {
@@ -18204,11 +18499,12 @@
     }
   },
   "manualCorrection": {
-    "title": "Corrección pendiente",
-    "subtitle": "Las respuestas abiertas de tus cuestionarios, de la más vieja a la más nueva. No se muestra quién las escribió.",
-    "deadlineBefore": "La próxima corrección vence {{ timeLeft }} (",
-    "deadlineAfter": "). Después ya no se puede asentar la nota.",
-    "settledTitle": "Nota asentada",
+    "help": {
+      "title": "Corrección de preguntas abiertas",
+      "step1": "Acá están las respuestas abiertas de tus cuestionarios, agrupadas por desafío. No se muestra quién las escribió, para que la corrección sea justa.",
+      "step2": "Las sugerencias de la IA solo las ves vos: el alumno ve únicamente la nota y la devolución que le escribas."
+    },
+    "title": "Corrección de preguntas abiertas",
     "expiredTitle": "Venció el plazo de corrección",
     "expiredBody": "El intento ya se cerró sin nota, así que esa respuesta salió de tu cola y la nota no se guardó.",
     "staleTitle": "Esa respuesta ya no está en tu cola",
@@ -18221,11 +18517,9 @@
     "emptyDescription": "Cuando un alumno entregue un cuestionario con preguntas abiertas, sus respuestas aparecen acá.",
     "dueSoon": "Vence pronto",
     "previousScore": "Nota previa: {{ score }}",
-    "worth": "Vale {{ max }} / {{ scale }}",
+    "worth": "Máximo {{ max }} puntos",
     "history": "Historial",
     "instructions": "Consigna:",
-    "rubric": "Rúbrica:",
-    "answer": "Respuesta",
     "noAnswer": "Sin respuesta.",
     "reasonLabel": "Motivo de la modificación",
     "reasonPlaceholder": "Explicá por qué modificás la nota asentada (mínimo 10 caracteres)",
@@ -18253,6 +18547,76 @@
       "lessThanHour": "en menos de 1 h",
       "hours": "en {{ hours }} h",
       "days": "en {{ days }} días"
+    },
+    "group": {
+      "untitled": "Desafío {{ position }}",
+      "due": "Vence la corrección {{ timeLeft }}",
+      "dueWithDate": "Vence la corrección {{ timeLeft }} ({{ when }})",
+      "progressLabel": "Avance de la corrección",
+      "progress": "{{ done }} de {{ total }} corregidas"
+    },
+    "card": {
+      "pending": "{{ count }} por corregir",
+      "period": "Se tomó del {{ from }} al {{ to }}",
+      "until": "Entregas hasta el {{ to }}",
+      "since": "Abierto desde el {{ from }}",
+      "done": "Todo corregido",
+      "start": "Corregir",
+      "review": "Ver corregidas"
+    },
+    "focus": {
+      "back": "Volver",
+      "answerColumn": "Respuesta del alumno",
+      "criteriaColumn": "Cómo corregirla",
+      "rubric": "Tu rúbrica",
+      "position": "Respuesta {{ position }} de {{ total }}",
+      "navLabel": "Moverse entre las respuestas",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "number": "Respuesta {{ position }}",
+      "stateGraded": "corregida",
+      "statePending": "por corregir",
+      "stateCurrent": "la que estás viendo",
+      "gradedBadge": "Corregida",
+      "doneTitle": "¡Listo! Corregiste todas las respuestas de este desafío",
+      "doneDescription": "Las notas ya están asentadas. Tocá un número para ver cómo corregiste cada una."
+    },
+    "row": {
+      "suspect": "Sospechosa",
+      "graded": "Corregida · {{ points }} / {{ scale }}",
+      "challengeGraded": "Era la última de esa entrega: la nota del desafío ya quedó calculada."
+    },
+    "suggestion": {
+      "rubricSource": "La IA, con tu rúbrica:",
+      "termsSource": "Por términos clave:",
+      "rubricMet": "Cumple la rúbrica",
+      "rubricNotMet": "No cumple la rúbrica",
+      "correct": "Correcta",
+      "incorrect": "Incorrecta",
+      "points": "sugiere {{ points }} / {{ scale }}",
+      "matched": "Encontrados:",
+      "missing": "Faltan:",
+      "private": "Solo la ves vos: el alumno no ve esta sugerencia.",
+      "requested": "La sugerencia de la IA todavía se está preparando.",
+      "unavailable": "La IA no pudo corregir esta respuesta. Corregila a mano.",
+      "noMaterial": "Sin material para sugerir: corregila a mano.",
+      "review": "La IA no pudo decidir: revisala vos.",
+      "suspectTitle": "Respuesta sospechosa",
+      "suspectBody": "Parece traer instrucciones dirigidas a una IA. Leela con atención antes de corregirla.",
+      "handedToAi": "Si no la corregís, se asienta la sugerencia al cierre"
+    },
+    "feedback": {
+      "sent": "Lo que le escribiste al alumno",
+      "none": "Sin devolución: el alumno solo ve la nota.",
+      "label": "Devolución para el alumno (opcional)",
+      "hint": "Es lo único de la corrección que ve el alumno.",
+      "useAsBase": "Usar la justificación de la IA como base",
+      "replaceTitle": "¿Reemplazar la devolución?",
+      "replaceMessage": "Se borra lo que escribiste y se pone la justificación de la IA para que la edites.",
+      "replaceConfirm": "Reemplazar",
+      "replaceCancel": "Cancelar",
+      "accept": "Aceptar sugerencia",
+      "acceptLabel": "Aceptar la sugerencia de la IA: {{ points }}"
     },
     "validation": {
       "reasonRequired": "Escribí el motivo de la modificación.",
@@ -19147,7 +19511,10 @@
   },
   "entityEditor": {
     "challengeSource": "Origen del desafío",
-    "challengeTabs": { "existing": "Desafío existente", "new": "Desafío nuevo" },
+    "challengeTabs": {
+      "existing": "Desafío existente",
+      "new": "Desafío nuevo"
+    },
     "newChallengeTitle": "El desafío nuevo se crea en el Motor",
     "newChallengeBody": "El formulario de autoría pertenece al Motor: desde acá te llevamos a él con lo que ya elegiste y, al guardarlo, vuelve asignado a este nodo. Este panel no edita el desafío.",
     "challengeOpening": "Abriendo el editor de desafíos…",
@@ -20914,6 +21281,43 @@
     "corrections": "Corrección pendiente",
     "integrity": "Revisión de integridad"
   },
+  "teacherAppeals": {
+    "title": "Apelaciones pendientes",
+    "subtitle": "Los alumnos pidieron revisar su nota. No se muestra quién apeló.",
+    "countOne": "1 apelación pendiente",
+    "countMany": "{{ count }} apelaciones pendientes",
+    "searching": "Buscando apelaciones...",
+    "loadErrorTitle": "No pudimos traer las apelaciones",
+    "loadErrorDescription": "Probá de nuevo en unos segundos.",
+    "retry": "Reintentar",
+    "emptyTitle": "No tenés apelaciones pendientes",
+    "emptyDescription": "Cuando un alumno apele una nota, aparece acá.",
+    "instructions": "Consigna:",
+    "answer": "Respuesta del alumno",
+    "noAnswer": "Sin respuesta.",
+    "gradeAppealed": "Nota apelada: {{ points }} de {{ max }}",
+    "reason": "Motivo del alumno",
+    "decisionLabel": "Decisión",
+    "upheld": "Mantener la nota",
+    "modified": "Modificar la nota",
+    "pointsLabel": "Nota nueva (0 a {{ max }})",
+    "responseLabel": "Respuesta para el alumno",
+    "responseHint": "Entre {{ min }} y {{ max }} caracteres. El alumno la lee.",
+    "resolve": "Resolver apelación",
+    "resolving": "Guardando...",
+    "resolvedTitle": "Apelación resuelta",
+    "resolvedUpheld": "Se mantuvo la nota.",
+    "resolvedModified": "La nota quedó modificada.",
+    "staleTitle": "Esa apelación ya no está pendiente",
+    "staleBody": "Otro docente ya la resolvió. Actualizamos la bandeja.",
+    "resolveFailed": "No se pudo resolver la apelación.",
+    "validation": {
+      "decisionRequired": "Elegí si mantenés o modificás la nota.",
+      "responseRequired": "Escribí la respuesta para el alumno.",
+      "responseTooShort": "La respuesta tiene que tener al menos {{ min }} caracteres.",
+      "responseTooLong": "La respuesta puede tener hasta {{ max }} caracteres."
+    }
+  },
   "desktopOnly": {
     "title": "Requiere una computadora",
     "line1": "Los desafíos prácticos se resuelven en un espacio de trabajo de escritorio.",
@@ -21299,7 +21703,81 @@
       "conflictTitle": "El plan cambió mientras lo editabas",
       "conflictBody": "Alguien guardó otra versión. Si cargás la versión actual, perdés los cambios que hiciste. Si seguís editando, el próximo guardado se hace sobre la versión actual.",
       "conflictLoad": "Cargar la versión actual",
-      "conflictKeep": "Seguir editando"
+      "conflictKeep": "Seguir editando",
+      "simulation": {
+        "tabEdit": "Editar",
+        "tabTest": "Probar",
+        "title": "Probalo vos",
+        "intro": "Mové los puntajes y mirá cómo actúan los mínimos y el umbral. Es una simulación: no cambia el plan.",
+        "draftOnly": "No guarda cambios",
+        "limit": "Hasta 20 casos. No se ejecuta código ni se consulta a la IA.",
+        "exampleStudent": "Alumno de ejemplo",
+        "scenarioHigh": "Sale bien",
+        "scenarioBorderline": "Al límite",
+        "scenarioLow": "Le cuesta",
+        "reset": "Restablecer",
+        "casesLabel": "Casos",
+        "caseHint": "Cambiá los puntajes para ver cómo impacta cada evaluación.",
+        "rulesLabel": "Condiciones que definen la aprobación",
+        "thresholdRule": "Umbral",
+        "ruleMet": "Cumple",
+        "ruleFailed": "No cumple",
+        "thresholdShort": "Umbral",
+        "contributionSummary": "Aportes ponderados. Nota {{ grade }} de 100; umbral {{ threshold }}.",
+        "caseTitle": "Caso {{ number }}",
+        "caseDefault": "Estudiante simulado {{ number }}",
+        "caseLabel": "Nombre del caso",
+        "stateLabel": "Estado de {{ item }}",
+        "evaluated": "Evaluado",
+        "notApplicable": "No aplica",
+        "scoreLabel": "Puntaje de {{ item }} (0 a 100)",
+        "notApplicableNote": "No suma; su peso se reparte entre las demás evaluaciones aplicables.",
+        "addCase": "Agregar caso",
+        "removeCase": "Quitar {{ label }}",
+        "run": "Simular resultados",
+        "running": "Calculando…",
+        "oneCaseRequired": "Dejá al menos un caso para probar el plan.",
+        "noPlanItems": "Agregá al menos una evaluación al plan antes de probarlo.",
+        "scoreRequired": "Ingresá un puntaje entre 0 y 100.",
+        "scoreRange": "El puntaje tiene que estar entre 0 y 100.",
+        "aiInteger": "Los criterios de IA solo aceptan puntajes enteros.",
+        "errorTitle": "No pudimos calcular la simulación",
+        "errorBody": "Revisá que el borrador y los casos sean válidos. Tus cambios siguen intactos; corregilos y volvé a probar.",
+        "resultsTitle": "Resultados de la simulación",
+        "threshold": "Nota necesaria para aprobar:",
+        "passed": "Aprueba",
+        "notPassed": "No aprueba",
+        "noGrade": "Sin nota",
+        "itemResults": "Detalle por evaluación",
+        "criterion": "Evaluación",
+        "systemSource": "Sistema",
+        "aiSource": "IA",
+        "weight": "de peso",
+        "minimumShort": "mínimo",
+        "state": "Estado",
+        "noXp": "El XP no se calcula en esta simulación.",
+        "xpTitle": "XP del desafío",
+        "weightedResult": "Nota ponderada",
+        "verdict": "Veredicto",
+        "score": "Puntaje",
+        "effectiveWeight": "Peso efectivo",
+        "contribution": "Aporte",
+        "minimum": "Mínimo",
+        "noMinimum": "Sin mínimo",
+        "minimumMet": "cumplido",
+        "minimumFailed": "no alcanzado",
+        "reason": {
+          "passed": "La nota alcanza el umbral y se cumplen los mínimos configurados.",
+          "belowThreshold": "La nota queda por debajo del umbral para aprobar.",
+          "minimumNotMet": "La nota alcanza el umbral, pero no se cumple un mínimo por evaluación.",
+          "combinedFailure": "La nota queda por debajo del umbral y tampoco se cumple un mínimo por evaluación.",
+          "allNotApplicable": "No hay evaluaciones aplicables en este caso, así que no se puede calcular una nota.",
+          "unknown": "No se pudo determinar el resultado de este caso."
+        },
+        "fixPlanFirst": "Corregí los problemas del plan antes de iniciar la simulación.",
+        "scorePrecision": "El puntaje admite hasta 12 decimales.",
+        "scoreHint": "Hasta 12 decimales; los criterios de IA requieren un entero."
+      }
     }
   },
   "challengeProvisioning": {
@@ -22527,6 +23005,13 @@
         "enabled": "Sonidos habilitados",
         "disabled": "Sonidos silenciados",
         "switchLabel": "Alternar alertas sonoras de notificaciones"
+      },
+      "chatSound": {
+        "eyebrow": "Audio del chat",
+        "title": "Sonido del chat",
+        "enabled": "Suena al recibir un mensaje",
+        "disabled": "Mensajes sin sonido",
+        "switchLabel": "Alternar el sonido de los mensajes del chat"
       }
     },
     "invitations": {
@@ -23750,7 +24235,9 @@
         "unfeature": "Quitar destacado",
         "share": "Compartir",
         "shareCopied": "Copiamos el enlace de la publicación.",
-        "shareFailed": "No se pudo copiar el enlace. Copialo desde la barra de direcciones."
+        "shareFailed": "No se pudo copiar el enlace. Copialo desde la barra de direcciones.",
+        "images": "Imágenes de la publicación",
+        "files": "Archivos de la publicación"
       },
       "search": {
         "label": "Buscar en el foro",
@@ -24495,6 +24982,15 @@
           "loading": "Cargando vista previa",
           "error": "No se pudo mostrar {{ filename }}. Probá descargarla.",
           "thumbnailError": "Sin vista previa"
+        },
+        "text": {
+          "copy": "Copiar",
+          "copyAria": "Copiar el contenido de {{ filename }}",
+          "copied": "Copiado",
+          "copyError": "No se pudo copiar. Descargá el archivo para usar su contenido.",
+          "loading": "Cargando el contenido del archivo",
+          "error": "No se pudo mostrar el contenido del archivo. Probá descargarlo.",
+          "truncated": "El archivo pesa más de 1 MB: solo se muestra el comienzo. Descargalo para verlo completo."
         }
       },
       "errors": {
@@ -24573,6 +25069,8 @@
         "add": "Comentar",
         "toggleAria": "Comentar. Comentarios: {{ count }}",
         "countAria": "Comentarios: {{ count }}",
+        "toggleConversationAria": "Comentar. Respuestas y comentarios: {{ count }}",
+        "countConversationAria": "Respuestas y comentarios: {{ count }}",
         "listLabel": "Comentarios",
         "deleted": "Comentario eliminado",
         "hidden": "Comentario oculto por moderación",
@@ -25564,6 +26062,287 @@
       "categoryAxisLabel": "Categorías"
     }
   },
+  "aiCredits": {
+    "retry": "Reintentar",
+    "loading": "Cargando créditos…",
+    "unknown": "Sin datos",
+    "unknownHint": "No hay evidencia suficiente; no significa cero.",
+    "exactAmount": "Detalle exacto: {{ value }} créditos",
+    "asOf": "Saldo consultado: {{ date }} UTC",
+    "disabled": {
+      "title": "Este curso no tiene IA habilitada",
+      "description": "Podés seguir usando las demás secciones del curso."
+    },
+    "balance": {
+      "title": "Saldo actual",
+      "allocated": "Asignados",
+      "consumed": "Consumidos",
+      "reserved": "Reservados",
+      "available": "Disponibles",
+      "debt": "Deuda",
+      "commitmentShortfall": "Faltante para cubrir compromisos",
+      "current": "Los créditos de IA no son las monedas del curso.",
+      "notEnforced": "En este curso tu saldo no limita el uso de IA."
+    },
+    "availability": {
+      "title": "Disponibilidad de asistencia con IA",
+      "status": {
+        "NOT_ENFORCED": "Sin límite de créditos",
+        "INITIALIZATION_REQUIRED": "Cuenta sin inicializar",
+        "PENDING_COURSE_POOL": "Pendiente de presupuesto del curso",
+        "INSUFFICIENT_BUDGET": "Saldo insuficiente",
+        "CHECK_ON_REQUEST": "Se verifica en cada solicitud"
+      },
+      "explanation": {
+        "NOT_ENFORCED": "La asistencia con IA de este curso no se limita por créditos.",
+        "INITIALIZATION_REQUIRED": "Tu cuenta de créditos todavía no está inicializada. Consultá al equipo docente.",
+        "PENDING_COURSE_POOL": "La asignación está pendiente de la bolsa del curso. Consultá al equipo docente.",
+        "INSUFFICIENT_BUDGET": "El presupuesto disponible no alcanza para nuevos usos pagos. Consultá al equipo docente.",
+        "CHECK_ON_REQUEST": "Al pedir asistencia se verifican saldo, precio y capacidad. Este estado no garantiza que la próxima solicitud pueda realizarse."
+      },
+      "initialization": {
+        "UNINITIALIZED": "Cuenta pendiente de inicialización.",
+        "PENDING_POOL": "Inicialización pendiente del presupuesto del curso.",
+        "READY": "Cuenta inicializada."
+      }
+    },
+    "debt": {
+      "title": "Hay compromisos pendientes de cubrir",
+      "description": "La deuda corresponde a consumo contabilizado por encima de la asignación. El faltante también contempla reservas: no es otro cargo ni se suma a la deuda."
+    },
+    "financialQuality": {
+      "title": "Hay información pendiente o estimada",
+      "pending": "Solicitudes pendientes: {{ count }}. La evidencia posterior puede ajustar los créditos.",
+      "estimated": "El consumo incluye liquidaciones estimadas.",
+      "partial": "El consumo incluye liquidaciones con evidencia parcial."
+    },
+    "breakdown": {
+      "title": "Detalle de movimientos acumulados",
+      "description": "Estos importes ya están incluidos en el saldo: no se suman otra vez.",
+      "historicalConsumption": "Consumo histórico",
+      "settledConsumption": "Consumo liquidado",
+      "topUps": "Recargas",
+      "settlementAdjustments": "Ajustes de liquidación",
+      "unavailable": "No hay desglose completo de los ajustes. El consumo neto informado sigue siendo el del saldo."
+    },
+    "tokens": {
+      "period": "Período informado: {{ from }} al {{ to }} (UTC).",
+      "input": "Tokens de entrada",
+      "output": "Tokens de salida",
+      "total": "Tokens totales",
+      "incomplete": "Subtotal conocido · incompleto",
+      "recorded": "Total informado",
+      "attempts": "Solicitudes registradas: {{ recorded }} · parciales: {{ partial }} · sin evidencia: {{ unknown }} · pendientes: {{ pending }}.",
+      "estimates": "Incluye estimaciones",
+      "legacy": "Incluye registros históricos"
+    },
+    "usage": {
+      "title": "Tu uso de IA",
+      "description": "Medido en tokens (partes de texto). No son créditos.",
+      "period": "Del {{ from }} al {{ to }}",
+      "input": "Lo que enviaste",
+      "output": "Lo que respondió la IA",
+      "total": "Total"
+    },
+    "period": {
+      "from": "Desde",
+      "to": "Hasta",
+      "apply": "Aplicar período",
+      "clear": "Limpiar fechas",
+      "invalid": "Completá ambas fechas válidas, en orden, con un máximo de 366 días."
+    },
+    "history": {
+      "view": "Presentación del historial",
+      "cards": "Tarjetas",
+      "list": "Lista",
+      "emptyTitle": "No hay registros para mostrar",
+      "emptyPage": "Esta página está vacía, pero hay una continuación disponible. Usá Ver más.",
+      "empty": "Todavía no hay registros en esta vista.",
+      "loaded": "Registros cargados: {{ count }}.",
+      "asOf": "Última página consultada: {{ date }} UTC. Las páginas pueden reflejar momentos distintos.",
+      "more": "Ver más",
+      "late": "Evidencia posterior"
+    },
+    "direction": {
+      "CREDIT": "Créditos a favor",
+      "DEBIT": "Créditos descontados",
+      "NONE": "Sin cambio contabilizado",
+      "NOT_POSTED": "Reserva sin cargo contabilizado"
+    },
+    "reservation": {
+      "title": "Detalle de la reserva",
+      "description": "La reserva no se suma al consumo.",
+      "unknownRelease": "El importe liberado no está registrado de forma completa. No se reconstruye ni se interpreta como cero.",
+      "closed": "Cierre registrado: {{ date }} UTC."
+    },
+    "reservationStates": {
+      "OPEN": "Abierta",
+      "CLOSED": "Cerrada",
+      "HELD": "Con retención",
+      "NO_RETAINED_BALANCE": "Sin saldo retenido",
+      "EXPOSED": "Expuesta",
+      "CONFIRMED": "Confirmada",
+      "RELEASED": "Liberada",
+      "unknown": "Estado sin evidencia suficiente"
+    },
+    "kinds": {
+      "INITIAL_ALLOCATION": "Asignación inicial",
+      "TOP_UP": "Recarga",
+      "ALLOCATION": "Cambio de asignación",
+      "HISTORICAL_CONSUMPTION": "Consumo histórico",
+      "CONSUMPTION": "Consumo",
+      "ADJUSTMENT": "Ajuste",
+      "RECONCILIATION": "Conciliación",
+      "SETTLEMENT": "Liquidación",
+      "REQUEST_ENVELOPE": "Reserva de solicitud",
+      "ATTEMPT_RETENTION": "Retención de asistencia",
+      "FIXED_RESERVATION": "Reserva de operación",
+      "unknown": "Movimiento registrado"
+    },
+    "qualities": {
+      "CALCULATED": "Calculado",
+      "ESTIMATED": "Estimado",
+      "PARTIAL": "Parcial",
+      "UNKNOWN": "Sin evidencia suficiente",
+      "RECORDED": "Registrado",
+      "CURRENT_STATE": "Estado actual",
+      "PENDING": "Pendiente",
+      "unknown": "Calidad no informada"
+    },
+    "errors": {
+      "title": "No se pudieron cargar los créditos",
+      "authentication": "Tu sesión no está disponible. Volvé a iniciar sesión para consultar tus créditos."
+    }
+  },
+  "courseAiCredits": {
+    "title": "Créditos",
+    "description": "Consultá los saldos y administrá las asignaciones de créditos de tus alumnos.",
+    "studentTitle": "Créditos del alumno",
+    "studentDescription": "Saldo actual, disponibilidad e historial del alumno en este curso.",
+    "readOnly": "Podés consultar estos datos, pero no modificarlos.",
+    "financial": {
+      "title": "Créditos de los alumnos",
+      "current": "El saldo es actual y no cambia al filtrar fechas. Ya incluye recargas y ajustes.",
+      "aggregate": "El total no garantiza saldo para cada alumno. La deuda y el faltante se muestran aparte."
+    },
+    "period": {
+      "title": "Período de actividad",
+      "description": "Sin fechas: tokens del mes en curso y todo el historial. Las fechas incluyen ambos días y usan UTC.",
+      "granularity": "Agrupar evolución por",
+      "day": "Día",
+      "week": "Semana",
+      "month": "Mes"
+    },
+    "physical": {
+      "title": "Actividad de IA",
+      "separation": "Costo de IA del período. Puede incluir usos que no descuentan créditos al alumno.",
+      "tokens": "Tokens registrados",
+      "scope": "IA del curso o del alumno consultado. Incluye toda su actividad atribuida, no solo asistencia.",
+      "group": "Funcionalidad / período",
+      "cost": "Costo en USD",
+      "incomplete": "{{ value }} · subtotal incompleto",
+      "quality": "{{ reported }} intentos con tokens reportados; {{ estimated }} costos estimados; {{ unknown }} costos desconocidos.",
+      "domains": "Consumo por funcionalidad",
+      "evolution": "Evolución por período",
+      "chart": "Tokens informados por período",
+      "chartHint": "Incluye los tokens con datos disponibles. Si faltan registros, el total puede ser parcial.",
+      "unknownPeriod": "Período sin identificar",
+      "empty": "Sin actividad registrada para este período",
+      "tokenDetails": "Detalle de tokens y calidad de los datos",
+      "caveats": "Hay registros con cobertura limitada o estimada. Consultá el detalle de tokens."
+    },
+    "students": {
+      "title": "Gasto por alumno",
+      "name": "Alumno",
+      "unknownName": "Nombre del alumno no disponible",
+      "namesUnavailable": "No pudimos cargar los nombres. Los importes siguen disponibles.",
+      "cost": "Gastó en el período (USD)",
+      "consumed": "Consumidos",
+      "domains": "En qué",
+      "moreDomains": "+{{ count }}",
+      "alert": "Estado",
+      "noLimit": "En este curso los créditos no limitan el uso de IA.",
+      "noMatches": "Ningún alumno de la lista coincide con la búsqueda.",
+      "creditsTitle": "Créditos por alumno",
+      "allocated": "Asignados",
+      "available": "Disponibles",
+      "noRecords": "Sin registros en IA",
+      "noRecordsValue": "—",
+      "noStudents": "Sin alumnos para mostrar",
+      "uninitialized": "Cuenta sin inicializar",
+      "noUsage": "Sin uso de IA en el período"
+    },
+    "reservation": {
+      "original": "Importe original",
+      "currentHeld": "Retenido actualmente",
+      "releasedAmount": "Liberación acreditada"
+    },
+    "layout": {
+      "students": "Alumnos",
+      "activity": "Actividad",
+      "history": "Historial",
+      "balanceTitle": "Saldo actual",
+      "balanceHint": "Saldo actual; no cambia al filtrar fechas.",
+      "exactBalance": "Detalle exacto del saldo",
+      "exactHint": "Ver los importes con todos sus decimales.",
+      "filterHint": "Sin filtro de fechas",
+      "consumedHint": "Consumidos desde el inicio, con ajustes aplicados.",
+      "availableHint": "Disponibles ahora para asistencia con IA.",
+      "held": "{{ amount }} créditos reservados para solicitudes pendientes.",
+      "accountDetails": "Detalle de la cuenta y disponibilidad",
+      "balanceTab": "Saldo exacto",
+      "movementsTab": "Movimientos"
+    },
+    "activity": {
+      "show": "Ver",
+      "usage": "Funcionalidades",
+      "movements": "Movimientos de créditos",
+      "reservations": "Reservas de créditos",
+      "reservationHint": "Saldo apartado para solicitudes pendientes. No es un cargo: puede usarse o liberarse al cerrar la solicitud.",
+      "movementsHint": "Asignaciones, recargas, consumos y ajustes registrados.",
+      "periods": "Evolución"
+    },
+    "summary": {
+      "updated": "Actualizado: {{ date }}"
+    },
+    "balance": {
+      "title": "Créditos del curso",
+      "hint": "Saldo actual de todas las cuentas de alumnos.",
+      "refreshFailed": "No pudimos actualizar los créditos. Se muestran los últimos datos obtenidos.",
+      "reservedTitle": "Créditos reservados",
+      "equation": "Disponibles = Asignados − Consumidos − Reservados. Se calcula con importes exactos, por eso los enteros que se muestran pueden no cerrar exactamente."
+    },
+    "administration": {
+      "title": "Administrar créditos",
+      "all": "Todos los alumnos activos",
+      "allocation": "Asignar total",
+      "topUp": "Sumar recarga",
+      "recipient": "Destinatario",
+      "chooseStudent": "Buscá un alumno",
+      "operation": "Operación",
+      "amount": "Cantidad de créditos",
+      "amountHint": "Ingresá un entero positivo múltiplo de 10, de hasta 18 dígitos y sin separadores. Ejemplo: 50000.",
+      "reason": "Motivo",
+      "pendingTitle": "Envío pendiente de habilitación",
+      "pending": "Podés preparar una asignación o una recarga, pero todavía no enviarla. La administración de créditos estará disponible próximamente.",
+      "allocationHint": "La asignación reemplaza el total asignado a cada destinatario. No se suma al saldo anterior.",
+      "topUpHint": "La recarga suma esta cantidad a la asignación vigente del alumno.",
+      "singleTopUp": "Las recargas se realizan a un alumno por vez. Elegí un alumno para continuar.",
+      "incomplete": "La administración requiere cargar la nómina completa. Reintentá su carga antes de continuar.",
+      "readOnly": "Tenés permiso de consulta. La administración requiere un profesor con permiso de escritura.",
+      "review": "Revisar operación",
+      "confirm": "Confirmar",
+      "confirmAllocation": "Se fijará el total asignado en {{ credits }} créditos para {{ count }} alumno(s). Esto reemplaza su asignación anterior.",
+      "confirmTopUp": "Se sumarán {{ credits }} créditos a la asignación vigente del alumno.",
+      "success": "Operación confirmada. Se están actualizando los saldos de créditos.",
+      "saving": "Aplicando créditos…",
+      "invalidCredits": "Ingresá un entero positivo múltiplo de 10, de hasta 18 dígitos y sin separadores.",
+      "reasonRequired": "Ingresá el motivo de la operación.",
+      "recipientRequired": "Elegí un destinatario válido.",
+      "fieldInvalid": "Revisá este campo y volvé a intentarlo."
+    },
+    "refresh": "Actualizar datos"
+  },
   "roadmapSetup": {
     "title": "Configurar roadmaps",
     "lead": "Elegí quién ve cada roadmap del curso.",
@@ -26154,6 +26933,98 @@
     "table": {
       "actions": "Acciones",
       "empty": "Sin resultados"
+    }
+  },
+  "rectifyAnswers": {
+    "filters": {
+      "status": "Estado",
+      "statusOptions": {
+        "none": "Sin apelación",
+        "appealed": "Con apelación"
+      },
+      "question": "Pregunta",
+      "allQuestions": "Todas las preguntas",
+      "questionOption": "Pregunta {{ number }}: {{ statement }} ({{ count }})",
+      "result": "Resultado",
+      "all": "Todas",
+      "results": {
+        "correct": "Correctas",
+        "partial": "Parciales",
+        "failed": "Fallidas"
+      },
+      "gradedBy": "Quién puso la nota",
+      "count": "Mostrando {{ shown }} de {{ total }} respuestas",
+      "empty": "Ninguna respuesta coincide con los filtros",
+      "clear": "Limpiar filtros"
+    },
+    "title": "Rectificar respuestas",
+    "subtitle": "Revisá las respuestas abiertas y cortas ya calificadas de este desafío. Las respuestas son anónimas.",
+    "gradedBy": "Nota asentada por: {{ source }}",
+    "sources": {
+      "TEACHER": "Docente",
+      "AI": "IA",
+      "AUTO": "Automática"
+    },
+    "suggestion": "Nota sugerida por IA: {{ score }}",
+    "noSuggestion": "Sin sugerencia de IA",
+    "questionTypes": {
+      "OPEN_ANSWER": "Respuesta abierta",
+      "SHORT_ANSWER": "Respuesta corta"
+    },
+    "emptyTitle": "Sin respuestas para rectificar",
+    "emptyDescription": "Este desafío todavía no tiene respuestas abiertas o cortas con nota asentada.",
+    "missingContent": "Este desafío no tiene un cuestionario asociado.",
+    "saved": "La nota rectificada quedó asentada.",
+    "back": "Volver a las entregas",
+    "loadError": "No se pudieron cargar las respuestas. Volvé a intentar.",
+    "contentError": "No se pudo cargar el cuestionario de este desafío.",
+    "loading": "Buscando respuestas calificadas...",
+    "loadErrorTitle": "No pudimos cargar las respuestas",
+    "expiredBody": "Venció el plazo para modificar esta respuesta. La nota previa se mantiene y la rectificación no se guardó.",
+    "bulk": {
+      "openButton": "Rectificar las {{ count }} respuestas",
+      "confirmButton": "Rectificar {{ count }} respuestas",
+      "modalTitle": "Rectificación masiva de respuestas",
+      "selectQuestionHelp": "Elegí una pregunta para rectificar en masa",
+      "questionHeading": "Pregunta {{ number }}: {{ statement }}",
+      "worthPoints": "Vale {{ points }} puntos",
+      "divergentMaxTitle": "Puntajes máximos discordantes",
+      "divergentMaxWarning": "Las respuestas de esta pregunta tienen puntajes máximos diferentes. No es posible asignar un valor fijo arbitrario; elegí Puntaje completo o Cero.",
+      "filterSummaryTitle": "Qué vas a rectificar",
+      "filterResult": "Solo respuestas: {{ value }}",
+      "filterGradedBy": "Solo notas puestas por: {{ value }}",
+      "filterCount": "Respuestas incluidas: {{ count }}",
+      "modeLabel": "Elegir qué nota dar",
+      "modes": {
+        "FULL_SCORE": "Puntaje completo",
+        "ZERO": "Cero",
+        "POINTS": "Otro valor"
+      },
+      "customGradeLabel": "Nota en la escala del cuestionario (máx: {{ max }})",
+      "reasonLabel": "Motivo obligatorio",
+      "reasonPlaceholder": "Explicá el motivo de esta rectificación masiva (mínimo 10 caracteres)",
+      "impactTitle": "Qué va a cambiar",
+      "impactWillChange": "Respuestas que cambian de nota: {{ count }}",
+      "impactAlreadyHas": "Respuestas que ya tienen esa nota y no se modifican: {{ count }}",
+      "impactPointsDelta": "Diferencia total de puntos: {{ delta }}",
+      "impactPointsDeltaHint": "Es lo que suben o bajan, sumadas, las respuestas que cambian. Si es positivo, en total quedan con más puntos que ahora.",
+      "progress": "Rectificando… {{ current }} de {{ total }}",
+      "summary": "Actualizadas {{ updated }}, sin cambios {{ unchanged }}, con error {{ failed }}",
+      "errorsTitle": "Errores reportados",
+      "errors": {
+        "EXPIRED": "Venció el plazo de corrección",
+        "NOT_FOUND": "Respuesta no encontrada",
+        "INVALID_POINTS": "Puntaje inválido para la pregunta",
+        "RECALCULATION_PENDING": "Recálculo pendiente",
+        "unknown": "Error al procesar la respuesta"
+      },
+      "retryRemaining": "Reintentar respuestas restantes ({{ count }})",
+      "batchErrorTooLarge": "El pedido excede el tope de 100 respuestas permitido por el servidor.",
+      "batchNetworkError": "Error de comunicación con el servidor al procesar la tanda.",
+      "batchErrorRejected": "El servidor rechazó el pedido. Revisá la nota y el motivo e intentá de nuevo.",
+      "confirmTitle": "¿Rectificar las respuestas?",
+      "confirmMessage": "Se va a cambiar la nota de {{ count }} respuestas y queda guardado tu motivo. Deshacerlo implica rectificarlas una por una.",
+      "partialApplied": "Se aplicaron {{ count }} respuestas antes del corte por error."
     }
   },
   "llmPromptApproval": {

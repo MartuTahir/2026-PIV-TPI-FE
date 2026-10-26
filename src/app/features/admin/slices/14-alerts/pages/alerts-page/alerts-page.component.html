@@ -8,15 +8,10 @@
     </div>
 
     <div class="header-actions">
-      <!-- Secondary: one primary per zone, and the thresholds stay the main task of the page. -->
-      <generic-button variant="secondary" size="md" (click)="openManualAlert()">
-        {{ 'admin.alerts.manual.create' | t }}
+      <!-- One entry point: a drawer asks whether to create an alert or a threshold. -->
+      <generic-button variant="primary" size="md" (click)="openNewItem()">
+        {{ 'admin.alerts.new' | t }}
       </generic-button>
-      @if (activeTab() === 'thresholds') {
-        <generic-button variant="primary" size="md" (click)="openCreateModal()">
-          {{ 'admin.alerts.createThreshold' | t }}
-        </generic-button>
-      }
     </div>
   </header>
 
@@ -114,6 +109,12 @@
     [(open)]="isDeleteModalOpen"
     (confirmed)="confirmDeleteThreshold()"
     (cancelled)="cancelDeleteThreshold()"
+  />
+
+  <app-new-alert-item-drawer
+    [open]="isNewItemOpen()"
+    (chosen)="startNewItem($event)"
+    (closed)="closeNewItem()"
   />
 
   <!-- A manual alert (#11865): a notice the admin writes, with no threshold behind it. -->

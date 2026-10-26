@@ -146,6 +146,15 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    path: ':challengeId/rectify',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('rectifyAnswers.title'),
+    loadComponent: () =>
+      import('./pages/rectify-answers-page/rectify-answers-page.component').then(
+        m => m.RectifyAnswersPageComponent,
+      ),
+  },
+  {
     path: 'integrity',
     canActivate: [localRoleGuard('PROFESSOR')],
     title: () => inject(I18nPort).t('integrity.title'),

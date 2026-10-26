@@ -16,6 +16,7 @@ import { PageComponent } from './page.component';
       [backLink]="backLink()"
       [backLabel]="backLabel()"
       [backQueryParams]="backQueryParams()"
+      [focusTitle]="focusTitle()"
     >
       <div actions><button type="button" class="test-action">Crear</button></div>
       <p class="test-body">Contenido principal</p>
@@ -28,6 +29,7 @@ class TestHostComponent {
   readonly backLink = signal<string | readonly unknown[] | UrlTree | undefined>(undefined);
   readonly backLabel = signal<string | undefined>(undefined);
   readonly backQueryParams = signal<Params | null>(null);
+  readonly focusTitle = signal(false);
 }
 
 describe('PageComponent', () => {
@@ -144,5 +146,22 @@ describe('PageComponent', () => {
     const body = element.querySelector('p.test-body');
     expect(body).not.toBeNull();
     expect(body?.textContent?.trim()).toBe('Contenido principal');
+  });
+
+  it('leaves the focus where it is unless the screen asks for the title', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element.contains(document.activeElement)).toBe(false);
+  });
+
+  it('moves the focus to the title when the screen asks for it', async () => {
+    host.focusTitle.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const title = element.querySelector('generic-title');
+    expect(title?.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(title);
   });
 });

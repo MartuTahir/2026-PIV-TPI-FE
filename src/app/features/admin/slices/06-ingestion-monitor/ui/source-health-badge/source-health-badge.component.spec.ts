@@ -9,6 +9,7 @@ import {
   SourceHealthBadgeComponent,
   sourceHealth,
 } from './source-health-badge.component';
+import { tooltipOf } from '../../../../../../testing/tooltip.testing';
 
 /** Stats as an older backend sends them: no health fields. */
 function buildStats(overrides: Partial<SourceIngestionStats> = {}): SourceIngestionStats {
@@ -248,7 +249,7 @@ describe('SourceHealthBadgeComponent', () => {
     // THEN: the kit links the open tooltip to the button, once
     expect(trigger?.getAttribute('type')).toBe('button');
     expect(trigger?.textContent).toContain('Con errores');
-    const tooltip = element().querySelector('[role="tooltip"]');
+    const tooltip = tooltipOf(trigger);
     expect(tooltip?.textContent).toBe(
       'Con errores: más del 5 % de los eventos recibidos fallaron (histórico).',
     );
@@ -259,7 +260,7 @@ describe('SourceHealthBadgeComponent', () => {
     // GIVEN
     fixture.componentRef.setInput('stats', buildHealthStats('STALE', { stale: true }));
     fixture.detectChanges();
-    expect(element().querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
     const trigger = element().querySelector('button.trigger');
 
     // WHEN
@@ -267,16 +268,14 @@ describe('SourceHealthBadgeComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(element().querySelector('[role="tooltip"]')?.textContent).toBe(
-      'Atrasado: más de 15 min sin recibir eventos.',
-    );
+    expect(tooltipOf(trigger)?.textContent).toBe('Atrasado: más de 15 min sin recibir eventos.');
 
     // WHEN
     trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
 
     // THEN
-    expect(element().querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
   });
 
   it('tooltip_triggerTapped_focusesItSoTheRuleOpensOnTouch', () => {
@@ -291,6 +290,6 @@ describe('SourceHealthBadgeComponent', () => {
 
     // THEN
     expect(document.activeElement).toBe(trigger);
-    expect(element().querySelector('[role="tooltip"]')?.textContent).toContain('Al día');
+    expect(tooltipOf(trigger)?.textContent).toContain('Al día');
   });
 });

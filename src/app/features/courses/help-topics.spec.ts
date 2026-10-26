@@ -28,6 +28,8 @@ describe('COURSES_HELP_TOPICS', () => {
   it('has a help for exactly the concepts the person approved', () => {
     expect(Object.keys(COURSES_HELP_TOPICS).sort()).toEqual([
       'absenceAlert',
+      'aiReservedCredits',
+      'aiStudentAvailableCredits',
       'archiveCohort',
       'attendancePercent',
       'attendanceRanking',

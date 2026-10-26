@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { GoalSummary } from '../../data-access/course-goals-student.models';
 import { GoalStudentCardComponent } from './goal-student-card.component';
+import { tooltipOf } from '../../../../testing/tooltip.testing';
 
 describe('GoalStudentCardComponent', () => {
   let fixture: ComponentFixture<GoalStudentCardComponent>;
@@ -130,10 +131,9 @@ describe('GoalStudentCardComponent', () => {
 
     expect(native().querySelector('.goal-title')?.textContent.trim()).toBe(longTitle);
 
-    native()
-      .querySelector('generic-tooltip')
-      ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+    const host = native().querySelector('generic-tooltip');
+    host?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
     fixture.detectChanges();
-    expect(native().querySelector('[role="tooltip"]')?.textContent.trim()).toBe(longTitle);
+    expect(tooltipOf(host)?.textContent.trim()).toBe(longTitle);
   });
 });
