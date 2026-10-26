@@ -60,11 +60,6 @@ function minutesBefore(iso: string, minutes: number): string {
   )}:${pad(moment.getMinutes())}:00`;
 }
 
-/**
- * Detail of one auction for the professor: state and bidding badges with the time left, the lot,
- * best bid, base, raise and final phase, the timeline and the result. A draft or a scheduled
- * auction can be edited; a draft, scheduled or open one can be cancelled and an open one closed now, each after a confirmation.
- */
 /** Slug and code of the 409 tpi-market sends while some bid confirmations are still in flight. */
 const PENDING_BIDS_SLUG = 'auction-close-pending-bids';
 const PENDING_BIDS_CODE = 'MARKET_AUCTION_CLOSE_PENDING_BIDS';
@@ -77,6 +72,12 @@ function isPendingBidsConflict(error: unknown): boolean {
   return body?.code === PENDING_BIDS_CODE;
 }
 
+/**
+ * Detail of one auction for the professor: state and bidding badges with the time left, the lot,
+ * best bid, base, raise and final phase, the timeline and the result. A draft or a scheduled
+ * auction can be edited; a draft, scheduled or open one can be cancelled, and an open one can be
+ * closed now, each after a confirmation.
+ */
 @Component({
   selector: 'app-auction-detail-manage-page',
   imports: [
