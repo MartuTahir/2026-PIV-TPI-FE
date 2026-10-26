@@ -7082,6 +7082,9 @@
       }
     },
     "desk": {
+      "adminsLoadErrorTitle": "Não conseguimos carregar a Administração",
+      "adminsLoadErrorBody": "Não foi possível consultar o diretório. Tente novamente para voltar a buscar administradores.",
+      "adminsLoading": "Carregando administradores",
       "railLabel": "Cursos e pessoas",
       "title": "Bate-papo",
       "loadingPeople": "Carregando pessoas",
@@ -11030,6 +11033,23 @@
         "readOnlyNoteWithKey": "O modelo da plataforma é definido pela administração. Se desejar, você pode usar sua própria chave neste curso.",
         "keyAction": "Usar minha chave",
         "platformTest": "A administração prova isso",
+        "chat": {
+          "heading": "Teste de chat",
+          "open": "Testar no chat",
+          "openSlot": "Testar no chat {{ slot }}",
+          "messageLabel": "Mensagem de teste",
+          "placeholder": "Escreva uma mensagem para o modelo…",
+          "hint": "Enter envia a mensagem; Shift + Enter adiciona uma quebra de linha.",
+          "send": "Enviar",
+          "sending": "Enviando…",
+          "thinking": "Aguardando a resposta…",
+          "tokens": "Tokens: {{ input }} de entrada, {{ output }} de saída",
+          "errorTitle": "Não foi possível concluir o teste",
+          "error": "Não foi possível concluir a resposta do modelo. Tente novamente.",
+          "emptyMessage": "Escreva uma mensagem antes de enviar.",
+          "empty": "O modelo não retornou texto.",
+          "tooLong": "A mensagem é muito longa (máximo {{ max }} caracteres)."
+        },
         "notOffered": "O fornecedor não oferece mais este modelo",
         "notApplied": "As alterações não serão aplicadas até que você salve.",
         "discard": "Descartar",
@@ -13490,6 +13510,7 @@
       "ARCHIVED": "Arquivado"
     },
     "list": {
+      "loadingAria": "Carregando cursos",
       "student": {
         "loading": "Carregando seus cursos...",
         "errorTitle": "Erro ao carregar seus cursos",

@@ -7097,6 +7097,9 @@
       }
     },
     "desk": {
+      "adminsLoadErrorTitle": "We couldn't load Administration",
+      "adminsLoadErrorBody": "We couldn't read the directory. Try again to look for administrators.",
+      "adminsLoading": "Loading administrators",
       "railLabel": "Courses and people",
       "title": "Chat",
       "loadingPeople": "Loading people",
@@ -13503,6 +13506,7 @@
       "ARCHIVED": "Archived"
     },
     "list": {
+      "loadingAria": "Loading courses",
       "student": {
         "loading": "Loading your courses...",
         "errorTitle": "Couldn't load your courses",

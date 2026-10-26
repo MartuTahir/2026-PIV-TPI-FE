@@ -7097,6 +7097,9 @@
       }
     },
     "desk": {
+      "adminsLoadErrorTitle": "No pudimos cargar Administración",
+      "adminsLoadErrorBody": "No se pudo consultar el directorio. Reintentá para volver a buscar administradores.",
+      "adminsLoading": "Cargando administradores",
       "railLabel": "Cursos y personas",
       "title": "Chat",
       "loadingPeople": "Cargando personas",
@@ -13503,6 +13506,7 @@
       "ARCHIVED": "Archivado"
     },
     "list": {
+      "loadingAria": "Cargando cursos",
       "student": {
         "loading": "Cargando tus cursos...",
         "errorTitle": "Error al cargar tus cursos",
