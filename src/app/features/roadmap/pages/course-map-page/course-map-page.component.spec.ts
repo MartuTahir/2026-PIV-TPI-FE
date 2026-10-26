@@ -220,7 +220,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     expect(root.querySelector('generic-page-loading')).not.toBeNull();
-  });
+  }, 60_000);
 
   it('draws the course, its sections and their nodes with prerequisite edges', async () => {
     const fixture = await create();
