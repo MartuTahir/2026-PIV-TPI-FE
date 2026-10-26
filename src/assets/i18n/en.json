@@ -402,8 +402,7 @@
       "ROADMAP_UNAVAILABLE": "We could not check whether you can start this challenge right now. Try again in a few minutes.",
       "invalid_amount": "The credit amount is invalid. Check the format and permitted limits before retrying.",
       "budget_exceeded": "The available budget does not cover this operation. Refresh the balances and review the amount before retrying.",
-      "idempotency_conflict": "The operation reference already belongs to another request. Refresh the data and review the action before submitting it again.",
-      "ROADMAP_PRIMARY_ARCHIVE": "The primary roadmap cannot be archived. First make another one primary."
+      "idempotency_conflict": "The operation reference already belongs to another request. Refresh the data and review the action before submitting it again."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -536,8 +535,7 @@
       "close": "Close the help",
       "previous": "Previous",
       "next": "Next",
-      "step": "Step {{ current }} of {{ total }}",
-      "done": "Got it"
+      "step": "Step {{ current }} of {{ total }}"
     },
     "searchableSelect": {
       "toggleOptions": "Show options",
@@ -813,8 +811,8 @@
       "PENDING_REVIEW": "Pending teacher review"
     },
     "breakdown": {
-      "title": "Breakdown by dimension",
-      "scope": "Each dimension has a partial score, a weight and a contribution to the technical quality.",
+      "title": "How your result was computed",
+      "scope": "Each evaluation has a weight, a score and a contribution to the result.",
       "partialScore": "{{ score }} out of 100",
       "score": "Partial score",
       "weight": "Weight",
@@ -1287,7 +1285,7 @@
       "title": "Practical challenge settings",
       "preparing": "Preparing content…",
       "retry": "Continue to content",
-      "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
+      "destinationRequired": "We couldn't find a cohort to attach the practical challenge to. If you already have one assigned, retry the lookup.",
       "bugFixingHint": "The starter code must carry the bug: when you save the content, the platform runs the hidden tests against that code, and the ones that fail are what the student must fix.",
       "refactoringHint": "The starter code must work: when you save the content, the platform runs the hidden tests against that code, freezes its metrics and the student must improve maintainability without changing behavior.",
       "sqlHint": "It is solved in the browser: the server runs and grades the student script against the data you load. You load it on the next screen.",
@@ -2021,8 +2019,7 @@
         "factMany": "{{ count }} cited facts",
         "confirm": "Affirm",
         "discard": "Discard",
-        "viewEvidence": "See the evidence",
-        "appeal": "Mark as appealed"
+        "viewEvidence": "See the evidence"
       },
       "motive": {
         "EXTERNAL_COPY": "Copy from outside the environment",
@@ -2778,7 +2775,7 @@
     "defaultRewards": "Default rewards",
     "retriesValue": "{{ count }} retries",
     "coinsValue": "{{ count }} coins",
-    "xpValue": "{{ value }}× XP",
+    "xpValue": "up to {{ value }} XP",
     "xpFlatValue": "{{ value }} XP",
     "createdAt": "Created",
     "closeDetails": "Close details",
@@ -2937,8 +2934,7 @@
       "unavailable": "We could not load the challenge catalog right now. Try again later.",
       "network": "We could not load the challenge catalog. Check your internet connection and try again.",
       "generic": "We could not load the challenge catalog. Try again in a few moments."
-    },
-    "xpMultiplier": "XP multiplier"
+    }
   },
   "submissionTracking": {
     "title": "Submission tracking",
@@ -3207,8 +3203,7 @@
     "allowedItemEffects": "What it does: limits which item effects apply: Shield (absorbs a failure), XP booster (×1.5) and Coin booster (×2). When: allow only those that do not distort the assessment. Watch out: with none ticked, ALL are allowed.",
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
     "llmAllowed": "What it does: lets the challenge have a variant generated with a language model (LLM). When: for adapted practice. Watch out: the variant depends on the AI service and its experience is computed by complexity.",
-    "resultsVisibility": "What it does: when students see their score and verdict: On correction (as soon as it is corrected) or After the due date. When: After the due date prevents results from circulating before everyone submits. Watch out: with it, nobody sees a score until the deadline passes.",
-    "xpMultiplier": "Experience points the student receives as a reward upon passing the challenge. If you enter 0, it grants no experience.\nIf left empty, the challenge automatically awards the standard experience points set for the chosen difficulty."
+    "resultsVisibility": "What it does: when students see their score and verdict: On correction (as soon as it is corrected) or After the due date. When: After the due date prevents results from circulating before everyone submits. Watch out: with it, nobody sees a score until the deadline passes."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -3232,8 +3227,7 @@
       "coinsOptional": "Standard for an optional challenge",
       "xp": "Choose the difficulty",
       "maxItemsPerAttempt": "No limit",
-      "coinsStandard": "Engine standard",
-      "xpMultiplier": "Choose the difficulty"
+      "coinsStandard": "Engine standard"
     },
     "summary": {
       "standard": "Standard",
@@ -3261,10 +3255,9 @@
     },
     "validation": {
       "range": "Enter a value between {{ min }} and {{ max }}.",
-      "xpPoints": "Enter between 0 and {{ maximum }} points.",
+      "xpPoints": "Enter a whole number between {{ min }} and {{ maximum }}.",
       "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
-      "effectsTooMany": "Up to {{ maximum }} effects are allowed.",
-      "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals."
+      "effectsTooMany": "Up to {{ maximum }} effects are allowed."
     },
     "grading": {
       "maxScoreMinimum": "It has to be at least the approval threshold ({{ threshold }}).",
@@ -3283,8 +3276,7 @@
       "qualityVariationEnabled": "Apply quality variation (PAR-04)",
       "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)",
       "xpFlat": "XP to award",
-      "xpHelpName": "XP award rule",
-      "xpMultiplier": "Experience"
+      "xpHelpName": "XP award rule"
     },
     "items": {
       "title": "Items",
@@ -3356,7 +3348,7 @@
       "emptyTitle": "No badges created yet",
       "emptyDescription": "Create the first badge for this course using the button above.",
       "errors": {
-        "session": "Your session expired. Sign in again and refresh the catalog before trying to remove the badge again.",
+        "session": "Your session expired. Sign in again and refresh the catalog before trying to delete the badge again.",
         "limited": "Too many requests were made. Wait a few minutes and refresh the catalog before trying again.",
         "title": "The badge could not be created",
         "titleEdit": "The badge could not be saved",
@@ -3366,8 +3358,8 @@
         "invalidEdit": "The name, description or icon are not valid. Check them and try again.",
         "genericEdit": "We could not save the badge. Check the fields and try again in a moment.",
         "generic": "We could not create the badge. Check the fields and try again in a moment.",
-        "deleteTitle": "The badge could not be removed",
-        "deleteGeneric": "We could not remove the badge. Check your connection and try again.",
+        "deleteTitle": "The badge could not be deleted",
+        "deleteGeneric": "We could not delete the badge. Check your connection and try again.",
         "notFound": "The badge is no longer in the catalog: the list was reloaded.",
         "notFoundTitle": "The badge is no longer in the catalog"
       },
@@ -3379,14 +3371,14 @@
       "edit": "Edit",
       "editAria": "Edit the badge {{ name }}",
       "editBlocked": "It cannot be edited: its rule has no criterion.",
-      "delete": "Remove",
-      "deleteAria": "Remove the badge {{ name }}",
-      "deleteDialogTitle": "Remove this badge?",
+      "delete": "Delete",
+      "deleteAria": "Delete the badge {{ name }}",
+      "deleteDialogTitle": "Delete this badge?",
       "deleteDialogMessage": "“{{ name }}” will stop being awarded to students. Badges they already earned are kept.",
-      "deleteConfirm": "Remove",
+      "deleteConfirm": "Delete",
       "description": "Description",
-      "save": "save changes",
-      "saving": "saving…",
+      "save": "Save changes",
+      "saving": "Saving…",
       "name": "Name",
       "icon": "Icon",
       "type": "Type",
@@ -3398,9 +3390,9 @@
       "valueStreakDays": "Streak days (for example, 7).",
       "node": "Node",
       "pickNode": "Pick a node…",
-      "creating": "creating…",
-      "create": "create",
-      "cancel": "cancel",
+      "creating": "Creating…",
+      "create": "Create",
+      "cancel": "Cancel",
       "new": "＋ New badge",
       "loading": "Loading...",
       "typePerNodeLabel": "per node",
@@ -3414,9 +3406,7 @@
           "title": "Editable badge",
           "step1": "This badge was created by a teacher and can be edited."
         }
-      },
-      "iconPending": "pending",
-      "pendingIcon": "icon pending"
+      }
     },
     "mine": {
       "earned": "Earned badges",
@@ -4758,12 +4748,9 @@
     "preview": {
       "title": "Preview",
       "subtitle": "How the student will see it: without any marked answer.",
-      "loading": "Loading preview…",
+      "loading": "Loading quiz...",
       "errorTitle": "Could not load quiz",
-      "errorDescription": "The quiz does not exist or does not belong to you.",
-      "summary": "How the student will see this question",
-      "error": "We couldn't load the preview.",
-      "retry": "Try again"
+      "errorDescription": "The quiz does not exist or does not belong to you."
     },
     "score": {
       "title": "Total score",
@@ -5243,9 +5230,9 @@
       },
       "icon": {
         "label": "Icon",
-        "changeAria": "Change icon (current: {{ name }})",
+        "changeAria": "Change icon (current: shape {{ shape }}, {{ color }})",
         "panelTitle": "Choose the icon",
-        "panelNote": "Local icon preview; it is not saved or shown in the shop yet.",
+        "panelNote": "It is saved with the offer and looks the same across the Market.",
         "shapeTitle": "Shape",
         "colorTitle": "Colour",
         "shapeOption": "Shape {{ n }}",
@@ -5255,26 +5242,7 @@
           "amethyst": "Amethyst",
           "amber": "Amber",
           "emerald": "Emerald",
-          "crimson": "Crimson",
-          "classic": "Classic",
-          "ruby": "Ruby",
-          "rose": "Rose",
-          "gold": "Gold",
-          "turquoise": "Turquoise",
-          "sapphire": "Sapphire",
-          "frost": "Frost",
-          "obsidian": "Obsidian",
-          "neon": "Neon",
-          "silver": "Silver",
-          "oak": "Oak",
-          "iron": "Iron",
-          "pirate": "Pirate",
-          "ebony": "Ebony and silver",
-          "crystal": "Crystal",
-          "arcane": "Arcane",
-          "dragon": "Dragon",
-          "lava": "Lava",
-          "royal": "Royal"
+          "crimson": "Crimson"
         }
       }
     },
@@ -6757,9 +6725,9 @@
     "report": {
       "title": "Report message",
       "subtitle": "The message will be analyzed by automated moderation and made available to the teaching staff.",
-      "noticeTitle": "Before sending",
-      "notice": "Only report if the message violates the course conduct guidelines. Malicious or repetitive reports may be penalized.",
-      "reasonLabel": "Report reason",
+      "noticeTitle": "Only report if the message breaks the conduct guidelines",
+      "notice": "Only report if the message breaks the conduct guidelines",
+      "reasonLabel": "Reason",
       "reasonPlaceholder": "Select a reason",
       "reasons": {
         "harassment": "Harassment or bullying",
@@ -6858,7 +6826,7 @@
       "openError": "Could not open the support conversation."
     },
     "panel": {
-      "title": "Chat",
+      "title": "Messages",
       "triggerUnread": "Chat, {{ count }} unread",
       "back": "Back to the list",
       "tabs": {
@@ -6902,7 +6870,7 @@
       },
       "search": {
         "label": "Search people",
-        "placeholder": "Search by name or legajo",
+        "placeholder": "Search people…",
         "clear": "Clear search",
         "existing": "You already have a chat",
         "new": "Start a chat",
@@ -6910,7 +6878,7 @@
         "readOnly": "Read only",
         "empty": {
           "title": "No matches",
-          "description": "Try another name or legajo, or pick a different course."
+          "description": "Try another name or student ID."
         }
       },
       "mutedIndicator": "Muted",
@@ -6922,21 +6890,7 @@
       "unreadConversations": "{{ count }} unread conversations",
       "expand": "Expand chat",
       "collapse": "Collapse chat",
-      "expandedOverlay": "Expanded chat",
-      "course": {
-        "label": "Course",
-        "aria": "Choose a course",
-        "otherUnread": "+{{ count }} in others",
-        "unread": "{{ count }} unread"
-      },
-      "filters": {
-        "label": "Filter by role",
-        "ALL": "All",
-        "STUDENT": "Students",
-        "PROFESSOR": "Teachers",
-        "ADMIN": "Admins",
-        "GESTOR": "Managers"
-      }
+      "expandedOverlay": "Expanded chat"
     },
     "expanded": {
       "empty": {
@@ -7356,8 +7310,8 @@
       },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
-        "save": "The draft could not be saved.",
-        "submit": "The attempt could not be submitted.",
+        "save": "We could not save your answers. Check your connection and try again.",
+        "submit": "We could not submit the attempt. Check your connection and try again; what you already saved is kept.",
         "notFound": "This attempt does not exist. Open it again from the challenge.",
         "forbidden": "This attempt does not belong to you.",
         "generic": "The theoretical challenges service did not respond.",
@@ -8372,7 +8326,7 @@
         "closeLabel": "Close notification modal",
         "indicator": "Indicator:",
         "scope": "Scope:",
-        "metricValue": "Recorded value:",
+        "metricValue": "Latest measured value:",
         "affectedStudents": "Affected students:",
         "loadingLabel": "Identifying affected students…",
         "loadingDescription": "Identifying students at risk in the course…",
@@ -8496,7 +8450,7 @@
         "noun": "alerts",
         "global": "Global",
         "unnamedCourse": "Unnamed course",
-        "metric": "Value recorded when triggered:",
+        "metric": "Latest measured value:",
         "duration": "Configured duration:",
         "minutes": "{{ count }} min",
         "triggeredAt": "Triggered: {{ date }}",
@@ -8510,7 +8464,7 @@
           "indicator": "Indicator",
           "course": "Course",
           "status": "Status",
-          "value": "Value when triggered",
+          "value": "Latest measured value",
           "triggeredAt": "Triggered",
           "notification": "Notice"
         }
@@ -9582,9 +9536,7 @@
         "modelsCaption": "Calls and cost breakdown by model",
         "provider": "Provider",
         "model": "Model",
-        "noModels": "No models recorded for this feature in this period.",
-        "close": "Close",
-        "backNavAria": "Return navigation"
+        "noModels": "No models recorded for this feature in this period."
       },
       "users": {
         "disabledTitle": "Per-user view disabled",
@@ -10031,9 +9983,9 @@
         "ageDays": "{{ days }} d ago",
         "ageNone": "—",
         "summaryAllGood": "All up to date",
-        "summaryLate": "{{ late }} of {{ total }} delayed",
+        "summaryLate": "{{ late }} of {{ total }} {{ lateWord }}",
         "summaryDegraded": "{{ degraded }} of {{ total }} with errors",
-        "summaryBoth": "{{ late }} of {{ total }} delayed and {{ degraded }} with errors",
+        "summaryBoth": "{{ late }} of {{ total }} {{ lateWord }} and {{ degraded }} with errors",
         "delayedSingular": "delayed",
         "delayedPlural": "delayed",
         "viewMode": "View mode",
@@ -10087,8 +10039,7 @@
             "detail": "Up to date: it received events in the last {{ minutes }} min.",
             "detailWithErrors": "Up to date: it received events in the last {{ minutes }} min and no more than {{ percent }}% of its events failed."
           }
-        },
-        "updatedAtMinute": "Updated {{ time }} · updates every minute"
+        }
       },
       "title": "Backoffice",
       "nav": {
@@ -10135,8 +10086,7 @@
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "New administrator",
-        "userRole": "Change role",
-        "goldenSetGovernance": "Calibration governance"
+        "userRole": "Change role"
       },
       "parameters": {
         "export": "Export",
@@ -10266,12 +10216,12 @@
             "system": "System"
           },
           "valueTypes": {
-            "integer": "Integer",
-            "decimal": "Decimal",
-            "boolean": "Boolean",
-            "string": "Text",
-            "object": "JSON Structure",
-            "array": "List / Array"
+            "integer": "Whole number (no decimals)",
+            "decimal": "Decimal number",
+            "boolean": "Enabled / Disabled (Yes / No)",
+            "string": "Free text",
+            "object": "Advanced structured configuration (JSON)",
+            "array": "List of items"
           },
           "validation": {
             "keyRequired": "Key is required.",
@@ -10542,9 +10492,7 @@
             "LIVES_EXHAUSTED": "Ran out of lives",
             "INSUFFICIENT_SAMPLE": "Fewer than 3 challenges assessed",
             "MODERATE_PERFORMANCE_GAP": "Performance somewhat below expected"
-          },
-          "captionOne": "{{ course }} · 1 student, {{ calculated }} with a computed risk; by days without activity and failed challenges",
-          "captionMany": "{{ course }} · {{ count }} students, {{ calculated }} with a computed risk; by days without activity and failed challenges"
+          }
         },
         "csatChart": {
           "title": "Satisfaction by course",
@@ -10948,7 +10896,7 @@
         "errors": {
           "duplicatedName": "There is already a provider with that name.",
           "duplicatedUrl": "There is already a provider with that URL.",
-          "rejectedTitle": "The key is not valid (422)",
+          "rejectedTitle": "The key is not valid",
           "rejectedBody": "Nothing was saved. Check the key and try again.",
           "rejectedShort": "Rejected by the provider",
           "rateLimitedShort": "Too many tests, wait a moment",
@@ -10957,7 +10905,7 @@
           "providerNotFound": "The provider is no longer available. Refresh the list and try again.",
           "rotateRejectedTitle": "The provider rejected the new key",
           "rotateRejectedBody": "The current key stays active. Check the key and try again.",
-          "vaultDownTitle": "The vault is not responding (503)",
+          "vaultDownTitle": "The vault is not responding",
           "vaultDownBody": "Nothing was stored. Try again in a few minutes.",
           "vaultDownRotate": "The current key stays active. Try again in a few minutes.",
           "saveFailed": "We couldn't save the provider. Check the data you entered and try again.",
@@ -11596,7 +11544,7 @@
       },
       "create": {
         "title": "New template",
-        "summary": "It starts as a draft with the five dimensions empty.",
+        "summary": "It starts as a draft with the five dimensions at 20% each, ready to complete.",
         "name": "Template name",
         "hint": "Teachers see it when they create the course rubric.",
         "submit": "Create draft",
@@ -11875,7 +11823,7 @@
       "subtitleOf": "Version {{ version }} · {{ count }} cases",
       "nextVersion": "New version",
       "edit": "Edit",
-      "deleteDraft": "Delete draft",
+      "deleteDraft": "Delete",
       "view": {
         "label": "Show the golden set as",
         "cards": "Cards",
@@ -11894,7 +11842,7 @@
       "delete": {
         "title": "Delete the draft “{{ name }}”?",
         "body": "Its cases are deleted. Only a draft no calibration used can be deleted; this cannot be undone.",
-        "confirm": "Delete draft",
+        "confirm": "Delete",
         "cancel": "Cancel"
       },
       "errors": {
@@ -11998,133 +11946,6 @@
         "courseCol": "Course",
         "coinsCol": "Available coins",
         "livesCol": "Lives"
-      }
-    },
-    "calibrationGovernance": {
-      "limits": {
-        "intro": "The limits keep the cost and time of each calibration in check. They apply to every course from the moment you save them, and teachers see them in the calibration wizard before launching.",
-        "saved": "Limits saved: up to {{ skills }} skills and {{ size }} KB in all, {{ tokens }} context tokens and {{ requests }} calibrations every {{ minutes }} minutes.",
-        "saving": "Saving…",
-        "save": "Save limits",
-        "reason": "Reason for the change",
-        "reasonHint": "It is recorded in the audit. Between {{ min }} and {{ max }} characters.",
-        "fields": {
-          "maxSkillCount": "Skills per calibration",
-          "maxSkillKilobytes": "Total skill size (KB)",
-          "maxContextTokens": "Context tokens",
-          "maxRequestsPerWindow": "Calibrations per period",
-          "windowMinutes": "Period (minutes)"
-        },
-        "errors": {
-          "number": "Enter a whole number from 0.",
-          "window": "The period must be at least 1 minute.",
-          "reason": "The reason must have between {{ min }} and {{ max }} characters.",
-          "save": "The calibration limits could not be saved. Try again in a few moments.",
-          "validation": "The limits could not be saved. Make sure the values entered are within the allowed ranges.",
-          "network": "Could not connect to the server. Check your internet connection and try again."
-        },
-        "howTo": "llm-service does not let you read the current values: fill in all five and they replace the previous ones. Until limits are saved there is no cap on skills, and the AI model caps the context.",
-        "hints": {
-          "maxSkillCount": "How many instruction files (.md) a teacher may add to a calibration.",
-          "maxSkillKilobytes": "How much all the skills of a calibration may weigh together. 1 KB is about 1,000 letters.",
-          "maxContextTokens": "How much text the Evaluator may read for each answer it grades: rubric, skills and answer. When the model takes less, the model rules.",
-          "maxRequestsPerWindow": "How many calibrations a course may launch within the period next to it.",
-          "windowMinutes": "The period of the previous count. For example, 5 calibrations every 60 minutes."
-        }
-      },
-      "searching": "Searching…",
-      "link": "Audit, verification and limits",
-      "title": "Calibration governance",
-      "intro": "Tools to keep an eye on the Evaluator's calibration in every course: what was done, whether the active calibrations still grade well and how much each calibration may use.",
-      "tabs": {
-        "audit": "Audit",
-        "policy": "Periodic verification",
-        "limits": "Limits"
-      },
-      "search": "Search",
-      "audit": {
-        "intro": "What happened with the calibration of each course: who started or discarded a draft, who launched a calibration and who changed the limits. Use it to look into a complaint or to understand why a calibration changed. It never shows the conversations.",
-        "action": "What happened",
-        "caption": "Calibration audit events",
-        "noun": "events",
-        "emptyTitle": "No events",
-        "emptyBody": "Nothing of that kind happened.",
-        "allActions": "Everything",
-        "reason": "Why are you looking?",
-        "reasonHint": "This is audited information: llm-service records who read it and why. Between {{ min }} and {{ max }} characters.",
-        "wholePlatform": "The whole platform",
-        "columns": {
-          "occurred": "Date",
-          "action": "What happened",
-          "course": "Course",
-          "actor": "Who",
-          "reason": "Reason"
-        },
-        "roles": {
-          "TEACHER": "Teacher",
-          "ADMIN": "Administrator",
-          "SYSTEM": "Automatic"
-        },
-        "reasons": {
-          "RUN_QUEUED": "The run was launched"
-        },
-        "actions": {
-          "DRAFT_CREATED": "A teacher started a calibration draft",
-          "DRAFT_UPDATED": "A teacher changed the rubric or the Golden Set of a draft",
-          "DRAFT_SKILL_UPLOADED": "A teacher added a skill to a draft",
-          "DRAFT_CONSUMED": "The calibration of a draft was launched",
-          "DRAFT_ABANDONED": "A draft was discarded",
-          "DRAFT_READ": "A teacher opened a draft",
-          "DRAFT_RESOURCES_READ": "A teacher checked what a draft uses",
-          "ADMIN_DRAFT_READ": "An administrator read drafts",
-          "LIMIT_POLICY_VERSION_CREATED": "An administrator changed the limits",
-          "EVALUATOR_PROMOTED": "The calibrated Evaluator started grading in the course",
-          "EVALUATOR_PROMOTION_FAILED": "The calibrated Evaluator could not be put to use",
-          "other": "Another action"
-        }
-      },
-      "policy": {
-        "intro": "An approved calibration may stop grading well over time, for example when the AI model changes. With periodic verification, llm-service grades the course's Golden Set again every so often and warns when the Evaluator's grades drift away from the teacher's. Pick a course to see or change its verification.",
-        "course": "Course",
-        "courseHint": "Look it up by its name.",
-        "state": "State",
-        "on": "On",
-        "off": "Off",
-        "nextDue": "Next verification",
-        "lastRun": "Last verification",
-        "enabled": "Verify this course periodically",
-        "interval": "How often",
-        "intervalHint": "More often finds a problem sooner, but every verification uses the AI model and has a cost.",
-        "reason": "Reason for the change",
-        "reasonHint": "Required to turn it off. It is recorded.",
-        "none": "This course has no periodic verification yet. You can turn it on and save it.",
-        "save": "Save changes",
-        "saving": "Saving…",
-        "saved": "The course verification was saved.",
-        "errors": {
-          "interval": "Pick how often to verify.",
-          "reasonRequired": "Turning verification off needs a reason.",
-          "reasonTooLong": "The reason takes up to 500 characters."
-        },
-        "frequency": "Frequency",
-        "every": {
-          "days": "Every {{ count }} days",
-          "daysOne": "Every day",
-          "hours": "Every {{ count }} hours",
-          "hoursOne": "Every hour",
-          "minutes": "Every {{ count }} minutes",
-          "minutesOne": "Every minute",
-          "seconds": "Every {{ count }} seconds",
-          "secondsOne": "Every second"
-        }
-      },
-      "errors": {
-        "badRequest": "The query is not valid: check the reason.",
-        "saveRejected": "The change was rejected: check the frequency and the reason, and that the course still exists.",
-        "forbidden": "You have no permission to see this.",
-        "notFound": "What you asked for was not found.",
-        "conflict": "Another change was saved first: reload and try again.",
-        "unavailable": "The service did not answer. Try again in a few minutes."
       }
     }
   },
@@ -12968,9 +12789,9 @@
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
-      "slotsUsed": "{{ count }} of {{ total }} slots used · 3 per row",
+      "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
-      "rowHint": "{{ scope }} or any-challenge items",
+      "rowHint": "{{ scope }} items or general items",
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
       "equip": "Equip",
@@ -13170,7 +12991,7 @@
       "available": {
         "title": "Available items",
         "step1": "The border colour shows the challenge type of the item: red for practical, blue for theoretical and yellow for accessories or all challenges.",
-        "step2": "Each item goes in the row of its type. Items for all challenges fit in any row.",
+        "step2": "Each item goes in the row of its type. General items, which work in every challenge, fit in any row.",
         "step3": "Uses are how many times an item can be spent. When they run out, it leaves your inventory."
       },
       "equip": {
@@ -14207,7 +14028,7 @@
         "description": "Gradebook and course assessments."
       },
       "gradesCorrections": {
-        "title": "Pending corrections",
+        "title": "Open answer grading",
         "description": "Open answers of theoretical challenges waiting for a grade."
       },
       "gradesAppeals": {
@@ -14822,7 +14643,7 @@
       }
     },
     "sectionSettings": {
-      "title": "Section settings",
+      "title": "Edit section",
       "nodeDraftTitle": "You are creating new content",
       "nodeDraftBody": "Upload the resource here. When you go back, the content opens again with what you typed and the new resource already chosen.",
       "nodeDraftBack": "Back to the new content",
@@ -14840,7 +14661,7 @@
       "loadingRestrictions": "Loading restrictions...",
       "restrictionsLoadErrorTitle": "Couldn't load the restrictions",
       "courseFallback": "Course",
-      "breadcrumbSettings": "Settings",
+      "breadcrumbSettings": "Edit",
       "contentLoadError": "Couldn't load the published resources. You can still try to publish one.",
       "groupsLoadError": "Couldn't load the available groups. Try reopening the editor.",
       "sectionsLoadError": "Couldn't load the available sections. Try reopening the editor.",
@@ -14894,7 +14715,7 @@
       }
     },
     "sectionEditor": {
-      "aria": "Section settings",
+      "aria": "Edit section",
       "more": "More",
       "saveErrorTitle": "Couldn't save the section",
       "identification": "Identification",
@@ -14921,7 +14742,7 @@
       "showDescription": "Show summary",
       "showActivityCount": "Show number of activities",
       "tabs": {
-        "settings": "Settings",
+        "settings": "Edit",
         "resources": "Upload resources"
       },
       "moreItems": {
@@ -14950,7 +14771,7 @@
       "urlPlaceholder": "https://…",
       "type": "Resource type",
       "chooseFile": "Choose file",
-      "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, JPG or WEBP. Up to 20 MB.",
+      "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG or WEBP. Up to 20 MB.",
       "publishResource": "Publish resource",
       "uploadTitle": "Upload file",
       "uploadSubtitle": "The file will be published in this section.",
@@ -16279,11 +16100,11 @@
           },
           "tutor": {
             "title": "Tutor",
-            "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails, your students go on with the platform tutor."
+            "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails before answering, your students go on with the platform tutor."
           }
         },
         "failedGenerator": "Your key failed on {{ date }}: check it or stop using it in this course.",
-        "failedTutor": "Your key failed on {{ date }}: your students went on with the platform tutor.",
+        "failedTutor": "Your key failed on {{ date }}. If it did not answer, your students went on with the platform tutor.",
         "failedPlatform": "Your key failed on {{ date }}. If it did not answer, the course continued with the platform.",
         "noRecommendedModels": "Only the recommended models work for this function, and your keys do not offer any yet.",
         "noSameModel": "This evaluator only accepts the same model the administration calibrated, and your keys do not offer it yet.",
@@ -16299,10 +16120,7 @@
         "keysLoadErrorBody": "We could not check the keys saved in your account. Try again to use them in this course.",
         "activated": "Your key is on",
         "stopped": "Back to the platform AI",
-        "modelsLoading": "Loading the models of your keys…",
-        "add": "Add a key",
-        "keyAdded": "Your key is saved in your account",
-        "loadError": "Your key in this course could not be loaded."
+        "modelsLoading": "Loading the models of your keys…"
       },
       "tabs": {
         "providers": "LLM providers",
@@ -16338,7 +16156,7 @@
         "allGroups": "All groups",
         "status": "Status",
         "allStatuses": "All statuses",
-        "corrections": "Grade pending answers",
+        "corrections": "Grade pending",
         "submissions": "View submissions",
         "section": "Section",
         "allSections": "All sections",
@@ -16505,9 +16323,7 @@
           "CANCELLED": "Cancelled",
           "ABANDONED": "Abandoned"
         },
-        "current": "Current grade",
-        "telemetry": "View telemetry",
-        "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}"
+        "current": "Current grade"
       },
       "export": {
         "button": "Export CSV",
@@ -17593,7 +17409,7 @@
       "conflict": "The operation conflicts with the current state. Refresh the data and check the result before retrying.",
       "title": "Artificial intelligence",
       "description": "Manage the course's AI usage and budget.",
-      "overview": "Course budget",
+      "overview": "Course budget (cumulative)",
       "total": "Total budget (USD)",
       "spent": "Estimated usage (USD)",
       "available": "Available to allocate (USD)",
@@ -17791,8 +17607,8 @@
     "statusTitle": "App status",
     "lastSignal": "Last signal received: {{ time }}",
     "requestFailedTitle": "The code could not be requested",
-    "requestAnother": "Request another code",
-    "generate": "Generate the command",
+    "requestAnother": "Generate another code",
+    "generate": "Generate code",
     "terminalLabel": "Terminal",
     "commandErrorTitle": "The command could not be built",
     "contactTeacher": "Ask your teacher.",
@@ -17800,7 +17616,7 @@
     "imageMissingBody": "There is no assessment app image available yet. Use the code below once the app is installed, or ask your teacher.",
     "codeExpiredTitle": "The code expired",
     "codeExpiredBody": "Request another code. If the app is already open, type it in its window.",
-    "codeValidity": "The code works only once and expires in",
+    "codeValidity": "One-time code · expires in",
     "troubleTitle": "If the terminal shows an error",
     "diagnosticsIntro": "To check that Docker and WSL are ready you can run:",
     "requirementsTitle": "Your computer's requirements",
@@ -17815,14 +17631,14 @@
       "cmd": "Command Prompt (cmd)"
     },
     "status": {
-      "expired": "The attempt closed because the deadline passed.",
-      "submitted": "The attempt was submitted from the app.",
-      "revoked": "The app session was closed. Request a new code to link it again.",
-      "ended": "The app session ended. Request a new code to continue.",
-      "none": "You have not linked the app to this attempt yet.",
-      "online": "The app is linked and connected.",
-      "offline": "The app is linked but offline. The deadline keeps running.",
-      "unknown": "The app is linked. It is not known yet whether it is connected."
+      "expired": "Attempt closed: the deadline passed",
+      "submitted": "Attempt submitted",
+      "revoked": "Session closed, ask for another code",
+      "ended": "Session ended, ask for another code",
+      "none": "App not linked",
+      "online": "App connected",
+      "offline": "App offline, the deadline runs",
+      "unknown": "App linked"
     },
     "failure": {
       "generic": "The code could not be requested. Check your connection and try again.",
@@ -17880,7 +17696,7 @@
         "remedy": "The code expires after 5 minutes and works only once. Request another code here and type it in the app's field: there is no need to run the command again."
       }
     },
-    "eyebrow": "Practical challenge",
+    "eyebrow": "Practical challenge · Put what you know into practice",
     "briefChipsLabel": "Challenge details",
     "difficultyChip": "Difficulty: {{ level }}",
     "timeLeft": {
@@ -17895,7 +17711,7 @@
     "statementErrorTitle": "The statement could not be loaded",
     "statementErrorBody": "You can still open the app. Reload the page to try again.",
     "emptyTitle": "Open the app to start",
-    "emptyBody": "We generate a command with a one-time code. You paste it in your terminal and the app opens with this attempt.",
+    "emptyBody": "Generate your access code and copy the command in your terminal to open this attempt.",
     "liveTitle": "Open the app",
     "stepTitle": {
       "pull": "Download the app",
@@ -17910,7 +17726,7 @@
       "blocked": "Step that needs attention"
     },
     "waitingForApp": "Waiting for the app to connect…",
-    "pairHint": "Is the app already open? Type this code in it:",
+    "pairHint": "Your one-time code:",
     "connectedTitle": "Your app is connected",
     "connectedBody": "Solve the challenge in the app window. To submit, use the “Submit” button in the app.",
     "connectedReopen": "If you closed the window by mistake, request another code and open it again.",
@@ -17921,26 +17737,26 @@
     },
     "closedTitle": "This attempt is closed",
     "closedBody": "The app can no longer be opened for this attempt.",
-    "helpTitle": "Help",
-    "troubleSummary": "“docker is not recognized”, “Cannot connect to the Docker daemon”, “no display”, invalid code…",
-    "requirementsSummary": "Windows 10/11 · Docker Desktop with WSL 2 · 8 GB of memory · 15 GB free",
-    "recordSummary": "Files, terminal, Git and tutor chat · kept for 5 years · seen by your teachers",
+    "helpTitle": "Need a hand?",
+    "troubleSummary": "Docker, permissions, the app window or an expired code.",
+    "requirementsSummary": "What you need to run the app.",
+    "recordSummary": "Files, terminal, Git and conversations with the tutor.",
     "requirementLabels": {
       "os": "Operating system",
       "docker": "Docker Desktop",
       "wsl": "WSL and WSLg",
       "resources": "Memory and storage"
     },
-    "generateHint": "Generate the command when Docker is ready: the pairing code is only valid for a limited time.",
+    "generateHint": "Keep Docker Desktop open. The code lasts 5 minutes and works only once.",
     "terminalHint": "Open {{ terminal }} on your computer. Copy and run the commands in the order shown.",
     "pullHint": "Wait for the download to finish before continuing. If you already have the image, Docker checks whether it is available.",
     "runHint": "Copy the entire command, paste it in the same terminal and press Enter. Keep Docker running while you work.",
     "manualPairTitle": "Is the app already open?",
-    "manualPairSummary": "Link this attempt by entering the code in the app, without running the command again.",
+    "manualPairSummary": "Link this attempt without downloading it again.",
     "guideIntro": "Prepare your computer, open the desktop app and link this attempt. Follow the steps below.",
     "fullCommand": {
       "title": "Full command (if the short one does not work)",
-      "hint": "Use it if scripts are blocked, an antivirus stops the short one, or you want to see each step.",
+      "hint": "Unfold the steps to download the app and open the attempt.",
       "intro": "Use this option if the short command is blocked or you want to run each step on its own."
     },
     "shortCommand": {
@@ -17958,8 +17774,7 @@
       "macosManualInstall": "If you do not have Homebrew, download XQuartz from ",
       "macosManualInstallLink": "the official XQuartz website.",
       "macosSetup": "In XQuartz Preferences > Security, enable Allow connections from network clients, then quit and reopen XQuartz. Run this setup command in an XQuartz terminal, then run the challenge command below. Afterwards revoke access with /opt/X11/bin/xhost -localhost. Never use xhost +.",
-      "unavailable": "There is no short command available for this system.",
-      "whatItDoes": "It downloads the app and opens it. Once the window appears, you can close the terminal."
+      "unavailable": "There is no short command available for this system."
     },
     "helpLead": "Open the help that matches your case.",
     "nextStep": "Your next step",
@@ -17994,16 +17809,6 @@
       "courses": "My courses",
       "roadmap": "Roadmap unit",
       "current": "Practical challenge"
-    },
-    "deadlineSummary": "Deadline: {{ date }} · {{ left }}",
-    "howTitle": "How it is solved",
-    "howBody": "Practical challenges are solved in the assessment app, which runs in Docker on your computer. From here you generate the command that opens it and see your session status.",
-    "beforeStartTitle": "Before you start",
-    "beforeStartBody": "Use a Windows 10/11 computer with Docker Desktop running and updated WSL 2 with WSLg. You need at least 8 GB of memory and 15 GB of free disk space.",
-    "overview": {
-      "download": "Download the app from your terminal.",
-      "open": "Run the command to open this attempt.",
-      "connect": "Review consent in the app and start solving."
     }
   },
   "attemptWorkspace": {
@@ -18696,7 +18501,7 @@
       "step1": "Here are the open answers of your quizzes, grouped by challenge. Who wrote them is not shown, so the grading stays fair.",
       "step2": "Only you see the AI suggestions: the student only sees the grade and the feedback you write."
     },
-    "title": "Pending grading",
+    "title": "Open answer grading",
     "expiredTitle": "The grading deadline passed",
     "expiredBody": "The attempt was already closed without a grade, so that answer left your queue and the grade was not saved.",
     "staleTitle": "That answer is no longer in your queue",
@@ -18709,7 +18514,7 @@
     "emptyDescription": "When a student submits a quiz with open questions, their answers appear here.",
     "dueSoon": "Due soon",
     "previousScore": "Previous grade: {{ score }}",
-    "worth": "Worth {{ max }} / {{ scale }}",
+    "worth": "Up to {{ max }} points",
     "history": "History",
     "instructions": "Prompt:",
     "noAnswer": "No answer.",
@@ -18818,13 +18623,7 @@
       "gradeRequired": "Write the grade.",
       "gradeRange": "The grade must be between 0 and {{ max }}.",
       "gradeDecimals": "Use up to 2 decimals."
-    },
-    "subtitle": "The open answers of your quizzes, from the oldest to the newest. Who wrote them is not shown.",
-    "deadlineBefore": "The next grading is due {{ timeLeft }} (",
-    "deadlineAfter": "). After that the grade can no longer be settled.",
-    "settledTitle": "Grade settled",
-    "rubric": "Rubric:",
-    "answer": "Answer"
+    }
   },
   "roscoCreator": {
     "title": "El Rosco designer",
@@ -19185,7 +18984,7 @@
     "listToggleTitle": "Show or hide the list of nodes of the unit",
     "list": "View list",
     "contentsTitle": "Contents",
-    "unitProgressCount": "{{ done }}/{{ total }} completed",
+    "unitProgressCount": "{{ done }}/{{ total }} nodes",
     "hideList": "Hide the list of nodes",
     "avatarTitle": "Your character from the avatar editor",
     "cameraHelpTitle": "Switch camera",
@@ -19193,9 +18992,9 @@
     "camThirdFull": "Third person",
     "camFreeFull": "Free (orbital)",
     "cameraCycle": "Cycle camera",
-    "cam1Title": "Camera 1: First person [1]",
-    "cam2Title": "Camera 2: Third person [2]",
-    "cam3Title": "Camera 3: Free orbital [3]",
+    "cam1Title": "Camera 1: First person",
+    "cam2Title": "Camera 2: Third person",
+    "cam3Title": "Camera 3: Free orbital",
     "fxOffTitle": "Turn off visual effects (weather, volcanoes, fauna) [X]",
     "fxOnTitle": "Turn on visual effects (weather, volcanoes, fauna) [X]",
     "fxOn": "FX: ON",
@@ -19295,25 +19094,7 @@
     "backToArchipelago": "Back to the archipelago",
     "pageHeading": "Roadmap unit",
     "castleBackWorlds": "Back to Archipelago",
-    "castleBackCourses": "Back to My Courses",
-    "readingTitle": "Mandatory reading progress of the unit",
-    "progressToggle": "{{ progress }}: show or hide the list of nodes",
-    "inventoryToggleTitle": "Show or hide your inventory",
-    "inventoryAria": "Your inventory",
-    "inventoryLoading": "Loading inventory",
-    "noMandatory": "no mandatory readings",
-    "readCount": "{{ read }} of {{ total }}",
-    "cameraModesShort": {
-      "third": "3rd",
-      "first": "1st",
-      "free": "Free"
-    },
-    "cameraModes": {
-      "third": "3rd Person",
-      "first": "1st Person",
-      "free": "Free"
-    },
-    "cameraLabel": "Camera"
+    "castleBackCourses": "Back to My Courses"
   },
   "roadmapLabels": {
     "biome": {
@@ -19601,7 +19382,7 @@
     "zoneDeleteInnerFirst": "To delete it, first delete the subsections inside it.",
     "zoneRules": "Rules",
     "zoneRulesOf": "Rules of the zone {{ name }}",
-    "newZone": "+ Zone",
+    "newZone": "+ Subsection",
     "newZoneOf": "New zone of {{ name }}",
     "zoneName": "Zone name",
     "zoneNameHint": "Between {{ min }} and {{ max }} characters",
@@ -19766,7 +19547,7 @@
       "type": "Challenge type",
       "selected": "Chosen challenge: {{ title }}",
       "untitled": "Untitled challenge",
-      "emptyBody": "You have no challenges yet. Create one with «Create a new challenge».",
+      "emptyBody": "There are no published challenges available to select. Drafts do not appear in this catalog.",
       "types": {
         "ALL": "All",
         "THEORETICAL": "Theoretical",
@@ -19846,8 +19627,8 @@
     "materialSourceLabel": "Where does the content come from?",
     "materialSourceUnit": "Unit material",
     "materialSourceUnitHint": "Pick a file already uploaded to this unit.",
-    "materialSourceNew": "Upload file",
-    "materialSourceNewHint": "Upload a new file; when you come back it is linked to this reading.",
+    "materialSourceNew": "File",
+    "materialSourceNewHint": "A PDF, presentation, document, or image uploaded to the course.",
     "materialSourceLink": "Link",
     "materialSourceLinkHint": "A web page the student opens in another tab.",
     "materialSourceVideo": "External video",
@@ -19979,8 +19760,7 @@
         "update": "We could not confirm the roadmap changes",
         "primary": "We could not confirm the primary roadmap change",
         "clone": "We could not confirm the roadmap copy in the destination course",
-        "courses": "We could not load destination courses",
-        "archive": "We could not confirm roadmap archiving"
+        "courses": "We could not load destination courses"
       },
       "network": "The service could not be reached. Check your connection and refresh the list before trying again.",
       "session": "Your session expired. Sign in again and check the list before trying again.",
@@ -19991,11 +19771,10 @@
       "limited": "Too many requests were made. Wait a few minutes and refresh the list before trying again.",
       "server": "The service is currently unavailable. Refresh the list to check whether the change was applied before trying again. If this continues, contact the administrator.",
       "unknown": "Refresh the list to check its state before trying again. If this continues, contact the administrator.",
-      "refresh": "Refresh list",
-      "archiveCheck": "Check the refreshed list. You can archive again only if the roadmap is still available and is not the primary one."
+      "refresh": "Refresh list"
     },
     "title": "Course roadmaps",
-    "lead": "The primary roadmap is the one students see by default. You can add other roadmaps, choose how their XP counts and archive the ones you no longer use.",
+    "lead": "The primary roadmap is the one students see by default. You can add other roadmaps and choose how their XP counts.",
     "retry": "Retry",
     "cancel": "Cancel",
     "close": "Close",
@@ -20025,9 +19804,7 @@
       "edit": "Edit",
       "editOf": "Edit {{ name }}",
       "makePrimary": "Make primary",
-      "makePrimaryOf": "Make primary {{ name }}",
-      "archive": "Archive",
-      "archiveOf": "Archive {{ name }}"
+      "makePrimaryOf": "Make primary {{ name }}"
     },
     "view": {
       "group": "Roadmaps view",
@@ -20079,8 +19856,7 @@
       "multipleOff": "The course no longer allows new roadmaps. The existing ones stay as they are.",
       "created": "“{{ name }}” was created.",
       "saved": "“{{ name }}” was saved.",
-      "primary": "“{{ name }}” is now the primary roadmap.",
-      "archived": "“{{ name }}” was archived. Students keep their progress."
+      "primary": "“{{ name }}” is now the primary roadmap."
     },
     "clone": {
       "title": "Clone \"{{ name }}\"",
@@ -20124,8 +19900,7 @@
       "groupsRequired": "Pick at least one group or mark the roadmap for every student of the course.",
       "groupUnknown": "One of the groups no longer exists in the course. We refreshed the list.",
       "groupUncovered": "Every group must have at least one roadmap. One or more groups would be left without a roadmap.",
-      "groupUncoveredWithNames": "Every group must have at least one roadmap. These groups would be left without one: {{ groups }}.",
-      "primaryArchive": "The primary roadmap cannot be archived. First make another one primary."
+      "groupUncoveredWithNames": "Every group must have at least one roadmap. These groups would be left without one: {{ groups }}."
     },
     "audience": {
       "all": "All students",
@@ -20168,13 +19943,6 @@
         "assignment": "New roadmap assigned to the group",
         "sharedRoadmaps": "Previously shared roadmaps restricted"
       }
-    },
-    "archive": {
-      "title": "Archive “{{ name }}”?",
-      "body": "It stops showing in the course and in this list, along with its units and nodes. Students keep their progress and XP.",
-      "noUndo": "This cannot be undone.",
-      "confirm": "Archive",
-      "saving": "Archiving…"
     }
   },
   "courseBuilder": {
@@ -20453,10 +20221,10 @@
     "reviewRule": "Rule",
     "node": {
       "titleFor": "Rules of «{{ name }}»",
-      "subtitle": "Which nodes of this unit the student has to complete before entering this one.",
-      "question": "Which nodes of the unit have to be completed before?",
-      "firstTitle": "It is the first node of its unit",
-      "firstBody": "It has no nodes before it in its unit: it opens as soon as the student can enter the unit.",
+      "subtitle": "Which nodes of the course the student has to complete before entering this one.",
+      "question": "Which nodes of the course have to be completed before?",
+      "firstTitle": "There are no other nodes to require",
+      "firstBody": "It is the only mandatory node in the course: it opens according to its other requirements.",
       "reviewSubject": "Node",
       "open": "Open on entering the unit",
       "requiresOne": "Requires: {{ name }}",
@@ -20523,7 +20291,7 @@
     "retry": "Try again",
     "notFoundTitle": "The element was not found",
     "notFoundBody": "The node or unit is no longer in the course. Go back to the editor.",
-    "canvasTitle": "Simplified map",
+    "canvasTitle": "Units and nodes",
     "advancedGroups": "Combine with groups (advanced)",
     "ruleLead": "The student has to complete:",
     "headingNodePrefix": "Prerequisites of the node",
@@ -20535,7 +20303,6 @@
     "noneTitle": "No candidates",
     "noneBody": "No other element of the course can be a prerequisite of this one.",
     "sideTitle": "Prerequisite rule",
-    "droppedTitle": "Saved prerequisites were left out",
     "droppedBody": "{{ n }} elements of the saved rule no longer exist or cannot be required. They will not be saved.",
     "picked": "Picked ({{ n }})",
     "pickedEmpty": "Nothing picked yet.",
@@ -20573,9 +20340,7 @@
       "itemsCount": "{{ n }} nodes",
       "label": "Elements that can be a prerequisite",
       "self": "This is the element itself: it cannot be a prerequisite",
-      "later": "It comes after: it cannot be a prerequisite",
       "blocked": "“{{ name }}” cannot be a prerequisite: it {{ reason }}.",
-      "focus": "Focus on “{{ name }}”.",
       "inRule": "Already in the rule",
       "refused": "Not allowed: it {{ reason }}"
     },
@@ -20758,7 +20523,7 @@
     "lives": "{{ current }} of {{ max }} lives",
     "livesCurrent": "{{ current }} lives",
     "livesOver": "{{ current }} lives (the course maximum is now {{ max }})",
-    "tally": "{{ free }} free · {{ reserved }} reserved · {{ coins }} coins",
+    "tally": "{{ free }} available · {{ reserved }} reserved · {{ coins }} coins",
     "board": {
       "title": "My backpack",
       "hint": "Tap an item to add it to your team. Hover it or focus it to see what it does.",
@@ -20806,17 +20571,7 @@
       "chooseCourse": "Go to my courses",
       "notStudentTitle": "The inventory is for students",
       "notStudentBody": "Sign in with a student account to see your inventory."
-    },
-    "status": {
-      "AVAILABLE": "available",
-      "EQUIPPED": "equipped",
-      "RESERVED": "reserved",
-      "CONSUMED": "consumed"
-    },
-    "state": "Status",
-    "type": "Type",
-    "appliesTo": "Applies to",
-    "uses": "Uses"
+    }
   },
   "roadmapShell": {
     "streak": "{{ n }} day streak",
@@ -21645,8 +21400,7 @@
     "emptyTitle": "You have no theoretical challenges yet",
     "emptyDescription": "Create a theoretical challenge from the catalog to see it here.",
     "open": "Open",
-    "openNamed": "Open {{ title }}",
-    "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds."
+    "openNamed": "Open {{ title }}"
   },
   "presentationMode": {
     "legend": "Play mode",
@@ -21803,11 +21557,7 @@
       "blocked": "Style weighs {{ weight }}% of the grade but no criterion is active, so there would be nothing to evaluate. Turn on at least one criterion or set the Style weight to 0 to be able to save.",
       "dialog": {
         "intro": "Style measures how readable the student's code is. Every finding takes points off the dimension. Choose which criteria apply to this challenge; the change affects new submissions and the ones already graded are not recalculated.",
-        "close": "Close",
-        "title": "Style criteria",
-        "subtitle": "What the Style dimension measures",
-        "apply": "Apply",
-        "cancel": "Cancel"
+        "close": "Close"
       },
       "groups": {
         "common": {
@@ -21869,10 +21619,7 @@
           "bad": "class OrderManager {\n    // more than 15 methods or 300 lines:\n    // validate, price, discount,\n    // save, notify...\n}",
           "good": "class OrderValidator { }\nclass OrderPricing { }\nclass OrderRepository { }"
         }
-      },
-      "open": "View criteria",
-      "readOnlyTitle": "Criteria of the scheme",
-      "readOnly": "These are the criteria the chosen scheme uses and they cannot be changed. To choose which ones apply, switch to \"Custom\" in the evaluation scheme."
+      }
     },
     "tabs": {
       "label": "Authoring sections",
@@ -22203,9 +21950,6 @@
         "scorePrecision": "Scores may have up to 12 decimal places.",
         "scoreHint": "Up to 12 decimals; AI criteria require a whole number."
       }
-    },
-    "weights": {
-      "legend": "Relative weight per area"
     }
   },
   "challengeProvisioning": {
@@ -22322,7 +22066,7 @@
       "preview": "Test the draft",
       "previewRunning": "Testing the draft…",
       "previewHint": "Testing the draft runs the tests and computes the metrics against the unsaved editor code: it changes neither the baseline nor the attempt gate.",
-      "retryStored": "Retry saved validation",
+      "retryStored": "Validate again",
       "retryRead": "Retry read",
       "status": {
         "NOT_RUN": "Not run",
@@ -22354,7 +22098,7 @@
         "READY": "{{ passing }} regression test(s) pass and the metrics were frozen as the baseline. Attempts are now enabled.",
         "INVALID": "The starter does not pass every regression test or its metrics could not be computed. Check that it compiles and that every test passes without being skipped. The challenge does not allow attempts yet.",
         "FAILED": "The starter validation could not be run. Check that it compiles and run it again.",
-        "LOAD_FAILED": "The result could not be retrieved. Use “Retry saved validation” to request a new run.",
+        "LOAD_FAILED": "The result could not be retrieved. Retry the read.",
         "FORBIDDEN": "Only the challenge creator can view and validate the baseline.",
         "STALE": "The last validation ran against another version of the template. Save to validate the current version."
       },
@@ -23293,7 +23037,7 @@
       "CHAT": "Messages",
       "MARKET": "Market",
       "ACCOUNT": "Account",
-      "SYSTEM": "System and management",
+      "SYSTEM": "System",
       "OTHER": "Other"
     },
     "filters": {
@@ -23383,7 +23127,7 @@
     },
     "channels": {
       "telegramName": "Institutional bot",
-      "discordName": "Personal webhook",
+      "discordName": "Personal Discord",
       "configure": "Configure",
       "matrixTitle": "Preferences by category",
       "matrixDescription": "Choose where you want to get each kind of notification. The web bell always gets them.",
@@ -23445,8 +23189,8 @@
       }
     },
     "personalPreferences": {
-      "title": "Personal Notification Channels (1:1)",
-      "subtitle": "Configure your private messaging channels and choose which notification categories you want to receive on each.",
+      "title": "Notices just for me",
+      "subtitle": "Link Telegram or Discord to get notices in a private chat. The course group is separate: every student is in it.",
       "channelsTitle": "External channels",
       "channelsAriaLabel": "External notification channels",
       "confirmUnlink": "Unlink",
@@ -23475,8 +23219,8 @@
         "expires": "Expires: {{ time }}"
       },
       "discord": {
-        "title": "Personal Discord (Webhook)",
-        "description": "Send direct notifications to a private channel on your own Discord server.",
+        "title": "Personal Discord",
+        "description": "Receive notices in a private Discord chat after authorizing your account.",
         "linked": "Linked",
         "unlinked": "Not linked",
         "bind": "Link Discord",
@@ -23488,14 +23232,9 @@
         "step3": "Discord sends you to a faculty page. Copy the full address from the browser, including state and code, and paste it in the confirmation box.",
         "step4": "Further down, choose which notices you want on Discord. This is a private chat, not the course server.",
         "generating": "Opening Discord…",
-        "unlink": "Unlink Webhook",
-        "unlinkConfirmTitle": "Unlink Discord Webhook?",
-        "unlinkConfirmMessage": "The webhook configuration will be removed and notifications will stop being sent to your Discord server.",
-        "configured": "Configured",
-        "unconfigured": "Not configured",
-        "webhookLabel": "Discord Webhook URL",
-        "webhookPlaceholder": "https://discord.com/api/webhooks/...",
-        "webhookHint": "Paste the Webhook URL created on your Discord server."
+        "unlink": "Unlink",
+        "unlinkConfirmTitle": "Unlink Discord?",
+        "unlinkConfirmMessage": "You will no longer receive personal notices on Discord. You can link it again at any time."
       },
       "matrix": {
         "categoryHeader": "Category",
@@ -23504,12 +23243,12 @@
         "discordHeader": "Personal Discord",
         "webAlwaysActive": "Always active",
         "categoryLabels": {
-          "GRADES": "Grades and Feedback",
-          "CHALLENGES": "Challenges and Quests",
-          "ALERTS": "Alerts and Critical Notices",
-          "CHAT": "Messages and Community",
-          "MARKET": "Market and Bazaar",
-          "SYSTEM": "System and Administrative"
+          "GRADES": "Grades",
+          "CHALLENGES": "Challenges",
+          "ALERTS": "Alerts",
+          "CHAT": "Messages",
+          "MARKET": "Market",
+          "SYSTEM": "System"
         },
         "categoryHints": {
           "GRADES": "Results and feedback",
@@ -23529,8 +23268,8 @@
       "telegramUnlinked": "Telegram account unlinked.",
       "errorUnlinkingTelegram": "Could not unlink Telegram account.",
       "discordLinked": "Discord linked.",
-      "discordUnlinked": "Discord webhook unlinked.",
-      "errorUnlinkingDiscord": "Could not unlink Discord webhook.",
+      "discordUnlinked": "Discord unlinked.",
+      "errorUnlinkingDiscord": "Could not unlink Discord.",
       "errorGeneratingDiscord": "Could not start Discord authorization."
     },
     "mute": {
@@ -23560,13 +23299,13 @@
       "setupStep3": "On Telegram, tap Generate bind-code, open that link inside the group and press Start.",
       "setupStep4": "On Discord, tap Invite Discord bot, confirm it joined and pick the announcement channel.",
       "setupStep5": "Tap Save groups. Then Refresh status to see whether they are ready.",
-      "telegramSection": "Telegram (Forum / Supergroup)",
-      "telegramInvite": "Telegram invitation",
+      "telegramSection": "Telegram bot",
+      "telegramInvite": "Link for students to join",
       "telegramInvitePlaceholder": "https://t.me/...",
-      "telegramThreadId": "Telegram Forum / Topic ID (Topic ID)",
-      "telegramThreadIdPlaceholder": "e.g. 12345 (optional)",
-      "discordSection": "Discord (Server / Thread)",
-      "discordInvite": "Discord invitation",
+      "telegramThreadId": "Announcement topic",
+      "telegramThreadIdPlaceholder": "Optional. Empty = General topic",
+      "discordSection": "Discord bot",
+      "discordInvite": "Link for students to join",
       "discordInvitePlaceholder": "https://discord.gg/...",
       "discordInviteHint": "Server link for students. Add the bot with the button below.",
       "inviteBot": "Invite Discord bot",
@@ -23577,17 +23316,17 @@
       "botMissing": "Bot not invited",
       "discordChannel": "Announcement channel",
       "discordChannelPlaceholder": "Pick a text channel",
-      "discordThreadId": "Discord Thread / Forum Channel ID",
-      "discordThreadIdPlaceholder": "e.g. 123456789012345678 (optional)",
-      "discordThreadName": "Discord Thread Name",
-      "discordThreadNamePlaceholder": "e.g. general-notifications (optional)",
+      "discordThreadId": "Announcement thread",
+      "discordThreadIdPlaceholder": "Optional",
+      "discordThreadName": "Thread name",
+      "discordThreadNamePlaceholder": "Optional",
       "statusActive": "Active campaign",
       "statusClosed": "Closed campaign",
-      "campaignClosedNotice": "The notification campaign for this course has been closed by the teaching team. External links and configurations remain read-only.",
+      "campaignClosedNotice": "The campaign is paused. Students do not see the invites and the bot does not post. You can reopen or delete it.",
       "closeCampaign": "Close campaign",
-      "closeTitle": "Close notification campaign?",
-      "closeWarning": "Closing the notification campaign will decommission external groups, and automated alerts to Telegram and Discord will no longer be sent for this course. This action cannot be undone.",
-      "confirmClose": "Confirm close",
+      "closeTitle": "Pause the notification campaign?",
+      "closeWarning": "Telegram and Discord posts pause. The groups and the bot stay saved. You can reopen later.",
+      "confirmClose": "Pause",
       "closeSuccess": "Notification campaign closed successfully.",
       "closeError": "Could not close the notification campaign.",
       "reopen": "Reopen campaign",
@@ -23610,9 +23349,7 @@
       "linkTelegramBot": "Link Telegram bot",
       "expiresAt": "Expires: {{ date }}",
       "loadError": "Could not load course groups.",
-      "cancel": "Cancel",
-      "discordWebhook": "Discord Webhook",
-      "discordWebhookPlaceholder": "https://discord.com/api/webhooks/..."
+      "cancel": "Cancel"
     },
     "courseAlerts": {
       "title": "Early Inactivity Alerts",
@@ -23642,8 +23379,8 @@
     },
     "guide": {
       "openButton": "Interactive guide",
-      "title": "Notification & Channel Guide",
-      "subtitle": "Step-by-step guide to configure bots, webhooks, group channels, and personal preferences.",
+      "title": "Notification guide",
+      "subtitle": "Everyone in the course sees the group. Private notices reach only you.",
       "closeLabel": "Close guide",
       "audienceProfessor": "You are seeing what you do as a teacher: set up the course group and, if you want, your private chat.",
       "audienceStudent": "You are seeing what you do as a student: join the course group and, if you want, get notices in a private chat.",
@@ -23669,10 +23406,10 @@
       },
       "tabs": {
         "join": "Your course groups",
-        "telegram": "Group Telegram (1:N)",
-        "discord": "Group Discord (1:N)",
-        "personal": "Personal Channels (1:1)",
-        "alerts": "Validity & Alerts"
+        "telegram": "Telegram group",
+        "discord": "Discord server",
+        "personal": "Notices just for me",
+        "alerts": "Course alerts"
       },
       "join": {
         "step1Title": "1. Check your invitations",
@@ -23685,51 +23422,51 @@
         "step4Desc": "Joining the group does not send your grades or private messages there. To receive them yourself, link your chat in Channel settings."
       },
       "telegram": {
-        "step1Title": "1. Creating the institutional bot",
-        "step1Desc": "Start a chat with @BotFather in Telegram, run /newbot, and follow the steps to obtain the API token.",
-        "step2Title": "2. Administrator permissions",
-        "step2Desc": "Add the bot to your Telegram supergroup or forum and grant it administrator permissions to send messages and manage links.",
-        "step3Title": "3. Linking with bind-code",
-        "step3Desc": "Click \"Generate bind-code\" on the platform, open the generated link in Telegram, and start the bot in the group.",
-        "step4Title": "4. Topics & Forums (Topic ID)",
-        "step4Desc": "If your group has topics enabled, get the Topic ID from the link of any message in the topic (e.g. t.me/c/123/456 -> Topic ID: 456) so announcements do not mix into General."
+        "step1Title": "1. Create the course group",
+        "step1Desc": "In Telegram, create a group for the students. Turn on topics if you want announcements kept apart from the chat.",
+        "step2Title": "2. Add the faculty bot",
+        "step2Desc": "Add the bot to the group and make it an administrator, so it can post the notices.",
+        "step3Title": "3. Link it from here",
+        "step3Desc": "Tap Generate bind-code, open the link inside the group and press Start. The bot is then tied to this course.",
+        "step4Title": "4. Give students the link",
+        "step4Desc": "Paste the group invite into Link for students to join and tap Save groups. If the group has topics, fill Announcement topic with the last number in the link of a message from that topic. Leave it empty and the bot posts in General."
       },
       "discord": {
-        "step1Title": "1. Creating the Webhook",
-        "step1Desc": "In your Discord server, open Channel Settings > Integrations > Webhooks > New Webhook.",
-        "step2Title": "2. Copy Webhook URL",
-        "step2Desc": "Copy the generated URL (starts with https://discord.com/api/webhooks/...) and paste it in the course form.",
-        "step3Title": "3. Forum Channels & Threads (Thread ID)",
-        "step3Desc": "If the channel is a Forum or existing thread, turn on Developer Mode in Discord, right-click the thread, and select \"Copy ID\". Paste it in Thread ID to post directly to that thread.",
+        "step1Title": "1. Create the course server",
+        "step1Desc": "Create the Discord server and copy the invite link. It starts with discord.gg. That is the link students will use.",
+        "step2Title": "2. Invite the bot",
+        "step2Desc": "Tap Invite Discord bot and accept it. Discord sends you to a page: copy that address and paste it to confirm. It is not the students' discord.gg link.",
+        "step3Title": "3. Pick the announcement channel",
+        "step3Desc": "Once the bot is in the server, pick the text channel it should post to and tap Save groups. Without a channel the bot is inside but silent.",
         "step4Title": "4. A thread, only if you need one",
         "step4Desc": "If you want the bot to write inside a thread, fill Announcement thread. Otherwise it writes in the channel you picked and you leave the thread empty."
       },
       "personal": {
-        "step1Title": "1. Difference 1:N vs 1:1",
-        "step1Desc": "Course external groups (1:N) send general notices to the entire cohort. Your personal channels (1:1) are private and nominal only for you.",
-        "step2Title": "2. Private Telegram Bot",
-        "step2Desc": "In your Profile > Security, click \"Link Telegram\" and open the private link with the institutional bot.",
-        "step3Title": "3. Personal Discord Webhook",
-        "step3Desc": "Create a private channel in your own Discord server and paste its Webhook to receive your nominal alerts.",
-        "step4Title": "4. Preference Matrix",
-        "step4Desc": "Carefully select which of the 6 categories (Grades, Challenges, Alerts, Chat, Market, System) you want to receive on each external channel."
+        "step1Title": "1. This is a private chat",
+        "step1Desc": "Every student can read the course group. Here you link a chat that is only yours: grades, messages and the rest reach you, not the group.",
+        "step2Title": "2. Telegram",
+        "step2Desc": "In Channel settings, tap Link Telegram and then Open in Telegram. In the app, press Start before the link expires.",
+        "step3Title": "3. Discord",
+        "step3Desc": "Tap Link Discord, authorize your account and paste the address of the page Discord redirected you to.",
+        "step4Title": "4. Choose what you want to receive",
+        "step4Desc": "Check Grades, Challenges, Alerts, Messages, Market or System on each channel. The web bell always receives them."
       },
       "alerts": {
-        "step1Title": "1. Early inactivity alerts",
-        "step1Desc": "As a professor, you can calibrate how many days of continuous inactivity and what percentage of students will trigger an automatic early alert.",
-        "step2Title": "2. Evaluation and manual trigger",
-        "step2Desc": "You can test the inactivity algorithm at any time with the \"Test alert now\" button, instantly receiving the actionable alert in your notification bell.",
-        "step3Title": "3. Campaign Closure",
-        "step3Desc": "At the end of the term, closing the campaign deactivates external groups, revokes invitation links, and switches the configuration to read-only mode."
+        "step1Title": "1. Notices when the course goes quiet",
+        "step1Desc": "As a teacher you can ask for a notice when several students stop signing in or submitting for the number of days you set.",
+        "step2Title": "2. Try it",
+        "step2Desc": "Tap Test alert now to see the notice in your bell, without waiting for the nightly check.",
+        "step3Title": "3. Pause the group notices",
+        "step3Desc": "At the end of the term you can pause the campaign. The bot and the links stay saved, and you can reopen them."
       }
     },
     "help": {
-      "telegramTopicTitle": "Telegram Topic ID",
-      "telegramTopicStep1": "In supergroups with topics enabled, the Topic ID identifies the specific forum thread for course announcements.",
-      "telegramTopicStep2": "You can get it from the link of any message within the topic (it is the number at the end of the URL).",
-      "discordThreadTitle": "Discord Threads & Forum Channels",
-      "discordThreadStep1": "The Thread ID allows the Webhook to post directly inside a thread or forum channel rather than the root.",
-      "discordThreadStep2": "Copy the thread ID by right-clicking the channel or thread with Developer Mode enabled in Discord."
+      "telegramTopicTitle": "Announcement topic",
+      "telegramTopicStep1": "If the Telegram group has topics, the bot posts in the topic you name.",
+      "telegramTopicStep2": "Open a message in that topic, copy the link and use the last number. Leave it empty and the bot posts in General.",
+      "discordThreadTitle": "Announcement thread",
+      "discordThreadStep1": "If you want the bot to write inside a thread, say which one. Otherwise it writes in the channel you picked.",
+      "discordThreadStep2": "In Discord, right-click the thread and Copy Thread ID. If you do not see that option, turn on Developer Mode in Discord settings."
     }
   },
   "challenges": {
@@ -23783,16 +23520,16 @@
     "title": "Execution and limits",
     "tab": "Execution and limits",
     "missingFileTitle": "Configuration not available",
-    "missingFileDescription": "The tests/grading.yml file was not found in the draft.",
+    "missingFileDescription": "The file tests/grading.yml was not found in the draft. Add it from the Content tab to configure the execution.",
     "invalidYamlTitle": "Invalid YAML file",
-    "invalidYamlDescription": "The tests/grading.yml file contains errors or is not a valid mapping.",
+    "invalidYamlDescription": "The file tests/grading.yml has format errors. Fix it in the Content tab and come back to this tab.",
     "invalidYamlAtLine": "The tests/grading.yml file has a format error on line {{ line }}. Fix that line in the YAML editor to keep setting up the grading.",
     "loading": "Loading profiles...",
-    "errorTitle": "Error loading profiles",
-    "errorDescription": "Could not connect to the service.",
+    "errorTitle": "The execution profiles could not be loaded",
+    "errorDescription": "We could not reach the Sandbox. Check your connection and try again.",
     "retry": "Retry",
     "emptyTitle": "No profiles available",
-    "emptyDescription": "No profiles found.",
+    "emptyDescription": "The Sandbox offers no execution profiles right now. Try again later.",
     "profile": "Execution profile",
     "profilePlaceholder": "Select a profile",
     "configure": "Configure",
@@ -23812,20 +23549,19 @@
       },
       "tests": {
         "title": "Tests",
-        "step1": "A test is a group of tests from the challenge's private tests that are graded together and are worth a score.",
+        "step1": "A test groups challenge tests that are graded together and are worth a part of the 100 points.",
         "step2": "On each submission, the Sandbox runs the tests on the student's code and adds up the score earned in each one.",
         "step3": "The scores of all the tests must add up to exactly 100."
       },
       "scoring": {
         "title": "Scoring mode",
-        "step1": "The scoring mode sets how the test's score is computed from its tests.",
-        "step2": "Proportional: gives the share of the score that matches the passed tests (for example, 3 out of 4 give 75%).",
-        "step3": "All or nothing: gives the full score only if every test passes; if one fails, it gives 0."
+        "step1": "Proportional: the student earns points according to how many methods of the test pass. If 3 of 4 pass, they get 75 %.",
+        "step2": "All or nothing: the test only adds its points if all its methods pass."
       },
       "visibility": {
-        "title": "Visibility for the student",
-        "step1": "It sets how much of this test's result the student sees.",
-        "step2": "It lets you have hidden tests: with \"score only\", the student cannot tell what is checked from the test names.",
+        "title": "What the student sees",
+        "step1": "All the detail: they see each method and whether it passed or failed.",
+        "step2": "Only whether it passed or failed: they see the result of the test, without the detail of each method.",
         "step3": "Only the score: they see how many points they got. Useful for tests you do not want them to be able to guess."
       },
       "id": {
@@ -23835,26 +23571,20 @@
       },
       "classMethods": {
         "title": "Test class and methods",
-        "step1": "The test class is a JUnit class from the private tests of the challenge template.",
-        "step2": "With \"Métodos específicos de una clase\" you choose which @Test methods count for this test; with \"Clase completa\" all the tests of the class run.",
+        "step1": "The test class is a class of the private tests of the challenge template.",
+        "step2": "In \"Methods\" you choose which of that class count for this test.",
         "step3": "If the class is not in the list, you can type its name by hand."
       },
       "limits": {
         "title": "Execution limits",
         "step1": "They are the maximum time and memory each run of the tests gets.",
-        "step2": "You can choose up to the cap the profile allows."
+        "step2": "Pick one of the preset values or type your own, up to the maximum the profile allows."
       },
       "target": {
         "title": "Execution target",
         "step1": "It is the CI where the tests of this challenge run: Jenkins or GitHub Actions.",
         "step2": "If you do not choose one, the default target is used.",
         "step3": "It can change until real student submissions exist; after that it is fixed."
-      },
-      "dryRun": {
-        "title": "Try with the model solution",
-        "step1": "It runs your configuration against the model solution, without saving anything or affecting grades.",
-        "step2": "It is asynchronous: it can take up to a minute, and each challenge has a limit of tries per hour.",
-        "step3": "To publish, the try must score 100/100 with the current configuration."
       }
     },
     "timeout": "Time limit",
@@ -23867,27 +23597,27 @@
     "limitMaxHint": "max. {{ n }} {{ unit }}",
     "limitWholeNumber": "Enter a whole number of 1 or more.",
     "validation": {
-      "profileRequired": "A profile must be selected",
-      "badRequest": "The request is not valid",
-      "forbidden": "You do not have permission to validate the grading",
-      "unavailable": "Could not validate; try again",
+      "profileRequired": "Choose an execution profile.",
+      "badRequest": "The Sandbox could not read the configuration. Check the file tests/grading.yml.",
+      "forbidden": "You do not have permission to validate this configuration in the Sandbox.",
+      "unavailable": "We could not check the configuration with the Sandbox. It is tried again on your next change.",
       "generalTitle": "General configuration errors",
       "executionTitle": "Execution and limits errors",
-      "moreErrors": "There are {{ n }} more errors the Sandbox did not detail. Fix these and validate again.",
-      "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and validate again."
+      "moreErrors": "There are {{ n }} more errors the Sandbox did not detail. Fix these and they are checked again on their own.",
+      "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and they are checked again on their own."
     },
     "totals": {
-      "complete": "Tests total 100 points.",
-      "missing": "Tests total {{ p }} points. Add {{ n }} points to be able to save.",
-      "missingOne": "Tests total {{ p }} points. Add 1 point to be able to save.",
-      "over": "Tests total {{ p }} points. Reduce {{ n }} points to be able to save.",
-      "overOne": "Tests total {{ p }} points. Reduce 1 point to be able to save.",
+      "complete": "{{ p }} / 100 points",
+      "missing": "{{ p }} / 100 points. {{ n }} more to reach 100",
+      "missingOne": "{{ p }} / 100 points. 1 more to reach 100",
+      "over": "{{ p }} / 100 points. {{ n }} too many: they must add up to 100",
+      "overOne": "{{ p }} / 100 points. 1 too many: they must add up to 100",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
-      "splitEvenly": "Split points evenly",
+      "splitEvenly": "Split evenly",
       "splitNoCards": "Add at least one test to split the points.",
       "splitTooMany": "At most 100 tests (each one is worth at least 1 point)",
-      "counts": "Tests: {{ n }} · Methods: {{ m }} of 500",
+      "counts": "{{ tests }} · {{ methods }}",
       "testsOne": "1 test",
       "testsMany": "{{ n }} tests",
       "testsMax": " (maximum)",
@@ -23897,17 +23627,7 @@
       "sandboxOk": "Sandbox: no errors",
       "sandboxOne": "Sandbox: 1 test with errors",
       "sandboxMany": "Sandbox: {{ n }} tests with errors",
-      "sandboxOverlaps": " · tests repeated across tests: {{ n }}",
-      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · {{ status }}",
-      "overlaps": "Overlaps: {{ value }}",
-      "overlapsNotValidated": "not validated",
-      "overlapsNone": "none",
-      "validate": "Validate",
-      "validating": "Validating…",
-      "validationValid": "The Sandbox validated the configuration: it has no errors.",
-      "validationInvalid": "The Sandbox found {{ n }} errors in the configuration.",
-      "validationInvalidOne": "The Sandbox found 1 error in the configuration.",
-      "validateNeeds100": "The tests must add up to exactly 100 points to be validated."
+      "sandboxOverlaps": " · tests repeated across tests: {{ n }}"
     },
     "dryRun": {
       "sectionTitle": "3. Try and publish",
@@ -23986,7 +23706,7 @@
       }
     },
     "testTree": {
-      "classLabel": "Test class",
+      "classLabel": "Test class (required)",
       "classPlaceholder": "Choose a class",
       "manualNotice": "The template has no private test classes (tests/src/test/java); type the names by hand.",
       "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
@@ -23997,16 +23717,15 @@
       "errors": {
         "classRequired": "Enter the test class.",
         "classInvalid": "The class name is not valid: use Java identifiers separated by dots.",
-        "classNotInTree": "The class is no longer in the test repository",
+        "classNotInTree": "The class is no longer in the challenge tests. Choose another one.",
         "methodsRequired": "Choose at least one method",
         "invalidName": "\"{{ name }}\" is not a valid method name.",
         "duplicate": "\"{{ name }}\" is repeated.",
         "tooMany": "At most 100 methods per test."
-      },
-      "foundInRepo": "Found in the test repository."
+      }
     },
     "cards": {
-      "sectionTitle": "2. Tests",
+      "sectionTitle": "Tests",
       "defaultName": "Test {{ n }}",
       "unnamed": "Unnamed",
       "copySuffix": " (copy)",
@@ -24027,15 +23746,13 @@
         "expand": "Expand {{ name }}",
         "more": "More actions for {{ name }}",
         "duplicate": "Duplicate",
-        "remove": "Remove",
-        "moveUp": "Move {{ name }} up",
-        "moveDown": "Move {{ name }} down"
+        "remove": "Remove"
       },
       "fields": {
         "name": "Name",
         "id": "ID",
         "idHint": "Generated from the name; once you edit it, it stops following it.",
-        "points": "Score",
+        "points": "Points",
         "scoring": "Scoring mode"
       },
       "scoring": {
@@ -24058,8 +23775,7 @@
         "idRetired": "A deleted test used that ID and it cannot be reused.",
         "generic": "This test has an error."
       },
-      "fallbackName": "Test",
-      "moved": "Test {{ n }} moved to position {{ m }} of {{ total }}"
+      "fallbackName": "Test"
     },
     "cardUi": {
       "testNumberSr": "Test {{ n }}",
@@ -24095,8 +23811,8 @@
     "saveDisabled": {
       "yamlInvalid": "The YAML file is not valid.",
       "needsProfile": "Choose an execution profile.",
-      "cardErrors": "There are errors in the configured tests.",
-      "sandboxInvalid": "The configuration has errors according to Sandbox validation.",
+      "cardErrors": "Fix the errors marked in the tests.",
+      "sandboxInvalid": "The Sandbox found errors in the configuration. Check the marked tests.",
       "sandboxValidating": "Validating configuration against Sandbox…"
     },
     "yamlPanel": {
@@ -24539,8 +24255,8 @@
         "subtitle": "The student will be able to moderate this cohort's community.",
         "closeLabel": "Close assign moderator panel",
         "requiredText": "Fields marked as required must be completed.",
-        "studentLabel": "Student (required)",
-        "studentPlaceholder": "Select a student",
+        "studentLabel": "Student",
+        "studentPlaceholder": "Search a student by name",
         "studentNumber": "Student ID {{ number }}",
         "reasonLabel": "Reason (optional)",
         "reasonHint": "Why this student is being assigned. Up to 1000 characters.",
@@ -24554,8 +24270,7 @@
           "studentRequired": "Select a student.",
           "reasonTooLong": "The reason can have at most 1000 characters.",
           "expiresAtPast": "The expiration must be a future date and time."
-        },
-        "studentHint": "Only students who are not already active moderators are listed."
+        }
       },
       "revoke": {
         "title": "Revoke {{ name }}",
@@ -25551,7 +25266,7 @@
     "postEditor": {
       "titleQuestion": "Ask a Question",
       "titleResolution": "Publish Challenge Resolution",
-      "subtitle": "Share your question or challenge resolution with your cohort",
+      "subtitle": "Questions and answers from your cohort · {{ course }}",
       "typeLabel": "Post type",
       "typeQuestion": "Question",
       "typeResolution": "Challenge Resolution",
@@ -25908,7 +25623,7 @@
   },
   "grading": {
     "errors": {
-      "YAML_SYNTAX": "The grading.yml file is not valid YAML.",
+      "YAML_SYNTAX": "The grading.yml file is not valid YAML. Fix it in the Content tab.",
       "REQUIRED": "This field is required.",
       "INVALID_FORMAT": "The value does not have the expected format.",
       "TOO_LONG": "It exceeds the maximum of {{ max }}.",
@@ -25928,20 +25643,15 @@
       "UNSPECIFIED": "The Sandbox rejected this value."
     },
     "visibility": {
-      "label": "Visibility for the student",
+      "label": "The student sees",
       "options": {
-        "tests": "Per-test detail",
-        "status": "Status only",
-        "score": "Score only"
+        "tests": "All the detail",
+        "status": "Only whether it passed or failed",
+        "score": "Only the score"
       },
       "summary": {
         "status": "Visibility: status only",
         "score": "Visibility: score only"
-      },
-      "help": {
-        "tests": "Sees each test, passed or not.",
-        "status": "Sees whether the test passed and its score.",
-        "score": "Sees only the score."
       }
     }
   },
@@ -25957,8 +25667,7 @@
     "survey": "Answer survey",
     "iaAlerts": "AI alerts",
     "iaCalibration": "Course calibration",
-    "notificationTriggers": "Notification triggers",
-    "whitelistRequest": "Request whitelist access"
+    "notificationTriggers": "Notification triggers"
   },
   "surveys": {
     "header": {
@@ -26158,7 +25867,7 @@
       "backendReason": "Backend reason:",
       "needsRubric": "The LLM evaluator needs a saved rubric for this challenge. Save the criteria first and try again.",
       "preparingTitle": "Review the LLM rubric before turning it on",
-      "preparingBody": "The evaluator stays on the internal engine. Adjust the criteria and save the rubric: saving it turns the LLM evaluator on for new attempts.",
+      "preparingBody": "The evaluator is still the internal engine. Adjust the criteria and save the rubric: then you will review and approve the prompt, and only then is the LLM evaluator activated for new attempts.",
       "activated": "LLM evaluator enabled for new attempts.",
       "deactivated": "The challenge is back on the internal engine.",
       "unsavedTitle": "Save or discard the rubric changes first",
@@ -26219,9 +25928,6 @@
       "retry": "Retry",
       "save": "The LLM rubric could not be saved. Check the data and try again.",
       "forbidden": "Only the professor who created the challenge can edit this rubric."
-    },
-    "weights": {
-      "total": "Total weight: {{ total }}% of {{ expected }}%"
     }
   },
   "dashboards": {
