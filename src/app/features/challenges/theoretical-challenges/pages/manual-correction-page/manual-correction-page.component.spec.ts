@@ -26,11 +26,10 @@ import {
   ManualCorrectionService,
 } from '../../data-access/manual-correction.service';
 import { Challenge } from '../../../types/challenge-response';
-import {
-  gradeError,
-  reasonError,
-  ManualCorrectionPageComponent,
-} from './manual-correction-page.component';
+import { reasonError } from '../../data-access/correction-grading';
+import { gradeError } from '../../data-access/grade-input';
+
+import { ManualCorrectionPageComponent } from './manual-correction-page.component';
 
 const answer = (overrides: Partial<PendingCorrection> = {}): PendingCorrection => ({
   correctionId: 'corr-1',

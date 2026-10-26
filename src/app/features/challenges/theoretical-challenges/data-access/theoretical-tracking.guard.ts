@@ -5,7 +5,7 @@ import { HttpGenericService } from '../../../../core/http';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import { ChallengeCatalog } from '../../types/challenge-response';
 
-/** Selecciona el seguimiento teórico; los prácticos continúan con la ruta compartida. */
+/** Picks the theoretical tracking; practical challenges keep the shared route. */
 export const theoreticalTrackingGuard: CanMatchFn = (_route, segments) =>
   inject(HttpGenericService)
     .get<ChallengeCatalog>('/engine-challenge/challenges/' + encodeURIComponent(segments[0].path), {

@@ -6,8 +6,8 @@ import { ChallengesService } from '../../data-access/challenges.service';
 import { ChallengeCatalog, ChallengeVersion } from '../../types/challenge-response';
 
 /**
- * Resuelve el contentReference del cuestionario de la versión vigente de un desafío teórico.
- * Devuelve undefined si el desafío no es teórico, no tiene versión vigente o aún no cargó.
+ * Resolves the content reference of the quiz of the current version of a theoretical challenge.
+ * It is undefined when the challenge is not theoretical, has no current version or has not loaded yet.
  */
 export function resolveTheoreticalContentId(
   challenge: Pick<ChallengeCatalog, 'type' | 'currentVersion'> | null | undefined,
@@ -30,8 +30,8 @@ export interface TheoreticalContentResources {
 }
 
 /**
- * Encapsula la consulta reactiva del catálogo y versiones del desafío para resolver
- * el contentReference de la versión vigente en vistas teóricas (rectificación y seguimiento).
+ * Wraps the reactive reads of the challenge and its versions to resolve the content reference
+ * of the current version in the theoretical views (rectify and tracking).
  */
 export function injectTheoreticalContentResources(
   challenges: ChallengesService,

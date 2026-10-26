@@ -1,18 +1,21 @@
 import { I18nPort } from '../../../../core/i18n';
-import { formatCents, toScaleCents } from './grade-scale';
 import { CorrectionAnswer } from './manual-correction.models';
 
-/** Precisión de las notas persistidas (CI-69). */
-const MAX_DECIMALS = 2;
-
-/** Se conserva el mínimo de 10 para no cambiar la corrección manual existente. */
+/** Minimum characters of the reason when modifying a grade; kept at 10 so the manual correction does not change. */
 export const MIN_REASON_LENGTH = 10;
 
-/** Una nota cero también cuenta como previamente asentada. */
+/** A zero grade also counts as previously settled. */
 export const isAlreadySettled = (item: CorrectionAnswer): boolean =>
   item.currentScore !== null && item.currentScore !== undefined;
 
-/** Valida el motivo obligatorio de una rectificación. */
+/**
+ * Validates the reason that is required to modify an already settled grade.
+ * The grade itself is validated by `gradeError` in `grade-input.ts`, the single source of that rule.
+ * @param i18n translation port, read in the active language
+ * @param reason typed reason
+ * @param isSettled whether the grade was already settled before
+ * @returns the error message, or null when it can be sent
+ */
 export const reasonError = (
   i18n: I18nPort,
   reason: string | null | undefined,
@@ -32,29 +35,4 @@ export const reasonError = (
     return i18n.t('manualCorrection.validation.reasonInvalid');
   }
   return null;
-};
-
-/** Lee una nota decimal con coma o punto, en centésimas. */
-export const typedCents = (typed: string): number =>
-  Math.round(Number(typed.trim().replace(',', '.')) * 100);
-
-/** Valida rango y precisión en la escala visible del cuestionario. */
-export const gradeError = (
-  i18n: I18nPort,
-  typed: string,
-  item: CorrectionAnswer,
-): string | null => {
-  const text = typed.trim().replace(',', '.');
-  if (!text) {
-    return i18n.t('manualCorrection.validation.gradeRequired');
-  }
-  const cents = typedCents(text);
-  const maxCents = toScaleCents(item.points, item.gradeScale);
-  if (!Number.isFinite(cents) || cents < 0 || cents > maxCents) {
-    return i18n.t('manualCorrection.validation.gradeRange', {
-      max: formatCents(maxCents, i18n.locale()),
-    });
-  }
-  const decimals = text.includes('.') ? text.split('.')[1].length : 0;
-  return decimals > MAX_DECIMALS ? i18n.t('manualCorrection.validation.gradeDecimals') : null;
 };

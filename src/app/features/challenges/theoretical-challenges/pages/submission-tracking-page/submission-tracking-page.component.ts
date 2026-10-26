@@ -26,7 +26,7 @@ import { SubmissionTrackingPageComponent } from '../../../pages/submission-track
 import { AppealsCountService } from '../../data-access/appeals-count.service';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
 
-/** Vista propia: conserva las lecturas y acciones del seguimiento compartido y añade métricas teóricas. */
+/** Own view: keeps the reads and actions of the shared tracking and adds the theoretical metrics. */
 @Component({
   selector: 'app-theoretical-submission-tracking-page',
   imports: [
@@ -110,7 +110,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     return `${label}: ${value}. ${tip}`;
   });
 
-  /** Vuelve al curso desde el que se abrió; sin curso en la URL, al catálogo como el seguimiento compartido. */
+  /** Back to the course it was opened from; without a course in the URL, to the catalog like the shared tracking. */
   readonly courseTree = computed(() => {
     const cohortId = this.context()?.cohortId;
     return cohortId

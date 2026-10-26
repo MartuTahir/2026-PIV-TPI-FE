@@ -38,18 +38,8 @@ import {
 
 import { formatInScale, GradeScale, toStoredCents } from '../../data-access/grade-scale';
 import { formatTimeLeft, isCorrectionExpired } from '../../data-access/correction-deadline';
-import {
-  gradeError,
-  reasonError,
-  isAlreadySettled,
-  typedCents,
-} from '../../data-access/correction-grading';
-export {
-  gradeError,
-  reasonError,
-  MIN_REASON_LENGTH,
-  isAlreadySettled,
-} from '../../data-access/correction-grading';
+import { isAlreadySettled, reasonError } from '../../data-access/correction-grading';
+import { gradeError, typedCents } from '../../data-access/grade-input';
 import {
   GradedAnswer,
   PageSlot,

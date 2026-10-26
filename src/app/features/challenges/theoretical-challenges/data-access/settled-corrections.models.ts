@@ -1,6 +1,6 @@
 import { CorrectionAnswer, CorrectionSuggestion } from './manual-correction.models';
 
-/** Respuesta anónima ya calificada; conserva el orden del servicio. */
+/** An anonymous answer that already has a grade; keeps the order of the service. */
 export interface SettledCorrectionAnswer extends CorrectionAnswer {
   readonly questionId: number;
   readonly questionNumber?: number;
@@ -10,20 +10,20 @@ export interface SettledCorrectionAnswer extends CorrectionAnswer {
   readonly suggestion: CorrectionSuggestion | null;
 }
 
-// La sugerencia es la misma que ve la cola de corrección (HU91, HU123): un solo tipo.
+// The suggestion is the same one the correction queue shows (HU91, HU123): a single type.
 export type { CorrectionSuggestion };
 
-/** Modalidad de asignación de nota en la rectificación masiva. */
+/** How the grade is assigned in a bulk rectification. */
 export type BulkRectifyMode = 'FULL_SCORE' | 'ZERO' | 'POINTS';
 
-/** Estados posibles de cada respuesta procesada en la rectificación masiva. */
+/** Outcome of each answer processed in a bulk rectification. */
 export type BulkRectifyItemStatus = 'UPDATED' | 'UNCHANGED' | 'FAILED';
 
-/** Códigos de error posibles para respuestas fallidas en la rectificación masiva. */
+/** Error codes of the answers that failed in a bulk rectification. */
 export type BulkRectifyItemError =
   'EXPIRED' | 'NOT_FOUND' | 'INVALID_POINTS' | 'RECALCULATION_PENDING';
 
-/** Resultado individual devuelto por el backend para cada respuesta. */
+/** Result the back returns for each answer. */
 export interface BulkRectifyItemResult {
   readonly correctionId: string;
   readonly status: BulkRectifyItemStatus;
@@ -31,7 +31,7 @@ export interface BulkRectifyItemResult {
   readonly error: BulkRectifyItemError | null;
 }
 
-/** Petición enviada al endpoint POST /theoretical-challenge/corrections/bulk. */
+/** Body sent to `POST /theoretical-challenge/corrections/bulk`. */
 export interface BulkRectifyRequest {
   readonly contentId: string;
   readonly questionId: number;
@@ -41,7 +41,7 @@ export interface BulkRectifyRequest {
   readonly reason: string;
 }
 
-/** Respuesta 200 (parcial o total) del endpoint de rectificación masiva. */
+/** The 200 response (partial or total) of the bulk rectification endpoint. */
 export interface BulkRectifyResponse {
   readonly total: number;
   readonly updated: number;
@@ -50,7 +50,7 @@ export interface BulkRectifyResponse {
   readonly results: readonly BulkRectifyItemResult[];
 }
 
-/** Resumen de impacto calculado localmente antes de confirmar la rectificación masiva. */
+/** Impact computed locally before the bulk rectification is confirmed. */
 export interface BulkImpactSummary {
   readonly willChangeCount: number;
   readonly unchangedCount: number;
