@@ -6,6 +6,15 @@
     <p class="dashboards-subtitle">{{ 'admin.dashboards.subtitle' | t }}</p>
   </header>
 
+  <div class="tabs-container">
+    <generic-tabs
+      idPrefix="admin-dashboards"
+      [tabs]="tabs()"
+      [activeId]="selectedTab()"
+      (activeIdChange)="onTabSelected($event)"
+    />
+  </div>
+
   <section
     class="filters-toolbar"
     role="search"
@@ -40,15 +49,6 @@
       </div>
     }
   </section>
-
-  <div class="tabs-container">
-    <generic-tabs
-      idPrefix="admin-dashboards"
-      [tabs]="tabs()"
-      [activeId]="selectedTab()"
-      (activeIdChange)="onTabSelected($event)"
-    />
-  </div>
 
   @if (selectedTab() === 'courses') {
     <div
