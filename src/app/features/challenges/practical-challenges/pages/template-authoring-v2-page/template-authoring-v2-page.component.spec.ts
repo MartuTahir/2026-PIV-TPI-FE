@@ -736,7 +736,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       return fixture.nativeElement as HTMLElement;
     };
 
-    it('fills the viewport, puts the tabs below the header row and the status above the actions', () => {
+    it('fills the viewport, puts the tabs below the header row, the status beside the title and the save actions on the right', () => {
       const host = openEditor();
       const header = host.querySelector<HTMLElement>('.challenge-header');
       const top = header?.querySelector<HTMLElement>('.challenge-top');
@@ -753,13 +753,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       const saveBlock = top!.querySelector<HTMLElement>('.save-block');
       const save = saveBlock?.querySelector('[data-testid="action-group-save"]');
-      const status = saveBlock?.querySelector('[data-testid="action-group-status"]');
+      const heading = top!.querySelector<HTMLElement>('.challenge-heading');
+      const title = heading?.querySelector('generic-title');
+      const status = heading?.querySelector('[data-testid="action-group-status"]');
       expect(saveBlock).not.toBeNull();
       expect(save).not.toBeNull();
       expect(status).not.toBeNull();
+      // The status sits right after the title, and no longer in the block with the buttons.
       expect(
-        status!.compareDocumentPosition(save!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        title!.compareDocumentPosition(status!) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
+      expect(saveBlock!.querySelector('[data-testid="action-group-status"]')).toBeNull();
       expect(status!.querySelector('.status')?.textContent).toContain('Sin cambios');
     });
 
@@ -2985,7 +2989,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button'));
     const statusText = (host: HTMLElement): string =>
-      host.querySelector('.challenge-actions .status')?.textContent ?? '';
+      host.querySelector('.challenge-heading .status')?.textContent ?? '';
     const editFile = (): void => {
       fixture.componentInstance.editContent('class Main { int a; }');
       fixture.detectChanges();
@@ -3059,8 +3063,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       makeDirty();
 
-      expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
-      expect(host.querySelector('.challenge-actions .status')?.textContent).toContain('pendiente');
+      expect(host.querySelector('.challenge-heading .status-dirty')).not.toBeNull();
+      expect(host.querySelector('.challenge-heading .status')?.textContent).toContain('pendiente');
       expect(headerButtons(host).map(button => button.disabled)).toEqual([false, false]);
     });
 
@@ -3111,7 +3115,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(fixture.componentInstance.discardTarget()).toBeNull();
       expect(editor().pendingChanges() > 0).toBe(false);
-      expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
+      expect(host.querySelector('.challenge-heading .status-dirty')).toBeNull();
       expect(navigate).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
     });
@@ -3130,12 +3134,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('treats loading a ready-made level as an unsaved change', () => {
       const host = openRubric();
-      expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
+      expect(host.querySelector('.challenge-heading .status-dirty')).toBeNull();
 
       editor().choosePreset('introductory');
       fixture.detectChanges();
 
-      expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
+      expect(host.querySelector('.challenge-heading .status-dirty')).not.toBeNull();
       expect(headerButtons(host).map(button => button.disabled)).toEqual([false, false]);
       expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
       fixture.componentInstance.cancelLeave();
@@ -3201,7 +3205,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.shownTab()).toBe('content');
       expect(fixture.componentInstance.pendingLeave()).toBeNull();
       expect(fixture.componentInstance.rubricDirty()).toBe(true);
-      expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
+      expect(host.querySelector('.challenge-heading .status-dirty')).not.toBeNull();
       expect(statusText(host)).toContain('pendiente');
 
       fixture.componentInstance.selectTab('rubric');
