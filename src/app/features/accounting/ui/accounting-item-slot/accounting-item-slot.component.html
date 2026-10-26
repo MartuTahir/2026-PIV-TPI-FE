@@ -6,5 +6,10 @@
   [selected]="selected()"
   (picked)="press()"
 >
-  <generic-item-icon [kind]="item().art.kind" [tier]="item().art.tier" [size]="30" />
+  <generic-item-icon
+    [kind]="item().art.kind"
+    [tier]="item().art.tier"
+    [variant]="item().art.variant ?? 'default'"
+    [size]="30"
+  />
 </generic-item-tile>
