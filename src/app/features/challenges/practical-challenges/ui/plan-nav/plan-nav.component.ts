@@ -33,6 +33,7 @@ const NARROW_QUERY = '(width <= 1000px)';
     <nav
       class="nav"
       [class.nav-collapsed]="shut()"
+      [class.nav-readonly]="readOnly()"
       [attr.aria-label]="'rubricAuthoring.plan.title' | t"
     >
       <div class="head">
@@ -85,8 +86,10 @@ const NARROW_QUERY = '(width <= 1000px)';
                   [attr.data-key]="item.key"
                   [attr.data-tone]="item.tone"
                   [attr.aria-current]="item.key === selected() ? 'true' : null"
+                  [attr.aria-disabled]="readOnly() ? 'true' : null"
+                  [attr.tabindex]="readOnly() ? -1 : null"
                   [attr.data-applicable]="item.applicable"
-                  (click)="selectItem.emit(item.key)"
+                  (click)="!readOnly() && selectItem.emit(item.key)"
                 >
                   @if (item.share === null) {
                     <span class="prompt-icon" aria-hidden="true">
@@ -152,6 +155,8 @@ export class PlanNavComponent {
   /** A second group listed under the first (the plan lists system and AI items together). */
   readonly extraItems = input<readonly PlanItem[]>([]);
   readonly extraGroupLabel = input('');
+  /** Keeps the navigation informative but non-interactive outside the editing view. */
+  readonly readOnly = input(false);
   /** Emits the key of the row the person chose. */
   readonly selectItem = output<string>();
 
