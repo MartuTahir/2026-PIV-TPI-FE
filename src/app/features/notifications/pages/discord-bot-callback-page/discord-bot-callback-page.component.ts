@@ -89,7 +89,7 @@ export class DiscordBotCallbackPageComponent implements OnInit {
       .confirmDiscordInvite(courseId, {
         state,
         code,
-        guildId: guildId ?? undefined,
+        guild_id: guildId ?? undefined,
       })
       .subscribe({
         next: () => {

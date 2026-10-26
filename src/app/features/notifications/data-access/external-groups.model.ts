@@ -43,7 +43,7 @@ export interface DiscordBotInviteResponse {
 export interface DiscordBotCallbackRequest {
   readonly state: string;
   readonly code: string;
-  readonly guildId?: string | null;
+  readonly guild_id?: string | null;
 }
 
 export interface DiscordGuildChannelView {

@@ -97,27 +97,14 @@ export class NotificationChannelsComponent {
   readonly preferencesResource = this.preferencesService.createPreferencesResource();
   readonly preferences = computed(() => this.preferencesResource.value());
 
-  readonly isTelegramLinked = computed(() => this.preferences()?.telegramLinked ?? false);
-  readonly telegramChatIdMasked = computed(() => this.preferences()?.telegramChatIdMasked ?? null);
-  readonly isDiscordLinked = computed(() => this.preferences()?.discordLinked ?? false);
-  readonly isDiscordDmUnreachable = computed(() => {
-    if (!this.isDiscordLinked()) {
-      return false;
-    }
-    const prefs = this.preferences();
-    if (!prefs) {
-      return false;
-    }
-    return (
-      prefs.discordDmReachable === false ||
-      (prefs as { discord_dm_reachable?: boolean }).discord_dm_reachable === false
-    );
-  });
   readonly isTelegramLinked = computed(() => this.preferences()?.telegram_linked ?? false);
   readonly telegramChatIdMasked = computed(
     () => this.preferences()?.telegram_chat_id_masked ?? null,
   );
   readonly isDiscordLinked = computed(() => this.preferences()?.discord_linked ?? false);
+  readonly isDiscordDmUnreachable = computed(
+    () => this.isDiscordLinked() && this.preferences()?.discord_dm_reachable === false,
+  );
 
   /** The six personal categories, always in the same order. */
   readonly categories = computed<readonly NotificationCategory[]>(

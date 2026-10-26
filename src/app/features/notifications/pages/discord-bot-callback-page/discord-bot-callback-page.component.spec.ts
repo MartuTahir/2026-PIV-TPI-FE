@@ -74,7 +74,7 @@ describe('DiscordBotCallbackPageComponent', () => {
     expect(groupsApi.confirmDiscordInvite).toHaveBeenCalledWith('course-456', {
       state: 'state-val',
       code: 'bot-code',
-      guildId: 'guild-123',
+      guild_id: 'guild-123',
     });
     expect(toast.success).toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(['/notifications'], {
@@ -90,7 +90,7 @@ describe('DiscordBotCallbackPageComponent', () => {
     expect(groupsApi.confirmDiscordInvite).toHaveBeenCalledWith('course-local', {
       state: 'state-val',
       code: 'bot-code',
-      guildId: 'guild-123',
+      guild_id: 'guild-123',
     });
     expect(toast.success).toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(['/notifications'], {

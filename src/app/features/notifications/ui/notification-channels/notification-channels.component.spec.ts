@@ -230,11 +230,11 @@ describe('NotificationChannelsComponent', () => {
     expect(service.unlinkDiscord).not.toHaveBeenCalled();
   });
 
-  it('displays DM unreachable warning when discord is linked but discordDmReachable is false', () => {
+  it('displays DM unreachable warning when discord is linked but discord_dm_reachable is false', () => {
     preferences.set({
       ...LINKED,
-      discordLinked: true,
-      discordDmReachable: false,
+      discord_linked: true,
+      discord_dm_reachable: false,
     });
     fixture.detectChanges();
 

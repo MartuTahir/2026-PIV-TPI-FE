@@ -210,7 +210,6 @@ export class ExternalGroupsPanelComponent {
           // ignore
         }
         openExternal(result.invite_url);
-        openExternal(result.invite_url);
       },
       error: () => {
         this.invitingDiscord.set(false);
@@ -253,9 +252,8 @@ export class ExternalGroupsPanelComponent {
       .confirmDiscordInvite(courseId, {
         state: parsed.state,
         code: parsed.code,
-        guildId: parsed.guildId ?? undefined,
+        guild_id: parsed.guild_id ?? undefined,
       })
-      .confirmDiscordInvite(courseId, { state: parsed.state, guild_id: parsed.guild_id })
       .subscribe({
         next: () => {
           this.confirmingDiscord.set(false);

@@ -139,7 +139,7 @@ describe('InvitationManagerComponent', () => {
     expect(host().textContent).not.toContain('Tu curso');
   });
 
-  it('maps snake_case course_id and course_name from backend when courseId is not present', () => {
+  it('maps snake_case course_id and course_name from the backend', () => {
     courses.set([
       {
         course_id: 'snake-c1',
@@ -156,7 +156,7 @@ describe('InvitationManagerComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.selectedId()).toBe('snake-c1');
-    expect(host().querySelector('.manager-course-title')?.textContent).toContain('Física I');
+    expect(host().querySelector('.panel-title')?.textContent).toContain('Física I');
   });
 
   it('says so when the professor teaches no active course', () => {

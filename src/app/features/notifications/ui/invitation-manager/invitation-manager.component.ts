@@ -243,16 +243,7 @@ export class InvitationManagerComponent {
   );
 
   readonly courses = this.invitations.managedCourses(signal(true));
-  protected readonly rows = computed<readonly ManagedCourse[]>(() => {
-    const raw = this.courses.value() ?? [];
-    return raw.map(course => ({
-      ...course,
-      courseId:
-        (course.courseId ? course.courseId : (course as { course_id?: string }).course_id) ?? '',
-      courseName:
-        course.courseName ?? (course as { course_name?: string | null }).course_name ?? null,
-    }));
-  });
+  protected readonly rows = computed<readonly ManagedCourse[]>(() => this.courses.value() ?? []);
 
   /** Course being configured; the first one until the professor picks another. */
   readonly selectedId = linkedSignal<readonly ManagedCourse[], string | null>({
@@ -261,7 +252,7 @@ export class InvitationManagerComponent {
       const paramCourseId =
         this.route.snapshot.queryParamMap.get('course_id') ??
         this.route.snapshot.queryParamMap.get('courseId');
-      if (paramCourseId && rows.some(row => row.courseId === paramCourseId)) {
+      if (paramCourseId && rows.some(row => row.course_id === paramCourseId)) {
         return paramCourseId;
       }
       const kept = previous?.value;
