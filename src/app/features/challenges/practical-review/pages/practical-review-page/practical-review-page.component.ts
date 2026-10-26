@@ -642,6 +642,17 @@ export class PracticalReviewPageComponent {
     );
     return this.isTeacher ? view : { ...view, draft: null };
   });
+  /**
+   * The "Devolución automática" block. The student already reads the grade, the criteria and their
+   * explanations in the breakdown table, so the block only stays for them when the publication
+   * carries observations on lines of their code; the teacher always has it, to edit and publish.
+   */
+  readonly showGradingFeedback = computed(() => {
+    const view = this.gradingFeedback();
+    if (!view.published && !view.draft) return false;
+    return this.isTeacher || (view.published?.content.comments.length ?? 0) > 0;
+  });
+
   private readonly gradingFeedbackOpen = computed(() => {
     const view = this.gradingFeedback();
     return !!view.published || !!view.draft;
@@ -1029,10 +1040,32 @@ export class PracticalReviewPageComponent {
     const displayed = this.breakdown()?.rows.flatMap(row => row.findings) ?? [];
     return data ? groupFindings(data, displayed) : [];
   });
+  /**
+   * The "Feedback técnico" block, which only repeats the result when the breakdown table already
+   * shows it. It stays while the correction loads or fails, when it has no usable result (pending,
+   * no compile, error) and when it carries findings the table does not show.
+   */
+  readonly showTechnical = computed(() => {
+    if (!this.breakdown() || !this.correctionData()) return true;
+    if (this.correctionLoading() || this.inlinePending() || this.correctionFailure()) return true;
+    return this.technical() !== 'completed' || this.remainingFindings().length > 0;
+  });
   readonly dimensions = computed(() => {
     const data = this.correctionData();
     return data ? dimensionRows(data) : [];
   });
+  /**
+   * Attempt whose own correction is read for its grading plan. Motor keeps the criteria of the
+   * grade but not their minimums, so when it says a minimum failed (and only then) Practical is
+   * asked which criterion it was.
+   */
+  private readonly planMinimumsTarget = computed(() => {
+    const result = this.current();
+    return result?.requiredMinimumsMet === false && result.criteria?.length
+      ? (this.projectId() ?? undefined)
+      : undefined;
+  });
+  private readonly planCorrection = this.service.latestCorrection(this.planMinimumsTarget);
   /** How the result was computed: the criteria Motor keeps, else the correction's dimensions. */
   readonly breakdown = computed(() =>
     resultBreakdown(
@@ -1040,6 +1073,7 @@ export class PracticalReviewPageComponent {
       this.current(),
       this.llmCriteria.hasValue() ? (this.llmCriteria.value()?.criteria ?? []) : [],
       this.gradingFeedback().published,
+      this.planCorrection.hasValue() ? this.planCorrection.value()?.gradingPlan : null,
     ),
   );
   readonly breakdownLoading = computed(

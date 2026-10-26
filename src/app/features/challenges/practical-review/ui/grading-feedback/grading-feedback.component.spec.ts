@@ -112,14 +112,15 @@ describe('GradingFeedbackComponent', () => {
     expect(host().textContent).toContain('85.5');
   });
 
-  it('shows the published grade, summary, criteria and comments to the student', () => {
+  it('shows the published grade, summary and comments to the student, without a list of criteria', () => {
     render({ published, draft: null });
 
     expect(host().textContent).toContain('Devolución automática');
     expect(host().textContent).toContain('Nota del evaluador: 85,5');
     expect(host().textContent).toContain('Buen trabajo en general.');
-    expect(host().textContent).toContain('Calidad de código');
-    expect(host().textContent).toContain('Mejorar los nombres.');
+    // The criteria and their explanations are read in the result breakdown, not repeated here.
+    expect(host().textContent).not.toContain('Por criterio');
+    expect(host().textContent).not.toContain('Mejorar los nombres.');
     expect(host().textContent).toContain('src/Calculator.java:10-12');
     expect(host().textContent).toContain('Extraé la constante repetida.');
     // Read only: no draft controls, no composer, no editor.
@@ -132,15 +133,6 @@ describe('GradingFeedbackComponent', () => {
     render({ published: { ...published, teacherModified: true }, draft: null });
 
     expect(host().textContent).toContain('Revisada por la cátedra');
-  });
-
-  it('falls back to the criterion id when the rubric is unknown', () => {
-    fixture = TestBed.createComponent(GradingFeedbackComponent);
-    fixture.componentRef.setInput('view', { published, draft: null });
-    fixture.componentRef.setInput('criteria', []);
-    fixture.detectChanges();
-
-    expect(host().textContent).toContain('code_quality');
   });
 
   it('shows an honest empty state when nothing was published', () => {

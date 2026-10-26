@@ -934,6 +934,13 @@
       "evaluatedAt": "Evaluación original: {{ date }}",
       "weight": "Peso en el resultado: {{ weight }} %",
       "noJustification": "El evaluador no publicó una explicación para este criterio.",
+      "dimensions": {
+        "clarity": "Claridad",
+        "autonomy": "Autonomía",
+        "compliance": "Cumplimiento",
+        "efficiency": "Eficiencia",
+        "progression": "Progresión"
+      },
       "noCriteria": "No hay un desglose de criterios disponible.",
       "loading": "Cargando la evaluación del uso de IA…",
       "unavailable": "No hay una evaluación del uso de IA publicada para este intento. Esto no indica un puntaje de cero.",
@@ -1182,6 +1189,13 @@
     },
     "resultBreakdown": {
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
+      "aiUse": {
+        "hint": "Abrí un criterio para ver por qué la evaluación le dio ese puntaje.",
+        "found": "Por qué este puntaje",
+        "noEvidence": "El evaluador no publicó una explicación para este criterio.",
+        "total": "Puntaje del uso de IA",
+        "caption": "Desglose de la evaluación del uso de IA por criterio"
+      },
       "caption": "Desglose del resultado por evaluación",
       "columns": {
         "name": "Evaluación",

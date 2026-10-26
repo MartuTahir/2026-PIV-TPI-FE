@@ -934,6 +934,13 @@
       "evaluatedAt": "Original evaluation: {{ date }}",
       "weight": "Weight in the result: {{ weight }}%",
       "noJustification": "The evaluator did not publish an explanation for this criterion.",
+      "dimensions": {
+        "clarity": "Clarity",
+        "autonomy": "Autonomy",
+        "compliance": "Compliance",
+        "efficiency": "Efficiency",
+        "progression": "Progression"
+      },
       "noCriteria": "No criterion breakdown is available.",
       "loading": "Loading the AI-use evaluation…",
       "unavailable": "No AI-use evaluation has been published for this attempt. This does not mean a score of zero.",
@@ -1182,6 +1189,13 @@
     },
     "resultBreakdown": {
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
+      "aiUse": {
+        "hint": "Open a criterion to see why the evaluation gave it that score.",
+        "found": "Why this score",
+        "noEvidence": "The evaluator did not publish an explanation for this criterion.",
+        "total": "AI use score",
+        "caption": "Breakdown of the AI-use evaluation by criterion"
+      },
       "caption": "Result breakdown by evaluation",
       "columns": {
         "name": "Evaluation",

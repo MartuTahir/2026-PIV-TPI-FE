@@ -1020,7 +1020,9 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('practicalReview.telemetry.title');
     expect(text()).toContain('practicalReview.resultBreakdown.found');
     expect(text()).not.toContain('practicalReview.rubric.title');
-    expect(text()).toContain('practicalReview.technical.evaluatedAt');
+    // The table already shows the result, so the technical block adds nothing and is not drawn.
+    expect(text()).not.toContain('practicalReview.technical.title');
+    expect(text()).not.toContain('practicalReview.technical.evaluatedAt');
   });
 
   for (const namedCriteria of [false, true]) {
@@ -2486,12 +2488,30 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(text()).toContain('Devolución automática');
       expect(text()).toContain('Buen trabajo en general.');
-      expect(text()).toContain('Calidad de código');
-      expect(text()).toContain('Mejorar los nombres.');
+      expect(text()).not.toContain('Mejorar los nombres.');
       expect(text()).toContain('src/Calculator.java:10-12');
       expect(text()).toContain('Extraé la constante repetida.');
       expect(text()).not.toContain('Abrir borrador');
       expect(text()).not.toContain('Editar la devolución');
+    });
+
+    it('hides the automatic feedback block from the student when it has no code observations', async () => {
+      await openReady();
+      await answerStudentDelivery();
+      await openReviewTab({
+        published: [],
+        draft: null,
+        grading_feedback: {
+          published: { ...WIRE_FEEDBACK, content: { ...WIRE_FEEDBACK.content, comments: [] } },
+          draft: null,
+        },
+      });
+
+      expect(fixture.componentInstance.showGradingFeedback()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
+      ).toBeNull();
+      expect(text()).not.toContain('Devolución automática');
     });
 
     it('shows AI criteria before the publication without technical metrics or private drafts', async () => {
@@ -2526,7 +2546,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.gradingFeedback().draft).toBeNull();
     });
 
-    it('keeps technical evidence and its table alongside a publication', async () => {
+    it('keeps the table, and not the repeated technical block, alongside a publication', async () => {
       await openReady();
       await answerStudentDelivery();
       await openReviewTab({
@@ -2535,7 +2555,7 @@ describe('PracticalReviewPageComponent', () => {
         grading_feedback: { published: WIRE_FEEDBACK, draft: null },
       });
       expect(fixture.componentInstance.breakdown()?.kind).toBe('dimensions');
-      expect(text()).toContain('practicalReview.technical.evaluatedAt');
+      expect(text()).not.toContain('practicalReview.technical.evaluatedAt');
       expect(text()).toContain(WIRE_FEEDBACK.content.summary);
     });
 

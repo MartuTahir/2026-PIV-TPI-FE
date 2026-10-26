@@ -858,3 +858,64 @@ describe('resultBreakdown', () => {
     expect(withBlock?.weights.at(-1)).toEqual({ dimension: 'CUSTOM_CRITERIA', weight: 10 });
   });
 });
+
+describe('resultBreakdown with the minimums of the grading plan', () => {
+  const criteria = [
+    { criterionId: 'correctness', score: 100, weight: 40 },
+    { criterionId: 'quiero_queque', score: 67, weight: 60 },
+  ];
+  const plan = (patch: Partial<NonNullable<Correction['gradingPlan']>> = {}) => ({
+    failedMinimumItemIds: ['quiero_queque'],
+    items: [
+      { itemId: 'correctness' },
+      { itemId: 'quiero_queque', minimum: 70, label: 'Cumple lo pedido' },
+    ],
+    ...patch,
+  });
+
+  it('names the criterion under its minimum when Motor sent no minimum for it', () => {
+    const view = resultBreakdown(correction(), result({ criteria }), [], null, plan());
+    const named = view?.rows.find(row => row.id === 'quiero_queque');
+
+    expect(named).toMatchObject({ minimum: 70, belowMinimum: true, label: 'Cumple lo pedido' });
+    expect(view?.rows.find(row => row.id === 'correctness')).toMatchObject({
+      minimum: null,
+      belowMinimum: false,
+      label: 'correctness',
+    });
+  });
+
+  it('keeps what Motor sent for a criterion and adds nothing without a plan', () => {
+    const withMinimum = resultBreakdown(
+      correction(),
+      result({
+        criteria: [{ criterionId: 'quiero_queque', score: 90, minimum: 80, minimumMet: true }],
+      }),
+    );
+    expect(withMinimum?.rows[0]).toMatchObject({ minimum: 80, belowMinimum: false });
+
+    const bare = resultBreakdown(correction(), result({ criteria }));
+    expect(bare?.rows.every(row => row.minimum === null && !row.belowMinimum)).toBe(true);
+  });
+
+  it('reads the plan of the correction itself when no other plan is given', () => {
+    const view = resultBreakdown(correction({ gradingPlan: plan() }), result({ criteria }));
+
+    expect(view?.rows.find(row => row.id === 'quiero_queque')?.belowMinimum).toBe(true);
+  });
+
+  it('does not mark a criterion the plan did not fail', () => {
+    const view = resultBreakdown(
+      correction(),
+      result({ criteria }),
+      [],
+      null,
+      plan({ failedMinimumItemIds: [] }),
+    );
+
+    expect(view?.rows.find(row => row.id === 'quiero_queque')).toMatchObject({
+      minimum: 70,
+      belowMinimum: false,
+    });
+  });
+});
