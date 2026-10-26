@@ -10,6 +10,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { describeAge, IngestionSummaryPanelComponent } from './ingestion-summary-panel.component';
+import { tooltipOf } from '../../../../../../testing/tooltip.testing';
 
 function buildStats(overrides: Partial<SourceIngestionStats> = {}): SourceIngestionStats {
   return {
@@ -320,9 +321,7 @@ describe('IngestionSummaryPanelComponent', () => {
 
     // THEN
     expect(opened).toEqual([]);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('[role="tooltip"]')?.textContent,
-    ).toBe('Atrasado: más de 15 min sin recibir eventos.');
+    expect(tooltipOf(trigger)?.textContent).toBe('Atrasado: más de 15 min sin recibir eventos.');
   });
 
   it('viewMode_initiallyCards_rendersCardsGrid', () => {
@@ -530,7 +529,7 @@ describe('IngestionSummaryPanelComponent', () => {
       expect(cards[0].statusLabel).toBe('Delayed');
       expect(enFixture.componentInstance.summaryLabel()).toBe('1 of 2 delayed');
       const openButton = (enFixture.nativeElement as HTMLElement).querySelector('.source-open');
-      expect(openButton?.getAttribute('aria-label')).toBe('View events of Cursos, status Delayed');
+      expect(openButton?.getAttribute('aria-label')).toBe('View events of Courses, status Delayed');
       // The light of the card speaks English too, with the same word
       const badges = Array.from(
         (enFixture.nativeElement as HTMLElement).querySelectorAll(

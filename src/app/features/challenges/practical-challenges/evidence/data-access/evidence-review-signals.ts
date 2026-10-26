@@ -10,7 +10,37 @@ const SIGNAL_KEYS: Readonly<Record<string, string>> = {
   IMAGE_DIGEST_MISMATCH: 'imageDigestMismatch',
   DEVICE_CHANGED: 'deviceChanged',
   EGRESS_BLOCKED: 'egressBlocked',
+  EXTERNAL_PASTE: 'externalPaste',
+  PASTE_AFTER_FOCUS_LOSS: 'pasteAfterFocusLoss',
+  SUDDEN_COMPLETION: 'suddenCompletion',
+  TYPING_PACE_EXCEEDED: 'typingPaceExceeded',
 };
+
+/**
+ * What a signal tells the professor: behavior worth a look, how far the evidence can be
+ * trusted, or technical context that explains a hole in the timeline.
+ */
+export type EvidenceSignalCategory = 'REVIEW_SIGNAL' | 'EVIDENCE_INTEGRITY' | 'TECHNICAL_NOTE';
+
+/** Fallback for a backend that does not send the category yet. */
+const CODE_CATEGORIES: Readonly<Record<string, EvidenceSignalCategory>> = {
+  CHAIN_BREAK: 'EVIDENCE_INTEGRITY',
+  IMAGE_DIGEST_MISMATCH: 'EVIDENCE_INTEGRITY',
+  UNEXPLAINED_GAP: 'TECHNICAL_NOTE',
+  CLOCK_SKEW: 'TECHNICAL_NOTE',
+  DEVICE_CHANGED: 'TECHNICAL_NOTE',
+  EGRESS_BLOCKED: 'TECHNICAL_NOTE',
+};
+
+const CATEGORIES: readonly string[] = ['REVIEW_SIGNAL', 'EVIDENCE_INTEGRITY', 'TECHNICAL_NOTE'];
+
+/** The category of a flag; an unknown code stays a signal to review, shown with a human fallback. */
+export function evidenceSignalCategory(flag: EvidenceFlag): EvidenceSignalCategory {
+  if (flag.category && CATEGORIES.includes(flag.category)) {
+    return flag.category as EvidenceSignalCategory;
+  }
+  return Object.hasOwn(CODE_CATEGORIES, flag.code) ? CODE_CATEGORIES[flag.code] : 'REVIEW_SIGNAL';
+}
 
 /** Visual review priority by signal volume, not a misconduct severity or verdict. */
 export function evidenceReviewSignalTone(count: number): 'info' | 'warning' | 'danger' {
@@ -27,6 +57,7 @@ export interface EvidenceReviewSignalSummary {
     readonly count: number;
     readonly eventCount: number;
     readonly eventIds: readonly string[];
+    readonly flags: readonly EvidenceFlag[];
   }[];
 }
 
@@ -34,7 +65,7 @@ export interface EvidenceReviewSignalSummary {
 export function evidenceReviewSignals(flags: readonly EvidenceFlag[]): EvidenceReviewSignalSummary {
   const grouped = new Map<
     string,
-    { code: string; labelKey: string; count: number; ids: Set<string> }
+    { code: string; labelKey: string; count: number; ids: Set<string>; flags: EvidenceFlag[] }
   >();
   const eventIds = new Set<string>();
   for (const flag of flags) {
@@ -43,8 +74,10 @@ export function evidenceReviewSignals(flags: readonly EvidenceFlag[]): EvidenceR
       labelKey: Object.hasOwn(SIGNAL_KEYS, flag.code) ? SIGNAL_KEYS[flag.code] : 'unknown',
       count: 0,
       ids: new Set<string>(),
+      flags: [],
     };
     group.count++;
+    group.flags.push(flag);
     for (const id of flag.evidenceEventIds) {
       group.ids.add(id);
       eventIds.add(id);
@@ -60,6 +93,24 @@ export function evidenceReviewSignals(flags: readonly EvidenceFlag[]): EvidenceR
       count: group.count,
       eventCount: group.ids.size,
       eventIds: [...group.ids],
+      flags: group.flags,
     })),
+  };
+}
+
+/** The signals of an attempt split by what they mean; only the review ones set the priority. */
+export interface EvidenceSignalSections {
+  readonly review: EvidenceReviewSignalSummary;
+  readonly integrity: EvidenceReviewSignalSummary;
+  readonly technical: EvidenceReviewSignalSummary;
+}
+
+export function evidenceSignalSections(flags: readonly EvidenceFlag[]): EvidenceSignalSections {
+  const of = (category: EvidenceSignalCategory) =>
+    evidenceReviewSignals(flags.filter(flag => evidenceSignalCategory(flag) === category));
+  return {
+    review: of('REVIEW_SIGNAL'),
+    integrity: of('EVIDENCE_INTEGRITY'),
+    technical: of('TECHNICAL_NOTE'),
   };
 }

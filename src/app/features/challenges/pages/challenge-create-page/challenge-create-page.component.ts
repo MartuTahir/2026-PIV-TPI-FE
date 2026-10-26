@@ -66,6 +66,7 @@ import {
   changedSettings,
   resolveChallengeSettings,
   withoutRetryOptions,
+  withXp,
 } from '../../types/challenge-settings';
 import {
   Challenge,
@@ -87,7 +88,7 @@ import {
   refusalMessageKeys,
   refusedValues,
 } from '../../data-access/challenge-refusal';
-import { baseXpFor, settingsContext } from '../../utils/challenge-authoring.util';
+import { baseXpFor, settingsContext, xpRangeFor } from '../../utils/challenge-authoring.util';
 import {
   type ChallengeAuthoringContext,
   readChallengeAuthoringContext,
@@ -122,7 +123,13 @@ const isWorkspaceType = (value: string): boolean =>
     GenericSkeleton,
   ],
   templateUrl: './challenge-create-page.component.html',
-  styleUrl: './challenge-create-page.component.css',
+  // Split in cascade order so each sheet stays under the per-stylesheet budget.
+  styleUrls: [
+    './challenge-create-page.component.css',
+    './challenge-create-page.layout.css',
+    './challenge-create-page.cards.css',
+    './challenge-create-page.overrides.css',
+  ],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -423,7 +430,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     itemsAllowed: this.settings().itemsAllowed,
     scoreRounding: this.settings().scoreRounding,
     coins: this.settings().coins,
-    xpMultiplier: this.settings().xpMultiplier ?? 1,
+    xp: this.settings().xp,
+    xpSemantics: this.settings().xpSemantics ?? 'FLAT',
     tutorEnabled: false,
     evaluatorEnabled: false,
   }));
@@ -433,6 +441,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.retries(),
       this.approvalThreshold(),
       baseXpFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
+      xpRangeFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
     ),
   );
   readonly pageTitleKey = computed(() =>
@@ -730,7 +739,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (values.language) this.programmingLanguage.set(values.language);
     if (values.frontendKind) this.frontendKind.set(values.frontendKind);
     this.settings.update(current => ({
-      ...current,
+      ...withXp(current, values.xp),
+      xpSemantics: values.xpSemantics,
       timeLimitMinutes: values.timeLimitMinutes,
       onTimeLimit: values.onTimeLimit,
       gradingMode: values.gradingMode,
@@ -738,7 +748,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       ...(values.itemsAllowed ? {} : { allowedItemEffects: [], maxItemsPerAttempt: null }),
       scoreRounding: values.scoreRounding,
       coins: values.coins,
-      xpMultiplier: values.xpMultiplier,
     }));
   }
 

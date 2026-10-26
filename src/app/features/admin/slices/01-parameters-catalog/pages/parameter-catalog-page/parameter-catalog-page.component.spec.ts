@@ -154,7 +154,7 @@ describe('ParameterCatalogPageComponent', () => {
     resource = stubResource(state);
     historyResource = stubResource<ParameterHistoryEntry[]>({ value: historyEntries });
     capabilitiesResource = stubResource<MicroserviceCapabilitiesResponse>({
-      value: { owner_microservice: 'T12_BACKOFFICE', parameters: [] },
+      value: { owner_microservice: 'T12_BACKOFFICE', catalog_version: null, parameters: [] },
     });
     await TestBed.configureTestingModule({
       imports: [ParameterCatalogPageComponent],
@@ -325,11 +325,12 @@ describe('ParameterCatalogPageComponent', () => {
     await createFixture();
     capabilitiesResource.setValue({
       owner_microservice: 'T12_BACKOFFICE',
+      catalog_version: 1,
       parameters: [
         {
           param_key: 'backoffice.legacy',
           name: 'Legacy setting',
-          parameter_type: 'SYSTEM',
+          parameter_type: 'COURSE',
           value_type: 'STRING',
           default_value: '',
           readiness: 'READY',
@@ -348,6 +349,74 @@ describe('ParameterCatalogPageComponent', () => {
     expect(page.capabilities()).toEqual([]);
     expect(page.capabilitiesLoading()).toBe(true);
     expect(page.capabilitiesFailed()).toBe(false);
+  });
+
+  it('offers only current capabilities and preserves the snapshot state', async () => {
+    await createFixture();
+    const page = fixture.componentInstance;
+    page.openCreateDrawer();
+    capabilitiesResource.setValue({
+      owner_microservice: 'T12_BACKOFFICE',
+      catalog_version: 2,
+      parameters: [
+        {
+          param_key: 't12.current',
+          name: 'Current',
+          parameter_type: 'COURSE',
+          value_type: 'INTEGER',
+          default_value: 1,
+          readiness: 'READY',
+          status: 'OFFERED',
+          drift: false,
+        },
+        {
+          param_key: 't12.old',
+          name: 'Old',
+          parameter_type: 'COURSE',
+          value_type: 'INTEGER',
+          default_value: 1,
+          readiness: 'READY',
+          status: 'DEPRECATED',
+          drift: false,
+        },
+      ],
+    });
+
+    expect(page.capabilities().map(capability => capability.param_key)).toEqual(['t12.current']);
+    expect(page.capabilityCatalogVersion()).toBe(2);
+
+    capabilitiesResource.setValue({
+      owner_microservice: 'T12_BACKOFFICE',
+      catalog_version: null,
+      parameters: [],
+    });
+    expect(page.capabilityCatalogVersion()).toBeNull();
+  });
+
+  it('leaves out the system capabilities: the catalog is for course parameters', async () => {
+    await createFixture();
+    const page = fixture.componentInstance;
+    page.openCreateDrawer();
+    const capability = (param_key: string, parameter_type: 'COURSE' | 'SYSTEM'): object => ({
+      param_key,
+      name: param_key,
+      parameter_type,
+      value_type: 'INTEGER',
+      default_value: 1,
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    });
+    capabilitiesResource.setValue({
+      owner_microservice: 'T12_BACKOFFICE',
+      catalog_version: 1,
+      parameters: [
+        capability('t12.course.limit', 'COURSE'),
+        capability('t12.system.flag', 'SYSTEM'),
+      ],
+    } as never);
+
+    expect(page.capabilities().map(item => item.param_key)).toEqual(['t12.course.limit']);
   });
 
   it('reports a capabilities lookup failure when the transport fails', async () => {

@@ -85,6 +85,51 @@ describe('course content wire contract (interceptor conversion)', () => {
     expect('external_url' in content).toBe(false);
   });
 
+  it('publishes a GitHub repository and reads its pinned commit as camelCase', async () => {
+    const result = firstValueFrom(
+      service.publish('c1', {
+        type: 'GITHUB_REPO',
+        title: 'TP final',
+        url: 'https://github.com/utn/tp-final',
+      }),
+    );
+
+    const request = controller.expectOne('/api/course/course-cohorts/c1/contents');
+    expect(request.request.body).toEqual({
+      type: 'GITHUB_REPO',
+      title: 'TP final',
+      external_url: 'https://github.com/utn/tp-final',
+    });
+    request.flush({
+      content: {
+        ...FILE_CONTENT_ON_THE_WIRE,
+        type: 'GITHUB_REPO',
+        external_url: 'https://github.com/utn/tp-final/tree/0123abc',
+        file_name: null,
+        content_type: null,
+        size: null,
+        repository: {
+          owner: 'utn',
+          name: 'tp-final',
+          ref: 'main',
+          commit_sha: '0123abc',
+          description: 'Trabajo final',
+          tree_truncated: false,
+        },
+      },
+    });
+
+    const content = await result;
+    expect(content.repository).toEqual({
+      owner: 'utn',
+      name: 'tp-final',
+      ref: 'main',
+      commitSha: '0123abc',
+      description: 'Trabajo final',
+      treeTruncated: false,
+    });
+  });
+
   it('sends an external video in a section with course_section_id', async () => {
     const result = firstValueFrom(
       service.publish(

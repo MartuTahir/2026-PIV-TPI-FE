@@ -278,8 +278,6 @@
               @if (p.attachments && p.attachments.length > 0) {
                 <app-post-attachments
                   [attachments]="p.attachments"
-                  [previewUrls]="attachmentUrls()"
-                  [previewFailedIds]="attachmentUrlFailures()"
                   [currentUserId]="currentUserId()"
                   [isReadOnly]="isReadOnly()"
                   [isLocked]="p.status === 'LOCKED'"
@@ -310,20 +308,12 @@
         <div class="actions-left">
           <app-comment-button
             id="post-comment-button"
-            [count]="postCommentCount()"
+            [count]="conversationSize()"
+            label="conversation"
             [expanded]="commentComposerTarget() === 'post'"
             [interactive]="canCommentPost()"
             (toggled)="toggleCommentComposer('post')"
           />
-
-          <div
-            class="stat-item"
-            [attr.aria-label]="'community.thread.answersCount' | t: { count: p.totalAnswers }"
-          >
-            <generic-icon name="chat" [size]="16" aria-hidden="true" />
-            <span class="tpi-sr-only">{{ 'community.thread.answersTitle' | t }}:</span>
-            <span>{{ p.totalAnswers }}</span>
-          </div>
 
           <div
             class="stat-item"
@@ -493,62 +483,73 @@
               class="answer-card"
               [class.is-accepted]="answer.isAccepted"
               [class.is-deleted]="answer.isDeleted"
+              [class.is-hidden]="answer.isHidden"
               role="listitem"
               tabindex="-1"
             >
               <div class="answer-layout">
-                <div class="answer-vote-col">
-                  <app-vote-buttons
-                    orientation="vertical"
-                    [score]="answer.score"
-                    [myVote]="answer.myVote"
-                    [disabled]="!canVote() || answer.isDeleted"
-                    [ownContent]="answer.authorUserId === currentUserId()"
-                    [isVoting]="isVotingAnswer(answer.id)"
-                    (vote)="onVoteAnswer(answer.id, $event)"
-                  />
-                </div>
+                <!-- Hidden from this viewer: only the notice stays, no votes and no author. -->
+                @if (!hiddenFromViewer(answer)) {
+                  <div class="answer-vote-col">
+                    <app-vote-buttons
+                      orientation="vertical"
+                      [score]="answer.score"
+                      [myVote]="answer.myVote"
+                      [disabled]="!canVote() || answer.isDeleted || answer.isHidden"
+                      [ownContent]="answer.authorUserId === currentUserId()"
+                      [isVoting]="isVotingAnswer(answer.id)"
+                      (vote)="onVoteAnswer(answer.id, $event)"
+                    />
+                  </div>
+                }
 
                 <div class="answer-content-col">
-                  <header class="answer-header">
-                    <div class="answer-header-main">
-                      <app-community-author
-                        class="author-info"
-                        [name]="answer.author.displayName"
-                        [avatarUrl]="answer.author.avatarUrl"
-                        [showAvatar]="true"
-                      />
+                  @if (!hiddenFromViewer(answer)) {
+                    <header class="answer-header">
+                      <div class="answer-header-main">
+                        <app-community-author
+                          class="author-info"
+                          [name]="answer.author.displayName"
+                          [avatarUrl]="answer.author.avatarUrl"
+                          [showAvatar]="true"
+                        />
 
-                      <span class="meta-dot" aria-hidden="true">·</span>
+                        <span class="meta-dot" aria-hidden="true">·</span>
 
-                      <generic-tooltip [text]="answer.createdAt | appDateTime">
-                        <time [attr.datetime]="answer.createdAt" class="post-time">
-                          {{ answer.createdAt | relativeTime }}
-                        </time>
-                      </generic-tooltip>
+                        <generic-tooltip [text]="answer.createdAt | appDateTime">
+                          <time [attr.datetime]="answer.createdAt" class="post-time">
+                            {{ answer.createdAt | relativeTime }}
+                          </time>
+                        </generic-tooltip>
 
-                      <div class="answer-badges">
-                        @if (answer.isAccepted) {
-                          <generic-badge tone="success" size="sm">
-                            <generic-icon name="check" [size]="12" />
-                            <span>{{ 'community.thread.acceptedBadge' | t }}</span>
-                          </generic-badge>
-                        }
-                        @if (answer.isTeacherValidated) {
-                          <generic-badge tone="primary" size="sm">
-                            <generic-icon name="medal" [size]="12" />
-                            <span>{{ 'community.thread.teacherValidatedBadge' | t }}</span>
-                          </generic-badge>
-                        }
+                        <div class="answer-badges">
+                          @if (answer.isAccepted) {
+                            <generic-badge tone="success" size="sm">
+                              <generic-icon name="check" [size]="12" />
+                              <span>{{ 'community.thread.acceptedBadge' | t }}</span>
+                            </generic-badge>
+                          }
+                          @if (answer.isTeacherValidated) {
+                            <generic-badge tone="primary" size="sm">
+                              <generic-icon name="medal" [size]="12" />
+                              <span>{{ 'community.thread.teacherValidatedBadge' | t }}</span>
+                            </generic-badge>
+                          }
+                        </div>
                       </div>
-                    </div>
-                  </header>
+                    </header>
+                  }
 
                   <div class="answer-body">
                     @if (answer.isDeleted) {
                       <div class="deleted-notice">
                         <em>{{ 'community.thread.deletedContent' | t }}</em>
                       </div>
+                    } @else if (hiddenFromViewer(answer)) {
+                      <app-community-hidden-content-notice
+                        targetType="ANSWER"
+                        [targetId]="answer.id"
+                      />
                     } @else if (editingAnswerId() === answer.id) {
                       <div class="inline-edit-form">
                         @if (editAnswerSummary().length > 0) {
@@ -629,6 +630,12 @@
                         </div>
                       </div>
                     } @else {
+                      @if (answer.isHidden) {
+                        <app-community-hidden-content-notice
+                          targetType="ANSWER"
+                          [targetId]="answer.id"
+                        />
+                      }
                       <app-community-markdown
                         class="markdown-content"
                         [source]="answer.contentMarkdown"
@@ -643,7 +650,9 @@
               </div>
 
               <div class="answer-extras">
-                @if (!answer.isDeleted && editingAnswerId() !== answer.id) {
+                @if (
+                  !answer.isDeleted && !hiddenFromViewer(answer) && editingAnswerId() !== answer.id
+                ) {
                   <footer class="answer-actions-bar">
                     <div class="actions-left">
                       <app-comment-button
@@ -656,7 +665,9 @@
                     </div>
 
                     <div class="actions-right">
-                      @if (isAuthor() && p.status !== 'LOCKED' && !isReadOnly()) {
+                      @if (
+                        isAuthor() && p.status !== 'LOCKED' && !isReadOnly() && !answer.isHidden
+                      ) {
                         <button
                           genericButton
                           [variant]="answer.isAccepted ? 'secondary' : 'primary'"
@@ -678,7 +689,12 @@
                           </span>
                         </button>
                       }
-                      @if (canValidateOfficially() && p.status !== 'LOCKED' && !isReadOnly()) {
+                      @if (
+                        canValidateOfficially() &&
+                        p.status !== 'LOCKED' &&
+                        !isReadOnly() &&
+                        !answer.isHidden
+                      ) {
                         <button
                           genericButton
                           variant="secondary"
@@ -700,7 +716,7 @@
                           </span>
                         </button>
                       }
-                      @if (canReport(answer.authorUserId)) {
+                      @if (canReport(answer.authorUserId) && !answer.isHidden) {
                         <app-community-report-button
                           [cohortId]="cohortId()"
                           targetType="ANSWER"

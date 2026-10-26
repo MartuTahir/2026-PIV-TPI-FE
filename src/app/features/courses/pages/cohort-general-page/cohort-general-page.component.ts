@@ -201,17 +201,12 @@ function errorCode(error: unknown): string | undefined {
                 variant="ghost"
                 size="sm"
                 [disabled]="sections().length === 0"
-                (click)="setAllSectionsExpanded(true)"
+                (click)="toggleAllSectionsExpanded()"
               >
-                {{ 'courses.general.expandAll' | t }}
-              </generic-button>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="sections().length === 0"
-                (click)="setAllSectionsExpanded(false)"
-              >
-                {{ 'courses.general.collapseAll' | t }}
+                <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
+                {{
+                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
+                }}
               </generic-button>
             </div>
           </div>
@@ -1021,6 +1016,10 @@ export class CohortGeneralPageComponent {
       this.openSectionResources(section);
       return;
     }
+    if (item.id === 'add-repository') {
+      this.openRepositoryBoard(section);
+      return;
+    }
     if (item.id === 'add-subsection') {
       this.openCreateSubsection(section);
       return;
@@ -1347,6 +1346,16 @@ export class CohortGeneralPageComponent {
     );
   }
 
+  /** «Repositorio de GitHub»: chooses what students see of a repository, then back here. */
+  openRepositoryBoard(section: SectionResponse): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    void this.router.navigate(
+      ['/courses', cohortId, 'general', 'sections', section.id, 'repository'],
+      { queryParams: { returnUrl: this.router.url } },
+    );
+  }
+
   toggleSectionVisibility(section: SectionResponse): void {
     if (!this.canWrite() || this.mutatingSectionId()) return;
     const isVisible = !section.isVisible;
@@ -1464,6 +1473,13 @@ export class CohortGeneralPageComponent {
 
   onSectionDragEnded(): void {
     this.isDraggingSection.set(false);
+  }
+
+  readonly allExpanded = computed(() => this.bulkExpanded() === true);
+
+  toggleAllSectionsExpanded(): void {
+    const next = !this.allExpanded();
+    this.setAllSectionsExpanded(next);
   }
 
   setAllSectionsExpanded(expanded: boolean): void {

@@ -208,6 +208,79 @@ time {
   overflow-wrap: anywhere;
 }
 
+/*
+ * Images are shown complete: the whole width of the card, their own height up to a cap, and
+ * `contain` so a tall screenshot is scaled down instead of cropped. A click on the image falls
+ * through to the stretched title link and opens the thread; only the controls sit above it.
+ */
+.gallery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.gallery-image {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  max-block-size: 28rem;
+  object-fit: contain;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface-alt);
+}
+
+.gallery-controls {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-self: center;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gallery-count {
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Files that are not images: one compact chip each (icon, name, size), wrapping as needed. */
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-inline-size: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.file-name {
+  overflow: hidden;
+  max-inline-size: 14rem;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-size {
+  flex: none;
+}
+
 /* One footer row: tags on the left, answers on the right. */
 .actions {
   display: flex;

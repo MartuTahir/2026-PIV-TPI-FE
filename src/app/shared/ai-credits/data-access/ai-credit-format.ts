@@ -1,6 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
-
-import { ApiError } from '../../../core/models/problem-details.model';
 import type { StatusFamily } from '../../../core/ui/status/status-tone';
 import { CreditAvailability, CreditDirection } from './ai-credit.models';
 
@@ -43,21 +40,6 @@ export function hasCreditValue(value: string): boolean {
 /** Whether a reported decimal has a nonzero fraction; reads the text, never calculates. */
 export function hasCreditFraction(value: string): boolean {
   return /\.\d*[1-9]/.test(value);
-}
-
-/** Stable contract values only; never branch on backend human-readable detail/title. */
-export function creditErrorKey(error: unknown): string {
-  const status =
-    error instanceof ApiError
-      ? error.problem.status
-      : error instanceof HttpErrorResponse
-        ? error.status
-        : 0;
-  if (status === 401) return 'aiCredits.errors.authentication';
-  if (status === 403) return 'aiCredits.errors.forbidden';
-  if (status === 422) return 'aiCredits.errors.parameters';
-  if (status === 503) return 'aiCredits.errors.unavailable';
-  return 'aiCredits.errors.load';
 }
 
 /** The wire leaves kind/quality open to future values. Unknown values have a safe label. */

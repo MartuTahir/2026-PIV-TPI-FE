@@ -1,5 +1,6 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
 import type { ItemKind } from '@2026-p4-fe/ui';
 
@@ -7,6 +8,7 @@ import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import type { WalletMovement } from './accounting-movements';
 import { itemArt } from './item-art';
+import { readAllPages } from './read-all-pages';
 
 /** One order of the own Mercado history (`GET /market/orders`), with the fields read here. */
 export interface BackendMarketOrder {
@@ -28,9 +30,20 @@ export interface BackendMarketOrder {
   itemType?: string | null;
 }
 
-/** Spring page of the own Mercado orders. */
+/**
+ * Page of the own Mercado orders (`PageResponseDto`): unlike the Accounting histories, the
+ * counters are nested under `page`, not in the root.
+ */
 export interface BackendMarketOrdersPage {
   content: BackendMarketOrder[];
+  page?: {
+    /** Zero-based index of the page. */
+    number: number;
+    /** Page size requested. */
+    size: number;
+    totalElements: number;
+    totalPages: number;
+  };
 }
 
 /** Item a purchase movement bought, as its detail shows it. */
@@ -134,23 +147,32 @@ export class MovementItemService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Signal-based query of the latest own orders of a course; must be called in an injection
-   * context.
+   * Signal-based query of the own orders of a course; must be called in an injection context.
+   * It reads every page up to `MAX_PAGES_PER_READ` and answers them as one merged page, because
+   * `matchPurchaseOrders` needs all the orders of the period to pair each purchase correctly.
    * @param courseId course to read; undefined skips the call
    * @returns the orders resource, newest first
    */
   ordersResource(
     courseId: () => string | undefined,
-  ): HttpResourceRef<BackendMarketOrdersPage | undefined> {
-    return this.http.resource<BackendMarketOrdersPage>(() => {
-      const id = courseId();
-      return id
-        ? {
-            url: '/market/orders',
-            params: { courseId: id, page: 0, size: MARKET_ORDERS_PAGE_SIZE },
-            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-          }
-        : undefined;
+  ): ResourceRef<BackendMarketOrdersPage | undefined> {
+    return rxResource({
+      params: courseId,
+      stream: ({ params: id }) =>
+        readAllPages(
+          page =>
+            this.http.get<BackendMarketOrdersPage>('/market/orders', {
+              params: { courseId: id, page, size: MARKET_ORDERS_PAGE_SIZE },
+              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            }),
+          order => order.orderId,
+          first => first.page?.totalPages,
+          (first, content) => ({
+            ...first,
+            content,
+            page: first.page && { ...first.page, size: content.length, totalPages: 1 },
+          }),
+        ),
     });
   }
 }
