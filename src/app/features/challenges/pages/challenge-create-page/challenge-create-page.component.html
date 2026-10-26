@@ -54,6 +54,15 @@
         {{ 'challengeCreate.io.openLabel' | t }}
       </button>
     </header>
+    @if (hasSubmitted() && titleError()) {
+      <generic-callout
+        tone="danger"
+        role="alert"
+        [title]="'challengeCreate.ui.validation.reviewTitle' | t"
+      >
+        {{ 'challengeCreate.ui.validation.reviewTitleDetail' | t }}
+      </generic-callout>
+    }
     <div class="e">
       <div class="main cards-grid board">
         <app-challenge-definition-card
@@ -63,6 +72,7 @@
           [(difficulty)]="difficulty"
           [(practicalType)]="practicalType"
           [(programmingLanguage)]="programmingLanguage"
+          [(frontendKind)]="frontendKind"
           [practicalTypeOptions]="practicalTypeOptions()"
           [languageOptions]="languageOptions()"
           [disabled]="fieldsDisabled()"
@@ -128,11 +138,6 @@
   </form>
   <footer class="actions">
     <span class="sp"></span>
-    <span class="errs" role="alert">
-      @if (hasSubmitted() && titleError()) {
-        {{ 'challengeCreate.ui.validation.reviewTitle' | t }}
-      }
-    </span>
     @if (openingDateUnavailable()) {
       <p class="create-blocked" role="status">{{ openingDateBlockedKey() | t }}</p>
       @if (openingResource.error()) {

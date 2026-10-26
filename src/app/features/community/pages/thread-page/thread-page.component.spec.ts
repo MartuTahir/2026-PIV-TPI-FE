@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -34,6 +34,8 @@ describe('ThreadPageComponent', () => {
   let component: ThreadPageComponent;
   let fixture: ComponentFixture<ThreadPageComponent>;
   let store: CommunityStore;
+  /** Fragment of the URL of the thread (`#answer-<id>`, `#comment-<id>`). */
+  let fragment$: BehaviorSubject<string | null>;
   let communityService: {
     getPostThread: ReturnType<typeof vi.fn>;
     createAnswer: ReturnType<typeof vi.fn>;
@@ -206,6 +208,8 @@ describe('ThreadPageComponent', () => {
     'community.thread.comments.listLabel': 'Comentarios',
     'community.thread.comments.deleted': 'Comentario eliminado',
     'community.thread.comments.hidden': 'Comentario oculto por moderación',
+    'community.hidden.badge': 'Oculto',
+    'community.hidden.reason': 'Contenido oculto por moderación',
     'community.thread.comments.delete': 'Eliminar comentario',
     'community.thread.comments.composerLabel': 'Tu comentario',
     'community.thread.comments.placeholder': 'Escribí un comentario...',
@@ -306,6 +310,7 @@ describe('ThreadPageComponent', () => {
     TestBed.resetTestingModule();
   });
   beforeEach(async () => {
+    fragment$ = new BehaviorSubject<string | null>(null);
     communityService = {
       getPostThread: vi.fn().mockReturnValue(of(mockPost)),
       createAnswer: vi.fn(),
@@ -366,6 +371,7 @@ describe('ThreadPageComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
+            fragment: fragment$,
             paramMap: of({
               get: (key: string): string | null => (key === 'postId' ? 'post-1' : null),
             }),
@@ -513,6 +519,145 @@ describe('ThreadPageComponent', () => {
 
       expect(nest?.textContent).toContain('Sobre tu respuesta');
       expect(follows(answer.querySelector('.answer-body'), nest)).toBe(true);
+    });
+
+    describe('a link to an answer or a comment (URL fragment)', () => {
+      const scrollIntoView = vi.fn();
+      const comment: PostComment = {
+        id: 'comment-1',
+        postId: 'post-1',
+        answerId: 'answer-1',
+        authorUserId: 'user-other',
+        author: { userId: 'user-other', displayName: 'Alan Turing', avatarUrl: null },
+        contentText: 'Sobre tu respuesta',
+        isHidden: false,
+        isDeleted: false,
+        createdAt: '2026-10-22T10:00:00Z',
+      };
+      const answerNumber = (n: number): PostDetail['answers'][number] => ({
+        ...mockPost.answers[0],
+        id: `answer-${n}`,
+      });
+
+      beforeEach(() => {
+        scrollIntoView.mockClear();
+        Element.prototype.scrollIntoView = scrollIntoView;
+      });
+
+      afterEach(() => {
+        delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      });
+
+      /** Lets the render that follows the load run, which is when the element can be found. */
+      const settle = async (): Promise<void> => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+
+      it('scrolls to the answer and gives it the focus', async () => {
+        fragment$.next('answer-answer-1');
+
+        const host = await render();
+        await settle();
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(host.querySelector('#answer-answer-1'));
+      });
+
+      it('scrolls to the comment and gives it the focus', async () => {
+        fragment$.next('comment-comment-1');
+
+        const host = await render({
+          ...mockPost,
+          answers: [{ ...mockPost.answers[0], comments: [comment] }],
+        });
+        await settle();
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(host.querySelector('#comment-comment-1'));
+      });
+
+      it('reads the next page of answers when the one it points at is not loaded yet', async () => {
+        fragment$.next('answer-answer-51');
+        const firstPage = Array.from({ length: 50 }, (_, index) => answerNumber(index + 1));
+        communityService.getPostThread
+          .mockReturnValueOnce(of({ ...mockPost, answers: firstPage, totalAnswers: 51 }))
+          .mockReturnValueOnce(
+            of({ ...mockPost, answers: [answerNumber(51)], totalAnswers: 51, page: 1 }),
+          );
+
+        fixture.detectChanges();
+        await settle();
+        await settle();
+
+        expect(communityService.getPostThread).toHaveBeenCalledWith('post-1', 1, 50);
+        expect(document.activeElement).toBe(
+          (fixture.nativeElement as HTMLElement).querySelector('#answer-answer-51'),
+        );
+      });
+
+      it('leaves the thread at the top when the content is not there', async () => {
+        fragment$.next('answer-answer-404');
+
+        await render();
+        await settle();
+
+        expect(scrollIntoView).not.toHaveBeenCalled();
+        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
+        expect(document.activeElement?.id ?? '').not.toContain('answer-');
+      });
+
+      it('does not move anything without a fragment', async () => {
+        await render();
+        await settle();
+
+        expect(scrollIntoView).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('an answer hidden by moderation', () => {
+      const hiddenThread = (contentMarkdown: string | null): PostDetail => ({
+        ...mockPost,
+        answers: [{ ...mockPost.answers[0], isHidden: true, contentMarkdown }],
+      });
+
+      it('leaves only the notice when the viewer cannot read it: no author, votes or actions', async () => {
+        const host = await render(hiddenThread(null));
+        const answer = host.querySelector('#answer-answer-1')!;
+
+        expect(answer.querySelector('app-community-hidden-content-notice')).not.toBeNull();
+        expect(answer.textContent).toContain('Contenido oculto por moderación');
+        expect(answer.querySelector('.answer-header')).toBeNull();
+        expect(answer.querySelector('app-vote-buttons')).toBeNull();
+        expect(answer.querySelector('.answer-actions-bar')).toBeNull();
+        expect(answer.querySelector('app-community-report-button')).toBeNull();
+        expect(answer.querySelector('app-comment-thread')).toBeNull();
+      });
+
+      it('shows the notice above the text to whoever can read it, without report or votes', async () => {
+        const host = await render(hiddenThread('Texto que solo ve el equipo'));
+        const answer = host.querySelector('#answer-answer-1')!;
+        const notice = answer.querySelector('app-community-hidden-content-notice');
+        const text = answer.querySelector('app-community-markdown');
+
+        expect(notice).not.toBeNull();
+        expect(follows(notice, text)).toBe(true);
+        expect(answer.textContent).toContain('Texto que solo ve el equipo');
+        expect(answer.querySelector('.answer-header')).not.toBeNull();
+        expect(answer.querySelector('app-community-report-button')).toBeNull();
+        expect(answer.querySelector<HTMLButtonElement>('app-vote-buttons button')?.disabled).toBe(
+          true,
+        );
+      });
+
+      it('does not touch an answer that is not hidden', async () => {
+        const host = await render();
+        const answer = host.querySelector('#answer-answer-1')!;
+
+        expect(answer.querySelector('app-community-hidden-content-notice')).toBeNull();
+        expect(answer.querySelector('.answer-header')).not.toBeNull();
+      });
     });
 
     it('shows an empty state while nobody answered', async () => {

@@ -7,6 +7,7 @@ import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
+import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
@@ -18,7 +19,6 @@ import { pendingCorrectionsGuard } from '../course-calibration/data-access/pendi
 import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
-import { MANAGE_MARKET_BASE } from '../marketplace/data-access/manage-market-link';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
@@ -54,10 +54,6 @@ export const COURSES_ROUTES: Routes = [
     children: [],
   },
   {
-    path: ':cohortId/community',
-    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
-  },
-  {
     path: 'surveys',
     loadComponent: () =>
       import('./pages/survey-list-page/survey-list-page.component').then(
@@ -85,6 +81,19 @@ export const COURSES_ROUTES: Routes = [
     canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
+      {
+        path: 'community',
+        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+      },
+      {
+        path: 'general/resources/new',
+        title: titleOf('courses.resourcesEditor.addTitle'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-material-create-page/cohort-material-create-page.component').then(
+            m => m.CohortMaterialCreatePageComponent,
+          ),
+      },
       {
         path: 'general/sections/:sectionId/settings',
         canActivate: [cohortProfessorGuard],
@@ -121,6 +130,21 @@ export const COURSES_ROUTES: Routes = [
         providers: provideRoadmapEditor(),
       },
       { path: 'sections', pathMatch: 'full', redirectTo: 'general' },
+      // The counters of the whole cohort. It has its own guard: Courses and Roadmap refuse the
+      // read-only professor that `cohortProfessorGuard` lets into the other professor tabs.
+      {
+        path: 'dashboard',
+        title: titleOf('courses.routes.dashboard.title'),
+        canActivate: [cohortProfessorGuard, cohortDashboardGuard],
+        loadComponent: () =>
+          import('./pages/cohort-dashboard-page/cohort-dashboard-page.component').then(
+            m => m.CohortDashboardPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.dashboard.title',
+          description: 'courses.routes.dashboard.description',
+        },
+      },
       {
         path: 'files/:contentId',
         title: titleOf('courses.preview.routeTitle'),
@@ -146,6 +170,18 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/student-progress-page/student-progress-page.component').then(
             m => m.StudentProgressPageComponent,
+          ),
+      },
+      {
+        // A professor, manager or admin of the course reads the progress of one student. The id is
+        // the user id of the student, the one Roadmap, Accounting and Motor call `studentId`.
+        path: 'students/:studentId/progress',
+        title: titleOf('dashboard.studentProgress.staff.routeTitle'),
+        canActivate: [cohortProfessorGuard],
+        providers: RANKING_PROVIDERS,
+        loadComponent: () =>
+          import('./pages/staff-student-progress-page/staff-student-progress-page.component').then(
+            m => m.StaffStudentProgressPageComponent,
           ),
       },
       {
@@ -384,13 +420,6 @@ export const COURSES_ROUTES: Routes = [
         path: 'market',
         title: titleOf('courses.nav.market'),
         canActivate: [cohortProfessorGuard],
-        // Every link of the market pages stays under this route instead of /marketplace/manage.
-        providers: [
-          {
-            provide: MANAGE_MARKET_BASE,
-            useValue: (courseId: string) => ['/courses', courseId, 'market'],
-          },
-        ],
         resolve: {
           courseId: (route: ActivatedRouteSnapshot) =>
             route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,

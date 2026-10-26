@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { GenericButton, GenericConfirmModal, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericConfirmModal, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { TPipe } from '../../../../core/i18n';
 
-type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
+type CheckState = 'idle' | 'checking' | 'error' | 'still-pending' | 'now-active';
 
 /**
  * Pending account gate screen. Shown when the session exists but the account
@@ -15,7 +15,7 @@ type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
 @Component({
   selector: 'app-account-pending-page',
   standalone: true,
-  imports: [GenericButton, GenericConfirmModal, GenericTitle, TPipe],
+  imports: [GenericButton, GenericCallout, GenericConfirmModal, GenericTitle, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account-pending-page.component.html',
   styleUrl: './account-pending-page.component.css',
@@ -25,23 +25,28 @@ export class AccountPendingPageComponent {
   private readonly router = inject(Router);
   private readonly tokenStore = inject(TokenStoreService);
 
-  protected readonly checkState = signal<CheckState>('idle');
-  protected readonly accountStatus = signal(this.tokenStore.accountStatus());
+  private readonly checkRequested = signal(false);
+  protected readonly statusResource = this.authService.meResource(() => this.checkRequested());
+  protected readonly checkState = computed<CheckState>(() => {
+    if (!this.checkRequested()) return 'idle';
+    if (this.statusResource.isLoading()) return 'checking';
+    if (this.statusResource.error()) return 'error';
+    return this.statusResource.value()?.accountStatus === 'ACTIVE' ? 'now-active' : 'still-pending';
+  });
+  protected readonly accountStatus = computed(() =>
+    this.statusResource.error()
+      ? this.tokenStore.accountStatus()
+      : (this.statusResource.value()?.accountStatus ?? this.tokenStore.accountStatus()),
+  );
   protected readonly isPendingEmail = computed(() => this.accountStatus() === 'PENDING_EMAIL');
   protected readonly logoutConfirmOpen = signal(false);
 
   checkStatus(): void {
-    this.checkState.set('checking');
-    // GET /me always answers, even while this gate is active — it's the
-    // only way to see *why* we're blocked, and whether Cursos already
-    // validated the padrón asynchronously.
-    this.authService.me().subscribe({
-      next: me => {
-        this.accountStatus.set(me.accountStatus);
-        this.checkState.set(me.accountStatus === 'ACTIVE' ? 'now-active' : 'still-pending');
-      },
-      error: () => this.checkState.set('still-pending'),
-    });
+    if (this.checkRequested()) {
+      this.statusResource.reload();
+      return;
+    }
+    this.checkRequested.set(true);
   }
 
   /**

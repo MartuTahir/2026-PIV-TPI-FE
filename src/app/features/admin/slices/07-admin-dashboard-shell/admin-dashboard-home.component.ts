@@ -407,18 +407,6 @@ export class AdminDashboardHomeComponent {
   });
 
   // ── Bars ─────────────────────────────────────────────────────────────────────────────────────
-  /** What the risk block says about the course on screen: which one, and how many students it has. */
-  readonly riskCaption = computed(() => {
-    this.i18n.lang();
-    const count = this.studentsInCourse();
-    return this.i18n.t(
-      count === 1
-        ? 'admin.backoffice.home.riskChart.captionOne'
-        : 'admin.backoffice.home.riskChart.captionMany',
-      { course: this.selectedCourseName(), count, calculated: this.studentsWithRisk() },
-    );
-  });
-
   /**
    * One card per risk level of the course, most urgent first: its name, count and share are text,
    * color only adds to them. Each one opens the teacher panel filtered by that level.
@@ -574,18 +562,19 @@ export class AdminDashboardHomeComponent {
   );
 
   /** One row per source: how long it has been silent against how long it may be. */
-  readonly freshnessRows = computed(() =>
-    this.status.sources().map(source => {
+  readonly freshnessRows = computed(() => {
+    this.i18n.lang();
+    return this.status.sources().map(source => {
       const max = Math.max(source.thresholdMinutes * 2, source.minutesSinceLastEvent ?? 0, 1);
       return {
-        name: teamName(source.sourceTeam),
+        name: teamName(source.sourceTeam, key => this.i18n.t(key)),
         minutes: source.minutesSinceLastEvent,
         stale: source.stale,
         max,
         value: Math.min(source.minutesSinceLastEvent ?? max, max),
       };
-    }),
-  );
+    });
+  });
 
   /** Latest audit changes, each named as the audit screen names it (the code when it has no name). */
   readonly recentChanges = computed<RecentChange[]>(() => {

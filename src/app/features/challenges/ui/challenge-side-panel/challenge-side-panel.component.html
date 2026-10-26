@@ -186,6 +186,18 @@
           }
         </section>
 
+        @if (quizEdit(); as availability) {
+          <section class="field quiz-edit" aria-labelledby="challenge-quiz-edit-title">
+            <h4 id="challenge-quiz-edit-title" class="field-label">
+              {{ 'teacherCatalog.quizEdit.title' | t }}
+            </h4>
+            <app-quiz-edit-action
+              [availability]="availability"
+              (edit)="editQuestions.emit(challenge())"
+            />
+          </section>
+        }
+
         <section class="field preview-settings" aria-labelledby="challenge-preview-settings-title">
           <h4 id="challenge-preview-settings-title" class="field-label">
             {{ 'challengeForm.advancedSettings.sectionsTitle' | t }}

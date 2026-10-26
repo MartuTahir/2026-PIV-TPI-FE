@@ -17,5 +17,6 @@ export default defineConfig({
       ? Number(process.env['VITEST_MAX_WORKERS'])
       : undefined,
     testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
 });

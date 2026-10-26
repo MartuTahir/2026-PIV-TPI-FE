@@ -260,6 +260,29 @@ limits:
     );
   });
 
+  it('reports the line and column of the first syntax error, and none for a non-mapping root', () => {
+    const misaligned =
+      'schemaVersion: 1\nprofile: java21-junit\nlimits:\n  timeoutSec: 60\n memoryMb: 512\n';
+    let syntax: unknown;
+    try {
+      readGradingExecution(misaligned);
+    } catch (error) {
+      syntax = error;
+    }
+    expect(syntax).toBeInstanceOf(GradingYamlParseError);
+    expect((syntax as GradingYamlParseError).line).toBe(5);
+    expect((syntax as GradingYamlParseError).column).toBe(1);
+
+    let root: unknown;
+    try {
+      readGradingExecution('- list item 1\n- list item 2');
+    } catch (error) {
+      root = error;
+    }
+    expect((root as GradingYamlParseError).line).toBeNull();
+    expect((root as GradingYamlParseError).column).toBeNull();
+  });
+
   it('round trip is idempotent (patching twice with the same values gives the same text)', () => {
     const inputWithComments = `# Header
 schemaVersion: 1

@@ -69,6 +69,7 @@ describe('COURSES_ROUTES', () => {
 
     for (const section of [
       'general',
+      'community',
       'participants',
       'roster',
       'import',
@@ -120,6 +121,14 @@ describe('COURSES_ROUTES', () => {
     if (!settings?.loadComponent) throw new Error('section settings is not lazy loaded');
 
     expect((await settings.loadComponent()) as Type<unknown>).toBe(SectionSettingsPageComponent);
+  });
+
+  it('guards cohort-level material creation as a professor route', () => {
+    const route = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'general/resources/new',
+    );
+
+    expect(route?.canActivate).toEqual([cohortProfessorGuard]);
   });
 
   it('leaves the course list and the access denied page unguarded', () => {

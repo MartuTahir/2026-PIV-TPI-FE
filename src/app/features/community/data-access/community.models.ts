@@ -507,6 +507,57 @@ export const MAX_RESOLUTION_NOTES_LENGTH = 500;
 /** Reports shown per page of the tray. */
 export const MODERATION_PAGE_SIZE = 10;
 
+/** Audit records shown per page of the moderation audit table. */
+export const MODERATION_AUDIT_PAGE_SIZE = 10;
+
+// --- Moderation audit (HU-C6.6) ----------------------------------------------------
+
+/** Moderation actions recorded in the immutable audit log. */
+export type ModerationAuditAction =
+  | 'HIDE_CONTENT'
+  | 'RESTORE_CONTENT'
+  | 'CLOSE_QUESTION'
+  | 'REOPEN'
+  | 'LOCK'
+  | 'UNLOCK'
+  | 'DUPLICATE'
+  | 'FEATURE'
+  | 'DISMISS_REPORT';
+
+/** One entry in the cohort moderation audit log. */
+export interface ModerationAuditItem {
+  readonly id: string;
+  readonly cohortId: string;
+  readonly createdAt: string;
+  readonly moderatorUserId: string;
+  readonly moderatorDisplayName?: string | null;
+  readonly moderatorRole: CohortRole;
+  readonly isDelegated: boolean;
+  readonly action: ModerationAuditAction;
+  readonly targetType: ReportTargetType;
+  readonly targetId: string;
+  readonly targetPostId?: string | null;
+  readonly targetExcerpt?: string | null;
+  readonly reason: string | null;
+}
+
+/** One page of moderation audit records. */
+export interface ModerationAuditPage {
+  readonly items: readonly ModerationAuditItem[];
+  readonly page: number;
+  readonly size: number;
+  readonly total: number;
+}
+
+/** Query parameters for moderation audit logs. */
+export interface ModerationAuditQuery {
+  readonly cohortId: string;
+  readonly action?: string;
+  readonly moderatorUserId?: string;
+  readonly page: number;
+  readonly size: number;
+}
+
 /**
  * Body of POST /api/community/cohorts/{cohortId}/forums (serialized as snake_case by the
  * case-converter interceptor).

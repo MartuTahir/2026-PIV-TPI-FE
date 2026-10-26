@@ -36,6 +36,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
@@ -340,11 +341,8 @@ export class CalibrationRunsTabComponent {
         },
         error: (failure: unknown) => {
           this.starting.set(false);
-          const code = calibrationErrorCode(failure);
           this.startError.set(
-            this.i18n.t(
-              (code ? START_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
-            ),
+            this.rejectionText(failure, START_ERRORS, 'courses.calibration.errors.startFailed'),
           );
           // The group may exist even if the answer was lost: show it, and once it shows up the
           // retry key is done (see groupsBeforeFailedStart).
@@ -548,8 +546,10 @@ export class CalibrationRunsTabComponent {
         },
         error: (failure: unknown) => {
           const code = calibrationErrorCode(failure);
-          const message = this.i18n.t(
-            (code ? ACTIVATION_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
+          const message = this.rejectionText(
+            failure,
+            ACTIVATION_ERRORS,
+            'courses.calibration.errors.activationFailed',
           );
           if (code && RETRY_WITH_NEW_PREVIEW.includes(code)) {
             // The token is single use: the state changed, so ask for a new list.
@@ -603,6 +603,24 @@ export class CalibrationRunsTabComponent {
   }
 
   /**
+   * The text of a rejected request: the calibration code this action explains, else the shared
+   * text of the backend code or agreed type, else what failed. Never the backend `detail`.
+   *
+   * @param failure the failed request
+   * @param codes the texts this action has per calibration code
+   * @param fallbackKey what failed, for any other failure
+   */
+  private rejectionText(
+    failure: unknown,
+    codes: Partial<Record<CalibrationErrorCode, string>>,
+    fallbackKey: string,
+  ): string {
+    const code = calibrationErrorCode(failure);
+    const key = code ? codes[code] : undefined;
+    return key ? this.i18n.t(key) : userErrorMessage(failure, this.i18n, this.i18n.t(fallbackKey));
+  }
+
+  /**
    * @param kept the teacher's choice on the previous preview, if any: a new preview keeps it
    *   (minus the challenges that stopped being migrable) instead of checking everything again
    */
@@ -640,7 +658,6 @@ export class CalibrationRunsTabComponent {
             message,
           }),
         error: (failure: unknown) => {
-          const code = calibrationErrorCode(failure);
           this.activation.set({
             groupId,
             runId,
@@ -648,8 +665,10 @@ export class CalibrationRunsTabComponent {
             preview: null,
             selected: new Set(),
             kept,
-            message: this.i18n.t(
-              (code ? ACTIVATION_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
+            message: this.rejectionText(
+              failure,
+              ACTIVATION_ERRORS,
+              'courses.calibration.errors.previewFailed',
             ),
           });
         },

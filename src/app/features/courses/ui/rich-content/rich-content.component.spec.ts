@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { cleanRichHtml, RichContentComponent } from './rich-content.component';
+import { cleanRichHtml } from '../../../../core/ui/html-sanitize/html-sanitize';
+import { RichContentComponent } from './rich-content.component';
 
 describe('RichContentComponent', () => {
   let fixture: ComponentFixture<RichContentComponent>;
