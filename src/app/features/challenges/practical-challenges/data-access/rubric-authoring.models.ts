@@ -73,12 +73,39 @@ export interface EvaluationRubricRequest {
   readonly styleChecks?: readonly RubricStyleCheck[];
 }
 
+/** Longest display name the backend accepts for a profile of the professor library. */
+export const LIBRARY_PROFILE_NAME_MAX_LENGTH = 100;
+
+/**
+ * Body of `POST /evaluation-profiles/mine`: the custom rubric of `PUT .../evaluation-rubric`
+ * (same base preset, weights and style checks, validated the same way) plus the display name,
+ * and no `mode`. The configurable criteria block is not part of a library profile yet.
+ */
+export interface LibraryProfileRequest {
+  readonly name: string;
+  readonly presetName: string;
+  readonly presetVersion: number;
+  readonly weights: RubricWeights;
+  readonly styleChecks?: readonly RubricStyleCheck[];
+}
+
+/**
+ * Body of `PUT /challenges/{id}/evaluation-rubric` that selects one profile of the library of the
+ * calling professor. Nothing else travels with it: the backend rejects the preset fields.
+ */
+export interface LibraryProfileSelection {
+  readonly mode: 'library';
+  readonly libraryProfileId: string;
+}
+
 /**
  * Evaluation rubric as the backend resolves it, both for a challenge and for
- * each entry of the preset catalog (`GET /evaluation-profiles`).
+ * each entry of the preset catalog (`GET /evaluation-profiles`) and of the
+ * professor library (`GET /evaluation-profiles/mine`).
  * `correctnessThreshold` is owned by the profile and is read-only.
  * `styleChecks` is always present, in catalog order and without duplicates;
  * rubrics stored before the criteria existed report the three common ones.
+ * `libraryName` is the display name of a library profile and is absent for any other rubric.
  */
 export interface EvaluationRubricResponse {
   readonly applicableDimensions?: readonly RubricDimension[];
@@ -92,8 +119,9 @@ export interface EvaluationRubricResponse {
   readonly presetVersion: number;
   readonly language: string;
   readonly correctnessThreshold: number;
-  readonly weights: RubricWeights;
+  readonly weights: RubricWeights & { readonly customCriteria?: number | null };
   readonly styleChecks: readonly RubricStyleCheck[];
+  readonly libraryName?: string;
 }
 
 /**

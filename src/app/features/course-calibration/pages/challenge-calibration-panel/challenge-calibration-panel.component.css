@@ -1,11 +1,21 @@
 :host {
   display: block;
+
+  /* Width the main action of the rubric and own calibration cards share. */
+  --calibration-action-width: 18rem;
 }
 
 .panel {
   display: grid;
   gap: var(--space-4);
-  max-width: 72ch;
+  max-width: 100ch;
+}
+
+/* The rubric and own calibration cards sit side by side, with the same size. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-4);
 }
 
 .head {
@@ -52,6 +62,27 @@
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
   background: var(--tpi-surface);
+  align-content: start;
+}
+
+/* The main action of each card sits at its right edge, with one shared width. */
+.rubric > a,
+.own > generic-button {
+  justify-self: end;
+  width: var(--calibration-action-width);
+  max-width: 100%;
+}
+
+.own > generic-button {
+  display: block;
+}
+
+/* The link is a flex box, so its label is centred in both directions. */
+.rubric > a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 .run,

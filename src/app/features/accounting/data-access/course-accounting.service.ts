@@ -74,6 +74,11 @@ export class CourseAccountingService {
   /** Signed-in student; `undefined` while nobody is, which skips every request. */
   private readonly studentId = computed(() => this.auth.currentUser()?.id);
 
+  /** Roadmap answers student progress only to an enrolled student. */
+  private readonly isStudent = computed(
+    () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
+  );
+
   /** Active enrollments of the signed-in student. */
   readonly enrollments: HttpResourceRef<BackendCourseEnrollment[] | undefined> =
     this.enrollmentsApi.myEnrollmentsResource(() => this.studentId() !== undefined);
@@ -96,7 +101,7 @@ export class CourseAccountingService {
     });
     const account = this.api.myAccountResource(() => ref()?.courseId);
     const items = this.api.myItemsResource(() => ref()?.courseId);
-    const xp = this.roadmap.courseXpResource(() => ref());
+    const xp = this.roadmap.courseXpResource(() => (this.isStudent() ? ref() : undefined));
 
     const value = computed((): CourseAccounting | undefined => {
       const current = course();

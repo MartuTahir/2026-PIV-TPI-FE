@@ -104,6 +104,47 @@ describe('AdminDashboardsService', () => {
     TestBed.flushEffects();
   });
 
+  it('should filter courses by date range correctly', () => {
+    catalogEntriesSignal.set([
+      {
+        id: 'c1',
+        name: 'In Range',
+        status: 'ACTIVE',
+        startDate: '2026-10-20',
+        endDate: '2026-10-24',
+      },
+      {
+        id: 'c2',
+        name: 'Ended Past',
+        status: 'ARCHIVED',
+        startDate: '2026-10-01',
+        endDate: '2026-10-10',
+      },
+      {
+        id: 'c3',
+        name: 'Future',
+        status: 'DRAFT',
+        startDate: '2026-11-01',
+        endDate: '2026-11-30',
+      },
+      {
+        id: 'c4',
+        name: 'Ongoing In Range',
+        status: 'ACTIVE',
+        startDate: '2026-10-20',
+        endDate: '',
+      },
+    ]);
+
+    service.getCourseMetrics('2026-10-18', '2026-10-25').subscribe(metrics => {
+      expect(metrics.totalCourses).toBe(2);
+      expect(metrics.activeCourses).toBe(2);
+      expect(metrics.plannedCourses).toBe(0);
+      expect(metrics.finishedCourses).toBe(0);
+    });
+    TestBed.flushEffects();
+  });
+
   it('should reactively update course metrics when catalog entries change (cold-start fix)', () => {
     const receivedTotals: number[] = [];
     service.getCourseMetrics().subscribe(metrics => {
@@ -133,6 +174,46 @@ describe('AdminDashboardsService', () => {
     });
   });
 
+  it('should filter user metrics by createdAt date range', () => {
+    mockUsersService.listUsers = vi.fn().mockReturnValue(
+      of([
+        {
+          id: 'u1',
+          firstNames: 'Alice',
+          lastNames: 'Doe',
+          email: 'alice@test.com',
+          role: 'STUDENT',
+          accountStatus: 'ACTIVE',
+          createdAt: '2026-10-20T10:00:00Z',
+        },
+        {
+          id: 'u2',
+          firstNames: 'Bob',
+          lastNames: 'Smith',
+          email: 'bob@test.com',
+          role: 'PROFESSOR',
+          accountStatus: 'ACTIVE',
+          createdAt: '2026-10-05T10:00:00Z',
+        },
+        {
+          id: 'u3',
+          firstNames: 'Charlie',
+          lastNames: 'Brown',
+          email: 'charlie@test.com',
+          role: 'ADMIN',
+          accountStatus: 'ACTIVE',
+          createdAt: '2026-11-05T10:00:00Z',
+        },
+      ]),
+    );
+
+    service.getUserMetrics('2026-10-18', '2026-10-25').subscribe(metrics => {
+      expect(metrics.totalUsers).toBe(1);
+      expect(metrics.activeUsers).toBe(1);
+      expect(metrics.roleDistribution).toEqual([{ label: 'STUDENT', value: 1 }]);
+    });
+  });
+
   it('should propagate errors from listUsers rather than silently swallowing them', () => {
     mockUsersService.listUsers = vi
       .fn()
@@ -152,12 +233,12 @@ describe('AdminDashboardsService', () => {
     expect(errorCaught).toBe(true);
   });
 
-  it('should calculate accounting metrics from decoupled admin accounting source', () => {
-    service.getAccountingMetrics().subscribe(metrics => {
+  it('should calculate accounting metrics from decoupled admin accounting source and pass date range', () => {
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe(metrics => {
       expect(metrics.totalCoins).toBe(150);
       expect(metrics.totalLives).toBe(3);
       expect(metrics.courseBalances.length).toBe(1);
     });
-    expect(mockAccountingSource.getAccountingData).toHaveBeenCalled();
+    expect(mockAccountingSource.getAccountingData).toHaveBeenCalledWith('2026-10-18', '2026-10-25');
   });
 });

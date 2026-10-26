@@ -432,7 +432,12 @@ describe('error code dictionary', () => {
   const params = (text: string): string[] => [...text.matchAll(/{{\s*(\w+)\s*}}/g)].map(m => m[1]);
 
   it('uses upper snake case keys, as the backend sends the code', () => {
-    for (const code of Object.keys(codes(es))) expect(code).toMatch(/^[A-Z][A-Z0-9_]+$/);
+    // The LLM gateway of the AI credit administration answers with lower snake case codes.
+    const gatewayCodes = ['invalid_amount', 'budget_exceeded', 'idempotency_conflict'];
+    for (const code of Object.keys(codes(es))) {
+      if (gatewayCodes.includes(code)) continue;
+      expect(code).toMatch(/^[A-Z][A-Z0-9_]+$/);
+    }
   });
 
   it('interpolates the same params in Spanish and English', () => {

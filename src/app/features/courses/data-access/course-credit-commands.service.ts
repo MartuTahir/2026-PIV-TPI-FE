@@ -1,16 +1,13 @@
 import { HttpContext } from '@angular/common/http';
-import { Injectable, InjectionToken, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 
-import { type Observable, tap, throwError } from 'rxjs';
+import { type Observable, tap, throwError, catchError, finalize } from 'rxjs';
 
+import { errorBody } from '../../../core/http/user-error-message';
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, httpStatusOf } from '../../../core/interceptors/auth.interceptor';
 
-/** Enable only after the credit-writing backend is merged AND deployed. */
-export const COURSE_CREDIT_WRITES_ENABLED = new InjectionToken<boolean>(
-  'COURSE_CREDIT_WRITES_ENABLED',
-  { providedIn: 'root', factory: (): boolean => false },
-);
+import type { CreditBulkTopUpResult, CreditTopUpResult } from './course-ai-credit.models';
 
 export interface CourseCreditCommand {
   subjectId: string;
@@ -21,46 +18,115 @@ export interface CourseCreditCommand {
   reason: string;
 }
 
-/** Provisional handoff format. The 18-digit UI input guard is not a published backend maximum. */
+/**
+ * Limits of the credit commands in the llm-service contract (OpenAPI 4.31.0, `CreditAllocationInput`,
+ * `CreditBulkAllocationInput` and `CreditTopUpInput`): credits as a positive multiple of 10 of up
+ * to 13 digits, a reason of up to 500 characters and up to 500 students in one atomic bulk operation.
+ */
+export const CREDIT_COMMAND_LIMITS = { digits: 13, reason: 500, recipients: 500 } as const;
+
+/** Positive multiple of 10, without separators nor leading zeros, of up to 13 digits. */
 export function isValidCreditAllocation(value: string): boolean {
-  return /^[1-9][0-9]{0,16}0(?![\s\S])/.test(value);
+  return /^[1-9][0-9]{0,11}0(?![\s\S])/.test(value);
+}
+
+/**
+ * Whether the comments fit the contract: optional (`null`) in an allocation, required in a top-up
+ * (`CreditTopUpInput.reason`, minLength 1), and never over 500 characters.
+ */
+export function isValidCreditReason(value: string, mode: CourseCreditCommand['mode']): boolean {
+  const reason = value.trim();
+  return (mode === 'allocation' || !!reason) && reason.length <= CREDIT_COMMAND_LIMITS.reason;
 }
 
 /** Credit commands only. Their results never replace the authoritative credit GETs. */
 @Injectable({ providedIn: 'root' })
 export class CourseCreditCommandsService {
   private readonly http = inject(HttpGenericService);
-  readonly enabled = inject(COURSE_CREDIT_WRITES_ENABLED);
   /** Retain uncertain operations across page navigation; identity is part of every key. */
   private readonly keys = new Map<string, string>();
 
+  private readonly revision = signal(0);
+  private readonly operations = new Map<string, Readonly<CourseCreditCommand>>();
+  private readonly inFlight = new Set<string>();
+  /** Retain immutable unresolved operations across page navigation. */
+  pending(subjectId: string, cohortId: string): Readonly<CourseCreditCommand> | undefined {
+    this.revision();
+    return this.operations.get(JSON.stringify([subjectId, cohortId]));
+  }
   execute(command: CourseCreditCommand): Observable<unknown> {
     const ids = [...new Set(command.studentIds)].sort();
     if (
-      !this.enabled ||
       !command.subjectId ||
       !command.cohortId ||
       !ids.length ||
+      ids.length > CREDIT_COMMAND_LIMITS.recipients ||
       !isValidCreditAllocation(command.credits) ||
-      !command.reason.trim() ||
-      (command.mode === 'topUp' && ids.length !== 1)
+      !isValidCreditReason(command.reason, command.mode)
     )
       return throwError(() => new Error('Credit command unavailable or invalid'));
-    const fingerprint = JSON.stringify({ ...command, studentIds: ids });
+    command = Object.freeze({
+      ...command,
+      reason: command.reason.trim(),
+      studentIds: Object.freeze(ids),
+    });
+    const scope = JSON.stringify([command.subjectId, command.cohortId]);
+    const fingerprint = JSON.stringify(command);
+    const pending = this.operations.get(scope);
+    if (this.inFlight.has(scope) || (pending && JSON.stringify(pending) !== fingerprint))
+      return throwError(() => new Error('Unresolved credit operation'));
+    this.operations.set(scope, command);
+    this.revision.update(value => value + 1);
+    this.inFlight.add(scope);
     const key = this.keys.get(fingerprint) ?? crypto.randomUUID();
     this.keys.set(fingerprint, key);
     const base = `/llm/courses/${encodeURIComponent(command.cohortId)}/ai-budget/students`;
-    const body = { credits: command.credits, reason: command.reason };
+    // Empty comments of an allocation are sent as null, which its contract admits.
+    const body = { credits: command.credits, reason: command.reason.trim() || null };
     const options = {
       headers: { 'Idempotency-Key': key },
       context: new HttpContext().set(SKIP_ERROR_TOAST, true),
     };
     const request =
       command.mode === 'topUp'
-        ? this.http.post(`${base}/${encodeURIComponent(ids[0])}/top-ups/credits`, body, options)
+        ? ids.length === 1
+          ? this.http.post<CreditTopUpResult>(
+              base + '/' + encodeURIComponent(ids[0]) + '/top-ups/credits',
+              body,
+              options,
+            )
+          : this.http.post<CreditBulkTopUpResult>(
+              base + '/bulk/top-ups/credits',
+              { ...body, studentIds: ids },
+              options,
+            )
         : ids.length === 1
           ? this.http.put(`${base}/${encodeURIComponent(ids[0])}/credit-allocation`, body, options)
           : this.http.post(`${base}/bulk/credit-allocation`, { ...body, studentIds: ids }, options);
-    return request.pipe(tap(() => this.keys.delete(fingerprint)));
+    const clear = (): void => {
+      this.keys.delete(fingerprint);
+      this.operations.delete(scope);
+      this.revision.update(value => value + 1);
+    };
+    return request.pipe(
+      tap(() => clear()),
+      catchError((error: unknown) => {
+        // Network and server failures can follow a committed payment. Keep its exact payload/key.
+        // In the app the auth interceptor rethrows a problem body as ApiError, whose status is in
+        // `problem.status`: httpStatusOf reads it there and in a bare HttpErrorResponse alike.
+        const status = httpStatusOf(error);
+        if (
+          status !== null &&
+          status > 0 &&
+          status < 500 &&
+          (status !== 409 ||
+            errorBody(error)?.['code'] === 'LLM_ALLOCATION_EXCEEDS_BUDGET' ||
+            errorBody(error)?.['error'] === 'budget_exceeded')
+        )
+          clear();
+        return throwError(() => error);
+      }),
+      finalize(() => this.inFlight.delete(scope)),
+    );
   }
 }

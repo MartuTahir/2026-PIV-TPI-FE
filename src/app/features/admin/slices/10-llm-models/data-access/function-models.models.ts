@@ -296,6 +296,45 @@ export interface EvaluatorDeployment {
   readonly modelId: string;
   readonly state: string;
   readonly createdAt: string;
+  /** The candidate slot (1..3) it holds; absent for a model registered without one. */
+  readonly candidateSlot?: number | null;
+  /** When a test chat with it last succeeded. */
+  readonly chatVerifiedAt?: string | null;
+}
+
+/** llm-service keeps at most three evaluator candidates, one per slot. */
+export const EVALUATOR_CANDIDATE_SLOTS: readonly number[] = [1, 2, 3];
+
+/**
+ * A slot no candidate holds. Registering in a held slot archives its candidate, so the slot of the
+ * evaluator in use is never offered even when the list misses it.
+ *
+ * @param candidates the evaluator candidates (`GET /llm/admin/evaluator-models`)
+ * @param active the evaluator in use, if any
+ * @returns the first free slot, or null when the three are taken
+ */
+export function freeEvaluatorSlot(
+  candidates: readonly EvaluatorDeployment[],
+  active: EvaluatorDeployment | null,
+): number | null {
+  const taken = new Set(
+    [...candidates, ...(active ? [active] : [])]
+      .map(candidate => candidate.candidateSlot)
+      .filter((slot): slot is number => slot !== null && slot !== undefined),
+  );
+  return EVALUATOR_CANDIDATE_SLOTS.find(slot => !taken.has(slot)) ?? null;
+}
+
+/** llm-service refuses to calibrate a disabled candidate, so it is never reused. */
+export const DISABLED_EVALUATOR_STATE = 'DISABLED';
+
+/** The three candidate slots are taken: one must be dropped before proposing another model. */
+export class NoFreeEvaluatorSlotError extends Error {
+  /** @param droppable the candidates holding a slot, the evaluator in use left out */
+  constructor(readonly droppable: readonly EvaluatorDeployment[]) {
+    super('Every evaluator candidate slot is taken');
+    this.name = 'NoFreeEvaluatorSlotError';
+  }
 }
 
 /** What a course uses for a function (`GET /llm/courses/{id}/model-assignments`). */
