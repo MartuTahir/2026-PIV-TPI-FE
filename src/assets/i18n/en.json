@@ -6695,9 +6695,9 @@
     "chests": {
       "errors": {
         "limitReached": "You have reached the purchase limit for this chest in this period.",
-        "versionConflict": "The chest was modified by another user. Reload the page to see the latest changes.",
-        "stateConflict": "The current chest status does not allow this action.",
-        "notFound": "The chest was not found or is no longer available.",
+        "versionConflict": "The chest was modified by another user. Reload the page to view the changes.",
+        "stateConflict": "The current status of the chest does not allow this action.",
+        "notFound": "The chest does not exist or is no longer available.",
         "insufficientFunds": "You do not have enough coins to purchase this chest."
       },
       "rarity": {
@@ -6831,6 +6831,34 @@
           "PRIZE_CANNOT_BE_DRAWN": "This prize is in rarity {{ rarity }}, which has weight 0: it will never be drawn.",
           "OFFER_SOLD_OUT": "The offer is sold out: the chest will still deliver it without deducting stock."
         }
+      },
+      "student": {
+        "title": "Reward chests",
+        "subtitle": "Open course chests to obtain exclusive items and rewards",
+        "noun": "chests",
+        "pick": "Choose",
+        "pickAria": "Choose chest {{ name }}",
+        "back": "Back to chests",
+        "openFor": "Open for {{ price }} coins",
+        "openAnother": "Open another for {{ price }} coins",
+        "opening": "Opening chest...",
+        "prizesTitle": "What you can get",
+        "probabilitiesHidden": "Probabilities hidden by professor",
+        "probabilitiesHiddenHint": "The professor configured this chest not to display exact odds.",
+        "chance": "Chance: {{ probability }}",
+        "remainingInPeriod": "Remaining this period: {{ remaining }} of {{ max }}",
+        "remainingSimple": "Remaining: {{ remaining }}",
+        "unlimited": "Unlimited purchases",
+        "insufficientBalance": "Insufficient coins (price: {{ price }}, available: {{ balance }})",
+        "limitReached": "You reached the allowed purchase limit for this period.",
+        "spinning": "Drawing reward...",
+        "youWon": "You won: {{ name }}!",
+        "emptyTitle": "No chests available",
+        "emptyDescription": "The professor has not published any chests for this course yet.",
+        "errorTitle": "Error loading chests",
+        "orderFailed": "The opening could not be completed. Your coins have been refunded.",
+        "orderCancelled": "The order was cancelled. No coins were debited.",
+        "announcementWon": "Congratulations! You obtained {{ name }}, rarity {{ rarity }}."
       }
     }
   },

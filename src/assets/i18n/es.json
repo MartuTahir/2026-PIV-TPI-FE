@@ -6831,6 +6831,34 @@
           "PRIZE_CANNOT_BE_DRAWN": "Este premio está en la rareza {{ rarity }}, que tiene peso 0: nunca sale en el sorteo.",
           "OFFER_SOLD_OUT": "La oferta está agotada: el cofre la sigue entregando sin descontar stock."
         }
+      },
+      "student": {
+        "title": "Cofres de recompensa",
+        "subtitle": "Abrí cofres del curso para obtener artículos y recompensas exclusivas",
+        "noun": "cofres",
+        "pick": "Elegir",
+        "pickAria": "Elegir cofre {{ name }}",
+        "back": "Volver a los cofres",
+        "openFor": "Abrir por {{ price }} monedas",
+        "openAnother": "Abrir otro por {{ price }} monedas",
+        "opening": "Abriendo cofre...",
+        "prizesTitle": "Qué puede tocar",
+        "probabilitiesHidden": "Probabilidades ocultas por el docente",
+        "probabilitiesHiddenHint": "El docente configuró este cofre para no mostrar las probabilidades exactas.",
+        "chance": "Chance: {{ probability }}",
+        "remainingInPeriod": "Restantes este período: {{ remaining }} de {{ max }}",
+        "remainingSimple": "Restantes: {{ remaining }}",
+        "unlimited": "Sin límite de compras",
+        "insufficientBalance": "No tenés monedas suficientes (precio: {{ price }}, disponible: {{ balance }})",
+        "limitReached": "Alcanzaste el límite de compras permitido para este período.",
+        "spinning": "Sorteando recompensa...",
+        "youWon": "¡Obtuviste: {{ name }}!",
+        "emptyTitle": "No hay cofres disponibles",
+        "emptyDescription": "El docente todavía no publicó cofres para este curso.",
+        "errorTitle": "Error al cargar los cofres",
+        "orderFailed": "No se pudo completar la apertura. Tus monedas han sido devueltas.",
+        "orderCancelled": "La orden fue cancelada. No se debitaron monedas.",
+        "announcementWon": "¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}."
       }
     }
   },
