@@ -134,6 +134,6 @@ describe('GoalStudentCardComponent', () => {
       .querySelector('generic-tooltip')
       ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
     fixture.detectChanges();
-    expect(native().querySelector('[role="tooltip"]')?.textContent.trim()).toBe(longTitle);
+    expect(document.querySelector('[role="tooltip"]')?.textContent.trim()).toBe(longTitle);
   });
 });

@@ -248,7 +248,7 @@ describe('SourceHealthBadgeComponent', () => {
     // THEN: the kit links the open tooltip to the button, once
     expect(trigger?.getAttribute('type')).toBe('button');
     expect(trigger?.textContent).toContain('Con errores');
-    const tooltip = element().querySelector('[role="tooltip"]');
+    const tooltip = document.querySelector('[role="tooltip"]');
     expect(tooltip?.textContent).toBe(
       'Con errores: más del 5 % de los eventos recibidos fallaron (histórico).',
     );
@@ -259,7 +259,7 @@ describe('SourceHealthBadgeComponent', () => {
     // GIVEN
     fixture.componentRef.setInput('stats', buildHealthStats('STALE', { stale: true }));
     fixture.detectChanges();
-    expect(element().querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
     const trigger = element().querySelector('button.trigger');
 
     // WHEN
@@ -267,7 +267,7 @@ describe('SourceHealthBadgeComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(element().querySelector('[role="tooltip"]')?.textContent).toBe(
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
       'Atrasado: más de 15 min sin recibir eventos.',
     );
 
@@ -276,7 +276,7 @@ describe('SourceHealthBadgeComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(element().querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
   });
 
   it('tooltip_triggerTapped_focusesItSoTheRuleOpensOnTouch', () => {
@@ -291,6 +291,6 @@ describe('SourceHealthBadgeComponent', () => {
 
     // THEN
     expect(document.activeElement).toBe(trigger);
-    expect(element().querySelector('[role="tooltip"]')?.textContent).toContain('Al día');
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('Al día');
   });
 });

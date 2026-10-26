@@ -40,6 +40,43 @@ describe('AdminUsersService (wire contract)', () => {
     request.flush({ accepted: true });
   });
 
+  it('counts the accounts in a state from the paged directory, without downloading it', () => {
+    let count: number | undefined;
+    service.countUsersByStatus('PENDING_EMAIL').subscribe(value => (count = value));
+
+    const req = controller.expectOne(r => r.method === 'GET' && r.url === API.usersPaged);
+    expect(req.request.params.get('status')).toBe('PENDING_EMAIL');
+    expect(req.request.params.get('size')).toBe('1');
+    req.flush({ content: [], page: 0, size: 1, total_elements: 7, total_pages: 7 });
+
+    expect(count).toBe(7);
+  });
+
+  it('keeps the error toast of a count unless the caller says it explains the failure', () => {
+    service.countUsersByStatus('PENDING_EMAIL').subscribe();
+    const loud = controller.expectOne(r => r.method === 'GET' && r.url === API.usersPaged);
+    expect(loud.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    loud.flush({ content: [], page: 0, size: 1, total_elements: 0, total_pages: 0 });
+
+    service.countUsersByStatus('PENDING_EMAIL', { quiet: true }).subscribe();
+    const quiet = controller.expectOne(r => r.method === 'GET' && r.url === API.usersPaged);
+    expect(quiet.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    quiet.flush({ content: [], page: 0, size: 1, total_elements: 0, total_pages: 0 });
+  });
+
+  it('fails the count when the server fails, so the caller can show its own error', () => {
+    let failed: unknown;
+    service.countUsersByStatus('PENDING_COURSE', { quiet: true }).subscribe({
+      error: (error: unknown) => (failed = error),
+    });
+
+    controller
+      .expectOne(r => r.method === 'GET' && r.url === API.usersPaged)
+      .flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(failed).toBeDefined();
+  });
+
   it('reads the admin directory from snake_case', () => {
     let users: AdminUser[] | undefined;
     service.listUsers().subscribe(value => (users = value));

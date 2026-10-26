@@ -37,14 +37,6 @@ export const PROFILE_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/ai-keys-page/ai-keys-page.component').then(m => m.AiKeysPageComponent),
       },
-      {
-        path: 'whitelist-request',
-        title: () => inject(I18nPort).t('breadcrumb.whitelistRequest'),
-        loadComponent: () =>
-          import('./pages/whitelist-request-page/whitelist-request-page.component').then(
-            m => m.WhitelistRequestPageComponent,
-          ),
-      },
     ],
   },
   {

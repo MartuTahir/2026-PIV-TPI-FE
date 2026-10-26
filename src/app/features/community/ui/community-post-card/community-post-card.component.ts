@@ -1,5 +1,13 @@
 import { DOCUMENT, Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { GenericBadge, GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
@@ -48,7 +56,8 @@ export function tagTone(name: string): TagTone {
 /**
  * One post of the feed, as a list row: a vote column on the left and, on the right, the meta row
  * (avatar, author, time), the title (the one link of the card, stretched over it), the status and
- * «Destacada» badges, at most two tags plus "+N", the excerpt when there is one and an actions row
+ * «Destacada» badges, at most two tags plus "+N", the excerpt when there is one, the attachments
+ * (images complete in a gallery, every other file as a chip) and an actions row
  * (answers count, «Destacar» for who may feature questions, «Compartir»). The color of the cohort
  * goes only on a top strip (prototype rules, `FRONTEND.md` §6.1).
  *
@@ -126,6 +135,22 @@ export class CommunityPostCardComponent {
     this.card().tags.map(label => ({ label, tone: tagTone(label) })),
   );
 
+  /** Images that failed to load (an expired URL): left out, never drawn broken. */
+  private readonly brokenImageIds = signal<ReadonlySet<string>>(new Set());
+
+  private readonly imageIndex = signal(0);
+
+  protected readonly images = computed(() =>
+    this.card().images.filter(image => !this.brokenImageIds().has(image.id)),
+  );
+
+  /** One-based position of the image on screen, kept inside the list when images drop out. */
+  protected readonly imagePosition = computed(
+    () => Math.min(this.imageIndex(), this.images().length - 1) + 1,
+  );
+
+  protected readonly currentImage = computed(() => this.images()[this.imagePosition() - 1] ?? null);
+
   protected readonly statusKey = computed(() => `community.feed.status.${this.card().status}`);
 
   // The thread route belongs to HU-C2.4-T3; the path is the one the community routes will mount.
@@ -136,6 +161,20 @@ export class CommunityPostCardComponent {
     'posts',
     this.card().id,
   ]);
+
+  /**
+   * Moves the gallery one image back or forward, wrapping around at the ends.
+   * @param step -1 for the previous image, 1 for the next one
+   */
+  protected showImage(step: -1 | 1): void {
+    const total = this.images().length;
+    this.imageIndex.set((this.imagePosition() - 1 + step + total) % total);
+  }
+
+  /** Drops an image whose bytes did not load, so the card shows no broken image. */
+  protected onImageError(id: string): void {
+    this.brokenImageIds.update(ids => new Set(ids).add(id));
+  }
 
   /** Copies the absolute link of the thread and says whether it worked. */
   protected async share(): Promise<void> {

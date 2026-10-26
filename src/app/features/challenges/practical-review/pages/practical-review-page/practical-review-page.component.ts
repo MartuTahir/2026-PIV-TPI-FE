@@ -23,6 +23,7 @@ import {
   GenericCallout,
   GenericCodeBlock,
   GenericEmptyState,
+  GenericSectionCard,
   GenericSkeleton,
   GenericSubtitle,
   GenericTitle,
@@ -31,6 +32,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format';
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
@@ -61,10 +63,11 @@ import {
   readFailure,
   refactoringEvidenceView,
   resultGate,
-  rubricView,
+  resultBreakdown,
   technicalFailureOf,
   technicalState,
   telemetryOf,
+  toNumber,
 } from '../../data-access/attempt-feedback.rules';
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
 import {
@@ -86,12 +89,12 @@ import {
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { CountedAttemptCardComponent } from '../../ui/counted-attempt-card/counted-attempt-card.component';
-import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
+import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
+import { ResultSummaryComponent } from '../../ui/result-summary/result-summary.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
 import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.component';
 import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
 import { RefactoringEvidenceComponent } from '../../ui/refactoring-evidence/refactoring-evidence.component';
-import { RubricUsedComponent } from '../../ui/rubric-used/rubric-used.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
 import {
   CodeFailure,
@@ -207,18 +210,19 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     GenericCallout,
     GenericCodeBlock,
     GenericEmptyState,
+    GenericSectionCard,
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     AiEvaluationComponent,
     CountedAttemptCardComponent,
-    DimensionBreakdownComponent,
+    ResultBreakdownComponent,
+    ResultSummaryComponent,
     FindingsListComponent,
     ReviewMetricsComponent,
     ReviewMarkWarningComponent,
     RefactoringEvidenceComponent,
-    RubricUsedComponent,
     RunTelemetryComponent,
     SubmissionCodeViewerComponent,
     EvidencePanelPageComponent,
@@ -291,6 +295,21 @@ export class PracticalReviewPageComponent {
           labelKey: 'practicalReview.teacher.back',
         }
       : { url: '/challenges', query: null, labelKey: 'practicalReview.teacher.back' };
+  });
+  /** The crumb above the review for a teacher who came from the grades or the tracking; else none. */
+  private readonly parentCrumb = computed(() => {
+    const back = this.teacherBack();
+    if (back.url === '/challenges') return null;
+    const name = this.studentName();
+    const label =
+      back.labelKey === 'practicalReview.teacher.back'
+        ? this.i18n.t('practicalReview.teacher.crumbTracking')
+        : name;
+    if (!label) return null;
+    const query = new URLSearchParams(
+      Object.entries(back.query ?? {}).flatMap(([key, value]) => (value ? [[key, value]] : [])),
+    ).toString();
+    return { label, path: query ? `${back.url}?${query}` : back.url };
   });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
   /**
@@ -1000,19 +1019,23 @@ export class PracticalReviewPageComponent {
     const data = this.correctionData();
     return data ? legacyFeedback(data) : [];
   });
-  readonly findings = computed(() => {
+  readonly remainingFindings = computed(() => {
     const data = this.correctionData();
-    return data ? groupFindings(data) : [];
+    const displayed = this.breakdown()?.rows.flatMap(row => row.findings) ?? [];
+    return data ? groupFindings(data, displayed) : [];
   });
   readonly dimensions = computed(() => {
     const data = this.correctionData();
     return data ? dimensionRows(data) : [];
   });
+  /** How the result was computed: the criteria Motor keeps, else the correction's dimensions. */
+  readonly breakdown = computed(() => resultBreakdown(this.correctionData(), this.current()));
+  readonly coins = computed(() => toNumber(this.current()?.coins));
+  readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
   readonly telemetry = computed(() => {
     const data = this.correctionData();
     return data ? telemetryOf(data) : null;
   });
-  readonly rubric = computed(() => rubricView(this.correctionData()?.rubric));
   readonly evaluatedAt = computed(() => this.formatDate(this.correctionData()?.evaluatedAt));
 
   // ---- header ----
@@ -1128,7 +1151,12 @@ export class PracticalReviewPageComponent {
     });
     // Only the teacher route touches the shared evidence service. It selects the same attempt as
     // the embedded panel, so the summary is read once for both.
-    if (this.isTeacher) effect(() => this.evidence.select(this.attemptId() ?? undefined));
+    if (this.isTeacher) {
+      effect(() => this.evidence.select(this.attemptId() ?? undefined));
+      // The "Desafíos" crumb would leave the teacher in the catalog: it goes where the back link
+      // goes, the student's grades or the tracking the review was opened from.
+      inject(BreadcrumbService).bindParentCrumb(() => this.parentCrumb());
+    }
   }
 
   reloadResult(): void {

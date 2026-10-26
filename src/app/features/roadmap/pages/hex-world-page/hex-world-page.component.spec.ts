@@ -900,6 +900,15 @@ describe('PlayComponent', () => {
     const box = el.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(document.activeElement).toBe(box);
 
+    // With the contents list open the box makes room for it instead of covering it
+    const talkHost = (): Element => el.querySelector('app-npc-dialogue')!;
+    component.contentsOpen.set(false);
+    fixture.detectChanges();
+    expect(talkHost().classList).not.toContain('hud-dialogue-beside-contents');
+    component.contentsOpen.set(true);
+    fixture.detectChanges();
+    expect(talkHost().classList).toContain('hud-dialogue-beside-contents');
+
     // Enter shows the whole line, then "Seguir" moves on to the next one
     const first = (press('Enter'), text());
     expect(options().some(b => b.textContent?.includes('Seguir'))).toBe(true);
@@ -2014,10 +2023,9 @@ describe('PlayComponent', () => {
       expect(heading.lastElementChild?.tagName.toLowerCase()).toBe('generic-tooltip');
       expect(heading.lastElementChild?.contains(close)).toBe(true);
       expect(close.getAttribute('aria-label')).toBe('Ocultar la lista de nodos');
-      // Its tooltip opens toward the inside of the panel, which clips what leaves it.
-      close.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-      fixture.detectChanges();
-      expect(heading.querySelector('[role="tooltip"]')?.classList).toContain('pos-left');
+      // Its tooltip asks to open toward the inside of the panel. The kit's overlay may flip it
+      // when there is no room, which depends on the test viewport, so check the request.
+      expect(heading.lastElementChild?.getAttribute('position')).toBe('left');
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(panel.id).toBe(toggle.getAttribute('aria-controls'));
 
@@ -2486,10 +2494,13 @@ describe('PlayComponent', () => {
       const fixture = await openWorldAs('student', 'stu-01');
       const tip = hudOf(fixture).querySelector('.hud-where generic-tooltip')!;
 
-      tip.querySelector('button')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      const button = tip.querySelector('button')!;
+      button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
 
-      expect(tip.querySelector('[role="tooltip"]')?.classList).toContain('pos-bottom');
+      // The kit renders the bubble in an overlay: reach it through the control it describes.
+      const bubble = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+      expect(bubble?.classList).toContain('pos-bottom');
     });
 
     it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {
