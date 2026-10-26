@@ -320,8 +320,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     readBaseline: (context): UnlockSnapshot | null => this.unlockBaselines.read('node', context),
     writeBaseline: (snapshot): void => this.unlockBaselines.write('node', snapshot),
   });
-  /** Targets already guided directly after a completion, to avoid replaying the same diff event. */
-  private readonly completionGuidedNodes = new Set<string>();
   readonly near = signal<AttachmentMarker | null>(null);
   readonly nearTower = signal<ModulePlaced | null>(null);
   readonly nearMarket = signal<ModulePlaced | null>(null);
@@ -1098,16 +1096,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!layout || !this.worldReady() || !progress || !unitId || !roadmapId) return;
       // Only a settled roadmap: while it reloads the nodes (and their lock state) are not final.
       if (this.store.roadmapStatus() !== 'ready') return;
-      // Some roadmaps expose an entry as pending/enabled before its stretch is reachable. Treat
-      // the fog frontier as part of the lock state too, so completing its prerequisite celebrates
-      // the node the student can now actually reach (camera, ring and sign share this id).
+      // Some content is never backend-locked at all: the fog is the only thing hiding it until the
+      // student reaches its stretch (worldUnlock/isOpenNode), so the fog has to count as locked too
+      // or that content would never celebrate.
       const states = entries.map(entry => ({
         id: entry.id,
         locked: entry.status === 'locked' || !this.isOpenNode(entry.id),
       }));
       untracked(() => {
         this.celebrations.update({ roadmapId, groupId, unitId }, states, id => {
-          if (this.completionGuidedNodes.has(id)) return null;
           const entry = entries.find(candidate => candidate.id === id);
           const name = this.activityOf(id)?.name ?? entry?.title ?? '';
           return name ? { id, kind: 'node' as const, name, unitName: unitName || null } : null;
@@ -1759,8 +1756,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /**
    * Plays one unlock of the open unit: the engine takes the camera to the node and pulses its ring.
-   * The sign names the target during the trip and anchors to it on arrival. If the target has no
-   * place in this world, a toast still names what unlocked.
+   * The sign shows once the camera trip lands on the node, not while it is still travelling, so it
+   * does not sit there with a stale anchor during the trip. If the target has no place in this
+   * world, a toast still names what unlocked.
    */
   private playCelebration(target: UnlockTarget, done: () => void): boolean {
     this.celebrationDone = done;
@@ -1778,8 +1776,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       onDone: finish,
     });
     if (started) {
-      // Name the target while the camera is moving; anchor it over the node when it arrives.
-      this.showCelebration(target);
       return true;
     }
     this.celebrationDone = null;
@@ -1872,7 +1868,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   finishReading(): void {
     const m = this.reading();
-    const objectiveBeforeRead = this.nextObjective()?.nodeId ?? null;
     // A teacher preview reads nothing: closing it must not register a reading in the backend, nor
     // say it was saved. On the moon it still brings them back to the character that handed it.
     if (!this.isStudentSession()) {
@@ -1901,40 +1896,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.reading.set(null);
     this.world3d.finishReading();
     this.checkNewClearSegment();
-    if (m && this.visitedIds().includes(m.attachmentId)) {
-      this.guideChangedObjective(objectiveBeforeRead, m.attachmentId);
-    }
     this.maybeCelebrate();
     // Space: an annex a character handed brings the student back to that character
     if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk(m.title);
-  }
-
-  /**
-   * Some backends report the next item as pending before its fog opens, so its status never
-   * transitions from `locked`. A completed reading still advances the student's objective; guide
-   * that new target directly when the ordinary unlock diff did not already start a celebration.
-   *
-   * This shares `this.celebrations`' queue (`enqueueDirect`), not a direct `playCelebration` call:
-   * calling `playCelebration` straight away left the queue thinking it was idle while a celebration
-   * was actually on screen, so the ordinary diff effect could start a second one for another node
-   * and its camera trip would cancel this one mid-flight, landing on the wrong node.
-   */
-  private guideChangedObjective(previousId: string | null, completedId: string): void {
-    if (this.celebrations.isBusy) return;
-    const next = this.nextObjective();
-    if (!next || next.nodeId === previousId || next.nodeId === completedId) return;
-    const activity = this.activityOf(next.nodeId);
-    if (!activity) return;
-    const target: UnlockTarget = {
-      id: next.nodeId,
-      kind: 'node',
-      name: activity.name,
-      unitName: this.title() || null,
-    };
-    this.completionGuidedNodes.add(target.id);
-    if (!this.celebrations.enqueueDirect(target)) {
-      this.completionGuidedNodes.delete(target.id);
-    }
   }
 
   openChallenge(t: ModulePlaced): void {

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /** How long the unlocked target pulses its ring after the camera arrives. */
 export const UNLOCK_PULSE_SECONDS = 4;
 /** How long the camera takes to reach the target of an unlock. */
-export const UNLOCK_TRAVEL_SECONDS = 0.9;
+export const UNLOCK_TRAVEL_SECONDS = 1.6;
 
 /** Unlock, selection and navigation guide use distinct colors so their roles stay clear. */
 export const UNLOCK_RING_COLOR = 0xe879f9;
