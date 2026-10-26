@@ -8,6 +8,8 @@ import { caseConverterInterceptor } from '../../../core/interceptors/case-conver
 import {
   anchorsComplete,
   calibrationErrorCode,
+  caseDimensionKeys,
+  DIMENSIONS,
   GoldenSetCaseInput,
   isFinalRun,
   RubricAnchor,
@@ -102,6 +104,20 @@ describe('course calibration rules', () => {
     expect(scoresComplete(CASE.reference_scores)).toBe(true);
     expect(scoresComplete({ ...CASE.reference_scores, CLARITY: 101 })).toBe(false);
     expect(scoresComplete({ AUTONOMY: 80 })).toBe(false);
+  });
+
+  it('a case of a Golden Set derived for a pack needs a score for each pack key', () => {
+    expect(scoresComplete({ AUTONOMY: 80, TESTING: 70 }, ['AUTONOMY', 'TESTING'])).toBe(true);
+    expect(scoresComplete(CASE.reference_scores, ['AUTONOMY', 'TESTING'])).toBe(false);
+  });
+
+  it('the dimensions of a case are the prepared pack keys, else the five institutional ones', () => {
+    expect(
+      caseDimensionKeys({ prepared_dimension_keys: ['TESTING', ' ', 'TESTING', 'NAMING'] }),
+    ).toEqual(['TESTING', 'NAMING']);
+    expect(caseDimensionKeys({ prepared_dimension_keys: [] })).toEqual(DIMENSIONS);
+    expect(caseDimensionKeys({ prepared_dimension_keys: null })).toEqual(DIMENSIONS);
+    expect(caseDimensionKeys(undefined)).toEqual(DIMENSIONS);
   });
 
   it('decides by the stable code and ignores unknown ones', () => {
