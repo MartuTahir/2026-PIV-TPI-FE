@@ -6,7 +6,11 @@ import {
   GradingPlanItem,
   GradingPlanSimulationResponse,
 } from '../../data-access/grading-plan.models';
-import { GradingPlanSimulationComponent } from './grading-plan-simulation.component';
+import {
+  GradingPlanSimulationComponent,
+  SCORE_STEP,
+  quantizeScore,
+} from './grading-plan-simulation.component';
 
 describe('GradingPlanSimulationComponent', () => {
   const item = (
@@ -147,6 +151,83 @@ describe('GradingPlanSimulationComponent', () => {
         },
       ],
     ]);
+  });
+
+  describe('slider scores', () => {
+    const decimalsOf = (value: string): number => value.split('.')[1]?.length ?? 0;
+    const drag = (itemId: string, raw: string): void => {
+      component().setActiveScore(itemId, raw);
+      fixture.detectChanges();
+    };
+
+    it('kills the float noise of a 0.1 step (the regression value)', () => {
+      expect(0.1 * 798).not.toBe(79.8);
+      expect(quantizeScore(String(0.1 * 798), SCORE_STEP)).toBe('79.8');
+      expect(quantizeScore('79.80000000000001', SCORE_STEP)).toBe('79.8');
+      expect(quantizeScore(0.1 * 3, SCORE_STEP)).toBe('0.3');
+      expect(quantizeScore('abc', SCORE_STEP)).toBe('abc');
+      expect(quantizeScore('', SCORE_STEP)).toBe('');
+    });
+
+    it('emits a clean step-rounded score at every slider position', () => {
+      for (let position = 0; position <= 1000; position++) {
+        const raw = String(position * SCORE_STEP);
+        drag('correctness', raw);
+        const stored = component().cases()[0].items[0].score;
+        expect(decimalsOf(stored)).toBeLessThanOrEqual(1);
+        expect(stored).toBe(String(Number((position / 10).toFixed(1))));
+        expect(component().scoreError(document.items[0], stored)).toBe('');
+      }
+      for (let position = 0; position <= 100; position++) {
+        drag('names', String(position));
+        expect(component().cases()[0].items[1].score).toBe(String(position));
+      }
+    });
+
+    it('never shows the precision warning after dragging, and sends the clean value', () => {
+      const requests: { items: { score?: number }[] }[][] = [];
+      component().simulate.subscribe(value => requests.push(value as never));
+      drag('correctness', '79.80000000000001');
+      drag('names', '80');
+
+      const rendered = fixture.nativeElement as HTMLElement;
+      expect(rendered.textContent).not.toContain('hasta 12 decimales');
+      expect(component().canRun()).toBe(true);
+      component().run();
+      expect(requests[0][0].items[0].score).toBe(79.8);
+      expect(JSON.stringify(requests[0])).toContain('"score":79.8');
+    });
+
+    it('renders the real steps and cleans a value that arrives through an input event', () => {
+      const ranges = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        'input[type="range"]',
+      );
+      expect(ranges[0].getAttribute('step')).toBe('0.1');
+      expect(ranges[1].getAttribute('step')).toBe('1');
+
+      const requests: { items: { score?: number }[] }[][] = [];
+      component().simulate.subscribe(value => requests.push(value as never));
+      // A browser can hand over interpolated noise; an input event carries whatever it computed.
+      Object.defineProperty(ranges[0], 'value', {
+        get: () => '79.80000000000001',
+        set: () => undefined,
+        configurable: true,
+      });
+      ranges[0].dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(component().cases()[0].items[0].score).toBe('79.8');
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'hasta 12 decimales',
+      );
+      component().run();
+      expect(requests[0][0].items[0].score).toBe(79.8);
+    });
+
+    it('keeps the 12 decimals check as a safety net for typed text', () => {
+      component().changeScore('case-1', 'correctness', '80.1234567890123');
+      expect(component().canRun()).toBe(false);
+    });
   });
 
   it('blocks an invalid plan and scores with more than twelve decimal places', () => {

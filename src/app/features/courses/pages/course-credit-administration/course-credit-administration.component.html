@@ -2,37 +2,99 @@
   @if (!canWrite()) {
     <generic-callout tone="info">{{ t('readOnly') }}</generic-callout>
   } @else {
-    @if (!enabled) {
-      <generic-callout tone="info" [title]="t('pendingTitle')">{{ t('pending') }}</generic-callout>
+    @if (pending()) {
+      <generic-callout tone="warning" role="status">
+        <p>{{ t('uncertain') }}</p>
+        <p>{{ confirmation() }}</p>
+        <generic-button variant="secondary" [disabled]="!ready()" (click)="retry()">
+          {{ t('retryOperation') }}
+        </generic-button>
+      </generic-callout>
     }
     <form [attr.aria-busy]="saving()" (submit)="$event.preventDefault(); review()">
-      <div class="fields">
-        <div class="recipient-field">
-          <span>{{ t('recipient') }}</span>
-          <generic-combobox
-            [ariaLabel]="t('recipient')"
-            [searchPlaceholder]="t('chooseStudent')"
-            [searchable]="true"
-            [emptyLabel]="'courseAiCredits.students.noMatches' | t"
-            [options]="recipientOptions()"
-            [(value)]="target"
-            [disabled]="!ready()"
-          />
-          @if (recipientError()) {
-            <p role="alert">{{ recipientError() }}</p>
+      <fieldset class="recipients" [disabled]="!editable()">
+        <legend class="recipients-label">{{ t('recipients') }}</legend>
+        <generic-checkbox
+          [label]="t('allStudents', { count: students().length })"
+          [checked]="allSelected()"
+          [disabled]="!editable() || !students().length || students().length > maxRecipients"
+          (checkedChange)="toggleAll($event)"
+        />
+        <generic-input
+          [label]="t('search')"
+          [placeholder]="t('searchPlaceholder')"
+          [(value)]="query"
+          [disabled]="!editable() || allSelected()"
+        />
+        @if (!allSelected()) {
+          <div class="matches" role="group" [attr.aria-label]="t('search')">
+            @for (student of shownMatches(); track student.id) {
+              <generic-checkbox
+                [label]="student.name"
+                [checked]="isSelected(student.id)"
+                [disabled]="
+                  !editable() || (!isSelected(student.id) && recipients().length >= maxRecipients)
+                "
+                (checkedChange)="toggle(student.id, $event)"
+              />
+            } @empty {
+              <p class="note">{{ t('noMatches') }}</p>
+            }
+            @if (matchCount() > matchPageSize) {
+              <generic-pagination
+                [page]="matchPage()"
+                (pageChange)="matchPage.set($event)"
+                [total]="matchCount()"
+                [pageSize]="matchPageSize"
+                [pageSizeOptions]="[]"
+                [noun]="t('recipients')"
+              />
+            }
+          </div>
+        }
+        <div class="chosen" role="status">
+          @if (allSelected()) {
+            <span>{{ t('allChosen', { count: recipients().length }) }}</span>
+          } @else if (recipients().length) {
+            <span>{{ t('selectedCount', { count: recipients().length }) }}</span>
+          } @else {
+            <span class="note">{{ t('noneSelected') }}</span>
+          }
+          @if (recipients().length) {
+            <generic-button variant="ghost" size="sm" (click)="clearSelection()">
+              {{ t('clearSelection') }}
+            </generic-button>
           }
         </div>
-        <generic-select
-          [label]="t('operation')"
-          [options]="modeOptions()"
-          [(value)]="mode"
-          [disabled]="!ready()"
-        />
+        @if (chips().length) {
+          <ul class="chips">
+            @for (chip of chips(); track chip.id) {
+              <li>
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [ariaLabel]="t('remove', { name: chip.name })"
+                  (click)="toggle(chip.id, false)"
+                >
+                  {{ chip.name }} ×
+                </generic-button>
+              </li>
+            }
+            @if (hiddenChips()) {
+              <li class="note">{{ t('moreSelected', { count: hiddenChips() }) }}</li>
+            }
+          </ul>
+        }
+        @if (recipientError()) {
+          <p class="field-error" role="alert">{{ recipientError() }}</p>
+        }
+      </fieldset>
+      <div class="fields">
         <generic-input
           [label]="t('amount')"
           [(value)]="credits"
-          [hint]="t('amountHint')"
-          [disabled]="!ready()"
+          [hint]="amountError() ? '' : t('amountHint')"
+          [disabled]="!editable()"
           [required]="true"
           [error]="amountError()"
         />
@@ -40,14 +102,11 @@
           [label]="t('reason')"
           [error]="reasonError()"
           [(value)]="reason"
-          [disabled]="!ready()"
-          [required]="true"
+          [disabled]="!editable()"
+          [required]="mode() === 'topUp'"
         />
       </div>
-      <p>{{ t(mode() === 'topUp' ? 'topUpHint' : 'allocationHint') }}</p>
-      @if (mode() === 'topUp' && target() === '*') {
-        <generic-callout tone="warning">{{ t('singleTopUp') }}</generic-callout>
-      }
+      <p>{{ t('incrementHint') }}</p>
       @if (!rosterComplete()) {
         <p role="status">{{ t('incomplete') }}</p>
       }
@@ -57,7 +116,7 @@
       @if (success()) {
         <p role="status">{{ t('success') }}</p>
       }
-      <generic-button type="submit" variant="primary" [disabled]="!enabled || !ready() || !valid()">
+      <generic-button type="submit" variant="primary" [disabled]="!editable() || !valid()">
         {{ t(saving() ? 'saving' : 'review') }}
       </generic-button>
     </form>
@@ -69,6 +128,6 @@
   [message]="confirmation()"
   [confirmLabel]="t('confirm')"
   [cancelLabel]="'courses.aiConsumption.cancel' | t"
-  [destructive]="mode() === 'allocation'"
+  [destructive]="true"
   (confirmed)="save()"
 />

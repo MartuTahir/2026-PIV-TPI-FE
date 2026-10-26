@@ -46,6 +46,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
 import {
   BANK_LIST_PAGE_SIZE,
   BANK_SORT_FIELDS,
@@ -750,10 +751,9 @@ export class TheoryBankPageComponent implements OnInit {
    * questions written by hand. Like the course AI pages, only an explicit `true` of this same
    * course shows it; while the course is loading, or when it is another one, it stays hidden.
    */
-  protected readonly courseHasAi = computed(() => {
-    const cohort = this.course.cohort();
-    return !!cohort && cohort.id === this.cohortId() && cohort.aiEnabled === true;
-  });
+  protected readonly courseHasAi = computed(
+    () => cohortContextAiPermission(this.cohortId(), this.course) === 'allowed',
+  );
 
   /** HU120: how a new question can be made in a course with AI. */
   protected readonly newQuestionMenu = computed((): GenericMenuItem[] => {

@@ -1085,7 +1085,13 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     expect(headerText(fixture)).toContain('Unidad abierta desde el inicio');
-    expect(component.unitCandidates(second.id).map(c => c.id)).toEqual([first.id]);
+    // Order no longer limits eligibility: every other unit is offered, never the owner itself.
+    const offered = component
+      .unitCandidates(second.id)
+      .filter(c => !c.blocked)
+      .map(c => c.id);
+    expect(offered).toContain(first.id);
+    expect(offered).not.toContain(second.id);
 
     component.openUnitRules();
     fixture.detectChanges();

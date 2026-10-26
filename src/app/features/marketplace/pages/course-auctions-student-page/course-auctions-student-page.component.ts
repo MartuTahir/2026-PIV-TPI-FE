@@ -33,6 +33,7 @@ import {
 } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
+import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 
@@ -87,9 +88,11 @@ function writeViewPref(view: ViewMode): void {
  */
 @Component({
   selector: 'app-course-auctions-student-page',
+  host: { 'data-market-viewport': '' },
   imports: [
     AnnouncePaginationDirective,
     ErrorStateComponent,
+    FitToWindowDirective,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -110,7 +113,12 @@ function writeViewPref(view: ViewMode): void {
       [showInventory]="showInventory()"
     />
 
-    <section class="auctions-page" [attr.aria-label]="'marketplace.studentAuctions.title' | t">
+    <section
+      class="auctions-page"
+      [appFitToWindow]="fitContent()"
+      fitFill
+      [attr.aria-label]="'marketplace.studentAuctions.title' | t"
+    >
       <div class="page-head">
         <div class="head-text">
           <h2 class="page-title">{{ 'marketplace.studentAuctions.title' | t }}</h2>
@@ -179,7 +187,11 @@ function writeViewPref(view: ViewMode): void {
             (valueChange)="setMode($event)"
           />
 
-          <generic-callout tone="info" [title]="'marketplace.studentAuctions.reservedTitle' | t">
+          <generic-callout
+            tone="info"
+            density="compact"
+            [title]="'marketplace.studentAuctions.reservedTitle' | t"
+          >
             {{ 'marketplace.studentAuctions.reservedNote' | t }}
           </generic-callout>
 
@@ -305,6 +317,24 @@ export class CourseAuctionsStudentPageComponent {
   protected readonly search = signal('');
   protected readonly page = signal(0);
   protected readonly viewMode = signal<ViewMode>(readViewPref());
+
+  readonly fitContent = computed(() =>
+    [
+      this.scope(),
+      this.mode(),
+      this.search(),
+      this.page(),
+      this.pageSize(),
+      this.viewMode(),
+      this.pageAuctions().length,
+      this.shown().length,
+      this.auctionsResource.isLoading(),
+      !!this.auctionsResource.error(),
+      this.i18n.lang(),
+    ]
+      .map(String)
+      .join('|'),
+  );
 
   protected readonly submittingId = signal<string | null>(null);
   protected readonly ownBids = signal<Record<string, number | undefined>>({});

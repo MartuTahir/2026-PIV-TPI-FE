@@ -244,18 +244,34 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
         <header class="challenge-header">
           <div class="challenge-top">
             <div class="challenge-heading">
-              @if (activeTab() === 'calibration') {
-                <generic-button
-                  data-testid="calibration-exit"
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="headerSaving()"
-                  (click)="cancelHeader()"
-                >
-                  {{ 'practicalAuthoringV2.unsavedLeave.confirm' | t }}
-                </generic-button>
-              }
-              <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
+              <div class="title-line">
+                <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
+                @if (activeTab() !== 'calibration') {
+                  <div class="action-group action-group-status" data-testid="action-group-status">
+                    @if (frontendBadgeText(); as badge) {
+                      <generic-badge
+                        class="frontend-badge"
+                        tone="neutral"
+                        appearance="outline"
+                        data-testid="frontend-badge"
+                      >
+                        {{ badge }}
+                      </generic-badge>
+                    }
+                    <span class="status" [class.status-dirty]="headerDirty()">
+                      <span class="status-dot" aria-hidden="true"></span>
+                      {{
+                        (headerDirty()
+                          ? headerPending() === 1
+                            ? 'practicalAuthoringV2.pendingChange'
+                            : 'practicalAuthoringV2.pendingChanges'
+                          : 'practicalAuthoringV2.unchanged'
+                        ) | t: { count: headerPending() }
+                      }}
+                    </span>
+                  </div>
+                }
+              </div>
             </div>
             <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
               @if (isBugFixing()) {
@@ -435,29 +451,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 </div>
               }
               <div class="save-block">
-                <div class="action-group action-group-status" data-testid="action-group-status">
-                  @if (frontendBadgeText(); as badge) {
-                    <generic-badge
-                      class="frontend-badge"
-                      tone="neutral"
-                      appearance="outline"
-                      data-testid="frontend-badge"
-                    >
-                      {{ badge }}
-                    </generic-badge>
-                  }
-                  <span class="status" [class.status-dirty]="headerDirty()">
-                    <span class="status-dot" aria-hidden="true"></span>
-                    {{
-                      (headerDirty()
-                        ? headerPending() === 1
-                          ? 'practicalAuthoringV2.pendingChange'
-                          : 'practicalAuthoringV2.pendingChanges'
-                        : 'practicalAuthoringV2.unchanged'
-                      ) | t: { count: headerPending() }
-                    }}
-                  </span>
-                </div>
                 @if (activeTab() !== 'execution') {
                   <div class="action-group action-group-save" data-testid="action-group-save">
                     <generic-button
@@ -498,6 +491,18 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 }
               </div>
             </div>
+            @if (activeTab() === 'calibration') {
+              <generic-button
+                class="calibration-exit"
+                data-testid="calibration-exit"
+                variant="ghost"
+                size="sm"
+                [disabled]="headerSaving()"
+                (click)="cancelHeader()"
+              >
+                {{ 'practicalAuthoringV2.unsavedLeave.confirm' | t }}
+              </generic-button>
+            }
           </div>
           <generic-tabs
             #authoringTabs
@@ -505,7 +510,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             idPrefix="template-authoring-tabs"
             [tabs]="tabItems()"
             [(activeId)]="shownTab"
-            align="start"
+            align="center"
             [attr.aria-label]="'rubricAuthoring.tabs.label' | t"
             (tabChange)="selectTab($event.id)"
           />

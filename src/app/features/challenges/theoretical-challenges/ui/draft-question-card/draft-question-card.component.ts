@@ -19,6 +19,7 @@ import {
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
+  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -88,6 +89,7 @@ export type DraftQuestionAction =
     GenericConfirmModal,
     GenericInput,
     GenericRadioGroup,
+    GenericSwitch,
     GenericTextarea,
   ],
   template: `
@@ -257,6 +259,16 @@ export type DraftQuestionAction =
             }
           }
         </div>
+        @if (asksAiCorrection()) {
+          <!-- Still choosable on an approved version: the import is what carries it to the bank. -->
+          <generic-switch
+            [label]="'theoryForm.aiCorrectionLabel' | t"
+            [hint]="'theoryForm.aiCorrectionHint' | t"
+            [disabled]="busy()"
+            [checked]="aiCorrection()"
+            (checkedChange)="aiCorrectionChange.emit($event)"
+          />
+        }
       }
 
       @if (q.source; as source) {
@@ -484,6 +496,12 @@ export class DraftQuestionCardComponent {
   readonly selected = model(false);
   /** The professor asked to review, edit or regenerate the question. */
   readonly action = output<DraftQuestionAction>();
+  /** Whether the course has AI; without it the switch is not offered. */
+  readonly courseHasAi = input(false);
+  /** Whether an open question is imported asking the AI correction. */
+  readonly aiCorrection = input(true);
+  /** The professor turned the AI correction of the question on or off. */
+  readonly aiCorrectionChange = output<boolean>();
 
   protected readonly typeLabels = GENERATED_QUESTION_TYPE_LABELS;
   protected readonly difficultyLabels = GENERATED_QUESTION_DIFFICULTY_LABELS;
@@ -509,6 +527,17 @@ export class DraftQuestionCardComponent {
   protected readonly editErrors = computed(() =>
     this.triedToSave() ? validateQuestionEdit(this.question().type, this.draft(), this.t) : [],
   );
+
+  /** Only an open question of a course with AI can be imported asking the AI correction, and a discarded one is not imported. */
+  protected readonly asksAiCorrection = computed(() => {
+    const q = this.question();
+    return (
+      this.courseHasAi() &&
+      q.type === 'OPEN_ANSWER' &&
+      q.reviewStatus !== 'DISCARDED' &&
+      !q.generationFailed
+    );
+  });
 
   protected readonly approvable = computed(() => canApproveQuestion(this.question()));
 

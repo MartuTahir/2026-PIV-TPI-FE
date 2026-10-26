@@ -180,6 +180,16 @@ describe('AuctionManageService', () => {
       await cancelled;
     });
 
+    it('closes an open auction now with the version last read', async () => {
+      const closed = firstValueFrom(service.close('C 1', 'a1', { version: 4 }));
+      const request = http.expectOne(`${BASE}/a1/close`);
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({ version: 4 });
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush({ id: 'a1', status: 'EVALUATING_WINNER', version: 5 });
+      expect((await closed).status).toBe('EVALUATING_WINNER');
+    });
+
     it('opens a draft now on the endpoint the backend still lacks', async () => {
       const opened = firstValueFrom(service.openNow('C 1', 'a1', { version: 4 }));
       const request = http.expectOne(`${BASE}/a1/open`);

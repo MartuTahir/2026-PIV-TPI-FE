@@ -75,12 +75,12 @@ describe('StudentStaffAttendanceComponent', () => {
     fixture = TestBed.createComponent(StudentStaffAttendanceComponent);
   });
 
-  it('names the section with a heading the region points at', () => {
-    const root = render('ready', [mark()]);
-    const section = root.querySelector('section');
-    const heading = root.querySelector(`#${section?.getAttribute('aria-labelledby')}`);
+  it('is a section the professor opens, named and summed up in one line while closed', () => {
+    const root = render('ready', [mark(), mark({ classId: 'c2', present: false, base: absent })]);
+    const disclosure = root.querySelector('generic-disclosure');
 
-    expect(heading?.textContent).toContain('Asistencia por clase');
+    expect(disclosure?.textContent).toContain('Asistencia por clase');
+    expect(disclosure?.textContent).toContain('Clases: 2 · Ausencias: 1');
   });
 
   it('writes out the mark of every class, not just a letter or a color', () => {

@@ -14,6 +14,7 @@ import {
   PlanPromptEntry,
 } from '../../data-access/grading-plan.models';
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
+import { GradingPlanTemplatesService } from '../../data-access/grading-plan-templates.service';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { GradingPlanTabComponent } from './grading-plan-tab.component';
 
@@ -143,6 +144,7 @@ describe('GradingPlanTabComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: GradingPlanService, useValue: service },
+        { provide: GradingPlanTemplatesService, useValue: { list: () => resource([]) } },
         { provide: LanguageCatalogService, useValue: { descriptor: () => undefined } },
         { provide: ToastService, useValue: toast },
         provideSpanishI18n(),
