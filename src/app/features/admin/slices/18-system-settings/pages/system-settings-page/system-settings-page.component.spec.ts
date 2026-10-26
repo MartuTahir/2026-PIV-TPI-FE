@@ -68,9 +68,14 @@ describe('SystemSettingsPageComponent', () => {
     parametersService = {
       createParameter: vi.fn().mockReturnValue(of({ param_key: 'test.param' })),
       capabilitiesResource: vi.fn().mockReturnValue({
-        value: signal([]),
+        value: signal({
+          owner_microservice: 'T12_BACKOFFICE',
+          catalog_version: 1,
+          parameters: [],
+          rejected: [],
+        }),
         isLoading: signal(false),
-        status: signal('idle'),
+        status: signal('resolved'),
         error: signal(undefined),
         reload: vi.fn(),
       }),
@@ -1151,7 +1156,7 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   describe('parameter creation drawer integration', () => {
-    it('opens and closes the create parameter drawer from header action', () => {
+    it('opens and closes the create parameter drawer from header action and binds owner and catalog version', () => {
       // GIVEN
       const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
         b => b.textContent?.includes('Crear parámetro'),
@@ -1167,6 +1172,19 @@ describe('SystemSettingsPageComponent', () => {
       expect(drawerDebug).toBeTruthy();
       const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
       expect(drawerInstance.open()).toBe(true);
+      expect(drawerInstance.ownerMicroservice()).toBe('T12_BACKOFFICE');
+      expect(drawerInstance.catalogVersion()).toBe(1);
+
+      // WHEN: owner changes in drawer
+      drawerInstance.ownerMicroservice.set('T07_LLM');
+      fixture.detectChanges();
+
+      // THEN: page capabilityOwner signal updates via two-way binding
+      expect(
+        (
+          fixture.componentInstance as unknown as { capabilityOwner: () => string }
+        ).capabilityOwner(),
+      ).toBe('T07_LLM');
 
       // WHEN: cancelled
       drawerInstance.cancelled.emit();
