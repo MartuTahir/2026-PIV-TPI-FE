@@ -4,6 +4,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
+import { I18nPort, LangCode, SUPPORTED_LANGS } from '../../../../core/i18n';
 import {
   SKIP_ERROR_TOAST,
   SKIP_SERVICE_UNAVAILABLE_RETRY,
@@ -42,27 +43,50 @@ export const PRACTICAL_AUTHORING_LAYOUT_RULES = [
   '- Preserve valid public or visible tests and every other language-specific test location; do not move them into the hidden wrapper.',
   '- Keep student or source files in their existing project layout; the Java main source remains under src/main/, but do not apply the Java layout to other languages.',
   '- In the summary, name each file by its basename only; never write directory paths.',
+  '- Keep code identifiers, file paths, JSON or schema keys and enum values exactly as the contract defines them; never translate them.',
   '- If the instruction conflicts with these rules, keep files in the valid roots and explain the conflict in the summary.',
   '',
   'Professor instruction:',
 ].join('\n');
 
 /**
- * Largest professor instruction that still fits once the layout rules are
- * prepended, leaving room for the separating newline.
+ * Rule that asks the copilot for the summary and every human-facing
+ * explanation in the active interface language. It names the language instead
+ * of guessing from the browser.
  */
-export const PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS =
-  PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS - PRACTICAL_AUTHORING_LAYOUT_RULES.length - 1;
+const PRACTICAL_AUTHORING_LANGUAGE_RULES: Record<LangCode, string> = {
+  es: '- Write the summary and every human-facing explanation in the active interface language: Spanish (es).',
+  en: '- Write the summary and every human-facing explanation in the active interface language: English (en).',
+};
+
+const PRACTICAL_AUTHORING_LANGUAGE_RULE_MAX_LENGTH = Math.max(
+  ...SUPPORTED_LANGS.map(lang => PRACTICAL_AUTHORING_LANGUAGE_RULES[lang].length),
+);
 
 /**
- * Prepends the authoritative layout rules without altering the professor text.
- * The caller must keep the result within the LLM limit; this helper never
- * truncates the original text.
+ * Largest professor instruction that still fits once the language and layout
+ * rules are prepended, leaving room for the separating newlines.
+ */
+export const PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS =
+  PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS -
+  PRACTICAL_AUTHORING_LANGUAGE_RULE_MAX_LENGTH -
+  1 -
+  PRACTICAL_AUTHORING_LAYOUT_RULES.length -
+  1;
+
+/**
+ * Prepends the language and authoritative layout rules without altering the
+ * professor text. The caller must keep the result within the LLM limit; this
+ * helper never truncates the original text.
  * @param instruction professor instruction exactly as the page sent it
+ * @param lang active interface language, used for the summary and explanations
  * @returns the deterministic instruction sent to the backend
  */
-export function withPracticalAuthoringLayoutRules(instruction: string): string {
-  return `${PRACTICAL_AUTHORING_LAYOUT_RULES}\n${instruction}`;
+export function withPracticalAuthoringLayoutRules(
+  instruction: string,
+  lang: LangCode = 'es',
+): string {
+  return `${PRACTICAL_AUTHORING_LANGUAGE_RULES[lang]}\n${PRACTICAL_AUTHORING_LAYOUT_RULES}\n${instruction}`;
 }
 
 /**
@@ -141,6 +165,12 @@ export interface PracticalAuthoringStartInput {
   readonly instruction: string;
   readonly baseRevision: string;
   readonly idempotencyKey: string;
+  /**
+   * Interface language frozen by the retry owner for this intent. Retries pass
+   * the first value so the body does not change after a language switch; a new
+   * intent omits it and the active language is used.
+   */
+  readonly language?: LangCode;
 }
 
 /** Input of a proposal decision. */
@@ -194,6 +224,7 @@ export function toPracticalAuthoringError(
 @Injectable({ providedIn: 'root' })
 export class PracticalAuthoringService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly i18n = inject(I18nPort);
   private readonly challengeId = signal<string | undefined>(undefined);
   private readonly proposalId = signal<string | undefined>(undefined);
   private readonly operationChallengeId = signal<string | undefined>(undefined);
@@ -327,13 +358,23 @@ export class PracticalAuthoringService {
   /**
    * Starts a durable authoring operation. The same key with the same
    * instruction and base revision replays the existing operation (200); a
-   * different payload with the same key is rejected. This method never retries
-   * by itself: a failed attempt is retried explicitly with the same inputs.
-   * @param input challenge, instruction, seen revision and intent key
+   * different payload with the same key is rejected. A retry passes the
+   * language frozen for that intent, so switching the interface language never
+   * sends a different body for the same key; a new intent omits it and uses the
+   * active language. This method never retries by itself: a failed attempt is
+   * retried explicitly with the same inputs.
+   * @param input challenge, instruction, seen revision, intent key and optional frozen language
    * @returns the new or replayed operation
    */
   createOperation(input: PracticalAuthoringStartInput): Observable<PracticalAuthoringOperation> {
-    if (input.instruction.length > PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS) {
+    const body: PracticalAuthoringStartRequest = {
+      instruction: withPracticalAuthoringLayoutRules(
+        input.instruction,
+        input.language ?? this.i18n.lang(),
+      ),
+      baseRevision: input.baseRevision,
+    };
+    if (body.instruction.length > PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS) {
       return throwError(
         () =>
           new PracticalAuthoringError(400, 'The instruction exceeds the enriched request limit', {
@@ -345,10 +386,6 @@ export class PracticalAuthoringService {
           }),
       );
     }
-    const body: PracticalAuthoringStartRequest = {
-      instruction: withPracticalAuthoringLayoutRules(input.instruction),
-      baseRevision: input.baseRevision,
-    };
     return this.write<PracticalAuthoringOperation>(
       practicalAuthoringOperationsEndpoint(input.challengeId),
       body,

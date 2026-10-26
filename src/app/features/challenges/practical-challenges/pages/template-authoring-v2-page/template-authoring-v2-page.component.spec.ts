@@ -14,6 +14,7 @@ import {
 import { BehaviorSubject, NEVER, Observable, Subject, of, tap, throwError } from 'rxjs';
 import { expect, it as vitestIt, vi } from 'vitest';
 
+import { I18nPort } from '../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../../../core/models/problem-details.model';
@@ -5320,7 +5321,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.copilotEnabled()).toBe(true);
     });
 
-    it('reuses the idempotency key only when retrying the same ambiguous creation', () => {
+    it('reuses the idempotency key and frozen interface language only when retrying the same ambiguous creation', () => {
       const page = openCopilot();
       copilotApi.createOperation.mockReturnValueOnce(
         throwError(() => new PracticalAuthoringError(0, 'network')),
@@ -5329,14 +5330,34 @@ describe('TemplateAuthoringV2PageComponent', () => {
       page.startCopilotGeneration('agregá un test');
       expect(page.copilotPhase()).toBe('failed');
       expect(page.copilotError()).toContain('No pudimos confirmar si la generación se inició');
-      const first = copilotApi.createOperation.mock.calls[0][0] as { idempotencyKey: string };
+      const first = copilotApi.createOperation.mock.calls[0][0] as {
+        idempotencyKey: string;
+        language: string;
+      };
+      expect(first.language).toBe('es');
+
+      void TestBed.inject(I18nPort).setLang('en');
 
       copilotApi.createOperation.mockReturnValueOnce(of(operation()));
       page.startCopilotGeneration('agregá un test');
-      const second = copilotApi.createOperation.mock.calls[1][0] as { idempotencyKey: string };
+      const second = copilotApi.createOperation.mock.calls[1][0] as {
+        idempotencyKey: string;
+        language: string;
+      };
 
       expect(second.idempotencyKey).toBe(first.idempotencyKey);
+      expect(second.language).toBe('es');
       expect(copilotPoller.observe).toHaveBeenCalledTimes(1);
+
+      copilotApi.createOperation.mockReturnValueOnce(of(operation()));
+      page.startCopilotGeneration('otra instrucción');
+      const third = copilotApi.createOperation.mock.calls[2][0] as {
+        idempotencyKey: string;
+        language: string;
+      };
+
+      expect(third.idempotencyKey).not.toBe(first.idempotencyKey);
+      expect(third.language).toBe('en');
     });
 
     vitestIt.each([

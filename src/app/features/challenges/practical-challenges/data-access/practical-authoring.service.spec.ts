@@ -12,6 +12,8 @@ import {
   SKIP_SERVICE_UNAVAILABLE_RETRY,
 } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { I18nPort } from '../../../../core/i18n';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 
 import {
   PRACTICAL_AUTHORING_IDEMPOTENCY_HEADER,
@@ -83,6 +85,7 @@ describe('PracticalAuthoringService', () => {
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        provideFakeI18n(),
       ],
     });
     service = TestBed.inject(PracticalAuthoringService);
@@ -209,7 +212,7 @@ describe('PracticalAuthoringService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.get(PRACTICAL_AUTHORING_IDEMPOTENCY_HEADER)).toBe('intent-1');
     expect(request.request.body).toEqual({
-      instruction: withPracticalAuthoringLayoutRules('Agregá validación de rango.'),
+      instruction: withPracticalAuthoringLayoutRules('Agregá validación de rango.', 'es'),
       base_revision: 'abc123',
     });
     const body = request.request.body as { instruction: string };
@@ -232,12 +235,127 @@ describe('PracticalAuthoringService', () => {
     });
   });
 
+  it('asks for the summary and explanations in Spanish when the interface is in Spanish', async () => {
+    const pending = firstValueFrom(
+      service.createOperation({
+        challengeId: 'challenge-1',
+        instruction: 'Agregá validación de rango.',
+        baseRevision: 'abc123',
+        idempotencyKey: 'intent-es',
+      }),
+    );
+
+    const request = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/operations',
+    );
+    const body = request.request.body as { instruction: string };
+    expect(body.instruction).toContain('Spanish (es)');
+    expect(body.instruction).not.toContain('English (en)');
+    expect(body.instruction).toContain('never translate them');
+    expect(body.instruction.endsWith('Agregá validación de rango.')).toBe(true);
+
+    request.flush(operationWire(), { status: 202, statusText: 'Accepted' });
+    await pending;
+  });
+
+  it('asks for the summary and explanations in English when the interface is in English', async () => {
+    void TestBed.inject(I18nPort).setLang('en');
+
+    const pending = firstValueFrom(
+      service.createOperation({
+        challengeId: 'challenge-1',
+        instruction: 'Add range validation.',
+        baseRevision: 'abc123',
+        idempotencyKey: 'intent-en',
+      }),
+    );
+
+    const request = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/operations',
+    );
+    const body = request.request.body as { instruction: string };
+    expect(body.instruction).toContain('English (en)');
+    expect(body.instruction).not.toContain('Spanish (es)');
+    expect(body.instruction.endsWith('Add range validation.')).toBe(true);
+
+    request.flush(operationWire(), { status: 202, statusText: 'Accepted' });
+    await pending;
+  });
+
+  it('keeps the same enriched body on retry even after the interface language changes', async () => {
+    const start = {
+      challengeId: 'challenge-1',
+      instruction: 'Agregá validación de rango.',
+      baseRevision: 'abc123',
+      idempotencyKey: 'intent-1',
+      language: 'es',
+    } as const;
+    const pending = firstValueFrom(service.createOperation(start));
+    const request = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/operations',
+    );
+    const firstBody = request.request.body as { instruction: string; base_revision: string };
+    request.flush(operationWire(), { status: 202, statusText: 'Accepted' });
+    await pending;
+
+    void TestBed.inject(I18nPort).setLang('en');
+
+    const retry = firstValueFrom(service.createOperation(start));
+    const retryRequest = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/operations',
+    );
+    expect(retryRequest.request.headers.get(PRACTICAL_AUTHORING_IDEMPOTENCY_HEADER)).toBe(
+      'intent-1',
+    );
+    const retryBody = retryRequest.request.body as { instruction: string; base_revision: string };
+    expect(retryBody).toEqual(firstBody);
+    expect(retryBody.instruction).toContain('Spanish (es)');
+
+    retryRequest.flush(operationWire(), { status: 200, statusText: 'OK' });
+    await retry;
+  });
+
+  it('uses the new language for a new intent after the interface language changes', async () => {
+    const first = firstValueFrom(
+      service.createOperation({
+        challengeId: 'challenge-1',
+        instruction: 'Agregá validación de rango.',
+        baseRevision: 'abc123',
+        idempotencyKey: 'intent-es',
+      }),
+    );
+    http
+      .expectOne('/api/practical-challenge/challenges/challenge-1/authoring/operations')
+      .flush(operationWire(), { status: 202, statusText: 'Accepted' });
+    await first;
+
+    void TestBed.inject(I18nPort).setLang('en');
+
+    const second = firstValueFrom(
+      service.createOperation({
+        challengeId: 'challenge-1',
+        instruction: 'Agregá validación de rango.',
+        baseRevision: 'abc123',
+        idempotencyKey: 'intent-en',
+      }),
+    );
+    const request = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/operations',
+    );
+    const body = request.request.body as { instruction: string };
+    expect(body.instruction).toContain('English (en)');
+    expect(body.instruction).not.toContain('Spanish (es)');
+    request.flush(operationWire(), { status: 202, statusText: 'Accepted' });
+    await second;
+  });
+
   it('builds the same guided instruction for the same input and keeps the professor text whole', () => {
     const instruction = '  Agregá un test privado para el caso vacío.  ';
     const first = withPracticalAuthoringLayoutRules(instruction);
-    const second = withPracticalAuthoringLayoutRules(instruction);
+    const second = withPracticalAuthoringLayoutRules(instruction, 'es');
 
     expect(first).toBe(second);
+    expect(first).toContain('Spanish (es)');
     expect(first.endsWith(instruction)).toBe(true);
     expect(first).toContain('tests/src/test/java/ar/edu/utn/hidden/');
     expect(first).toContain('Never create a private or hidden test');
@@ -245,6 +363,7 @@ describe('PracticalAuthoringService', () => {
     expect(first).toContain('src/test/java/ar/edu/utn/visible/');
     expect(first).toContain('never at src/test/java/ar/edu/utn/public/');
     expect(first).toContain('name each file by its basename only');
+    expect(first).toContain('never translate them');
   });
 
   it('rejects an instruction over the enriched LLM limit without sending it or truncating it', async () => {
@@ -265,14 +384,16 @@ describe('PracticalAuthoringService', () => {
     http.expectNone('/api/practical-challenge/challenges/challenge-1/authoring/operations');
   });
 
-  it('keeps the whole enriched request within the 4000-character contract at the boundary', () => {
-    const instruction = 'x'.repeat(PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS);
+  for (const lang of ['es', 'en'] as const) {
+    it(`keeps the whole enriched ${lang} request within the 4000-character contract at the boundary`, () => {
+      const instruction = 'x'.repeat(PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS);
 
-    const guided = withPracticalAuthoringLayoutRules(instruction);
+      const guided = withPracticalAuthoringLayoutRules(instruction, lang);
 
-    expect(guided.length).toBe(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
-    expect(guided.endsWith(instruction)).toBe(true);
-  });
+      expect(guided.length).toBe(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
+      expect(guided.endsWith(instruction)).toBe(true);
+    });
+  }
 
   it('reads a replayed 200 answer as camelCase and keeps the same request key', async () => {
     const pending = firstValueFrom(

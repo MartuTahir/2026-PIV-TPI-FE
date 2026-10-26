@@ -43,7 +43,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { I18nPort, LangCode, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
@@ -1415,6 +1415,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     readonly key: string;
     readonly instruction: string;
     readonly baseRevision: string;
+    readonly uiLang: LangCode;
   } | null = null;
   private copilotDecisionContext: CopilotDecisionContext | null = null;
   /** The course whose permission the calibration tab needs, once the tab has been opened. */
@@ -3444,7 +3445,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const pending = this.copilotPendingStart;
     const reuse = pending?.instruction === instruction && pending.baseRevision === baseRevision;
     const idempotencyKey = reuse ? pending.key : newPracticalAuthoringIdempotencyKey();
-    this.copilotPendingStart = { key: idempotencyKey, instruction, baseRevision };
+    const uiLang = reuse ? pending.uiLang : this.i18n.lang();
+    this.copilotPendingStart = { key: idempotencyKey, instruction, baseRevision, uiLang };
     const attempt = ++this.copilotAttempt;
     const userId = this.auth.currentUser()?.id ?? null;
     this.copilotPhase.set('starting');
@@ -3458,7 +3460,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.practicalAuthoringPoller.stop();
     this.practicalAuthoring.clearProposal();
     this.practicalAuthoring
-      .createOperation({ challengeId, instruction, baseRevision, idempotencyKey })
+      .createOperation({ challengeId, instruction, baseRevision, idempotencyKey, language: uiLang })
       .subscribe({
         next: operation => {
           if (!this.isCopilotContextCurrent(challengeId, attempt, userId)) return;
