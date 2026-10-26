@@ -155,6 +155,8 @@ describe('WellbeingPageComponent', () => {
 
     expect(text()).toContain('84');
     expect(text()).toContain('En forma');
+    // A healthy student gets the keep-it-up hint instead of a next state.
+    expect(text()).toContain('Mantené el estado.');
     expect(text()).toContain('+6 esta semana');
     expect(text()).toContain('+340');
     expect(text()).toContain('92%');

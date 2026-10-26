@@ -187,7 +187,7 @@ export class CohortGradesPageComponent {
 
   /** Changing a filter goes back to the first page; toggling the view does not. */
   readonly page = linkedSignal<GradebookFilters, number>({
-    source: computed(() => ({ ...this.filters(), challengeId: this.challengeFilter() })),
+    source: this.filters,
     computation: () => 0,
   });
 
