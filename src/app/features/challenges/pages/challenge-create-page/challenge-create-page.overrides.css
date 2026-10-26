@@ -3,27 +3,6 @@
    preserve its JS-targeted controls and visual priority. */
 /* stylelint-disable no-descending-specificity, no-duplicate-selectors, selector-id-pattern, declaration-no-important, declaration-block-no-duplicate-properties */
 
-/* While AI cannot be turned on, its reason stays visible under the switch instead of a hover tooltip. */
-.create-page .grid2 .hint.hint-notice {
-  position: static;
-  width: auto;
-  max-width: none;
-  margin-top: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--tpi-text-secondary);
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  pointer-events: auto;
-}
-
-.create-page .grid2 .hint.hint-notice::after {
-  content: none;
-}
-
 .create-page .when-row {
   display: grid;
   grid-template-columns: 1fr 104px;
@@ -100,152 +79,12 @@
   font-size: var(--fs-small);
 }
 
-/* difficulty carousel: data-driven, so more levels do not break the layout */
-.create-page .dcar {
-  position: relative;
-  display: block;
-  height: 40px;
-  padding: 0;
-  background: none;
-  border: 0;
-  border-radius: 6px;
-  overflow: hidden;
-  cursor: grab;
-  user-select: none;
-  touch-action: pan-y;
-}
-
-.create-page .dcar:active {
-  cursor: grabbing;
-}
-
-.create-page .dcar:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-}
-
-.create-page .dcar::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 28px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--tpi-primary);
-  transform: translateX(-50%);
-}
-
-.create-page .dc-track {
-  position: absolute;
-  inset: 0;
-  mask-image: linear-gradient(90deg, transparent 0, black 22%, black 78%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, black 22%, black 78%, transparent 100%);
-}
-
-.create-page .dc-item {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  background: none;
-  padding: var(--space-1) 6px;
-  white-space: nowrap;
-  cursor: pointer;
-  color: var(--tpi-text-muted);
-  font-size: var(--fs-ui);
-  transition:
-    transform 0.26s cubic-bezier(0.3, 0.7, 0.3, 1),
-    opacity 0.26s,
-    color 0.2s;
-}
-
-.create-page .dcar .dc-item,
-.create-page .dcar .dc-item.on,
-.create-page .dcar .dc-item:hover {
-  background: none;
-  box-shadow: none;
-  border: 0;
-  flex: none;
-}
-
-.create-page .dcar .dc-item.on {
-  color: var(--tpi-text);
-  font-weight: 700;
-  font-size: var(--fs-body);
-}
-
-.create-page .dc-arrow {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 30%;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  z-index: 2;
-  padding: 0;
-}
-
-.create-page .dc-arrow.prev {
-  left: 0;
-}
-
-.create-page .dc-arrow.next {
-  right: 0;
-}
-
-.create-page .dc-arrow::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  border: solid var(--tpi-text-secondary);
-  border-width: 0 0 1.5px 1.5px;
-  opacity: 0;
-  transition:
-    opacity 0.15s,
-    transform 0.15s;
-}
-
-.create-page .dc-arrow.prev::before {
-  left: 12px;
-  transform: translateY(-50%) rotate(45deg);
-}
-
-.create-page .dc-arrow.next::before {
-  right: 12px;
-  transform: translateY(-50%) rotate(-135deg);
-}
-
-.create-page .dcar:hover .dc-arrow::before,
-.create-page .dcar:focus-visible .dc-arrow::before {
-  opacity: 0.35;
-}
-
-.create-page .dc-arrow:hover::before {
-  opacity: 1 !important;
-}
-
-.create-page .dc-arrow.prev:hover::before {
-  transform: translate(-2px, -50%) rotate(45deg);
-}
-
-.create-page .dc-arrow.next:hover::before {
-  transform: translate(2px, -50%) rotate(-135deg);
-}
-
 .create-page
   :is(
     app-challenge-definition-card,
     app-challenge-rules-card,
     app-challenge-import-export-drawer,
     app-challenge-rich-text-field,
-    app-difficulty-carousel,
     app-number-stepper,
     app-challenge-date-combo,
     app-challenge-time-combo
@@ -408,12 +247,12 @@
 }
 
 /* Kit segmented controls of the definition card fill the field box, as the mockup's did. */
-.create-page :is(.type-seg, .difficulty-seg) .tpi-seg {
+.create-page .type-seg .tpi-seg {
   flex: 1;
   height: 100%;
 }
 
-.create-page :is(.type-seg, .difficulty-seg) .tpi-seg button {
+.create-page .type-seg .tpi-seg button {
   flex: 1;
   justify-content: center;
   height: 100%;

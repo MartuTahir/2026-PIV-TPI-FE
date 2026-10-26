@@ -37,6 +37,7 @@ import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { AdminUser } from '../../data-access/admin-users.model';
@@ -342,6 +343,9 @@ export class UsersListPageComponent {
     return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
   });
 
+  /** Which photo urls load: an expired or unreachable one leaves the initials instead of a broken image. */
+  private readonly photos = new PhotoLoadState();
+
   /** The pagination only shows up when the results do not fit in one page. */
   protected readonly showPager = computed(() => this.filtered().length > DEFAULT_PAGE_SIZE);
 
@@ -357,6 +361,16 @@ export class UsersListPageComponent {
         this.searchText.set(urlQuery);
       }
     });
+    // Only the rows on screen are probed; the avatar draws a photo once its url is known to load.
+    effect(() => {
+      if (!this.users.hasValue()) return;
+      for (const user of this.pageRows()) this.photos.preload(user.avatarUrl);
+    });
+  }
+
+  /** The photo of an account once it loads, or nothing (the initials) while it loads or if it fails. */
+  protected avatarSrc(user: AdminUser): string | undefined {
+    return this.photos.srcFor(user.avatarUrl);
   }
 
   protected statusMeta(status: AccountStatus): StatusMeta {

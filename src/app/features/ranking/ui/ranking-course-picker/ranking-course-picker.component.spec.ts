@@ -197,14 +197,14 @@ describe('RankingCoursePickerComponent', () => {
     expect(cards.querySelector('generic-pagination')).toBeNull();
   });
 
-  it('opens the ranking from the kit button stretched over the card, without an arrow', () => {
+  it('opens the ranking from the whole card, not from a nested button', () => {
     const { el, opened } = open([course('a', 'Algoritmos', '2026-03-01')]);
-    const link = el.querySelector<HTMLAnchorElement>('.course a.course-cta')!;
+    const link = el.querySelector<HTMLAnchorElement>('a.course')!;
 
     expect(link.getAttribute('href')).toBe('/ranking/a');
-    expect(link.hasAttribute('genericbutton')).toBe(true);
-    expect(link.textContent?.trim()).toBe('Ver ranking');
-    expect(link.getAttribute('aria-label')).toBe('Ver ranking de Algoritmos');
+    expect(link.textContent).toContain('Algoritmos');
+    expect(link.textContent).toContain('Ver ranking de Algoritmos');
+    expect(link.querySelector('a, button')).toBeNull();
 
     // A plain click asks the page to open it; Ctrl+click is left to the browser (new tab).
     link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
