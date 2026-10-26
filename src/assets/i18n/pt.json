@@ -5702,7 +5702,7 @@
         "BLIND": "Cego"
       },
       "reservedTitle": "Reserva de moedas",
-      "reservedNote": "O que você oferta fica reservado até o fechamento, mesmo que superem seu lance. Se você não ganhar, volta aos seus disponíveis.",
+      "reservedNote": "Seus lances ficam reservados até o fechamento e voltam se não vencer.",
       "results": "{{ n }} leilões",
       "noun": "leilões",
       "noResults": "Não há leilões com estes filtros",
