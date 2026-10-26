@@ -318,11 +318,12 @@ describe('toRankingView — staff view', () => {
 });
 
 describe('mapped rows against the ranking rules', () => {
-  it('nobody is a promotion candidate while lost lives are unavailable', () => {
+  it('a P90 row is still a promotion candidate while lost lives are unavailable', () => {
+    // An absent lives count means the source did not send it, not that a life was lost.
     const top = row(1, { zone: 'p90' });
     const view = toRankingView(studentView({ list: [top, own(2)] }), SELF) as StudentRankingView;
 
-    expect(isCandidatePromotion(view.list[0])).toBe(false);
+    expect(isCandidatePromotion(view.list[0])).toBe(true);
   });
 
   it('a P10 row with pending mandatory challenges is at risk', () => {

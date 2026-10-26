@@ -5,5 +5,6 @@ import { AuthService } from '../../../../core/auth/auth.service';
 
 /** Test helper: provides a session with the given role instead of the real `AuthService`. */
 export function provideSessionRole(role: 'student' | 'teacher' | 'admin'): Provider {
-  return { provide: AuthService, useValue: { roles: signal(role) } };
+  // `currentUser` is read by the roadmap store to resolve the student id; no user in these specs.
+  return { provide: AuthService, useValue: { roles: signal(role), currentUser: signal(null) } };
 }
