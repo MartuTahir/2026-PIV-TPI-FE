@@ -36,6 +36,8 @@ import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CourseAiPermission, courseAiPermission } from '../../utils/course-ai-permission';
 
 import {
@@ -755,6 +757,29 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   constructor() {
     this.prefillFromEntryUrl();
+    // The way back is the course the challenge belongs to, not the catalog: the entry link's own
+    // return URL when it carried one, else the course home. Until the course answers (or when the
+    // challenge has none) the route's "Desafíos" crumb stays.
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      const context = this.authoringContext();
+      if (context.origin !== 'course') return null;
+      const courseId = this.aiCohortId();
+      if (!courseId) return null;
+      const course = this.aiCohortResource.hasValue() ? this.aiCohortResource.value() : undefined;
+      if (course?.id === courseId) {
+        return {
+          label: cohortDisplayName(course),
+          path: context.returnUrl ?? `/courses/${courseId}/general`,
+        };
+      }
+      if (this.aiCohortResource.error()) {
+        return {
+          label: this.i18n.t('navbar.items.courses'),
+          path: context.returnUrl ?? `/courses/${courseId}/general`,
+        };
+      }
+      return null;
+    });
     afterNextRender(
       () => {
         setTimeout(() => {
