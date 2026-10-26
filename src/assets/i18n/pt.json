@@ -22777,6 +22777,8 @@
       "confirmedDraftChanged": "Seu rascunho mudou durante a aceitação, que já foi confirmada no servidor. Nada foi aplicado; revise o conteúdo confirmado e aplique-o manualmente. Não repita a aceitação.",
       "acceptDraftDirty": "Não é possível aceitar com alterações não salvas: o rascunho não coincide mais com a proposta. Salve ou descarte suas alterações e revise a proposta novamente.",
       "validationUnavailable": "Não conseguimos validar os arquivos selecionados neste navegador. Recarregue a página e tente novamente.",
+      "snapshotUnavailable": "Não conseguimos ler o rascunho exato com que a proposta foi gerada. Nada foi exibido nem aceito; recarregue a página e tente novamente.",
+      "snapshotMismatch": "O rascunho devolvido pelo servidor não coincide com o que gerou a proposta. Nada foi exibido nem aceito; gere a proposta novamente.",
       "mergeConflict": "O arquivo {{ path }} tem edições locais e propostas que se sobrepõem. Nada foi aplicado: resolva essas linhas manualmente e tente novamente."
     }
   },

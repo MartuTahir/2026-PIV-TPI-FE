@@ -128,6 +128,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     proposal: resource(),
     pendingProposal,
     operation: resource(),
+    snapshot: resource(),
     selectProposal: vi.fn(),
     clearProposal: vi.fn(),
     reloadProposal: vi.fn(),
@@ -137,6 +138,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     selectOperation: vi.fn(),
     clearOperation: vi.fn(),
     reloadOperation: vi.fn(),
+    selectSnapshot: vi.fn(),
+    clearSnapshot: vi.fn(),
+    reloadSnapshot: vi.fn(),
     createOperation: vi.fn(),
     decideProposal: vi.fn(),
   };
