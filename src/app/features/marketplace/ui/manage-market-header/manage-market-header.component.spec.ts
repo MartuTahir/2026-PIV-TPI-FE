@@ -41,10 +41,10 @@ describe('ManageMarketHeaderComponent', () => {
       'Análisis',
     ]);
     expect(tabs().map(tab => tab.getAttribute('href'))).toEqual([
-      '/marketplace/manage/C1',
-      '/marketplace/manage/C1/goals',
-      '/marketplace/manage/C1/auctions',
-      '/marketplace/manage/C1/sales',
+      '/courses/C1/market',
+      '/courses/C1/market/goals',
+      '/courses/C1/market/auctions',
+      '/courses/C1/market/sales',
     ]);
   });
 
@@ -83,6 +83,6 @@ describe('ManageMarketHeaderComponent', () => {
     await render('store');
     fixture.componentRef.setInput('courseId', 'C 1');
     fixture.detectChanges();
-    expect(tabs()[1].getAttribute('href')).toBe('/marketplace/manage/C%201/goals');
+    expect(tabs()[1].getAttribute('href')).toBe('/courses/C%201/market/goals');
   });
 });

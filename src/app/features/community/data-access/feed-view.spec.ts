@@ -183,6 +183,53 @@ describe('toFeedCard', () => {
   it('treats an empty excerpt as none', () => {
     expect(toFeedCard(post({ excerpt: '  ' }), now, 'es-AR').excerpt).toBeNull();
   });
+
+  it('splits the attachments into gallery images and file chips', () => {
+    const card = toFeedCard(
+      post({
+        attachments: [
+          { id: 'a1', filename: 'diagram.png', fileSize: 2048, previewUrl: 'https://s3.test/a1' },
+          { id: 'a2', filename: 'guide.pdf', fileSize: 1048576, previewUrl: null },
+          { id: 'a3', filename: 'Main.java', fileSize: 500, previewUrl: null },
+          { id: 'a4', filename: 'photo.jpg', fileSize: 10, previewUrl: 'https://s3.test/a4' },
+        ],
+      }),
+      now,
+      'es-AR',
+    );
+
+    expect(card.images).toEqual([
+      { id: 'a1', name: 'diagram.png', url: 'https://s3.test/a1' },
+      { id: 'a4', name: 'photo.jpg', url: 'https://s3.test/a4' },
+    ]);
+    expect(card.files).toEqual([
+      { id: 'a2', name: 'guide.pdf', size: '1.0 MB', icon: 'pdf' },
+      { id: 'a3', name: 'Main.java', size: '500 B', icon: 'scroll' },
+    ]);
+  });
+
+  it('shows an image without a usable URL as a chip, never as a broken image', () => {
+    const card = toFeedCard(
+      post({
+        attachments: [
+          { id: 'a1', filename: 'diagram.png', fileSize: 2048, previewUrl: null },
+          { id: 'a2', filename: 'x.png', fileSize: 1, previewUrl: 'javascript:alert(1)' },
+        ],
+      }),
+      now,
+      'es-AR',
+    );
+
+    expect(card.images).toEqual([]);
+    expect(card.files.map(file => file.id)).toEqual(['a1', 'a2']);
+  });
+
+  it('reads missing attachments as none', () => {
+    const card = toFeedCard(post(), now, 'es-AR');
+
+    expect(card.images).toEqual([]);
+    expect(card.files).toEqual([]);
+  });
 });
 
 describe('relativeTime', () => {

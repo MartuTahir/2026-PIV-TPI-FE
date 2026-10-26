@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { GenericCallout, GenericFileModal, GenericProgress } from '@2026-p4-fe/ui';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { englishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AttachmentUploadItem } from '../../data-access/community.models';
 import { PostAttachmentUploadComponent } from './post-attachment-upload.component';
 
@@ -30,6 +30,105 @@ describe('PostAttachmentUploadComponent', () => {
     expect(modal.accept()).toContain('.png');
     expect(modal.multiple()).toBe(true);
     expect(modal.maxSizeMb()).toBe(5);
+  });
+
+  it('provides an actionable rejection message for files that exceed the size limit (ERR-206)', () => {
+    const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+      .componentInstance as GenericFileModal;
+
+    const message = modal.rejectionMessage()('video.mp4', 5);
+    expect(message).toContain('video.mp4');
+    expect(message).toContain('5 MB');
+    expect(message).toContain('Seleccioná un archivo más liviano o comprimilo');
+    expect(message).not.toBe('video.mp4 supera 5 MB');
+  });
+
+  it('renders visible rejection error and emits rejected output when a dropped file exceeds 5 MB', () => {
+    component.pickerOpen.set(true);
+    fixture.detectChanges();
+
+    const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+      .componentInstance as GenericFileModal;
+    const rejectedSpy = vi.fn();
+    modal.rejected.subscribe(rejectedSpy);
+
+    const oversized = new File(['oversized content'], 'video.mp4', { type: 'video/mp4' });
+    Object.defineProperty(oversized, 'size', { value: 5 * 1024 * 1024 + 1 });
+
+    modal.onDrop({
+      preventDefault: vi.fn(),
+      dataTransfer: { files: [oversized] },
+    } as unknown as DragEvent);
+    fixture.detectChanges();
+
+    expect(rejectedSpy).toHaveBeenCalledWith([{ file: oversized, reason: 'size' }]);
+    expect(modal.error()).toBe(
+      'El archivo video.mp4 supera el límite de 5 MB. Seleccioná un archivo más liviano o comprimilo antes de continuar.',
+    );
+    expect(modal.files()).toEqual([]);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'El archivo video.mp4 supera el límite de 5 MB. Seleccioná un archivo más liviano o comprimilo antes de continuar.',
+    );
+  });
+
+  it('accepts files at the exact 5 MB limit without rejection', () => {
+    component.pickerOpen.set(true);
+    fixture.detectChanges();
+
+    const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+      .componentInstance as GenericFileModal;
+    const rejectedSpy = vi.fn();
+    modal.rejected.subscribe(rejectedSpy);
+
+    const boundary = new File(['exact content'], 'photo.png', { type: 'image/png' });
+    Object.defineProperty(boundary, 'size', { value: 5 * 1024 * 1024 });
+
+    modal.onDrop({
+      preventDefault: vi.fn(),
+      dataTransfer: { files: [boundary] },
+    } as unknown as DragEvent);
+    fixture.detectChanges();
+
+    expect(rejectedSpy).not.toHaveBeenCalled();
+    expect(modal.error()).toBe('');
+    expect(modal.files()).toEqual([boundary]);
+  });
+
+  it('rejects the entire batch when any file in multiple selection exceeds the limit', () => {
+    component.pickerOpen.set(true);
+    fixture.detectChanges();
+
+    const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+      .componentInstance as GenericFileModal;
+    const rejectedSpy = vi.fn();
+    modal.rejected.subscribe(rejectedSpy);
+
+    const valid = new File(['valid'], 'doc.pdf', { type: 'application/pdf' });
+    Object.defineProperty(valid, 'size', { value: 1024 * 1024 });
+    const invalid = new File(['invalid'], 'large.mp4', { type: 'video/mp4' });
+    Object.defineProperty(invalid, 'size', { value: 6 * 1024 * 1024 });
+
+    modal.onDrop({
+      preventDefault: vi.fn(),
+      dataTransfer: { files: [valid, invalid] },
+    } as unknown as DragEvent);
+    fixture.detectChanges();
+
+    expect(rejectedSpy).toHaveBeenCalledWith([{ file: invalid, reason: 'size' }]);
+    expect(modal.error()).toContain('large.mp4');
+    expect(modal.errors()).toHaveLength(1);
+    expect(modal.files()).toEqual([]);
+  });
+
+  it('translates the rejection message into English when English dictionary is active', () => {
+    const en = englishI18n();
+    const enMessage = en.t('community.attachments.rejectionMessage', {
+      name: 'video.mp4',
+      maxSizeMb: 5,
+    });
+    expect(enMessage).toBe(
+      'File video.mp4 exceeds the 5 MB limit. Select a smaller file or compress it before continuing.',
+    );
   });
 
   it('emits selected files when the author confirms the accessible picker', () => {

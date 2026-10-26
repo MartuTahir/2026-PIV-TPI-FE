@@ -1,6 +1,6 @@
 import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { EMPTY, Observable, of } from 'rxjs';
+import { EMPTY, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -25,14 +25,17 @@ interface GetCall {
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
+  readonly capturedOptions: ({ parse?: (raw: unknown) => unknown } | undefined)[] = [];
   readonly postCalls: PostCall[] = [];
   readonly getCalls: GetCall[] = [];
   getAnswer: Observable<unknown> = EMPTY;
 
   resource<T>(
     urlOrRequestFn: () => string | HttpResourceRequest | undefined,
+    options?: { parse?: (raw: unknown) => unknown },
   ): HttpResourceRef<T | undefined> {
     this.capturedRequestFns.push(urlOrRequestFn);
+    this.capturedOptions.push(options);
     return {} as HttpResourceRef<T | undefined>;
   }
 
@@ -103,29 +106,37 @@ describe('CalibrationRunsService', () => {
     expect(httpService.postCalls[1].options?.headers?.['Idempotency-Key']).not.toBe(first);
   });
 
-  it('loads one run detail by id, skipping the case converter', () => {
-    service.getRun('run-9').subscribe();
+  it('queries one run detail by id, skipping the case converter', () => {
+    service.runResource(() => 'run-9');
 
-    expect(httpService.getCalls[0].url).toBe('/llm/admin/institutional-calibration/runs/run-9');
-    expect(httpService.getCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
-    expect(httpService.getCalls[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+
+    expect(request.url).toBe('/llm/admin/institutional-calibration/runs/run-9');
+    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('encodes the run id in the detail URL', () => {
-    service.getRun('run 9/x').subscribe();
+    service.runResource(() => 'run 9/x');
 
-    expect(httpService.getCalls[0].url).toBe(
-      '/llm/admin/institutional-calibration/runs/run%209%2Fx',
-    );
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+
+    expect(request.url).toBe('/llm/admin/institutional-calibration/runs/run%209%2Fx');
+  });
+
+  it('sends no detail request while no run is selected', () => {
+    service.runResource(() => null);
+
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 
   it('flattens the detail of llm-service into one run with its errors by dimension', () => {
-    httpService.getAnswer = of({
+    service.runResource(() => 'run-9');
+
+    const detail = httpService.capturedOptions[0]?.parse?.({
       run: { id: 'run-9', state: 'PASSED', mae_final: 0.4 },
       dimension_errors: { CORRECTNESS: 0.5 },
     });
-    let detail: unknown;
-    service.getRun('run-9').subscribe(value => (detail = value));
 
     expect(detail).toEqual({
       id: 'run-9',

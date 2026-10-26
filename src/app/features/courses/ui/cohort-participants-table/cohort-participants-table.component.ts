@@ -1,5 +1,13 @@
 import { NgStyle } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericBadge, GenericEmptyState, GenericPagination, GenericTooltip } from '@2026-p4-fe/ui';
 
@@ -68,6 +76,15 @@ export class CohortParticipantsTableComponent {
   /** Whether the user has permissions to modify roles or groups. */
   readonly canEdit = input<boolean>(true);
 
+  /** Whether each student row offers to open the progress of that student. */
+  readonly showProgress = input<boolean>(false);
+
+  /**
+   * Whether the table has an actions column. Editing needs a write role, but reading the progress
+   * of a student does not, so a read-only professor or an admin still gets the menu.
+   */
+  protected readonly showActions = computed<boolean>(() => this.canEdit() || this.showProgress());
+
   /** Authenticated user's identifier for hierarchy and self-action prevention. */
   readonly currentUserId = input<string | null>(null);
 
@@ -100,6 +117,9 @@ export class CohortParticipantsTableComponent {
 
   /** Emitted when a sortable column header is clicked. */
   readonly sortChange = output<{ key: ParticipantSortKey; dir: ParticipantSortDir }>();
+
+  /** Emitted when the user asks to open the progress of a student. */
+  readonly viewProgress = output<CohortParticipant>();
 
   /** Emitted when edit mode is toggled for a participant. */
   readonly editRow = output<CohortParticipant>();
@@ -199,6 +219,14 @@ export class CohortParticipantsTableComponent {
 
   isStudent(participant: CohortParticipant): boolean {
     return participant.role === 'STUDENT';
+  }
+
+  /**
+   * Whether the row offers the progress of the participant. Only a student has progress, and the
+   * screen is addressed by the user id of the student, which a participant without one cannot give.
+   */
+  canViewProgress(participant: CohortParticipant): boolean {
+    return this.showProgress() && this.isStudent(participant) && !!participant.userId;
   }
 
   canManage(participant: CohortParticipant): boolean {

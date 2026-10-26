@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -122,6 +122,13 @@ class ChatGroupInvitationsServiceStub {
   template: '',
 })
 class ChatNotesStub {
+  readonly active = input(false);
+  readonly visible = input(false);
+  readonly cohortId = input<string | null>(null);
+  readonly roster = input<readonly unknown[]>([]);
+  readonly roleFilter = input('ALL');
+  readonly openingChat = input(false);
+  readonly openChat = output<unknown>();
   chatSelection(): null {
     return null;
   }

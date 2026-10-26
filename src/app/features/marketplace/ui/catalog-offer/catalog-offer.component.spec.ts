@@ -18,6 +18,7 @@ const OFFER: CourseCatalogManageOffer = {
   totalStock: 10,
   availableStock: 4,
   unitsSold: 6,
+  icon: { shape: 1, variant: 'default' },
   active: true,
   configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
   effectSummary: 'Absorbe un fallo.',
@@ -72,7 +73,25 @@ describe('CatalogOfferComponent', () => {
       expect(root.querySelector('generic-item-icon')).not.toBeNull();
     });
 
-    it('lets a long unbroken name wrap inside the card', () => {
+    it('draws the art at the size the card stylesheet uses', () => {
+      const art = render().querySelector('generic-item-icon.art-icon svg');
+
+      expect(art?.getAttribute('width')).toBe('60');
+    });
+
+    it('puts the stock and the sold count on lines of their own', () => {
+      const root = render();
+      const info = root.querySelector<HTMLElement>('.tpi-offer-info');
+      if (!info) throw new Error('No offer facts');
+
+      expect(Array.from(info.querySelectorAll('dd')).map(dd => dd.textContent?.trim())).toEqual([
+        '4 de 10 disponibles',
+        '6 vendidas',
+      ]);
+      expect(getComputedStyle(info).flexDirection).toBe('column');
+    });
+
+    it('clamps a long name to two lines and shows it whole only on the title', () => {
       const name = 'W'.repeat(150);
       fixture = TestBed.createComponent(CatalogOfferComponent);
       fixture.componentRef.setInput('offer', {
@@ -81,11 +100,32 @@ describe('CatalogOfferComponent', () => {
       });
       fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
-      const card = root.querySelector('generic-offer-card');
-      if (!card) throw new Error('No offer card');
+      const title = root.querySelector<HTMLElement>('.tpi-offer-name');
+      if (!title) throw new Error('No offer name');
 
-      expect(root.querySelector('.tpi-offer-name')?.textContent?.trim()).toBe(name);
-      expect(getComputedStyle(card).overflowWrap).toBe('anywhere');
+      expect(title.textContent?.trim()).toBe(name);
+      expect(title.getAttribute('title')).toBe(name);
+      expect(root.hasAttribute('title')).toBe(false);
+      // An unbroken name wraps first, so the clamp can cut it at the second line.
+      const style = getComputedStyle(title);
+      expect(style.overflowWrap).toBe('anywhere');
+      expect(style.overflow).toBe('hidden');
+      // jsdom resolves the reserved `2lh` height to pixels, so the clamp is checked instead.
+      expect(style.display).toBe('-webkit-box');
+      expect(style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+      expect(style.getPropertyValue('line-clamp')).toBe('2');
+    });
+
+    it('keeps the title tooltip in step with a renamed offer', () => {
+      render();
+      fixture.componentRef.setInput('offer', {
+        ...toCatalogOfferView(i18n, OFFER, 'ACTIVE'),
+        name: 'Escudo renombrado',
+      });
+      fixture.detectChanges();
+
+      const title = (fixture.nativeElement as HTMLElement).querySelector('.tpi-offer-name');
+      expect(title?.getAttribute('title')).toBe('Escudo renombrado');
     });
   });
 
@@ -105,6 +145,18 @@ describe('CatalogOfferComponent', () => {
       expect(heading.textContent?.trim()).toBe(name);
       expect(getComputedStyle(heading).overflowWrap).toBe('anywhere');
       expect(getComputedStyle(heading).whiteSpace).not.toBe('nowrap');
+    });
+
+    it('titles only the card heading, not the row heading', () => {
+      const root = render('ACTIVE', { view: 'list' });
+
+      expect(root.querySelector('.row .tpi-offer-name')?.hasAttribute('title')).toBe(false);
+
+      fixture.componentRef.setInput('view', 'cards');
+      fixture.detectChanges();
+      expect(root.querySelector('generic-offer-card .tpi-offer-name')?.getAttribute('title')).toBe(
+        'Escudo Arcano',
+      );
     });
 
     it('draws one compact row with the same content', () => {

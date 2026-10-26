@@ -708,4 +708,33 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(dialog()?.querySelectorAll('.action-item').length).toBe(0);
     expect(text()).toContain('Sin acciones recientes registradas.');
   });
+
+  describe('full progress of the student', () => {
+    const openButton = (): HTMLElement | null =>
+      element().querySelector<HTMLElement>('.progress-link button');
+
+    it('does not offer it until the page says it can be opened', () => {
+      show(student());
+
+      expect(openButton()).toBeNull();
+    });
+
+    it('offers it, in words, when the page can open it', () => {
+      fixture.componentRef.setInput('canOpenProgress', true);
+      show(student());
+
+      expect(openButton()?.textContent?.trim()).toBe('Ver el progreso completo');
+    });
+
+    it('asks the page to open it when it is picked', () => {
+      let requested = 0;
+      fixture.componentInstance.openProgress.subscribe(() => (requested += 1));
+      fixture.componentRef.setInput('canOpenProgress', true);
+      show(student());
+
+      openButton()?.click();
+
+      expect(requested).toBe(1);
+    });
+  });
 });

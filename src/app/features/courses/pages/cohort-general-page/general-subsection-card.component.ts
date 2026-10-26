@@ -6,6 +6,7 @@ import {
   inject,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 
 import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
@@ -79,7 +80,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
               }
             </div>
           }
-          @if (restrictionsOf(subsection()).length > 0) {
+          @if (!roadmapOnly() && restrictionsOf(subsection()).length > 0) {
             <section
               class="section-restrictions"
               [attr.aria-label]="
@@ -118,7 +119,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
             [label]="'courses.sectionCard.subsectionActions' | t: { title: subsection().title }"
             align="right"
             [items]="sectionActionItems(subsection())"
-            (itemSelect)="action.emit({ section: subsection(), item: $event })"
+            (itemSelect)="onSectionAction(subsection(), $event)"
           />
         }
       </header>
@@ -128,6 +129,8 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
           #subsectionResources
           [courseCohortId]="subsection().courseCohortId"
           [courseSectionId]="subsection().id"
+          [roadmapOnly]="roadmapOnly()"
+          [roadmapUnitId]="roadmapOnly() ? subsection().id : null"
           [editNodes]="canWrite()"
           [sectionTitle]="subsection().title"
           [showCompletion]="canToggleCompletion(subsection())"
@@ -154,6 +157,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
             <app-general-subsection-card
               [subsection]="child"
               [depth]="depth() + 1"
+              [roadmapOnly]="roadmapOnly()"
               [subsectionsByParent]="subsectionsByParent()"
               [canWrite]="canWrite()"
               [studentView]="studentView()"
@@ -341,6 +345,7 @@ export class GeneralSubsectionCardComponent {
 
   readonly subsection = input.required<SectionResponse>();
   readonly depth = input<number>(2);
+  readonly roadmapOnly = input(false);
   readonly subsectionsByParent = input<(parentId: string) => readonly SectionResponse[]>(() => []);
   readonly canWrite = input(false);
   readonly studentView = input(false);
@@ -354,6 +359,7 @@ export class GeneralSubsectionCardComponent {
 
   readonly action = output<SectionCardAction>();
   readonly completionRequested = output<SectionResponse>();
+  private readonly resourcesContainer = viewChild(SectionResourcesContainerComponent);
 
   readonly childSubsections = computed(() => this.subsectionsByParent()(this.subsection().id));
   readonly canAddSubsection = computed(() => this.depth() < 5 && this.canWrite());
@@ -375,7 +381,7 @@ export class GeneralSubsectionCardComponent {
       );
     }
 
-    const unit = this.store?.unitOfCourseSection(this.subsection().title);
+    const unit = this.store?.unitOfCourseSection(this.subsection().title, this.subsection().id);
     // Published resources of Courses, the ones the section lists; null while they load.
     const readyResources = resourceCountOf(this.resourceCounts(), this.subsection().id);
     if (unit) {
@@ -482,8 +488,8 @@ export class GeneralSubsectionCardComponent {
   }
 
   /**
-   * A subsection is never mirrored as a roadmap unit by the Courses sync: it offers challenges only
-   * when a unit already carries its name.
+   * The Courses sync turns a subsection into a zone of the roadmap (HU-58): it offers challenges
+   * once that zone is there, the same as a section with its unit.
    */
   contentActionItems(canAddSubsection: boolean, hasUnit = true): GenericMenuItem[] {
     this.i18n.lang();
@@ -500,13 +506,34 @@ export class GeneralSubsectionCardComponent {
       return;
     }
     // A resource opens the node dialog on a new reading; outside the roadmap, its resources page.
-    if (item.id === 'add-resource' && resources.addContent()) return;
+    if (item.id === 'add-resource') {
+      if (resources.addContent() || this.roadmapOnly()) return;
+    }
     this.action.emit({ section, item });
   }
 
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {
     this.i18n.lang();
     const disabled = this.mutatingId() === section.id;
+    if (this.roadmapOnly()) {
+      return [
+        { id: 'edit', label: this.i18n.t('courses.sectionCard.menu.edit'), disabled },
+        { id: 'unit-rules', label: this.i18n.t('courses.sectionCard.menu.unitRules'), disabled },
+        {
+          id: 'visibility',
+          label: this.i18n.t(
+            section.isVisible ? 'courses.sectionCard.menu.hide' : 'courses.sectionCard.menu.show',
+          ),
+          disabled,
+        },
+        {
+          id: 'delete',
+          label: this.i18n.t('courses.sectionCard.menu.delete'),
+          disabled,
+          danger: true,
+        },
+      ];
+    }
     return [
       { id: 'view', label: this.i18n.t('courses.sectionCard.menu.view'), disabled },
       { id: 'settings', label: this.i18n.t('courses.sectionCard.menu.settings'), disabled },
@@ -524,5 +551,13 @@ export class GeneralSubsectionCardComponent {
         danger: true,
       },
     ];
+  }
+
+  onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
+    if (item.id === 'unit-rules') {
+      this.resourcesContainer()?.openUnitRules();
+      return;
+    }
+    this.action.emit({ section, item });
   }
 }

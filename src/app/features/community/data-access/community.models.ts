@@ -155,6 +155,11 @@ export interface PostAttachment {
   contentType: string;
   uploadedByUserId: string;
   createdAt?: string;
+  /**
+   * Presigned GET for one hour, only for images (png, jpg) and text files (java, sql, json, txt);
+   * null or missing otherwise, and on the upload answer.
+   */
+  previewUrl?: string | null;
 }
 
 export interface AttachmentDownloadUrl {
@@ -205,18 +210,6 @@ export interface AttachmentUploadProgress {
  */
 export function getAttachmentDisplayName(attachment: PostAttachment): string {
   return attachment.filename || 'file';
-}
-
-/**
- * Determines whether an attachment represents an image based on MIME type or filename extension.
- */
-export function isImageAttachment(attachment: PostAttachment): boolean {
-  const type = attachment.contentType?.toLowerCase() ?? '';
-  if (type.startsWith('image/')) {
-    return true;
-  }
-  const name = getAttachmentDisplayName(attachment).toLowerCase();
-  return /\.(png|jpe?g|webp|gif|svg)$/i.test(name);
 }
 
 /**
@@ -507,6 +500,57 @@ export const MAX_RESOLUTION_NOTES_LENGTH = 500;
 /** Reports shown per page of the tray. */
 export const MODERATION_PAGE_SIZE = 10;
 
+/** Audit records shown per page of the moderation audit table. */
+export const MODERATION_AUDIT_PAGE_SIZE = 10;
+
+// --- Moderation audit (HU-C6.6) ----------------------------------------------------
+
+/** Moderation actions recorded in the immutable audit log. */
+export type ModerationAuditAction =
+  | 'HIDE_CONTENT'
+  | 'RESTORE_CONTENT'
+  | 'CLOSE_QUESTION'
+  | 'REOPEN'
+  | 'LOCK'
+  | 'UNLOCK'
+  | 'DUPLICATE'
+  | 'FEATURE'
+  | 'DISMISS_REPORT';
+
+/** One entry in the cohort moderation audit log. */
+export interface ModerationAuditItem {
+  readonly id: string;
+  readonly cohortId: string;
+  readonly createdAt: string;
+  readonly moderatorUserId: string;
+  readonly moderatorDisplayName?: string | null;
+  readonly moderatorRole: CohortRole;
+  readonly isDelegated: boolean;
+  readonly action: ModerationAuditAction;
+  readonly targetType: ReportTargetType;
+  readonly targetId: string;
+  readonly targetPostId?: string | null;
+  readonly targetExcerpt?: string | null;
+  readonly reason: string | null;
+}
+
+/** One page of moderation audit records. */
+export interface ModerationAuditPage {
+  readonly items: readonly ModerationAuditItem[];
+  readonly page: number;
+  readonly size: number;
+  readonly total: number;
+}
+
+/** Query parameters for moderation audit logs. */
+export interface ModerationAuditQuery {
+  readonly cohortId: string;
+  readonly action?: string;
+  readonly moderatorUserId?: string;
+  readonly page: number;
+  readonly size: number;
+}
+
 /**
  * Body of POST /api/community/cohorts/{cohortId}/forums (serialized as snake_case by the
  * case-converter interceptor).
@@ -562,12 +606,13 @@ export interface RevokeModeratorRequest {
 }
 
 /**
- * Activity numbers of a community (`GET /community/cohorts/{id}/stats`). The case converter leaves
+ * Activity numbers of a community (`GET /community/cohorts/{id}/summary`, open to any member). The case converter leaves
  * `_7d` as it is, so the active participants arrive as `activeParticipants_7d`.
  */
 export interface CohortStats {
-  posts: number;
-  questionsUnanswered: number;
+  /** Counts are never null from `/summary` (0 when empty); null is tolerated defensively. */
+  posts: number | null;
+  questionsUnanswered: number | null;
   activeParticipants_7d?: number;
   activeParticipants7d?: number;
   /** Median seconds to the first answer, or null while there is no answer yet. */

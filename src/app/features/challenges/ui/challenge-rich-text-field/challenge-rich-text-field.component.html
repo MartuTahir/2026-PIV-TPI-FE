@@ -25,7 +25,11 @@
     [attr.aria-label]="'challengeCreate.richText.toolbar' | t"
     (keydown)="onToolbarKeydown($event)"
   >
-    <generic-tooltip [text]="'challengeCreate.richText.boldTitle' | t" position="top">
+    <generic-tooltip
+      [text]="'challengeCreate.richText.boldTitle' | t"
+      position="top"
+      appearance="surface"
+    >
       <!-- TODO(ui-kit#K6): faltan iconos de formato (bold) en el kit -->
       <generic-button
         type="button"
@@ -42,7 +46,11 @@
         <b>B</b>
       </generic-button>
     </generic-tooltip>
-    <generic-tooltip [text]="'challengeCreate.richText.italicTitle' | t" position="top">
+    <generic-tooltip
+      [text]="'challengeCreate.richText.italicTitle' | t"
+      position="top"
+      appearance="surface"
+    >
       <!-- TODO(ui-kit#K6): faltan iconos de formato (italic) en el kit -->
       <generic-button
         type="button"
@@ -59,7 +67,11 @@
         <i>I</i>
       </generic-button>
     </generic-tooltip>
-    <generic-tooltip [text]="'challengeCreate.richText.codeTitle' | t" position="top">
+    <generic-tooltip
+      [text]="'challengeCreate.richText.codeTitle' | t"
+      position="top"
+      appearance="surface"
+    >
       <!-- TODO(ui-kit#K6): faltan iconos de formato (code) en el kit -->
       <generic-button
         type="button"
@@ -76,7 +88,11 @@
         <code>&lt;/&gt;</code>
       </generic-button>
     </generic-tooltip>
-    <generic-tooltip [text]="'challengeCreate.richText.linkTitle' | t" position="top">
+    <generic-tooltip
+      [text]="'challengeCreate.richText.linkTitle' | t"
+      position="top"
+      appearance="surface"
+    >
       <generic-button
         type="button"
         variant="ghost"
@@ -92,7 +108,11 @@
         <generic-icon name="link" [size]="14" />
       </generic-button>
     </generic-tooltip>
-    <generic-tooltip [text]="'challengeCreate.richText.listTitle' | t" position="top">
+    <generic-tooltip
+      [text]="'challengeCreate.richText.listTitle' | t"
+      position="top"
+      appearance="surface"
+    >
       <!-- TODO(ui-kit#K6): faltan iconos de formato (list) en el kit -->
       <generic-button
         type="button"
@@ -117,6 +137,7 @@
         ) | t
       "
       position="top"
+      appearance="surface"
     >
       <generic-button
         type="button"

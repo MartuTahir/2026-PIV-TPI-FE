@@ -14,7 +14,7 @@ import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import { ProfileDetails } from '../../data-access/profile-details.models';
-import { formatRelative } from '../../data-access/relative-time';
+import { formatRelativeTime } from '../../../../core/format/relative-time';
 
 /** How often the relative dates are recomputed; they never need finer. */
 const CLOCK_INTERVAL_MS = 60_000;
@@ -66,7 +66,7 @@ export class ProfileActivityCardComponent {
     if (Number.isNaN(date.getTime())) return null;
     const locale = this.locale();
     return {
-      relative: formatRelative(date, locale, this.clock()),
+      relative: formatRelativeTime(date, { locale, now: this.clock() }),
       exact: date.toLocaleDateString(locale, { dateStyle: 'medium' }),
     };
   }

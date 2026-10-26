@@ -323,31 +323,33 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 (closed)="closeQuickMark()"
               />
             </section>
-            <section
-              class="evidence-tab"
-              role="tabpanel"
-              id="professor-review-panel-challenge"
-              aria-labelledby="professor-review-tab-challenge"
-              [hidden]="activeTab() !== 'challenge'"
-              tabindex="0"
-            >
-              <header class="tab-intro">
-                <h2>{{ 'evidencePanel.tabs.challenge.title' | t }}</h2>
-                <p>{{ 'evidencePanel.tabs.challenge.description' | t }}</p>
-              </header>
-              @if (challengeInfoRequested()) {
-                <app-evidence-challenge-info
-                  [attemptId]="data.attemptId"
-                  [embedded]="embedded()"
-                  [reviewQueryParams]="{
-                    cohortId: cohortId(),
-                    studentId: studentId(),
-                    challengeId: challengeId(),
-                    tab: 'technical',
-                  }"
-                />
-              }
-            </section>
+            @if (!embedded()) {
+              <section
+                class="evidence-tab"
+                role="tabpanel"
+                id="professor-review-panel-challenge"
+                aria-labelledby="professor-review-tab-challenge"
+                [hidden]="activeTab() !== 'challenge'"
+                tabindex="0"
+              >
+                <header class="tab-intro">
+                  <h2>{{ 'evidencePanel.tabs.challenge.title' | t }}</h2>
+                  <p>{{ 'evidencePanel.tabs.challenge.description' | t }}</p>
+                </header>
+                @if (challengeInfoRequested()) {
+                  <app-evidence-challenge-info
+                    [attemptId]="data.attemptId"
+                    [embedded]="embedded()"
+                    [reviewQueryParams]="{
+                      cohortId: cohortId(),
+                      studentId: studentId(),
+                      challengeId: challengeId(),
+                      tab: 'technical',
+                    }"
+                  />
+                }
+              </section>
+            }
           }
           <section
             class="evidence-tab"
@@ -531,7 +533,9 @@ export class EvidencePanelPageComponent {
   });
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
-    return ['summary', 'challenge', 'marks'].map(id => ({
+    // Inside the teacher review the challenge and the delivery are already the tab above.
+    const ids = this.embedded() ? ['summary', 'marks'] : ['summary', 'challenge', 'marks'];
+    return ids.map(id => ({
       id,
       label: this.i18n.t(`evidencePanel.tabs.${id}.tab`),
       ...(id === 'marks' ? { count: this.markCount() } : {}),
@@ -657,7 +661,7 @@ export class EvidencePanelPageComponent {
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
 
   openTab(id: string): void {
-    if (!['summary', 'challenge', 'marks'].includes(id)) return;
+    if (!this.tabs().some(tab => tab.id === id)) return;
     this.activeTab.set(id);
     this.hostElement.nativeElement
       .querySelector<HTMLElement>(`#professor-review-tab-${id}`)
@@ -872,23 +876,45 @@ export class EvidencePanelPageComponent {
     }
     const t = (key: string, params?: Record<string, number>): string =>
       this.i18n.t('courses.grades.breakdown.' + key, params);
-    return [...challenge.attempts]
-      .sort(
-        (a, b) =>
-          (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -
-          (b.attemptNumber ?? Number.MAX_SAFE_INTEGER),
-      )
-      .map(attempt => {
-        const title =
+    const numbers = challenge.attempts
+      .map(attempt => attempt.attemptNumber)
+      .filter((number): number is number => number !== null);
+    // The same number on two attempts cannot tell them apart: they are numbered by when they
+    // started, and each tab says when, instead of showing "Intento 1" over and over.
+    const repeated = new Set(numbers).size !== numbers.length;
+    const started = (attempt: (typeof challenge.attempts)[number]): number =>
+      Date.parse(attempt.startedAt ?? attempt.submittedAt ?? '') || Number.MAX_SAFE_INTEGER;
+    const ordered = [...challenge.attempts].sort(
+      repeated
+        ? (a, b) => started(a) - started(b)
+        : (a, b) =>
+            (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -
+            (b.attemptNumber ?? Number.MAX_SAFE_INTEGER),
+    );
+    const clock = new Intl.DateTimeFormat(this.i18n.locale(), {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    return ordered.map((attempt, index) => {
+      let title: string;
+      if (repeated) {
+        title = t('attempt', { number: index + 1 });
+        const at = Date.parse(attempt.startedAt ?? attempt.submittedAt ?? '');
+        if (!Number.isNaN(at)) title = `${title} · ${clock.format(at)}`;
+      } else {
+        title =
           attempt.attemptNumber === null
             ? t('attemptOther')
             : t('attempt', { number: attempt.attemptNumber });
-        return {
-          id: attempt.attemptId,
-          label:
-            attempt.attemptId === challenge.countedAttemptId ? `${title} · ${t('counted')}` : title,
-        };
-      });
+      }
+      return {
+        id: attempt.attemptId,
+        label:
+          attempt.attemptId === challenge.countedAttemptId ? `${title} · ${t('counted')}` : title,
+      };
+    });
   });
   /** Historical windows end at closure, not at an empty current-time window. */
   readonly telemetryRange = computed(() => {
