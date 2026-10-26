@@ -47,7 +47,7 @@
     "dev:community": "ng serve --port 4200 --proxy-config proxy.conf.community-local.cjs"
   },
   "dependencies": {
-    "@2026-p4-fe/ui": "^0.12.0",
+    "@2026-p4-fe/ui": "^0.13.0",
     "@angular/animations": "^22.0.0",
     "@angular/cdk": "^22.0.0",
     "@angular/common": "^22.0.0",

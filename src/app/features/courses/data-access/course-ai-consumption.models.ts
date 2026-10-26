@@ -1,15 +1,9 @@
 import type {
   ConsumptionPeriod,
-  CourseBudget,
   DomainsConsumption,
 } from '../../admin/slices/17-ai-consumption/data-access/ai-consumption.models';
 import type { CohortParticipant } from './cohort-participant.models';
 import type { DecimalUsd } from '../../admin/slices/17-ai-consumption/data-access/decimal-usd';
-
-/** Maximum recipients of one atomic allocation, defined by llm-service OpenAPI
- * /courses/{course_cohort_id}/ai-budget/students/bulk (also the UI batch-size limit).
- */
-export const COURSE_AI_BULK_LIMIT = 500;
 
 /** Physical usage totals; amounts remain exact decimal strings. */
 export interface CourseAiUsage {
@@ -35,28 +29,6 @@ export interface CourseAiRoster {
   pendingPages: number;
   failedPages: readonly number[];
   complete: boolean;
-}
-
-/** Existing informative allocation; not an incremental top-up or a financial charge. */
-export interface CourseStudentBudget {
-  studentId: string;
-  allocatedUsd: DecimalUsd;
-  consumedUsd: DecimalUsd;
-  remainingUsd: DecimalUsd;
-  minimumUsd: DecimalUsd;
-}
-
-/** Only students with an allocation are returned; Courses supplies the complete roster. */
-export interface CourseStudentBudgets {
-  courseCohortId: string;
-  includeNonAi: boolean;
-  items: CourseStudentBudget[];
-}
-
-/** Budget associated with one cohort, with its informative enforcement marker. */
-export interface CourseAiBudget extends CourseBudget {
-  courseCohortId: string;
-  enforcement: string;
 }
 
 /** Immutable snapshot used by reactive cohort queries. */
@@ -85,14 +57,6 @@ export function courseAiRangeError(from: string, to: string): CourseAiRangeError
   return (last - first) / 86_400_000 >= 366 ? 'rangeTooLong' : null;
 }
 
-/** Normalize typed money using string operations only; never round through floating point. */
-export function courseAiAllocation(value: string): DecimalUsd | null {
-  const normalized = value.trim().replace(',', '.');
-  if (!/^\d+(?:\.\d{1,4})?$/.test(normalized)) return null;
-  const [integer, decimals = ''] = normalized.split('.');
-  return `${integer.replace(/^0+(?=\d)/, '')}.${decimals.padEnd(4, '0')}`;
-}
-
 function isoDay(value: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const year = Number(value.slice(0, 4));
@@ -101,15 +65,4 @@ function isoDay(value: string): number | null {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
     ? date.getTime()
     : null;
-}
-
-/** Compare a four-decimal allocation with a minimum that may have provider precision. */
-export function courseAiCoversMinimum(amount: string, minimum: string): boolean {
-  if (!/^\d+(?:\.\d+)?$/.test(minimum)) return false;
-  const scale = Math.max(amount.split('.')[1]?.length ?? 0, minimum.split('.')[1]?.length ?? 0);
-  const units = (value: string): bigint => {
-    const [integer, fraction = ''] = value.split('.');
-    return BigInt(integer + fraction.padEnd(scale, '0'));
-  };
-  return units(amount) >= units(minimum);
 }

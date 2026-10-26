@@ -399,7 +399,10 @@
       "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "That invitation is no longer available: the teacher paused or changed the group. Refresh the list.",
       "ENGINE_CHALLENGE_UNAVAILABLE": "This challenge is not available to start an attempt right now.",
       "PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED": "This challenge is not enabled yet: its author still has to approve the automatic grading.",
-      "ROADMAP_UNAVAILABLE": "We could not check whether you can start this challenge right now. Try again in a few minutes."
+      "ROADMAP_UNAVAILABLE": "We could not check whether you can start this challenge right now. Try again in a few minutes.",
+      "invalid_amount": "The credit amount is invalid. Check the format and permitted limits before retrying.",
+      "budget_exceeded": "The available budget does not cover this operation. Refresh the balances and review the amount before retrying.",
+      "idempotency_conflict": "The operation reference already belongs to another request. Refresh the data and review the action before submitting it again."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -13445,6 +13448,17 @@
         "step1": "Under In progress you see the active courses you are currently taking, and under History your archived courses to review materials and grades.",
         "step2": "You can switch the layout between cards, rows, or the 3D harbor view.",
         "step3": "If you turn on “Open courses in Adventure Mode”, opening a course takes you straight to the interactive challenge map instead of the classic panel."
+      },
+      "aiStudentAvailableCredits": {
+        "title": "Available credits",
+        "step1": "Credits the student can use now.",
+        "step2": "Consumed and reserved credits are already deducted.",
+        "step3": "Seeing 0 does not always mean AI is blocked: it is checked each time it is used."
+      },
+      "aiReservedCredits": {
+        "title": "Reserved credits",
+        "step1": "Credits held while an AI operation is running or awaiting reconciliation.",
+        "step2": "They are not final consumption: they are confirmed or released when it finishes."
       }
     },
     "common": {
@@ -17375,9 +17389,6 @@
       "discardTopUp": "Discard pending top-up",
       "discardTopUpTitle": "Discard the pending top-up?",
       "discardTopUpMessage": "Students already confirmed keep their credit. Pending students will not receive it unless you start a new top-up.",
-      "rosterLoadingTitle": "Loading the course roster",
-      "rosterIncompleteTitle": "The roster could not be fully loaded",
-      "rosterProgress": "Showing {{ loaded }} of {{ total }} roster students. Allocations remain disabled until loading is complete. Retry if data is missing.",
       "formerStudent": "Student outside the current roster",
       "formerStudentReason": "Historical allocation: absent from the current roster and ineligible for new allocations.",
       "historicalAllocations": "Includes {{ count }} historical allocations for students outside the current roster. They still count toward the budget and are shown for reference only.",
@@ -17385,7 +17396,7 @@
       "conflict": "The operation conflicts with the current state. Refresh the data and check the result before retrying.",
       "title": "Artificial intelligence",
       "description": "Manage the course's AI usage and budget.",
-      "overview": "Course budget",
+      "overview": "Course budget (cumulative)",
       "total": "Total budget (USD)",
       "spent": "Estimated usage (USD)",
       "available": "Available to allocate (USD)",
@@ -17460,7 +17471,14 @@
       "requiredLegend": "Fields marked with * are required.",
       "topUpReason": "Uniform allocation increase requested by the cohort teacher.",
       "tooMany": "This operation supports up to 500 active students.",
-      "partial": "Top-up confirmed for {{ success }} student(s); {{ failed }} pending. Retry the same amount to continue without repeating confirmed top-ups."
+      "partial": "Top-up confirmed for {{ success }} student(s); {{ failed }} pending. Retry the same amount to continue without repeating confirmed top-ups.",
+      "periodTitle": "Consumption in the period",
+      "appliedRange": "Applied period: from {{ from }} to {{ to }} (UTC).",
+      "periodCost": "Estimated cost in the period (USD)",
+      "overviewHint": "Totals since the course started; they do not change with the selected period.",
+      "rosterLoadingTitle": "Loading the course roster",
+      "rosterIncompleteTitle": "The roster could not be fully loaded",
+      "rosterProgress": "Showing {{ loaded }} of {{ total }} roster students. Allocations remain disabled until loading is complete. Retry if data is missing."
     },
     "preview": {
       "routeTitle": "File preview",
@@ -17560,6 +17578,11 @@
         "maxSize": "Up to {{ mb }} MB",
         "rejectionMessage": "File {{ name }} exceeds the {{ mb }} MB limit. Select a smaller file or compress it before continuing."
       }
+    },
+    "aiSections": {
+      "label": "Course AI sections",
+      "consumption": "Consumption",
+      "credits": "Credits"
     }
   },
   "attemptLaunch": {
@@ -19472,7 +19495,10 @@
   },
   "entityEditor": {
     "challengeSource": "Challenge source",
-    "challengeTabs": { "existing": "Existing challenge", "new": "New challenge" },
+    "challengeTabs": {
+      "existing": "Existing challenge",
+      "new": "New challenge"
+    },
     "newChallengeTitle": "A new challenge is authored in the Motor",
     "newChallengeBody": "The authoring form belongs to the Motor: this button takes you there with what you already chose, and it comes back assigned to this node. This panel does not edit the challenge.",
     "challengeOpening": "Opening the challenge editor…",
@@ -25993,6 +26019,287 @@
       "valueAxisLabel": "Value axis",
       "categoryAxisLabel": "Categories"
     }
+  },
+  "aiCredits": {
+    "retry": "Retry",
+    "loading": "Loading credits…",
+    "unknown": "Unknown",
+    "unknownHint": "There is insufficient evidence; this does not mean zero.",
+    "exactAmount": "Exact amount: {{ value }} credits",
+    "asOf": "Balance observed: {{ date }} UTC",
+    "disabled": {
+      "title": "AI is not enabled for this course",
+      "description": "You can keep using the other course sections."
+    },
+    "balance": {
+      "title": "Current balance",
+      "allocated": "Allocated",
+      "consumed": "Consumed",
+      "reserved": "Reserved",
+      "available": "Available",
+      "debt": "Debt",
+      "commitmentShortfall": "Commitment shortfall",
+      "current": "AI credits are not the course coins.",
+      "notEnforced": "In this course your balance does not limit AI use."
+    },
+    "availability": {
+      "title": "AI assistance availability",
+      "status": {
+        "NOT_ENFORCED": "No credit limit",
+        "INITIALIZATION_REQUIRED": "Account not initialized",
+        "PENDING_COURSE_POOL": "Awaiting course budget",
+        "INSUFFICIENT_BUDGET": "Insufficient balance",
+        "CHECK_ON_REQUEST": "Checked on each request"
+      },
+      "explanation": {
+        "NOT_ENFORCED": "AI assistance in this course is not limited by credits.",
+        "INITIALIZATION_REQUIRED": "Your credit account is not initialized yet. Contact your teaching team.",
+        "PENDING_COURSE_POOL": "Allocation is waiting for the course pool. Contact your teaching team.",
+        "INSUFFICIENT_BUDGET": "The available budget is insufficient for new paid assistance. Contact your teaching team.",
+        "CHECK_ON_REQUEST": "Balance, pricing and capacity are checked when you request assistance. This status does not guarantee the next request can proceed."
+      },
+      "initialization": {
+        "UNINITIALIZED": "Account awaiting initialization.",
+        "PENDING_POOL": "Initialization awaiting course budget.",
+        "READY": "Account initialized."
+      }
+    },
+    "debt": {
+      "title": "Some commitments remain uncovered",
+      "description": "Debt is posted consumption above the allocation. The shortfall also includes reservations: it is not another charge and must not be added to the debt."
+    },
+    "financialQuality": {
+      "title": "Some information is pending or estimated",
+      "pending": "Pending requests: {{ count }}. Later evidence may adjust credits.",
+      "estimated": "Consumption includes estimated settlements.",
+      "partial": "Consumption includes settlements with partial evidence."
+    },
+    "breakdown": {
+      "title": "Recorded totals",
+      "description": "These amounts are already included in the balance; do not add them again.",
+      "historicalConsumption": "Historical consumption",
+      "settledConsumption": "Settled consumption",
+      "topUps": "Top-ups",
+      "settlementAdjustments": "Settlement adjustments",
+      "unavailable": "A complete adjustment breakdown is unavailable. Net consumption remains the amount shown in the balance."
+    },
+    "tokens": {
+      "period": "Reported period: {{ from }} to {{ to }} (UTC).",
+      "input": "Input tokens",
+      "output": "Output tokens",
+      "total": "Total tokens",
+      "incomplete": "Known subtotal · incomplete",
+      "recorded": "Reported total",
+      "attempts": "Recorded requests: {{ recorded }} · partial: {{ partial }} · unknown: {{ unknown }} · pending: {{ pending }}.",
+      "estimates": "Includes estimates",
+      "legacy": "Includes legacy records"
+    },
+    "usage": {
+      "title": "Your AI usage",
+      "description": "Measured in tokens (pieces of text). They are not credits.",
+      "period": "From {{ from }} to {{ to }}",
+      "input": "What you sent",
+      "output": "What the AI answered",
+      "total": "Total"
+    },
+    "period": {
+      "from": "From",
+      "to": "To",
+      "apply": "Apply period",
+      "clear": "Clear dates",
+      "invalid": "Enter both valid dates in order, covering no more than 366 days."
+    },
+    "history": {
+      "view": "History presentation",
+      "cards": "Cards",
+      "list": "List",
+      "emptyTitle": "No records to display",
+      "emptyPage": "This page is empty, but a continuation is available. Select Load more.",
+      "empty": "There are no records in this view yet.",
+      "loaded": "Loaded records: {{ count }}.",
+      "asOf": "Last page observed: {{ date }} UTC. Pages may reflect different moments.",
+      "more": "Load more",
+      "late": "Later evidence"
+    },
+    "direction": {
+      "CREDIT": "Credits returned or added",
+      "DEBIT": "Credits deducted",
+      "NONE": "No posted change",
+      "NOT_POSTED": "Reservation without a posted charge"
+    },
+    "reservation": {
+      "title": "Reservation details",
+      "description": "The reservation is not added to consumption.",
+      "unknownRelease": "The released amount is not fully recorded. It is neither reconstructed nor treated as zero.",
+      "closed": "Recorded closure: {{ date }} UTC."
+    },
+    "reservationStates": {
+      "OPEN": "Open",
+      "CLOSED": "Closed",
+      "HELD": "Held",
+      "NO_RETAINED_BALANCE": "No retained balance",
+      "EXPOSED": "Exposed",
+      "CONFIRMED": "Confirmed",
+      "RELEASED": "Released",
+      "unknown": "State lacks sufficient evidence"
+    },
+    "kinds": {
+      "INITIAL_ALLOCATION": "Initial allocation",
+      "TOP_UP": "Top-up",
+      "ALLOCATION": "Allocation change",
+      "HISTORICAL_CONSUMPTION": "Historical consumption",
+      "CONSUMPTION": "Consumption",
+      "ADJUSTMENT": "Adjustment",
+      "RECONCILIATION": "Reconciliation",
+      "SETTLEMENT": "Settlement",
+      "REQUEST_ENVELOPE": "Request reservation",
+      "ATTEMPT_RETENTION": "Assistance retention",
+      "FIXED_RESERVATION": "Operation reservation",
+      "unknown": "Recorded movement"
+    },
+    "qualities": {
+      "CALCULATED": "Calculated",
+      "ESTIMATED": "Estimated",
+      "PARTIAL": "Partial",
+      "UNKNOWN": "Insufficient evidence",
+      "RECORDED": "Recorded",
+      "CURRENT_STATE": "Current state",
+      "PENDING": "Pending",
+      "unknown": "Quality not reported"
+    },
+    "errors": {
+      "title": "Credits could not be loaded",
+      "authentication": "Your session is unavailable. Sign in again to view your credits."
+    }
+  },
+  "courseAiCredits": {
+    "title": "Credits",
+    "description": "View balances and manage your students’ credit allocations.",
+    "studentTitle": "Student credits",
+    "studentDescription": "Current balance, availability and student history in this course.",
+    "readOnly": "You can view this information, but cannot change it.",
+    "financial": {
+      "title": "Student credits",
+      "current": "The current balance does not change with date filters. Top-ups and adjustments are already included.",
+      "aggregate": "The total does not guarantee funds for each student. Debt and shortfall are shown separately."
+    },
+    "period": {
+      "title": "Activity period",
+      "description": "Without dates: tokens for the current month and all history. Dates include both days and use UTC.",
+      "granularity": "Group evolution by",
+      "day": "Day",
+      "week": "Week",
+      "month": "Month"
+    },
+    "physical": {
+      "title": "AI activity",
+      "separation": "AI cost for the period. Some usage does not debit student credits.",
+      "tokens": "Recorded tokens",
+      "scope": "AI usage for the course or selected student. Includes all attributed activity, beyond assistance.",
+      "group": "Feature / period",
+      "cost": "Cost in USD",
+      "incomplete": "{{ value }} · incomplete subtotal",
+      "quality": "{{ reported }} attempts with reported tokens; {{ estimated }} estimated costs; {{ unknown }} unknown costs.",
+      "domains": "Usage by feature",
+      "evolution": "Evolution by period",
+      "chart": "Reported tokens by period",
+      "chartHint": "Includes tokens with available data. If records are missing, the total may be partial.",
+      "unknownPeriod": "Unidentified period",
+      "empty": "No recorded activity for this period",
+      "tokenDetails": "Token and data quality details",
+      "caveats": "Some records have limited or estimated coverage. See token details."
+    },
+    "students": {
+      "title": "Spend per student",
+      "name": "Student",
+      "unknownName": "Student name unavailable",
+      "namesUnavailable": "Names could not be loaded. Amounts are still available.",
+      "cost": "Spent in the period (USD)",
+      "consumed": "Consumed",
+      "domains": "On what",
+      "moreDomains": "+{{ count }}",
+      "alert": "Status",
+      "noLimit": "In this course credits do not limit AI use.",
+      "noMatches": "No student in the list matches the search.",
+      "creditsTitle": "Credits per student",
+      "allocated": "Allocated",
+      "available": "Available",
+      "noRecords": "No AI records",
+      "noRecordsValue": "—",
+      "noStudents": "No students to show",
+      "uninitialized": "Account not initialized",
+      "noUsage": "No AI use in the period"
+    },
+    "reservation": {
+      "original": "Original amount",
+      "currentHeld": "Currently held",
+      "releasedAmount": "Recorded release"
+    },
+    "layout": {
+      "students": "Students",
+      "activity": "Activity",
+      "history": "History",
+      "balanceTitle": "Current balance",
+      "balanceHint": "Current balance; date filters do not affect it.",
+      "exactBalance": "Exact balance details",
+      "exactHint": "View amounts with all decimal places.",
+      "filterHint": "No date filter",
+      "consumedHint": "Consumed since the start, including adjustments.",
+      "availableHint": "Available now for AI assistance.",
+      "held": "{{ amount }} credits held for pending requests.",
+      "accountDetails": "Account and availability details",
+      "balanceTab": "Exact balance",
+      "movementsTab": "Movements"
+    },
+    "activity": {
+      "show": "Show",
+      "usage": "Features",
+      "movements": "Credit movements",
+      "reservations": "Credit reservations",
+      "reservationHint": "Funds held for pending requests. This is not a charge: they may be used or released when the request closes.",
+      "movementsHint": "Recorded allocations, top-ups, consumption and adjustments.",
+      "periods": "Evolution"
+    },
+    "summary": {
+      "updated": "Updated: {{ date }}"
+    },
+    "balance": {
+      "title": "Course credits",
+      "hint": "Current balance of every student account.",
+      "refreshFailed": "We could not update the credits. Showing the latest data received.",
+      "reservedTitle": "Reserved credits",
+      "equation": "Available = Allocated − Consumed − Reserved. It is computed with exact amounts, so the whole numbers shown may not add up exactly."
+    },
+    "administration": {
+      "title": "Manage credits",
+      "all": "All active students",
+      "allocation": "Set total allocation",
+      "topUp": "Add top-up",
+      "recipient": "Recipient",
+      "chooseStudent": "Find a student",
+      "operation": "Operation",
+      "amount": "Credits",
+      "amountHint": "Enter a positive whole multiple of 10, up to 18 digits, without separators. Example: 50000.",
+      "reason": "Reason",
+      "pendingTitle": "Submission awaiting activation",
+      "pending": "You can prepare an allocation or a top-up, but cannot submit it yet. Credit administration will be available soon.",
+      "allocationHint": "Allocation replaces the total assigned to each recipient. It does not add to the previous balance.",
+      "topUpHint": "A top-up adds this amount to the student’s current allocation.",
+      "singleTopUp": "Top-ups apply to one student at a time. Choose a student to continue.",
+      "incomplete": "Administration requires the complete roster. Retry loading it before continuing.",
+      "readOnly": "You have read-only access. Administration requires a teacher with write permission.",
+      "review": "Review operation",
+      "confirm": "Confirm",
+      "confirmAllocation": "Set the total allocation to {{ credits }} credits for {{ count }} student(s). This replaces their previous allocation.",
+      "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
+      "success": "Operation confirmed. Credit balances are being refreshed.",
+      "saving": "Applying credits…",
+      "invalidCredits": "Enter a positive integer multiple of 10, up to 18 digits, without separators.",
+      "reasonRequired": "Enter the reason for the operation.",
+      "recipientRequired": "Choose a valid recipient.",
+      "fieldInvalid": "Check this field and try again."
+    },
+    "refresh": "Refresh data"
   },
   "roadmapSetup": {
     "title": "Configure roadmaps",
