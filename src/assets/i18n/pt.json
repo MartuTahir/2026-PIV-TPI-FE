@@ -11085,6 +11085,10 @@
         "save": "Salvar",
         "saveReindex": "Salvar e reindexar",
         "saving": "Salvando…",
+        "noFreeSlot": {
+          "title": "Os 3 espaços de candidato estão ocupados",
+          "body": "Para propor este modelo, descarte um dos candidatos que não estejam avaliando e salve novamente. O avaliador em uso não é alterado."
+        },
         "toast": {
           "saved": "{{ name }} atualizado",
           "savedBody": "Usa-se a partir da próxima resposta.",

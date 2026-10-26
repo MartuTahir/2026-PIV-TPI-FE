@@ -24,7 +24,11 @@ import {
   fakeResource,
 } from '../../../09-llm-providers/data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
-import { CourseAssignment, CourseDeployment } from '../../data-access/function-models.models';
+import {
+  CourseAssignment,
+  CourseDeployment,
+  EvaluatorDeployment,
+} from '../../data-access/function-models.models';
 import {
   ChatStreamEvent,
   EmptyChatMessageError,
@@ -102,6 +106,21 @@ describe('LlmFunctionsPanelComponent', () => {
       saveTutor: vi.fn(() => of({})),
       saveSingle: vi.fn(() => of({})),
       proposeEvaluator: vi.fn(() => of({})),
+      // The evaluator in use holds slot 3; slots 1 and 2 are free, as in production on 2026-10-26.
+      listEvaluatorCandidates: vi.fn(() =>
+        of([
+          {
+            id: 'd3',
+            credentialId: 'p2',
+            credentialName: 'Anthropic',
+            modelId: 'claude-haiku-5-5',
+            state: 'ACTIVE',
+            createdAt: '2026-10-01T00:00:00Z',
+            candidateSlot: 3,
+          },
+        ]),
+      ),
+      createEvaluatorCandidate: vi.fn(() => of({ id: 'd10', candidateSlot: 1 })),
       dropEvaluatorCandidate: vi.fn(() => of(undefined)),
       saveForCourse: vi.fn(() => of({})),
       resetForCourse: vi.fn(() => of({})),
@@ -914,6 +933,151 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().EVALUATOR).toEqual({
       principal: 'p1|llama-3.3-70b-versatile',
       backups: [],
+    });
+  });
+
+  describe('proposingThePlatformEvaluator', () => {
+    const slotted = (id: string, candidateSlot: number, modelId = id): EvaluatorDeployment => ({
+      id,
+      credentialId: 'p1',
+      credentialName: 'Groq',
+      modelId,
+      state: 'ENABLED',
+      createdAt: '2026-10-20T00:00:00Z',
+      candidateSlot,
+    });
+
+    it('aNewModel_isRegisteredInTheFirstFreeSlot_thenProposedWithTheReturnedId', () => {
+      render();
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(providers['registerModel']).not.toHaveBeenCalled();
+      expect(models['createEvaluatorCandidate']).toHaveBeenCalledWith(
+        'p1',
+        'llama-3.1-8b-instant',
+        1,
+      );
+      expect(models['proposeEvaluator']).toHaveBeenCalledWith('d10');
+      expect(toast.success).toHaveBeenCalledWith(
+        'Candidato guardado',
+        'Calibralo para que empiece a evaluar.',
+      );
+      expect(resources['candidate'].reload).toHaveBeenCalled();
+      expect(panel.busy().EVALUATOR).toBe(false);
+    });
+
+    it('aModelRegisteredWithoutSlot_getsANewDeploymentInAFreeSlot', () => {
+      render();
+      models['listEvaluatorCandidates'].mockReturnValue(
+        of([slotted('d7', 1, 'other'), slotted('d3', 3, 'claude')]),
+      );
+
+      // d1 was registered through /models: it holds no slot, so it cannot be proposed as it is.
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.3-70b-versatile', backups: [] });
+
+      expect(models['createEvaluatorCandidate']).toHaveBeenCalledWith(
+        'p1',
+        'llama-3.3-70b-versatile',
+        2,
+      );
+      expect(models['proposeEvaluator']).toHaveBeenCalledWith('d10');
+      expect(models['proposeEvaluator']).not.toHaveBeenCalledWith('d1');
+    });
+
+    it('aModelThatAlreadyHoldsASlot_isProposedDirectly', () => {
+      render();
+      models['listEvaluatorCandidates'].mockReturnValue(
+        of([slotted('d7', 2, 'llama-3.1-8b-instant')]),
+      );
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(models['createEvaluatorCandidate']).not.toHaveBeenCalled();
+      expect(providers['registerModel']).not.toHaveBeenCalled();
+      expect(models['proposeEvaluator']).toHaveBeenCalledWith('d7');
+    });
+
+    it('withoutAFreeSlot_registersNothing_andAsksToDropACandidate', () => {
+      const host = render();
+      models['listEvaluatorCandidates'].mockReturnValue(
+        of([slotted('d7', 1), slotted('d8', 2), slotted('d3', 3)]),
+      );
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+      fixture.detectChanges();
+
+      expect(models['createEvaluatorCandidate']).not.toHaveBeenCalled();
+      expect(models['proposeEvaluator']).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(panel.busy().EVALUATOR).toBe(false);
+      const banner = host.querySelector('generic-callout[role="alert"]');
+      expect(banner?.textContent).toContain('Las 3 tarjetas de candidato están ocupadas');
+      expect(banner?.textContent).toContain('descartá uno de los candidatos');
+
+      panel.dropCandidate('d8');
+      fixture.detectChanges();
+
+      expect(panel.evaluatorSlotsFull()).toBe(false);
+      expect(host.querySelector('generic-callout[role="alert"]')).toBeNull();
+    });
+
+    it('neverPicksTheSlotOfTheEvaluatorInUse_evenWhenTheListMissesIt', () => {
+      render();
+      resources['active'].value.set({ ...slotted('d3', 1, 'claude-haiku-5-5'), state: 'ACTIVE' });
+      models['listEvaluatorCandidates'].mockReturnValue(of([]));
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(models['createEvaluatorCandidate']).toHaveBeenCalledTimes(1);
+      expect(models['createEvaluatorCandidate']).toHaveBeenCalledWith(
+        'p1',
+        'llama-3.1-8b-instant',
+        2,
+      );
+    });
+
+    it('aFailedCandidateRead_registersNothing_andExplainsTheFailure', () => {
+      render();
+      models['listEvaluatorCandidates'].mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 503 })),
+      );
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(models['createEvaluatorCandidate']).not.toHaveBeenCalled();
+      expect(models['proposeEvaluator']).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo completar la operación',
+        'No se pudo actualizar la asignación de modelos para la función seleccionada. Reintentá la operación.',
+      );
+      expect(panel.evaluatorSlotsFull()).toBe(false);
+      expect(panel.busy().EVALUATOR).toBe(false);
+    });
+
+    it('theOtherFunctions_stillRegisterThroughModels', () => {
+      render();
+
+      panel.save('TUTOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+      panel.save('MODERATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(providers['registerModel']).toHaveBeenCalledTimes(2);
+      expect(models['saveTutor']).toHaveBeenCalledWith('d9', [], expect.any(String));
+      expect(models['saveSingle']).toHaveBeenCalledWith('MODERATOR', 'd9', expect.any(String));
+      expect(models['listEvaluatorCandidates']).not.toHaveBeenCalled();
+      expect(models['createEvaluatorCandidate']).not.toHaveBeenCalled();
+    });
+
+    it('aCourseEvaluator_staysOnTheCourseAssignment', () => {
+      render(COURSE);
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(providers['registerModel']).toHaveBeenCalled();
+      expect(models['saveForCourse']).toHaveBeenCalledWith('c1', 'EVALUATOR', 'd9', []);
+      expect(models['listEvaluatorCandidates']).not.toHaveBeenCalled();
+      expect(models['createEvaluatorCandidate']).not.toHaveBeenCalled();
+      expect(models['proposeEvaluator']).not.toHaveBeenCalled();
     });
   });
 
