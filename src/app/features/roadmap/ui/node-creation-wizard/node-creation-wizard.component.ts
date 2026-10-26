@@ -47,18 +47,35 @@ import {
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import type {
+  Activity,
+  Connection,
   Difficulty,
   MaterialChoices,
   NewActivity,
   NewSection,
   NodeType,
   PrerequisiteMode,
+  RuleGroup,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
-import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import { isEditableActivity, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
 import type { Biome } from '../../data-access/roadmap/biomes';
+import {
+  canvasVerdictOf,
+  draftToRule,
+  emptyRequirementDraft,
+  invalidDraftLeafIds,
+  invalidMinXpGroupIds,
+  requirementCanvasOf,
+  requirementItemsOf,
+  requirementLeaf,
+  requirementSummary,
+  type RequirementCanvas,
+  type RequirementDraft,
+} from '../../domain/requirement-picker';
 import { type RuleCandidate } from '../../domain/unlock-rules';
 import { BIOME_LABEL } from '../labels';
+import { PrerequisitesStepComponent } from '../prerequisites-step/prerequisites-step.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SectionContentUploaderComponent } from '../../../courses/ui/section-content-uploader/section-content-uploader.component';
 import type {
@@ -72,7 +89,15 @@ import {
   isCreatableNodeType,
 } from './node-creation-wizard.selection';
 
-export type NodeWizardStepId = 'kind' | 'section' | 'type' | 'detail' | 'review' | 'sectionForm';
+export type NodeWizardStepId =
+  'kind' | 'section' | 'type' | 'detail' | 'prerequisites' | 'review' | 'sectionForm';
+
+/**
+ * Placeholder id of the node being created: it has no id until the backend answers, so the
+ * prerequisite canvas places this stand-in in its unit and the shared policy judges every
+ * candidate against it. It never leaves the assistant.
+ */
+export const NEW_NODE_ID = '__wizard-new-node';
 
 /** What the assistant creates: a node inside a unit, or a whole unit (section). */
 export type WizardKind = 'node' | 'section';
@@ -85,6 +110,12 @@ export interface NodeWizardResult {
    * inserted after. The parent chains the prerequisites accordingly.
    */
   position: string;
+  /**
+   * Unlock rule chosen in the «Prerrequisitos» step, nested groups and minimum XP included. The
+   * store saves it right after the node is created (the node has no id before); an empty root
+   * means no prerequisites. Absent keeps the default of the unit order (the node before it).
+   */
+  rule?: RuleGroup;
 }
 
 /** What the assistant emits when creating a unit (section) instead of a node. */
@@ -105,7 +136,7 @@ interface WizardStep {
 
 /** Steps of each kind: a node goes through unit/type/detail/review, a unit has its own form. */
 const STEP_ORDER: Record<WizardKind, readonly NodeWizardStepId[]> = {
-  node: ['kind', 'section', 'type', 'detail', 'review'],
+  node: ['kind', 'section', 'type', 'detail', 'prerequisites', 'review'],
   section: ['kind', 'sectionForm'],
 };
 
@@ -114,6 +145,7 @@ const STEP_LABEL: Record<NodeWizardStepId, string> = {
   section: 'nodeWizard.step.section',
   type: 'nodeWizard.step.type',
   detail: 'nodeWizard.step.detail',
+  prerequisites: 'nodeWizard.step.prerequisites',
   review: 'nodeWizard.step.review',
   sectionForm: 'nodeWizard.step.sectionForm',
 };
@@ -152,8 +184,10 @@ const NAME_MAX = 80;
 const NODE_NAME_MIN = 2;
 
 /**
- * Four-step node creation assistant (HU-01, T-01.5): unit, type, detail and
- * review. Only uses UI kit components and emits the `NewActivity` ready for
+ * Node creation assistant (HU-01, T-01.5): unit, type, detail, prerequisites and
+ * review. The prerequisites step builds the unlock rule with the shared prerequisite policy
+ * (`requirementCanvasOf` around a {@link NEW_NODE_ID} stand-in) and the same draft model as the
+ * requirements picker; the rule travels in {@link NodeWizardResult.rule}. Only uses UI kit components and emits the `NewActivity` ready for
  * `RoadmapStore.addActivity`; the parent saves and closes on the store `onOk`,
  * like the edit dialog (05 S6: never lose typed data on error).
  */
@@ -177,6 +211,7 @@ const NODE_NAME_MIN = 2;
     GenericStepper,
     GenericSwitch,
     GenericTextarea,
+    PrerequisitesStepComponent,
     SectionContentUploaderComponent,
     TPipe,
   ],
@@ -602,8 +637,49 @@ const NODE_NAME_MIN = 2;
             <span class="spacer"></span>
             <generic-button
               variant="primary"
-              (click)="goToStep('review')"
+              (click)="goToStep('prerequisites')"
               [disabled]="!canLeaveDetail()"
+            >
+              {{ 'nodeWizard.nextPrerequisites' | t }}
+            </generic-button>
+          </div>
+        </div>
+      }
+
+      <!-- Paso 5: prerrequisitos del nodo nuevo -->
+      @if (activeStepId() === 'prerequisites') {
+        <div class="pane">
+          <h3>{{ 'nodeWizard.prerequisites.title' | t: { name: newNodeName() } }}</h3>
+          @if (prerequisiteCanvas(); as canvas) {
+            <app-prerequisites-step [canvas]="canvas" [(draft)]="prerequisiteDraftValue" />
+          } @else {
+            <generic-callout
+              tone="info"
+              [live]="false"
+              [title]="'requirementsPicker.noneTitle' | t"
+            >
+              {{ 'nodeWizard.prerequisites.noneBody' | t }}
+            </generic-callout>
+          }
+          @if (prerequisitesBlocked()) {
+            <generic-callout
+              tone="danger"
+              [live]="false"
+              [title]="'nodeWizard.prerequisites.blockedTitle' | t"
+            >
+              {{ prerequisitesBlocked() }}
+            </generic-callout>
+          }
+          <p class="tpi-sr-only" aria-live="polite">{{ prerequisitesBlocked() }}</p>
+          <div class="actions">
+            <generic-button variant="ghost" (click)="goToStep('detail')">
+              {{ 'nodeWizard.backDetail' | t }}
+            </generic-button>
+            <span class="spacer"></span>
+            <generic-button
+              variant="primary"
+              (click)="goToStep('review')"
+              [disabled]="!canCreate()"
             >
               {{ 'nodeWizard.nextReview' | t }}
             </generic-button>
@@ -667,16 +743,20 @@ const NODE_NAME_MIN = 2;
                 <dt>{{ 'nodeWizard.reviewPosition' | t }}</dt>
                 <dd>{{ positionLabel() }}</dd>
               </div>
+              <div>
+                <dt>{{ 'graphEditor.rule.unlocksWith' | t }}</dt>
+                <dd>{{ prerequisiteSummary() || ('requirementsPicker.summaryEmpty' | t) }}</dd>
+              </div>
             </dl>
           </generic-card>
           @if (!canCreate()) {
             <generic-callout tone="danger" [title]="'nodeWizard.missingTitle' | t">
-              {{ 'nodeWizard.missingBody' | t }}
+              {{ prerequisitesBlocked() || ('nodeWizard.missingBody' | t) }}
             </generic-callout>
           }
           <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('detail')">
-              {{ 'nodeWizard.backDetail' | t }}
+            <generic-button variant="ghost" (click)="goToStep('prerequisites')">
+              {{ 'nodeWizard.backPrerequisites' | t }}
             </generic-button>
             <span class="spacer"></span>
             <generic-button
@@ -802,6 +882,12 @@ export class NodeCreationWizardComponent implements OnInit {
     materials: [],
   }));
 
+  /**
+   * Relations of the roadmap, so the shared policy sees the same dependencies as the other
+   * prerequisite editors (cycle check).
+   */
+  readonly connections = input<readonly Connection[]>([]);
+
   /** Whether the course has the platform AI on; with it off, the new node cannot use the AI. */
   readonly aiEnabled = input(true);
 
@@ -891,7 +977,8 @@ export class NodeCreationWizardComponent implements OnInit {
     return STEP_ORDER[this.kind()].map(id => ({
       id,
       label: this.i18n.t(STEP_LABEL[id]),
-      locked: (id === 'detail' || id === 'review') && !this.canLeaveSection(),
+      locked:
+        (id === 'detail' || id === 'prerequisites' || id === 'review') && !this.canLeaveSection(),
     }));
   });
 
@@ -1327,8 +1414,131 @@ export class NodeCreationWizardComponent implements OnInit {
         : this.hasMaterial()),
   );
 
+  // -------------------------------------------------------------------------------------------
+  // «Prerrequisitos»: the rule of the node being created, with the shared policy.
+  // -------------------------------------------------------------------------------------------
+
+  /** Name of the new node as typed, or a neutral one while it has none. */
+  readonly newNodeName = computed(() => {
+    this.i18n.lang();
+    return this.name().trim() || this.i18n.t('nodeWizard.prerequisites.newNode');
+  });
+
+  /**
+   * The course with the new node placed where it goes, so `requirementCanvasOf` and the shared
+   * policy judge every candidate exactly as they would for a saved node. `null` without a unit.
+   */
+  readonly prerequisiteCanvas = computed<RequirementCanvas | null>(() => {
+    const sectionId = this.sectionId();
+    if (!sectionId) return null;
+    const stand: Activity = {
+      id: NEW_NODE_ID,
+      name: this.newNodeName(),
+      type: this.nodeType(),
+      isMandatory: this.isMandatory(),
+      positionX: 0,
+      positionY: 0,
+    };
+    const position = this.effectivePosition();
+    const place = (activities: Activity[]): Activity[] => {
+      const editable = activities.filter(isEditableActivity);
+      let index: number;
+      if (position === '__start' && editable.length > 0) {
+        index = activities.indexOf(editable[0]);
+      } else if (position !== '__start' && position !== '__end') {
+        index = activities.findIndex(activity => activity.id === position) + 1;
+      } else {
+        const last = editable.at(-1);
+        index = last
+          ? activities.indexOf(last) + 1
+          : activities.filter(activity => activity.boundary === 'start').length;
+      }
+      return [...activities.slice(0, index), stand, ...activities.slice(index)];
+    };
+    const sections = this.sections().map(section =>
+      section.id === sectionId ? { ...section, activities: place(section.activities) } : section,
+    );
+    return requirementCanvasOf(sections, 'node', NEW_NODE_ID, this.connections());
+  });
+
+  private readonly prerequisiteVerdictOf = computed(() => {
+    const canvas = this.prerequisiteCanvas();
+    return canvas ? canvasVerdictOf(canvas, 'node') : undefined;
+  });
+
+  /**
+   * The rule the step starts from while the teacher has not touched it: the node before the new
+   * one, as the unit order would chain it, when the policy allows it; otherwise nothing.
+   */
+  private readonly defaultPrerequisiteDraft = computed<RequirementDraft>(() => {
+    const nodes = this.unitNodes();
+    const position = this.effectivePosition();
+    const previous =
+      position === '__start'
+        ? undefined
+        : position === '__end'
+          ? nodes.at(-1)
+          : nodes.find(node => node.id === position);
+    const verdictOf = this.prerequisiteVerdictOf();
+    if (!previous || !verdictOf?.(previous.id).allowed) return emptyRequirementDraft();
+    return { ...emptyRequirementDraft(), operands: [requirementLeaf(previous.id)] };
+  });
+
+  /** What the teacher built; `null` while the step still shows the default. */
+  private readonly editedPrerequisites = signal<RequirementDraft | null>(null);
+  readonly prerequisiteDraft = computed(
+    () => this.editedPrerequisites() ?? this.defaultPrerequisiteDraft(),
+  );
+
+  /** Two-way bridge of the step with the draft: any edit makes it the teacher's own. */
+  get prerequisiteDraftValue(): RequirementDraft {
+    return this.prerequisiteDraft();
+  }
+  set prerequisiteDraftValue(draft: RequirementDraft) {
+    this.editedPrerequisites.set(draft);
+  }
+
+  /** Why the rule cannot be saved yet, in words; empty when it can. */
+  readonly prerequisitesBlocked = computed(() => {
+    this.i18n.lang();
+    const draft = this.prerequisiteDraft();
+    if (invalidMinXpGroupIds(draft).length > 0) return this.i18n.t('requirementsPicker.xpInvalid');
+    const verdictOf = this.prerequisiteVerdictOf();
+    if (verdictOf && invalidDraftLeafIds(draft, verdictOf).length > 0) {
+      return this.i18n.t('requirementsPicker.invalidBlock');
+    }
+    return '';
+  });
+
+  /** The rule as the backend receives it: nested groups kept, leaves in course order. */
+  readonly prerequisiteRule = computed<RuleGroup>(() => {
+    const canvas = this.prerequisiteCanvas();
+    const order = new Map(
+      canvas ? requirementItemsOf(canvas).map(item => [item.id, item.index]) : [],
+    );
+    return draftToRule(this.prerequisiteDraft(), id => order.get(id) ?? 0);
+  });
+
+  /** «Se desbloquea con», for the review step. */
+  readonly prerequisiteSummary = computed(() => {
+    this.i18n.lang();
+    const canvas = this.prerequisiteCanvas();
+    const names = new Map(
+      canvas ? requirementItemsOf(canvas).map(item => [item.id, item.name]) : [],
+    );
+    return requirementSummary(this.prerequisiteDraft(), id => names.get(id) ?? id, {
+      and: this.i18n.t('rulesWizard.group.and'),
+      or: this.i18n.t('rulesWizard.group.or'),
+      xp: minXp => this.i18n.t('graphEditor.rule.xpAtLeast', { xp: minXp }),
+    });
+  });
+
   readonly canCreate = computed(
-    () => !this.challengeAuthoring() && this.canLeaveSection() && this.canLeaveDetail(),
+    () =>
+      !this.challengeAuthoring() &&
+      this.canLeaveSection() &&
+      this.canLeaveDetail() &&
+      !this.prerequisitesBlocked(),
   );
 
   ngOnInit(): void {
@@ -1348,6 +1558,9 @@ export class NodeCreationWizardComponent implements OnInit {
       this.activeStep.set(step.id);
     }
     if (step.id === 'detail' && this.canLeaveSection()) this.activeStep.set(step.id);
+    if (step.id === 'prerequisites' && this.canLeaveSection() && this.canLeaveDetail()) {
+      this.activeStep.set(step.id);
+    }
     if (step.id === 'review' && this.canCreate()) this.activeStep.set(step.id);
   }
 
@@ -1358,6 +1571,9 @@ export class NodeCreationWizardComponent implements OnInit {
       return;
     }
     if (step === 'detail' && this.canLeaveSection()) this.activeStep.set(step);
+    if (step === 'prerequisites' && this.canLeaveSection() && this.canLeaveDetail()) {
+      this.activeStep.set(step);
+    }
     if (step === 'review' && this.canCreate()) this.activeStep.set(step);
   }
 
@@ -1403,6 +1619,11 @@ export class NodeCreationWizardComponent implements OnInit {
       allowedRetries: theory ? undefined : (countOf(this.allowedRetriesField()) ?? undefined),
       timeLimitMinutes: theory ? undefined : (countOf(this.timeLimitField()) ?? undefined),
     };
-    this.completed.emit({ sectionId: this.sectionId(), node, position: this.effectivePosition() });
+    this.completed.emit({
+      sectionId: this.sectionId(),
+      node,
+      position: this.effectivePosition(),
+      rule: this.prerequisiteRule(),
+    });
   }
 }

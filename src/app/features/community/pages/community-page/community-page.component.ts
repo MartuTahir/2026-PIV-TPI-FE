@@ -537,10 +537,11 @@ export class CommunityPageComponent {
     this.requestCloseQuestionDrawer();
   }
 
-  /** The editor already toasts and opens the new post; the feed is reloaded in case it stays. */
+  /** The editor already toasts; the list and the discovery sections reload to show the new post. */
   onQuestionPublished(): void {
     this.isQuestionDrawerOpen.set(false);
     this.feed.reload();
+    this.discovery.reloadAll();
   }
 
   /** The empty-state button of the resolutions tab opens the editor preconfigured for resolutions. */

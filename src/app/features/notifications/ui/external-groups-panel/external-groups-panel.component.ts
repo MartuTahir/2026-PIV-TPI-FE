@@ -93,19 +93,27 @@ export class ExternalGroupsPanelComponent {
     const name = this.courseName().trim();
     return name.length > 0 ? name : this.i18n.t('notifications.externalGroups.title');
   });
-  readonly groupStatus = computed(() => this.groupsResource.value()?.status ?? 'ACTIVE');
+  /**
+   * The saved groups, or nothing while they load or when the read failed. Reading `value()` of a
+   * resource in error throws, so a 403 on this request must never reach it: the template shows its
+   * own error notice, and the rest of the page keeps working.
+   */
+  private readonly groups = computed(() =>
+    this.groupsResource.hasValue() ? this.groupsResource.value() : undefined,
+  );
+  readonly groupStatus = computed(() => this.groups()?.status ?? 'ACTIVE');
   readonly isCampaignClosed = computed(() => this.groupStatus() === 'CLOSED');
-  readonly closedAt = computed(() => this.groupsResource.value()?.closed_at ?? null);
+  readonly closedAt = computed(() => this.groups()?.closed_at ?? null);
   readonly hasActiveChannels = computed(() => {
-    const g = this.groupsResource.value();
+    const g = this.groups();
     return (g?.telegram_ready ?? false) || (g?.discord_ready ?? false);
   });
-  readonly telegramJoinUrl = computed(() => joinUrl(this.groupsResource.value(), 'telegram'));
-  readonly discordJoinUrl = computed(() => joinUrl(this.groupsResource.value(), 'discord'));
+  readonly telegramJoinUrl = computed(() => joinUrl(this.groups(), 'telegram'));
+  readonly discordJoinUrl = computed(() => joinUrl(this.groups(), 'discord'));
 
   constructor() {
     effect(() => {
-      const guildId = this.groupsResource.value()?.discord_guild_id;
+      const guildId = this.groups()?.discord_guild_id;
       const courseId = this.courseId();
       if (!guildId || !courseId || !this.canConfigure()) {
         return;
@@ -137,7 +145,7 @@ export class ExternalGroupsPanelComponent {
   /** Reloads the group status and asks the course list to refresh its badges. */
   refreshStatus(): void {
     this.groupsResource.reload();
-    if (this.groupsResource.value()?.discord_guild_id) {
+    if (this.groups()?.discord_guild_id) {
       this.loadChannels();
     }
     this.refreshed.emit();

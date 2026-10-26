@@ -52,6 +52,7 @@ describe('COURSES_HELP_TOPICS', () => {
       'studentCohortStatus',
       'studentCourseContent',
       'studentCourses',
+      'studentProgressStaff',
       'suspicionAlerts',
     ]);
   });

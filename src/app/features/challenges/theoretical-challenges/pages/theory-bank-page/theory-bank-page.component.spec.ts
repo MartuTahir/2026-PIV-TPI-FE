@@ -210,7 +210,14 @@ describe('TheoryBankPageComponent', () => {
         { provide: ToastService, useValue: toastStub },
         // HU111: the bank is opened from the tab of a course.
         { provide: ActivatedRoute, useValue: courseRoute('course-1') },
-        { provide: CohortContextFacade, useValue: { cohort: courseCohort } },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: courseCohort,
+            isLoading: (): boolean => false,
+            error: (): null => null,
+          },
+        },
       ],
     });
   });

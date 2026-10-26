@@ -185,7 +185,8 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(body).toContain('2. Unidad');
     expect(body).toContain('3. Tipo');
     expect(body).toContain('4. Detalle');
-    expect(body).toContain('5. Revisión');
+    expect(body).toContain('5. Prerrequisitos');
+    expect(body).toContain('6. Revisión');
     expect(body).toContain('¿Qué querés crear?');
   });
 

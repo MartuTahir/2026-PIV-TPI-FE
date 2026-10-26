@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   UNLOCK_PULSE_SECONDS,
+  UNLOCK_RING_COLOR,
   advanceUnlockRing,
   createSelectionRing,
   createUnlockRing,
@@ -10,7 +11,7 @@ import {
 } from './unlock-ring';
 
 describe('selection and unlock markers', () => {
-  it('finishes the green unlock without removing the steady sky-blue selection', () => {
+  it('finishes the magenta unlock without removing the steady sky-blue selection', () => {
     const scene = new THREE.Scene();
     const point = new THREE.Vector3(4, 0, 8);
     const selection = createSelectionRing(point, 1.5);
@@ -18,7 +19,9 @@ describe('selection and unlock markers', () => {
     scene.add(selection.mesh, unlock.mesh);
 
     expect((selection.mesh.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x38bdf8);
-    expect((unlock.mesh.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x22c55e);
+    expect((unlock.mesh.material as THREE.MeshBasicMaterial).color.getHex()).toBe(
+      UNLOCK_RING_COLOR,
+    );
     expect(advanceUnlockRing(unlock, UNLOCK_PULSE_SECONDS)).toBe(true);
     disposeUnlockRing(unlock);
 

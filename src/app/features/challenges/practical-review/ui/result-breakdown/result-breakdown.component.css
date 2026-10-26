@@ -58,7 +58,14 @@
 }
 
 .w-contrib {
-  width: 10rem;
+  width: 11rem;
+}
+
+.row-xp {
+  display: block;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
 }
 
 .table th {

@@ -38,6 +38,7 @@ import {
 
 import { formatInScale, GradeScale, toStoredCents } from '../../data-access/grade-scale';
 import { formatTimeLeft, isCorrectionExpired } from '../../data-access/correction-deadline';
+import { pollEvery } from '../../../../../core/utils/poll-every';
 import { isAlreadySettled, reasonError } from '../../data-access/correction-grading';
 import { gradeError, typedCents } from '../../data-access/grade-input';
 import {
@@ -79,6 +80,22 @@ export const MAX_FEEDBACK_LENGTH = 2000;
 
 /** Statuses after which the answer is no longer this professor's to grade. */
 const STALE_STATUSES = new Set([403, 404, 409]);
+
+/** HU96: how often the page moves its clock, so the deadlines and the handoff do not go stale. */
+const CLOCK_TICK_MS = 60_000;
+
+/** HU96: the service marks the handoff on its sweep, once a minute: read the queue again after it. */
+const HANDOFF_SWEEP_LAG_MS = 120_000;
+
+/** HU96: while answers wait for a deadline, how often the queue is read again. */
+const HANDOFF_REREAD_MS = 300_000;
+
+/** A deadline of a group as the page shows it: the instant, how long is left and the local date. */
+interface GroupDeadline {
+  readonly dueAt: string;
+  readonly timeLeft: string;
+  readonly when: string;
+}
 
 /**
  * The professor's manual correction queue (HU36): the open answers of their
@@ -177,9 +194,15 @@ const STALE_STATUSES = new Set([403, 404, 409]);
             <header class="focus-header">
               <div>
                 <h2 id="focus-title">{{ titleOf(group) }}</h2>
+                @if (teacherDueOf(group); as teacher) {
+                  <p class="group-due">
+                    {{ 'manualCorrection.group.teacherDue' | t: { timeLeft: teacher.timeLeft } }}
+                    <time [attr.datetime]="teacher.dueAt">({{ teacher.when }})</time>
+                  </p>
+                }
                 @if (dueOf(group); as due) {
                   <p class="group-due">
-                    {{ 'manualCorrection.group.due' | t: { timeLeft: due.timeLeft } }}
+                    {{ 'manualCorrection.group.closes' | t: { timeLeft: due.timeLeft } }}
                     <time [attr.datetime]="due.dueAt">({{ due.when }})</time>
                   </p>
                 }
@@ -227,7 +250,12 @@ const STALE_STATUSES = new Set([403, 404, 409]);
                             {{ 'manualCorrection.row.suspect' | t }}
                           </generic-badge>
                         }
-                        @if (answer.item.dueSoon) {
+                        <!-- HU96: once handed to the AI, that says more than "due soon". -->
+                        @if (answer.item.handedToAi) {
+                          <generic-badge tone="gold" appearance="soft" size="sm">
+                            {{ 'manualCorrection.handoff.badge' | t }}
+                          </generic-badge>
+                        } @else if (answer.item.dueSoon) {
                           <generic-badge tone="gold" appearance="soft" size="sm">
                             {{ 'manualCorrection.dueSoon' | t }}
                           </generic-badge>
@@ -287,26 +315,86 @@ const STALE_STATUSES = new Set([403, 404, 409]);
                         [headingLevel]="4"
                       >
                         <div class="column">
-                          @if (answer.item.rubric) {
-                            <div class="rubric-block">
-                              <span class="block-label">
-                                {{ 'manualCorrection.focus.rubric' | t }}
-                              </span>
-                              <p class="rubric-text">{{ answer.item.rubric }}</p>
-                            </div>
-                          }
-                          <app-correction-suggestion
-                            [view]="viewOf(answer.item)"
-                            [scale]="answer.item.gradeScale"
-                            [suspect]="isSuspect(answer.item)"
-                          />
-                          @if (answer.item.handedToAi && !answer.graded) {
-                            <p class="handed">{{ 'manualCorrection.suggestion.handedToAi' | t }}</p>
-                          }
+                          <div class="rubric-block">
+                            <span class="block-label">
+                              {{ 'manualCorrection.focus.rubric' | t }}
+                            </span>
+                            <p class="rubric-text">{{ answer.item.rubric }}</p>
+                          </div>
                         </div>
                       </generic-section-card>
                     }
                   </div>
+
+                  <!-- HU96: the AI suggestion under both columns, with what can be done with it. -->
+                  @if (hasAiBlock(answer)) {
+                    <generic-section-card
+                      [title]="'manualCorrection.suggestion.title' | t"
+                      [headingLevel]="4"
+                    >
+                      <div class="ai-block">
+                        <app-correction-suggestion
+                          [view]="viewOf(answer.item)"
+                          [scale]="answer.item.gradeScale"
+                          [suspect]="isSuspect(answer.item)"
+                        />
+                        <!-- HU96: no date per answer (HU56); the group header has it. -->
+                        @if (answer.item.handedToAi && !answer.graded) {
+                          @if (answer.item.suggestionSettleable) {
+                            <generic-callout
+                              tone="info"
+                              density="compact"
+                              [live]="false"
+                              [title]="'manualCorrection.handoff.settleableTitle' | t"
+                            >
+                              <p>{{ 'manualCorrection.handoff.settleableBody' | t }}</p>
+                            </generic-callout>
+                          } @else {
+                            <generic-callout
+                              tone="warning"
+                              density="compact"
+                              [live]="false"
+                              [title]="'manualCorrection.handoff.manualTitle' | t"
+                            >
+                              <p>{{ handoffBodyOf(answer.item) | t }}</p>
+                            </generic-callout>
+                          }
+                        }
+                        @if (!answer.graded) {
+                          @let points = acceptablePoints(answer.item);
+                          @if (points || justificationOf(answer.item)) {
+                            <div class="ai-actions">
+                              @if (points) {
+                                <generic-button
+                                  variant="secondary"
+                                  [disabled]="submitting() !== null"
+                                  [ariaLabel]="
+                                    'manualCorrection.feedback.acceptLabel' | t: { points }
+                                  "
+                                  (click)="accept(answer.item)"
+                                >
+                                  {{
+                                    submitting() === answer.item.correctionId
+                                      ? ('manualCorrection.saving' | t)
+                                      : ('manualCorrection.feedback.accept' | t)
+                                  }}
+                                </generic-button>
+                              }
+                              @if (justificationOf(answer.item)) {
+                                <generic-button
+                                  variant="ghost"
+                                  size="sm"
+                                  (click)="useAsBase(answer.item)"
+                                >
+                                  {{ 'manualCorrection.feedback.useAsBase' | t }}
+                                </generic-button>
+                              }
+                            </div>
+                          }
+                        }
+                      </div>
+                    </generic-section-card>
+                  }
 
                   @if (answer.graded; as graded) {
                     <div class="graded-summary">
@@ -340,17 +428,6 @@ const STALE_STATUSES = new Set([403, 404, 409]);
                     }
 
                     <div class="feedback-row">
-                      @if (justificationOf(answer.item)) {
-                        <div class="feedback-actions">
-                          <generic-button
-                            variant="ghost"
-                            size="sm"
-                            (click)="useAsBase(answer.item)"
-                          >
-                            {{ 'manualCorrection.feedback.useAsBase' | t }}
-                          </generic-button>
-                        </div>
-                      }
                       <generic-textarea
                         [label]="'manualCorrection.feedback.label' | t"
                         [hint]="'manualCorrection.feedback.hint' | t"
@@ -381,20 +458,6 @@ const STALE_STATUSES = new Set([403, 404, 409]);
                           ) | t
                         }}
                       </generic-button>
-                      @if (acceptablePoints(answer.item); as points) {
-                        <generic-button
-                          variant="secondary"
-                          [disabled]="submitting() !== null"
-                          [ariaLabel]="'manualCorrection.feedback.acceptLabel' | t: { points }"
-                          (click)="accept(answer.item)"
-                        >
-                          {{
-                            submitting() === answer.item.correctionId
-                              ? ('manualCorrection.saving' | t)
-                              : ('manualCorrection.feedback.accept' | t)
-                          }}
-                        </generic-button>
-                      }
                       @if (historyAvailable) {
                         <generic-button
                           variant="ghost"
@@ -483,6 +546,9 @@ const STALE_STATUSES = new Set([403, 404, 409]);
                   @if (periodOf(group); as period) {
                     <p class="card-line">{{ period }}</p>
                   }
+                  @if (teacherDueTextOf(group); as teacher) {
+                    <p class="card-line">{{ teacher }}</p>
+                  }
                   @if (dueTextOf(group); as due) {
                     <p class="card-line">{{ due }}</p>
                   }
@@ -528,6 +594,22 @@ const STALE_STATUSES = new Set([403, 404, 409]);
           [cancelLabel]="'manualCorrection.feedback.replaceCancel' | t"
           (confirmed)="replaceWithBase(target)"
           (cancelled)="baseTarget.set(null)"
+        />
+      }
+
+      <!-- HU96: accepting settles the AI grade, so it asks first. -->
+      @if (acceptTarget(); as target) {
+        <generic-confirm-modal
+          [open]="true"
+          [title]="'manualCorrection.feedback.acceptConfirmTitle' | t"
+          [message]="
+            'manualCorrection.feedback.acceptConfirmMessage'
+              | t: { points: acceptablePoints(target) ?? '', scale: target.gradeScale }
+          "
+          [confirmLabel]="'manualCorrection.feedback.acceptConfirm' | t"
+          [cancelLabel]="'manualCorrection.feedback.acceptCancel' | t"
+          (confirmed)="confirmAccept(target)"
+          (cancelled)="acceptTarget.set(null)"
         />
       }
 
@@ -704,9 +786,18 @@ const STALE_STATUSES = new Set([403, 404, 409]);
         gap: var(--space-2);
       }
 
-      .feedback-actions {
+      /* HU96: the AI suggestion, then what can be done with it. */
+      .ai-block {
+        display: grid;
+        gap: var(--space-3);
+        min-width: 0;
+      }
+
+      .ai-actions {
         display: flex;
-        justify-content: flex-end;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
       }
 
       .page-title {
@@ -879,8 +970,6 @@ const STALE_STATUSES = new Set([403, 404, 409]);
       .rubric-block {
         display: grid;
         gap: var(--space-1);
-        padding-bottom: var(--space-3);
-        border-bottom: 1px solid var(--tpi-border);
       }
 
       .block-label {
@@ -947,11 +1036,6 @@ const STALE_STATUSES = new Set([403, 404, 409]);
         font-size: var(--fs-small);
       }
 
-      .handed {
-        margin: 0;
-        font-size: var(--fs-small);
-        color: var(--tpi-text-secondary);
-      }
       .answer-header-actions {
         display: flex;
         align-items: center;
@@ -1044,6 +1128,16 @@ export class ManualCorrectionPageComponent {
   readonly showTheoryNav = input(true);
 
   protected readonly service = inject(ManualCorrectionService);
+
+  /** HU96: the clock the deadlines read, moved every minute so they never go stale on screen. */
+  protected readonly now = signal(Date.now());
+
+  /** HU96: when the clock last read the queue again. */
+  private lastRead = Date.now();
+
+  constructor() {
+    pollEvery(() => this.tick(), { intervalMs: CLOCK_TICK_MS });
+  }
 
   /** Whether the "Historial" action is shown: hidden until the back ships it (HU34). */
   protected readonly historyAvailable = inject(CORRECTION_HISTORY_AVAILABLE);
@@ -1163,18 +1257,42 @@ export class ManualCorrectionPageComponent {
   }
 
   /**
-   * Whether the answer has a "how to grade it" column: a rubric, a suggestion
-   * or a notice to read beside the answer (HU123).
+   * Whether the answer has a "how to grade it" column beside it: the rubric (HU123).
+   * The AI suggestion goes under both columns (HU96).
    * @param item the answer
-   * @returns false when there is nothing to show but the answer
+   * @returns false when the question has no rubric
    */
   protected hasCriteria(item: PendingCorrection): boolean {
+    return !!item.rubric;
+  }
+
+  /**
+   * HU96: whether the answer has an AI card under the columns: a suggestion, a notice
+   * about it, or the handoff of a pending answer.
+   * @param answer the answer, graded in this visit or not
+   * @returns false when there is nothing of the AI to show
+   */
+  protected hasAiBlock(answer: QueueAnswer): boolean {
     return (
-      !!item.rubric ||
-      this.viewOf(item).kind !== 'none' ||
-      this.isSuspect(item) ||
-      !!item.handedToAi
+      this.viewOf(answer.item).kind !== 'none' ||
+      this.isSuspect(answer.item) ||
+      (!!answer.item.handedToAi && !answer.graded)
     );
+  }
+
+  /**
+   * HU96: what the warning of a handed answer the system will not settle says, by
+   * what the professor can do with its suggestion.
+   * @param item the handed answer
+   * @returns the text key: accept the AI grade, grade one suggested by terms, or grade it by hand
+   */
+  protected handoffBodyOf(item: PendingCorrection): string {
+    if (this.acceptablePoints(item)) {
+      return 'manualCorrection.handoff.confirmBody';
+    }
+    return this.viewOf(item).kind === 'terms'
+      ? 'manualCorrection.handoff.termsBody'
+      : 'manualCorrection.handoff.manualBody';
   }
 
   /**
@@ -1262,40 +1380,105 @@ export class ManualCorrectionPageComponent {
   }
 
   /**
-   * HU82: when the closest correction of a group expires. Each answer only says
-   * whether it is due soon (HU56), so the instant comes from the counts.
+   * HU82 / HU96: the last moment to grade the closest answer of a group. Each
+   * answer only says whether it is due soon (HU56), so the instant comes from the counts.
+   * @param group the group
+   * @returns the cutoff, how long is left and the local date, or null
+   */
+  protected dueOf(group: QueueGroup): GroupDeadline | null {
+    return group.dueAt ? this.deadlineAt(group.dueAt) : null;
+  }
+
+  /**
+   * HU96: the professor's own deadline of a group, only while it is ahead. After
+   * it the answers go to the AI and only the cutoff of {@link dueOf} is left.
    * @param group the group
    * @returns the deadline, how long is left and the local date, or null
    */
-  protected dueOf(group: QueueGroup): { dueAt: string; timeLeft: string; when: string } | null {
-    if (!group.dueAt) {
+  protected teacherDueOf(group: QueueGroup): GroupDeadline | null {
+    if (!group.teacherDueAt || new Date(group.teacherDueAt).getTime() <= this.now()) {
       return null;
     }
+    return this.deadlineAt(group.teacherDueAt);
+  }
+
+  /**
+   * HU96: moves the clock and, when a professor deadline was crossed since the last tick, reads
+   * the queue again, so the handed answers show it without a reload. It reads again once the
+   * service's sweep has surely marked them, since the mark is not instant.
+   */
+  private tick(): void {
+    const previous = this.now();
+    const current = Date.now();
+    this.now.set(current);
+    // A failed read makes `value()` throw: retry it on the same schedule instead of reading the groups.
+    const failed = !!this.service.pending.error() || !!this.service.pendingByContent.error();
+    const groups = failed ? [] : this.groups();
+    const crossed = groups.some(group => {
+      const instants: number[] = [];
+      if (group.teacherDueAt) {
+        const teacherDueAt = new Date(group.teacherDueAt).getTime();
+        instants.push(teacherDueAt, teacherDueAt + HANDOFF_SWEEP_LAG_MS);
+      }
+      // The real cutoff: from then on the service takes those answers out of the queue.
+      if (group.dueAt) {
+        instants.push(new Date(group.dueAt).getTime());
+      }
+      return instants.some(at => previous < at && at <= current);
+    });
+    // The count brings only the closest deadlines of a content: a later submission of the same
+    // content is caught by reading again now and then while anything is pending.
+    const waiting = groups.some(
+      group => (group.teacherDueAt !== null || group.dueAt !== null) && group.pending.length > 0,
+    );
+    const stale = (failed || waiting) && current - this.lastRead >= HANDOFF_REREAD_MS;
+    if ((crossed || stale) && !this.service.pending.isLoading()) {
+      this.lastRead = current;
+      this.service.reload();
+    }
+  }
+
+  /**
+   * The cutoff of a group as one line, for its card (HU123, HU96).
+   * @param group the group
+   * @returns e.g. "La corrección cierra en 5 h (25/10, 18:00)", or empty without one
+   */
+  protected dueTextOf(group: QueueGroup): string {
+    const due = this.dueOf(group);
+    return due
+      ? this.i18n.t('manualCorrection.group.closesWithDate', {
+          timeLeft: due.timeLeft,
+          when: due.when,
+        })
+      : '';
+  }
+
+  /**
+   * HU96: the professor's deadline of a group as one line, for its card.
+   * @param group the group
+   * @returns e.g. "Tu plazo vence en 2 días (24/10, 18:00)", or empty once it passed
+   */
+  protected teacherDueTextOf(group: QueueGroup): string {
+    const due = this.teacherDueOf(group);
+    return due
+      ? this.i18n.t('manualCorrection.group.teacherDueWithDate', {
+          timeLeft: due.timeLeft,
+          when: due.when,
+        })
+      : '';
+  }
+
+  private deadlineAt(dueAt: string): GroupDeadline {
     return {
-      dueAt: group.dueAt,
-      timeLeft: formatTimeLeft(this.i18n, group.dueAt, new Date()),
-      when: new Date(group.dueAt).toLocaleString(this.i18n.locale(), {
+      dueAt,
+      timeLeft: formatTimeLeft(this.i18n, dueAt, new Date(this.now())),
+      when: new Date(dueAt).toLocaleString(this.i18n.locale(), {
         day: '2-digit',
         month: '2-digit',
         hour: '2-digit',
         minute: '2-digit',
       }),
     };
-  }
-
-  /**
-   * The deadline of a group as one line, for its card (HU123).
-   * @param group the group
-   * @returns e.g. "Vence en 5 h (25/10, 18:00)", or empty without a deadline
-   */
-  protected dueTextOf(group: QueueGroup): string {
-    const due = this.dueOf(group);
-    return due
-      ? this.i18n.t('manualCorrection.group.dueWithDate', {
-          timeLeft: due.timeLeft,
-          when: due.when,
-        })
-      : '';
   }
 
   /**
@@ -1482,11 +1665,23 @@ export class ManualCorrectionPageComponent {
     }
   }
 
+  /** HU96: the answer whose AI grade is being confirmed, while the confirmation is open. */
+  protected readonly acceptTarget = signal<PendingCorrection | null>(null);
+
   /**
-   * Settles the grade Tema 07 suggests, with the feedback if any (HU123).
+   * HU96: asks before settling the AI grade, which the student then sees.
    * @param item the answer to grade
    */
   protected accept(item: PendingCorrection): void {
+    this.acceptTarget.set(item);
+  }
+
+  /**
+   * Settles the grade Tema 07 suggests, with the feedback if any (HU123), once confirmed (HU96).
+   * @param item the answer to grade
+   */
+  protected confirmAccept(item: PendingCorrection): void {
+    this.acceptTarget.set(null);
     this.startSaving(item);
     this.service
       .acceptSuggestion(item.correctionId, this.feedbacks()[item.correctionId])
@@ -1635,7 +1830,7 @@ export class ManualCorrectionPageComponent {
     const rawMessage = (
       (response.error as { message?: string } | null)?.message ?? ''
     ).toLowerCase();
-    if (isCorrectionExpired(response)) {
+    if (isCorrectionExpired(error)) {
       this.expired.set(true);
       this.service.reload();
       afterNextRender(() => this.expiredNotice()?.nativeElement.focus(), {
