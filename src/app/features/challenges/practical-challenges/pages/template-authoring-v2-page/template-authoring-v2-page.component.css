@@ -530,6 +530,7 @@ app-authoring-worktree {
   margin: 0;
   color: var(--tpi-text-secondary);
 }
+
 .statement-preview {
   overflow: auto;
   padding: var(--space-4);

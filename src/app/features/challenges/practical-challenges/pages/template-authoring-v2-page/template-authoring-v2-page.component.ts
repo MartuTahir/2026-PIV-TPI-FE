@@ -352,10 +352,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     genericButton
                     type="button"
                     class="preview-draft"
-                  <button
-                    genericButton
-                    type="button"
-                    class="preview-draft"
                     variant="ghost"
                     size="md"
                     [disabled]="
