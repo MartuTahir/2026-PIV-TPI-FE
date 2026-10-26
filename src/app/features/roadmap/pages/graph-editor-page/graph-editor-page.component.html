@@ -170,9 +170,9 @@
           <div class="panel-body">
             <p class="kicker">{{ 'graphEditor.pending.newTitle' | t }}</p>
             <h3 id="graph-panel-title" class="edge-ends" tabindex="-1">
-              <span class="edge-node">{{ ends.target }}</span>
-              <span class="edge-verb">↓ {{ pendingChoice()?.label }}</span>
-              <span class="edge-node">{{ ends.source }}</span>
+              <span class="edge-node">{{ ends.top }}</span>
+              <span class="edge-verb">{{ ends.arrow }} {{ pendingChoice()?.label }}</span>
+              <span class="edge-node">{{ ends.bottom }}</span>
             </h3>
             <generic-select
               variant="native"

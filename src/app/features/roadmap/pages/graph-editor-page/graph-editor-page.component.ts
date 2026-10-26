@@ -1041,14 +1041,27 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   );
 
   /**
-   * The requirements set aside by «Automático», back if the teacher changes their mind. `drafted`
-   * tells whether they were an unsaved draft (put back) or the saved rule (the empty draft is just
-   * dropped). Cleared with the owner, by «Descartar» and once the draft asks for something again.
+   * The requirements set aside by «Automático», per node, back if the teacher changes their mind.
+   * `drafted` tells whether they were an unsaved draft (put back) or the saved rule (the empty
+   * draft is just dropped). Kept per node like the drafts themselves, so visiting another node and
+   * coming back still restores them; cleared by «Descartar», by leaving with discard, and once that
+   * node's draft asks for something again.
    */
-  private readonly stashedDraft = linkedSignal<
-    string | null,
-    { readonly draft: RequirementDraft; readonly drafted: boolean } | null
-  >({ source: this.selectedId, computation: () => null });
+  private readonly stashes = signal<
+    ReadonlyMap<string, { readonly draft: RequirementDraft; readonly drafted: boolean }>
+  >(new Map());
+
+  /** Sets or clears (`null`) the «Automático» stash of one node. */
+  private setStash(
+    ownerId: string,
+    stash: { readonly draft: RequirementDraft; readonly drafted: boolean } | null,
+  ): void {
+    if (!stash && !this.stashes().has(ownerId)) return;
+    const next = new Map(this.stashes());
+    if (stash) next.set(ownerId, stash);
+    else next.delete(ownerId);
+    this.stashes.set(next);
+  }
 
   /** Options of «¿Cómo se desbloquea?». */
   readonly unlockOptions = computed<GenericRadioOption[]>(() => [
@@ -1145,13 +1158,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.closePicker();
       // Nothing to set aside: the draft already asks for nothing.
       if (isOpenDraft(draft)) return;
-      this.stashedDraft.set({ draft, drafted: this.drafts().has(id) });
+      this.setStash(id, { draft, drafted: this.drafts().has(id) });
       this.commit({ op: 'AND', minXpText: '', operands: [] });
       this.activeGroup.set(ROOT_GROUP);
       return;
     }
-    const stash = this.stashedDraft();
-    this.stashedDraft.set(null);
+    const stash = this.stashes().get(id);
+    this.setStash(id, null);
     // Nothing was set aside: «Con requisitos» starts from the empty draft.
     if (!stash) return;
     // A stashed draft is written back; a stashed saved rule returns by dropping the empty draft.
@@ -1260,7 +1273,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (!id) return;
     this.dropDraft(id);
     this.unlockIntent.set('auto');
-    this.stashedDraft.set(null);
+    this.setStash(id, null);
     this.closePicker();
     this.announce('graphEditor.announce.discarded');
   }
@@ -1364,7 +1377,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     else next.set(ownerId, draft);
     this.drafts.set(next);
     // Asking for something again makes the «Automático» stash obsolete.
-    if (ownerId === this.selectedId() && !isOpenDraft(draft)) this.stashedDraft.set(null);
+    if (!isOpenDraft(draft)) this.setStash(ownerId, null);
     // A dissolved or emptied group can no longer receive requirements: back to the root.
     if (ownerId === this.selectedId() && !draftHasGroup(draft, this.activeGroup())) {
       this.activeGroup.set(ROOT_GROUP);
@@ -1571,9 +1584,16 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   readonly pendingEnds = computed(() => {
     const pending = this.pending();
-    return pending && this.pendingInInspector()
-      ? { source: this.nameOf(pending.from), target: this.nameOf(pending.to) }
-      : null;
+    if (!pending || !this.pendingInInspector()) return null;
+    // Same orientation as the saved relation view (`edgeView`): a requirement reads «dependent ↓
+    // Requiere prerequisite»; an informational relation reads «source ↓ type target», with ↕ when
+    // it has no direction.
+    const requires = this.pendingType() === 'REQUIRES';
+    return {
+      top: this.nameOf(requires ? pending.to : pending.from),
+      bottom: this.nameOf(requires ? pending.from : pending.to),
+      arrow: this.pendingType() === 'RELATED_TO' ? '↕' : '↓',
+    };
   });
 
   /**
@@ -2170,7 +2190,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   resolveLeave(leave: boolean): void {
     this.confirmLeave.set(false);
-    if (leave) this.drafts.set(new Map());
+    if (leave) {
+      this.drafts.set(new Map());
+      this.stashes.set(new Map());
+    }
     this.leaveResolver?.(leave);
     this.leaveResolver = undefined;
     this.leaveDecision = undefined;

@@ -53,7 +53,7 @@ import {
 } from '../../domain/prerequisite-policy';
 import { savedNodeRuleOf } from '../../domain/graph-editor-projection';
 import { regionThemeOf } from '../../domain/region-theme';
-import { combinedRuleOf, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
+import { combinedRuleOf, needsRuleTree, parseMinXp, ruleLeaves } from '../../domain/rule-tree';
 import {
   addEmptyDraftGroup,
   applyCandidateBatch,
@@ -110,7 +110,17 @@ interface UnitContent {
  * here (the save still refuses text that is not a whole number).
  */
 function isOpenDraft(draft: RequirementDraft): boolean {
-  return draft.operands.length === 0 && !(Number(draft.minXpText) > 0);
+  return draft.operands.length === 0 && !(validMinXp(draft.minXpText) > 0);
+}
+
+/**
+ * The minimum XP the save would actually send: a whole number of 0 or more, read with the same
+ * `parseMinXp` the save uses, so the summary never announces a value the save refuses. Anything
+ * else (blank, negative, decimal, text) reads as 0.
+ */
+function validMinXp(text: string): number {
+  const xp = parseMinXp(text);
+  return xp !== undefined && Number.isFinite(xp) ? xp : 0;
 }
 
 /**
@@ -666,7 +676,8 @@ export class RequirementsPickerPageComponent {
    * words and «Editar combinación».
    */
   readonly hasGroups = computed(() =>
-    this.draft().operands.some(operand => operand.kind === 'group'),
+    // An empty group is dropped by the save, so it does not make the rule a combined one.
+    this.draft().operands.some(operand => operand.kind === 'group' && operand.operands.length > 0),
   );
 
   /** Count line at the top of the panel: no, one or several units or nodes picked. */
@@ -769,7 +780,7 @@ export class RequirementsPickerPageComponent {
         ),
       };
     }
-    const xp = Number(draft.minXpText);
+    const xp = validMinXp(draft.minXpText);
     const xpText = xp > 0 ? this.i18n.t('requirementsPicker.xpValue', { xp }) : '';
     const n = this.leafIds().length;
     // A combined rule is not a count of picks: it is read out in words instead.
@@ -815,7 +826,11 @@ export class RequirementsPickerPageComponent {
         { items: node.operands.map(describe).join(joiner(node.op)) },
       );
     };
-    return draft.operands.map(describe).join(joiner(draft.op));
+    // Empty groups are dropped by the save, so they are left out of the words too.
+    const kept = draft.operands.filter(
+      operand => operand.kind === 'leaf' || operand.operands.length > 0,
+    );
+    return kept.map(describe).join(joiner(draft.op));
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -1056,6 +1071,14 @@ export class RequirementsPickerPageComponent {
    */
   save(): void {
     if (this.saving()) return;
+    // An invalid minimum is checked first: `draftToRule` drops it, so on its own it would not
+    // count as a change and the screen would leave silently, losing what was typed.
+    if (invalidMinXpGroupIds(this.draft()).length > 0) {
+      this.invalidXp.set(true);
+      this.saveError.set(this.i18n.t('requirementsPicker.xpInvalid'));
+      this.announcement.set(this.i18n.t('requirementsPicker.xpInvalid'));
+      return;
+    }
     if (!this.dirty()) {
       this.leave();
       return;
@@ -1065,12 +1088,6 @@ export class RequirementsPickerPageComponent {
       this.saveError.set(this.i18n.t('requirementsPicker.invalidBlock'));
       this.announcement.set(this.i18n.t('requirementsPicker.invalidBlock'));
       this.focusById('requirements-rule-title');
-      return;
-    }
-    if (invalidMinXpGroupIds(this.draft()).length > 0) {
-      this.invalidXp.set(true);
-      this.saveError.set(this.i18n.t('requirementsPicker.xpInvalid'));
-      this.announcement.set(this.i18n.t('requirementsPicker.xpInvalid'));
       return;
     }
     const rule = draftToRule(this.draft(), id => this.positions().get(id) ?? 0);
