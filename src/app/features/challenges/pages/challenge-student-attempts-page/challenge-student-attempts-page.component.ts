@@ -50,6 +50,9 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 export type AttemptFilterOption =
   'ALL' | 'PASSED' | 'NOT_PASSED' | 'AWAITING_CORRECTION' | 'STARTED' | 'CLOSED';
 
+/** Attempts per page, the same as the challenge catalog table. */
+export const ATTEMPTS_PAGE_SIZE = 5;
+
 @Component({
   selector: 'app-challenge-student-attempts-page',
   standalone: true,
@@ -116,7 +119,7 @@ export class ChallengeStudentAttemptsPageComponent {
   readonly assignmentError = signal<unknown>(null);
 
   readonly page = signal(0);
-  readonly pageSize = signal(5);
+  readonly pageSize = signal(ATTEMPTS_PAGE_SIZE);
 
   readonly attemptsResource = this.attemptsService.getAttemptsResource(
     this.courseId,
@@ -131,8 +134,8 @@ export class ChallengeStudentAttemptsPageComponent {
   );
 
   /**
-   * True when the backend answered with a page. A backend that still returns
-   * the whole list keeps the in-memory filter and slice as a fallback.
+   * True when the backend answered with a page, an empty one (`totalElements: 0`) included. A
+   * backend that still returns the whole list keeps the in-memory filter and slice as a fallback.
    */
   readonly isServerPaged = computed(() => this.attemptsResource.value()?.totalElements != null);
 
@@ -630,9 +633,12 @@ export class ChallengeStudentAttemptsPageComponent {
     const parsed = new Date(isoDate);
     if (Number.isNaN(parsed.getTime())) return '—';
 
-    return new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en', {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    }).format(parsed);
+    return new Intl.DateTimeFormat(
+      this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en',
+      {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      },
+    ).format(parsed);
   }
 }

@@ -1927,31 +1927,83 @@ describe('ChallengeContentPageComponent', () => {
       expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
     });
 
-    it('does not gate SQL authoring on Git provisioning or start Git polling', () => {
+    it('treats the transient provisioning 409 as preparing, then reloads and shows the editor once READY', () => {
       vi.useFakeTimers();
       try {
-        seedSql([]);
+        serviceStub.provisioningStatus.mockReturnValue(
+          of({ status: 'READY', retryable: true, errorCode: null, baselineMatches: null }),
+        );
+        serviceStub.challenge.hasValue = (): boolean => true;
         serviceStub.challenge.value = (): unknown => ({
           ...readyChallenge,
           type: ChallengeType.SqlQuery,
           language: 'SQL',
           provisioningStatus: 'PROVISIONING',
         });
-        fixture.destroy();
-        fixture = TestBed.createComponent(ChallengeContentPageComponent);
+        serviceStub.templateFiles.error = (): unknown => ({
+          status: 409,
+          error: { type: 'https://tpi.utn.frc/errors/challenge-provisioning' },
+        });
+        // The reload re-reads the template, which now answers the files.
+        serviceStub.reload.mockImplementation(() => {
+          serviceStub.templateFiles.error = (): unknown => undefined;
+          serviceStub.templateFiles.hasValue = (): boolean => true;
+          serviceStub.templateFiles.value = (): unknown => [];
+        });
         fixture.componentRef.setInput('challengeId', 'challenge-1');
         fixture.detectChanges();
-        vi.advanceTimersByTime(10000);
+
+        expect(fixture.componentInstance.repositoryPending()).toBe(true);
+        expect(nativeText()).toContain('Creando el repositorio en GitHub');
+        expect(nativeText()).not.toContain('No se pudo cargar el desafío');
+        expect(serviceStub.reload).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1000);
         fixture.detectChanges();
 
+        expect(serviceStub.provisioningStatus).toHaveBeenCalledWith('challenge-1');
+        expect(serviceStub.reload).toHaveBeenCalled();
         expect(fixture.componentInstance.repositoryPending()).toBe(false);
+        expect(nativeText()).not.toContain('No se pudo cargar el desafío');
         expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
-        expect(serviceStub.provisioningStatus).not.toHaveBeenCalled();
-        fixture.destroy();
       } finally {
         vi.useRealTimers();
       }
     });
+
+    it('waits on a files 409 even when the detail carries no provisioning status', () => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: ChallengeType.SqlQuery,
+        language: 'SQL',
+        provisioningStatus: undefined,
+      });
+      serviceStub.templateFiles.error = (): unknown => ({
+        status: 409,
+        error: { type: 'https://tpi.utn.frc/errors/challenge-provisioning' },
+      });
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('Creando el repositorio en GitHub');
+      expect(nativeText()).not.toContain('No se pudo cargar el desafío');
+    });
+
+    it('still reports a files failure that is not the provisioning refusal', () => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: ChallengeType.SqlQuery,
+        language: 'SQL',
+      });
+      serviceStub.templateFiles.error = (): unknown => ({ status: 500, error: {} });
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('No se pudo cargar el desafío');
+    });
+
     it('shows the SQL key editor instead of the project editor', () => {
       seedSql([{ path: 'README.md', content: '# Suma\n\nConsigna\n' }]);
       const page = fixture.componentInstance;

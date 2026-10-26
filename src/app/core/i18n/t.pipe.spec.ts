@@ -9,6 +9,7 @@ import { TPipe } from './t.pipe';
 const TEXTS: Record<LangCode, Record<string, string>> = {
   es: { 'navbar.home': 'Inicio', greeting: 'Hola {{ name }}' },
   en: { 'navbar.home': 'Home', greeting: 'Hello {{ name }}' },
+  pt: { 'navbar.home': 'Início', greeting: 'Olá {{ name }}' },
 };
 
 /** Per-language port so the spec can observe the text changing. */

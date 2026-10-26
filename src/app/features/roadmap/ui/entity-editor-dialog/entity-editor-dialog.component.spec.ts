@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -1109,6 +1109,64 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
     });
   });
 
+  it('shows the returned challenge even when the published catalog is empty, preserving the node title', async () => {
+    await openNode(EMPTY_POOL, 'returned-draft');
+    fixture.componentRef.setInput('initialChallengeTitle', 'Desafío independiente');
+    fixture.componentRef.setInput('initialAvailable', false);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Desafío independiente');
+    expect(text).toContain(es.entityEditor.challengeList.emptyBody);
+    expect(component.title()).toBe('CI/CD');
+    expect(component.challengeId()).toBe('returned-draft');
+    expect(component.available()).toBe(false);
+    const result = emitted();
+    expect(result?.title).toBe('CI/CD');
+    expect(result?.challengeId).toBe('returned-draft');
+    expect(result?.available).toBe(false);
+  });
+
+  it('keeps the reading source selector separate from the challenge source and preserves rich drafts', async () => {
+    await openNode(EMPTY_POOL);
+    fixture.componentRef.setInput('canAddResource', true);
+    component.title.set('Nodo independiente');
+    component.richContentSources.set({ html: '<p>Contenido HTML</p>', markdown: '# Contenido MD' });
+    component.nodeType.set('theory');
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-option-cards.material-source'),
+    ).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      es.entityEditor.challengeSource,
+    );
+    component.nodeType.set('practical-challenge');
+    component.setChallengeTab('new');
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-option-cards.material-source'),
+    ).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      es.entityEditor.newChallengeTitle,
+    );
+    expect(component.title()).toBe('Nodo independiente');
+    expect(component.richContentSources()).toEqual({
+      html: '<p>Contenido HTML</p>',
+      markdown: '# Contenido MD',
+    });
+  });
+
+  it('blocks save during either a resource upload or challenge authoring', async () => {
+    await openNode(CHALLENGE_POOL, '22222222-2222-2222-2222-222222222222');
+    component.uploadingResource.set(true);
+    expect(component.canSave()).toBe(false);
+    component.uploadingResource.set(false);
+    expect(component.canSave()).toBe(true);
+    fixture.componentRef.setInput('challengeAuthoring', true);
+    fixture.detectChanges();
+    expect(component.canSave()).toBe(false);
+  });
+
   it('offers authoring a new challenge from the node draft and hands over what was typed', async () => {
     await openNode(EMPTY_POOL);
     component.title.set('Nuevo desafío');
@@ -1116,6 +1174,8 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
     fixture.detectChanges();
     let result: EditorResult | undefined;
     component.createChallenge.subscribe(r => (result = r));
+    component.setChallengeTab('new');
+    fixture.detectChanges();
     const button = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
     ).find(b => b.textContent?.includes('Crear un desafío nuevo'));
@@ -1139,15 +1199,35 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
     expect(buttons.some(label => label.includes('Crear un desafío nuevo'))).toBe(false);
   });
 
-  it('does not offer it when editing a node that already exists', async () => {
+  it('keeps the authoring action inside the new source when editing an existing node', async () => {
     await openNode(EMPTY_POOL);
     fixture.componentRef.setInput('isNew', false);
+    component.setChallengeTab('new');
     fixture.detectChanges();
 
     const buttons = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
     ).map(b => b.textContent ?? '');
-    expect(buttons.some(label => label.includes('Crear un desafío nuevo'))).toBe(false);
+    expect(buttons.some(label => label.includes('Crear un desafío nuevo'))).toBe(true);
+  });
+
+  it('keeps the chosen challenge across source changes without saving a hidden choice', async () => {
+    await openNode(CHALLENGE_POOL, '22222222-2222-2222-2222-222222222222');
+    component.setChallengeTab('new');
+    expect(component.canSave()).toBe(false);
+    component.setChallengeTab('existing');
+    expect(component.challengeId()).toBe('22222222-2222-2222-2222-222222222222');
+    expect(component.canSave()).toBe(true);
+  });
+
+  it('ignores repeated authoring while navigation is pending', async () => {
+    await openNode(EMPTY_POOL);
+    fixture.componentRef.setInput('challengeAuthoring', true);
+    let emissions = 0;
+    component.createChallenge.subscribe(() => emissions++);
+    component.requestNewChallenge();
+    expect(emissions).toBe(0);
+    expect(component.canSave()).toBe(false);
   });
 
   it('does not offer saving when the Motor has no challenge of that type', async () => {
@@ -1378,6 +1458,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     component.title.set('');
     let handed: EditorResult | undefined;
     component.createChallenge.subscribe(r => (handed = r));
+    component.setChallengeTab('new');
+    fixture.detectChanges();
 
     const button = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
@@ -1387,5 +1469,38 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
 
     // The node name is only required when the node is saved, not to open the challenge form.
     expect(handed?.title).toBe('');
+  });
+});
+
+describe('EntityEditorDialogComponent — portal input binding', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), { provide: ComponentFixtureAutoDetect, useValue: false }],
+    });
+  });
+
+  it('restores general information when portal inputs bind after construction microtasks', async () => {
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    // CDK can construct the view before the parent has bound the restored node inputs.
+    await Promise.resolve();
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialTitle', 'Nodo de prueba');
+    fixture.componentRef.setInput('initialDescription', 'Descripción del nodo');
+    fixture.componentRef.setInput('initialChallengeId', 'created-draft');
+    fixture.componentRef.setInput('initialChallengeTitle', 'Otro nombre del desafío');
+    fixture.componentRef.setInput('initialAvailable', false);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.title()).toBe('Nodo de prueba');
+    expect(fixture.componentInstance.description()).toBe('Descripción del nodo');
+    expect(fixture.componentInstance.challengeId()).toBe('created-draft');
+    const titleInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'generic-input input',
+    );
+    expect(titleInput?.value).toBe('Nodo de prueba');
+    fixture.componentInstance.title.set('Edición posterior');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.title()).toBe('Edición posterior');
   });
 });

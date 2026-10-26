@@ -13,6 +13,7 @@ const VIEW: CatalogOfferView = {
   tone: 'primary',
   kind: 'shield',
   tier: 2,
+  variant: 'default',
   state: 'ACTIVE',
   statusLabel: 'Activa',
   paused: false,
@@ -55,25 +56,23 @@ describe('OfferPreviewComponent', () => {
     expect(text()).not.toContain('Activa');
   });
 
-  it('draws the picked icon variant instead of the kit sprite', () => {
+  it('draws the picked shape and colour with the kit item icon', () => {
     const host = fixture.nativeElement as HTMLElement;
+    const art = (): string => host.querySelector('generic-item-icon svg')?.innerHTML ?? '';
     fixture.componentRef.setInput('offer', VIEW);
-    fixture.componentRef.setInput('iconVariant', 'emerald');
+    fixture.detectChanges();
+    const classic = art();
+
+    fixture.componentRef.setInput('offer', { ...VIEW, variant: 'emerald' });
+    fixture.detectChanges();
+    const emerald = art();
+
+    fixture.componentRef.setInput('offer', { ...VIEW, tier: 4, variant: 'emerald' });
     fixture.detectChanges();
 
-    const fills = Array.from(host.querySelectorAll('app-item-variant-sprite path')).map(path =>
-      path.getAttribute('fill'),
-    );
-    expect(fills).toContain('#2bc27a');
-
-    fixture.componentRef.setInput('iconVariant', 'amethyst');
-    fixture.detectChanges();
-
-    const repainted = Array.from(host.querySelectorAll('app-item-variant-sprite path')).map(path =>
-      path.getAttribute('fill'),
-    );
-    expect(repainted).toContain('#a855f7');
-    expect(repainted).not.toContain('#2bc27a');
+    expect(classic).not.toBe('');
+    expect(emerald).not.toBe(classic);
+    expect(art()).not.toBe(emerald);
   });
 
   it('shows a Comprar action that cannot be pressed', () => {

@@ -1,10 +1,12 @@
 import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { readAllPages } from '../read-all-pages';
 import { ACCOUNTING_ENDPOINTS } from './accounting-endpoints';
 import {
   BackendAccountState,
@@ -56,9 +58,9 @@ export interface AccountingStudentItemsHistoryQuery
  * (taken by the backend from the gateway identity); `student*` methods take an explicit
  * student and are meant for staff views, with the role each endpoint documents.
  *
- * The `*Resource` factories wrap `httpResource` and must be called in an injection
- * context (field initializer or constructor); returning `undefined` from the request
- * function skips the call.
+ * The `*Resource` factories wrap `httpResource` (the own movements, `rxResource`, since they
+ * read several pages) and must be called in an injection context (field initializer or
+ * constructor); returning `undefined` from the request function skips the call.
  *
  * Every call carries `SKIP_ERROR_TOAST`: the screens explain an Accounting failure by its
  * `code` (`toAccountingLoadError`), so the global toast would repeat it with the backend
@@ -114,24 +116,22 @@ export class AccountingApiService {
     return this.query(courseId, id => ACCOUNTING_ENDPOINTS.myItems(id));
   }
 
-  /** Signal-based query of the own coins movements, newest first. */
+  /**
+   * Signal-based query of the own coins movements, newest first. It reads every page of the
+   * window up to `MAX_PAGES_PER_READ` and answers them as one merged page, so the screen can
+   * filter and total the whole period; `totalElements` still tells when the cap cut it.
+   */
   myCoinsMovementsResource(
     query: () => AccountingHistoryQuery | undefined,
-  ): HttpResourceRef<BackendHistoryPage<BackendCoinsMovement> | undefined> {
-    return this.query(query, q => ({
-      url: ACCOUNTING_ENDPOINTS.myCoinsMovements(q.courseId),
-      params: historyParams(q),
-    }));
+  ): ResourceRef<BackendHistoryPage<BackendCoinsMovement> | undefined> {
+    return this.allPagesQuery(query, q => ACCOUNTING_ENDPOINTS.myCoinsMovements(q.courseId));
   }
 
-  /** Signal-based query of the own lives movements, newest first. */
+  /** Signal-based query of the own lives movements, newest first; see `myCoinsMovementsResource`. */
   myLivesMovementsResource(
     query: () => AccountingHistoryQuery | undefined,
-  ): HttpResourceRef<BackendHistoryPage<BackendLivesMovement> | undefined> {
-    return this.query(query, q => ({
-      url: ACCOUNTING_ENDPOINTS.myLivesMovements(q.courseId),
-      params: historyParams(q),
-    }));
+  ): ResourceRef<BackendHistoryPage<BackendLivesMovement> | undefined> {
+    return this.allPagesQuery(query, q => ACCOUNTING_ENDPOINTS.myLivesMovements(q.courseId));
   }
 
   // --- Explicit student (staff) ---
@@ -178,6 +178,32 @@ export class AccountingApiService {
       url: ACCOUNTING_ENDPOINTS.studentLivesMovements(q.courseId, q.studentId),
       params: historyParams(q),
     }));
+  }
+
+  /**
+   * Resource over every page of a movements history: it skips the call while `query` returns
+   * `undefined`, reads again when the query changes and fails as a whole if any page fails.
+   */
+  private allPagesQuery<T extends { id: string }>(
+    query: () => AccountingHistoryQuery | undefined,
+    toUrl: (query: AccountingHistoryQuery) => string,
+  ): ResourceRef<BackendHistoryPage<T> | undefined> {
+    return rxResource({
+      params: query,
+      stream: ({ params }) =>
+        readAllPages(
+          page =>
+            this.http.get<BackendHistoryPage<T>>(toUrl(params), {
+              params: historyParams({ ...params, page }),
+              context: quietContext(),
+            }),
+          row => row.id,
+          first => first.totalPages,
+          // One page now holds every row read: its size and page count say so, `totalElements`
+          // keeps the real count so `content.length < totalElements` still flags a cut ledger.
+          (first, content) => ({ ...first, content, size: content.length, totalPages: 1 }),
+        ),
+    });
   }
 
   /** `httpResource` that skips the call while `input` returns `undefined`. */

@@ -52,7 +52,8 @@ import {
   ProfessorOption,
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 import { StudentCoursesComponent } from '../../ui/student-courses/student-courses.component';
-import { PendingSurvey } from '../../data-access/survey.models';
+import { AnswerSubmission, PendingSurvey } from '../../data-access/survey.models';
+import { surveyErrorMessage } from '../../data-access/survey-error-message';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyModalComponent } from '../../ui/survey-modal/survey-modal.component';
 import { compareText } from '../../../../core/format';
@@ -151,7 +152,12 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       <app-survey-modal
         [(open)]="isSurveyModalOpen"
         [survey]="pendingSurvey()"
-        (submitted)="onSurveyCompleted()"
+        [form]="surveyForm.hasValue() ? surveyForm.value() : null"
+        [loading]="surveyForm.isLoading()"
+        [loadError]="surveyFormError()"
+        [submitting]="surveySubmitting()"
+        (retry)="surveyForm.reload()"
+        (submitAnswers)="submitSurvey($event)"
       />
     } @else {
       <section class="course-page">
@@ -530,6 +536,18 @@ export class CourseListPageComponent {
   readonly pendingSurvey = signal<PendingSurvey | null>(null);
   readonly isSurveyModalOpen = signal(false);
   readonly surveyLoadError = signal(false);
+  readonly surveySubmitting = signal(false);
+
+  /** Form of the pending survey, loaded only while its modal is open. */
+  readonly surveyForm = this.surveysService.surveyForm(() =>
+    this.isSurveyModalOpen() ? this.pendingSurvey()?.cohortId : undefined,
+  );
+
+  readonly surveyFormError = computed<string | null>(() => {
+    this.i18n.lang();
+    const error = this.surveyForm.error();
+    return error ? surveyErrorMessage(error, this.i18n, 'surveys.respond.loadError') : null;
+  });
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -631,9 +649,30 @@ export class CourseListPageComponent {
     });
   }
 
-  onSurveyCompleted(): void {
-    this.isSurveyModalOpen.set(false);
-    this.checkPendingSurveys();
+  submitSurvey(answers: AnswerSubmission[]): void {
+    const cohortId = this.pendingSurvey()?.cohortId;
+    if (!cohortId || this.surveySubmitting()) return;
+
+    this.surveySubmitting.set(true);
+    this.surveysService
+      .submitResponses(cohortId, { answers })
+      .pipe(finalize(() => this.surveySubmitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.toast.success(
+            this.i18n.t('surveys.respond.successToastTitle'),
+            this.i18n.t('surveys.respond.successToastBody'),
+          );
+          this.isSurveyModalOpen.set(false);
+          this.checkPendingSurveys();
+        },
+        error: (err: unknown) => {
+          this.toast.error(
+            this.i18n.t('surveys.respond.errorToastTitle'),
+            surveyErrorMessage(err, this.i18n, 'surveys.respond.errorToastBody'),
+          );
+        },
+      });
   }
 
   readonly selectedTab = this.facade.selectedTab;
@@ -749,11 +788,13 @@ export class CourseListPageComponent {
    * Toasts a failed lookup: the specific reason of the backend code first, then a 403 explains the
    * role limit, anything else a translated message.
    */
-  private notifyError(error: unknown, fallbackKey: string, forbiddenKey: string): void {
+  private notifyError(error: unknown, fallbackKey: string, forbiddenKey?: string): void {
     this.toast.error(
       courseCodeMessage(error, this.i18n) ??
         (errorStatus(error) === 403
-          ? this.i18n.t(forbiddenKey)
+          ? forbiddenKey
+            ? this.i18n.t(forbiddenKey)
+            : userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey))
           : userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey))),
     );
   }
@@ -845,7 +886,7 @@ export class CourseListPageComponent {
 
     this.isLoadingInstitution.set(true);
     this.service
-      .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+      .getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true })
       .pipe(finalize(() => this.isLoadingInstitution.set(false)))
       .subscribe({
         next: institution => {
@@ -916,11 +957,13 @@ export class CourseListPageComponent {
     const institution$ = this.institutionId()
       ? of({ id: this.institutionId()!, name: DEFAULT_INSTITUTION_NAME })
       : this.service
-          .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+          .getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true })
           .pipe(tap(institution => this.institutionId.set(institution.id)));
 
     const bases$ = institution$.pipe(
-      switchMap(institution => this.service.getCourseBasesByInstitution(institution.id)),
+      switchMap(institution =>
+        this.service.getCourseBasesByInstitution(institution.id, { quiet: true }),
+      ),
     );
 
     forkJoin({ bases: bases$, professors: this.assignableProfessors() })
@@ -932,11 +975,7 @@ export class CourseListPageComponent {
           this.isCreateCohortModalOpen.set(true);
         },
         error: (error: unknown) => {
-          this.notifyError(
-            error,
-            'courses.list.errors.loadSubjects',
-            'courses.list.errors.createCourseForbidden',
-          );
+          this.notifyError(error, 'courses.list.errors.loadCohortOptions');
         },
       });
   }

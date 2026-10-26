@@ -50,7 +50,7 @@ describe('DomainCostRankingComponent', () => {
   it('lists the functions biggest first, each with its share written out', () => {
     render(SAMPLE_ITEMS);
 
-    expect(rows()).toEqual(['Tutor 60 %', 'Mención / Agente 40 %']);
+    expect(rows()).toEqual(['Tutor 60 %', 'Agente 40 %']);
   });
 
   it('draws the donut of the shares', () => {
@@ -106,7 +106,7 @@ describe('DomainCostRankingComponent', () => {
 
     const texts = Array.from(host().querySelectorAll('.tpi-sr-only li')).map(li => li.textContent);
     expect(texts.length).toBe(5);
-    expect(texts[3]).toBe('Generador de teóricos: US$ 8,00 (8,51 %)');
+    expect(texts[3]).toBe('Generador teóricos: US$ 8,00 (8,51 %)');
   });
 
   it('names the block with a second-level heading', () => {

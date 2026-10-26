@@ -150,6 +150,41 @@ describe('CohortParametersEditorComponent', () => {
     expect(component.selectedKey()).toBe('t10.unit.characters_limit');
   });
 
+  it('does not emit an invalid dynamic override outside the constraints returned by Courses', () => {
+    const parameterKey = 't10.unit.characters_limit';
+    const dynamicConfig: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {
+        [parameterKey]: {
+          value: 6,
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+          name: 'Límite de personajes por unidad',
+          valueType: 'INTEGER',
+          constraints: { min: 1, max: 12 },
+        },
+      },
+    };
+    const saveSpy = vi.spyOn(component.saveRequested, 'emit');
+    fixture.componentRef.setInput('configuration', dynamicConfig);
+    fixture.detectChanges();
+
+    component.runRowAction(parameterKey, 'edit');
+    fixture.detectChanges();
+    component.valueDraft.setValue(13);
+    component.saveCurrent();
+
+    expect(component.valueDraft.valueErrorKey()).toBe(
+      'courses.parameters.dynamicValue.errors.numberRange',
+    );
+    expect(saveSpy).not.toHaveBeenCalled();
+  });
+
   it('displays dynamic parameters without metadata using the key as the name', () => {
     const dynamicConfig: CohortParametersConfiguration = {
       courseCohortId: 'cohort-1',

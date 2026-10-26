@@ -1,3 +1,4 @@
+import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -52,6 +53,7 @@ export interface SectionCardAction {
   selector: 'app-general-section-card',
   standalone: true,
   imports: [
+    CdkDragHandle,
     GenericBadge,
     GenericDropdown,
     GenericIcon,
@@ -224,7 +226,7 @@ export class GeneralSectionCardComponent {
       );
     }
 
-    const unit = this.store?.unitOfCourseSection(this.section().title);
+    const unit = this.store?.unitOfCourseSection(this.section().title, this.section().id);
     // Published resources of Courses, the ones the section lists; null while they load.
     const readyResources = resourceCountOf(this.resourceCounts(), this.section().id);
     if (unit) {
@@ -338,14 +340,14 @@ export class GeneralSectionCardComponent {
       event.stopPropagation();
       return;
     }
+    // Only the handle starts a drag, so a press that did not move is a plain toggle, however long.
     const moved = this.wasDragged;
     const dragging = this.isDragging();
-    const heldDown = this.pointerDownTime > 0 && Date.now() - this.pointerDownTime > 250;
 
     this.pointerDownTime = 0;
     this.wasDragged = false;
 
-    if (moved || dragging || heldDown) {
+    if (moved || dragging) {
       event.preventDefault();
       event.stopPropagation();
     }

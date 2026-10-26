@@ -527,6 +527,33 @@ describe('CohortSettingsPageComponent', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it('starts the GitHub App installation and redirects in the same tab', () => {
+    const redirectUrl = 'https://github.com/apps/piv/installations/new';
+    service.startCohortGithubInstallation.mockReturnValue(
+      of({ flowId: 'flow-1', redirectUrl, expiresAt: '2026-10-22T12:00:00Z' }),
+    );
+    const redirect = vi.spyOn(component, 'redirect').mockImplementation(() => undefined);
+
+    component.startGitLink('cohort-1');
+
+    expect(service.startCohortGithubInstallation).toHaveBeenCalledWith('cohort-1');
+    expect(redirect).toHaveBeenCalledWith(redirectUrl);
+    expect(component.gitLinking()).toBe(true);
+  });
+
+  it('explains a forbidden installation start without leaving the screen', () => {
+    service.startCohortGithubInstallation.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 403 })),
+    );
+    const redirect = vi.spyOn(component, 'redirect').mockImplementation(() => undefined);
+
+    component.startGitLink('cohort-1');
+
+    expect(redirect).not.toHaveBeenCalled();
+    expect(component.gitLinking()).toBe(false);
+    expect(component.gitLinkError()).toBe('courses.settingsForm.gitStartErrors.forbidden');
+  });
+
   it('feeds the integrations summary from the canonical Git state', async () => {
     service.gitValue.set({
       provider: 'GITHUB',

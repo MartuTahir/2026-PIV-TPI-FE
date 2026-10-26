@@ -24,7 +24,9 @@ export type CoursesHelpTopicId =
   | 'attendanceRanking'
   | 'qrAttendance'
   | 'suspicionAlerts'
-  | 'studentCourses';
+  | 'studentCourses'
+  | 'aiStudentAvailableCredits'
+  | 'aiReservedCredits';
 
 /**
  * Help of each concept of the Courses screens: the course header, its tabs (General, Participants,
@@ -227,5 +229,19 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.studentCourses.step2',
       'courses.help.studentCourses.step3',
     ],
+  },
+  aiStudentAvailableCredits: {
+    id: 'aiStudentAvailableCredits',
+    titleKey: 'courses.help.aiStudentAvailableCredits.title',
+    stepKeys: [
+      'courses.help.aiStudentAvailableCredits.step1',
+      'courses.help.aiStudentAvailableCredits.step2',
+      'courses.help.aiStudentAvailableCredits.step3',
+    ],
+  },
+  aiReservedCredits: {
+    id: 'aiReservedCredits',
+    titleKey: 'courses.help.aiReservedCredits.title',
+    stepKeys: ['courses.help.aiReservedCredits.step1', 'courses.help.aiReservedCredits.step2'],
   },
 };

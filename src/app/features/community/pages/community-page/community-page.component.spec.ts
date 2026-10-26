@@ -207,12 +207,12 @@ describe('CommunityPageComponent', () => {
     store.setForums(mockForums);
     store.setSelectedForumId('f-1');
 
-    // Most tests exercise the list; the default state shows the discovery sections instead.
-    await router.navigateByUrl('/?browse=1');
+    // Most tests exercise the list of one forum; the default state shows the discovery sections
+    // instead, and no ?foro= is the «All forums» view.
+    await router.navigateByUrl('/?browse=1&foro=f-1');
     fixture = TestBed.createComponent(CommunityPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    // Let the first URL correction (?foro= of the first forum) settle before each test.
     await fixture.whenStable();
     fixture.detectChanges();
   });
@@ -524,6 +524,14 @@ describe('CommunityPageComponent', () => {
       );
     });
 
+    it('has a decorative icon in its heading, like the other blocks of the column', () => {
+      grant({ canManageReports: true, canAssignModerators: true });
+      const icon = root().querySelector('nav.management-nav h2 generic-icon');
+
+      expect(icon?.getAttribute('name')).toBe('sliders');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    });
+
     it('links the moderation tray with canManageReports and the moderators with canAssignModerators', () => {
       grant({ canManageReports: true, canAssignModerators: true });
 
@@ -624,12 +632,39 @@ describe('CommunityPageComponent', () => {
       expect(store.selectedForumId()).toBe('f-2');
     });
 
-    it('falls back to the first active forum and fixes the URL when ?foro= does not exist', async () => {
+    it('falls back to All Forums and removes ?foro= from the URL when the forum does not exist', async () => {
       await router.navigate([], { queryParams: { foro: 'ghost' } });
       await fixture.whenStable();
 
-      expect(store.selectedForumId()).toBe('f-1');
-      expect(router.url).toContain('foro=f-1');
+      expect(store.selectedForumId()).toBeNull();
+      expect(router.url).not.toContain('foro=');
+    });
+
+    it('selects All Forums and removes ?foro= from the URL when selecting the empty option', () => {
+      const navigateSpy = vi.spyOn(router, 'navigate');
+      navigateSpy.mockClear();
+
+      component.onForumSelected('');
+
+      expect(store.selectedForumId()).toBeNull();
+      expect(navigateSpy).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { foro: null, page: null }, replaceUrl: true }),
+      );
+    });
+
+    it('shows the feed of every forum, titled «All forums», when no forum is selected', async () => {
+      await router.navigate([], { queryParams: { foro: null }, queryParamsHandling: 'merge' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(store.selectedForum()).toBeNull();
+      expect(root.querySelector('#selected-forum-title')?.textContent?.trim()).toBe(
+        'community.forums.allForums',
+      );
+      expect(fixture.debugElement.query(By.directive(CommunityFeedComponent))).not.toBeNull();
+      expect(root.querySelector('.forum-hero app-community-forum-actions')).toBeNull();
     });
 
     it('keeps the selection when the list is reloaded before the URL catches up', () => {
@@ -680,7 +715,7 @@ describe('CommunityPageComponent', () => {
       expect(search!.compareDocumentPosition(sort!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
-      expect(root.querySelector('#selected-forum-title')?.textContent).toBe('General');
+      expect(root.querySelector('#selected-forum-title')?.textContent?.trim()).toBe('General');
     });
 
     it('binds the search field two ways to the feed search text', () => {

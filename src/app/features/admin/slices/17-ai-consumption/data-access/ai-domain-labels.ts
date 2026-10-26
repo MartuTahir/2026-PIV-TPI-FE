@@ -1,6 +1,12 @@
 import { AiDomain } from './ai-consumption.models';
 
-/** Translation keys of the domains: the dictionaries use camelCase keys, the service snake_case values. */
+/**
+ * Translation keys of the domains: the dictionaries use camelCase keys, the service snake_case
+ * values. The names follow `admin.llm.functions.<code>.name` whenever the domain runs through a
+ * model function (tutor, agent, moderation, evaluator, generator, authoring, both graders and
+ * rag), so the same function is named the same way in every screen; the rest name a scope
+ * (`personalizedChallenge`, `platform`) or the missing one (`unattributed`).
+ */
 const DOMAIN_KEYS: Readonly<Record<AiDomain, string>> = {
   tutor: 'tutor',
   agent: 'agent',

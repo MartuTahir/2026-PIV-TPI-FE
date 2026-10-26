@@ -185,8 +185,9 @@ Las unidades (secciones) son de Cursos, y sus nodos se editan donde vive la secc
   caído (503) ofrece «Reintentar»; con el curso archivado (409) o sin permiso (403) solo lo explica, y un 404
   (sincronización apagada o sin unidades en Cursos) no muestra nada. Si la sincronización saca una unidad con
   nodos, avisa con su nombre y cuántos nodos tenía (T-37.3) hasta que el profesor lo cierra con «Entendido».
-- `RoadmapSectionNodesComponent` es la lista «Nodos» de una sección: la unidad es la que se llama como la
-  sección (`RoadmapStore.unitOfCourseSection`). Los recursos de la sección son sus nodos de lectura (un archivo
+- `RoadmapSectionNodesComponent` es la lista «Nodos» de una sección: la unidad o zona es la que tiene su
+  `courseSectionId` y, si el back no lo manda, la que se llama como la sección
+  (`RoadmapStore.unitOfCourseSection`). Los recursos de la sección son sus nodos de lectura (un archivo
   por `contentId`, un link por su URL); uno sin nodo se crea al editarlo o darle reglas. Arriba, «Bioma de la
   unidad» cambia solo el bioma (el nombre y el orden son de Cursos). Los diálogos se dibujan en un contenedor
   propio al final del `body`, fuera del contexto de apilado de la tarjeta.
@@ -208,6 +209,34 @@ mínimo explícito.
   no se reescribe: el editor de unidad no arma grupos.
 - **Pendiente — back**: `develop` de tpi-roadmap rechaza `min_xp` con 400 `rule.min-xp-not-enforced` hasta que se
   mergee la PR 268 (T-58.1 + T-20.2). El motivo de bloqueo para el alumno es de T-58.4.
+
+### Subsecciones y zonas (HU-58)
+
+Una subsección del roadmap se llama **zona**: una `Section` con `parentSectionId` que vive dentro de una unidad o de
+otra zona, hasta 5 niveles como el back (`SubsectionGuard.MAX_DEPTH`).
+
+- **Modelo**: el back manda las zonas anidadas en `subsections`. `withSubsections` aplana el árbol,
+  `sectionPath` da el camino desde la unidad («Condicionales › Bosque › Claro») y `unitWithZoneNodes` suma los
+  nodos de sus zonas a la cuenta y la completitud de una sección: está completa solo con todas sus zonas. Todo está en `data-access/roadmap/roadmap.models.ts`.
+- **Zonas que vienen de General**: el sync con Cursos crea una zona por cada subsección de General y la
+  respuesta lleva `course_section_id`. Con ese id se emparejan la sección de Cursos y su zona
+  (`unitOfCourseSection`, a cualquier profundidad; si no hay id, por nombre y solo si es único). En un roadmap
+  OWN, la tarjeta usa el id de su unidad (`roadmapUnitId`). Los materiales son los de todo el curso para cada
+  unidad y zona (`loadMaterials` incluye las zonas). En el mapa, una zona con
+  `courseSectionId` se renombra y se borra en General (`managedInCourses`), porque el próximo sync desharía el
+  cambio. Las zonas propias del roadmap se editan desde el mapa.
+- **Mapa del profe**: cada zona es una caja dentro de su sección, con «+ Zona», «+ Desafío» y «Reglas». El panel
+  de una sección lista sus subsecciones; tocar una abre su panel con volver, «+ Nodo», reglas, renombrar y borrar
+  (no se ofrece si tiene zonas adentro, igual que en el back).
+- **Archipiélago**: cada zona de primer nivel es una isla chica al lado de la de su unidad
+  (`engine/zone-island.ts`). La isla de la unidad tiene un portal por zona y cada zona uno de vuelta
+  (`engine/zone-portal.ts`), abierto, bloqueado por reglas o completo. Las zonas más profundas se alcanzan por los
+  portales de su zona.
+- **Barco**: el piloto automático usa `engine/sea-route.ts`, un A* sobre una grilla del mar con los mismos
+  colliders de las islas, para rodearlas en vez de chocar con la isla de la unidad. Si no hay forma de rodearlas,
+  vuelve a la línea recta y la física lo frena.
+- **Reglas**: el selector de una zona no ofrece las secciones que la contienen ni las que tiene adentro, y nombra
+  cada opción con su camino completo.
 
 ### Selector de prerrequisitos (pantalla nueva)
 
@@ -245,6 +274,8 @@ editor de lista redirigen ahí.
 
 - **Pendiente — id de la sección**: sección y unidad se emparejan por nombre. Cuando `Section` traiga
   `course_section_id` (HU-36) el emparejamiento debe ser por id.
+- **Pendiente — plantilla**: `RoadmapStore.initFromTemplate` llama a `init-mvp`, que el back ya no tiene; no se
+  usa desde la UI y se puede borrar.
 
 ## Pendiente para integrarlo en el monolito
 

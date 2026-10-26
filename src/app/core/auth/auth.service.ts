@@ -1,4 +1,4 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpResourceRef } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -21,6 +21,7 @@ import {
 import { AppearanceService } from '@2026-p4-fe/ui';
 
 import { API } from '../config/api.config';
+import { HttpGenericService } from '../http';
 import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth-context.tokens';
 import { BOOT_SESSION_CHECK, httpStatusOf } from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
@@ -80,6 +81,7 @@ export class AuthService {
 
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router, { optional: true });
+  private readonly genericHttp = inject(HttpGenericService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly userCapabilities = inject(UserCapabilitiesService);
   private readonly organizationStorage = inject(OrganizationScopedStorageService);
@@ -465,6 +467,18 @@ export class AuthService {
     return this.http.get<MeResponse>(API.me, {
       context: new HttpContext().set(SKIP_ERROR_TOAST, true),
     });
+  }
+
+  /** Declarative, optionally enabled read of the signed-in account claims. */
+  meResource(enabled: () => boolean): HttpResourceRef<MeResponse | undefined> {
+    return this.genericHttp.resource<MeResponse>(() =>
+      enabled()
+        ? {
+            url: API.me,
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined,
+    );
   }
 
   /** Keeps the photo shown in the shell in sync when the profile changes or removes it. */

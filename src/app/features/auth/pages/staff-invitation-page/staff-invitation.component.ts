@@ -268,7 +268,8 @@ export class StaffInvitationComponent {
   }
 
   protected expiryText(value: string): string {
-    const locale = this.i18n.lang() === 'es' ? 'es-AR' : 'en-US';
+    const locale =
+      this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en-US';
     return new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
   }
 

@@ -119,13 +119,16 @@ export class SectionResourcesContainerComponent {
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
 
-  /** Own-roadmap cards map by id; primary/Courses sections retain the existing name pairing. */
+  /**
+   * Own-roadmap cards map by id; primary/Courses sections pair by `courseSectionId`, and by name
+   * only when the id is missing (same rule as the editor's node list).
+   */
   readonly unit = computed(() => {
     if (this.roadmapOnly()) {
       const unitId = this.roadmapUnitId();
       return unitId ? this.store?.sectionById(unitId) : undefined;
     }
-    return this.store?.unitOfCourseSection(this.sectionTitle());
+    return this.store?.unitOfCourseSection(this.sectionTitle(), this.courseSectionId());
   });
 
   /** Challenge nodes of the unit, in order: the student's direct entry to each one. */
@@ -435,17 +438,25 @@ export class SectionResourcesContainerComponent {
   /** The ready resources as the roadmap nodes list shows them. */
   readonly resources = computed<SectionResource[]>(() => {
     this.i18n.lang();
-    return this.contents().map(content => ({
-      id: content.id,
-      title: content.title,
-      kind: content.type === 'FILE' ? 'FILE' : content.type === 'LINK' ? 'LINK' : 'VIDEO',
-      icon: contentIconName(content),
-      detail: isHtmlPage(content)
-        ? this.i18n.t('courses.htmlPage.kind')
-        : contentDetails(this.i18n, content),
-      url: content.type === 'FILE' ? null : content.externalUrl,
-      ...(isHtmlPage(content) ? { htmlPage: true } : {}),
-    }));
+    return this.contents().map(content => {
+      const htmlPage = isHtmlPage(content);
+      const richContentFormat = htmlPage
+        ? 'html'
+        : contentPreviewKindOf(content) === 'markdown'
+          ? 'markdown'
+          : undefined;
+      return {
+        id: content.id,
+        title: content.title,
+        kind: content.type === 'FILE' ? 'FILE' : content.type === 'LINK' ? 'LINK' : 'VIDEO',
+        icon: contentIconName(content),
+        detail: htmlPage
+          ? this.i18n.t('courses.htmlPage.kind')
+          : contentDetails(this.i18n, content),
+        url: content.type === 'FILE' ? null : content.externalUrl,
+        ...(richContentFormat ? { richContentFormat } : {}),
+      };
+    });
   });
 
   private readonly nodes = viewChild(RoadmapSectionNodesComponent);
@@ -578,6 +589,7 @@ export class SectionResourcesContainerComponent {
     // A reading the server locks does not open from the list either.
     const rows = this.resourceEntries().filter(entry => entry.content.id === content.id);
     if (rows.length && rows.every(entry => entry.info?.state === 'blocked')) return;
+    // External links render as anchors that open themselves: opening them here too would double up.
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {

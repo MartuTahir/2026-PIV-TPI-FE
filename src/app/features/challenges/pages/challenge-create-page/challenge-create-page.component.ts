@@ -53,6 +53,7 @@ import {
   CREATABLE_WORKSPACE_TYPES,
   creatablePracticalTypes,
   isCreatablePracticalType,
+  fixedLanguageOf,
 } from '../../practical-challenges/data-access/practical-challenges.models';
 import { isKeyAuthoredType } from '../../practical-challenges/data-access/inline-attempt.models';
 import { ChallengesService } from '../../data-access/challenges.service';
@@ -66,6 +67,7 @@ import {
   changedSettings,
   resolveChallengeSettings,
   withoutRetryOptions,
+  withXp,
 } from '../../types/challenge-settings';
 import {
   Challenge,
@@ -87,7 +89,7 @@ import {
   refusalMessageKeys,
   refusedValues,
 } from '../../data-access/challenge-refusal';
-import { baseXpFor, settingsContext } from '../../utils/challenge-authoring.util';
+import { baseXpFor, settingsContext, xpRangeFor } from '../../utils/challenge-authoring.util';
 import {
   type ChallengeAuthoringContext,
   readChallengeAuthoringContext,
@@ -122,7 +124,13 @@ const isWorkspaceType = (value: string): boolean =>
     GenericSkeleton,
   ],
   templateUrl: './challenge-create-page.component.html',
-  styleUrl: './challenge-create-page.component.css',
+  // Split in cascade order so each sheet stays under the per-stylesheet budget.
+  styleUrls: [
+    './challenge-create-page.component.css',
+    './challenge-create-page.layout.css',
+    './challenge-create-page.cards.css',
+    './challenge-create-page.overrides.css',
+  ],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -145,6 +153,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly preparingPractical = signal(false);
   readonly practicalType = signal<string>(PracticalChallengeType.AlgorithmsWithAutomaticTests);
   readonly programmingLanguage = signal<string>(ProgrammingLanguage.Java);
+  readonly frontendKind = signal<string>('none');
   readonly languageCatalog = inject(LanguageCatalogService);
   readonly languageOptions = computed<GenericSelectOption[]>(() =>
     this.languageCatalog
@@ -398,6 +407,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly importCatalogs = computed(() => ({
     modalities: this.practicalTypeOptions().map(option => option.value),
     languages: this.languageOptions().map(option => option.value),
+    frontendKindsByLanguage: Object.fromEntries(
+      this.languageCatalog
+        .languages()
+        .map(language => [language.code, language.availableFrontendKinds]),
+    ),
     xpByDifficulty: this.authoringParameters.parameters()?.xpByDifficulty ?? {},
   }));
   /** Current visible form values passed to the import/export drawer. */
@@ -410,13 +424,15 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     approvalThreshold: Number(this.approvalThreshold()) || 0,
     practicalType: this.practicalType(),
     language: this.programmingLanguage(),
+    frontendKind: this.frontendKind(),
     timeLimitMinutes: this.settings().timeLimitMinutes,
     onTimeLimit: this.settings().onTimeLimit,
     gradingMode: this.settings().gradingMode,
     itemsAllowed: this.settings().itemsAllowed,
     scoreRounding: this.settings().scoreRounding,
     coins: this.settings().coins,
-    xpMultiplier: this.xpMultiplierOf(this.settings().xp),
+    xp: this.settings().xp,
+    xpSemantics: this.settings().xpSemantics ?? 'FLAT',
     tutorEnabled: false,
     evaluatorEnabled: false,
   }));
@@ -426,6 +442,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.retries(),
       this.approvalThreshold(),
       baseXpFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
+      xpRangeFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
     ),
   );
   readonly pageTitleKey = computed(() =>
@@ -731,8 +748,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.approvalThreshold.set(String(values.approvalThreshold));
     if (values.practicalType) this.practicalType.set(values.practicalType);
     if (values.language) this.programmingLanguage.set(values.language);
+    if (values.frontendKind) this.frontendKind.set(values.frontendKind);
     this.settings.update(current => ({
-      ...current,
+      ...withXp(current, values.xp),
+      xpSemantics: values.xpSemantics,
       timeLimitMinutes: values.timeLimitMinutes,
       onTimeLimit: values.onTimeLimit,
       gradingMode: values.gradingMode,
@@ -745,28 +764,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         : { allowedItemEffects: [], maxItemsPerAttempt: null }),
       scoreRounding: values.scoreRounding,
       coins: values.coins,
-      xp: this.xpPointsOf(values.xpMultiplier),
     }));
-  }
-
-  /** Base experience points of the chosen difficulty (PAR-01), null while unknown. */
-  private currentBaseXp(): number | null {
-    return baseXpFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty());
-  }
-
-  /**
-   * The import/export file keeps a multiplier of the base; the engine stores flat points
-   * (`settings.xp`). Unset points, or an unknown base, are the standard multiplier 1.
-   */
-  private xpMultiplierOf(xp: number | null): number {
-    const base = this.currentBaseXp();
-    return xp === null || !base ? 1 : Math.round((xp / base) * 100) / 100;
-  }
-
-  /** Points for an imported multiplier; the standard one (or an unknown base) leaves them unset. */
-  private xpPointsOf(multiplier: number): number | null {
-    const base = this.currentBaseXp();
-    return multiplier === 1 || base === null ? null : Math.round(multiplier * base);
   }
 
   reloadChallenge(): void {
@@ -1082,9 +1080,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         destination.courseId,
         practicalType,
         destination.cohortId,
-        ...(this.programmingLanguage() === 'JAVA'
-          ? []
-          : ([this.programmingLanguage()] as [string])),
+        ...this.creationArguments(practicalType),
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -1124,6 +1120,19 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.leaveConfirmed = false;
       this.submitting.set(false);
     }
+  }
+
+  /**
+   * Language and frontend that travel with the hand-off. Java without a frontend preserves the
+   * legacy request shape; a Java frontend keeps the optional language position empty.
+   * @param type challenge type of the hand-off
+   * @returns optional language and frontend arguments of the request
+   */
+  private creationArguments(type: PracticalChallengeType): [] | [string] | [undefined, string] {
+    const language = fixedLanguageOf(type) ?? this.programmingLanguage();
+    if (language !== String(ProgrammingLanguage.Java)) return [language];
+    const frontendKind = this.frontendKind();
+    return frontendKind === 'none' ? [] : [undefined, frontendKind];
   }
 
   private saveExistingChallenge(
@@ -1273,6 +1282,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.createdDestination.set(undefined);
     this.practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
     this.programmingLanguage.set(ProgrammingLanguage.Java);
+    this.frontendKind.set('none');
     this.hasSubmitted.set(false);
     this.errorMessage.set('');
     this.refused.set({});

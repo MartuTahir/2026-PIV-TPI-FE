@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
@@ -27,6 +28,7 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
+import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
 import {
   FAKE_AUTHORING_PARAMETERS,
   FakeAuthoringParametersService,
@@ -45,6 +47,8 @@ type EnsureFromMotorStub = (
   courseId: string,
   type: PracticalChallengeType,
   courseCohortId?: string,
+  language?: string,
+  frontendKind?: string,
 ) => Observable<{ courseCohortId: string }>;
 
 class TeachingOptionsStub {
@@ -221,13 +225,15 @@ describe('ChallengeCreatePageComponent', () => {
       approvalThreshold: 70,
       practicalType: null,
       language: null,
+      frontendKind: null,
       timeLimitMinutes: null,
       onTimeLimit: null,
       gradingMode: 'MIXED',
       itemsAllowed: false,
       scoreRounding: 'DOWN',
       coins: 200,
-      xpMultiplier: 1.5,
+      xp: 1500,
+      xpSemantics: 'MAX_PROPORTIONAL',
       tutorEnabled: false,
       evaluatorEnabled: false,
     });
@@ -242,8 +248,8 @@ describe('ChallengeCreatePageComponent', () => {
       llmAllowed: true,
     });
     expect(component.aiEvaluator()).toBe(true);
-    // The file keeps a multiplier; the engine stores flat points: 1.5 × the ADVANCED base (500).
-    expect(component.settings().xp).toBe(750);
+    expect(component.settings().xp).toBe(1500);
+    expect(component.settings().xpSemantics).toBe('MAX_PROPORTIONAL');
   });
 
   it('offers the AI evaluator only for repository modalities, SQL query included in the excluded ones', () => {
@@ -678,6 +684,45 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.lastPayload?.settings?.coins).toBe(250);
   });
 
+  it('sends the selected maximum proportional XP in the create payload', () => {
+    component.difficulty.set('MEDIUM');
+    fillRequired();
+    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
+      .componentInstance as ChallengeRulesCardComponent;
+    rulesCard.updateXp('300');
+
+    component.onSubmit();
+
+    expect(serviceStub.lastPayload?.settings?.xp).toBe(300);
+    expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('MAX_PROPORTIONAL');
+  });
+
+  it('sends flat semantics when a new challenge XP is cleared', () => {
+    fillRequired();
+    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
+      .componentInstance as ChallengeRulesCardComponent;
+    rulesCard.updateXp('300');
+    rulesCard.updateXp('');
+
+    component.onSubmit();
+
+    expect(serviceStub.lastPayload?.settings?.xp).toBeNull();
+    expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('FLAT');
+  });
+
+  it('returns a new form to clean after XP is typed and cleared', () => {
+    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
+      .componentInstance as ChallengeRulesCardComponent;
+
+    rulesCard.updateXp('300');
+    expect(component.hasUnsavedChanges()).toBe(true);
+
+    rulesCard.updateXp('');
+    expect(component.settings().xp).toBeNull();
+    expect(component.settings().xpSemantics).toBe('FLAT');
+    expect(component.hasUnsavedChanges()).toBe(false);
+  });
+
   it('groups the form in cards, with the passing score beside the other scoring settings', async () => {
     const root = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
@@ -711,6 +756,7 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 2,
       approvalThreshold: 60,
       baseXp: 250,
+      xpRange: { min: 250, max: 500 },
     });
 
     component.retries.set('0');
@@ -721,6 +767,7 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 0,
       approvalThreshold: null,
       baseXp: 500,
+      xpRange: { min: 500, max: 50000 },
     });
   });
 
@@ -966,7 +1013,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('blocks the submit when the engine would reject a setting', async () => {
     fillRequired();
-    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xp: 100_001 });
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xp: 100001 });
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -1597,6 +1644,26 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
+  it('sends the selected Java frontend to practical repository provisioning', () => {
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([{ ...JAVA_LANGUAGE, availableFrontendKinds: ['none', 'angular'] }]);
+    component.frontendKind.set('angular');
+    fillRequired();
+
+    component.onSubmit();
+
+    expect(ensureFromMotor.mock.calls[0]).toEqual([
+      mockCreatedChallenge.id,
+      'course-base-1',
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      DESTINATION_COHORT_ID,
+      undefined,
+      'angular',
+    ]);
+  });
+
   it('resets bug fixing when switching from Java to another language', () => {
     component.practicalType.set(PracticalChallengeType.BugFixing);
     fixture.detectChanges();
@@ -1934,13 +2001,15 @@ describe('ChallengeCreatePageComponent', () => {
         approvalThreshold: 60,
         practicalType: null,
         language: null,
+        frontendKind: null,
         timeLimitMinutes: null,
         onTimeLimit: null,
         gradingMode: 'AUTOMATIC',
         itemsAllowed: false,
         scoreRounding: 'HALF_UP',
         coins: 50,
-        xpMultiplier: 1,
+        xp: null,
+        xpSemantics: 'FLAT',
         tutorEnabled: true,
         evaluatorEnabled: true,
       });

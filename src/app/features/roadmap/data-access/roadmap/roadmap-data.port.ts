@@ -7,6 +7,7 @@ import {
   CourseMaterials,
   CourseSummary,
   ItemEffect,
+  MaterialSection,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -198,7 +199,7 @@ export abstract class RoadmapDataPort {
    */
   abstract listSectionMaterials(
     courseCohortId: string,
-    sections: Pick<Section, 'id' | 'name'>[],
+    sections: MaterialSection[],
   ): Observable<Record<string, SectionMaterials>>;
 
   /** Relocates a node in the graphic editor (posicion_x/posicion_y, 05 §5/§6). */

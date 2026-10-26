@@ -1,10 +1,26 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import {
+  englishI18n,
+  provideSpanishI18n,
+  spanishI18n,
+} from '../../../../../../core/i18n/i18n-testing';
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import {
   FreshnessHeaderBadgeComponent,
-  summarizeFreshness,
+  summarizeFreshness as summarize,
 } from './freshness-header-badge.component';
+import { tooltipOf } from '../../../../../../testing/tooltip.testing';
+
+const spanish = spanishI18n();
+
+/** The summary in Spanish, the language the assertions below read. */
+function summarizeFreshness(
+  stats: SourceIngestionStats[],
+  refreshFailed = false,
+): ReturnType<typeof summarize> {
+  return summarize(stats, spanish, refreshFailed);
+}
 
 function buildStats(overrides: Partial<SourceIngestionStats> = {}): SourceIngestionStats {
   return {
@@ -188,6 +204,7 @@ describe('FreshnessHeaderBadgeComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FreshnessHeaderBadgeComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(FreshnessHeaderBadgeComponent);
   });
@@ -224,25 +241,25 @@ describe('FreshnessHeaderBadgeComponent', () => {
     const trigger = element().querySelector('button.trigger');
     trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     fixture.detectChanges();
-    expect(element().querySelector('[role="tooltip"]')).not.toBeNull();
+    expect(tooltipOf(trigger)).not.toBeNull();
 
     // WHEN
     trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
 
     // THEN: it stays hidden until the focus leaves and comes back, as it does with a real Tab
-    expect(element().querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
     trigger?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     fixture.detectChanges();
-    expect(element().querySelector('[role="tooltip"]')).not.toBeNull();
+    expect(tooltipOf(trigger)).not.toBeNull();
   });
 
   it('tooltip_triggerFocused_showsTheDetail', () => {
     // GIVEN
     fixture.componentRef.setInput('stats', [buildStats()]);
     fixture.detectChanges();
-    expect(element().querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
 
     // WHEN
     element()
@@ -251,7 +268,7 @@ describe('FreshnessHeaderBadgeComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(element().querySelector('[role="tooltip"]')?.textContent).toContain(
+    expect(tooltipOf(element().querySelector('.trigger'))?.textContent).toContain(
       'Todas las fuentes recibieron eventos en los últimos 15 min.',
     );
   });
@@ -290,5 +307,17 @@ describe('FreshnessHeaderBadgeComponent', () => {
     expect(element().querySelector(`#${detailId}`)?.textContent).toBe(
       'No se pudo actualizar la frescura. Último estado conocido: ✓ Datos sincronizados.',
     );
+  });
+});
+
+describe('summarizeFreshness in English', () => {
+  it('words the status and the delayed sources in English', () => {
+    const status = summarize(
+      [buildStats({ stale: true, minutesSinceLastEvent: 40 })],
+      englishI18n(),
+    );
+
+    expect(status.label).toBe('⚠ Outdated data: 40 min ago');
+    expect(status.detail).toBe('No recent data from Challenges (40 min ago). Threshold: 15 min.');
   });
 });

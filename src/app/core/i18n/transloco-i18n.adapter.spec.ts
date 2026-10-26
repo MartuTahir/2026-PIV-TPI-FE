@@ -36,7 +36,7 @@ describe('TranslocoI18nAdapter (through I18nPort)', () => {
 
   it('starts in Spanish and exposes the supported languages', () => {
     expect(i18n.lang()).toBe('es');
-    expect(i18n.availableLangs).toEqual(['es', 'en']);
+    expect(i18n.availableLangs).toEqual(['es', 'en', 'pt']);
   });
 
   it('translates nested keys with params', () => {

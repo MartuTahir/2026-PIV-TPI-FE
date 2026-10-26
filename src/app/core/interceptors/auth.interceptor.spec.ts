@@ -202,6 +202,36 @@ describe('authInterceptor', () => {
       });
       expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
     });
+
+    it('reads a problem body that arrived as text, as a stream does', () => {
+      let errorResponse: unknown;
+
+      httpClient
+        .get('/api/llm/admin/evaluator-models/d1/chat/stream', { responseType: 'text' })
+        .subscribe({
+          next: () => fail('should have failed'),
+          error: err => {
+            errorResponse = err;
+          },
+        });
+
+      httpTestingController.expectOne('/api/llm/admin/evaluator-models/d1/chat/stream').flush(
+        JSON.stringify({
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+          detail: 'Session expired',
+        }),
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
+        queryParams: { reason: 'not-authenticated' },
+      });
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('not-authenticated');
+    });
   });
 
   describe('403 onboarding-pending', () => {

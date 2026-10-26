@@ -171,6 +171,7 @@ export const API = {
     `${API_BASE}/api/users/access/${encodeURIComponent(id)}/packs/${encodeURIComponent(packId)}`,
   organizationAccountPermission: (id: string, code: string) =>
     `${API_BASE}/api/users/access/${encodeURIComponent(id)}/permissions/${encodeURIComponent(code)}`,
+  usersPaged: `${API_BASE}/api/users/paged`,
   userById: (id: string) => `${API_BASE}/api/users/${id}`,
   userRole: (id: string) => `${API_BASE}/api/users/${id}/role`,
   // whitelist: POST (ADMIN/GESTOR direct add) / GET (whitelist contents) — DEC-29.
