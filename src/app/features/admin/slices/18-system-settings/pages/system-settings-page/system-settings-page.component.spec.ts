@@ -21,7 +21,11 @@ import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { ParameterDefinitionRequest } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
+import {
+  MicroserviceCapabilitiesResponse,
+  ParameterCapability,
+  ParameterDefinitionRequest,
+} from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
 import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 
@@ -47,6 +51,14 @@ describe('SystemSettingsPageComponent', () => {
     createParameter: ReturnType<typeof vi.fn>;
     capabilitiesResource: ReturnType<typeof vi.fn>;
   };
+  /** The capabilities lookup the page reads, driven by the specs of the creation drawer. */
+  let capabilitiesStub: {
+    value: ReturnType<typeof signal<MicroserviceCapabilitiesResponse | undefined>>;
+    isLoading: ReturnType<typeof signal<boolean>>;
+    status: ReturnType<typeof signal<string>>;
+    error: ReturnType<typeof signal<unknown>>;
+    reload: ReturnType<typeof vi.fn>;
+  };
   let element: HTMLElement;
 
   /** The stored repository linking setting; `undefined` stands for a failed load. */
@@ -65,15 +77,16 @@ describe('SystemSettingsPageComponent', () => {
     trustedUpdate = vi.fn((devices: number) => of({ devices }));
     settings = createSystemSettingsStub();
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+    capabilitiesStub = {
+      value: signal<MicroserviceCapabilitiesResponse | undefined>(undefined),
+      isLoading: signal(false),
+      status: signal('idle'),
+      error: signal<unknown>(undefined),
+      reload: vi.fn(),
+    };
     parametersService = {
       createParameter: vi.fn().mockReturnValue(of({ param_key: 'test.param' })),
-      capabilitiesResource: vi.fn().mockReturnValue({
-        value: signal([]),
-        isLoading: signal(false),
-        status: signal('idle'),
-        error: signal(undefined),
-        reload: vi.fn(),
-      }),
+      capabilitiesResource: vi.fn().mockReturnValue(capabilitiesStub),
     };
     gitLinkStored = signal<GitLinkSettings | undefined>({
       gitLinkRequired: true,
@@ -1148,6 +1161,88 @@ describe('SystemSettingsPageComponent', () => {
         'admin.settings.errors.unexpected',
       );
     }
+  });
+
+  describe('dynamic capabilities of the creation drawer', () => {
+    const capability = (
+      param_key: string,
+      parameter_type: 'COURSE' | 'SYSTEM',
+      status = 'OFFERED',
+    ): ParameterCapability => ({
+      param_key,
+      name: param_key,
+      parameter_type,
+      value_type: 'INTEGER',
+      default_value: 1,
+      readiness: 'READY',
+      status,
+      drift: false,
+    });
+
+    const openDrawer = (): ParameterCreateDrawerComponent => {
+      Array.from(element.querySelectorAll<HTMLElement>('generic-button'))
+        .find(button => button.textContent?.includes('Crear parámetro'))
+        ?.click();
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))
+        .componentInstance as ParameterCreateDrawerComponent;
+    };
+
+    it('asks Backoffice for its capabilities only while the drawer is open', () => {
+      const owner = parametersService.capabilitiesResource.mock.calls[0][0] as () =>
+        string | undefined;
+
+      expect(owner()).toBeUndefined();
+
+      openDrawer();
+
+      expect(owner()).toBe('T12_BACKOFFICE');
+    });
+
+    it('hands the drawer only the offered system capabilities, with the screen classification locked', () => {
+      const drawer = openDrawer();
+      capabilitiesStub.status.set('resolved');
+      capabilitiesStub.value.set({
+        owner_microservice: 'T12_BACKOFFICE',
+        catalog_version: 3,
+        parameters: [
+          capability('t12.system.timeout', 'SYSTEM'),
+          capability('t12.system.old', 'SYSTEM', 'DEPRECATED'),
+          capability('t12.course.limit', 'COURSE'),
+        ],
+        rejected: [{ param_key: 't12.bad', code: 'INVALID_RULES' }],
+      });
+      fixture.detectChanges();
+
+      expect(drawer.capabilities().map(item => item.param_key)).toEqual(['t12.system.timeout']);
+      expect(drawer.rejectedCapabilities()).toEqual([
+        { param_key: 't12.bad', code: 'INVALID_RULES' },
+      ]);
+      expect(drawer.defaultClassification()).toBe('SYSTEM');
+      expect(drawer.lockClassification()).toBe(true);
+    });
+
+    it('says the lookup is loading until it answers, and that it failed when it errors', () => {
+      const drawer = openDrawer();
+
+      expect(drawer.capabilitiesLoading()).toBe(true);
+      expect(drawer.capabilitiesFailed()).toBe(false);
+
+      capabilitiesStub.error.set(new Error('network unavailable'));
+      fixture.detectChanges();
+
+      expect(drawer.capabilitiesFailed()).toBe(true);
+      expect(drawer.capabilitiesLoading()).toBe(false);
+      expect(drawer.capabilities()).toEqual([]);
+    });
+
+    it('reloads the lookup when the drawer asks to retry', () => {
+      const drawer = openDrawer();
+
+      drawer.retryCapabilities.emit();
+
+      expect(capabilitiesStub.reload).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('parameter creation drawer integration', () => {
