@@ -1291,7 +1291,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     const status = this.provisioning.status();
     return (
       this.alreadyPrepared() &&
-      !this.isSql() &&
       ((status !== null && status !== 'READY') ||
         isChallengeProvisioningConflict(this.filesResource.error()))
     );
@@ -1304,8 +1303,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly loadFailed = computed(() => {
     const filesError = this.filesResource.error();
     return (
-      !!this.challenge.error() ||
-      (!!filesError && (this.isSql() || !isChallengeProvisioningConflict(filesError)))
+      !!this.challenge.error() || (!!filesError && !isChallengeProvisioningConflict(filesError))
     );
   });
 
@@ -1387,7 +1385,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   readonly statusFailed = computed(() => {
     const error = this.contentStatus.error();
-    return !!error && (this.isSql() || !isChallengeProvisioningError(error));
+    return !!error && !isChallengeProvisioningError(error);
   });
 
   /**
@@ -1761,7 +1759,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       const detail = this.challengeDetail();
       const hint = this.service.provisioningHint();
       const filesError = this.filesResource.error();
-      if (!isWellFormedIdentifier(id) || detail?.id !== id || this.isSql()) return;
+      if (!isWellFormedIdentifier(id) || detail?.id !== id) return;
       untracked(() => {
         if (detail?.id === id && detail.provisioningStatus) {
           this.provisioning.observe(id, detail.provisioningStatus, detail.provisioningErrorCode);

@@ -10194,8 +10194,6 @@
             "chart": "Gráfico",
             "levels": "Por nível"
           },
-          "captionOne": "{{ course }} · 1 aluno, {{ calculated }} com risco calculado; de acordo com seus dias sem atividade e os desafios que você falhou",
-          "captionMany": "{{ course }} · {{ count }} alunos, {{ calculated }} com risco calculado; de acordo com seus dias sem atividade e os desafios que eles falharam",
           "chartCaption": "Alunos em risco calculado",
           "levelLink": "{{ level }}: visualizar {{ count }} no painel de ensino",
           "share": "{{ share }} % de alunos com risco calculado",
@@ -10334,7 +10332,8 @@
             "occurredAt": "Quando",
             "user": "Usuário",
             "event": "Evento",
-            "resource": "Recurso e detalhe"
+            "resource": "Recurso e detalhe",
+            "actions": "Ações"
           },
           "emptyTitle": "Sem registros de auditoria",
           "emptyDescription": "Não há ações administrativas para os filtros escolhidos.",
