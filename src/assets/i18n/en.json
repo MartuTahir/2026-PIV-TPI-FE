@@ -8793,13 +8793,13 @@
     },
     "aiConsumption": {
       "credits": {
-        "title": "Credits by course",
-        "lead": "A course's credit budget and its students' AI usage, added up. No individual student is shown. Every query is recorded.",
+        "title": "Credits of the course students",
+        "lead": "Credits of the student accounts of a course, added up, and their AI usage. It is not the available budget of the course and shows no individual student. Every query is recorded.",
         "course": {
           "picker": "Course",
           "emptyTitle": "Pick a course",
           "emptyDescription": "The course's credits are shown added up; the teaching team sees each student's detail.",
-          "balanceTitle": "Course balance",
+          "balanceTitle": "Student credits",
           "accounts": "Initialized student accounts: {{ count }}",
           "noAccountsTitle": "No initialized accounts",
           "noAccounts": "No student of the course has a credit account yet. AI usage may still exist: it is shown below.",
@@ -8828,7 +8828,7 @@
           "discrepancyTitle": "Incomplete financial information",
           "discrepancy": "Some required amounts did not arrive. We cannot confirm the full balance. They are not replaced with zero.",
           "amountsTitle": "See financial detail",
-          "amountsSummary": "Every amount of the course is zero."
+          "amountsSummary": "Every amount of the accounts is zero."
         },
         "balance": {
           "available": "Available",
@@ -8902,12 +8902,12 @@
       },
       "help": {
         "creditsCourse": {
-          "title": "Credits by course",
+          "title": "Credits of the course students",
           "step1": "Credits are the students' AI assistance budget: 1 USD equals 100,000 credits.",
-          "step2": "Here you see the course added up. The teaching team sees each student's detail on their screen."
+          "step2": "Here you see the student accounts added up, not the available budget of the course. The teaching team sees each student's detail."
         },
         "creditsBalance": {
-          "title": "Course balance",
+          "title": "Student credits",
           "step1": "Allocated is what the accounts received; consumed, what was already charged; reserved, what is set aside while a request is resolved (not a spend).",
           "step2": "Available is what is left to use. Debt is the spend beyond what was allocated.",
           "step3": "Shortfall including reservations also counts what is reserved: it is not another debt."

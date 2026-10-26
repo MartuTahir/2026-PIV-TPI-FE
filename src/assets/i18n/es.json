@@ -8793,13 +8793,13 @@
     },
     "aiConsumption": {
       "credits": {
-        "title": "Créditos por curso",
-        "lead": "Presupuesto de créditos de un curso y uso de IA de sus alumnos, sumados. No se muestran alumnos individuales. Cada consulta queda registrada.",
+        "title": "Créditos de los alumnos del curso",
+        "lead": "Créditos de las cuentas de los alumnos de un curso, sumados, y su uso de IA. No es la bolsa disponible del curso ni muestra alumnos individuales. Cada consulta queda registrada.",
         "course": {
           "picker": "Curso",
           "emptyTitle": "Elegí un curso",
           "emptyDescription": "Se muestran los créditos del curso sumados; el detalle por alumno lo ve el equipo docente.",
-          "balanceTitle": "Saldo del curso",
+          "balanceTitle": "Créditos de los alumnos",
           "accounts": "Cuentas de alumnos inicializadas: {{ count }}",
           "noAccountsTitle": "Sin cuentas inicializadas",
           "noAccounts": "Ningún alumno del curso tiene todavía una cuenta de créditos. El uso de IA puede existir igual: se muestra abajo.",
@@ -8828,7 +8828,7 @@
           "discrepancyTitle": "Información financiera incompleta",
           "discrepancy": "No recibimos algunos importes requeridos. No podemos confirmar el saldo completo. No se reemplazan por cero.",
           "amountsTitle": "Ver detalle financiero",
-          "amountsSummary": "Todos los importes del curso son cero."
+          "amountsSummary": "Todos los importes de las cuentas son cero."
         },
         "balance": {
           "available": "Disponible",
@@ -8902,12 +8902,12 @@
       },
       "help": {
         "creditsCourse": {
-          "title": "Créditos por curso",
+          "title": "Créditos de los alumnos del curso",
           "step1": "Los créditos son el presupuesto de asistencia con IA de los alumnos: 1 USD equivale a 100.000 créditos.",
-          "step2": "Acá ves el curso sumado. El detalle de cada alumno lo ve el equipo docente en su pantalla."
+          "step2": "Acá ves las cuentas de los alumnos sumadas, no la bolsa disponible del curso. El detalle de cada alumno lo ve el equipo docente."
         },
         "creditsBalance": {
-          "title": "Saldo del curso",
+          "title": "Créditos de los alumnos",
           "step1": "Asignado es lo que recibieron las cuentas; consumido, lo ya cobrado; reservado, lo apartado mientras se resuelve una solicitud (no es gasto).",
           "step2": "Disponible es lo que queda para usar. Deuda es el gasto que superó lo asignado.",
           "step3": "Déficit con reservas suma también lo reservado: no es otra deuda."

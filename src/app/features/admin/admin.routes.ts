@@ -234,8 +234,8 @@ export const ADMIN_ROUTES: Routes = [
         path: 'ai-consumption/credits',
         canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>
-          import('./slices/17-ai-consumption/pages/ai-credits-account-page/ai-credits-account-page.component').then(
-            m => m.AiCreditsAccountPageComponent,
+          import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
+            m => m.AiCreditsCoursePageComponent,
           ),
         data: { sectionTitle: 'Créditos' },
       },

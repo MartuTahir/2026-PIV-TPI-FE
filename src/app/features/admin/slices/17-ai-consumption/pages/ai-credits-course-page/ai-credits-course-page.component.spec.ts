@@ -7,7 +7,7 @@ import {
 } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
@@ -16,20 +16,20 @@ import { AdminCourseCatalogService } from '../../../../data-access/admin-course-
 import { creditUsdText } from '../../data-access/admin-ai-credit-format';
 import course from '../../testing/credits/course-summary.json';
 import policy from '../../testing/credits/admin-policy.json';
-import { AiCreditsAccountPageComponent } from './ai-credits-account-page.component';
+import { AiCreditsCoursePageComponent } from './ai-credits-course-page.component';
 
 const COURSE = course.course_cohort_id;
 const SUMMARY_URL = `/api/llm/courses/${COURSE}/ai-consumption/credits`;
 const POLICY_URL = '/api/llm/admin/consumption/credit-policy';
 const ZERO = { usd: '0.00000000', credits: '0', exact_credits: '0.000' };
 
-describe('AiCreditsAccountPageComponent', () => {
-  let fixture: ComponentFixture<AiCreditsAccountPageComponent>;
+describe('AiCreditsCoursePageComponent', () => {
+  let fixture: ComponentFixture<AiCreditsCoursePageComponent>;
   let http: HttpTestingController;
 
   function setup(query: Record<string, string> = {}): void {
     TestBed.configureTestingModule({
-      imports: [AiCreditsAccountPageComponent],
+      imports: [AiCreditsCoursePageComponent],
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
@@ -59,7 +59,7 @@ describe('AiCreditsAccountPageComponent', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    fixture = TestBed.createComponent(AiCreditsAccountPageComponent);
+    fixture = TestBed.createComponent(AiCreditsCoursePageComponent);
     step();
   }
 
@@ -201,6 +201,22 @@ describe('AiCreditsAccountPageComponent', () => {
     expectOne(POLICY_URL).flush(policy);
     await settle();
     expect(text()).toContain('exact_credits = usd * 100000');
+  });
+
+  it('ignores the student of an old link and drops it from the URL', async () => {
+    setup({ course: COURSE, student: '33333333-3333-4333-8333-333333333333' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    expectOne(SUMMARY_URL).flush(course);
+    http.expectNone(request => request.url.includes('/admin/consumption/credits'));
+    await settle();
+    fixture.componentInstance.selectCourse(COURSE);
+    step();
+    expect(fixture.componentInstance.summaryData()?.courseCohortId).toBe(COURSE);
+    // No navigation of the page ever puts a student back in the URL.
+    const students = navigate.mock.calls.map(
+      ([, extras]) => (extras?.queryParams as Record<string, unknown> | undefined)?.['student'],
+    );
+    expect(students.every(student => student === null || student === undefined)).toBe(true);
   });
 
   it('reads another course when it is picked', async () => {

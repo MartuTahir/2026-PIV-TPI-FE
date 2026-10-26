@@ -71,7 +71,7 @@ interface FeatureRow {
  * - Nothing is computed: amounts are the decimal strings the service sent, null is unknown.
  */
 @Component({
-  selector: 'app-ai-credits-account-page',
+  selector: 'app-ai-credits-course-page',
   imports: [
     DatePipe,
     NgTemplateOutlet,
@@ -88,11 +88,11 @@ interface FeatureRow {
     AdminCreditTokenUsageComponent,
     TPipe,
   ],
-  templateUrl: './ai-credits-account-page.component.html',
-  styleUrl: './ai-credits-account-page.component.css',
+  templateUrl: './ai-credits-course-page.component.html',
+  styleUrl: './ai-credits-course-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AiCreditsAccountPageComponent {
+export class AiCreditsCoursePageComponent {
   protected readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -223,7 +223,9 @@ export class AiCreditsAccountPageComponent {
     effect(() => {
       const course = this.courseCohortId() || null;
       untracked(() => {
-        if (this.route.snapshot.queryParamMap.get('course') !== course) {
+        const params = this.route.snapshot.queryParamMap;
+        // An old link may still carry a student: the screen never shows one, so it is dropped.
+        if (params.get('course') !== course || params.has('student')) {
           void this.router.navigate([], {
             relativeTo: this.route,
             queryParams: { course, student: null },
