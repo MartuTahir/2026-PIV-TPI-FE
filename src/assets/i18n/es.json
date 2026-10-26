@@ -13348,7 +13348,17 @@
         "verdictPassed": "Aprobado",
         "verdictFailed": "Desaprobado",
         "verdictPending": "Pendiente",
-        "verdictNone": "Sin corregir"
+        "verdictNone": "Sin corregir",
+        "verdictNotDelivered": "Sin entrega",
+        "drawer": {
+          "gradedButton": "Corregidos ({{ count }})",
+          "ungradedButton": "Sin corregir ({{ count }})",
+          "gradedTitle": "Desafíos corregidos",
+          "ungradedTitle": "Desafíos sin corregir",
+          "gradedEmpty": "Todavía no hay desafíos corregidos.",
+          "ungradedEmpty": "No hay desafíos sin corregir.",
+          "close": "Cerrar"
+        }
       },
       "attendance": {
         "title": "Asistencia",
@@ -13379,12 +13389,14 @@
         "practical": {
           "title": "Entregas prácticas",
           "empty": "Todavía no hay entregas prácticas de este alumno.",
-          "noAccess": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento."
+          "noAccess": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento.",
+          "summary": "Desafíos: {{ challenges }} · Intentos: {{ attempts }}"
         },
         "attendanceClasses": {
           "title": "Asistencia por clase",
           "empty": "No hay asistencia para mostrar de este alumno.",
-          "cellAria": "Estado del alumno en la clase del {{ date }}: {{ status }}"
+          "cellAria": "Estado del alumno en la clase del {{ date }}: {{ status }}",
+          "summary": "Clases: {{ classes }} · Ausencias: {{ absences }}"
         },
         "title": "Progreso del alumno",
         "titleNamed": "Progreso de {{ name }}",
@@ -13427,8 +13439,21 @@
             "insufficientSample": "Menos de 3 desafíos evaluados",
             "livesExhausted": "Se quedó sin vidas",
             "moderatePerformanceGap": "Rendimiento algo por debajo del esperado"
-          }
+          },
+          "summary": "{{ level }} · Factores: {{ count }}"
         }
+      },
+      "summary": {
+        "roadmap": "XP: {{ xp }} · Nodos: {{ done }} / {{ total }}",
+        "level": "Nivel {{ level }} · XP: {{ current }} / {{ required }}",
+        "levelMax": "Nivel {{ level }} · Nivel máximo",
+        "levelOnly": "Nivel {{ level }}",
+        "account": "Monedas: {{ coins }} · Vidas: {{ lives }} / {{ max }}",
+        "grade": "Nota: {{ score }} · Aprobados: {{ passed }} · Desaprobados: {{ failed }}",
+        "gradeNoScore": "Aprobados: {{ passed }} · Desaprobados: {{ failed }}",
+        "attendance": "Asistencia: {{ percent }}% · Faltas: {{ absences }}",
+        "attendanceNoPercent": "Clases dadas: {{ classes }} · Faltas: {{ absences }}",
+        "ranking": "Posición: {{ position }} / {{ total }} · Percentil: {{ percentile }}"
       }
     }
   },
@@ -13701,6 +13726,17 @@
         "step1": "Créditos que el alumno puede usar ahora.",
         "step2": "Ya descuentan lo consumido y lo reservado.",
         "step3": "Ver 0 no siempre significa que no pueda usar IA: se verifica cada vez que la usa."
+      },
+      "aiReservedCredits": {
+        "title": "Créditos reservados",
+        "step1": "Créditos retenidos mientras una operación de IA está en curso o pendiente de conciliación.",
+        "step2": "No son consumo definitivo: al terminar se confirman o se liberan."
+      },
+      "studentProgressStaff": {
+        "title": "Progreso del alumno",
+        "step1": "Acá ves cómo va este alumno en el curso: su avance en el mapa, su nivel, sus monedas y vidas, su nota, su asistencia y su ranking.",
+        "step2": "Cada sección se abre con la flecha y muestra una línea con lo principal; además tenés la asistencia clase por clase y sus entregas prácticas.",
+        "step3": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento."
       },
       "aiStudentCreditColumns": {
         "title": "Columnas de créditos por alumno",

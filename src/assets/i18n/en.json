@@ -13348,7 +13348,17 @@
         "verdictPassed": "Passed",
         "verdictFailed": "Failed",
         "verdictPending": "Pending",
-        "verdictNone": "Not graded"
+        "verdictNone": "Not graded",
+        "verdictNotDelivered": "Not delivered",
+        "drawer": {
+          "gradedButton": "Graded ({{ count }})",
+          "ungradedButton": "Not graded ({{ count }})",
+          "gradedTitle": "Graded challenges",
+          "ungradedTitle": "Challenges not graded",
+          "gradedEmpty": "There are no graded challenges yet.",
+          "ungradedEmpty": "There are no challenges left to grade.",
+          "close": "Close"
+        }
       },
       "attendance": {
         "title": "Attendance",
@@ -13379,12 +13389,14 @@
         "practical": {
           "title": "Practical deliveries",
           "empty": "This student has no practical deliveries yet.",
-          "noAccess": "Only the professor of the course can open the delivery and the evidence of each attempt."
+          "noAccess": "Only the professor of the course can open the delivery and the evidence of each attempt.",
+          "summary": "Challenges: {{ challenges }} · Attempts: {{ attempts }}"
         },
         "attendanceClasses": {
           "title": "Attendance by class",
           "empty": "There is no attendance to show for this student.",
-          "cellAria": "Status of the student in the class of {{ date }}: {{ status }}"
+          "cellAria": "Status of the student in the class of {{ date }}: {{ status }}",
+          "summary": "Classes: {{ classes }} · Absences: {{ absences }}"
         },
         "title": "Student progress",
         "titleNamed": "{{ name }}'s progress",
@@ -13427,8 +13439,21 @@
             "insufficientSample": "Fewer than 3 challenges evaluated",
             "livesExhausted": "Ran out of lives",
             "moderatePerformanceGap": "Performance somewhat below expected"
-          }
+          },
+          "summary": "{{ level }} · Factors: {{ count }}"
         }
+      },
+      "summary": {
+        "roadmap": "XP: {{ xp }} · Nodes: {{ done }} / {{ total }}",
+        "level": "Level {{ level }} · XP: {{ current }} / {{ required }}",
+        "levelMax": "Level {{ level }} · Max level",
+        "levelOnly": "Level {{ level }}",
+        "account": "Coins: {{ coins }} · Lives: {{ lives }} / {{ max }}",
+        "grade": "Grade: {{ score }} · Passed: {{ passed }} · Failed: {{ failed }}",
+        "gradeNoScore": "Passed: {{ passed }} · Failed: {{ failed }}",
+        "attendance": "Attendance: {{ percent }}% · Absences: {{ absences }}",
+        "attendanceNoPercent": "Classes given: {{ classes }} · Absences: {{ absences }}",
+        "ranking": "Position: {{ position }} / {{ total }} · Percentile: {{ percentile }}"
       }
     }
   },
@@ -13701,6 +13726,17 @@
         "step1": "Credits the student can use now.",
         "step2": "Consumed and reserved credits are already deducted.",
         "step3": "Seeing 0 does not always mean AI is blocked: it is checked each time it is used."
+      },
+      "aiReservedCredits": {
+        "title": "Reserved credits",
+        "step1": "Credits held while an AI operation is running or awaiting reconciliation.",
+        "step2": "They are not final consumption: they are confirmed or released when it finishes."
+      },
+      "studentProgressStaff": {
+        "title": "Student progress",
+        "step1": "Here you see how this student is doing in the course: their progress on the map, level, coins and lives, grade, attendance and ranking.",
+        "step2": "Each section opens with the arrow and shows a line with the essentials; you also get attendance class by class and their practical deliveries.",
+        "step3": "Only the professor of the course can open the delivery and the evidence of each attempt."
       },
       "aiStudentCreditColumns": {
         "title": "Student credit columns",
