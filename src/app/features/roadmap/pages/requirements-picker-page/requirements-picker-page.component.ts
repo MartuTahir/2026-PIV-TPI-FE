@@ -31,6 +31,7 @@ import {
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -53,7 +54,13 @@ import {
 } from '../../domain/prerequisite-policy';
 import { savedNodeRuleOf } from '../../domain/graph-editor-projection';
 import { regionThemeOf } from '../../domain/region-theme';
-import { combinedRuleOf, needsRuleTree, parseMinXp, ruleLeaves } from '../../domain/rule-tree';
+import {
+  combinedRuleOf,
+  needsRuleTree,
+  parseMinXp,
+  ruleLeaves,
+  validateRule,
+} from '../../domain/rule-tree';
 import {
   addEmptyDraftGroup,
   applyCandidateBatch,
@@ -170,6 +177,7 @@ function searchable(text: string): string {
     GenericSelect,
     GenericTitle,
     GenericTooltip,
+    OverlayFocusDirective,
     RouterLink,
     TPipe,
   ],
@@ -1069,6 +1077,19 @@ export class RequirementsPickerPageComponent {
    * the focus on the rule heading; neither check sends a request. On failure the store shows its
    * toast and the screen stays with the footer error and the draft intact, ready to retry.
    */
+  /**
+   * Why the backend would refuse the current rule, in words, or `''`: an empty group nested below
+   * another one (`draftToRule` only drops empty groups at the root), a group repeating an element
+   * or nesting deeper than allowed. The minimum XP has its own check. While it is set «Guardar y
+   * volver» is disabled and the footer shows the reason.
+   */
+  readonly ruleProblem = computed(() => {
+    if (!this.dirty()) return '';
+    const rule = draftToRule(this.draft(), id => this.positions().get(id) ?? 0);
+    const issue = validateRule(rule).find(candidate => candidate.code !== 'invalid-min-xp');
+    return issue ? this.i18n.t(`graphEditor.rule.issue.${issue.code}`) : '';
+  });
+
   save(): void {
     if (this.saving()) return;
     // An invalid minimum is checked first: `draftToRule` drops it, so on its own it would not
@@ -1091,6 +1112,13 @@ export class RequirementsPickerPageComponent {
       return;
     }
     const rule = draftToRule(this.draft(), id => this.positions().get(id) ?? 0);
+    // A rule the backend would refuse (an empty nested group, too deep) never leaves the screen.
+    const problem = this.ruleProblem();
+    if (problem) {
+      this.saveError.set(problem);
+      this.announcement.set(problem);
+      return;
+    }
     // Mode and ids always go; the tree only when they cannot say the rule (groups or a minimum XP).
     const choice = {
       mode: rule.op,

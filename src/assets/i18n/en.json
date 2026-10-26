@@ -27364,7 +27364,12 @@
       "save": "Save rule",
       "unitRules": "Prerequisites of the unit “{{ unit }}”",
       "configure": "Set up prerequisites",
-      "unitContext": "Unit: {{ unit }}"
+      "unitContext": "Unit: {{ unit }}",
+      "issue": {
+        "empty-group": "A group is empty: add items to it or remove it before saving.",
+        "duplicate-element": "A group repeats the same requirement: remove the repeated one.",
+        "too-deep": "The rule nests groups deeper than allowed: simplify it."
+      }
     },
     "picker": {
       "unit": "Unit",

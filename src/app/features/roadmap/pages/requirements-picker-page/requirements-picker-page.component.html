@@ -299,9 +299,15 @@
       </div>
 
       <footer class="access-foot">
-        <p class="foot-status" [class.is-dirty]="dirty()" [class.is-error]="!!saveError()">
+        <p
+          class="foot-status"
+          [class.is-dirty]="dirty()"
+          [class.is-error]="!!saveError() || !!ruleProblem()"
+        >
           @if (saveError()) {
             {{ saveError() }}
+          } @else if (ruleProblem()) {
+            {{ ruleProblem() }}
           } @else if (saving()) {
             {{ 'graphEditor.footer.saving' | t }}
           } @else if (dirty()) {
@@ -320,7 +326,12 @@
             {{ 'requirementsPicker.cancelShort' | t }}
           </generic-button>
         }
-        <generic-button variant="primary" size="sm" [disabled]="saving()" (click)="save()">
+        <generic-button
+          variant="primary"
+          size="sm"
+          [disabled]="saving() || !!ruleProblem()"
+          (click)="save()"
+        >
           {{ 'requirementsPicker.save' | t }}
         </generic-button>
       </footer>

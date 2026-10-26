@@ -53,6 +53,7 @@ import type {
   Activity,
   CatalogRelationType,
   PrerequisiteMode,
+  RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
 import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -95,7 +96,7 @@ import {
   type RequirementDraftNode,
 } from '../../domain/requirement-picker';
 import { initialGraphOwner } from '../../domain/graph-editor-entry';
-import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
+import { needsRuleTree, ruleLeaves, validateRule } from '../../domain/rule-tree';
 import { editedNodeWith, hasMandatoryChoice } from '../../ui/entity-editor-dialog/editor-mappers';
 import { BIOME_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import { isLandmarkType, nodeGlyphOf, regionThemeOf } from '../../domain/region-theme';
@@ -863,6 +864,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   /** Unsaved changes in the open tab: shows «Descartar» and enables «Guardar». */
   readonly footerDirty = computed(() => (this.tab() === 'data' ? this.dataDirty() : this.dirty()));
 
+  /** The open tab cannot be saved as it is (rule tab only): disables «Guardar», the reason shows. */
+  readonly footerBlocked = computed(() => this.tab() === 'rule' && !!this.ruleProblem());
+
   /** A save of the open tab in flight: disables both footer buttons. */
   readonly footerBusy = computed(() =>
     this.tab() === 'data' ? this.dataSaving() : this.saveState() === 'saving',
@@ -874,7 +878,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   readonly footerStatus = computed<{ tone: FooterTone; text: string }>(() => {
     const busy = this.footerBusy();
-    const ruleError = this.saveState() === 'error' ? this.saveError() : '';
+    // A failed save first; otherwise why the draft cannot be saved as it is.
+    const ruleError = this.saveState() === 'error' ? this.saveError() : this.ruleProblem();
     const error = this.tab() === 'data' ? this.dataError() : ruleError;
     if (busy) return { tone: 'busy', text: this.i18n.t('graphEditor.footer.saving') };
     if (error) return { tone: 'error', text: error };
@@ -906,10 +911,31 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * discarding them; a failed save keeps it.
    */
   readonly drafts = signal<ReadonlyMap<string, RequirementDraft>>(new Map());
-  /** Rule save of the active node: the footer status and the save buttons' busy state. */
-  readonly saveState = signal<SaveState>('idle');
-  /** Failure of the last rule save or of its validation; the footer shows it while in `error`. */
-  readonly saveError = signal('');
+  /**
+   * Rule save state per node, so a save of one node (in flight, saved or failed) never shows in
+   * another node's footer. A node without an entry is `idle`.
+   */
+  private readonly saveStates = signal<
+    ReadonlyMap<string, { readonly state: SaveState; readonly error: string }>
+  >(new Map());
+  /** Rule save of the open node: the footer status and the save buttons' busy state. */
+  readonly saveState = computed<SaveState>(() => {
+    const id = this.selectedId();
+    return (id ? this.saveStates().get(id)?.state : undefined) ?? 'idle';
+  });
+  /** Failure of the open node's last rule save or of its validation; shown while in `error`. */
+  readonly saveError = computed(() => {
+    const id = this.selectedId();
+    return (id ? this.saveStates().get(id)?.error : undefined) ?? '';
+  });
+
+  /** Sets one node's rule save state; `idle` removes its entry. */
+  private setSaveState(ownerId: string, state: SaveState, error = ''): void {
+    const next = new Map(this.saveStates());
+    if (state === 'idle') next.delete(ownerId);
+    else next.set(ownerId, { state, error });
+    this.saveStates.set(next);
+  }
   /** Owner whose save is in flight; a second save waits for it. */
   private readonly savingOwner = signal<string | null>(null);
 
@@ -1201,7 +1227,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedId.set(node.id);
     this.closeEdgeEditor(false);
     this.closePicker();
-    this.saveState.set('idle');
     const owner = this.nodesById().get(node.id);
     if (owner) {
       this.announce('graphEditor.announce.selected', {
@@ -1287,7 +1312,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     next.delete(ownerId);
     this.drafts.set(next);
     if (ownerId === this.selectedId()) this.activeGroup.set(ROOT_GROUP);
-    this.saveState.set('idle');
+    this.setSaveState(ownerId, 'idle');
   }
 
   /**
@@ -1311,12 +1336,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.failSave(this.i18n.t('requirementsPicker.xpInvalid'));
       return;
     }
-    // The backend receives the leaves in course order, not in the order they were added.
-    const canvas = this.canvas();
-    const order = new Map(
-      canvas ? requirementItemsOf(canvas).map(item => [item.id, item.index]) : [],
-    );
-    const rule = draftToRule(draft, itemId => order.get(itemId) ?? 0);
+    const rule = this.ruleOf(draft);
+    // A rule the backend would refuse (an empty nested group, too deep) never leaves the screen.
+    const problem = this.ruleProblemOf(rule);
+    if (problem) {
+      this.failSave(problem);
+      return;
+    }
     // Mode plus ids always; the tree only when groups or a minimum XP need it.
     const choice = {
       mode: rule.op,
@@ -1324,8 +1350,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       ...(needsRuleTree(rule) ? { rule } : {}),
     };
     this.savingOwner.set(id);
-    this.saveState.set('saving');
-    this.saveError.set('');
+    this.setSaveState(id, 'saving');
     this.store.saveRules(
       id,
       choice,
@@ -1334,22 +1359,49 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         const next = new Map(this.drafts());
         next.delete(id);
         this.drafts.set(next);
-        this.saveState.set('saved');
+        this.setSaveState(id, 'saved');
         this.announce('graphEditor.announce.saved', { name: this.nameOf(id) });
       },
       () => {
         this.savingOwner.set(null);
-        this.failSave(this.i18n.t('graphEditor.status.saveFailed'));
+        this.failSave(this.i18n.t('graphEditor.status.saveFailed'), id);
       },
     );
   }
 
-  /** Shows a refused or failed rule save in the footer and the alert region; the draft stays. */
-  private failSave(message: string): void {
-    this.saveState.set('error');
-    this.saveError.set(message);
+  /**
+   * Shows a refused or failed rule save in that node's footer and in the alert region; the draft
+   * stays. `ownerId` is the node whose save failed, which may no longer be the open one.
+   */
+  private failSave(message: string, ownerId = this.selectedId()): void {
+    if (ownerId) this.setSaveState(ownerId, 'error', message);
     this.liveAlert.set(message);
   }
+
+  /** The draft as the wire rule, with the leaves in course order (not the order they were added). */
+  private ruleOf(draft: RequirementDraft): RuleGroup {
+    const canvas = this.canvas();
+    const order = new Map(
+      canvas ? requirementItemsOf(canvas).map(item => [item.id, item.index]) : [],
+    );
+    return draftToRule(draft, itemId => order.get(itemId) ?? 0);
+  }
+
+  /**
+   * Why the backend would refuse a rule, in words, or `''`: an empty group nested below another
+   * one (`draftToRule` only drops empty groups at the root), a group repeating a requirement or
+   * nesting deeper than allowed. The minimum XP has its own check and message.
+   */
+  private ruleProblemOf(rule: RuleGroup): string {
+    const issue = validateRule(rule).find(candidate => candidate.code !== 'invalid-min-xp');
+    return issue ? this.i18n.t(`graphEditor.rule.issue.${issue.code}`) : '';
+  }
+
+  /** The open node's draft problem, if any: it disables «Guardar» and is shown in the footer. */
+  readonly ruleProblem = computed(() => {
+    const draft = this.draft();
+    return draft && this.dirty() ? this.ruleProblemOf(this.ruleOf(draft)) : '';
+  });
 
   /**
    * Applies a change to the active owner's draft (or to its saved rule, which becomes a draft).
@@ -1383,7 +1435,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.activeGroup.set(ROOT_GROUP);
     }
     // An edit makes «Guardado» or the last failure stale, but never hides a save in flight.
-    if (this.saveState() !== 'saving') this.saveState.set('idle');
+    if (this.saveStates().get(ownerId)?.state !== 'saving') this.setSaveState(ownerId, 'idle');
   }
 
   // ---------------------------------------------------------------------------------------------

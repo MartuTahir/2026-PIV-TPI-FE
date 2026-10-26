@@ -27364,7 +27364,12 @@
       "save": "Guardar regla",
       "unitRules": "Prerrequisitos de la unidad «{{ unit }}»",
       "configure": "Configurar prerrequisitos",
-      "unitContext": "Unidad: {{ unit }}"
+      "unitContext": "Unidad: {{ unit }}",
+      "issue": {
+        "empty-group": "Hay un grupo vacío: agregale elementos o quitalo antes de guardar.",
+        "duplicate-element": "Un grupo repite el mismo requisito: quitá el repetido.",
+        "too-deep": "La regla anida grupos más de lo permitido: simplificala."
+      }
     },
     "picker": {
       "unit": "Unidad",
