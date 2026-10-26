@@ -343,7 +343,7 @@
       "BACKOFFICE_LLM_CREDENTIALS_REJECTED": "The AI provider rejected the credentials. Check the configured key.",
       "BACKOFFICE_CALIBRATION_TOLERANCE_UNREADABLE": "The configured calibration tolerance could not be read. Check that parameter.",
       "BACKOFFICE_IDENTITY_REJECTED": "The users service rejected the request. Try again in a few minutes.",
-      "CAPABILITY_MISMATCH": "The definition does not match what the owning microservice declared for this parameter. Use the same value type and the same validation rules.",
+      "CAPABILITY_MISMATCH": "This definition does not match the selected setting's value type or validation rules. Review those details and try again.",
       "COURSE_SECTION_RESTRICTION_CYCLE": "That previous section already depends on this one, so it would form a cycle. Choose another section.",
       "COURSE_SECTION_ORDER_INVALID": "The sections changed while you were ordering them. Reload and try again.",
       "COURSE_SECTION_NESTING_NOT_ALLOWED": "Subsections can be nested up to {{ max }} levels.",

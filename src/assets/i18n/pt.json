@@ -342,7 +342,7 @@
       "BACKOFFICE_LLM_CREDENTIALS_REJECTED": "O provedor de IA rejeitou as credenciais. Verifique a chave configurada.",
       "BACKOFFICE_CALIBRATION_TOLERANCE_UNREADABLE": "A tolerância de calibração configurada não pôde ser lida. Verifique esse parâmetro.",
       "BACKOFFICE_IDENTITY_REJECTED": "O serviço de usuários rejeitou a solicitação. Tente de novo em alguns minutos.",
-      "CAPABILITY_MISMATCH": "A definição não coincide com o que declarou o microsserviço dono do parâmetro. Use o mesmo tipo de valor e as mesmas regras de validação.",
+      "CAPABILITY_MISMATCH": "Esta definição não corresponde ao tipo de valor ou às regras de validação do ajuste selecionado. Revise esses dados e tente novamente.",
       "COURSE_SECTION_RESTRICTION_CYCLE": "Essa seção anterior já depende desta, então um ciclo se formaria. Escolha outra seção.",
       "COURSE_SECTION_ORDER_INVALID": "As seções mudaram enquanto você as ordenava. Recarregue e tente de novo.",
       "COURSE_SECTION_NESTING_NOT_ALLOWED": "As subseções podem ser aninhadas até {{ max }} níveis.",
