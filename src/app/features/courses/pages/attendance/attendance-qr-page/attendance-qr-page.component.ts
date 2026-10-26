@@ -996,15 +996,15 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
 
   /** Manual read offered when the live update stopped working. */
   protected retryLive(): void {
-    this.liveFailures.set(0);
-    this.liveSyncError.set(false);
+    // The warning stays until a read succeeds: a retry that fails again must not hide it.
     this.refreshLive();
   }
 
   /** Counts a failed live read; the poll keeps going and the next success clears the warning. */
   private onLiveFailure(): void {
     this.liveFailures.update(failures => failures + 1);
-    if (this.liveFailures() >= LIVE_FAILURES_BEFORE_WARNING) {
+    // A closed class is read once and has no poll to recover, so its first failure already warns.
+    if (!this.isOpen() || this.liveFailures() >= LIVE_FAILURES_BEFORE_WARNING) {
       this.liveSyncError.set(true);
     }
   }

@@ -26,6 +26,17 @@ describe('CeilingUsageComponent', () => {
   }
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  it('offers no way to edit the ceiling, which llm-service does not expose yet', () => {
+    // GIVEN a month with usage
+    // WHEN the strip renders
+    render('25.00');
+
+    // THEN it only reports the usage: there is no edition control and no promise of one
+    expect(element().querySelector('generic-button')).toBeNull();
+    expect(element().textContent).not.toContain('Editar límite');
+  });
+
   const progress = (): GenericProgress =>
     fixture.debugElement.query(By.directive(GenericProgress)).componentInstance as GenericProgress;
   // The icon of the level, not the "i" of the help beside the heading.
@@ -33,17 +44,6 @@ describe('CeilingUsageComponent', () => {
     fixture.debugElement.query(By.css('.level')).query(By.directive(GenericStatusIcon))
       .componentInstance as GenericStatusIcon;
   const levelText = (): string => element().querySelector('.level')?.textContent ?? '';
-
-  it('asks to edit the ceiling when the button is pressed', () => {
-    render('25.00');
-    let asked = 0;
-    fixture.componentInstance.editRequested.subscribe(() => asked++);
-
-    element().querySelector<HTMLElement>('generic-button button')?.click();
-
-    expect(element().querySelector('generic-button')?.textContent).toContain('Editar límite');
-    expect(asked).toBe(1);
-  });
 
   it('fills the bar with the usage the service reports', () => {
     // GIVEN a month that used a quarter of its ceiling

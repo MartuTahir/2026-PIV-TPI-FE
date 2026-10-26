@@ -452,21 +452,29 @@ export class SectionResourcesContainerComponent {
   /** The ready resources as the roadmap nodes list shows them. */
   readonly resources = computed<SectionResource[]>(() => {
     this.i18n.lang();
-    return this.contents().map(content => ({
-      id: content.id,
-      title: content.title,
-      kind: roadmapKindOf(content),
-      icon: contentIconName(content),
-      detail: isHtmlPage(content)
-        ? this.i18n.t('courses.htmlPage.kind')
-        : contentDetails(this.i18n, content),
-      url: opensThroughCourses(content) ? null : content.externalUrl,
-      ...(isHtmlPage(content) ? { htmlPage: true } : {}),
-      // A repository opens its folders under its own row, without leaving the page.
-      ...(content.type === 'GITHUB_REPO'
-        ? { expandable: true, kindLabel: this.i18n.t('courses.resourceList.repositoryUnnamed') }
-        : {}),
-    }));
+    return this.contents().map(content => {
+      const htmlPage = isHtmlPage(content);
+      const richContentFormat = htmlPage
+        ? 'html'
+        : contentPreviewKindOf(content) === 'markdown'
+          ? 'markdown'
+          : undefined;
+      return {
+        id: content.id,
+        title: content.title,
+        kind: roadmapKindOf(content),
+        icon: contentIconName(content),
+        detail: htmlPage
+          ? this.i18n.t('courses.htmlPage.kind')
+          : contentDetails(this.i18n, content),
+        url: opensThroughCourses(content) ? null : content.externalUrl,
+        ...(richContentFormat ? { richContentFormat } : {}),
+        // A repository opens its folders under its own row, without leaving the page.
+        ...(content.type === 'GITHUB_REPO'
+          ? { expandable: true, kindLabel: this.i18n.t('courses.resourceList.repositoryUnnamed') }
+          : {}),
+      };
+    });
   });
 
   private readonly nodes = viewChild(RoadmapSectionNodesComponent);
@@ -608,6 +616,7 @@ export class SectionResourcesContainerComponent {
       });
       return;
     }
+    // External links render as anchors that open themselves: opening them here too would double up.
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {

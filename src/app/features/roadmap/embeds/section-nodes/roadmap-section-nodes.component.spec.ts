@@ -1614,7 +1614,14 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(fixture.componentInstance.detailsOf(fileRow!)).toContain('Archivo · 240 KB');
       expect(linkRow).toBeDefined();
       expect(fixture.componentInstance.detailsOf(linkRow!)).toContain('Lectura sin configurar');
-      expect(rowOf(fixture, LINK.title).querySelector('a')?.getAttribute('href')).toBe(LINK.url);
+      const linkAnchor = rowOf(fixture, LINK.title).querySelector<HTMLAnchorElement>(
+        'a.node-title-link',
+      );
+      expect(linkAnchor?.getAttribute('href')).toBe(LINK.url);
+      // The anchor opens in a new tab and drops the opener, with the note that says so.
+      expect(linkAnchor?.getAttribute('target')).toBe('_blank');
+      expect(linkAnchor?.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(linkAnchor?.querySelector('.sr-only')?.textContent).toContain('pestaña nueva');
       expect((fixture.nativeElement as HTMLElement).querySelector('.node-details')).toBeNull();
     });
 

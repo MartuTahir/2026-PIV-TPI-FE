@@ -346,7 +346,8 @@ const MY_TONES: Record<StudentBidState, Tone> = {
       </generic-modal>
     }
   `,
-  styleUrl: './student-auction-card.component.css',
+  // Two sheets so each stays under the per-stylesheet budget.
+  styleUrls: ['./student-auction-card.component.css', './student-auction-card.actions.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentAuctionCardComponent {

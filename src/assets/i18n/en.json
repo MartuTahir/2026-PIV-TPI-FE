@@ -9151,6 +9151,8 @@
       "emptyEnabled": "There are no enabled emails yet.",
       "pageStatus": "Page {{ page }} of {{ pages }} · {{ count }} emails",
       "noun": "emails",
+      "nounRequests": "requests",
+      "requestsRange": "Showing {{ from }}–{{ to }} of {{ total }} requests",
       "approveNote": "When approved, the email is enabled as",
       "approve": "Approve",
       "reject": "Reject",
@@ -9243,7 +9245,7 @@
           "title": "Total balance of the providers",
           "step1": "It adds up the providers that had usage. Funded is what was declared; Consumed, the estimated spend; Remaining, the difference.",
           "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
-          "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\"."
+          "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\". Providers with usage and no declared funds do not add to Funded and are reported apart."
         },
         "systems": {
           "title": "Systems",
@@ -9295,15 +9297,15 @@
       },
       "domains": {
         "tutor": "Tutor",
-        "agent": "Mention / Agent",
+        "agent": "Agent",
         "personalizedChallenge": "Personalized challenges",
-        "evaluator": "Evaluator",
+        "evaluator": "Tutor evaluator",
         "rag": "RAG",
-        "moderation": "Moderator",
+        "moderation": "Tutor classifier",
         "generator": "Theory generator",
-        "authoring": "Authoring copilot",
-        "openAnswerGrader": "Theoretical challenge grader",
-        "practicalGrader": "Practical challenge grader",
+        "authoring": "Practical generator",
+        "openAnswerGrader": "Theory evaluator",
+        "practicalGrader": "Practical evaluator",
         "platform": "Platform",
         "unattributed": "No feature reported",
         "unknown": "Other domain"
@@ -9330,25 +9332,6 @@
           "title": "Monthly ceiling usage",
           "percent": "{{ percent }} of the {{ ceiling }} ceiling used",
           "barLabel": "Monthly ceiling usage: {{ cost }} of {{ ceiling }}",
-          "edit": {
-            "button": "Edit ceiling",
-            "title": "Edit monthly ceiling",
-            "subtitle": "Applies from the current month.",
-            "label": "Monthly ceiling (US$)",
-            "placeholder": "Enter the monthly ceiling",
-            "help": "Current ceiling: {{ current }}. It is the total for the month, not an increment.",
-            "save": "Save ceiling",
-            "saved": "Monthly ceiling updated.",
-            "saveFailed": "The ceiling could not be saved. Try again.",
-            "rejected": "Not saved: the service rejected the amount or the reason. Check them and try again.",
-            "reasonLabel": "Reason",
-            "reasonPlaceholder": "Tell us why you are changing the ceiling",
-            "cancel": "Cancel",
-            "sending": "Saving…",
-            "invalidAmount": "The amount must be a positive number with up to 4 decimals.",
-            "maximumUsd": "The ceiling cannot exceed {{ maximum }}.",
-            "reasonRequired": "Tell us the reason for the change."
-          },
           "levels": {
             "ok": "Normal usage",
             "warning": "Warning: getting close to the ceiling",
@@ -9363,7 +9346,9 @@
           "funded": "Funded",
           "consumed": "Consumed",
           "remaining": "Remaining",
-          "noFunds": "No funds provided"
+          "noFunds": "No funds provided",
+          "undeclaredOne": "1 provider with usage has no declared funds: its spend has no balance to come off.",
+          "undeclaredMany": "{{ count }} providers with usage have no declared funds: their spend has no balance to come off."
         },
         "empty": {
           "title": "No usage in this month",

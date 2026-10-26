@@ -73,6 +73,14 @@ describe('SectionResourceListComponent', () => {
     expect(host.textContent).toContain('Clase grabada');
     expect(host.textContent).not.toContain('Abrir archivo');
     expect(host.querySelectorAll('a').length).toBe(2);
+
+    // A link opens from its own anchor: a plain href that Angular sanitises, a new tab, and the
+    // screen-reader note that says so.
+    const link = host.querySelector<HTMLAnchorElement>('a[href="https://example.test"]');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link?.getAttribute('href')).toBe('https://example.test');
+    expect(link?.querySelector('.sr-only')?.textContent).toContain('pestaña nueva');
   });
 
   it('shows a repository by its owner and name and opens its folders under its title', () => {

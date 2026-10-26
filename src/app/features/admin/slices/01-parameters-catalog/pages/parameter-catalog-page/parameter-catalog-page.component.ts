@@ -201,7 +201,9 @@ export class ParameterCatalogPageComponent {
     if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
     const response = this.capabilitiesResource.value();
     return response?.owner_microservice === this.capabilityOwner()
-      ? response.parameters.filter(capability => capability.status === 'OFFERED')
+      ? response.parameters.filter(
+          capability => capability.status === 'OFFERED' && capability.parameter_type === 'COURSE',
+        )
       : [];
   });
   readonly capabilityCatalogVersion = computed<number | null>(() => {
