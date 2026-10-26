@@ -1014,12 +1014,49 @@ describe('LlmFunctionsPanelComponent', () => {
       const banner = host.querySelector('generic-callout[role="alert"]');
       expect(banner?.textContent).toContain('Las 3 tarjetas de candidato están ocupadas');
       expect(banner?.textContent).toContain('descartá uno de los candidatos');
+      // Every slot holder can be dropped from the banner, not only the calibration target.
+      const rows = banner?.querySelectorAll('.slot-holder') ?? [];
+      expect(rows.length).toBe(3);
+      expect(rows[1]?.textContent).toContain('d8 · Groq');
 
-      panel.dropCandidate('d8');
+      (rows[1]?.querySelector('button') as HTMLButtonElement).click();
       fixture.detectChanges();
+
+      expect(models['dropEvaluatorCandidate']).toHaveBeenCalledWith('d8');
 
       expect(panel.evaluatorSlotsFull()).toBe(false);
       expect(host.querySelector('generic-callout[role="alert"]')).toBeNull();
+    });
+
+    it('withoutAFreeSlot_neverOffersToDropTheEvaluatorInUse', () => {
+      const host = render();
+      resources['active'].value.set({ ...slotted('d3', 3), state: 'ACTIVE' });
+      models['listEvaluatorCandidates'].mockReturnValue(
+        of([slotted('d7', 1), slotted('d8', 2), { ...slotted('d3', 3), state: 'ACTIVE' }]),
+      );
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+      fixture.detectChanges();
+
+      expect(panel.slotHolders().map(holder => holder.id)).toEqual(['d7', 'd8']);
+      const banner = host.querySelector('generic-callout[role="alert"]');
+      expect(banner?.querySelectorAll('.slot-holder').length).toBe(2);
+    });
+
+    it('aDisabledCandidateOfTheSameModel_isNotReused_aFreeSlotIsTakenInstead', () => {
+      render();
+      models['listEvaluatorCandidates'].mockReturnValue(
+        of([{ ...slotted('d7', 1, 'llama-3.1-8b-instant'), state: 'DISABLED' }]),
+      );
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(models['createEvaluatorCandidate']).toHaveBeenCalledWith(
+        'p1',
+        'llama-3.1-8b-instant',
+        2,
+      );
+      expect(models['proposeEvaluator']).not.toHaveBeenCalledWith('d7');
     });
 
     it('neverPicksTheSlotOfTheEvaluatorInUse_evenWhenTheListMissesIt', () => {

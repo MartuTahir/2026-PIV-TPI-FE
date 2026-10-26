@@ -57,6 +57,19 @@
         [title]="'admin.llm.functions.noFreeSlot.title' | t"
       >
         <p>{{ 'admin.llm.functions.noFreeSlot.body' | t }}</p>
+        @for (holder of slotHolders(); track holder.id) {
+          <div class="slot-holder">
+            <span>{{ holder.modelId }} · {{ holder.credentialName }}</span>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="!!busy().EVALUATOR"
+              (click)="dropCandidate(holder.id)"
+            >
+              {{ 'admin.llm.functions.dropCandidate' | t }}
+            </generic-button>
+          </div>
+        }
       </generic-callout>
     }
     <div class="grid">

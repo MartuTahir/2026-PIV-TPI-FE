@@ -61,6 +61,7 @@ import {
   courseChoicesOf,
   CourseAssignment,
   COURSE_FUNCTIONS,
+  DISABLED_EVALUATOR_STATE,
   EMPTY_DRAFT,
   EvaluatorDeployment,
   freeEvaluatorSlot,
@@ -235,8 +236,13 @@ export class LlmFunctionsPanelComponent {
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
+  /**
+   * The candidates the last evaluator proposal found holding the three slots, the one in use left
+   * out: the banner lets each be dropped, since only the calibration target has a card of its own.
+   */
+  readonly slotHolders = signal<readonly EvaluatorDeployment[]>([]);
   /** The last evaluator proposal found the three candidate slots taken. */
-  readonly evaluatorSlotsFull = signal(false);
+  readonly evaluatorSlotsFull = computed(() => this.slotHolders().length > 0);
 
   /** The administrator chat: one function at a time, opened from "Probar en chat". */
   private readonly chatTarget = signal<OpenFunctionChat | null>(null);
@@ -347,7 +353,7 @@ export class LlmFunctionsPanelComponent {
       this.scope();
       untracked(() => {
         this.cancelChat();
-        this.evaluatorSlotsFull.set(false);
+        this.slotHolders.set([]);
       });
     });
   }
@@ -734,7 +740,7 @@ export class LlmFunctionsPanelComponent {
     const proposesEvaluator = fn === 'EVALUATOR' && !this.isCourse() && !!draft.principal;
     this.setBusy(fn, true);
     if (proposesEvaluator) {
-      this.evaluatorSlotsFull.set(false);
+      this.slotHolders.set([]);
     }
     const saved = proposesEvaluator
       ? this.proposedEvaluator(refs[0])
@@ -752,7 +758,7 @@ export class LlmFunctionsPanelComponent {
         this.setBusy(fn, false);
         if (failure instanceof NoFreeEvaluatorSlotError) {
           // Nothing was registered: the banner asks to drop a candidate instead of a toast.
-          this.evaluatorSlotsFull.set(true);
+          this.slotHolders.set(failure.droppable);
           return;
         }
         this.toastProblem(
@@ -825,7 +831,7 @@ export class LlmFunctionsPanelComponent {
       .subscribe({
         next: () => {
           this.setBusy('EVALUATOR', false);
-          this.evaluatorSlotsFull.set(false);
+          this.slotHolders.set([]);
           this.toast.success(this.i18n.t('admin.llm.functions.toast.candidateDropped'));
           this.evaluatorCandidate.reload();
         },
@@ -981,6 +987,7 @@ export class LlmFunctionsPanelComponent {
           candidate =>
             candidate.candidateSlot !== null &&
             candidate.candidateSlot !== undefined &&
+            candidate.state !== DISABLED_EVALUATOR_STATE &&
             (candidate.id === choice.deploymentId ||
               (candidate.credentialId === choice.credentialId &&
                 candidate.modelId === choice.modelId)),
@@ -990,7 +997,10 @@ export class LlmFunctionsPanelComponent {
         }
         const slot = freeEvaluatorSlot(candidates, active);
         if (slot === null) {
-          return throwError(() => new NoFreeEvaluatorSlotError());
+          const droppable = candidates.filter(
+            candidate => candidate.id !== active?.id && candidate.state !== 'ACTIVE',
+          );
+          return throwError(() => new NoFreeEvaluatorSlotError(droppable));
         }
         return this.models
           .createEvaluatorCandidate(choice.credentialId, choice.modelId, slot)

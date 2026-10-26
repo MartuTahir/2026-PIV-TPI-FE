@@ -325,9 +325,13 @@ export function freeEvaluatorSlot(
   return EVALUATOR_CANDIDATE_SLOTS.find(slot => !taken.has(slot)) ?? null;
 }
 
+/** llm-service refuses to calibrate a disabled candidate, so it is never reused. */
+export const DISABLED_EVALUATOR_STATE = 'DISABLED';
+
 /** The three candidate slots are taken: one must be dropped before proposing another model. */
 export class NoFreeEvaluatorSlotError extends Error {
-  constructor() {
+  /** @param droppable the candidates holding a slot, the evaluator in use left out */
+  constructor(readonly droppable: readonly EvaluatorDeployment[]) {
     super('Every evaluator candidate slot is taken');
     this.name = 'NoFreeEvaluatorSlotError';
   }
