@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 
 import { type Observable, defer } from 'rxjs';
 
@@ -119,7 +119,6 @@ function createErrorKey(err: unknown, editing = false): string {
   imports: [
     PixelIconComponent,
     StudentBadgesComponent,
-    RouterLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -161,8 +160,15 @@ export class BadgesCatalogPageComponent {
       })
     : signal(this.route.snapshot?.paramMap ?? null);
 
+  /** The editor mounts this page as its `badges` child, under `teacher/course/:id`. */
+  private readonly parentParamMap = this.route.parent
+    ? toSignal(this.route.parent.paramMap, {
+        initialValue: this.route.parent.snapshot.paramMap,
+      })
+    : signal(null);
+
   protected readonly courseCohortId = computed(() => {
-    return this.paramMap()?.get('id') ?? '';
+    return this.paramMap()?.get('id') ?? this.parentParamMap()?.get('id') ?? '';
   });
 
   private readonly catalog = this.data.catalogResource(() =>
@@ -204,7 +210,7 @@ export class BadgesCatalogPageComponent {
     if (id && !this.isStudent()) untracked(() => this.store.open(id));
   }
 
-  // â”€â”€ creation ("ï¼‹ New badge") â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── creation ("ï¼‹ New badge") ──────────────────────────────
   protected readonly showForm = signal(false);
   /** Badge being edited (HU-20, T-30.1); null while creating a new one. */
   protected readonly editing = signal<BadgeCatalog | null>(null);
@@ -371,7 +377,7 @@ export class BadgesCatalogPageComponent {
     });
   }
 
-  // â”€â”€ removal ("Dar de baja", HU-20, T-30.2) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── removal ("Dar de baja", HU-20, T-30.2) ─────────────────
   /** Badge the teacher asked to remove; null when the confirmation is closed. */
   protected readonly removing = signal<BadgeCatalog | null>(null);
   /** Two-way `open` of the confirmation modal, derived from `removing`; closing it clears the badge. */

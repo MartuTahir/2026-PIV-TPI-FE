@@ -1064,7 +1064,8 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('.rule-options generic-checkbox').length).toBe(2);
+    expect(root.querySelector('app-prerequisite-picker')).not.toBeNull();
+    expect(root.querySelector('app-requirements-rule-panel')).not.toBeNull();
     expect(saved().ruleIds).toEqual(['a', 'b']);
   });
 

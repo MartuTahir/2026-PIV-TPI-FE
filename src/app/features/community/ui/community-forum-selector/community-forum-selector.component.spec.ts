@@ -124,6 +124,14 @@ describe('CommunityForumSelectorComponent', () => {
     expect(itemButton(0)?.getAttribute('aria-current')).toBe('page');
   });
 
+  it('marks no forum while none is selected, which is the «All forums» view', () => {
+    fixture.componentRef.setInput('selectedForumId', null);
+    fixture.detectChanges();
+
+    expect(items().some(item => item.classList.contains('is-selected'))).toBe(false);
+    expect(itemButton(0)?.hasAttribute('aria-current')).toBe(false);
+  });
+
   it('renders no list when there are no forums', () => {
     fixture.componentRef.setInput('forums', []);
     fixture.detectChanges();

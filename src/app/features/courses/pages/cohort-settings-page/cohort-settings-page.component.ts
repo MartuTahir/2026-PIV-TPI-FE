@@ -369,6 +369,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
           [gitConnected]="gitConnected()"
           [aiEnabled]="aiSwitchOn()"
           [aiRequested]="aiRequested()"
+          [authoringEnabled]="authoringEnabled()"
           [aiCalibrationHint]="aiCalibrationHint()"
           [saveError]="saveError()"
           [saveSuccess]="saveSuccess()"
@@ -629,6 +630,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly aiRequested = computed(() => !this.aiEnabled() && !!this.cohort()?.aiRequestedAt);
   /** The switch represents the saved preference, including a request that is still pending. */
   readonly aiSwitchOn = computed(() => this.aiEnabled() || this.aiRequested());
+  /** Persisted authoring preference; a missing value means off, never a default true. */
+  readonly authoringEnabled = computed(() => this.cohort()?.authoringEnabled === true);
   /**
    * One page of a single active roster entry, read only while the activation
    * confirmation is open: it tells whether the roster requirement is met.
@@ -720,6 +723,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       longDescription: c.longDescription,
       calibrationStatus: c.calibrationStatus,
       aiEnabled: c.aiEnabled,
+      authoringEnabled: c.authoringEnabled,
     };
   });
 

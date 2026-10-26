@@ -44,7 +44,6 @@ import { CourseAiCreditsService } from '../../data-access/course-ai-credits.serv
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
 import { CourseCreditFinancialComponent } from '../../ui/course-credit-financial/course-credit-financial.component';
-import { CourseCreditPhysicalComponent } from '../../ui/course-credit-physical/course-credit-physical.component';
 import { CourseCreditHistoryComponent } from '../../ui/course-credit-history/course-credit-history.component';
 
 @Component({
@@ -65,7 +64,6 @@ import { CourseCreditHistoryComponent } from '../../ui/course-credit-history/cou
     ErrorStateComponent,
     CourseTabHeaderComponent,
     CourseCreditFinancialComponent,
-    CourseCreditPhysicalComponent,
     CourseCreditHistoryComponent,
     CreditAvailabilityComponent,
   ],
@@ -81,23 +79,19 @@ export class CourseStudentAiCreditsPageComponent {
   private readonly service = inject(CourseAiCreditsService);
   readonly view = signal<CreditHistoryView>('MOVEMENTS');
 
-  readonly activityType = signal('usage');
+  /**
+   * Credit history only: the AI usage of the student (features, evolution, tokens and cost) is
+   * on the Consumption tab of the course, so it is not repeated here.
+   */
+  readonly activityType = signal<CreditHistoryView>('MOVEMENTS');
   readonly activityOptions = computed(() => [
-    { value: 'usage', label: this.i18n.t('courseAiCredits.activity.usage') },
-    { value: 'periods', label: this.i18n.t('courseAiCredits.activity.periods') },
     { value: 'MOVEMENTS', label: this.i18n.t('courseAiCredits.activity.movements') },
     { value: 'RESERVATIONS', label: this.i18n.t('courseAiCredits.activity.reservations') },
   ]);
   setActivityType(value: string): void {
-    if (
-      value !== 'usage' &&
-      value !== 'periods' &&
-      value !== 'MOVEMENTS' &&
-      value !== 'RESERVATIONS'
-    )
-      return;
+    if (value !== 'MOVEMENTS' && value !== 'RESERVATIONS') return;
     this.activityType.set(value);
-    if (value === 'MOVEMENTS' || value === 'RESERVATIONS') this.view.set(value);
+    this.view.set(value);
   }
 
   readonly roster = inject(CourseAiConsumptionService).studentsRosterResource(
@@ -111,12 +105,6 @@ export class CourseStudentAiCreditsPageComponent {
         .filter(([, name]) => name !== '—'),
     );
   });
-  readonly granularityOptions = computed(() =>
-    ['day', 'week', 'month'].map(value => ({
-      value,
-      label: this.i18n.t('courseAiCredits.period.' + value),
-    })),
-  );
   readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
   readonly canRetry = canRetryCourseCredits;
   private readonly fromControl = viewChild<GenericInput, ElementRef<HTMLElement>>('fromControl', {
@@ -152,9 +140,7 @@ export class CourseStudentAiCreditsPageComponent {
     return retained && sameCreditQuery(retained.query, query) ? retained.data : undefined;
   });
   readonly historyQuery = computed(() => {
-    const q = ['MOVEMENTS', 'RESERVATIONS'].includes(this.activityType())
-      ? this.studentQuery()
-      : undefined;
+    const q = this.studentQuery();
     return q
       ? {
           subjectId: q.subjectId,
