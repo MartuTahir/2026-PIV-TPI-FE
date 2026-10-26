@@ -21,7 +21,17 @@
     (resourceUploaded)="contentsResource.reload()"
     (openChallenge)="viewChallenge($event)"
     (removeResource)="askRemoveResource($event)"
+    [resourceDetail]="repositoryTree"
   />
+  <!-- The folders of a repository, drawn by the roadmap under the row of its reading. -->
+  <ng-template #repositoryTree let-resource>
+    <app-repository-folder-tree
+      [contentId]="resource.id"
+      [cohortId]="courseCohortId()"
+      [sectionId]="courseSectionId()"
+      [label]="'courses.repositoryTree.aria' | t: { title: resource.title }"
+    />
+  </ng-template>
 } @else {
   @if (challengeNodes().length) {
     <ul class="challenge-list" [attr.aria-busy]="opening()" (mouseleave)="clearFocus()">
