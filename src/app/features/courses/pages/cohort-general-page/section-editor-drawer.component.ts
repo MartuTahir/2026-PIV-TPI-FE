@@ -31,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SectionResponse } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
@@ -102,6 +103,7 @@ type SectionTab = 'identity' | 'rules';
     GenericInput,
     GenericSelect,
     GenericTabs,
+    OverlayFocusDirective,
     PrerequisitePickerComponent,
     RequirementsRulePanelComponent,
     SectionSettingsEditorComponent,
