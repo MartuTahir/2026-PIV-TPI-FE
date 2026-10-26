@@ -1,82 +1,28 @@
-<div class="top">
+<app-list-filter-bar [label]="'accounting.inventory.filters.bar' | t" [total]="total()">
   <generic-search-field
-    class="search"
+    search
     [label]="'accounting.inventory.filters.search' | t"
     [placeholder]="'accounting.inventory.search' | t"
     [clearLabel]="'accounting.movements.clearSearch' | t"
     [value]="filters().query"
     (valueChange)="filtersChange.emit({ query: $event })"
   />
-  <button
-    genericButton
-    class="toggle"
-    type="button"
-    variant="ghost"
-    block
-    [attr.aria-expanded]="open()"
-    [attr.aria-label]="
-      activeCount() > 0
-        ? ('accounting.inventory.filters.toggleActive' | t: { count: activeCount() })
-        : null
-    "
-    aria-controls="inventory-filters-column"
-    (click)="toggleColumn()"
-  >
-    {{ 'accounting.inventory.filters.toggle' | t }}
-    <!-- The name of the button already says how many are checked, so the circle is only for the eye. -->
-    @if (activeCount() > 0) {
-      <span aria-hidden="true">
-        <generic-badge class="count" tone="gold" size="sm">{{ activeCount() }}</generic-badge>
-      </span>
-    }
-  </button>
-</div>
+  <generic-filter
+    filters
+    [label]="'accounting.inventory.filters.bar' | t"
+    [groups]="groups()"
+    [value]="selection()"
+    [clearLabel]="'common.filters.clearSelection' | t"
+    (valueChange)="select($event)"
+  />
+  <generic-select
+    end
+    class="sort"
+    [label]="'accounting.inventory.filters.sortLabel' | t"
+    [options]="sortOptions()"
+    [value]="sort()"
+    (valueChange)="sortChange.emit($event)"
+  />
+</app-list-filter-bar>
 
-<div class="body" [class.open]="open()">
-  <div class="content">
-    <p class="tpi-sr-only" role="status">
-      @if (total() === 1) {
-        {{ 'common.filters.resultsOne' | t }}
-      } @else {
-        {{ 'common.filters.results' | t: { count: total() } }}
-      }
-    </p>
-    <ng-content />
-  </div>
-
-  @if (open()) {
-    <aside
-      id="inventory-filters-column"
-      class="filters"
-      [attr.aria-label]="'accounting.inventory.filters.bar' | t"
-    >
-      @for (menu of menus(); track menu.id) {
-        <fieldset class="group">
-          <legend>{{ menu.label }}</legend>
-          @for (option of menu.options; track option.value) {
-            <generic-checkbox
-              [label]="
-                'accounting.inventory.filters.option'
-                  | t: { label: option.label, count: option.count }
-              "
-              [checked]="isPicked(menu.id, option.value)"
-              (checkedChange)="toggle(menu, option.value, $event)"
-            />
-          }
-        </fieldset>
-      }
-
-      <generic-radio-group
-        name="inventory-sort"
-        [label]="'accounting.inventory.filters.sortLabel' | t"
-        [options]="sortOptions()"
-        [value]="sort()"
-        (valueChange)="sortChange.emit($event)"
-      />
-
-      <generic-button variant="ghost" size="sm" [disabled]="!hasFilters()" (click)="cleared.emit()">
-        {{ 'accounting.inventory.filters.clear' | t }}
-      </generic-button>
-    </aside>
-  }
-</div>
+<ng-content />

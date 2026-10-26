@@ -12943,7 +12943,8 @@
       "seeMore": "See more",
       "seeMoreMovements": "See all movements",
       "moreBelow": "Further down: movements and XP",
-      "seeMoreAuctions": "See all auctions"
+      "seeMoreAuctions": "See all auctions",
+      "seeActiveAuctions": "View active auctions"
     },
     "errors": {
       "session-expired": {
@@ -13074,9 +13075,7 @@
         "noun": "items",
         "sortLabel": "Sort by",
         "bar": "Inventory filters",
-        "option": "{{ label }} ({{ count }})",
-        "toggle": "Apply filters",
-        "toggleActive": "Apply filters ({{ count }})"
+        "option": "{{ label }} ({{ count }})"
       },
       "detailTitle": "Selected item",
       "detailClose": "Close the selected item",

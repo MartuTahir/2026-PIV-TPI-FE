@@ -47,6 +47,18 @@
   touch-action: pan-y;
 }
 
+/* The placeholder of a list tile is a copy of it, so this component's styles reach it. Besides the
+   list, where it stays as the faded ghost of the tile, the CDK puts one straight into the slot the
+   tile is dragged over, and there it would show a square more than the slot has until the drop
+   animation ends. The slots draw in another component, so their own styles do not reach it. */
+.drag.cdk-drag-placeholder {
+  display: none;
+}
+
+.pool .drag.cdk-drag-placeholder {
+  display: inline-flex;
+}
+
 /* With a slot chosen, the items that cannot go in its row fade so the ones that can stand out. */
 .drag.off-target {
   opacity: 0.35;

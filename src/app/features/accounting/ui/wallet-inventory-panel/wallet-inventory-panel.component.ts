@@ -37,7 +37,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
   ],
   template: `
     <!-- The kit card, so the panel has the same frame as the cards beside it in every appearance. -->
-    <generic-card>
+    <generic-card [stack]="true">
       <section class="panel" aria-labelledby="wallet-inventory-title">
         <header>
           <div class="title-row">

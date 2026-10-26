@@ -114,12 +114,15 @@
   display: inline-flex;
 }
 
-/* Drop targets keep their own look while an item is dragged over them. */
+/* The ghost of an item dragged out of its slot stays in that slot, faded. */
 .drop .cdk-drag-placeholder {
   opacity: 0.35;
 }
 
-.drop:not(:has(.tpi-filled)) .cdk-drag-placeholder {
+/* The CDK puts a placeholder straight into the slot an item is dragged over, which is not the slot
+   it comes from. For a tile of a slot it is a copy of this component's own element, so this hides
+   it; the placeholder of a tile of the list is hidden by the styles of the inventory. */
+.drop > .cdk-drag-placeholder {
   display: none;
 }
 

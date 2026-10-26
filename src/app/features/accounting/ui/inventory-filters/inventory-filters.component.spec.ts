@@ -1,7 +1,8 @@
+import type { DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericSearchField } from '@2026-p4-fe/ui';
+import { GenericFilter, GenericSearchField, GenericSelect } from '@2026-p4-fe/ui';
 
 import { NO_INVENTORY_FILTERS } from '../../data-access/inventory-filters';
 import type { InventoryFilters } from '../../data-access/inventory-filters';
@@ -28,29 +29,14 @@ describe('InventoryFiltersComponent', () => {
   let host: HTMLElement;
   /** Every change the filters reported, in order. */
   let changes: Partial<InventoryFilters>[];
-  let sorts: (string | undefined)[];
-  let clears: number;
+  let sorts: string[];
 
   const show = (filters: InventoryFilters): void => {
     fixture.componentRef.setInput('filters', filters);
     fixture.detectChanges();
   };
-  /** The checkboxes of the nth group, in order. */
-  const boxes = (group: number): HTMLInputElement[] =>
-    Array.from(
-      host
-        .querySelectorAll('.group')
-        [group]?.querySelectorAll<HTMLInputElement>('generic-checkbox input') ?? [],
-    );
-  const toggleButton = (): HTMLButtonElement =>
-    host.querySelector<HTMLButtonElement>('.top button')!;
-  /** Presses "Aplicar filtros", which shows or hides the column. */
-  const pressToggle = (): void => {
-    toggleButton().click();
-    fixture.detectChanges();
-  };
-  const clearButton = (): HTMLButtonElement | null =>
-    host.querySelector<HTMLButtonElement>('aside generic-button button');
+  const filterDebug = (): DebugElement => fixture.debugElement.query(By.directive(GenericFilter));
+  const filter = (): GenericFilter => filterDebug().componentInstance as GenericFilter;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -68,67 +54,25 @@ describe('InventoryFiltersComponent', () => {
     fixture.componentRef.setInput('total', 4);
     changes = [];
     sorts = [];
-    clears = 0;
     fixture.componentInstance.filtersChange.subscribe(change => changes.push(change));
     fixture.componentInstance.sortChange.subscribe(sort => sorts.push(sort));
-    fixture.componentInstance.cleared.subscribe(() => clears++);
     show(NO_INVENTORY_FILTERS);
   });
 
-  it('puts each filter under its own title in a column named for the inventory', () => {
-    pressToggle();
-    const titles = Array.from(host.querySelectorAll('.group legend')).map(legend =>
-      legend.textContent?.trim(),
-    );
+  it('lays the controls out on the standard filter bar, named for the inventory', () => {
+    const bar = host.querySelector('app-list-filter-bar .filter-bar');
 
-    expect(host.querySelector('aside.filters')?.getAttribute('aria-label')).toBe(
-      'Filtros del inventario',
-    );
-    expect(titles).toEqual(['Dónde sirve', 'Tipo']);
+    expect(bar?.getAttribute('role')).toBe('search');
+    expect(bar?.getAttribute('aria-label')).toBe('Filtros del inventario');
+  });
+
+  it('is made only of kit controls: the search, the filter button and the order', () => {
+    expect(host.querySelector('generic-search-field')).not.toBeNull();
+    expect(host.querySelector('generic-filter')).not.toBeNull();
+    expect(host.querySelector('generic-select')).not.toBeNull();
     expect(
-      host.querySelector('generic-popover, generic-filter-chips, app-list-filter-bar'),
+      host.querySelector('generic-filter-chips, generic-checkbox, generic-radio-group'),
     ).toBeNull();
-  });
-
-  it('keeps the column closed until the student presses "Aplicar filtros"', () => {
-    expect(host.querySelector('aside.filters')).toBeNull();
-    expect(host.querySelector('generic-checkbox')).toBeNull();
-    expect(toggleButton().textContent?.trim()).toBe('Aplicar filtros');
-    expect(toggleButton().getAttribute('aria-expanded')).toBe('false');
-
-    pressToggle();
-
-    const column = host.querySelector('aside.filters');
-    expect(column).not.toBeNull();
-    expect(toggleButton().getAttribute('aria-expanded')).toBe('true');
-    expect(toggleButton().getAttribute('aria-controls')).toBe(column?.id ?? null);
-
-    pressToggle();
-
-    expect(host.querySelector('aside.filters')).toBeNull();
-  });
-
-  it('says in the button how many scopes and types are checked, not counting the search', () => {
-    show({ ...NO_INVENTORY_FILTERS, query: 'caja' });
-    expect(toggleButton().textContent?.trim()).toBe('Aplicar filtros');
-    expect(toggleButton().getAttribute('aria-label')).toBeNull();
-    expect(host.querySelector('.top generic-badge')).toBeNull();
-
-    show({ ...NO_INVENTORY_FILTERS, scopes: ['PRACTICAL_ONLY'], kinds: ['SHIELD'] });
-    expect(toggleButton().getAttribute('aria-label')).toBe('Aplicar filtros (2)');
-    expect(host.querySelector('.top generic-badge')?.textContent?.trim()).toBe('2');
-    expect(
-      host.querySelector('.top generic-badge')?.parentElement?.getAttribute('aria-hidden'),
-    ).toBe('true');
-  });
-
-  it('says how many items each option would list', () => {
-    pressToggle();
-    const labels = Array.from(host.querySelectorAll('.group generic-checkbox')).map(box =>
-      (box.textContent ?? '').replace(/\s+/g, ' ').trim(),
-    );
-
-    expect(labels).toEqual(['Prácticos (1)', 'Teóricos (2)', 'Escudos (3)']);
   });
 
   it('reports the search as the student types', () => {
@@ -139,65 +83,65 @@ describe('InventoryFiltersComponent', () => {
     expect(changes.at(-1)).toEqual({ query: 'caja' });
   });
 
-  it('adds a checked option keeping the order of its group', () => {
-    pressToggle();
-    show({ ...NO_INVENTORY_FILTERS, scopes: ['THEORETICAL_ONLY'] });
+  it('gives the filter button a titled group per filter, saying how many items each option lists', () => {
+    const groups = filter().groups();
 
-    boxes(0)[0].click();
-
-    expect(changes.at(-1)).toEqual({ scopes: ['PRACTICAL_ONLY', 'THEORETICAL_ONLY'] });
+    expect(groups.map(group => group.label)).toEqual(['Dónde sirve', 'Tipo']);
+    expect(groups[0].options.map(option => option.label)).toEqual([
+      'Prácticos (1)',
+      'Teóricos (2)',
+    ]);
+    expect(groups[1].options.map(option => option.label)).toEqual(['Escudos (3)']);
   });
 
-  it('takes out an option that was checked', () => {
-    pressToggle();
-    show({ ...NO_INVENTORY_FILTERS, scopes: ['PRACTICAL_ONLY', 'THEORETICAL_ONLY'] });
-
-    boxes(0)[0].click();
-
-    expect(changes.at(-1)).toEqual({ scopes: ['THEORETICAL_ONLY'] });
-  });
-
-  it('shows as checked the options that are in the filters', () => {
-    pressToggle();
+  it('shows as picked what is in the filters', () => {
     show({ ...NO_INVENTORY_FILTERS, scopes: ['THEORETICAL_ONLY'], kinds: ['SHIELD'] });
 
-    expect(boxes(0).map(box => box.checked)).toEqual([false, true]);
-    expect(boxes(1).map(box => box.checked)).toEqual([true]);
+    expect(filter().value()).toEqual({ scopes: ['THEORETICAL_ONLY'], kinds: ['SHIELD'] });
   });
 
-  it('offers "Limpiar filtros" only when something narrows the list, search included', () => {
-    pressToggle();
-    expect(clearButton()?.disabled).toBe(true);
+  it('reports both groups whenever the picked options change', () => {
+    filterDebug().triggerEventHandler('valueChange', { scopes: ['PRACTICAL_ONLY'] });
 
-    show({ ...NO_INVENTORY_FILTERS, query: 'caja' });
-    expect(clearButton()?.disabled).toBe(false);
+    expect(changes.at(-1)).toEqual({ scopes: ['PRACTICAL_ONLY'], kinds: [] });
 
-    clearButton()?.click();
-    expect(clears).toBe(1);
+    filterDebug().triggerEventHandler('valueChange', {
+      scopes: [],
+      kinds: ['SHIELD'],
+    });
+
+    expect(changes.at(-1)).toEqual({ scopes: [], kinds: ['SHIELD'] });
   });
 
-  it('offers the order as radios under a visible title and reports the pick', () => {
-    pressToggle();
-    const radios = Array.from(host.querySelectorAll<HTMLInputElement>('generic-radio-group input'));
+  it('has no "Limpiar filtros" button in the bar: the panel of the filter button clears its options', () => {
+    show({ ...NO_INVENTORY_FILTERS, scopes: ['PRACTICAL_ONLY'], kinds: ['SHIELD'] });
 
-    expect(host.querySelector('generic-radio-group')?.textContent).toContain('Ordenar por');
-    expect(radios.map(radio => radio.value)).toEqual(['name', 'units']);
-
-    radios[1].click();
-
-    expect(sorts).toEqual(['units']);
+    expect(host.querySelector('.clear')).toBeNull();
+    expect(filter().clearLabel()).toBe('Limpiar');
   });
 
-  it('says how many items are left in one result count for screen readers', () => {
+  it('says how many items are left in one result count', () => {
     const counts = host.querySelectorAll('[role="status"]');
 
     expect(counts.length).toBe(1);
-    expect(counts[0].classList.contains('tpi-sr-only')).toBe(true);
     expect(counts[0].textContent?.trim()).toBe('4 resultados');
 
     fixture.componentRef.setInput('total', 1);
     fixture.detectChanges();
 
     expect(host.querySelector('[role="status"]')?.textContent?.trim()).toBe('1 resultado');
+  });
+
+  it('offers the order in a select with a visible label and reports the pick', () => {
+    const select = fixture.debugElement.query(By.directive(GenericSelect));
+    const component = select.componentInstance as GenericSelect;
+
+    expect(component.label()).toBe('Ordenar por');
+    expect(component.labelHidden()).toBe(false);
+    expect(component.options().map(option => option.value)).toEqual(['name', 'units']);
+
+    select.triggerEventHandler('valueChange', 'units');
+
+    expect(sorts).toEqual(['units']);
   });
 });

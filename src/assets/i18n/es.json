@@ -12943,7 +12943,8 @@
       "seeMore": "Ver más",
       "seeMoreMovements": "Ver todos los movimientos",
       "moreBelow": "Más abajo: movimientos y XP",
-      "seeMoreAuctions": "Ver todas las subastas"
+      "seeMoreAuctions": "Ver todas las subastas",
+      "seeActiveAuctions": "Ver subastas activas"
     },
     "errors": {
       "session-expired": {
@@ -13074,9 +13075,7 @@
         "noun": "ítems",
         "sortLabel": "Ordenar por",
         "bar": "Filtros del inventario",
-        "option": "{{ label }} ({{ count }})",
-        "toggle": "Aplicar filtros",
-        "toggleActive": "Aplicar filtros ({{ count }})"
+        "option": "{{ label }} ({{ count }})"
       },
       "detailTitle": "Ítem seleccionado",
       "detailClose": "Cerrar el ítem seleccionado",

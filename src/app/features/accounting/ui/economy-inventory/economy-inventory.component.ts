@@ -31,7 +31,7 @@ import {
   GenericPagination,
   GenericSectionCard,
 } from '@2026-p4-fe/ui';
-import type { GenericRadioOption, ItemSlotState } from '@2026-p4-fe/ui';
+import type { GenericSelectOption, ItemSlotState } from '@2026-p4-fe/ui';
 
 import { sectionOfScope } from '../../data-access/accounting.models';
 import type {
@@ -511,8 +511,8 @@ export class EconomyInventoryComponent {
     ];
   });
 
-  /** One order at a time, so the filters list them as radios. */
-  protected readonly sortOptions = computed((): GenericRadioOption[] => {
+  /** One order at a time, so the bar lists them in a select. */
+  protected readonly sortOptions = computed((): GenericSelectOption[] => {
     this.i18n.lang();
     return INVENTORY_SORTS.map(id => ({
       value: id,

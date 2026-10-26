@@ -5,6 +5,7 @@
 
 .panel {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-4);
 }
@@ -146,9 +147,10 @@
   margin-top: var(--space-2);
 }
 
-/* Mercado on the left, Ver inventario on the right. */
+/* Mercado on the left, Ver inventario on the right, at the bottom of the card. */
 .actions {
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
+  margin-top: auto;
 }

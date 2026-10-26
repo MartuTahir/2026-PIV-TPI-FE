@@ -35,7 +35,6 @@
       [total]="shown().length"
       (filtersChange)="setFilters($event)"
       (sortChange)="setSort($event)"
-      (cleared)="clearFilters()"
     >
       @if (saveError(); as error) {
         <p class="status error" role="alert">{{ error | t }}</p>
