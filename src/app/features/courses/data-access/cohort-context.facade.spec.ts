@@ -343,6 +343,72 @@ describe('CohortContextFacade', () => {
     expect(facade.cohort()?.settings).toBeUndefined();
   });
 
+  it('applies the authoring preference keeping the membership and loaded detail', () => {
+    facade.setCohort({ ...mockCohort, aiEnabled: false, authoringEnabled: false });
+    facade.setMembership({
+      courseCohortId: 'cohort-100',
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+
+    facade.applyConfiguration({
+      ...mockCohort,
+      professorRole: undefined,
+      aiEnabled: false,
+      authoringEnabled: true,
+    });
+
+    expect(facade.cohort()?.authoringEnabled).toBe(true);
+    expect(facade.cohort()?.aiEnabled).toBe(false);
+    expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
+    expect(facade.membership()?.canWrite).toBe(true);
+    expect(facade.canWrite()).toBe(true);
+  });
+
+  it('keeps the stored authoring preference when the response omits it', () => {
+    facade.setCohort({ ...mockCohort, authoringEnabled: true });
+
+    facade.applyConfiguration({ ...mockCohort, authoringEnabled: undefined });
+
+    expect(facade.cohort()?.authoringEnabled).toBe(true);
+  });
+
+  it('reports authoring with a strict AND of the two flags', () => {
+    facade.setCohort({ ...mockCohort, aiEnabled: true, authoringEnabled: true });
+    expect(facade.authoringEnabled()).toBe(true);
+    expect(facade.authoringAvailable()).toBe(true);
+
+    facade.setCohort({ ...mockCohort, aiEnabled: false, authoringEnabled: true });
+    expect(facade.authoringEnabled()).toBe(true);
+    expect(facade.authoringAvailable()).toBe(false);
+
+    facade.setCohort({ ...mockCohort, aiEnabled: true });
+    expect(facade.authoringEnabled()).toBe(false);
+    expect(facade.authoringAvailable()).toBe(false);
+
+    facade.setCohort({ ...mockCohort, aiEnabled: true, authoringEnabled: false });
+    expect(facade.authoringAvailable()).toBe(false);
+
+    facade.setCohort(null);
+    expect(facade.authoringEnabled()).toBe(false);
+    expect(facade.authoringAvailable()).toBe(false);
+  });
+
+  it('fails closed while the context is loading or after a load error', () => {
+    facade.setCohort({ ...mockCohort, aiEnabled: true, authoringEnabled: true });
+    const pending = new Subject<CourseCohortDetail>();
+    coursesService.cohortByIdResponse = pending.asObservable();
+
+    facade.loadCohort('cohort-100', true);
+    expect(facade.isLoading()).toBe(true);
+    expect(facade.authoringAvailable()).toBe(false);
+
+    pending.error(new Error('network down'));
+    expect(facade.error()).not.toBeNull();
+    expect(facade.authoringAvailable()).toBe(false);
+  });
+
   it('merges the regenerated invitation code keeping the loaded detail', () => {
     facade.setCohort(mockCohort);
     coursesService.regenerateResponse = of({

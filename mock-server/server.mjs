@@ -690,9 +690,17 @@ app.get('/api/users/whitelist', (req, res) => {
   }
   // Like the backend: a literal contains over the whole whitelist, before counting and paging.
   const email = (req.query.email ?? '').trim().toLowerCase();
-  const matching = email
-    ? db.whitelist.filter(entry => String(entry.email).toLowerCase().includes(email))
-    : db.whitelist;
+  // Role narrows like the backend: one or more roles, comma-separated or repeated.
+  const roles = [req.query.role ?? []]
+    .flat()
+    .flatMap(value => String(value).split(','))
+    .map(value => value.trim())
+    .filter(Boolean);
+  const matching = db.whitelist.filter(
+    entry =>
+      (!email || String(entry.email).toLowerCase().includes(email)) &&
+      (!roles.length || roles.includes(entry.role)),
+  );
   const totalElements = matching.length;
   const totalPages = Math.ceil(totalElements / size);
   if (page > 0 && page >= totalPages) {
@@ -705,10 +713,15 @@ app.get('/api/users/whitelist', (req, res) => {
     return;
   }
   // This development-only fixture is already in memory; the production API pages in MySQL.
-  const ordered = [...matching].sort(
-    (left, right) =>
-      Date.parse(right.created_at) - Date.parse(left.created_at) || right.id.localeCompare(left.id),
-  );
+  const sortKey = req.query.sort === 'email' ? 'email' : 'created_at';
+  const direction = req.query.direction === 'asc' ? 1 : -1;
+  const ordered = [...matching].sort((left, right) => {
+    const byKey =
+      sortKey === 'email'
+        ? String(left.email).localeCompare(String(right.email))
+        : Date.parse(left.created_at) - Date.parse(right.created_at);
+    return direction * (byKey || left.id.localeCompare(right.id));
+  });
   res.status(200).json({
     content: ordered.slice(page * size, (page + 1) * size).map(entry => ({
       id: entry.id,

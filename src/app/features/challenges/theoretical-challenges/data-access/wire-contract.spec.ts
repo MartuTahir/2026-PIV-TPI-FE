@@ -110,19 +110,22 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     const corrections = TestBed.inject(ManualCorrectionService);
     TestBed.tick();
 
-    controller.expectOne('/api/theoretical-challenge/corrections/pending').flush([
-      {
-        correction_id: 'corr-1',
-        content_id: 'c-1',
-        statement: 'Explique la herencia',
-        instructions: null,
-        rubric: null,
-        points: 25,
-        answer: 'texto',
-        grade_scale: 100,
-        due_soon: true,
-      },
-    ]);
+    // HU123: the queue comes with the answers already graded, each in its place.
+    controller
+      .expectOne('/api/theoretical-challenge/corrections/pending?include_graded=true')
+      .flush([
+        {
+          correction_id: 'corr-1',
+          content_id: 'c-1',
+          statement: 'Explique la herencia',
+          instructions: null,
+          rubric: null,
+          points: 25,
+          answer: 'texto',
+          grade_scale: 100,
+          due_soon: true,
+        },
+      ]);
     controller
       .expectOne('/api/theoretical-challenge/corrections/pending/count')
       .flush([{ content_id: 'c-1', pending: 1, next_due_at: '2026-10-12T17:00:00Z' }]);

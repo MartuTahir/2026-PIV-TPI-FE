@@ -9,25 +9,30 @@ import {
 } from '@angular/core';
 
 import {
+  GenericCarousel,
+  GenericCarouselOption,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { DifficultyOption } from '../difficulty-carousel/difficulty-carousel.component';
+import { FieldHelpComponent } from '../field-help/field-help.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
+import { ProgrammingLanguage } from '../../practical-challenges/data-access/practical-challenges.models';
 
 @Component({
   selector: 'app-challenge-definition-card',
   standalone: true,
   imports: [
+    GenericCarousel,
     GenericSegmented,
     GenericSelect,
     GenericTooltip,
     ChallengeRichTextFieldComponent,
     TPipe,
+    FieldHelpComponent,
   ],
   templateUrl: './challenge-definition-card.component.html',
   styleUrl: './challenge-definition-card.component.css',
@@ -67,6 +72,14 @@ export class ChallengeDefinitionCardComponent {
 
   readonly offersFrontendChoices = computed(() =>
     this.frontendKinds().some(frontendKind => frontendKind !== 'none'),
+  );
+
+  /**
+   * Whether the modality is asked. SQL has a single modality, the query, and the kind of task is
+   * picked in the SQL setup, so its field would only repeat it.
+   */
+  readonly asksModality = computed(
+    () => this.programmingLanguage() !== String(ProgrammingLanguage.Sql),
   );
 
   readonly frontendOptions = computed(() => {
@@ -112,29 +125,7 @@ export class ChallengeDefinitionCardComponent {
     ];
   });
 
-  readonly segmentedDifficultyOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    const isDisabled = this.disabled() || this.readOnly();
-    return [
-      {
-        value: 'BASIC',
-        label: this.i18n.t('teacherCatalog.difficulties.BASIC'),
-        disabled: isDisabled,
-      },
-      {
-        value: 'MEDIUM',
-        label: this.i18n.t('teacherCatalog.difficulties.MEDIUM'),
-        disabled: isDisabled,
-      },
-      {
-        value: 'ADVANCED',
-        label: this.i18n.t('teacherCatalog.difficulties.ADVANCED'),
-        disabled: isDisabled,
-      },
-    ];
-  });
-
-  readonly difficultyOptions = computed<readonly DifficultyOption[]>(() => {
+  readonly difficultyOptions = computed<GenericCarouselOption[]>(() => {
     this.i18n.lang();
     return [
       { value: 'BASIC', label: this.i18n.t('teacherCatalog.difficulties.BASIC') },

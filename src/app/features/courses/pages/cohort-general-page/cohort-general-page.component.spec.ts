@@ -456,13 +456,14 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.textContent).toContain('Expandir todo');
-    expect(compiled.textContent).toContain('Cerrar todo');
     component.setAllSectionsExpanded(true);
     fixture.detectChanges();
+    expect(compiled.textContent).toContain('Cerrar todo');
     expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(true);
 
     component.setAllSectionsExpanded(false);
     fixture.detectChanges();
+    expect(compiled.textContent).toContain('Expandir todo');
     expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(false);
   });
 
@@ -743,9 +744,8 @@ describe('CohortGeneralPageComponent', () => {
     const menu = TestBed.inject(OverlayContainer).getContainerElement();
     const menuItems = menu.querySelectorAll('[role="menuitem"]');
     expect(disclosure?.open).toBe(false);
-    expect(menuItems.length).toBe(5);
-    expect(menu.textContent).toContain('Reglas de la unidad');
-    expect(menu.textContent).toContain('Configuración');
+    expect(menuItems.length).toBe(4);
+    expect(menu.textContent).not.toContain('Reglas de la unidad');
     expect(menu.textContent).toContain('Ver');
     expect(menu.textContent).not.toContain('Subir recursos');
     expect(menu.textContent).not.toContain('Añadir subsección');
@@ -753,7 +753,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(menu.textContent).toContain('Dar de baja');
   });
 
-  it('navigates to the routed settings screen for a section', () => {
+  it('opens the section editor drawer instead of navigating to settings', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const component = fixture.componentInstance;
@@ -761,14 +761,8 @@ describe('CohortGeneralPageComponent', () => {
 
     component.openSectionSettings(section);
 
-    expect(navigateSpy).toHaveBeenCalledWith([
-      '/courses',
-      'cohort-200',
-      'general',
-      'sections',
-      section.id,
-      'settings',
-    ]);
+    expect(component.drawerSection()).toBe(section);
+    expect(navigateSpy).not.toHaveBeenCalled();
   });
 
   it('groups a subsection under its parent and never offers a third nesting level', () => {
@@ -1097,11 +1091,13 @@ describe('CohortGeneralPageComponent', () => {
     });
   });
 
-  it('renders the assistant wizard as a floating action button for writers', () => {
+  it('offers the roadmap editor from the content header for writers', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const fab = compiled.querySelector('.assistant-fab');
-    expect(fab).toBeTruthy();
-    expect(compiled.querySelector('.assistant-fab-container')).toBeTruthy();
+    const roadmapButton = Array.from(
+      compiled.querySelectorAll<HTMLElement>('.content-toolbar-actions generic-button'),
+    ).find(button => button.textContent?.includes('Roadmap'));
+    expect(roadmapButton).toBeTruthy();
+    expect(compiled.querySelector('.assistant-fab')).toBeNull();
   });
 
   it('does not display professor assignment actions on the general page', () => {
@@ -1701,13 +1697,9 @@ describe('CohortGeneralPageComponent empty sections', () => {
     expect(emptyFixture.componentInstance.isCreateSectionOpen()).toBe(true);
     expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
 
-    // The roadmap of the cohort is edited from here: its map, its badges and the sync of its units.
-    const component = emptyFixture.componentInstance;
-    expect(component.workspaceItems().map(item => item.label)).toEqual([
-      'Ver mapa del roadmap',
-      'Insignias del curso',
-    ]);
-    expect(compiled.textContent).toContain('Más acciones');
+    // The roadmap of the cohort is edited from here: one yellow button leads to the editor.
+    expect(compiled.textContent).toContain('Roadmap');
+    expect(compiled.textContent).not.toContain('Más acciones');
     expect(compiled.querySelector('app-roadmap-course-status')).toBeTruthy();
   });
 });

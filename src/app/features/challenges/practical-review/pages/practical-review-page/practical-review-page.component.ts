@@ -23,6 +23,7 @@ import {
   GenericCallout,
   GenericCodeBlock,
   GenericEmptyState,
+  GenericSectionCard,
   GenericSkeleton,
   GenericSubtitle,
   GenericTitle,
@@ -31,6 +32,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format';
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
@@ -61,10 +63,11 @@ import {
   readFailure,
   refactoringEvidenceView,
   resultGate,
-  rubricView,
+  resultBreakdown,
   technicalFailureOf,
   technicalState,
   telemetryOf,
+  toNumber,
 } from '../../data-access/attempt-feedback.rules';
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
 import {
@@ -77,7 +80,11 @@ import {
   ReviewError,
 } from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
-import { editHasChanges, gradingFeedbackOf } from '../../data-access/grading-feedback.rules';
+import {
+  editHasChanges,
+  gradingFeedbackOf,
+  isFixedPlanSummary,
+} from '../../data-access/grading-feedback.rules';
 import { LlmGradingRubricService } from '../../../practical-challenges/data-access/llm-grading-rubric.service';
 import {
   GradingFeedbackComponent,
@@ -86,12 +93,12 @@ import {
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { CountedAttemptCardComponent } from '../../ui/counted-attempt-card/counted-attempt-card.component';
-import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
+import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
+import { ResultSummaryComponent } from '../../ui/result-summary/result-summary.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
 import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.component';
 import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
 import { RefactoringEvidenceComponent } from '../../ui/refactoring-evidence/refactoring-evidence.component';
-import { RubricUsedComponent } from '../../ui/rubric-used/rubric-used.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
 import {
   CodeFailure,
@@ -207,18 +214,19 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     GenericCallout,
     GenericCodeBlock,
     GenericEmptyState,
+    GenericSectionCard,
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     AiEvaluationComponent,
     CountedAttemptCardComponent,
-    DimensionBreakdownComponent,
+    ResultBreakdownComponent,
+    ResultSummaryComponent,
     FindingsListComponent,
     ReviewMetricsComponent,
     ReviewMarkWarningComponent,
     RefactoringEvidenceComponent,
-    RubricUsedComponent,
     RunTelemetryComponent,
     SubmissionCodeViewerComponent,
     EvidencePanelPageComponent,
@@ -291,6 +299,21 @@ export class PracticalReviewPageComponent {
           labelKey: 'practicalReview.teacher.back',
         }
       : { url: '/challenges', query: null, labelKey: 'practicalReview.teacher.back' };
+  });
+  /** The crumb above the review for a teacher who came from the grades or the tracking; else none. */
+  private readonly parentCrumb = computed(() => {
+    const back = this.teacherBack();
+    if (back.url === '/challenges') return null;
+    const name = this.studentName();
+    const label =
+      back.labelKey === 'practicalReview.teacher.back'
+        ? this.i18n.t('practicalReview.teacher.crumbTracking')
+        : name;
+    if (!label) return null;
+    const query = new URLSearchParams(
+      Object.entries(back.query ?? {}).flatMap(([key, value]) => (value ? [[key, value]] : [])),
+    ).toString();
+    return { label, path: query ? `${back.url}?${query}` : back.url };
   });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
   /**
@@ -611,8 +634,8 @@ export class PracticalReviewPageComponent {
   });
 
   // ---- automatic grading feedback (Tema 05): published guidance and the teacher's draft ----
-  readonly gradingFeedback = computed(() =>
-    gradingFeedbackOf(
+  readonly gradingFeedback = computed(() => {
+    const view = gradingFeedbackOf(
       this.isTeacher
         ? this.codeReviews.hasValue()
           ? this.codeReviews.value()
@@ -620,15 +643,58 @@ export class PracticalReviewPageComponent {
         : this.studentReviews.hasValue()
           ? this.studentReviews.value()
           : undefined,
-    ),
-  );
+    );
+    return this.isTeacher ? view : { ...view, draft: null };
+  });
+  /**
+   * Whether the table already carries the explanation of every criterion of the publication, word
+   * for word. It does when the rows are the criteria of the grade; the rows of the engine
+   * dimensions do not, and a row that kept another text (an explanation that was edited after
+   * the grade) does not either.
+   */
+  readonly criteriaInTable = computed(() => {
+    const explained = this.gradingFeedback().published?.content.criteria ?? [];
+    const rows = this.breakdown()?.rows ?? [];
+    return explained.every(item => {
+      const text = item.feedback.trim();
+      return (
+        text === '' ||
+        rows.some(row => row.id === item.criterionId && row.feedback?.trim() === text)
+      );
+    });
+  });
+
+  /**
+   * The "Devolución automática" block. The table carries the grade and, when its rows are the
+   * criteria of the grade, their explanations. The block stays for the student while the
+   * publication has anything the table does not: a summary, observations on lines of their code,
+   * or explanations of criteria that the table does not show. The teacher always has it, to edit
+   * and publish.
+   */
+  readonly showGradingFeedback = computed(() => {
+    const view = this.gradingFeedback();
+    if (!view.published && !view.draft) return false;
+    if (this.isTeacher) return true;
+    const content = view.published?.content;
+    return (
+      !!content &&
+      ((!isFixedPlanSummary(content.summary) && (content.summary ?? '').trim() !== '') ||
+        content.comments.length > 0 ||
+        (content.criteria.length > 0 && !this.criteriaInTable()))
+    );
+  });
+
   private readonly gradingFeedbackOpen = computed(() => {
     const view = this.gradingFeedback();
     return !!view.published || !!view.draft;
   });
-  /** Public criteria pinned to the attempt, read only when there is feedback to label. */
+  /** Public criteria pinned to the attempt, shared by the table and narrative. */
   private readonly criteriaId = computed(() =>
-    this.gradingFeedbackOpen() ? this.projectId() : undefined,
+    (this.gradingFeedbackOpen() ||
+      (this.activeTab() === 'review' && !!this.current()?.criteria?.length)) &&
+    this.canInspectSubmission()
+      ? this.projectId()
+      : undefined,
   );
   readonly llmCriteria = this.llmRubric.attemptCriteria(this.criteriaId);
   readonly gradingCriteria = computed(() => {
@@ -1000,19 +1066,83 @@ export class PracticalReviewPageComponent {
     const data = this.correctionData();
     return data ? legacyFeedback(data) : [];
   });
-  readonly findings = computed(() => {
+  readonly remainingFindings = computed(() => {
     const data = this.correctionData();
-    return data ? groupFindings(data) : [];
+    const displayed = this.breakdown()?.rows.flatMap(row => row.findings) ?? [];
+    return data ? groupFindings(data, displayed) : [];
+  });
+  /**
+   * The legacy lines of the correction that are not already read elsewhere on the page: the
+   * published summary is shown by the automatic feedback block, so it is not repeated here.
+   */
+  private readonly unreadLegacyLines = computed(() => {
+    if (this.feedback() !== 'legacy') return [];
+    const summary = this.showGradingFeedback()
+      ? this.gradingFeedback().published?.content.summary?.trim()
+      : undefined;
+    return this.legacyLines().filter(line => line.trim() !== summary && !isFixedPlanSummary(line));
+  });
+
+  /**
+   * The "Feedback técnico" block, which only repeats the result when the breakdown table already
+   * shows it. It stays while the correction loads or fails, when it has no usable result (pending,
+   * no compile, error), when it carries findings the table does not show and when the correction
+   * has legacy text that nothing else on the page says.
+   */
+  readonly showTechnical = computed(() => {
+    if (!this.breakdown() || !this.correctionData()) return true;
+    if (this.correctionLoading() || this.inlinePending() || this.correctionFailure()) return true;
+    if (this.technical() !== 'completed' || this.remainingFindings().length > 0) return true;
+    return this.unreadLegacyLines().length > 0;
   });
   readonly dimensions = computed(() => {
     const data = this.correctionData();
     return data ? dimensionRows(data) : [];
   });
+  /**
+   * Attempt whose own correction is read for its grading plan. Motor keeps the criteria of the
+   * grade but not their minimums, so when it says a minimum failed (and only then) Practical is
+   * asked which criterion it was.
+   */
+  private readonly planMinimumsTarget = computed(() => {
+    const result = this.current();
+    return result?.requiredMinimumsMet === false && result.criteria?.length
+      ? (this.projectId() ?? undefined)
+      : undefined;
+  });
+  private readonly planCorrection = this.service.latestCorrection(this.planMinimumsTarget);
+  /** How the result was computed: the criteria Motor keeps, else the correction's dimensions. */
+  readonly breakdown = computed(() =>
+    resultBreakdown(
+      this.correctionData(),
+      this.current(),
+      this.llmCriteria.hasValue() ? (this.llmCriteria.value()?.criteria ?? []) : [],
+      this.gradingFeedback().published,
+      this.planCorrection.hasValue() ? this.planCorrection.value()?.gradingPlan : null,
+    ),
+  );
+  readonly breakdownLoading = computed(
+    () =>
+      this.llmCriteria.isLoading() ||
+      this.studentReviews.isLoading() ||
+      this.codeReviews.isLoading(),
+  );
+  readonly breakdownFailed = computed(
+    () => !!this.llmCriteria.error() || !!this.studentReviews.error() || !!this.codeReviews.error(),
+  );
+
+  reloadBreakdown(): void {
+    this.llmCriteria.reload();
+    if (this.isTeacher) this.codeReviews.reload();
+    else this.studentReviews.reload();
+    this.reloadCorrection();
+  }
+  readonly coins = computed(() => toNumber(this.current()?.coins));
+  readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
   readonly telemetry = computed(() => {
     const data = this.correctionData();
     return data ? telemetryOf(data) : null;
   });
-  readonly rubric = computed(() => rubricView(this.correctionData()?.rubric));
   readonly evaluatedAt = computed(() => this.formatDate(this.correctionData()?.evaluatedAt));
 
   // ---- header ----
@@ -1128,7 +1258,12 @@ export class PracticalReviewPageComponent {
     });
     // Only the teacher route touches the shared evidence service. It selects the same attempt as
     // the embedded panel, so the summary is read once for both.
-    if (this.isTeacher) effect(() => this.evidence.select(this.attemptId() ?? undefined));
+    if (this.isTeacher) {
+      effect(() => this.evidence.select(this.attemptId() ?? undefined));
+      // The "Desafíos" crumb would leave the teacher in the catalog: it goes where the back link
+      // goes, the student's grades or the tracking the review was opened from.
+      inject(BreadcrumbService).bindParentCrumb(() => this.parentCrumb());
+    }
   }
 
   reloadResult(): void {

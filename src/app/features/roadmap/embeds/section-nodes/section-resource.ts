@@ -18,4 +18,14 @@ export interface SectionResource {
   readonly url: string | null;
   /** Source format a teacher can edit in the node drawer. */
   readonly richContentFormat?: 'html' | 'markdown';
+  /**
+   * Its title opens and closes what the embedding page draws under the row (`resourceDetail`),
+   * instead of asking the page to open it, e.g. the folders of a repository.
+   */
+  readonly expandable?: boolean;
+  /**
+   * What the resource is, written under its title like the type of a node: «Repositorio de
+   * GitHub». Courses writes it already translated.
+   */
+  readonly kindLabel?: string;
 }
