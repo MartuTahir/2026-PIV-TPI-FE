@@ -509,7 +509,12 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
             return;
           try {
             const url = new URL(response.authorizationUrl);
-            if (url.protocol !== 'https:' || url.username || url.password)
+            if (
+              url.protocol !== 'https:' ||
+              !['github.com', 'www.github.com'].includes(url.hostname) ||
+              url.username ||
+              url.password
+            )
               throw new Error('Invalid authorization URL');
             this.redirectToGithub(url.href);
           } catch {

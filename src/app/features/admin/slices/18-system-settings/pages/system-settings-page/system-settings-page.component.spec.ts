@@ -315,8 +315,14 @@ describe('SystemSettingsPageComponent', () => {
     expect(globalGitButton().disabled).toBe(false);
   });
 
-  it('rejects unsafe authorization URLs without navigating', () => {
-    globalGitStart.mockReturnValue(of({ authorizationUrl: 'javascript:alert(1)', expiresAt: '' }));
+  it.each([
+    'javascript:alert(1)',
+    'http://github.com/apps/example/installations/new',
+    'https://example.com/install',
+    'https://github.com.example.com/install',
+    'https://user:password@github.com/install',
+  ])('rejects unsafe authorization URL %s without navigating', authorizationUrl => {
+    globalGitStart.mockReturnValue(of({ authorizationUrl, expiresAt: '' }));
     const redirect = vi
       .spyOn(fixture.componentInstance, 'redirectToGithub')
       .mockImplementation(() => undefined);
