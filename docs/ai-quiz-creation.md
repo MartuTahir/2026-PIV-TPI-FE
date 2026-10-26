@@ -75,7 +75,7 @@ npx ng test --no-watch --include='src/app/features/challenges/theoretical-challe
 
 ## Pending
 
-- The dialog was not run with a new generation on the real services: it costs model tokens and
-  daily quota of the course.
+- The dialog ran once with a new generation on the real services (3 questions, mesh, 2026-10-25): it
+  reached the review step with 33,34 + 33,33 + 33,33 = 100,00 and the notice.
 - The review of the draft by hand (**Revisar el borrador**) leaves the composer, so the questions
   already chosen in it are lost. Only offered when the flow added nothing.
