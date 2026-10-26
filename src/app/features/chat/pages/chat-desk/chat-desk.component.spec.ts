@@ -86,7 +86,9 @@ describe('ChatDeskComponent', () => {
 
   it('treats a 403 Forbidden as an empty directory, not an error callout', async () => {
     const listUsers = vi.fn<(options?: { quiet?: boolean }) => Observable<AdminUser[]>>();
-    listUsers.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Forbidden' })));
+    listUsers.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Forbidden' })),
+    );
 
     await TestBed.configureTestingModule({
       imports: [ChatDeskComponent],
