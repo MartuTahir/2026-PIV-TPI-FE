@@ -6420,6 +6420,8 @@
       },
       "auctions": {
         "title": "Subastas",
+        "rules": "Reglas",
+        "baseLabel": "Base",
         "statusLabel": "Estado",
         "modeLabel": "Modalidad",
         "searchLabel": "Buscar subastas",
