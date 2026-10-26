@@ -15,7 +15,7 @@ export const CHEST_RARITY_TONES: Readonly<Record<ChestRarity, Tone>> = {
 };
 
 /**
- * Mapping from chest rarity tiers to CSS theme variables (DEC-031, ui-kit#214).
+ * Mapping from chest rarity tiers to CSS theme variables (DEC-031).
  */
 export const CHEST_RARITY_TOKENS: Readonly<Record<ChestRarity, string>> = {
   COMMON: 'var(--text-muted)',
