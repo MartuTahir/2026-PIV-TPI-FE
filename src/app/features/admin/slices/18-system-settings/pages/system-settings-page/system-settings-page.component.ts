@@ -27,7 +27,7 @@ import {
   SystemSettings,
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
-import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
@@ -711,6 +711,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   protected onFieldChange({ field, value }: SettingFieldChange): void {
     this.draft.update(draft => ({ ...draft, [field]: value }));
+    if (field === 'language' && isSupportedLang(value)) {
+      void this.i18n.setLang(value);
+    }
     this.clearSaveError(field);
   }
 

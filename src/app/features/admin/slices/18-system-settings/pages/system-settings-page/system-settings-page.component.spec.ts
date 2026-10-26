@@ -17,6 +17,7 @@ import {
   SystemSettingsStub,
   createSystemSettingsStub,
 } from '../../../../../../core/config/system-settings/system-settings.testing';
+import { I18nPort } from '../../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
@@ -547,6 +548,18 @@ describe('SystemSettingsPageComponent', () => {
     expect(confirmation()).toBeNull();
     // The confirmation left with the focused button: focus lands on the status line, not <body>.
     expect(document.activeElement).toBe(element.querySelector('.actions-note'));
+  });
+
+  it('switches the platform language when the default language select changes', async () => {
+    const i18n = TestBed.inject(I18nPort);
+
+    choose(selects()[0], 'en');
+    await settle();
+    expect(i18n.lang()).toBe('en');
+
+    choose(selects()[0], 'es');
+    await settle();
+    expect(i18n.lang()).toBe('es');
   });
 
   it('keeps editing when the confirmation is cancelled, with Esc as well', async () => {
