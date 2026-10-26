@@ -119,7 +119,7 @@
                   size="sm"
                   type="button"
                   [disabled]="deciding() || readOnly()"
-                  (click)="selectAll()"
+                  (click)="selectAllFiles()"
                 >
                   {{ 'practicalAuthoringCopilot.selectAll' | t }}
                 </generic-button>
@@ -129,43 +129,25 @@
                   size="sm"
                   type="button"
                   [disabled]="deciding() || readOnly()"
-                  (click)="clearSelection()"
+                  (click)="clearSelectedFiles()"
                 >
                   {{ 'practicalAuthoringCopilot.clearSelection' | t }}
                 </generic-button>
               </div>
             </div>
-            <p class="hint">{{ 'practicalAuthoringCopilot.filesHint' | t }}</p>
-
-            <ul class="changes" data-testid="copilot-changes" role="list">
-              @for (change of proposal.operations; track change.path) {
-                <li class="change">
-                  <generic-checkbox
-                    [label]="change.path"
-                    [description]="kindKey(change.operation) | t"
-                    [checked]="isSelected(change.path)"
-                    [disabled]="deciding() || readOnly()"
-                    (checkedChange)="toggleSelection(change.path, $event)"
-                  />
-                  <generic-badge size="sm" appearance="soft" [tone]="kindTone(change.operation)">
-                    {{ kindKey(change.operation) | t }}
-                  </generic-badge>
-                  <button
-                    genericButton
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    [attr.aria-pressed]="previewPath() === change.path"
-                    [attr.aria-label]="
-                      'practicalAuthoringCopilot.previewOf' | t: { path: change.path }
-                    "
-                    (click)="previewPath.set(change.path)"
-                  >
-                    {{ 'practicalAuthoringCopilot.preview' | t }}
-                  </button>
-                </li>
-              }
-            </ul>
+            <p class="hint">
+              {{ 'practicalAuthoringCopilot.filesExplorerHint' | t }}
+            </p>
+            <p class="selection-count" data-testid="copilot-selection-count" role="status">
+              {{
+                'practicalAuthoringCopilot.selectionCount'
+                  | t
+                    : {
+                        selected: selected().size,
+                        total: proposal.operations.length,
+                      }
+              }}
+            </p>
 
             @if (readOnly()) {
               <p class="hint">

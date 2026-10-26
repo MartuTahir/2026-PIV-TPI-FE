@@ -21996,7 +21996,7 @@
   "practicalAuthoringCopilot": {
     "activator": "Copiloto de autoría",
     "panelTitle": "Copiloto de autoría",
-    "panelHint": "Generá una propuesta a partir de la revisión guardada. Revisá el subconjunto de archivos antes de aceptar.",
+    "panelHint": "Generá propuestas a partir de la revisión guardada. Después de aceptar podés seguir generando sin guardar: las ediciones locales se combinan cuando no se pisan.",
     "phase": {
       "idle": "Sin propuesta",
       "starting": "Enviando",
@@ -22030,7 +22030,10 @@
     },
     "summary": "Resumen",
     "filesTitle": "Archivos propuestos",
-    "filesHint": "Elegí un subconjunto no vacío. Aceptar no guarda: modifica el borrador local.",
+    "filesHint": "Elegí en el explorador los archivos incluidos. Aceptar no guarda: modifica el borrador local.",
+    "filesExplorerHint": "En el explorador, Enter abre la comparación y Espacio incluye o quita el archivo de la aceptación. Los archivos nuevos se ven en verde y los modificados en amarillo, siempre con su etiqueta de texto.",
+    "selectionCount": "{{ selected }} de {{ total }} archivos incluidos en la aceptación.",
+    "explorerHint": "Propuesta en revisión: Enter abre el diff y Espacio incluye o quita el archivo. Nada se guarda hasta usar Guardar.",
     "selectAll": "Seleccionar todos",
     "clearSelection": "Quitar selección",
     "kind": {
@@ -22041,7 +22044,7 @@
     "preview": "Vista previa",
     "previewOf": "Ver el cambio de {{ path }}",
     "previewTitle": "Cambio en {{ path }}",
-    "previewHint": "Comparación de solo lectura entre tu borrador y el contenido propuesto.",
+    "previewHint": "Comparación entre tu borrador y el contenido propuesto. Al aceptar, el cambio se combina con tus ediciones locales y se detiene si se pisan.",
     "backToEditor": "Volver al editor",
     "recovery": {
       "checking": "Comprobando si este desafío tiene una propuesta pendiente…",
@@ -22058,7 +22061,7 @@
     "errorTitle": "No se pudo completar la operación",
     "instruction": {
       "label": "Qué querés cambiar",
-      "hint": "Describí el cambio sobre la revisión guardada. No se guarda nada solo.",
+      "hint": "Describí el cambio sobre la revisión guardada. Se combina con tus ediciones locales sin pisarlas; no se guarda nada solo.",
       "placeholder": "Por ejemplo: agregá validación de nulos y un test para el caso vacío."
     },
     "generate": "Generar propuesta",
@@ -22066,13 +22069,14 @@
       "unavailable": "El copiloto no está disponible en este contexto.",
       "authoringDisabled": "El copiloto no está habilitado para esta comisión.",
       "draftDirty": "Guardá o descartá los cambios del borrador antes de generar.",
+      "saving": "Esperá a que termine el guardado en curso antes de generar.",
       "conflicts": "Revisá los conflictos del borrador antes de generar.",
       "preparing": "Esperá a que el repositorio y la revisión actual estén listos.",
       "noRevision": "Todavía no hay una revisión guardada para generar.",
       "forbidden": "No tenés permiso para autorar este desafío."
     },
     "outcome": {
-      "accepted": "Propuesta aceptada. Los cambios quedaron en el borrador local; usá Guardar para persistirlos.",
+      "accepted": "Propuesta aceptada. Los cambios quedaron en el borrador local; podés generar otra sin guardar y usar Guardar cuando quieras persistirlos.",
       "creationUncertain": "No pudimos confirmar si la generación se inició. No se aplicó nada al borrador. Reintentá con la misma instrucción para reutilizar el intento.",
       "loadingProposal": "Leyendo la propuesta…",
       "rejected": "Propuesta rechazada. El borrador no cambió.",
@@ -22114,7 +22118,8 @@
       "draftChanged": "Tu borrador cambió mientras se confirmaba la decisión. No se aplicó nada; revisá el cambio y volvé a intentar.",
       "confirmedDraftChanged": "Tu borrador cambió durante la aceptación, que ya quedó confirmada en el servidor. No se aplicó nada; revisá el contenido confirmado y aplicalo manualmente. No repitas la aceptación.",
       "acceptDraftDirty": "No se puede aceptar con cambios sin guardar: el borrador ya no coincide con la propuesta. Guardá o descartá tus cambios y volvé a revisar la propuesta.",
-      "validationUnavailable": "No pudimos validar los archivos seleccionados en este navegador. Recargá la página y volvé a intentarlo."
+      "validationUnavailable": "No pudimos validar los archivos seleccionados en este navegador. Recargá la página y volvé a intentarlo.",
+      "mergeConflict": "El archivo {{ path }} tiene ediciones locales y propuestas que se superponen. No se aplicó nada: resolvé esas líneas a mano y volvé a intentar."
     }
   },
   "practicalAuthoringV2": {
@@ -22318,6 +22323,16 @@
     "privateTests": "Tests privados",
     "codeEditor": "Editor de código",
     "modified": "Modificado",
+    "status": {
+      "new": "Nuevo",
+      "modified": "Modificado",
+      "deleted": "Eliminado",
+      "proposed": "Propuesto",
+      "included": "Incluido",
+      "excluded": "Excluido",
+      "addToAcceptance": "Incluir {{ path }} en la aceptación",
+      "removeFromAcceptance": "Quitar {{ path }} de la aceptación"
+    },
     "unsavedLeave": {
       "title": "¿Salir sin guardar los cambios?",
       "message": {

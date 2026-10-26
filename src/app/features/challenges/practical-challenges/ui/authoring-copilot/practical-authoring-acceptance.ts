@@ -32,7 +32,8 @@ export type AuthoringAcceptanceFailureCode =
   | 'hash-mismatch'
   | 'invalid-change'
   | 'unexpected-path'
-  | 'mismatched-change';
+  | 'mismatched-change'
+  | 'merge-conflict';
 
 /** One reason that blocks an acceptance, tied to the path that caused it. */
 export interface AuthoringAcceptanceFailure {
@@ -71,6 +72,8 @@ export interface AcceptDecisionExpectation {
   readonly selectedPaths: readonly string[];
   readonly proposalChanges: readonly AuthoringFileChange[];
   readonly draftFiles: readonly AuthoringDraftFile[];
+  /** Saved content the proposal was generated from; defaults to the draft. */
+  readonly baselineFiles?: readonly AuthoringDraftFile[];
   readonly requestedContext: AuthoringContextSnapshot;
   readonly currentContext: AuthoringContextSnapshot;
 }
@@ -85,7 +88,18 @@ export type AcceptDecisionResult =
   | { readonly kind: 'context-changed' }
   | { readonly kind: 'invalid'; readonly failures: readonly AuthoringAcceptanceFailure[] };
 
+type AcceptancePlan =
+  | {
+      readonly ok: true;
+      readonly files: readonly AuthoringDraftFile[];
+      readonly appliedPaths: readonly string[];
+    }
+  | { readonly ok: false; readonly failures: readonly AuthoringAcceptanceFailure[] };
+
 const SHA256 = /^[a-f0-9]{64}$/;
+
+/** Largest base-times-change grid the local three-way merge is allowed to build. */
+const MAX_MERGE_CELLS = 4_000_000;
 
 /**
  * Compares two repository paths the way the editor's own creation flow does:
@@ -118,69 +132,24 @@ export const sameAuthoringContext = (
   left.editorGeneration === right.editorGeneration;
 
 /**
- * Validates a non-empty selection against the draft exactly as it is now. Every
- * change is checked before any file is touched: a single failure leaves the
- * editor untouched.
+ * Validates a non-empty selection against the draft exactly as it is now. The
+ * proposal is checked against the saved baseline it was generated from, because
+ * accepted changes may already be in the local draft. Every change is checked
+ * before any file is touched: a single failure leaves the editor untouched.
  * @param changes proposal operations
  * @param selectedPaths paths the professor chose to accept
  * @param draftFiles current local draft
+ * @param baselineFiles saved content the proposal was generated from
  * @returns whether the whole selection can be applied, or every reason it cannot
  */
 export async function validateAuthoringAcceptance(
   changes: readonly AuthoringFileChange[],
   selectedPaths: readonly string[],
   draftFiles: readonly AuthoringDraftFile[],
+  baselineFiles: readonly AuthoringDraftFile[] = draftFiles,
 ): Promise<AuthoringAcceptanceValidation> {
-  const failures: AuthoringAcceptanceFailure[] = [];
-  if (selectedPaths.length === 0) failures.push({ code: 'empty-selection' });
-
-  const changesByPath = new Map<string, AuthoringFileChange>();
-  const changeCounts = new Map<string, number>();
-  for (const change of changes) {
-    changesByPath.set(change.path, change);
-    changeCounts.set(change.path, (changeCounts.get(change.path) ?? 0) + 1);
-  }
-  const draftByPath = new Map(draftFiles.map(file => [file.path, file]));
-  const seen = new Set<string>();
-  const uniquePaths: string[] = [];
-  for (const path of selectedPaths) {
-    if (seen.has(path)) failures.push({ code: 'duplicate-path', path });
-    else {
-      seen.add(path);
-      uniquePaths.push(path);
-    }
-  }
-
-  for (const path of uniquePaths) {
-    const change = changesByPath.get(path);
-    if (!change) {
-      failures.push({ code: 'unknown-path', path });
-      continue;
-    }
-    if (!isValidAuthoringPath(path)) {
-      failures.push({ code: 'unsafe-path', path });
-      continue;
-    }
-    if ((changeCounts.get(path) ?? 0) > 1) {
-      failures.push({ code: 'duplicate-path', path });
-      continue;
-    }
-    withChangeFailure(change, draftByPath, failures);
-    if (change.operation === 'CREATE') {
-      const collision = draftFiles.find(file => pathsCollide(file.path, path));
-      if (collision) failures.push({ code: 'path-conflict', path });
-    }
-  }
-
-  await withHashes(uniquePaths, changesByPath, draftByPath, failures);
-  for (const path of uniquePaths) {
-    const change = changesByPath.get(path);
-    if (change?.operation !== 'CREATE') continue;
-    const collision = uniquePaths.find(other => other !== path && pathsCollide(other, path));
-    if (collision) failures.push({ code: 'path-conflict', path });
-  }
-
-  return failures.length ? { ok: false, failures: dedupe(failures) } : { ok: true };
+  const plan = await planAuthoringAcceptance(changes, selectedPaths, draftFiles, baselineFiles);
+  return plan.ok ? { ok: true } : { ok: false, failures: plan.failures };
 }
 
 /**
@@ -227,45 +196,31 @@ export async function applyAcceptedDecision(
     }
   }
 
-  const validation = await validateAuthoringAcceptance(
+  const baselineFiles = expectation.baselineFiles ?? expectation.draftFiles;
+  const responsePlan = await planAuthoringAcceptance(
     response.operations,
     responsePaths,
     expectation.draftFiles,
+    baselineFiles,
   );
-  if (!validation.ok) failures.push(...validation.failures);
+  if (!responsePlan.ok) failures.push(...responsePlan.failures);
 
   // ACCEPT may return a subset: the selected paths it omits were still reviewed, so a
   // change to one of them during the decision must block every local application.
-  const selectionValidation = await validateAuthoringAcceptance(
+  const selectionPlan = await planAuthoringAcceptance(
     expectation.proposalChanges,
     expectation.selectedPaths,
     expectation.draftFiles,
+    baselineFiles,
   );
-  if (!selectionValidation.ok) failures.push(...selectionValidation.failures);
+  if (!selectionPlan.ok) failures.push(...selectionPlan.failures);
   if (failures.length) return { kind: 'invalid', failures: dedupe(failures) };
 
-  const byPath = new Map(response.operations.map(operation => [operation.path, operation]));
-  const deleted = new Set(
-    response.operations
-      .filter(operation => operation.operation === 'DELETE')
-      .map(operation => operation.path),
-  );
-  const files = expectation.draftFiles
-    .filter(file => !deleted.has(file.path))
-    .map(file => {
-      const operation = byPath.get(file.path);
-      return operation && operation.afterContent !== null
-        ? { path: file.path, content: operation.afterContent }
-        : file;
-    });
-  const known = new Set(files.map(file => file.path));
-  for (const operation of response.operations) {
-    if (operation.operation === 'CREATE' && !known.has(operation.path)) {
-      files.push({ path: operation.path, content: operation.afterContent ?? '' });
-      known.add(operation.path);
-    }
-  }
-  return { kind: 'applied', files, appliedPaths: responsePaths };
+  return {
+    kind: 'applied',
+    files: responsePlan.ok ? responsePlan.files : expectation.draftFiles,
+    appliedPaths: responsePaths,
+  };
 }
 
 /** @returns whether the response identifies the challenge, operation and proposal that were sent. */
@@ -281,10 +236,238 @@ function responseMatchesExpectation(
   );
 }
 
+/**
+ * Validates and plans every selected change against the saved baseline and the
+ * local draft. A change whose local bytes still equal the baseline is applied
+ * directly; a change whose local bytes drifted is merged line by line so
+ * accepted changes and unrelated edits survive a later proposal. Overlapping
+ * edits fail closed instead of overwriting the local buffer.
+ */
+async function planAuthoringAcceptance(
+  changes: readonly AuthoringFileChange[],
+  selectedPaths: readonly string[],
+  draftFiles: readonly AuthoringDraftFile[],
+  baselineFiles: readonly AuthoringDraftFile[],
+): Promise<AcceptancePlan> {
+  const failures: AuthoringAcceptanceFailure[] = [];
+  if (selectedPaths.length === 0) failures.push({ code: 'empty-selection' });
+
+  const changesByPath = new Map<string, AuthoringFileChange>();
+  const changeCounts = new Map<string, number>();
+  for (const change of changes) {
+    changesByPath.set(change.path, change);
+    changeCounts.set(change.path, (changeCounts.get(change.path) ?? 0) + 1);
+  }
+  const draftByPath = new Map(draftFiles.map(file => [file.path, file]));
+  const baselineByPath = new Map(baselineFiles.map(file => [file.path, file]));
+  const seen = new Set<string>();
+  const uniquePaths: string[] = [];
+  for (const path of selectedPaths) {
+    if (seen.has(path)) failures.push({ code: 'duplicate-path', path });
+    else {
+      seen.add(path);
+      uniquePaths.push(path);
+    }
+  }
+
+  for (const path of uniquePaths) {
+    const change = changesByPath.get(path);
+    if (!change) {
+      failures.push({ code: 'unknown-path', path });
+      continue;
+    }
+    if (!isValidAuthoringPath(path)) {
+      failures.push({ code: 'unsafe-path', path });
+      continue;
+    }
+    if ((changeCounts.get(path) ?? 0) > 1) {
+      failures.push({ code: 'duplicate-path', path });
+      continue;
+    }
+    withChangeFailure(change, draftByPath, baselineByPath, failures);
+    if (change.operation === 'CREATE') {
+      const collision = [...draftFiles, ...baselineFiles].find(
+        file => file.path !== path && pathsCollide(file.path, path),
+      );
+      if (collision) failures.push({ code: 'path-conflict', path });
+    }
+  }
+
+  await withHashes(uniquePaths, changesByPath, baselineByPath, failures);
+  for (const path of uniquePaths) {
+    const change = changesByPath.get(path);
+    if (change?.operation !== 'CREATE') continue;
+    const collision = uniquePaths.find(other => other !== path && pathsCollide(other, path));
+    if (collision) failures.push({ code: 'path-conflict', path });
+  }
+
+  if (failures.length) return { ok: false, failures: dedupe(failures) };
+
+  const byPath = new Map(changesByPath);
+  const removed = new Set<string>();
+  const replacements = new Map<string, string>();
+  const created: AuthoringDraftFile[] = [];
+  for (const path of uniquePaths) {
+    const change = byPath.get(path);
+    if (!change) continue;
+    const draft = draftByPath.get(path);
+    const base = baselineByPath.get(path);
+    if (change.operation === 'CREATE') {
+      if (draft) {
+        if (draft.content !== change.afterContent) failures.push({ code: 'path-conflict', path });
+      } else if (base) {
+        failures.push({ code: 'path-conflict', path });
+      } else {
+        created.push({ path, content: change.afterContent ?? '' });
+      }
+      continue;
+    }
+    if (change.operation === 'DELETE') {
+      if (!draft) continue;
+      if (base?.content === draft.content) removed.add(path);
+      else failures.push({ code: 'merge-conflict', path });
+      continue;
+    }
+    if (!draft || !base) {
+      failures.push({ code: 'missing-file', path });
+      continue;
+    }
+    if (draft.content === change.afterContent) continue;
+    if (draft.content === base.content) {
+      replacements.set(path, change.afterContent ?? '');
+      continue;
+    }
+    const merged = mergeAuthoringText(base.content, draft.content, change.afterContent ?? '');
+    if (merged === null) failures.push({ code: 'merge-conflict', path });
+    else replacements.set(path, merged);
+  }
+
+  if (failures.length) return { ok: false, failures: dedupe(failures) };
+
+  const files = draftFiles
+    .filter(file => !removed.has(file.path))
+    .map(file => {
+      const replacement = replacements.get(file.path);
+      return replacement === undefined ? file : { path: file.path, content: replacement };
+    });
+  const known = new Set(files.map(file => file.path));
+  for (const file of created) {
+    if (!known.has(file.path)) {
+      files.push(file);
+      known.add(file.path);
+    }
+  }
+  return { ok: true, files, appliedPaths: uniquePaths };
+}
+
+/**
+ * Three-way text merge over whole lines. It returns the local text with the
+ * proposal's changes when both diffs touch disjoint base ranges, and null when
+ * they overlap, so a conflict is never resolved by guessing.
+ * @param base content the proposal was generated from
+ * @param ours current local content
+ * @param theirs proposed content
+ * @returns the merged content, or null on overlapping edits
+ */
+export function mergeAuthoringText(base: string, ours: string, theirs: string): string | null {
+  if (ours === base || ours === theirs) return theirs;
+  if (theirs === base) return ours;
+  const baseLines = splitLines(base);
+  const baseToOurs = diffHunks(baseLines, splitLines(ours));
+  const baseToTheirs = diffHunks(baseLines, splitLines(theirs));
+  if (baseToOurs === null || baseToTheirs === null) return null;
+  const hunks = [...baseToOurs, ...baseToTheirs].sort(
+    (left, right) => left.start - right.start || left.end - right.end,
+  );
+  for (let index = 1; index < hunks.length; index += 1) {
+    if (overlaps(hunks[index - 1], hunks[index])) return null;
+  }
+  const merged: string[] = [];
+  let position = 0;
+  for (const hunk of hunks) {
+    if (hunk.start < position) return null;
+    merged.push(...baseLines.slice(position, hunk.start), ...hunk.lines);
+    position = hunk.end;
+  }
+  merged.push(...baseLines.slice(position));
+  return merged.join('');
+}
+
+interface Hunk {
+  /** First base line replaced by this hunk. */
+  readonly start: number;
+  /** Base line after the last replaced one. */
+  readonly end: number;
+  /** Replacement lines, empty for a deletion. */
+  readonly lines: readonly string[];
+}
+
+/** Splits text into lines while preserving the original line endings. */
+function splitLines(text: string): string[] {
+  return text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+}
+
+/** Diff from base to changed as base-coordinate hunks, or null when it is too large. */
+function diffHunks(base: readonly string[], changed: readonly string[]): Hunk[] | null {
+  const rows = base.length;
+  const columns = changed.length;
+  if (rows * columns > MAX_MERGE_CELLS) return null;
+  const lcs = new Uint32Array((rows + 1) * (columns + 1));
+  const at = (row: number, column: number): number => row * (columns + 1) + column;
+  for (let row = rows - 1; row >= 0; row -= 1) {
+    for (let column = columns - 1; column >= 0; column -= 1) {
+      lcs[at(row, column)] =
+        base[row] === changed[column]
+          ? lcs[at(row + 1, column + 1)] + 1
+          : Math.max(lcs[at(row + 1, column)], lcs[at(row, column + 1)]);
+    }
+  }
+  const hunks: Hunk[] = [];
+  let row = 0;
+  let column = 0;
+  let start = -1;
+  let lines: string[] = [];
+  while (row < rows || column < columns) {
+    if (row < rows && column < columns && base[row] === changed[column]) {
+      if (start >= 0) {
+        hunks.push({ start, end: row, lines });
+        start = -1;
+        lines = [];
+      }
+      row += 1;
+      column += 1;
+      continue;
+    }
+    if (start < 0) start = row;
+    if (
+      column < columns &&
+      (row === rows || lcs[at(row + 1, column)] <= lcs[at(row, column + 1)])
+    ) {
+      lines.push(changed[column]);
+      column += 1;
+    } else {
+      row += 1;
+    }
+  }
+  if (start >= 0) hunks.push({ start, end: row, lines });
+  return hunks;
+}
+
+/** @returns whether two base-coordinate hunks would overwrite the same local edit. */
+function overlaps(left: Hunk, right: Hunk): boolean {
+  const leftEmpty = left.start === left.end;
+  const rightEmpty = right.start === right.end;
+  if (leftEmpty && rightEmpty) return left.start === right.start;
+  if (leftEmpty) return left.start > right.start && left.start < right.end;
+  if (rightEmpty) return right.start > left.start && right.start < left.end;
+  return left.start < right.end && right.start < left.end;
+}
+
 /** Adds the shape checks that do not need the content hash. */
 function withChangeFailure(
   change: AuthoringFileChange,
   draftByPath: ReadonlyMap<string, AuthoringDraftFile>,
+  baselineByPath: ReadonlyMap<string, AuthoringDraftFile>,
   failures: AuthoringAcceptanceFailure[],
 ): void {
   const path = change.path;
@@ -294,8 +477,10 @@ function withChangeFailure(
     }
     return;
   }
-  if (!draftByPath.has(path)) {
-    failures.push({ code: 'missing-file', path });
+  if (!baselineByPath.has(path)) {
+    // A path absent from both the saved baseline and the draft is the previous
+    // missing-file case; a path only missing from the baseline is invalid.
+    failures.push({ code: draftByPath.has(path) ? 'invalid-change' : 'missing-file', path });
     return;
   }
   if (
@@ -306,22 +491,26 @@ function withChangeFailure(
   ) {
     failures.push({ code: 'invalid-change', path });
   }
+  if (change.operation === 'MODIFY' && !draftByPath.has(path)) {
+    failures.push({ code: 'missing-file', path });
+  }
 }
 
-/** Hashes only the changes whose content can be read; a hash mismatch is a failure. */
+/** Hashes only the baseline content the proposal was generated from; a mismatch is a failure. */
 async function withHashes(
   paths: readonly string[],
   changesByPath: ReadonlyMap<string, AuthoringFileChange>,
-  draftByPath: ReadonlyMap<string, AuthoringDraftFile>,
+  baselineByPath: ReadonlyMap<string, AuthoringDraftFile>,
   failures: AuthoringAcceptanceFailure[],
 ): Promise<void> {
   await Promise.all(
     paths.map(async path => {
       const change = changesByPath.get(path);
-      const draft = draftByPath.get(path);
-      if (!change || !draft || change.operation === 'CREATE' || !change.beforeSha256) return;
+      const baseline = baselineByPath.get(path);
+      if (!change || change.operation === 'CREATE' || !change.beforeSha256) return;
       if (!SHA256.test(change.beforeSha256)) return;
-      if ((await sha256Hex(draft.content)) !== change.beforeSha256) {
+      if (!baseline) return;
+      if ((await sha256Hex(baseline.content)) !== change.beforeSha256) {
         failures.push({ code: 'hash-mismatch', path });
       }
     }),

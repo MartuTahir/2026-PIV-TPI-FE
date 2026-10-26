@@ -9,6 +9,7 @@ import {
   AuthoringDraftFile,
   AuthoringFileChange,
   applyAcceptedDecision,
+  mergeAuthoringText,
   sameAuthoringContext,
   validateAuthoringAcceptance,
 } from './practical-authoring-acceptance';
@@ -466,6 +467,120 @@ describe('applyAcceptedDecision', () => {
     );
 
     expect(result).toEqual({ kind: 'invalid', failures: [{ code: 'mismatched-change' }] });
+  });
+});
+
+describe('repeated acceptance against a saved-only proposal', () => {
+  const BASE = 'class Main {\n  void a() {}\n  void c() {}\n}\n';
+  const AFTER_FIRST = 'class Main {\n  void a() { int local; }\n  void c() {}\n}\n';
+  const AFTER_SECOND = 'class Main {\n  void a() {}\n  void c() {}\n  void b() {}\n}\n';
+
+  it('merges a later proposal onto an accepted local edit on disjoint lines', async () => {
+    const change: AuthoringFileChange = {
+      path: 'Main.java',
+      operation: 'MODIFY',
+      beforeSha256: await sha256Hex(BASE),
+      afterContent: AFTER_SECOND,
+    };
+    const baseline = [{ path: 'Main.java', content: BASE }];
+    const draft = [{ path: 'Main.java', content: AFTER_FIRST }];
+
+    await expect(
+      validateAuthoringAcceptance([change], ['Main.java'], draft, baseline),
+    ).resolves.toEqual({ ok: true });
+    const merged = mergeAuthoringText(BASE, AFTER_FIRST, AFTER_SECOND);
+    expect(merged).toContain('int local;');
+    expect(merged).toContain('void b() {}');
+  });
+
+  it('applies the merged content and preserves the previous accepted bytes', async () => {
+    const change: AuthoringFileChange = {
+      path: 'Main.java',
+      operation: 'MODIFY',
+      beforeSha256: await sha256Hex(BASE),
+      afterContent: AFTER_SECOND,
+    };
+    const baseline = [{ path: 'Main.java', content: BASE }];
+    const draft = [{ path: 'Main.java', content: AFTER_FIRST }];
+    const accepted = { ...context(), challengeId: 'challenge-1' };
+
+    const result = await applyAcceptedDecision(
+      response([change]),
+      expectation([change], draft, ['Main.java'], {
+        baselineFiles: baseline,
+        requestedContext: accepted,
+        currentContext: accepted,
+      }),
+    );
+
+    expect(result.kind).toBe('applied');
+    if (result.kind !== 'applied') return;
+    const content = result.files.find(file => file.path === 'Main.java')?.content ?? '';
+    expect(content).toContain('int local;');
+    expect(content).toContain('void b() {}');
+  });
+
+  it('fails closed instead of overwriting overlapping local edits', async () => {
+    const theirs = 'class Main {\n  void a() { int remote; }\n  void c() {}\n}\n';
+    const change: AuthoringFileChange = {
+      path: 'Main.java',
+      operation: 'MODIFY',
+      beforeSha256: await sha256Hex(BASE),
+      afterContent: theirs,
+    };
+
+    await expect(
+      validateAuthoringAcceptance(
+        [change],
+        ['Main.java'],
+        [{ path: 'Main.java', content: AFTER_FIRST }],
+        [{ path: 'Main.java', content: BASE }],
+      ),
+    ).resolves.toEqual({ ok: false, failures: [{ code: 'merge-conflict', path: 'Main.java' }] });
+  });
+
+  it('does not delete a file whose local content diverged from the baseline', async () => {
+    const change: AuthoringFileChange = {
+      path: 'Main.java',
+      operation: 'DELETE',
+      beforeSha256: await sha256Hex(BASE),
+      afterContent: null,
+    };
+
+    await expect(
+      validateAuthoringAcceptance(
+        [change],
+        ['Main.java'],
+        [{ path: 'Main.java', content: AFTER_FIRST }],
+        [{ path: 'Main.java', content: BASE }],
+      ),
+    ).resolves.toEqual({ ok: false, failures: [{ code: 'merge-conflict', path: 'Main.java' }] });
+  });
+
+  it('treats a CREATE already applied locally as a no-op only when the bytes match', async () => {
+    const change: AuthoringFileChange = {
+      path: 'src/New.java',
+      operation: 'CREATE',
+      beforeSha256: null,
+      afterContent: 'class New {}\n',
+    };
+
+    await expect(
+      validateAuthoringAcceptance(
+        [change],
+        ['src/New.java'],
+        [{ path: 'src/New.java', content: 'class New {}\n' }],
+        [],
+      ),
+    ).resolves.toEqual({ ok: true });
+    await expect(
+      validateAuthoringAcceptance(
+        [change],
+        ['src/New.java'],
+        [{ path: 'src/New.java', content: 'class Other {}\n' }],
+        [],
+      ),
+    ).resolves.toEqual({ ok: false, failures: [{ code: 'path-conflict', path: 'src/New.java' }] });
   });
 });
 

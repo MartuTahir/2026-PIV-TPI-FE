@@ -21996,7 +21996,7 @@
   "practicalAuthoringCopilot": {
     "activator": "Authoring copilot",
     "panelTitle": "Authoring copilot",
-    "panelHint": "Generate a proposal from the saved revision. Review the subset of files before accepting.",
+    "panelHint": "Generate proposals from the saved revision. After accepting you can keep generating without saving: local edits are merged when they do not overlap.",
     "phase": {
       "idle": "No proposal",
       "starting": "Sending",
@@ -22030,7 +22030,10 @@
     },
     "summary": "Summary",
     "filesTitle": "Proposed files",
-    "filesHint": "Choose a non-empty subset. Accepting does not save: it changes the local draft.",
+    "filesHint": "Choose the included files in the explorer. Accepting does not save: it changes the local draft.",
+    "filesExplorerHint": "In the explorer, Enter opens the comparison and Space includes or excludes the file from the acceptance. New files appear in green and modified files in yellow, always with a text label.",
+    "selectionCount": "{{ selected }} of {{ total }} files included in the acceptance.",
+    "explorerHint": "Proposal under review: Enter opens the diff and Space includes or excludes the file. Nothing is saved until you use Save.",
     "selectAll": "Select all",
     "clearSelection": "Clear selection",
     "kind": {
@@ -22041,7 +22044,7 @@
     "preview": "Preview",
     "previewOf": "View the change to {{ path }}",
     "previewTitle": "Change to {{ path }}",
-    "previewHint": "Read-only comparison between your draft and the proposed content.",
+    "previewHint": "Comparison between your draft and the proposed content. On accept, the change merges with your local edits and stops if they overlap.",
     "backToEditor": "Back to editor",
     "recovery": {
       "checking": "Checking whether this challenge has a pending proposal…",
@@ -22058,7 +22061,7 @@
     "errorTitle": "The operation could not be completed",
     "instruction": {
       "label": "What do you want to change?",
-      "hint": "Describe the change against the saved revision. Nothing is saved automatically.",
+      "hint": "Describe the change against the saved revision. It merges with your local edits without overwriting them; nothing is saved automatically.",
       "placeholder": "For example: add null validation and a test for the empty case."
     },
     "generate": "Generate proposal",
@@ -22066,13 +22069,14 @@
       "unavailable": "The copilot is not available in this context.",
       "authoringDisabled": "The copilot is not enabled for this cohort.",
       "draftDirty": "Save or discard the draft changes before generating.",
+      "saving": "Wait for the save in progress to finish before generating.",
       "conflicts": "Review the draft conflicts before generating.",
       "preparing": "Wait for the repository and the current revision to be ready.",
       "noRevision": "There is no saved revision to generate from yet.",
       "forbidden": "You do not have permission to author this challenge."
     },
     "outcome": {
-      "accepted": "Proposal accepted. The changes are in the local draft; use Save to persist them.",
+      "accepted": "Proposal accepted. The changes are in the local draft; you can generate another without saving and use Save whenever you want to persist them.",
       "creationUncertain": "We could not confirm whether generation started. Nothing was applied to the draft. Retry with the same instruction to reuse the attempt.",
       "loadingProposal": "Reading the proposal…",
       "rejected": "Proposal rejected. The draft did not change.",
@@ -22114,7 +22118,8 @@
       "draftChanged": "Your draft changed while the decision was being confirmed. Nothing was applied; review the change and try again.",
       "confirmedDraftChanged": "Your draft changed during the acceptance, which the server already confirmed. Nothing was applied; review the confirmed content and apply it manually. Do not retry the acceptance.",
       "acceptDraftDirty": "You cannot accept with unsaved changes: the draft no longer matches the proposal. Save or discard your changes and review the proposal again.",
-      "validationUnavailable": "We could not validate the selected files in this browser. Reload the page and try again."
+      "validationUnavailable": "We could not validate the selected files in this browser. Reload the page and try again.",
+      "mergeConflict": "The file {{ path }} has local edits and proposed edits that overlap. Nothing was applied: resolve those lines by hand and try again."
     }
   },
   "practicalAuthoringV2": {
@@ -22318,6 +22323,16 @@
     "privateTests": "Private tests",
     "codeEditor": "Code editor",
     "modified": "Modified",
+    "status": {
+      "new": "New",
+      "modified": "Modified",
+      "deleted": "Deleted",
+      "proposed": "Proposed",
+      "included": "Included",
+      "excluded": "Excluded",
+      "addToAcceptance": "Include {{ path }} in the acceptance",
+      "removeFromAcceptance": "Remove {{ path }} from the acceptance"
+    },
     "unsavedLeave": {
       "title": "Leave without saving your changes?",
       "message": {

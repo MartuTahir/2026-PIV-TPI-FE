@@ -71,4 +71,79 @@ describe('AuthoringWorktreeComponent', () => {
     expect(segment.tabIndex).toBe(-1);
     expect(rows.filter(row => row.tabIndex === 0)).toEqual([rows[1]]);
   });
+
+  it('shows a text and color status for a nested full path', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.insertAdjacentHTML(
+      'beforeend',
+      `<monaco-tree-file>
+        <div class="monaco-tree-row"><div class="monaco-tree-name">src</div></div>
+        <monaco-tree-file>
+          <div class="monaco-tree-row"><div class="monaco-tree-name">main/Java</div></div>
+          <monaco-tree-file>
+            <div class="monaco-tree-row"><div class="monaco-tree-name">Main.java</div></div>
+          </monaco-tree-file>
+        </monaco-tree-file>
+      </monaco-tree-file>`,
+    );
+    fixture.componentRef.setInput('statuses', [
+      { path: 'src/main/Java/Main.java', kind: 'modified' },
+    ]);
+    (fixture.componentInstance as unknown as { decorateRows(): void }).decorateRows();
+
+    const rows = Array.from(host.querySelectorAll<HTMLElement>('.monaco-tree-row'));
+    const file = rows[2];
+    expect(file.classList.contains('worktree-file--modified')).toBe(true);
+    expect(file.getAttribute('aria-label')).toBe('src/main/Java/Main.java, Modificado');
+    expect(file.querySelector('.worktree-status')?.textContent).toBe('Modificado');
+  });
+
+  it('marks proposed files as new or deleted with a non-color marker', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.insertAdjacentHTML(
+      'beforeend',
+      `<monaco-tree-file><div class="monaco-tree-row"><div class="monaco-tree-name">New.java</div></div></monaco-tree-file>
+       <monaco-tree-file><div class="monaco-tree-row"><div class="monaco-tree-name">Old.java</div></div></monaco-tree-file>`,
+    );
+    fixture.componentRef.setInput('statuses', [
+      { path: 'New.java', kind: 'new', proposed: true },
+      { path: 'Old.java', kind: 'deleted', proposed: true },
+    ]);
+    (fixture.componentInstance as unknown as { decorateRows(): void }).decorateRows();
+
+    const rows = Array.from(host.querySelectorAll<HTMLElement>('.monaco-tree-row'));
+    expect(rows[0].classList.contains('worktree-file--new')).toBe(true);
+    expect(rows[1].classList.contains('worktree-file--deleted')).toBe(true);
+    expect(rows[0].querySelector('.worktree-status')?.textContent).toBe('Nuevo · Propuesto');
+    expect(rows[1].querySelector('.worktree-status')?.textContent).toBe('Eliminado · Propuesto');
+    expect(rows[0].getAttribute('aria-label')).toContain('Propuesto');
+  });
+
+  it('shows the inclusion state as text and toggles it with Space', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.insertAdjacentHTML(
+      'beforeend',
+      `<monaco-tree-file><div class="monaco-tree-row"><div class="monaco-tree-name">Main.java</div></div></monaco-tree-file>`,
+    );
+    fixture.componentRef.setInput('statuses', [{ path: 'Main.java', kind: 'modified' }]);
+    fixture.componentRef.setInput('selectableChangePaths', ['Main.java']);
+    fixture.componentRef.setInput('selectedChangePaths', []);
+    (fixture.componentInstance as unknown as { decorateRows(): void }).decorateRows();
+    const toggled: string[] = [];
+    fixture.componentInstance.changeToggled.subscribe(path => toggled.push(path));
+
+    const row = host.querySelector<HTMLElement>('.monaco-tree-row')!;
+    expect(row.getAttribute('aria-label')).toBe('Main.java, Modificado, Excluido');
+    expect(row.querySelector('[data-worktree-include-state]')?.textContent).toBe('Excluido');
+    expect(row.querySelector('[role="checkbox"]')).toBeNull();
+
+    row.focus();
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    expect(toggled).toEqual(['Main.java']);
+
+    fixture.componentRef.setInput('selectedChangePaths', ['Main.java']);
+    (fixture.componentInstance as unknown as { decorateRows(): void }).decorateRows();
+    expect(row.getAttribute('aria-label')).toBe('Main.java, Modificado, Incluido');
+    expect(row.querySelector('[data-worktree-include-state]')?.textContent).toBe('Incluido');
+  });
 });

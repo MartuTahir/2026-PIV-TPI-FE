@@ -1,9 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 
 import { describe, expect, it } from 'vitest';
-
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
@@ -46,6 +43,7 @@ describe('PracticalAuthoringPanelComponent', () => {
     overrides: {
       enabled?: boolean;
       proposal?: AuthoringPanelProposal | null;
+      selectedPaths?: readonly string[];
       english?: boolean;
     } = {},
   ): void {
@@ -58,6 +56,12 @@ describe('PracticalAuthoringPanelComponent', () => {
     fixture.componentRef.setInput('enabled', overrides.enabled ?? true);
     fixture.componentRef.setInput('phase', phase);
     fixture.componentRef.setInput('proposal', overrides.proposal ?? null);
+    fixture.componentRef.setInput(
+      'selectedPaths',
+      overrides.selectedPaths ??
+        (overrides.proposal ?? null)?.operations.map(change => change.path) ??
+        [],
+    );
     fixture.detectChanges();
   }
 
@@ -74,10 +78,6 @@ describe('PracticalAuthoringPanelComponent', () => {
     const button = element?.querySelector<HTMLButtonElement>('button');
     if (!button) throw new Error(`No button for ${testId}`);
     return button;
-  }
-
-  function checkboxes(): HTMLInputElement[] {
-    return Array.from(host().querySelectorAll<HTMLInputElement>('generic-checkbox input'));
   }
 
   function instructionField(): HTMLTextAreaElement {
@@ -181,33 +181,39 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(instructionField().disabled).toBe(false);
   });
 
-  it('starts with every proposed file selected and accepts the chosen subset', () => {
-    setup('ready', { proposal: PROPOSAL });
+  it('shows the proposal summary and accepts the subset chosen in the explorer', () => {
+    setup('ready', {
+      proposal: PROPOSAL,
+      selectedPaths: ['src/main/Main.java'],
+    });
     const accepted: (readonly string[])[] = [];
     fixture.componentInstance.accept.subscribe(paths => accepted.push(paths));
 
-    expect(checkboxes().map(box => box.checked)).toEqual([true, true]);
     expect(host().textContent).toContain('Agrega una validación y un archivo nuevo.');
-    expect(host().textContent).toContain('Nuevo');
-    expect(host().textContent).toContain('Modificado');
+    expect(host().querySelector('[data-testid="copilot-selection-count"]')?.textContent).toContain(
+      '1 de 2 archivos incluidos',
+    );
+    expect(host().querySelector('[data-testid="copilot-changes"]')).toBeNull();
 
-    checkboxes()[1].click();
-    fixture.detectChanges();
     control('copilot-accept').click();
 
     expect(accepted).toEqual([['src/main/Main.java']]);
   });
 
   it('blocks accepting an empty selection and explains it', () => {
-    setup('ready', { proposal: PROPOSAL });
-
-    control('copilot-clear-selection').click();
-    fixture.detectChanges();
+    setup('ready', { proposal: PROPOSAL, selectedPaths: [] });
+    let selects = 0;
+    let clears = 0;
+    fixture.componentInstance.selectAll.subscribe(() => (selects += 1));
+    fixture.componentInstance.clearSelection.subscribe(() => (clears += 1));
 
     expect(control('copilot-accept').disabled).toBe(true);
     expect(host().querySelector('.selection-warning')?.textContent).toContain(
       'Seleccioná al menos un archivo',
     );
+    control('copilot-clear-selection').click();
+    expect(clears).toBe(1);
+    expect(selects).toBe(0);
   });
 
   it('emits reject without touching the proposal', () => {
@@ -219,38 +225,6 @@ describe('PracticalAuthoringPanelComponent', () => {
 
     expect(rejected).toBe(1);
     expect(fixture.componentInstance.proposal()).toBe(PROPOSAL);
-  });
-
-  it('previews a file without coupling the preview to the acceptance subset', () => {
-    setup('ready', { proposal: PROPOSAL });
-    const accepted: (readonly string[])[] = [];
-    fixture.componentInstance.accept.subscribe(paths => accepted.push(paths));
-
-    expect(fixture.componentInstance.previewPath()).toBe('src/main/Main.java');
-    const previews = Array.from(
-      host().querySelectorAll<HTMLButtonElement>('[data-testid="copilot-changes"] button'),
-    ).filter(button => button.textContent?.includes('Vista previa'));
-    previews[1].click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.previewPath()).toBe('src/main/a_B.java');
-
-    checkboxes()[1].click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.previewPath()).toBe('src/main/a_B.java');
-    control('copilot-accept').click();
-
-    expect(accepted).toEqual([['src/main/Main.java']]);
-  });
-
-  it('styles the preview action with the installed kit button directive', () => {
-    setup('ready', { proposal: PROPOSAL });
-    const preview = fixture.debugElement.query(By.directive(GenericButtonStyle));
-
-    expect(preview).not.toBeNull();
-    const button = preview.nativeElement as HTMLButtonElement;
-    expect(button.classList).toContain('tpi-btn');
-    expect(button.classList).toContain('tpi-btn-ghost');
-    expect(button.classList).toContain('tpi-btn-sm');
   });
 
   it('keeps the proposal visible and disables decisions while deciding', () => {
@@ -314,7 +288,6 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(host().textContent).not.toContain('No pudimos confirmar la decisión');
     expect(phaseBadgeText()).toBe('Sin aplicar');
     expect(host().querySelector('[data-testid="copilot-accept"]')).toBeNull();
-    expect(checkboxes().every(box => box.disabled)).toBe(true);
   });
 
   it('uses the neutral uncertain callout in English too', () => {
@@ -359,7 +332,6 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(host().textContent).not.toContain('Contenido confirmado por el servidor');
     expect(host().textContent).toContain('propuesta original');
     expect(host().querySelector('[data-testid="copilot-accept"]')).toBeNull();
-    expect(checkboxes().every(box => box.disabled)).toBe(true);
   });
 
   it('keeps a consulted original change set read-only without claiming it is the accepted subset', () => {
@@ -374,11 +346,10 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(host().textContent).not.toContain('Contenido confirmado por el servidor');
     expect(host().textContent).toContain('no el subconjunto aceptado');
     expect(host().querySelector('[data-testid="copilot-accept"]')).toBeNull();
-    expect(checkboxes().every(box => box.disabled)).toBe(true);
   });
 
-  it('shows the accepted outcome and keeps generation blocked while the draft is dirty', () => {
-    setup('accepted', { enabled: false });
+  it('shows the accepted outcome and offers another generation without saving', () => {
+    setup('accepted', { enabled: true });
     fixture.componentRef.setInput(
       'statusMessage',
       'Propuesta aceptada. Los cambios quedaron en el borrador local.',
@@ -386,7 +357,8 @@ describe('PracticalAuthoringPanelComponent', () => {
     fixture.detectChanges();
 
     expect(host().textContent).toContain('Propuesta aceptada');
-    expect(control('copilot-generate').disabled).toBe(true);
+    expect(control('copilot-generate')).not.toBeNull();
+    expect(host().querySelector('[data-testid="copilot-accept"]')).toBeNull();
   });
 
   it('renders a translated error without a stack trace', () => {

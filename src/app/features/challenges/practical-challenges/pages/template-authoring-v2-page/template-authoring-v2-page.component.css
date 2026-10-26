@@ -272,6 +272,11 @@
   line-height: 1.5;
 }
 
+.explorer-change {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
 .tree-wrap {
   display: flex;
   flex-direction: column;

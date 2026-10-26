@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   input,
   model,
   output,
@@ -12,9 +11,7 @@ import {
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
-  GenericCheckbox,
   GenericIcon,
   GenericTextarea,
   GenericTitle,
@@ -22,7 +19,7 @@ import {
 
 import { TPipe } from '../../../../../core/i18n';
 
-import { AuthoringFileChange, AuthoringFileChangeKind } from './practical-authoring-acceptance';
+import { AuthoringFileChange } from './practical-authoring-acceptance';
 
 /** Lifecycle of the copilot as the panel renders it. */
 export type AuthoringCopilotPhase =
@@ -58,9 +55,7 @@ export interface AuthoringPanelProposal {
   imports: [
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
-    GenericCheckbox,
     GenericIcon,
     GenericTextarea,
     GenericTitle,
@@ -82,20 +77,22 @@ export class PracticalAuthoringPanelComponent {
   readonly errorMessage = input('');
   readonly confirmed = input(false);
   readonly recoveryFailed = input(false);
-  readonly previewPath = model<string | null>(null);
+  /** Proposal paths currently included in the ACCEPT subset, chosen in the explorer. */
+  readonly selectedPaths = input<readonly string[]>([]);
 
   readonly generate = output<string>();
   readonly retryRecovery = output<void>();
   readonly accept = output<readonly string[]>();
   readonly reject = output<void>();
+  readonly selectAll = output<void>();
+  readonly clearSelection = output<void>();
   readonly consultStatus = output<void>();
 
   readonly panelId = 'practical-authoring-copilot-panel';
   readonly titleId = 'practical-authoring-copilot-title';
 
   readonly instruction = signal('');
-  readonly selected = signal<ReadonlySet<string>>(new Set());
-  private lastProposalId: string | null = null;
+  readonly selected = computed(() => new Set(this.selectedPaths()));
 
   readonly busy = computed(() => {
     const phase = this.phase();
@@ -129,15 +126,6 @@ export class PracticalAuthoringPanelComponent {
     }
   });
 
-  private readonly syncSelection = effect(() => {
-    const proposal = this.proposal();
-    if (proposal?.proposalId === this.lastProposalId) return;
-    this.lastProposalId = proposal?.proposalId ?? null;
-    const paths = proposal?.operations.map(change => change.path) ?? [];
-    this.selected.set(new Set(paths));
-    this.previewPath.set(paths[0] ?? null);
-  });
-
   toggle(): void {
     this.open.update(value => !value);
   }
@@ -157,34 +145,11 @@ export class PracticalAuthoringPanelComponent {
     if (paths.length) this.accept.emit(paths);
   }
 
-  toggleSelection(path: string, checked: boolean): void {
-    this.selected.update(current => {
-      const next = new Set(current);
-      if (checked) next.add(path);
-      else next.delete(path);
-      return next;
-    });
+  selectAllFiles(): void {
+    this.selectAll.emit();
   }
 
-  isSelected(path: string): boolean {
-    return this.selected().has(path);
-  }
-
-  selectAll(): void {
-    this.selected.set(new Set((this.proposal()?.operations ?? []).map(change => change.path)));
-  }
-
-  clearSelection(): void {
-    this.selected.set(new Set());
-  }
-
-  kindTone(kind: AuthoringFileChangeKind): 'success' | 'primary' | 'danger' {
-    if (kind === 'CREATE') return 'success';
-    if (kind === 'DELETE') return 'danger';
-    return 'primary';
-  }
-
-  kindKey(kind: AuthoringFileChangeKind): string {
-    return `practicalAuthoringCopilot.kind.${kind.toLowerCase()}`;
+  clearSelectedFiles(): void {
+    this.clearSelection.emit();
   }
 }

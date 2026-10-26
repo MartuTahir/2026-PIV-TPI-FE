@@ -5265,12 +5265,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
       },
     );
 
-    it('blocks generation while the draft has unsaved changes', () => {
+    it('allows generation and further acceptance while local edits stay unsaved', () => {
       const page = openCopilot();
       page.editContent('class Main { int value; }');
 
-      expect(page.copilotEnabled()).toBe(false);
-      expect(page.copilotGateReason()).toContain('Guardá o descartá');
+      expect(page.isDirty()).toBe(true);
+      expect(page.copilotGateReason()).toBeNull();
+      expect(page.copilotEnabled()).toBe(true);
     });
 
     it('reuses the idempotency key only when retrying the same ambiguous creation', () => {
@@ -5419,6 +5420,147 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
     });
 
+    it('composes two generate+accept cycles on the same file without saving', async () => {
+      const BASE = 'class Main {\n  void a() {}\n  void c() {}\n}\n';
+      const FIRST = 'class Main {\n  void a() { int local; }\n  void c() {}\n}\n';
+      const SECOND = 'class Main {\n  void a() {}\n  void c() {}\n  void b() {}\n}\n';
+      const page = openCopilot([{ path: 'Main.java', content: BASE }]);
+
+      const first = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(BASE),
+          afterContent: FIRST,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...first, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(page.copilotPhase()).toBe('accepted');
+      expect(page.isDirty()).toBe(true);
+      expect(page.copilotEnabled()).toBe(true);
+
+      const second = readyProposal(
+        page,
+        [
+          {
+            operation: 'MODIFY',
+            path: 'Main.java',
+            beforeSha256: await sha256Hex(BASE),
+            afterContent: SECOND,
+          },
+        ],
+        { proposalId: 'proposal-2', operationId: 'operation-2' },
+      );
+      expect(page.copilotGateReason()).toBeNull();
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...second, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:02Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      const merged = page.draftFiles().find(file => file.path === 'Main.java')?.content ?? '';
+      expect(merged).toContain('int local;');
+      expect(merged).toContain('void b() {}');
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(page.isDirty()).toBe(true);
+      expect(readAuthoringDraft(storage, 'challenge-1')?.files).toEqual([
+        { path: 'Main.java', content: merged },
+      ]);
+    });
+
+    it('fails closed when a second proposal overlaps the local accepted bytes', async () => {
+      const BASE = 'class Main {\n  void a() {}\n  void c() {}\n}\n';
+      const FIRST = 'class Main {\n  void a() { int local; }\n  void c() {}\n}\n';
+      const SECOND = 'class Main {\n  void a() { int remote; }\n  void c() {}\n}\n';
+      const page = openCopilot([{ path: 'Main.java', content: BASE }]);
+
+      const first = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(BASE),
+          afterContent: FIRST,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...first, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      readyProposal(
+        page,
+        [
+          {
+            operation: 'MODIFY',
+            path: 'Main.java',
+            beforeSha256: await sha256Hex(BASE),
+            afterContent: SECOND,
+          },
+        ],
+        { proposalId: 'proposal-2', operationId: 'operation-2' },
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(page.copilotPhase()).toBe('ready');
+      expect(page.copilotError()).toContain('se superponen');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: FIRST }]);
+    });
+
+    it('shows accepted new, modified and deleted files in the explorer against the saved baseline', async () => {
+      const page = openCopilot([
+        { path: 'Main.java', content: MAIN },
+        { path: 'old.txt', content: 'old' },
+      ]);
+      const ready = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+        {
+          operation: 'DELETE',
+          path: 'old.txt',
+          beforeSha256: await sha256Hex('old'),
+          afterContent: null,
+        },
+        {
+          operation: 'CREATE',
+          path: 'src/main/New.java',
+          beforeSha256: null,
+          afterContent: 'class New {}',
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...ready, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+
+      await page.acceptCopilotProposal(['Main.java', 'old.txt', 'src/main/New.java']);
+
+      const statuses = new Map(page.worktreeStatuses().map(status => [status.path, status.kind]));
+      expect(statuses.get('Main.java')).toBe('modified');
+      expect(statuses.get('old.txt')).toBe('deleted');
+      expect(statuses.get('src/main/New.java')).toBe('new');
+      expect(statuses.size).toBe(3);
+      expect(page.copilotProposal()).toBeNull();
+      expect(page.copilotSelectedList()).toEqual([]);
+      expect(page.copilotPreviewPath()).toBeNull();
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+
+      page.copilotPreviewPath.set('old.txt');
+      fixture.detectChanges();
+      expect(page.centralPreview()).toEqual({
+        path: 'old.txt',
+        operation: 'DELETE',
+        original: 'old',
+        modified: '',
+      });
+    });
+
     it('applies the actual rendered ACCEPT click to the draft, local storage and existing Save', async () => {
       const page = openCopilot([
         { path: 'Main.java', content: MAIN },
@@ -5556,14 +5698,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
-      const checkboxes: HTMLInputElement[] = Array.from(
-        host.querySelectorAll<HTMLInputElement>('[data-testid="copilot-changes"] input'),
+      expect(host.querySelector('[data-testid="copilot-changes"]')).toBeNull();
+      page.copilotPreviewPath.set('old.txt');
+      fixture.detectChanges();
+      const oldFile = host.querySelector<HTMLInputElement>(
+        '[data-testid="explorer-copilot-selection"] input[type="checkbox"]',
       );
-      expect(checkboxes.length).toBe(3);
-      const oldFile = checkboxes[1];
-      expect(oldFile).toBeDefined();
+      expect(oldFile?.checked).toBe(true);
       oldFile?.click();
       fixture.detectChanges();
+      expect(page.copilotSelectedList()).toEqual(['Main.java', 'src/main/a_B.java']);
 
       host.querySelector<HTMLElement>('[data-testid="copilot-accept"]')!.click();
       await vi.waitFor(() => expect(page.copilotPhase()).toBe('accepted'));
@@ -6258,7 +6402,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
     });
 
-    it('revalidates the selected file instead of blocking every accept on a dirty draft', async () => {
+    it('fails closed when a local edit overlaps the selected proposal change', async () => {
       const page = openCopilot();
       readyProposal(page, [
         {
@@ -6273,7 +6417,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       await page.acceptCopilotProposal(['Main.java']);
 
       expect(copilotApi.decideProposal).not.toHaveBeenCalled();
-      expect(page.copilotError()).toContain('cambió desde que se generó la propuesta');
+      expect(page.copilotError()).toContain('se superponen');
       expect(page.copilotPhase()).toBe('ready');
       expect(page.draftFiles()).toEqual([
         { path: 'Main.java', content: 'class Main { int edited; }' },

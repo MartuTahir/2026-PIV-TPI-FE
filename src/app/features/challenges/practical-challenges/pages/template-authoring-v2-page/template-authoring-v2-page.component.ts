@@ -26,6 +26,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericBadge,
+  GenericCheckbox,
   GenericDisclosure,
   GenericPageLoading,
   GenericInput,
@@ -71,6 +72,7 @@ import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcil
 import { buildAuthoringTree } from '../../data-access/authoring-worktree';
 import {
   AuthoringWorktreeComponent,
+  AuthoringWorktreeStatus,
   WorktreeContext,
 } from '../../ui/authoring-worktree/authoring-worktree.component';
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
@@ -189,6 +191,8 @@ interface CopilotDecisionContext {
   readonly selectedPaths: readonly string[];
   /** Immutable draft captured immediately before the decision POST. */
   readonly draftFiles: readonly AuthoringDraftFile[];
+  /** Saved baseline the proposal was generated from. */
+  readonly baselineFiles: readonly AuthoringDraftFile[];
 }
 
 const GRADING_YAML_PATH = 'tests/grading.yml';
@@ -206,6 +210,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericButtonStyle,
     GenericCallout,
     GenericBadge,
+    GenericCheckbox,
     GenericDisclosure,
     GenericPageLoading,
     GenericSpinner,
@@ -695,6 +700,21 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 @if (draftFiles().length === 0) {
                   <p class="group-note" role="status">{{ 'practicalAuthoringV2.noFiles' | t }}</p>
                 }
+                @if (copilotSelectable()) {
+                  <p class="group-note" data-testid="explorer-copilot-hint">
+                    {{ 'practicalAuthoringCopilot.explorerHint' | t }}
+                  </p>
+                }
+                @if (copilotPreviewSelection(); as change) {
+                  <div class="explorer-change" data-testid="explorer-copilot-selection">
+                    <generic-checkbox
+                      [label]="change.path"
+                      [description]="copilotKindKey(change.operation) | t"
+                      [checked]="copilotSelectedPaths().has(change.path)"
+                      (checkedChange)="setCopilotChange(change.path, $event)"
+                    />
+                  </div>
+                }
                 <div class="tree-wrap">
                   @if (creationMode() || renameTarget()) {
                     @let mode = creationMode();
@@ -751,7 +771,11 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     [tree]="worktree()"
                     [selectedPath]="selectedPath()"
                     [theme]="treeTheme()"
+                    [statuses]="worktreeStatuses()"
+                    [selectableChangePaths]="copilotChangePaths()"
+                    [selectedChangePaths]="copilotSelectedList()"
                     (selected)="onTreeSelection($event)"
+                    (changeToggled)="toggleCopilotChange($event)"
                     (contextRequested)="openTreeContextMenu($event)"
                   />
                 </div>
@@ -795,19 +819,19 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     {{ 'practicalAuthoringCopilot.activator' | t }}
                   </button>
                 </div>
-                @if (copilotPreviewChange(); as change) {
+                @if (centralPreview(); as preview) {
                   <div class="diff-review" data-testid="copilot-central-diff">
                     <div class="diff-review-header">
                       <div class="diff-review-title">
                         <generic-badge
                           size="sm"
                           appearance="soft"
-                          [tone]="copilotKindTone(change.operation)"
+                          [tone]="copilotKindTone(preview.operation)"
                         >
-                          {{ copilotKindKey(change.operation) | t }}
+                          {{ copilotKindKey(preview.operation) | t }}
                         </generic-badge>
                         <span class="diff-review-path">
-                          {{ 'practicalAuthoringCopilot.previewTitle' | t: { path: change.path } }}
+                          {{ 'practicalAuthoringCopilot.previewTitle' | t: { path: preview.path } }}
                         </span>
                       </div>
                       <button
@@ -827,9 +851,9 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     </p>
                     <app-monaco-diff-editor
                       class="code-editor diff-review-editor"
-                      [original]="copilotPreviewOriginal()"
-                      [modified]="copilotPreviewModified()"
-                      [language]="languageForPath(change.path)"
+                      [original]="preview.original"
+                      [modified]="preview.modified"
+                      [language]="languageForPath(preview.path)"
                     />
                   </div>
                 } @else {
@@ -871,7 +895,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   [disabledReason]="copilotGateReason() ?? ''"
                   [phase]="copilotPhase()"
                   [proposal]="copilotProposal()"
-                  [(previewPath)]="copilotPreviewPath"
+                  [selectedPaths]="copilotSelectedList()"
                   [statusMessage]="copilotStatus()"
                   [errorMessage]="copilotError()"
                   [confirmed]="copilotConfirmed()"
@@ -880,6 +904,8 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   (retryRecovery)="retryCopilotRecovery()"
                   (accept)="acceptCopilotProposal($event)"
                   (reject)="rejectCopilotProposal()"
+                  (selectAll)="selectAllCopilotChanges()"
+                  (clearSelection)="clearCopilotChanges()"
                   (consultStatus)="consultCopilotDecision()"
                 />
               </aside>
@@ -1258,22 +1284,123 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly copilotMetadataRefreshing = signal(false);
   /** Proposal path shown in the central diff instead of the normal editor. */
   readonly copilotPreviewPath = signal<string | null>(null);
-  /** File currently under review; only a live proposal can replace the editor. */
-  readonly copilotPreviewChange = computed(() => {
+  /** Proposal paths included in the ACCEPT subset, selected from the explorer. */
+  readonly copilotSelectedPaths = signal<ReadonlySet<string>>(new Set());
+  private lastSelectionProposalId: string | null = null;
+  /** Whether the panel is reviewing a live proposal whose files can be included. */
+  readonly copilotReviewActive = computed(() => {
     const phase = this.copilotPhase();
-    if (phase !== 'ready' && phase !== 'deciding' && phase !== 'uncertain') return undefined;
+    return (
+      !!this.copilotProposal() &&
+      (phase === 'ready' ||
+        phase === 'deciding' ||
+        (phase === 'uncertain' && this.copilotConfirmed()))
+    );
+  });
+  readonly copilotSelectedList = computed(() => [...this.copilotSelectedPaths()]);
+  /** Only a live, undecided proposal lets the professor change the ACCEPT subset. */
+  readonly copilotSelectable = computed(() => {
+    const phase = this.copilotPhase();
+    return !!this.copilotProposal() && (phase === 'ready' || phase === 'deciding');
+  });
+  readonly copilotChangePaths = computed(() =>
+    this.copilotSelectable()
+      ? (this.copilotProposal()?.operations.map(change => change.path) ?? [])
+      : [],
+  );
+  /** Proposed change whose real GenericCheckbox the explorer shows for the previewed path. */
+  readonly copilotPreviewSelection = computed(() => {
+    if (!this.copilotSelectable()) return null;
     const path = this.copilotPreviewPath();
-    if (!path) return undefined;
-    return this.copilotProposal()?.operations.find(change => change.path === path);
+    return this.copilotProposal()?.operations.find(change => change.path === path) ?? null;
   });
-  /** Saved side of the central comparison: empty for a file the proposal creates. */
-  readonly copilotPreviewOriginal = computed(() => {
-    const change = this.copilotPreviewChange();
-    if (!change || change.operation === 'CREATE') return '';
-    return this.draftFiles().find(file => file.path === change.path)?.content ?? '';
+  /**
+   * What the central diff shows: a proposed change, or a file the draft deleted
+   * against the saved baseline. It never replaces the draft editor by itself.
+   */
+  readonly centralPreview = computed<{
+    readonly path: string;
+    readonly operation: AuthoringFileChangeKind;
+    readonly original: string;
+    readonly modified: string;
+  } | null>(() => {
+    const path = this.copilotPreviewPath();
+    if (!path) return null;
+    const phase = this.copilotPhase();
+    const change =
+      phase === 'ready' || phase === 'deciding' || phase === 'uncertain'
+        ? this.copilotProposal()?.operations.find(operation => operation.path === path)
+        : undefined;
+    if (change) {
+      return {
+        path,
+        operation: change.operation,
+        original:
+          change.operation === 'CREATE'
+            ? ''
+            : (this.draftFiles().find(file => file.path === path)?.content ?? ''),
+        modified: change.afterContent ?? '',
+      };
+    }
+    const saved = this.baseline().find(file => file.path === path);
+    if (saved && !this.draftFiles().some(file => file.path === path)) {
+      return { path, operation: 'DELETE', original: saved.content, modified: '' };
+    }
+    return null;
   });
-  /** Proposed side of the central comparison: empty for a file the proposal deletes. */
-  readonly copilotPreviewModified = computed(() => this.copilotPreviewChange()?.afterContent ?? '');
+  /** File statuses the explorer shows against the saved baseline or the proposal. */
+  readonly worktreeStatuses = computed<AuthoringWorktreeStatus[]>(() => {
+    const draft = new Map(this.draftFiles().map(file => [file.path, file.content]));
+    const baseline = new Map(this.baseline().map(file => [file.path, file.content]));
+    const statuses = new Map<string, AuthoringWorktreeStatus>();
+    for (const path of new Set([...draft.keys(), ...baseline.keys()])) {
+      if (!draft.has(path)) statuses.set(path, { path, kind: 'deleted' });
+      else if (!baseline.has(path)) statuses.set(path, { path, kind: 'new' });
+      else if (draft.get(path) !== baseline.get(path))
+        statuses.set(path, { path, kind: 'modified' });
+    }
+    if (this.copilotReviewActive()) {
+      for (const change of this.copilotProposal()?.operations ?? []) {
+        statuses.set(change.path, {
+          path: change.path,
+          kind:
+            change.operation === 'CREATE'
+              ? 'new'
+              : change.operation === 'DELETE'
+                ? 'deleted'
+                : 'modified',
+          proposed: true,
+        });
+      }
+    }
+    return [...statuses.values()].sort((left, right) => left.path.localeCompare(right.path));
+  });
+  /** Explorer entries: draft, baseline (deleted locally) and pending proposal paths. */
+  private readonly worktreeFiles = computed(() => {
+    const files = new Map(this.draftFiles().map(file => [file.path, file]));
+    for (const file of this.baseline()) if (!files.has(file.path)) files.set(file.path, file);
+    if (this.copilotReviewActive()) {
+      for (const change of this.copilotProposal()?.operations ?? []) {
+        if (!files.has(change.path)) files.set(change.path, { path: change.path, content: '' });
+      }
+    }
+    return [...files.values()];
+  });
+  private readonly syncCopilotSelection = effect(() => {
+    const proposal = this.copilotProposal();
+    if (!proposal) {
+      if (this.lastSelectionProposalId) {
+        this.lastSelectionProposalId = null;
+        this.copilotSelectedPaths.set(new Set());
+      }
+      return;
+    }
+    if (proposal.proposalId === this.lastSelectionProposalId) return;
+    this.lastSelectionProposalId = proposal.proposalId;
+    const paths = proposal.operations.map(change => change.path);
+    this.copilotSelectedPaths.set(new Set(paths));
+    this.copilotPreviewPath.set(paths[0] ?? null);
+  });
   /**
    * Challenge whose provisioning was seen in progress. When it turns READY the detail read before
    * that transition still carries no revision, so its metadata is refreshed once for that challenge.
@@ -1438,13 +1565,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.conflictPaths().length) {
       return this.i18n.t('practicalAuthoringCopilot.gate.conflicts');
     }
-    if (
-      this.isDirty() ||
-      this.saving() ||
-      this.rubricDirty() ||
-      (this.rubricTab()?.saving() ?? false)
-    ) {
-      return this.i18n.t('practicalAuthoringCopilot.gate.draftDirty');
+    // Accepted changes and unrelated local edits are allowed to stay unsaved: the
+    // proposal is generated from the saved revision and its acceptance merges
+    // onto the draft. Only an in-flight save or an unresolved baseline conflict
+    // closes the gate.
+    if (this.saving() || (this.rubricTab()?.saving() ?? false)) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.saving');
     }
     if (!detail.versionCommitSha) {
       return this.i18n.t('practicalAuthoringCopilot.gate.noRevision');
@@ -1492,7 +1618,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly explorerWidth = signal(288);
   readonly explorerCollapsed = signal(false);
   readonly copilotWidth = signal(416);
-  readonly worktree = computed(() => buildAuthoringTree(this.draftFiles()));
+  readonly worktree = computed(() => buildAuthoringTree(this.worktreeFiles()));
   readonly treeTheme = signal<'vs-dark' | 'vs-light'>(
     document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light',
   );
@@ -3372,9 +3498,39 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       });
   }
 
+  /** Includes or excludes one proposed file from the ACCEPT subset. */
+  toggleCopilotChange(path: string): void {
+    this.setCopilotChange(path, !this.copilotSelectedPaths().has(path));
+  }
+
+  /** Sets whether one proposed file is included in the ACCEPT subset. */
+  setCopilotChange(path: string, included: boolean): void {
+    if (!this.copilotSelectable()) return;
+    this.copilotSelectedPaths.update(selected => {
+      const next = new Set(selected);
+      if (included) next.add(path);
+      else next.delete(path);
+      return next;
+    });
+  }
+
+  /** Includes every proposed file in the ACCEPT subset. */
+  selectAllCopilotChanges(): void {
+    if (!this.copilotSelectable()) return;
+    this.copilotSelectedPaths.set(
+      new Set((this.copilotProposal()?.operations ?? []).map(change => change.path)),
+    );
+  }
+
+  /** Clears the ACCEPT subset without touching the draft. */
+  clearCopilotChanges(): void {
+    this.copilotSelectedPaths.set(new Set());
+  }
+
   /**
-   * Validates the selected subset against the current draft, sends the ACCEPT
-   * decision and applies the confirmed operations locally. It never saves.
+   * Validates the selected subset against the saved baseline and the current
+   * draft, sends the ACCEPT decision and applies the confirmed operations
+   * locally. It never saves.
    * @param paths proposal paths chosen by the professor
    */
   async acceptCopilotProposal(paths: readonly string[]): Promise<void> {
@@ -3395,7 +3551,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const draftBefore = this.draftFiles();
     let validation;
     try {
-      validation = await validateAuthoringAcceptance(proposal.operations, paths, draftBefore);
+      validation = await validateAuthoringAcceptance(
+        proposal.operations,
+        paths,
+        draftBefore,
+        this.baseline(),
+      );
     } catch {
       // Hashing must never leave the click without an answer. The safe SHA-256
       // fallback covers insecure contexts; anything else is reported here.
@@ -3578,6 +3739,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.copilotPendingStart = null;
     this.copilotDecisionContext = null;
     this.copilotPreviewPath.set(null);
+    this.copilotSelectedPaths.set(new Set());
+    this.lastSelectionProposalId = null;
     this.copilotRecoveryStarted = false;
     this.copilotDiscoveryTarget.set(null);
     this.copilotRecoveryTarget.set(null);
@@ -3633,7 +3796,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     }
     // Compare against the draft captured immediately before the decision POST: any
     // edit during the request (selected or not) is a confirmed read-only recovery.
-    if (this.draftFiles() !== context.draftFiles) {
+    if (this.draftFiles() !== context.draftFiles || this.baseline() !== context.baselineFiles) {
       this.showConfirmedAcceptance(
         response,
         this.i18n.t('practicalAuthoringCopilot.failure.confirmedDraftChanged'),
@@ -3662,6 +3825,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       selectedPaths: context.selectedPaths,
       proposalChanges: proposal.operations,
       draftFiles: draftAtDecision,
+      baselineFiles: context.baselineFiles,
       requestedContext,
       currentContext,
     };
@@ -3671,7 +3835,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ) {
       return;
     }
-    if (this.draftFiles() !== draftAtDecision) {
+    if (this.draftFiles() !== draftAtDecision || this.baseline() !== context.baselineFiles) {
       this.showConfirmedAcceptance(
         response,
         this.i18n.t('practicalAuthoringCopilot.failure.confirmedDraftChanged'),
@@ -3699,6 +3863,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.copilotError.set('');
     this.copilotDecisionContext = null;
     this.copilotPreviewPath.set(null);
+    this.copilotSelectedPaths.set(new Set());
     this.practicalAuthoring.clearProposal();
     this.clearCopilotTracking(context.challengeId, context.userId);
   }
@@ -3806,6 +3971,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       editorGeneration: this.copilotAttempt,
       selectedPaths: [...selectedPaths],
       draftFiles: this.draftFiles(),
+      baselineFiles: this.baseline(),
     };
     this.copilotDecisionContext = context;
     return context;
@@ -4480,6 +4646,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     else this.selectFile(path);
   }
   onTreeSelection(path: string): void {
+    if (this.copilotChangePaths().includes(path)) {
+      this.copilotPreviewPath.set(path);
+      return;
+    }
+    if (
+      this.baseline().some(file => file.path === path) &&
+      !this.draftFiles().some(file => file.path === path)
+    ) {
+      this.copilotPreviewPath.set(path);
+      return;
+    }
     if (this.draftFiles().some(file => file.path === path)) this.selectFile(path);
     else this.selectedFolder.set(path);
   }
