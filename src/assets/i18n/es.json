@@ -21997,7 +21997,7 @@
   "practicalAuthoringCopilot": {
     "activator": "Copiloto de autoría",
     "panelTitle": "Copiloto de autoría",
-    "panelHint": "Generá propuestas a partir de la revisión guardada. Después de aceptar podés seguir generando sin guardar: las ediciones locales se combinan cuando no se pisan.",
+    "panelHint": "Generá propuestas personalizadas para este desafío.",
     "phase": {
       "idle": "Sin propuesta",
       "starting": "Enviando",
@@ -22013,6 +22013,7 @@
     },
     "pendingStatus": "Esperando a que el copiloto empiece a generar…",
     "generatingStatus": "El copiloto está generando una propuesta. Podés seguir editando; no se aplica nada solo.",
+    "spinnerLabel": "Generación en curso",
     "pollingRetry": "No pudimos leer el estado. Reintentando…",
     "confirmed": {
       "title": "La aceptación quedó confirmada en el servidor",
@@ -22032,7 +22033,6 @@
     "summary": "Resumen",
     "filesTitle": "Archivos propuestos",
     "filesHint": "Elegí los archivos incluidos. Aceptar no guarda: modifica el borrador local.",
-    "filesExplorerHint": "Usá el nombre de cada archivo para ver la comparación en el editor central. Los archivos nuevos se ven en verde y los modificados en amarillo, siempre con su etiqueta de texto.",
     "selectionCount": "{{ selected }} de {{ total }} archivos incluidos en la aceptación.",
     "explorerHint": "Propuesta en revisión: Enter abre el diff. Nada se guarda hasta usar Guardar.",
     "selectAll": "Seleccionar todos",

@@ -114,9 +114,10 @@ describe('AuthoringWorktreeComponent', () => {
     const rows = Array.from(host.querySelectorAll<HTMLElement>('.monaco-tree-row'));
     expect(rows[0].classList.contains('worktree-file--new')).toBe(true);
     expect(rows[1].classList.contains('worktree-file--deleted')).toBe(true);
-    expect(rows[0].querySelector('.worktree-status')?.textContent).toBe('Nuevo · Propuesto');
-    expect(rows[1].querySelector('.worktree-status')?.textContent).toBe('Eliminado · Propuesto');
-    expect(rows[0].getAttribute('aria-label')).toContain('Propuesto');
+    expect(rows[0].querySelector('.worktree-status')?.textContent).toBe('Propuesto');
+    expect(rows[1].querySelector('.worktree-status')?.textContent).toBe('Propuesto');
+    expect(rows[0].getAttribute('aria-label')).toBe('New.java, Nuevo, Propuesto');
+    expect(rows[1].getAttribute('aria-label')).toBe('Old.java, Eliminado, Propuesto');
   });
 
   it('shows the inclusion state as text and toggles it with Space', () => {

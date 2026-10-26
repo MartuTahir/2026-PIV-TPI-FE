@@ -126,6 +126,55 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(levels).toEqual(['2', '3', '3']);
   });
 
+  it('shows the translated panel hint without the removed explorer helper', () => {
+    setup('ready', { proposal: PROPOSAL });
+
+    expect(host().textContent).toContain('Generá propuestas personalizadas para este desafío.');
+    expect(host().textContent).not.toContain('Usá el nombre de cada archivo');
+  });
+
+  it('translates the panel hint in English', () => {
+    setup('idle', { english: true });
+
+    expect(host().textContent).toContain('Generate custom proposals for this challenge.');
+  });
+
+  it('shows the spinner while starting or active and hides it once the phase settles', () => {
+    const spinner = (): HTMLElement | null =>
+      host().querySelector<HTMLElement>('[data-testid="copilot-spinner"]');
+
+    setup('starting');
+    expect(spinner()).not.toBeNull();
+    expect(spinner()?.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
+      'Generación en curso',
+    );
+    expect(host().textContent).toContain('Esperando a que el copiloto empiece a generar');
+
+    fixture.componentRef.setInput('phase', 'active');
+    fixture.detectChanges();
+    expect(spinner()).not.toBeNull();
+    expect(host().textContent).toContain('El copiloto está generando una propuesta');
+
+    fixture.componentRef.setInput('phase', 'ready');
+    fixture.componentRef.setInput('proposal', PROPOSAL);
+    fixture.detectChanges();
+    expect(spinner()).toBeNull();
+
+    fixture.componentRef.setInput('phase', 'failed');
+    fixture.detectChanges();
+    expect(spinner()).toBeNull();
+  });
+
+  it('translates the spinner accessible label', () => {
+    setup('active', { english: true });
+
+    expect(
+      host()
+        .querySelector('[data-testid="copilot-spinner"] [role="status"]')
+        ?.getAttribute('aria-label'),
+    ).toBe('Generation in progress');
+  });
+
   it('requires an instruction and emits it trimmed', () => {
     setup('idle');
     const instructions: string[] = [];

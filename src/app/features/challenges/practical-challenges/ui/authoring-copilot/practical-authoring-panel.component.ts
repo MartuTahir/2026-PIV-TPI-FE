@@ -14,6 +14,7 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericIcon,
+  GenericSpinner,
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -61,6 +62,7 @@ export interface AuthoringPanelProposal {
     GenericCallout,
     GenericCheckbox,
     GenericIcon,
+    GenericSpinner,
     GenericTextarea,
     GenericTitle,
     TPipe,

@@ -289,10 +289,11 @@ export class AuthoringWorktreeComponent {
         marker.setAttribute('aria-hidden', 'true');
         name.append(marker);
       }
-      const label = this.statusLabel(status.kind);
-      marker.textContent = status.proposed
-        ? `${label} · ${this.i18n.t('practicalAuthoringV2.status.proposed')}`
-        : label;
+      marker.textContent = this.i18n.t(
+        status.proposed
+          ? 'practicalAuthoringV2.status.proposed'
+          : `practicalAuthoringV2.status.${status.kind}`,
+      );
     }
     let includeState = name.querySelector<HTMLElement>('[data-worktree-include-state]');
     if (!selectable) {

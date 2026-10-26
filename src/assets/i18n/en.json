@@ -21997,7 +21997,7 @@
   "practicalAuthoringCopilot": {
     "activator": "Authoring copilot",
     "panelTitle": "Authoring copilot",
-    "panelHint": "Generate proposals from the saved revision. After accepting you can keep generating without saving: local edits are merged when they do not overlap.",
+    "panelHint": "Generate custom proposals for this challenge.",
     "phase": {
       "idle": "No proposal",
       "starting": "Sending",
@@ -22013,6 +22013,7 @@
     },
     "pendingStatus": "Waiting for the copilot to start generating…",
     "generatingStatus": "The copilot is generating a proposal. You can keep editing; nothing is applied automatically.",
+    "spinnerLabel": "Generation in progress",
     "pollingRetry": "We could not read the status. Retrying…",
     "confirmed": {
       "title": "The acceptance was confirmed on the server",
@@ -22032,7 +22033,6 @@
     "summary": "Summary",
     "filesTitle": "Proposed files",
     "filesHint": "Choose the included files. Accepting does not save: it changes the local draft.",
-    "filesExplorerHint": "Use each file name to open the comparison in the central editor. New files appear in green and modified files in yellow, always with a text label.",
     "selectionCount": "{{ selected }} of {{ total }} files included in the acceptance.",
     "explorerHint": "Proposal under review: Enter opens the diff. Nothing is saved until you use Save.",
     "selectAll": "Select all",

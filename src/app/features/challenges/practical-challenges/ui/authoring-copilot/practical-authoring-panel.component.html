@@ -64,10 +64,24 @@
 
       @switch (phase()) {
         @case ('starting') {
-          <p class="progress">{{ 'practicalAuthoringCopilot.pendingStatus' | t }}</p>
+          <div class="progress">
+            <generic-spinner
+              data-testid="copilot-spinner"
+              size="sm"
+              [label]="'practicalAuthoringCopilot.spinnerLabel' | t"
+            />
+            <p>{{ 'practicalAuthoringCopilot.pendingStatus' | t }}</p>
+          </div>
         }
         @case ('active') {
-          <p class="progress">{{ 'practicalAuthoringCopilot.generatingStatus' | t }}</p>
+          <div class="progress">
+            <generic-spinner
+              data-testid="copilot-spinner"
+              size="sm"
+              [label]="'practicalAuthoringCopilot.spinnerLabel' | t"
+            />
+            <p>{{ 'practicalAuthoringCopilot.generatingStatus' | t }}</p>
+          </div>
         }
         @case ('uncertain') {
           <generic-callout
@@ -115,6 +129,7 @@
               </generic-title>
               <div class="selection-actions">
                 <generic-button
+                  [block]="true"
                   variant="ghost"
                   size="sm"
                   type="button"
@@ -125,6 +140,7 @@
                 </generic-button>
                 <generic-button
                   data-testid="copilot-clear-selection"
+                  [block]="true"
                   variant="ghost"
                   size="sm"
                   type="button"
@@ -135,9 +151,6 @@
                 </generic-button>
               </div>
             </div>
-            <p class="hint">
-              {{ 'practicalAuthoringCopilot.filesExplorerHint' | t }}
-            </p>
             <p class="selection-count" data-testid="copilot-selection-count" role="status">
               {{
                 'practicalAuthoringCopilot.selectionCount'
