@@ -116,6 +116,11 @@ describe('TopbarComponent', () => {
     expect(host().querySelector('.chat-trigger')).toBeNull();
     expect(createPolling).not.toHaveBeenCalled();
     expect(polling.start).not.toHaveBeenCalled();
+
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.querySelector('a[href="/platform/profile"]')).not.toBeNull();
   });
 
   describe('profile photo', () => {

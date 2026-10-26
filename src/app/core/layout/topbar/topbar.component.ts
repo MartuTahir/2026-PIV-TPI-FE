@@ -227,6 +227,13 @@ export class TopbarComponent {
     return scopeOrganizationPath(this.routePrefix(), path);
   }
 
+  /** Platform accounts have no organization prefix; their profile lives beneath `/platform`. */
+  protected readonly profilePath = computed(() =>
+    this.isPlatform() || this.tokenStore.organizationId() === null
+      ? '/platform/profile'
+      : this.scopePath('/profile'),
+  );
+
   protected toggleMenu(): void {
     this.menuOpen.update(open => !open);
   }

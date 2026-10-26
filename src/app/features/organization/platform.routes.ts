@@ -28,6 +28,11 @@ export const PLATFORM_ROUTES: Routes = [
         component: MainLayoutComponent,
         children: [
           {
+            // The account menu links here for a platform account too: same profile feature as `/profile`.
+            path: 'profile',
+            loadChildren: () => import('../profile/profile.routes').then(m => m.PROFILE_ROUTES),
+          },
+          {
             path: 'organizations/new',
             title: () => inject(I18nPort).t('organization.platform.createTitle'),
             canMatch: [permissionGuard('createPlatformOrganization', '/platform/access-denied')],
