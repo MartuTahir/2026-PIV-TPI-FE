@@ -202,40 +202,78 @@ describe('UsersListPageComponent', () => {
     expect(card?.querySelector('.tpi-popover-trigger a')).toBeNull();
   });
 
-  it('shows the profile photo of an account that has one and the initials of one that does not', async () => {
-    const users = buildUsers(25);
-    users[24] = { ...users[24], avatarUrl: 'https://storage/avatar-24.png' };
-    await load(users);
-    expect(
-      rows()[0].querySelector<HTMLImageElement>('generic-avatar img')?.getAttribute('src'),
-    ).toBe('https://storage/avatar-24.png');
-    expect(rows()[1].querySelector('generic-avatar img')).toBeNull();
-    expect(rows()[1].querySelector('generic-avatar .tpi-initials')).not.toBeNull();
-  });
-
-  it('treats a null avatarUrl, as the API sends it, like an account without a photo', async () => {
-    const users = buildUsers(25);
-    users[24] = { ...users[24], avatarUrl: null };
-    await load(users);
-    expect(rows()[0].querySelector('generic-avatar img')).toBeNull();
-    expect(rows()[0].querySelector('generic-avatar .tpi-initials')).not.toBeNull();
-  });
-
-  it('falls back to the initials when the photo fails to load', async () => {
-    class FailingImage {
+  describe('profile photos', () => {
+    /** Image loader the test controls: an url containing "expired" fails, any other one loads. */
+    class FakeImage {
+      onload: (() => void) | null = null;
       onerror: (() => void) | null = null;
-      set src(_url: string) {
-        queueMicrotask(() => this.onerror?.());
+      set src(url: string) {
+        queueMicrotask(() => (url.includes('expired') ? this.onerror?.() : this.onload?.()));
       }
     }
-    vi.stubGlobal('Image', FailingImage);
-    const users = buildUsers(25);
-    users[24] = { ...users[24], avatarUrl: 'https://storage/expired.png' };
-    await load(users);
-    await fixture.whenStable();
-    expect(rows()[0].querySelector('generic-avatar img')).toBeNull();
-    expect(rows()[0].querySelector('generic-avatar .tpi-initials')).not.toBeNull();
-    vi.unstubAllGlobals();
+    const photoOf = (row: HTMLElement): string | null | undefined =>
+      row.querySelector<HTMLImageElement>('generic-avatar img')?.getAttribute('src');
+    const hasInitials = (row: HTMLElement): boolean =>
+      row.querySelector('generic-avatar .tpi-initials') !== null;
+    const settle = async (): Promise<void> => {
+      await Promise.resolve();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      vi.stubGlobal('Image', FakeImage);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('shows the photo of an account that has one and the initials of one that does not', async () => {
+      const users = buildUsers(25);
+      users[24] = { ...users[24], avatarUrl: 'https://storage/avatar-24.png' };
+      await load(users);
+      await settle();
+      expect(photoOf(rows()[0])).toBe('https://storage/avatar-24.png');
+      expect(photoOf(rows()[1])).toBeUndefined();
+      expect(hasInitials(rows()[1])).toBe(true);
+    });
+
+    it('treats a null avatarUrl, as the API sends it, like an account without a photo', async () => {
+      const users = buildUsers(25);
+      users[24] = { ...users[24], avatarUrl: null };
+      await load(users);
+      await settle();
+      expect(photoOf(rows()[0])).toBeUndefined();
+      expect(hasInitials(rows()[0])).toBe(true);
+    });
+
+    it('shows the initials, never a broken image, for a photo that fails to load', async () => {
+      const users = buildUsers(25);
+      users[24] = { ...users[24], avatarUrl: 'https://storage/expired.png' };
+      await load(users);
+      await settle();
+      expect(photoOf(rows()[0])).toBeUndefined();
+      expect(hasInitials(rows()[0])).toBe(true);
+    });
+
+    it('shows the renewed photo of an account whose previous url had expired', async () => {
+      const users = buildUsers(25);
+      users[24] = { ...users[24], avatarUrl: 'https://storage/expired.png' };
+      await load(users);
+      await settle();
+      expect(hasInitials(rows()[0])).toBe(true);
+
+      // A reload (a role change, a deletion) brings a fresh presigned url for the same account.
+      (fixture.componentInstance as unknown as { users: { reload(): boolean } }).users.reload();
+      TestBed.tick();
+      // The service answers with a new list, not the same array: only then does the page see it.
+      users[24] = { ...users[24], avatarUrl: 'https://storage/fresh.png' };
+      await load([...users]);
+      await settle();
+
+      expect(photoOf(rows()[0])).toBe('https://storage/fresh.png');
+    });
   });
 
   it('puts the email in its own cell, with the full address as a tooltip', async () => {

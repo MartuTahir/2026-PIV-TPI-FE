@@ -13,7 +13,6 @@ import {
   input,
   linkedSignal,
   signal,
-  untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -38,6 +37,7 @@ import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { AdminUser } from '../../data-access/admin-users.model';
@@ -343,8 +343,8 @@ export class UsersListPageComponent {
     return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
   });
 
-  /** Accounts whose photo did not load (an expired or unreachable URL): they show their initials. */
-  private readonly brokenAvatars = signal<ReadonlySet<string>>(new Set());
+  /** Which photo urls load: an expired or unreachable one leaves the initials instead of a broken image. */
+  private readonly photos = new PhotoLoadState();
 
   /** The pagination only shows up when the results do not fit in one page. */
   protected readonly showPager = computed(() => this.filtered().length > DEFAULT_PAGE_SIZE);
@@ -361,23 +361,16 @@ export class UsersListPageComponent {
         this.searchText.set(urlQuery);
       }
     });
-    // The photo URL is presigned and short-lived, so a failed one falls back to the initials
-    // instead of a broken image. Only the rows on screen are probed.
+    // Only the rows on screen are probed; the avatar draws a photo once its url is known to load.
     effect(() => {
-      if (typeof Image === 'undefined' || !this.users.hasValue()) return;
-      for (const user of this.pageRows()) {
-        const url = user.avatarUrl;
-        if (!url || untracked(this.brokenAvatars).has(user.id)) continue;
-        const probe = new Image();
-        probe.onerror = (): void => this.brokenAvatars.update(ids => new Set(ids).add(user.id));
-        probe.src = url;
-      }
+      if (!this.users.hasValue()) return;
+      for (const user of this.pageRows()) this.photos.preload(user.avatarUrl);
     });
   }
 
-  /** The photo of an account, or nothing when it has none or it failed to load. */
+  /** The photo of an account once it loads, or nothing (the initials) while it loads or if it fails. */
   protected avatarSrc(user: AdminUser): string | undefined {
-    return this.brokenAvatars().has(user.id) ? undefined : (user.avatarUrl ?? undefined);
+    return this.photos.srcFor(user.avatarUrl);
   }
 
   protected statusMeta(status: AccountStatus): StatusMeta {
