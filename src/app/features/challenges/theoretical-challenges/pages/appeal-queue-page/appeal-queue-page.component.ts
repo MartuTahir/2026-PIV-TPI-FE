@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   computed,
@@ -8,6 +9,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   GenericBadge,
@@ -27,6 +29,7 @@ import { focusFirstInvalid } from '../../../../../core/forms';
 import { errorCode, errorStatus } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
+import { appealResponseError } from '../../data-access/appeal-response';
 import {
   AppealDecision,
   MAX_APPEAL_RESPONSE_LENGTH,
@@ -47,31 +50,6 @@ interface AppealFormErrors {
   points?: string;
   response?: string;
 }
-
-/**
- * Validates the answer a professor gives when resolving an appeal (HU122): from 5 to 2000
- * characters once the edge spaces are out, counted in Unicode code points like the back.
- * @param i18n translation port, read in the active language
- * @param response what the professor typed
- * @returns the error message, or null when it can be sent
- */
-export const appealResponseError = (
-  i18n: I18nPort,
-  response: string | null | undefined,
-): string | null => {
-  const length = [...(response ?? '').trim()].length;
-  if (length === 0) {
-    return i18n.t('teacherAppeals.validation.responseRequired');
-  }
-  if (length < MIN_APPEAL_RESPONSE_LENGTH) {
-    return i18n.t('teacherAppeals.validation.responseTooShort', {
-      min: MIN_APPEAL_RESPONSE_LENGTH,
-    });
-  }
-  return length > MAX_APPEAL_RESPONSE_LENGTH
-    ? i18n.t('teacherAppeals.validation.responseTooLong', { max: MAX_APPEAL_RESPONSE_LENGTH })
-    : null;
-};
 
 /**
  * The professor's appeals (HU122): the grades that students asked to review, oldest first. Each
@@ -106,6 +84,7 @@ export class AppealQueuePageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly service = inject(AppealQueueService);
 
   /** Narrows the inbox to one content, when the page embeds it (the rectify screen); empty shows all. */
@@ -186,6 +165,9 @@ export class AppealQueuePageComponent {
    * @param appeal the appeal to resolve
    */
   protected resolve(appeal: PendingAppeal): void {
+    if (this.resolving() !== null) {
+      return;
+    }
     const id = appeal.appealId;
     const decision = this.decisions()[id];
     const errors: AppealFormErrors = {};
@@ -215,30 +197,33 @@ export class AppealQueuePageComponent {
     this.notice.set(null);
     this.failed.set(false);
     this.stale.set(false);
-    this.service.resolve(id, request).subscribe({
-      next: resolved => {
-        this.resolving.set(null);
-        this.notice.set(
-          resolved.status === 'MODIFIED'
-            ? 'teacherAppeals.resolvedModified'
-            : 'teacherAppeals.resolvedUpheld',
-        );
-        this.forget(id);
-        this.service.reload();
-      },
-      error: (error: unknown) => {
-        this.resolving.set(null);
-        // Only these two mean "it left the queue". Another 409 (e.g. the correction deadline of
-        // the re-grade passed) leaves the appeal pending, so it reads as a failure to retry.
-        if (errorCode(error) === 'THEORY_APPEAL_ALREADY_RESOLVED' || errorStatus(error) === 404) {
-          this.stale.set(true);
+    this.service
+      .resolve(id, request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: resolved => {
+          this.resolving.set(null);
+          this.notice.set(
+            resolved.status === 'MODIFIED'
+              ? 'teacherAppeals.resolvedModified'
+              : 'teacherAppeals.resolvedUpheld',
+          );
           this.forget(id);
           this.service.reload();
-          return;
-        }
-        this.failed.set(true);
-      },
-    });
+        },
+        error: (error: unknown) => {
+          this.resolving.set(null);
+          // Only these two mean "it left the queue". Another 409 (e.g. the correction deadline of
+          // the re-grade passed) leaves the appeal pending, so it reads as a failure to retry.
+          if (errorCode(error) === 'THEORY_APPEAL_ALREADY_RESOLVED' || errorStatus(error) === 404) {
+            this.stale.set(true);
+            this.forget(id);
+            this.service.reload();
+            return;
+          }
+          this.failed.set(true);
+        },
+      });
   }
 
   private forget(appealId: string): void {

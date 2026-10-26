@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericInput, GenericRadioGroup, GenericTextarea } from '@2026-p4-fe/ui';
@@ -11,7 +11,9 @@ import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-t
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { PendingAppeal } from '../../data-access/appeal.models';
 
-import { AppealQueuePageComponent, appealResponseError } from './appeal-queue-page.component';
+import { appealResponseError } from '../../data-access/appeal-response';
+
+import { AppealQueuePageComponent } from './appeal-queue-page.component';
 
 const pendingAppeal = (overrides: Partial<PendingAppeal> = {}): PendingAppeal => ({
   appealId: 'ap-1',
@@ -165,6 +167,18 @@ describe('AppealQueuePageComponent (HU122)', () => {
     });
     expect(service.reload).toHaveBeenCalled();
     expect(text()).toContain('Se mantuvo la nota');
+  });
+
+  it('does not send a second resolution while one is in flight', () => {
+    service.resolve.mockReturnValue(new Subject());
+    render([pendingAppeal()]);
+
+    choose('UPHELD');
+    typeResponse('La nota se mantiene');
+    resolve();
+    resolve();
+
+    expect(service.resolve).toHaveBeenCalledTimes(1);
   });
 
   it('rejects an answer shorter than 5 characters', () => {

@@ -216,9 +216,9 @@
                     | t: { number: qChoice.number, statement: truncatedQuestionStatement() }
                 }}
               </h3>
-              <span class="bulk-worth-badge">
+              <generic-badge tone="neutral" appearance="outline" size="sm">
                 {{ 'rectifyAnswers.bulk.worthPoints' | t: { points: maxPossibleGrade() } }}
-              </span>
+              </generic-badge>
             </div>
           </section>
         }
@@ -256,6 +256,7 @@
                 [label]="'rectifyAnswers.bulk.customGradeLabel' | t: { max: maxPossibleGrade() }"
                 [value]="bulkGrade()"
                 [error]="bulkGradeErrorMsg()"
+                [disabled]="bulkLocked()"
                 (valueChange)="setBulkGrade($event)"
               />
             </div>
@@ -270,6 +271,7 @@
             [error]="bulkReasonErrorMsg()"
             [rows]="3"
             [required]="true"
+            [disabled]="bulkLocked()"
             (valueChange)="setBulkReason($event)"
           />
         </section>
@@ -296,6 +298,7 @@
         @if (bulkSubmitting()) {
           <div class="bulk-progress-state" role="status" aria-live="polite">
             <generic-spinner
+              aria-hidden="true"
               [label]="
                 'rectifyAnswers.bulk.progress'
                   | t: { current: bulkProgressCurrent(), total: bulkProgressTotal() }
@@ -357,7 +360,7 @@
           </generic-button>
           <generic-button
             variant="primary"
-            [disabled]="bulkSubmitting() || filteredItems().length === 0"
+            [disabled]="bulkSubmitting() || bulkLocked() || filteredItems().length === 0"
             (click)="confirmBulk()"
           >
             {{ 'rectifyAnswers.bulk.confirmButton' | t: { count: filteredItems().length } }}
@@ -365,5 +368,16 @@
         }
       </div>
     </generic-drawer>
+
+    <generic-confirm-modal
+      destructive
+      [open]="bulkConfirmOpen()"
+      [title]="'rectifyAnswers.bulk.confirmTitle' | t"
+      [message]="'rectifyAnswers.bulk.confirmMessage' | t: { count: bulkImpact().willChangeCount }"
+      [confirmLabel]="'rectifyAnswers.bulk.confirmButton' | t: { count: filteredItems().length }"
+      [cancelLabel]="'common.actions.cancel' | t"
+      (confirmed)="submitBulk()"
+      (cancelled)="bulkConfirmOpen.set(false)"
+    />
   </section>
 </app-page>

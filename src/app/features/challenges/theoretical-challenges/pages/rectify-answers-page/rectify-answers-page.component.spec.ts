@@ -681,7 +681,7 @@ describe('RectifyAnswersPageComponent', () => {
     queryParams.next(convertToParamMap({ question: '7' }));
     const fixture = render();
     const page = fixture.componentInstance;
-    page.openBulkModal();
+    page.openBulkDrawer();
     fixture.detectChanges();
 
     // Motivo vacío
@@ -746,14 +746,19 @@ describe('RectifyAnswersPageComponent', () => {
     const page = fixture.componentInstance;
     expect(page.filteredItems().map(i => i.correctionId)).toEqual(['c1', 'c3']);
 
-    page.openBulkModal();
+    page.openBulkDrawer();
     page.setBulkMode('FULL_SCORE');
     page.setBulkReason('Revisión aprobada por la cátedra');
 
     const pendingSubject = new Subject<BulkRectifyResponse>();
     service.bulkRectify.mockReturnValue(pendingSubject);
 
+    // Confirming only asks: nothing is sent until the professor accepts the modal.
     page.confirmBulk();
+    expect(page.bulkConfirmOpen()).toBe(true);
+    expect(service.bulkRectify).not.toHaveBeenCalled();
+    page.submitBulk();
+    expect(page.bulkConfirmOpen()).toBe(false);
     expect(service.bulkRectify).toHaveBeenCalledWith(
       {
         contentId: 'content-1',
@@ -804,7 +809,7 @@ describe('RectifyAnswersPageComponent', () => {
     const fixture = render();
     const page = fixture.componentInstance;
 
-    page.openBulkModal();
+    page.openBulkDrawer();
     page.setBulkMode('ZERO');
     page.setBulkReason('Anulación masiva justificada');
 
@@ -823,12 +828,22 @@ describe('RectifyAnswersPageComponent', () => {
 
     service.bulkRectify.mockReturnValue(throwError(() => errorFailure));
     page.confirmBulk();
+    page.submitBulk();
     fixture.detectChanges();
 
     expect(page.bulkSubmitting()).toBe(false);
     expect(page.bulkBatchError()).toContain('Error de comunicación con el servidor');
     expect(page.bulkResult()?.total).toBe(1);
     expect(page.bulkRemainingIds()).toEqual(['c2']);
+
+    // The criterion is fixed for the rest: the form can no longer change it, nor send a second path.
+    expect(page.bulkLocked()).toBe(true);
+    page.setBulkMode('FULL_SCORE');
+    page.setBulkReason('Otro motivo distinto');
+    expect(page.bulkMode()).toBe('ZERO');
+    expect(page.bulkReason()).toBe('Anulación masiva justificada');
+    page.confirmBulk();
+    expect(page.bulkConfirmOpen()).toBe(false);
 
     const drawer = (fixture.nativeElement as HTMLElement).querySelector('generic-drawer');
     expect(drawer?.textContent).toContain('Se aplicaron 1 respuestas antes del corte por error.');
@@ -873,7 +888,7 @@ describe('RectifyAnswersPageComponent', () => {
     const fixture = render();
     const page = fixture.componentInstance;
 
-    page.openBulkModal();
+    page.openBulkDrawer();
     page.setBulkMode('FULL_SCORE');
     page.setBulkReason('Rectificación con errores');
 
@@ -901,6 +916,7 @@ describe('RectifyAnswersPageComponent', () => {
     );
 
     page.confirmBulk();
+    page.submitBulk();
     fixture.detectChanges();
 
     expect(page.bulkDone()).toBe(true);
@@ -914,5 +930,59 @@ describe('RectifyAnswersPageComponent', () => {
     expect(errorList?.textContent).not.toContain('corr-uuid-2');
     expect(errorList?.textContent).not.toContain('alumno');
     expect(errorList?.textContent).not.toContain('student');
+  });
+
+  it.each([
+    [
+      'un 400 por límite de tanda',
+      { code: 'correction.bulk.too_large' },
+      'excede el tope de 100 respuestas',
+    ],
+    [
+      'un 400 por nota o motivo inválidos',
+      { code: 'correction.reason.required' },
+      'rechazó el pedido',
+    ],
+  ])('explica %s sin decir siempre que la tanda es grande', (_name, body, expected) => {
+    value.set([answer({ correctionId: 'c1', questionId: 7 })]);
+    queryParams.next(convertToParamMap({ question: '7' }));
+    const fixture = render();
+    const page = fixture.componentInstance;
+    page.openBulkDrawer();
+    page.setBulkMode('ZERO');
+    page.setBulkReason('Anulación masiva justificada');
+    const failure: BulkRectifyPartialFailure = {
+      cause: new HttpErrorResponse({ status: 400, error: body }),
+      partialResponse: { total: 0, updated: 0, unchanged: 0, failed: 0, results: [] },
+      completedIds: [],
+      remainingIds: ['c1'],
+    };
+    service.bulkRectify.mockReturnValue(throwError(() => failure));
+
+    page.confirmBulk();
+    page.submitBulk();
+    fixture.detectChanges();
+
+    expect(page.bulkBatchError()).toContain(expected);
+  });
+
+  it('pide confirmar antes de rectificar en masa y no envía si el docente cancela', () => {
+    value.set([answer({ correctionId: 'c1', questionId: 7 })]);
+    queryParams.next(convertToParamMap({ question: '7' }));
+    const fixture = render();
+    const page = fixture.componentInstance;
+    page.openBulkDrawer();
+    page.setBulkMode('FULL_SCORE');
+    page.setBulkReason('Revisión aprobada por la cátedra');
+
+    page.confirmBulk();
+    fixture.detectChanges();
+
+    expect(page.bulkConfirmOpen()).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal'),
+    ).not.toBeNull();
+    page.bulkConfirmOpen.set(false);
+    expect(service.bulkRectify).not.toHaveBeenCalled();
   });
 });

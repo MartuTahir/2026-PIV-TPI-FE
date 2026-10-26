@@ -1,5 +1,6 @@
 import { I18nPort } from '../../../../core/i18n';
-import { gradeError, reasonError, typedCents } from './correction-grading';
+import { reasonError } from './correction-grading';
+import { gradeError, typedCents } from './grade-input';
 import { formatCents, toScaleCents } from './grade-scale';
 import {
   BulkImpactSummary,
@@ -10,10 +11,10 @@ import {
   SettledCorrectionAnswer,
 } from './settled-corrections.models';
 
-/** Tamaño máximo de tanda permitido por el backend (Tope = 100). */
+/** Largest batch the back accepts (cap of 100). */
 export const BULK_BATCH_SIZE = 100;
 
-/** Divide los IDs de correcciones en tandas de longitud máxima dada (por defecto 100). */
+/** Splits the correction ids into batches of at most the given size (100 by default). */
 export function chunkCorrectionIds(
   ids: readonly string[],
   chunkSize = BULK_BATCH_SIZE,
@@ -28,7 +29,7 @@ export function chunkCorrectionIds(
   return chunks;
 }
 
-/** Agrega las respuestas de múltiples tandas de rectificación masiva en una única respuesta consolidada. */
+/** Merges the responses of several bulk rectification batches into one. */
 export function aggregateBulkResults(
   responses: readonly BulkRectifyResponse[],
 ): BulkRectifyResponse {
@@ -50,8 +51,8 @@ export function aggregateBulkResults(
 }
 
 /**
- * Calcula localmente el impacto estimado de la rectificación sobre las respuestas visibles.
- * Determina cuántas cambiarán, cuántas ya tienen la nota, y la variación neta de puntos.
+ * Estimates locally what the rectification would do to the visible answers: how many change,
+ * how many already have the grade and the net change in points.
  */
 export function calculateBulkImpact(
   items: readonly SettledCorrectionAnswer[],
@@ -71,7 +72,14 @@ export function calculateBulkImpact(
   let typedTargetCents: number | null = null;
   if (mode === 'POINTS') {
     const cleaned = typedPoints.trim().replace(',', '.');
-    if (!cleaned || !Number.isFinite(Number(cleaned)) || Number(cleaned) < 0) {
+    // A grade above the maximum is rejected on confirm: it must not draw an impact either.
+    const maxCents = toScaleCents(items[0].points, items[0].gradeScale);
+    if (
+      !cleaned ||
+      !Number.isFinite(Number(cleaned)) ||
+      Number(cleaned) < 0 ||
+      typedCents(cleaned) > maxCents
+    ) {
       return {
         willChangeCount: 0,
         unchangedCount: 0,
@@ -123,14 +131,14 @@ export function calculateBulkImpact(
   };
 }
 
-/** Verifica si las respuestas de una pregunta tienen puntajes máximos divergentes. */
+/** Whether the answers of one question have different maximum points. */
 export function hasDivergentMaxPoints(items: readonly SettledCorrectionAnswer[]): boolean {
   if (items.length <= 1) return false;
   const firstScaleCents = toScaleCents(items[0].points, items[0].gradeScale);
   return items.some(item => toScaleCents(item.points, item.gradeScale) !== firstScaleCents);
 }
 
-/** Valida la nota ingresada para rectificación masiva en modo POINTS. */
+/** Validates the grade typed for a bulk rectification in POINTS mode. */
 export function bulkGradeError(
   i18n: I18nPort,
   typed: string,
@@ -144,10 +152,10 @@ export function bulkGradeError(
   }
   const maxPoints = items[0].points;
   const gradeScale = items[0]?.gradeScale ?? 100;
-  return gradeError(i18n, typed, { points: maxPoints, gradeScale } as SettledCorrectionAnswer);
+  return gradeError(i18n, typed, { points: maxPoints, gradeScale });
 }
 
-/** Valida el motivo obligatorio para la rectificación masiva. */
+/** Validates the mandatory reason of a bulk rectification. */
 export function bulkReasonError(i18n: I18nPort, reason: string | null | undefined): string | null {
   return reasonError(i18n, reason, true);
 }
@@ -159,7 +167,7 @@ export interface BulkErrorSummaryItem {
 }
 
 /**
- * Agrupa y traduce los errores individuales de respuestas fallidas sin revelar datos de alumnos.
+ * Groups and translates the errors of the failed answers without revealing anything about students.
  */
 export function summarizeBulkErrors(
   results: readonly BulkRectifyItemResult[],

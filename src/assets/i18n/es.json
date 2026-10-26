@@ -26247,6 +26247,9 @@
       "retryRemaining": "Reintentar respuestas restantes ({{ count }})",
       "batchErrorTooLarge": "El pedido excede el tope de 100 respuestas permitido por el servidor.",
       "batchNetworkError": "Error de comunicación con el servidor al procesar la tanda.",
+      "batchErrorRejected": "El servidor rechazó el pedido. Revisá la nota y el motivo e intentá de nuevo.",
+      "confirmTitle": "¿Rectificar las respuestas?",
+      "confirmMessage": "Se va a cambiar la nota de {{ count }} respuestas y queda guardado tu motivo. Deshacerlo implica rectificarlas una por una.",
       "partialApplied": "Se aplicaron {{ count }} respuestas antes del corte por error."
     }
   },

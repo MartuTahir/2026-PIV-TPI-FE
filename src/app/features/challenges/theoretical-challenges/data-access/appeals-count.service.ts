@@ -4,31 +4,27 @@ import { Injectable, inject } from '@angular/core';
 import { HttpGenericService } from '../../../../core/http';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 
-export const APPEALS_COUNT_ENDPOINT = '/theoretical-challenge/corrections/appeals/count';
-
-export interface AppealsCountResponse {
-  readonly pending: number;
-}
+import { APPEALS_COUNT_PATH } from './appeal-queue.service';
+import { PendingAppealCount } from './appeal.models';
 
 /**
- * Servicio para consultar el conteo de preguntas apeladas pendientes de revisión
- * en un cuestionario teórico.
+ * Counts the appealed questions waiting for review in a theoretical quiz.
  */
 @Injectable({ providedIn: 'root' })
 export class AppealsCountService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Consulta reactiva de apelaciones pendientes por content_id.
-   * Utiliza HttpGenericService.resource() y silencia el toast global ante fallos.
-   * Si contentId() es indefinido o vacío, no dispara ninguna petición HTTP.
+   * Reactive count of the pending appeals of one content.
+   * It uses HttpGenericService.resource() and keeps the global toast quiet on failure.
+   * Without a contentId() it sends no request.
    */
-  resource(contentId: () => string | undefined): HttpResourceRef<AppealsCountResponse | undefined> {
-    return this.http.resource<AppealsCountResponse>(() => {
+  resource(contentId: () => string | undefined): HttpResourceRef<PendingAppealCount | undefined> {
+    return this.http.resource<PendingAppealCount>(() => {
       const id = contentId()?.trim();
       return id
         ? {
-            url: APPEALS_COUNT_ENDPOINT,
+            url: APPEALS_COUNT_PATH,
             params: { content_id: id },
             context: inlineErrors(),
           }

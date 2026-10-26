@@ -25994,6 +25994,9 @@
       "retryRemaining": "Tentar novamente as respostas restantes ({{ count }})",
       "batchErrorTooLarge": "O pedido excede o limite de 100 respostas permitido pelo servidor.",
       "batchNetworkError": "Erro de comunicação com o servidor ao processar o lote.",
+      "batchErrorRejected": "O servidor rejeitou o pedido. Confira a nota e o motivo e tente novamente.",
+      "confirmTitle": "Retificar as respostas?",
+      "confirmMessage": "A nota de {{ count }} respostas vai mudar e o seu motivo será salvo. Desfazer exige retificá-las uma a uma.",
       "partialApplied": "Foram aplicadas {{ count }} respostas antes da interrupção por erro."
     }
   }

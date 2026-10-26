@@ -26247,6 +26247,9 @@
       "retryRemaining": "Retry remaining answers ({{ count }})",
       "batchErrorTooLarge": "Request exceeds the maximum limit of 100 answers allowed by the server.",
       "batchNetworkError": "Server communication error while processing batch.",
+      "batchErrorRejected": "The server rejected the request. Check the grade and the reason and try again.",
+      "confirmTitle": "Revise the answers?",
+      "confirmMessage": "The grade of {{ count }} answers will change and your reason will be saved. Undoing it means revising them one by one.",
       "partialApplied": "{{ count }} answers applied before failure."
     }
   },

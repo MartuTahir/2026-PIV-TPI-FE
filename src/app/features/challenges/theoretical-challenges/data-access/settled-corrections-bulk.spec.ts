@@ -208,6 +208,12 @@ describe('settled-corrections-bulk pure logic', () => {
       expect(calculateBulkImpact(items, 'POINTS', 'abc').willChangeCount).toBe(0);
       expect(calculateBulkImpact(items, 'POINTS', '-5').willChangeCount).toBe(0);
     });
+
+    it('devuelve ceros si la nota de POINTS supera el máximo de la pregunta', () => {
+      const items = [makeItem('c1', 10, 25)];
+      expect(calculateBulkImpact(items, 'POINTS', '30').willChangeCount).toBe(0);
+      expect(calculateBulkImpact(items, 'POINTS', '25').willChangeCount).toBe(1);
+    });
   });
 
   describe('validaciones: bulkGradeError y bulkReasonError', () => {

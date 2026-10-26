@@ -96,12 +96,6 @@
   color: var(--tpi-text);
 }
 
-.bulk-worth-badge {
-  font-weight: 600;
-  font-size: var(--fs-small);
-  color: var(--tpi-primary);
-}
-
 .bulk-filter-summary,
 .bulk-impact-summary {
   display: grid;

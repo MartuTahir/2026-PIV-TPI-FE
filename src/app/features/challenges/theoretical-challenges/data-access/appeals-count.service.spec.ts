@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
-import { APPEALS_COUNT_ENDPOINT, AppealsCountService } from './appeals-count.service';
+import { APPEALS_COUNT_PATH } from './appeal-queue.service';
+import { AppealsCountService } from './appeals-count.service';
 
 describe('AppealsCountService', () => {
   let service: AppealsCountService;
@@ -30,7 +31,7 @@ describe('AppealsCountService', () => {
     const resource = TestBed.runInInjectionContext(() => service.resource(contentId));
     TestBed.tick();
 
-    const req = http.expectOne(`/api${APPEALS_COUNT_ENDPOINT}?content_id=uuid-1234`);
+    const req = http.expectOne(`/api${APPEALS_COUNT_PATH}?content_id=uuid-1234`);
     expect(req.request.method).toBe('GET');
     expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
@@ -47,12 +48,12 @@ describe('AppealsCountService', () => {
     const resource = TestBed.runInInjectionContext(() => service.resource(contentId));
     TestBed.tick();
 
-    http.expectNone(`/api${APPEALS_COUNT_ENDPOINT}`);
+    http.expectNone(`/api${APPEALS_COUNT_PATH}`);
     expect(resource.value()).toBeUndefined();
 
     contentId.set('   ');
     TestBed.tick();
-    http.expectNone(`/api${APPEALS_COUNT_ENDPOINT}`);
+    http.expectNone(`/api${APPEALS_COUNT_PATH}`);
   });
 
   it('mapea correctamente pending cuando es cero', async () => {
@@ -60,7 +61,7 @@ describe('AppealsCountService', () => {
     const resource = TestBed.runInInjectionContext(() => service.resource(contentId));
     TestBed.tick();
 
-    const req = http.expectOne(`/api${APPEALS_COUNT_ENDPOINT}?content_id=uuid-zero`);
+    const req = http.expectOne(`/api${APPEALS_COUNT_PATH}?content_id=uuid-zero`);
     req.flush({ pending: 0 });
     await Promise.resolve();
     TestBed.tick();

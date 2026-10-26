@@ -37,12 +37,12 @@ describe('AppealQueueService (HU122)', () => {
     );
   });
 
-  it('reads the pending appeals and their count', () => {
+  it('reads the pending appeals', () => {
     const { resource } = setup();
 
     const paths = resource.mock.calls.map(call => (call[0] as () => string)());
 
-    expect(paths).toEqual([APPEALS_PATH, APPEALS_COUNT_PATH]);
+    expect(paths).toEqual([APPEALS_PATH]);
   });
 
   it('resolves an appeal with the decision, the new grade and the answer, without a toast', () => {
@@ -61,12 +61,11 @@ describe('AppealQueueService (HU122)', () => {
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
-  it('reloads the list and the count together', () => {
+  it('reloads the list', () => {
     const { service } = setup();
 
     service.reload();
 
     expect(service.pending.reload).toHaveBeenCalled();
-    expect(service.count.reload).toHaveBeenCalled();
   });
 });

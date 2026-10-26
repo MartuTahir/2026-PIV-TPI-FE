@@ -5,18 +5,13 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
-import {
-  PendingAppeal,
-  PendingAppealCount,
-  ResolveAppealRequest,
-  ResolvedAppeal,
-} from './appeal.models';
+import { PendingAppeal, ResolveAppealRequest, ResolvedAppeal } from './appeal.models';
 import { CORRECTIONS_PATH } from './manual-correction.service';
 
 /** Base path of the professor's appeals (HU122). */
 export const APPEALS_PATH = `${CORRECTIONS_PATH}/appeals`;
 
-/** How many appeals wait for the professor. */
+/** How many appeals wait for the professor; read by `AppealsCountService`, per content. */
 export const APPEALS_COUNT_PATH = `${APPEALS_PATH}/count`;
 
 /**
@@ -38,9 +33,6 @@ export class AppealQueueService {
   /** The pending appeals of the professor's contents, oldest first. */
   readonly pending = this.httpService.resource<PendingAppeal[]>(() => APPEALS_PATH);
 
-  /** How many appeals are pending. */
-  readonly count = this.httpService.resource<PendingAppealCount>(() => APPEALS_COUNT_PATH);
-
   /**
    * Resolves an appeal: keeps the grade or changes it, always with an answer for the student.
    * The screen shows the failure next to the form, so it raises no global toast.
@@ -56,9 +48,8 @@ export class AppealQueueService {
     );
   }
 
-  /** Reloads the list and the count after an appeal is resolved. */
+  /** Reloads the list after an appeal is resolved. */
   reload(): void {
     this.pending.reload();
-    this.count.reload();
   }
 }

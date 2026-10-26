@@ -18,6 +18,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericInput,
@@ -30,12 +31,14 @@ import {
 } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { errorBody } from '../../../../../core/http';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
-import { gradeError, reasonError, typedCents } from '../../data-access/correction-grading';
+import { reasonError } from '../../data-access/correction-grading';
+import { gradeError, typedCents } from '../../data-access/grade-input';
 import { formatInScale, toStoredCents } from '../../data-access/grade-scale';
 import {
   bulkGradeError,
@@ -73,6 +76,7 @@ import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
     GenericInput,
@@ -176,7 +180,7 @@ export class RectifyAnswersPageComponent {
   readonly failed = signal(false);
   private readonly expiredNotice = viewChild<ElementRef<HTMLElement>>('expiredNotice');
 
-  // Estado para la acción masiva (HU / Paso 2)
+  // State of the bulk action
   readonly selectedQuestionId = computed<number | null>(() => {
     const q = this.filters().question;
     if (!q) return null;
@@ -198,7 +202,9 @@ export class RectifyAnswersPageComponent {
   });
 
   readonly bulkDrawerOpen = signal(false);
-  readonly bulkModalOpen = this.bulkDrawerOpen;
+  readonly bulkConfirmOpen = signal(false);
+  /** After a partial failure the criterion is fixed: the rest must go with the same one. */
+  readonly bulkLocked = computed(() => this.bulkRemainingIds() !== null);
   readonly bulkMode = signal<BulkRectifyMode>('FULL_SCORE');
   readonly bulkGrade = signal('');
   readonly bulkReason = signal('');
@@ -213,12 +219,20 @@ export class RectifyAnswersPageComponent {
   readonly bulkReasonErrorMsg = signal('');
 
   readonly bulkModeOptions = computed<GenericRadioOption[]>(() => [
-    { value: 'FULL_SCORE', label: this.i18n.t('rectifyAnswers.bulk.modes.FULL_SCORE') },
-    { value: 'ZERO', label: this.i18n.t('rectifyAnswers.bulk.modes.ZERO') },
+    {
+      value: 'FULL_SCORE',
+      label: this.i18n.t('rectifyAnswers.bulk.modes.FULL_SCORE'),
+      disabled: this.bulkLocked(),
+    },
+    {
+      value: 'ZERO',
+      label: this.i18n.t('rectifyAnswers.bulk.modes.ZERO'),
+      disabled: this.bulkLocked(),
+    },
     {
       value: 'POINTS',
       label: this.i18n.t('rectifyAnswers.bulk.modes.POINTS'),
-      disabled: this.hasDivergentMax(),
+      disabled: this.hasDivergentMax() || this.bulkLocked(),
     },
   ]);
 
@@ -240,7 +254,7 @@ export class RectifyAnswersPageComponent {
   });
 
   readonly filterSummaryText = computed(() => {
-    // Solo lo que el profesor realmente filtró: la pregunta ya figura en el encabezado del panel.
+    // Only what the professor really filtered: the question is already in the heading of the panel.
     const f = this.filters();
     return {
       result: f.result ? this.i18n.t(`rectifyAnswers.filters.results.${f.result}`) : null,
@@ -265,7 +279,8 @@ export class RectifyAnswersPageComponent {
       this.notice.set(false);
       this.expired.set(false);
       this.failed.set(false);
-      this.bulkModalOpen.set(false);
+      this.bulkDrawerOpen.set(false);
+      this.bulkConfirmOpen.set(false);
       this.bulkDone.set(false);
       this.bulkResult.set(null);
       this.bulkBatchError.set(null);
@@ -401,20 +416,13 @@ export class RectifyAnswersPageComponent {
     this.bulkReasonErrorMsg.set('');
   }
 
-  openBulkModal(): void {
-    this.openBulkDrawer();
-  }
-
   closeBulkDrawer(): void {
     if (this.bulkSubmitting()) return;
     this.bulkDrawerOpen.set(false);
   }
 
-  closeBulkModal(): void {
-    this.closeBulkDrawer();
-  }
-
   setBulkMode(value: string | undefined): void {
+    if (this.bulkLocked()) return;
     if (value === 'FULL_SCORE' || value === 'ZERO') {
       this.bulkMode.set(value);
       this.bulkGradeErrorMsg.set('');
@@ -425,28 +433,24 @@ export class RectifyAnswersPageComponent {
   }
 
   setBulkGrade(value: string): void {
+    if (this.bulkLocked()) return;
     this.bulkGrade.set(value);
     this.bulkGradeErrorMsg.set('');
   }
 
   setBulkReason(value: string): void {
+    if (this.bulkLocked()) return;
     this.bulkReason.set(value);
     this.bulkReasonErrorMsg.set('');
   }
 
+  /** Validates the form and asks the professor to confirm: a bulk change of grades is hard to undo. */
   confirmBulk(): void {
-    if (this.bulkSubmitting() || this.bulkDone()) return;
+    if (this.bulkSubmitting() || this.bulkDone() || this.bulkLocked()) return;
     const items = this.filteredItems();
-    if (items.length === 0) return;
+    if (items.length === 0 || !this.contentId() || this.selectedQuestionId() === null) return;
 
-    const contentId = this.contentId();
-    const questionId = this.selectedQuestionId();
-    if (!contentId || questionId === null) return;
-
-    const mode = this.bulkMode();
-    let pointsValue: number | null = null;
-
-    if (mode === 'POINTS') {
+    if (this.bulkMode() === 'POINTS') {
       if (this.hasDivergentMax()) {
         this.bulkGradeErrorMsg.set(this.i18n.t('rectifyAnswers.bulk.divergentMaxWarning'));
         return;
@@ -454,18 +458,9 @@ export class RectifyAnswersPageComponent {
       const gradeErr = bulkGradeError(this.i18n, this.bulkGrade(), items);
       this.bulkGradeErrorMsg.set(gradeErr ?? '');
       if (gradeErr) {
-        afterNextRender(
-          () => {
-            this.host.nativeElement
-              .querySelector<HTMLElement>('generic-drawer [aria-invalid="true"]')
-              ?.focus();
-          },
-          { injector: this.injector },
-        );
+        this.focusFirstInvalidInDrawer();
         return;
       }
-      const gradeScale = items[0]?.gradeScale ?? 100;
-      pointsValue = toStoredCents(typedCents(this.bulkGrade()), gradeScale) / 100;
     } else {
       this.bulkGradeErrorMsg.set('');
     }
@@ -473,36 +468,83 @@ export class RectifyAnswersPageComponent {
     const reasonErr = bulkReasonError(this.i18n, this.bulkReason());
     this.bulkReasonErrorMsg.set(reasonErr ?? '');
     if (reasonErr) {
-      afterNextRender(
-        () => {
-          this.host.nativeElement
-            .querySelector<HTMLElement>('generic-drawer [aria-invalid="true"]')
-            ?.focus();
-        },
-        { injector: this.injector },
-      );
+      this.focusFirstInvalidInDrawer();
       return;
     }
 
-    const idsToProcess = this.bulkRemainingIds() ?? items.map(item => item.correctionId);
-    this.executeBulk(contentId, questionId, idsToProcess, mode, pointsValue, this.bulkReason());
+    this.bulkConfirmOpen.set(true);
   }
 
+  /** Sends the bulk rectification once the professor confirmed it. */
+  submitBulk(): void {
+    this.bulkConfirmOpen.set(false);
+    const contentId = this.contentId();
+    const questionId = this.selectedQuestionId();
+    const ids = this.filteredItems().map(item => item.correctionId);
+    if (this.bulkSubmitting() || this.bulkDone() || !contentId || questionId === null) return;
+    if (ids.length === 0) return;
+    this.executeBulk(
+      contentId,
+      questionId,
+      ids,
+      this.bulkMode(),
+      this.bulkPoints(),
+      this.bulkReason(),
+    );
+  }
+
+  /** Sends what is left after a partial failure, with the same criterion as the rest. */
   retryBulkRemaining(): void {
     if (this.bulkSubmitting() || this.bulkDone()) return;
     const contentId = this.contentId();
     const questionId = this.selectedQuestionId();
     const remaining = this.bulkRemainingIds();
     if (!contentId || questionId === null || !remaining || remaining.length === 0) return;
+    this.executeBulk(
+      contentId,
+      questionId,
+      remaining,
+      this.bulkMode(),
+      this.bulkPoints(),
+      this.bulkReason(),
+    );
+  }
 
-    let pointsValue: number | null = null;
-    const mode = this.bulkMode();
-    if (mode === 'POINTS') {
-      const gradeScale = this.filteredItems()[0]?.gradeScale ?? 100;
-      pointsValue = toStoredCents(typedCents(this.bulkGrade()), gradeScale) / 100;
+  /** The grade of POINTS mode out of 100, as the service takes it; null in the other modes. */
+  private bulkPoints(): number | null {
+    if (this.bulkMode() !== 'POINTS') return null;
+    const gradeScale = this.filteredItems()[0]?.gradeScale ?? 100;
+    return toStoredCents(typedCents(this.bulkGrade()), gradeScale) / 100;
+  }
+
+  private focusFirstInvalidInDrawer(): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('generic-drawer [aria-invalid="true"]')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Says why a batch failed. A 400 is not always "too large": the grade or the reason can be the problem.
+   * @param cause what the failed request answered
+   * @returns the text for the professor
+   */
+  private bulkErrorText(cause: unknown): string {
+    const body = errorBody(cause);
+    const said = [body?.['code'], body?.['detail'], body?.['message']]
+      .filter((part): part is string => typeof part === 'string')
+      .join(' ');
+    if (said.includes('too_large')) {
+      return this.i18n.t('rectifyAnswers.bulk.batchErrorTooLarge');
     }
-
-    this.executeBulk(contentId, questionId, remaining, mode, pointsValue, this.bulkReason());
+    return this.i18n.t(
+      challengeErrorStatus(cause) === 400
+        ? 'rectifyAnswers.bulk.batchErrorRejected'
+        : 'rectifyAnswers.bulk.batchNetworkError',
+    );
   }
 
   private executeBulk(
@@ -566,12 +608,7 @@ export class RectifyAnswersPageComponent {
             this.bulkRemainingIds.set(partial.remainingIds ?? null);
           }
 
-          const httpStatus = challengeErrorStatus(partial?.cause ?? err);
-          if (httpStatus === 400) {
-            this.bulkBatchError.set(this.i18n.t('rectifyAnswers.bulk.batchErrorTooLarge'));
-          } else {
-            this.bulkBatchError.set(this.i18n.t('rectifyAnswers.bulk.batchNetworkError'));
-          }
+          this.bulkBatchError.set(this.bulkErrorText(partial?.cause ?? err));
         },
       });
   }
