@@ -109,7 +109,7 @@ describe('CohortSectionDetailPageComponent', () => {
   }, 30000);
 
   it('renders the section detail on success', () => {
-    expect(compiled.querySelector('.detail-title')?.textContent).toContain('Unidad 1');
+    expect(compiled.querySelector('app-page generic-title')?.textContent).toContain('Unidad 1');
     expect(compiled.textContent).toContain('Contenido inicial');
     expect(compiled.textContent).not.toContain('Orden');
     expect(compiled.textContent).not.toContain('Actividades activas');
@@ -128,7 +128,7 @@ describe('CohortSectionDetailPageComponent', () => {
     fixture.detectChanges();
 
     expect(compiled.querySelector('.detail-header generic-badge')).toBeNull();
-    expect(compiled.querySelector('.detail-title')?.textContent).toContain('Unidad 1');
+    expect(compiled.querySelector('app-page generic-title')?.textContent).toContain('Unidad 1');
   });
 
   it('shows the page loading state', () => {
