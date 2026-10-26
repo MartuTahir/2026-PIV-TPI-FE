@@ -49,7 +49,7 @@
             [style.background]="unit.color"
             aria-hidden="true"
           ></span>
-          {{ unit.code }} Â· {{ unit.name }}
+          {{ unit.code }} · {{ unit.name }}
           @if (unit.hidden) {
             <span class="legend-hidden">{{ 'courseMap.hiddenEdge' | t }}</span>
           }
@@ -240,7 +240,7 @@
               >
                 {{ g.parentId ? 'ðŸ—º' : 'ðŸŒ' }} {{ unitTitle(g.name) }}
                 @if (g.hidden) {
-                  <tspan class="group-title-hidden">Â· {{ 'courseMap.hiddenEdge' | t }}</tspan>
+                  <tspan class="group-title-hidden">· {{ 'courseMap.hiddenEdge' | t }}</tspan>
                 }
               </text>
               <text

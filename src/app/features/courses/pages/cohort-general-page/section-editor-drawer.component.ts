@@ -180,15 +180,27 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly ruleOptions = computed<PrerequisiteOptions>(() => {
     const unit = this.unit();
     if (!unit) return { sections: [], elements: [] };
-    const elements: PrerequisiteOption[] = unitRuleCandidates(this.store.sections(), unit.id).map(
-      candidate => ({
-        id: candidate.id,
-        kind: 'section',
-        name: candidate.name,
-        path: '',
-        blocked: candidate.blocked,
-      }),
-    );
+    const candidates = unitRuleCandidates(this.store.sections(), unit.id);
+    // If the unit is the first one there is nothing before it; still let the teacher pick
+    // another unit and let the backend reject a rule that would close a cycle.
+    const offered = candidates.length
+      ? candidates
+      : this.store
+          .sections()
+          .filter(section => section.id !== unit.id)
+          .map(section => ({
+            id: section.id,
+            name: section.name,
+            blocked: false,
+            misplaced: false,
+          }));
+    const elements: PrerequisiteOption[] = offered.map(candidate => ({
+      id: candidate.id,
+      kind: 'section',
+      name: candidate.name,
+      path: '',
+      blocked: candidate.blocked,
+    }));
     const tree: PrerequisiteSection[] = elements.map(element => ({
       element,
       nodes: [],

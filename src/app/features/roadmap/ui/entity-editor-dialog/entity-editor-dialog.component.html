@@ -835,30 +835,70 @@
             {{ 'entityEditor.sections.rules' | t }} ·
             {{ 'rulesWizard.node.titleFor' | t: { name: title() } }}
           </legend>
-          @if (rulesCombined()) {
+          @if (!showsRulePicker()) {
             <p class="field-hint">{{ 'rulesWizard.combinedHint' | t }}</p>
           } @else {
-            <p class="field-hint">{{ 'rulesWizard.node.question' | t }}</p>
-            <div class="rule-options">
-              @for (candidate of ruleCandidates(); track candidate.id) {
-                <generic-checkbox
-                  [label]="candidate.name"
-                  [description]="
-                    candidate.misplaced ? ('rulesWizard.misplaced' | t) : (candidate.detail ?? '')
-                  "
-                  [disabled]="candidate.blocked"
-                  [checked]="ruleSelected(candidate.id)"
-                  (checkedChange)="toggleRule(candidate.id, $event)"
-                />
+            <p class="field-hint">{{ 'entityEditor.rulesPicker.hint' | t }}</p>
+
+            <!--
+            The same button opens and closes the mode, so the focus stays on it. While it is on, a
+            click outside the drawer does not close it and the pick can be dropped from here.
+          -->
+            <div class="rule-actions">
+              <generic-button
+                size="sm"
+                [variant]="selecting() ? 'secondary' : 'primary'"
+                (click)="toggleRuleSelection()"
+              >
+                {{
+                  (selecting()
+                    ? 'entityEditor.rulesPicker.finishSelection'
+                    : 'entityEditor.rulesPicker.startSelection'
+                  ) | t
+                }}
+              </generic-button>
+              @if (selecting()) {
+                <button
+                  type="button"
+                  genericButton
+                  variant="quiet"
+                  size="sm"
+                  class="rule-cancel"
+                  (click)="cancelRuleSelection()"
+                >
+                  {{ 'entityEditor.rulesPicker.cancelSelection' | t }}
+                </button>
               }
             </div>
-            @if (ruleModeApplies()) {
-              <generic-select
-                [label]="'rulesWizard.modeQuestion' | t"
-                [options]="ruleModeOptions()"
-                [(value)]="ruleModeValue"
-              />
-            }
+
+            <!--
+            Sections and subsections are picked as elements of their own, besides the nodes.
+            Their arrow only folds them, in both modes; a click on the line picks.
+          -->
+            <app-prerequisite-picker
+              [label]="'entityEditor.rulesPicker.unitsLabel' | t"
+              [sections]="rulePickerOptions().sections"
+              [selected]="selecting() ? ruleLeafIds() : []"
+              [selecting]="selecting()"
+              (toggled)="toggleRuleLeaf($event)"
+              (cleared)="cancelRuleSelection()"
+            />
+
+            <!-- What is picked: its place in the rule, the way out of each one and the all / any choice. -->
+            <app-requirements-rule-panel
+              class="rule-panel"
+              [rows]="ruleRows()"
+              [marked]="ruleMarked()"
+              [mode]="draftRuleMode()"
+              [editing]="selecting()"
+              [summary]="ruleSummary()"
+              (mark)="markRuleOperand($event)"
+              (group)="groupRuleOperands($event)"
+              (remove)="removeRuleOperand($event)"
+              (modeChange)="setRuleMode($event)"
+            />
+
+            <p class="tpi-sr-only" aria-live="polite">{{ ruleAnnouncement() }}</p>
           }
         </fieldset>
       </section>

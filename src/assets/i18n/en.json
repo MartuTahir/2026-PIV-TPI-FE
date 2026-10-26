@@ -14510,7 +14510,7 @@
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
-        "settings": "Settings",
+        "settings": "Edit",
         "edit": "Edit",
         "unitRules": "Unit rules",
         "hide": "Hide",
@@ -26486,7 +26486,8 @@
     "rules": {
       "title": "Unit rules",
       "intro": "Choose which units must be completed before entering this one.",
-      "noUnit": "This section is not synced with the map yet. Sync it to edit its rules."
+      "noUnit": "This section is not synced with the map yet. Sync it to edit its rules.",
+      "empty": "There are no other units to choose from yet."
     }
   },
   "inventoryLink": {

@@ -192,8 +192,10 @@
         e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
       "
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
+      [ruleOptions]="editingRuleOptions()"
       [initialRuleIds]="e.ruleIds ?? (e.nodeId ? savedPrerequisitesOf(e.nodeId) : [])"
       [initialRuleMode]="e.ruleMode ?? (e.nodeId ? savedModeOf(e.nodeId) : 'AND')"
+      [initialRule]="e.nodeId ? savedRuleOf(e.nodeId) : undefined"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
       [retriesFromMotor]="retriesFromMotor()"
       [canAddResource]="canLeaveToCreate()"

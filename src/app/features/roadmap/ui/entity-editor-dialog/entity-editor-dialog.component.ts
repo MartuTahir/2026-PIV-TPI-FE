@@ -76,7 +76,41 @@ import {
   type MaterialChoices,
   type NodeType,
   type PrerequisiteMode,
+  type RuleGroup,
+  type RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
+import {
+  addDraftLeaf,
+  draftFromRule,
+  draftLeafIds,
+  draftToRule,
+  dissolveDraftGroup,
+  groupMarkedOperands,
+  lastGroupId,
+  removeDraftLeaf,
+  requirementLeaf,
+  requirementSummary,
+  setDraftOp,
+  type RequirementDraft,
+  type RequirementGroupDraft,
+  type RequirementRef,
+} from '../../domain/requirement-picker';
+import { isRuleGroup, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
+import {
+  NO_PREREQUISITE_OPTIONS,
+  optionIdsOf,
+  ruleNamesSection,
+  type PrerequisiteOption,
+  type PrerequisiteOptions,
+  type PrerequisiteSection,
+} from '../../domain/prerequisite-options';
+import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite-picker.component';
+import {
+  RequirementsRulePanelComponent,
+  requirementOperandRows,
+  ruleOperandRowId,
+  type RequirementsRuleOperand,
+} from '../requirements-rule-panel/requirements-rule-panel.component';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
@@ -155,6 +189,8 @@ export interface EditorResult {
   // keep the current rule.
   ruleIds?: string[];
   ruleMode?: PrerequisiteMode;
+  /** Full rule when it says more than the flat fields (groups or a minimum XP). */
+  rule?: RuleGroup;
   // Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent for the rest.
   difficulty?: Difficulty;
   /** Effects of the items the node allows; absent means no override, [] means none. */
@@ -234,6 +270,8 @@ interface PublishedResource {
     ContentPreviewComponent,
     HtmlPageFrameComponent,
     Icon3dComponent,
+    PrerequisitePickerComponent,
+    RequirementsRulePanelComponent,
     TPipe,
   ],
   templateUrl: './entity-editor-dialog.component.html',
@@ -304,6 +342,10 @@ export class EntityEditorDialogComponent implements OnInit {
    * left alone and the teacher is sent to the rules editor.
    */
   readonly rulesCombined = input(false);
+  /** Full tree the host offers to the picker; the map builds it from every mandatory node. */
+  readonly ruleOptions = input<PrerequisiteOptions>(NO_PREREQUISITE_OPTIONS);
+  /** Saved rule when it has groups (HU-59); absent leaves the flat fields as the whole rule. */
+  readonly initialRule = input<RuleGroup | undefined>(undefined);
 
   /** A new reading can send the teacher to upload its resource (the host handles it). */
   readonly canAddResource = input(false);
@@ -363,6 +405,10 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Rule of the node: what has to be completed before it (edited in this same dialog). */
   readonly ruleIds = signal<string[]>([]);
   readonly ruleMode = signal<PrerequisiteMode>('AND');
+  readonly selecting = signal(false);
+  private readonly ruleDraft = signal<RequirementDraft | null>(null);
+  readonly ruleMarked = signal<readonly string[]>([]);
+  readonly ruleAnnouncement = signal('');
 
   readonly difficulty = signal<Difficulty>('MEDIUM');
 
@@ -1482,6 +1528,236 @@ export class EntityEditorDialogComponent implements OnInit {
     () => this.kind() === 'node' && !this.isNew() && this.ruleCandidates().length > 0,
   );
 
+  /** The full picker options, or a flat list built from the host's candidates. */
+  readonly rulePickerOptions = computed<PrerequisiteOptions>(() => {
+    const provided = this.ruleOptions();
+    if (provided.elements.length > 0) return provided;
+    const elements: PrerequisiteOption[] = this.ruleCandidates().map(candidate => ({
+      id: candidate.id,
+      kind: 'node',
+      name: candidate.name,
+      path: candidate.detail ?? '',
+      blocked: candidate.blocked,
+    }));
+    const sections: PrerequisiteSection[] = elements.map(element => ({
+      element,
+      nodes: [],
+      sections: [],
+    }));
+    return { sections, elements };
+  });
+
+  /** The picker can edit the rule unless a saved tree arrived without its options. */
+  readonly showsRulePicker = computed(
+    () => this.showRules() && (!this.rulesCombined() || this.initialRule() !== undefined),
+  );
+
+  private readonly ruleNames = computed(
+    () => new Map(this.rulePickerOptions().elements.map(element => [element.id, element.name])),
+  );
+
+  private readonly rulePositions = computed(
+    () => new Map(this.rulePickerOptions().elements.map((element, index) => [element.id, index])),
+  );
+
+  private readonly ruleKinds = computed(
+    () =>
+      new Map(
+        this.rulePickerOptions().elements.map(element => [
+          element.id,
+          element.kind === 'section' ? ('unit' as const) : ('node' as const),
+        ]),
+      ),
+  );
+
+  private readonly ruleKnownIds = computed(() => optionIdsOf(this.rulePickerOptions()));
+
+  private readonly savedRuleDraft = computed<RequirementDraft>(() => {
+    const tree = this.initialRule();
+    if (tree) return draftFromRule(tree, this.ruleKnownIds()).draft;
+    return {
+      op: this.initialRuleMode(),
+      minXpText: '',
+      operands: [...new Set(this.initialRuleIds())].map(id => requirementLeaf(id)),
+    };
+  });
+
+  private readonly currentRuleDraft = computed(() => this.ruleDraft() ?? this.savedRuleDraft());
+
+  readonly ruleLeafIds = computed(() => draftLeafIds(this.currentRuleDraft()));
+
+  readonly ruleRows = computed<RequirementsRuleOperand[]>(() => {
+    this.i18n.lang();
+    return requirementOperandRows(
+      this.currentRuleDraft(),
+      id => this.ruleNameOf(id),
+      n => this.i18n.t('requirementsPicker.groupLabel', { n }),
+      id => this.ruleKindOf(id),
+    );
+  });
+
+  readonly draftRuleMode = computed(() => this.currentRuleDraft().op);
+
+  readonly ruleSummary = computed(() => {
+    this.i18n.lang();
+    return requirementSummary(this.currentRuleDraft(), id => this.ruleNameOf(id), {
+      and: this.i18n.t('rulesWizard.group.and'),
+      or: this.i18n.t('rulesWizard.group.or'),
+      xp: minXp => this.i18n.t('requirementsPicker.xpValue', { xp: minXp }),
+    });
+  });
+
+  private ruleNameOf(id: string): string {
+    return this.ruleNames().get(id) ?? id;
+  }
+
+  private ruleKindOf(id: string): 'node' | 'unit' {
+    return this.ruleKinds().get(id) ?? 'node';
+  }
+
+  startRuleSelection(): void {
+    this.startRulePicking();
+    this.selecting.set(true);
+    this.ruleAnnouncement.set(this.i18n.t('entityEditor.rulesPicker.selectionMode'));
+  }
+
+  toggleRuleSelection(): void {
+    if (this.selecting()) this.finishRuleSelection();
+    else this.startRuleSelection();
+  }
+
+  finishRuleSelection(): void {
+    if (!this.selecting()) return;
+    this.selecting.set(false);
+    this.ruleMarked.set([]);
+    this.ruleAnnouncement.set(this.i18n.t('entityEditor.rulesPicker.selectionKept'));
+  }
+
+  toggleRuleLeaf(id: string): void {
+    this.startRulePicking();
+    const draft = this.currentRuleDraft();
+    const wasRequired = draftLeafIds(draft).includes(id);
+    this.writeRuleDraft(wasRequired ? removeDraftLeaf(draft, id) : addDraftLeaf(draft, id));
+    this.ruleAnnouncement.set(
+      this.i18n.t(
+        wasRequired ? 'entityEditor.rulesPicker.removed' : 'entityEditor.rulesPicker.added',
+        { name: this.ruleNameOf(id) },
+      ),
+    );
+  }
+
+  markRuleOperand(rowId: string): void {
+    const marked = this.ruleMarked();
+    this.ruleMarked.set(
+      marked.includes(rowId) ? marked.filter(id => id !== rowId) : [...marked, rowId],
+    );
+  }
+
+  groupRuleOperands(op: PrerequisiteMode): void {
+    this.startRulePicking();
+    const refs = this.markedRuleRefs();
+    if (refs.length === 0) return;
+    const draft = this.currentRuleDraft();
+    const groupId = lastGroupId(draft) + 1;
+    this.writeRuleDraft(groupMarkedOperands(draft, refs, op, groupId));
+    this.ruleMarked.set([]);
+    this.ruleAnnouncement.set(
+      this.i18n.t('requirementsPicker.announce.grouped', { n: groupId, count: refs.length }),
+    );
+  }
+
+  removeRuleOperand(rowId: string): void {
+    this.startRulePicking();
+    const draft = this.currentRuleDraft();
+    const group = draft.operands.find(
+      (operand): operand is RequirementGroupDraft =>
+        operand.kind === 'group' && ruleOperandRowId(operand) === rowId,
+    );
+    this.writeRuleDraft(
+      group ? dissolveDraftGroup(draft, group.id) : removeDraftLeaf(draft, rowId),
+    );
+    this.ruleMarked.set(this.ruleMarked().filter(id => id !== rowId));
+    this.ruleAnnouncement.set(
+      this.i18n.t('entityEditor.rulesPicker.removed', {
+        name: group
+          ? this.i18n.t('requirementsPicker.groupLabel', { n: group.id })
+          : this.ruleNameOf(rowId),
+      }),
+    );
+  }
+
+  setRuleMode(op: PrerequisiteMode): void {
+    this.startRulePicking();
+    this.writeRuleDraft(setDraftOp(this.currentRuleDraft(), 0, op));
+  }
+
+  cancelRuleSelection(): void {
+    const wasSelecting = this.selecting();
+    this.ruleDraft.set(null);
+    this.selecting.set(false);
+    this.ruleMarked.set([]);
+    if (wasSelecting) {
+      this.ruleAnnouncement.set(this.i18n.t('entityEditor.rulesPicker.selectionCleared'));
+    }
+  }
+
+  private startRulePicking(): void {
+    if (this.ruleDraft() === null) this.ruleDraft.set(this.savedRuleDraft());
+    if (!this.selecting()) {
+      this.selecting.set(true);
+      this.ruleMarked.set([]);
+    }
+  }
+
+  private writeRuleDraft(draft: RequirementDraft): void {
+    this.ruleDraft.set(draft);
+    this.ruleIds.set(draftLeafIds(draft));
+    this.ruleMode.set(draft.op);
+    const rows = new Set(draft.operands.map(ruleOperandRowId));
+    this.ruleMarked.set(this.ruleMarked().filter(id => rows.has(id)));
+  }
+
+  private markedRuleRefs(): RequirementRef[] {
+    const draft = this.currentRuleDraft();
+    const marked = this.ruleMarked();
+    return draft.operands.flatMap<RequirementRef>(operand => {
+      if (!marked.includes(ruleOperandRowId(operand))) return [];
+      return operand.kind === 'leaf'
+        ? [{ kind: 'leaf', itemId: operand.itemId }]
+        : [{ kind: 'group', groupId: operand.id }];
+    });
+  }
+
+  private ruleTree(): RuleGroup | undefined {
+    const positions = this.rulePositions();
+    const tree = draftToRule(
+      this.currentRuleDraft(),
+      id => positions.get(id) ?? Number.MAX_SAFE_INTEGER,
+    );
+    const typed = this.withSectionTypes(tree);
+    const namesSection = ruleNamesSection(this.rulePickerOptions(), ruleLeaves(typed));
+    return needsRuleTree(typed) || namesSection ? typed : undefined;
+  }
+
+  private withSectionTypes(rule: RuleGroup): RuleGroup {
+    const sections = new Set(
+      this.rulePickerOptions()
+        .elements.filter(element => element.kind === 'section')
+        .map(element => element.id),
+    );
+    const walk = (node: RuleNode): RuleNode =>
+      isRuleGroup(node)
+        ? { ...node, operands: node.operands.map(walk) }
+        : sections.has(node.elementId)
+          ? { ...node, elementType: 'SECTION' }
+          : node;
+    return walk(rule) as RuleGroup;
+  }
+
+  private ruleModeOfSave(): PrerequisiteMode {
+    return this.ruleRows().length >= 2 ? this.draftRuleMode() : 'AND';
+  }
+
   /** All/any only means something with two or more prerequisites. */
   readonly ruleModeApplies = computed(() => this.ruleIds().length >= 2);
 
@@ -1581,13 +1857,9 @@ export class EntityEditorDialogComponent implements OnInit {
           : this.materials().status === 'ready'
             ? null
             : undefined,
-      ruleIds: this.showRules() && !this.rulesCombined() ? this.ruleIds() : undefined,
-      ruleMode:
-        this.showRules() && !this.rulesCombined()
-          ? this.ruleModeApplies()
-            ? this.ruleMode()
-            : 'AND'
-          : undefined,
+      ruleIds: this.showsRulePicker() ? this.ruleLeafIds() : undefined,
+      ruleMode: this.showsRulePicker() ? this.ruleModeOfSave() : undefined,
+      rule: this.showsRulePicker() ? this.ruleTree() : undefined,
       difficulty: this.isChallengeType() ? this.difficulty() : undefined,
       availableFrom: this.availableFromIso(),
       availableUntil: this.availableUntilIso(),

@@ -14510,7 +14510,7 @@
       "sectionActions": "Ações da seção {{ title }}",
       "menu": {
         "view": "Ver",
-        "settings": "Configurações",
+        "settings": "Editar",
         "edit": "Editar",
         "unitRules": "Regras da unidade",
         "hide": "Ocultar",
@@ -27175,7 +27175,8 @@
     "rules": {
       "title": "Reglas de la unidad",
       "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
-      "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas."
+      "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
+      "empty": "Ainda não há outras unidades para escolher."
     }
   }
 }

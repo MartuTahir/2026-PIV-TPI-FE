@@ -84,6 +84,9 @@
           <generic-callout tone="info">{{ 'sectionDrawer.rules.noUnit' | t }}</generic-callout>
         } @else {
           <p class="field-help">{{ 'sectionDrawer.rules.intro' | t }}</p>
+          @if (ruleOptions().elements.length === 0) {
+            <generic-callout tone="info">{{ 'sectionDrawer.rules.empty' | t }}</generic-callout>
+          }
 
           <div class="rule-actions">
             <generic-button

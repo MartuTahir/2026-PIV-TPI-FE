@@ -1763,6 +1763,7 @@ export class RoadmapSectionNodesComponent {
           {
             mode: r.ruleMode ?? 'AND',
             prerequisiteIds: [...r.ruleIds],
+            ...(r.rule ? { rule: r.rule } : {}),
           },
           saveEffects,
         );
