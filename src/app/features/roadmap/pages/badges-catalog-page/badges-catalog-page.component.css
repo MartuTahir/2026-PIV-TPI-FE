@@ -69,7 +69,7 @@
 }
 
 .catalog-form-columns-create .catalog-form-icon {
-  grid-column: 1 / -1;
+  grid-column: 1 / 3;
   grid-row: 2;
 }
 
@@ -119,7 +119,7 @@
 
 .catalog-form-columns-create .catalog-form-column:nth-child(2) > .field {
   grid-column: 3;
-  grid-row: 3;
+  grid-row: 2;
 }
 
 .icon-options {

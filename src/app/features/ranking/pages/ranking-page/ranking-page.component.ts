@@ -1038,14 +1038,19 @@ export class RankingPageComponent {
       v.role === 'TEACHER'
         ? this.staffRows().map(r => this.toLine(r, `${r.name} ${r.lastName}`, false))
         : v.list.map((r, index) => {
-            // The own row reads with the student's name ("you" only without one); a badge marks it.
-            if ('name' in r) {
+            // Only the student's own identified row may show a name. Some backends send the whole
+            // list identified; the student view must still censor everyone else (RF-RNK-03).
+            if ('studentId' in r && r.studentId === v.me?.studentId) {
               const name = `${r.name} ${r.lastName}`.trim();
               return this.toLine(r, name || this.i18n.t('ranking.page.you'), true);
             }
             // The others get a programming name by their place in the list, so tied rows (same
             // position) still get one each; the row carries it too, for the detail.
-            const pseudonym = anonymousAlias(courseId, index + 1, lang) ?? r.pseudonym;
+            const pseudonym =
+              anonymousAlias(courseId, index + 1, lang) ??
+              ('pseudonym' in r
+                ? r.pseudonym
+                : (anonymousAlias(courseId, ((index % 512) + 1), lang) ?? ''));
             return this.toLine({ ...r, pseudonym }, pseudonym, false);
           });
     return this.inViewOrder(this.withZones(all));
@@ -1196,7 +1201,13 @@ export class RankingPageComponent {
   protected readonly filteredLines = computed<Line[]>(() => {
     let list = this.lines();
     const standing = this.standingFilter();
-    if (standing !== 'all') {
+    if (standing === 'promo') {
+      // The label names the promotion zone; keep working when the source does not bring the
+      // optional lives/mandatory detail that makes a row an official candidate.
+      list = list.filter(l => l.standing === 'promo' || l.row.zone === 'p90');
+    } else if (standing === 'risk') {
+      list = list.filter(l => l.standing === 'risk' || l.row.zone === 'p10');
+    } else if (standing !== 'all') {
       list = list.filter(l => l.standing === standing);
     }
     const q = this.searchQuery().trim().toLowerCase();

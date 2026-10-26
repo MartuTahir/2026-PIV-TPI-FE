@@ -200,16 +200,22 @@ export class SectionEditorDrawerComponent implements OnInit {
     const all = withSubsections(this.store.sections());
     const byId = new Map(all.map(section => [section.id, section]));
     const elements: PrerequisiteOption[] = [];
-    const tree: PrerequisiteSection[] = offered.map(candidate => {
+    const blocked = new Map(offered.map(candidate => [candidate.id, candidate.blocked]));
+
+    const build = (
+      section: Section,
+      path: string,
+      isTopLevel: boolean,
+    ): PrerequisiteSection => {
       const element: PrerequisiteOption = {
-        id: candidate.id,
+        id: section.id,
         kind: 'section',
-        name: candidate.name,
-        path: '',
-        blocked: candidate.blocked,
+        name: section.name,
+        path,
+        blocked: isTopLevel ? (blocked.get(section.id) ?? false) : false,
       };
       elements.push(element);
-      const nodes: PrerequisiteOption[] = (byId.get(candidate.id)?.activities ?? [])
+      const nodes: PrerequisiteOption[] = section.activities
         // A section rule can only require nodes that block on their own. A node whose flag is
         // absent counts as mandatory, like the rest of the editor.
         .filter(activity => isEditableActivity(activity) && activity.isMandatory !== false)
@@ -217,11 +223,19 @@ export class SectionEditorDrawerComponent implements OnInit {
           id: activity.id,
           kind: 'node',
           name: activity.name,
-          path: candidate.name,
+          path: '',
           blocked: false,
         }));
       elements.push(...nodes);
-      return { element, nodes, sections: [] };
+      const childSections = [...(section.subsections ?? [])]
+        .sort((a, b) => a.order - b.order)
+        .map(child => build(child, section.name, false));
+      return { element, nodes, sections: childSections };
+    };
+
+    const tree = offered.flatMap(candidate => {
+      const section = byId.get(candidate.id);
+      return section ? [build(section, '', true)] : [];
     });
     return { sections: tree, elements };
   });
