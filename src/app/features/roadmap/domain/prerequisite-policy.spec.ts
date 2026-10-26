@@ -143,6 +143,74 @@ describe('prerequisitePolicy', () => {
     expect(validate(nodeRef('a'), sectionRef('u2')).allowed).toBe(true);
   });
 
+  /**
+   * A course where unit u4 requires u5 (flat list) and u5 holds n8 and the zone z5, with the
+   * mandatory n9 and the optional n9o. u1 is unrelated. Completing u5 needs n8 and n9, and
+   * anything inside u5 opens only once u5's own prerequisites are met.
+   */
+  const deadlockCourse = (): Section[] => [
+    unit('u1', [activity('n1')]),
+    unit('u4', [activity('n7')], { prerequisiteSectionIds: ['u5'] }),
+    unit('u5', [activity('n8')], {
+      subsections: [
+        unit('z5', [activity('n9'), activity('n9o', { isMandatory: false })], {
+          parentSectionId: 'u5',
+        }),
+      ],
+    }),
+  ];
+
+  // Rule: what a unit holds opens only after the unit's prerequisites (unit gate), so a zone
+  // cannot require a unit that waits for the zone's own parent. Source: requirements picker probe
+  // «deadlock through containment». Given z5 inside u5 and u4 requiring u5, flat or by rule tree,
+  // at any depth. When z5 (or a zone nested in it) asks for u4. Then it is refused as a cycle:
+  // u5 needs n9, n9 waits for z5 to open, z5 would wait for u4, and u4 waits for u5.
+  it('refuses a zone requiring a unit that waits for the zone parent (deadlock)', () => {
+    expect(prerequisitePolicy(deadlockCourse(), [])(sectionRef('z5'), sectionRef('u4'))).toEqual({
+      allowed: false,
+      reasons: ['cycle'],
+    });
+
+    const inner = unit('inner', [activity('n')], { parentSectionId: 'z5' });
+    const nested = prerequisitePolicy(
+      [
+        unit('u4', [], { rule: { op: 'AND', operands: [{ elementId: 'u5' }] } }),
+        unit('u5', [], {
+          subsections: [unit('z5', [], { parentSectionId: 'u5', subsections: [inner] })],
+        }),
+      ],
+      [],
+    );
+    expect(nested(sectionRef('inner'), sectionRef('u4')).reasons).toEqual(['cycle']);
+  });
+
+  // Rule: a node opens only inside an open unit, so a node cannot require something that waits for
+  // the unit around it. Source: the node-level equivalent of the same probe. Given n8 (in u5) and
+  // n9 (in u5's zone), and n7 in u4, which requires u5. When n8 or n9 asks for n7. Then both are
+  // refused as a cycle: n7 opens after u5, and u5 cannot be completed without n8 and n9.
+  it('refuses a node requiring a node that opens only after the unit holding it (deadlock)', () => {
+    const validate = prerequisitePolicy(deadlockCourse(), []);
+
+    expect(validate(nodeRef('n9'), nodeRef('n7')).reasons).toEqual(['cycle']);
+    expect(validate(nodeRef('n8'), nodeRef('n7')).reasons).toEqual(['cycle']);
+    expect(validate(nodeRef('n9'), sectionRef('u4')).reasons).toEqual(['cycle']);
+  });
+
+  // Rule: the unit gate only refuses real deadlocks; containment keeps its own single reason.
+  // Source: prerequisite policy (DEC-023, containment). Given the same course. When the saved
+  // direction, an optional zone node, an unrelated unit and a unit/zone pair are checked. Then the
+  // first three are allowed and the pair is refused for containment alone, not also as a cycle.
+  it('keeps non-deadlocks allowed and containment a single reason under the unit gate', () => {
+    const validate = prerequisitePolicy(deadlockCourse(), []);
+
+    expect(validate(nodeRef('n7'), nodeRef('n9')).allowed).toBe(true);
+    expect(validate(sectionRef('u4'), sectionRef('z5')).allowed).toBe(true);
+    expect(validate(nodeRef('n9o'), sectionRef('u4')).allowed).toBe(true);
+    expect(validate(sectionRef('z5'), sectionRef('u1')).allowed).toBe(true);
+    expect(validate(sectionRef('u5'), sectionRef('z5')).reasons).toEqual(['containment']);
+    expect(validate(sectionRef('z5'), sectionRef('u5')).reasons).toEqual(['containment']);
+  });
+
   it('terminates for malformed cyclic parent metadata', () => {
     const validate = prerequisitePolicy(
       [
