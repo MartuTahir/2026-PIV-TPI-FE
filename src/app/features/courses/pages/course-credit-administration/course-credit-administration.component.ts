@@ -128,12 +128,14 @@ export class CourseCreditAdministrationComponent {
       });
     return this.submitted() && !this.recipients().length ? this.t('recipientRequired') : '';
   });
+  /** Ids of the active students, once each and in roster order. */
+  private readonly studentIds = computed(() => [
+    ...new Set(this.students().map(student => student.id)),
+  ]);
   /** Checked students that are still active, in roster order. */
   readonly recipients = computed(() => {
     const selected = new Set(this.selected());
-    return [...new Map(this.students().map(student => [student.id, student])).values()]
-      .filter(student => selected.has(student.id))
-      .map(student => student.id);
+    return this.studentIds().filter(id => selected.has(id));
   });
   private readonly names = computed(
     () => new Map(this.students().map(student => [student.id, student.name])),
@@ -148,12 +150,13 @@ export class CourseCreditAdministrationComponent {
   readonly matchPage = signal(0);
   readonly matchCount = computed(() => this.matches().length);
   readonly matchPageSize = MAX_MATCHES;
+  /** Students one atomic operation can reach (contract limit). */
+  readonly maxRecipients = CREDIT_COMMAND_LIMITS.recipients;
   readonly shownMatches = computed(() =>
     this.matches().slice(this.matchPage() * MAX_MATCHES, (this.matchPage() + 1) * MAX_MATCHES),
   );
-  readonly hiddenMatches = computed(() => this.matches().length - this.shownMatches().length);
   readonly allSelected = computed(
-    () => this.students().length > 0 && this.recipients().length === this.students().length,
+    () => this.studentIds().length > 0 && this.recipients().length === this.studentIds().length,
   );
   /** Chosen students by name, unless all of them are; past the limit they are only counted. */
   readonly chips = computed(() =>
@@ -166,8 +169,6 @@ export class CourseCreditAdministrationComponent {
   readonly hiddenChips = computed(() =>
     this.allSelected() ? 0 : this.recipients().length - this.chips().length,
   );
-  /** Incremental top-ups support every selected active recipient. */
-
   readonly valid = computed(
     () =>
       isValidCreditAllocation(this.credits()) &&
@@ -250,7 +251,7 @@ export class CourseCreditAdministrationComponent {
   }
   toggleAll(checked: boolean): void {
     if (!this.editable()) return;
-    this.selected.set(checked ? [...new Set(this.students().map(student => student.id))] : []);
+    this.selected.set(checked ? this.studentIds() : []);
     // With everyone chosen there is nothing left to search: the search is cleared and disabled.
     if (checked) this.query.set('');
   }

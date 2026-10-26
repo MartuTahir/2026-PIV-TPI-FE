@@ -339,11 +339,12 @@ export class AiCreditsCoursePageComponent {
     const unknown = this.i18n.t('admin.aiConsumption.credits.amount.unknown');
     const numbers = new Intl.NumberFormat(locale);
     const { usage, costs } = group.totals;
+    // A feature the screen does not know, or none at all, keeps a neutral label.
+    const label = domainLabel(group.key ?? '', this.i18n);
     return {
       key: group.key ?? '',
-      // A feature the screen does not know, or none at all, keeps a neutral label.
-      label: domainLabel(group.key ?? '', this.i18n),
-      feature: domainLabel(group.key ?? '', this.i18n),
+      label,
+      feature: label,
       attempts: numbers.format(usage.recordedAttempts),
       tokens:
         usage.tokensTotal === null

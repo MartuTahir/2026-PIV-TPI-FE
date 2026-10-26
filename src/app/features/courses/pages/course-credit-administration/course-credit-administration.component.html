@@ -17,7 +17,7 @@
         <generic-checkbox
           [label]="t('allStudents', { count: students().length })"
           [checked]="allSelected()"
-          [disabled]="!editable() || !students().length || students().length > 500"
+          [disabled]="!editable() || !students().length || students().length > maxRecipients"
           (checkedChange)="toggleAll($event)"
         />
         <generic-input
@@ -32,7 +32,9 @@
               <generic-checkbox
                 [label]="student.name"
                 [checked]="isSelected(student.id)"
-                [disabled]="!editable() || (!isSelected(student.id) && recipients().length >= 500)"
+                [disabled]="
+                  !editable() || (!isSelected(student.id) && recipients().length >= maxRecipients)
+                "
                 (checkedChange)="toggle(student.id, $event)"
               />
             } @empty {

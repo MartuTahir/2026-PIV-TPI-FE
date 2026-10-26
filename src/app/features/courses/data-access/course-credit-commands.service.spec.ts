@@ -1,11 +1,18 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  type HttpInterceptorFn,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+import { catchError, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { ApiError, toProblemDetails } from '../../../core/models/problem-details.model';
 import {
   CREDIT_COMMAND_LIMITS,
   CourseCreditCommandsService,
@@ -23,6 +30,14 @@ const command: CourseCreditCommand = {
   reason: 'Authorized allocation',
 };
 const base = '/api/llm/courses/cohort/ai-budget/students';
+/** Rethrows a problem body as ApiError, the way the auth interceptor hands errors to callers. */
+const problemAsApiError: HttpInterceptorFn = (req, next) =>
+  next(req).pipe(
+    catchError((error: unknown) => {
+      const problem = error instanceof HttpErrorResponse ? toProblemDetails(error.error) : null;
+      return throwError(() => (problem ? new ApiError(problem, null) : error));
+    }),
+  );
 
 describe('CourseCreditCommandsService', () => {
   let http: HttpTestingController;
@@ -131,6 +146,47 @@ describe('CourseCreditCommandsService', () => {
     service.execute(topUp).subscribe({ error: () => undefined });
     http.expectOne(base + '/student/top-ups/credits').flush({}, { status, statusText: 'Rejected' });
     expect(service.pending('teacher', 'cohort')).toBeUndefined();
+  });
+  describe('with problem bodies delivered as ApiError, as the auth interceptor does in the app', () => {
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(withInterceptors([problemAsApiError, caseConverterInterceptor])),
+          provideHttpClientTesting(),
+        ],
+      });
+      http = TestBed.inject(HttpTestingController);
+      service = TestBed.inject(CourseCreditCommandsService);
+    });
+    function problem(status: number, code: string, error: string): Record<string, unknown> {
+      return { type: 'about:blank', title: 'Rejected', status, code, params: {}, error };
+    }
+    it.each([
+      [409, 'LLM_ALLOCATION_EXCEEDS_BUDGET', 'budget_exceeded'],
+      [422, 'LLM_VALIDATION_ERROR', 'invalid_amount'],
+      [403, 'LLM_FORBIDDEN', 'forbidden'],
+    ])('releases the operation after a definitive %s', (status, code, error) => {
+      let received: unknown;
+      service
+        .execute({ ...command, mode: 'topUp' })
+        .subscribe({ error: (failure: unknown) => (received = failure) });
+      http
+        .expectOne(base + '/student/top-ups/credits')
+        .flush(problem(status, code, error), { status, statusText: 'Rejected' });
+      expect(received).toBeInstanceOf(ApiError);
+      expect(service.pending('teacher', 'cohort')).toBeUndefined();
+    });
+    it('keeps the operation after a server failure, which may follow a committed top-up', () => {
+      service.execute({ ...command, mode: 'topUp' }).subscribe({ error: () => undefined });
+      http
+        .expectOne(base + '/student/top-ups/credits')
+        .flush(problem(503, 'LLM_DEPENDENCY_UNAVAILABLE', 'dependency_unavailable'), {
+          status: 503,
+          statusText: 'Unavailable',
+        });
+      expect(service.pending('teacher', 'cohort')).toBeDefined();
+    });
   });
   it('does not automatically retry a conflicting idempotency key', () => {
     service.execute({ ...command, mode: 'topUp' }).subscribe({ error: () => undefined });

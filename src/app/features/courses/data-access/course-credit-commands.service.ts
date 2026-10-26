@@ -1,11 +1,11 @@
-import { HttpErrorResponse, HttpContext } from '@angular/common/http';
+import { HttpContext } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 
 import { type Observable, tap, throwError, catchError, finalize } from 'rxjs';
 
 import { errorBody } from '../../../core/http/user-error-message';
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, httpStatusOf } from '../../../core/interceptors/auth.interceptor';
 
 import type { CreditBulkTopUpResult, CreditTopUpResult } from './course-ai-credit.models';
 
@@ -112,14 +112,11 @@ export class CourseCreditCommandsService {
       tap(() => clear()),
       catchError((error: unknown) => {
         // Network and server failures can follow a committed payment. Keep its exact payload/key.
-        const status =
-          error instanceof HttpErrorResponse
-            ? error.status
-            : typeof error === 'object' && error !== null && 'status' in error
-              ? error.status
-              : undefined;
+        // In the app the auth interceptor rethrows a problem body as ApiError, whose status is in
+        // `problem.status`: httpStatusOf reads it there and in a bare HttpErrorResponse alike.
+        const status = httpStatusOf(error);
         if (
-          typeof status === 'number' &&
+          status !== null &&
           status > 0 &&
           status < 500 &&
           (status !== 409 ||

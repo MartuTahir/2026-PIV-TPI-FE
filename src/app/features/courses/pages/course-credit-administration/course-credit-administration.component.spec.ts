@@ -74,6 +74,19 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(page.recipientError()).toContain('al menos un alumno');
     expect(page.confirming()).toBe(false);
   });
+  it('chooses everyone once even when the roster repeats a student', async () => {
+    await create();
+    fixture.componentRef.setInput('students', [
+      { id: 'a', name: 'Ana' },
+      { id: 'b', name: 'Bruno' },
+      { id: 'a', name: 'Ana' },
+    ]);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.toggleAll(true);
+    expect(page.recipients()).toEqual(['a', 'b']);
+    expect(page.allSelected()).toBe(true);
+  });
   it('finds students by name, accents and case aside, and picks several of them', async () => {
     await create();
     fixture.componentRef.setInput(
@@ -85,7 +98,7 @@ describe('CourseCreditAdministrationComponent', () => {
     page.query.set('PEREZ');
     fixture.detectChanges();
     expect(page.shownMatches()).toHaveLength(8);
-    expect(page.hiddenMatches()).toBe(4);
+    expect(page.matchCount()).toBe(12);
     page.toggle('s3', true);
     page.toggle('s7', true);
     page.toggle('s1', true);
