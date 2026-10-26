@@ -26849,7 +26849,8 @@
       "timeLimitActionDisabledHint": "Only applies when there is a time limit per attempt.",
       "timeLimitActionHint": "What happens to the attempt when time runs out.",
       "aiGroupLabel": "Where AI is used",
-      "theoreticalGradingTitle": "Open answers are graded manually."
+      "theoreticalGradingTitle": "Open answers are graded manually.",
+      "gradingLockedTheoretical": "In theory challenges the grading method is fixed: the teacher grades the open answers. To choose it, switch the type to Practical."
     },
     "ui": {
       "difficultyCarousel": {

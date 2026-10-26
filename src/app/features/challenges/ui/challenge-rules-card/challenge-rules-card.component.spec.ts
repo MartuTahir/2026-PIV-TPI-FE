@@ -68,6 +68,38 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.settings().scoreRounding).toBe('DOWN');
   });
 
+  describe('grading lock tooltip', () => {
+    const anchor = (): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.grading-anchor')!;
+    const hint = (): string =>
+      (fixture.nativeElement as HTMLElement).querySelector('#gradingHelp')!.textContent.trim();
+
+    it('explains why a theoretical challenge cannot change its grading, by keyboard', () => {
+      fixture.componentRef.setInput('type', 'THEORETICAL');
+      fixture.detectChanges();
+      expect(anchor().getAttribute('tabindex')).toBe('0');
+      expect(anchor().getAttribute('aria-label')).toBe('Cómo se deberá corregir');
+      anchor().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      // The kit renders the bubble in an overlay: reach it through the anchor it describes.
+      const tooltip = document.getElementById(anchor().getAttribute('aria-describedby') ?? '');
+      expect(tooltip?.textContent).toContain('Para elegirla, cambiá el tipo a Práctico.');
+      expect(hint()).toBe(
+        'En los desafíos teóricos, las respuestas abiertas las corrige el docente.',
+      );
+    });
+
+    it('stays out of the way while a practical challenge can choose its grading', () => {
+      fixture.componentRef.setInput('type', 'PRACTICAL');
+      fixture.detectChanges();
+      expect(anchor().hasAttribute('tabindex')).toBe(false);
+      anchor().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      expect(document.querySelector('[role="tooltip"].bubble')).toBeNull();
+      expect(hint()).toBe('Las pruebas corrigen cada entrega y esa nota queda como definitiva.');
+    });
+  });
+
   it('locks theoretical grading at automatic', () => {
     fixture.componentRef.setInput('type', 'THEORETICAL');
     component.updateGradingMode('MANUAL');

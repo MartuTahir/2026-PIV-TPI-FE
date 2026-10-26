@@ -18,6 +18,7 @@ import {
   GenericInput,
   GenericSelect,
   GenericSwitch,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
@@ -62,6 +63,7 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
     GenericInput,
     GenericSelect,
     GenericSwitch,
+    GenericTooltip,
     NumberStepperComponent,
     TPipe,
   ],
@@ -130,6 +132,7 @@ export class ChallengeRulesCardComponent {
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
   readonly gradingHint = computed(() => {
     this.i18n.lang();
+    if (this.gradingLocked()) return this.i18n.t('challengeCreate.rules.theoreticalGradingHint');
     return this.i18n.t(`challengeCreate.rules.gradingHelp.${this.settings().gradingMode}`);
   });
   readonly roundingHint = computed(() => {

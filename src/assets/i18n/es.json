@@ -26849,7 +26849,8 @@
       "timeLimitActionDisabledHint": "Solo aplica con tiempo por intento.",
       "timeLimitActionHint": "Qué pasa con el intento cuando se acaba el tiempo.",
       "aiGroupLabel": "Dónde se usa la IA",
-      "theoreticalGradingTitle": "Las respuestas abiertas se corrigen manualmente."
+      "theoreticalGradingTitle": "Las respuestas abiertas se corrigen manualmente.",
+      "gradingLockedTheoretical": "En los desafíos teóricos la forma de corrección es fija: las respuestas abiertas las corrige el docente. Para elegirla, cambiá el tipo a Práctico."
     },
     "ui": {
       "difficultyCarousel": {

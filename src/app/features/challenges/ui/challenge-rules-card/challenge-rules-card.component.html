@@ -10,15 +10,32 @@
   <div class="grid2">
     <div class="field">
       <div class="lbl">{{ 'challengeCreate.rules.gradingLabel' | t }}</div>
-      <generic-select
-        [label]="'challengeCreate.rules.gradingLabel' | t"
-        [labelHidden]="true"
-        [options]="options().gradingMode"
-        [value]="settings().gradingMode"
-        [disabled]="disabled() || gradingLocked()"
-        [error]="validationErrors()['gradingMode'] || ''"
-        (valueChange)="updateGradingMode($event)"
-      />
+      <!-- A disabled select cannot be hovered nor focused: while the type locks it, this anchor lets
+           the tooltip explain why, by mouse and keyboard. -->
+      <generic-tooltip
+        class="grading-tip"
+        position="top"
+        [text]="'challengeCreate.rules.gradingLockedTheoretical' | t"
+        [disabled]="!gradingLocked()"
+      >
+        <span
+          class="grading-anchor"
+          [class.locked]="gradingLocked()"
+          [attr.tabindex]="gradingLocked() ? 0 : null"
+          [attr.role]="gradingLocked() ? 'group' : null"
+          [attr.aria-label]="gradingLocked() ? ('challengeCreate.rules.gradingLabel' | t) : null"
+        >
+          <generic-select
+            [label]="'challengeCreate.rules.gradingLabel' | t"
+            [labelHidden]="true"
+            [options]="options().gradingMode"
+            [value]="settings().gradingMode"
+            [disabled]="disabled() || gradingLocked()"
+            [error]="validationErrors()['gradingMode'] || ''"
+            (valueChange)="updateGradingMode($event)"
+          />
+        </span>
+      </generic-tooltip>
       <div class="hint" id="gradingHelp" role="tooltip">{{ gradingHint() }}</div>
     </div>
 
