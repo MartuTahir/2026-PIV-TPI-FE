@@ -58,8 +58,9 @@
             [ariaExpanded]="exportOpen()"
             [ariaControls]="exportOpen() ? 'question-export-options' : null"
             (click)="toggleExport()"
+            (keydown.escape)="closeExport($event)"
           >
-            <generic-icon name="logout" [size]="16" />
+            <generic-icon name="upload" [size]="16" />
             {{ 'theoryBankUi.export.open' | t }}
           </generic-button>
         </div>
@@ -78,15 +79,26 @@
               [value]="exportFormat()"
               [disabled]="exporting()"
               (valueChange)="selectExportFormat($event)"
+              (keydown.escape)="closeExport($event)"
             />
             <div class="file-actions">
-              <generic-button variant="primary" [disabled]="exporting()" (click)="downloadBank()">
+              <generic-button
+                variant="primary"
+                [disabled]="exporting()"
+                (click)="downloadBank()"
+                (keydown.escape)="closeExport($event)"
+              >
                 {{
                   (exporting() ? 'theoryBankUi.export.downloading' : 'theoryBankUi.export.download')
                     | t
                 }}
               </generic-button>
-              <generic-button variant="ghost" [disabled]="exporting()" (click)="toggleExport()">
+              <generic-button
+                variant="ghost"
+                [disabled]="exporting()"
+                (click)="closeExport()"
+                (keydown.escape)="closeExport($event)"
+              >
                 {{ 'theoryBankUi.export.cancel' | t }}
               </generic-button>
             </div>
@@ -125,12 +137,14 @@
     </ol>
   </generic-card>
 
+  <!-- The kit's alert announces export failures; do not repeat them in the polite live region. -->
+  @if (exportFailureMessage(); as message) {
+    <generic-callout tone="danger" [title]="'theoryBankUi.export.failedTitle' | t">
+      <p>{{ message }}</p>
+    </generic-callout>
+  }
+
   <div class="status" aria-live="polite">
-    @if (exportFailure(); as reason) {
-      <generic-callout tone="danger" [title]="'theoryBankUi.export.failedTitle' | t">
-        <p>{{ reason | t }}</p>
-      </generic-callout>
-    }
     @if (templateFailed()) {
       <generic-callout tone="danger" [title]="'theoryBankUi.import.template.failedTitle' | t">
         <p>{{ 'theoryBankUi.import.template.failed' | t }}</p>

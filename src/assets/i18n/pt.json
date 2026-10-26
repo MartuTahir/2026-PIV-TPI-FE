@@ -66,6 +66,8 @@
       "action": "Voltar ao início"
     },
     "byCode": {
+      "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Este formato não preserva todas as perguntas ou seus critérios. Escolha JSON para baixar o banco completo.",
+      "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "Não foi possível baixar o banco: ele ultrapassa o limite de {{ max }} perguntas por exportação. Fale com quem administra o curso para continuar.",
       "FRONTEND_KIND_UNKNOWN": "O frontend escolhido não está disponível. Atualize a página e escolha uma opção da lista.",
       "FRONTEND_KIND_REQUIRES_JAVA": "O frontend escolhido só pode ser usado com desafios Java. Escolha Java ou “Sem frontend”.",
       "NOTIFICATIONS_MAIL_NOT_FOUND": "Não encontramos envio de e-mail cadastrado para esse evento. Verifique se o evento está correto.",
@@ -21264,7 +21266,7 @@
       "file": {
         "title": "Escolha uma ação",
         "choose": "Importar",
-        "hint": ".json, .xlsx, .csv, .gift, .xml",
+        "hint": "Um arquivo .json, .xlsx, .csv, .gift, .xml ou .txt, de até {{ maxSize }} e {{ maxQuestions }} perguntas.",
         "selected": "Arquivo escolhido:",
         "remove": "Remover",
         "send": "Confirmar importação",
@@ -21342,11 +21344,7 @@
         "csv": "CSV",
         "gift": "Moodle GIFT",
         "xml": "Moodle XML"
-      },
-      "lossy": "Este formato não preserva todas as perguntas ou seus critérios. Escolha JSON para baixar o banco completo.",
-      "limit": "O download permite até 200 perguntas. Reduza o banco ou exporte um conjunto menor.",
-      "forbidden": "Você não tem permissão para exportar as perguntas deste curso.",
-      "failed": "Não foi possível baixar o banco. Tente novamente em alguns minutos."
+      }
     }
   },
   "theoryQuestion": {

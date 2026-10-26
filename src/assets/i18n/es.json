@@ -66,6 +66,8 @@
       "action": "Volver al inicio"
     },
     "byCode": {
+      "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Ese formato no conserva todas las preguntas o sus criterios. Elegí JSON para descargar el banco completo.",
+      "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "No se pudo descargar el banco: supera el máximo de {{ max }} preguntas por exportación. Consultá con quien administra el curso para continuar.",
       "FRONTEND_KIND_UNKNOWN": "El frontend elegido no está disponible. Recargá la página y elegí una opción del listado.",
       "FRONTEND_KIND_REQUIRES_JAVA": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
       "PRACTICAL_TEST_SOURCE_MISPLACED": "Los tests privados solo pueden estar dentro de la carpeta tests del repositorio, no en src/test ni en test. Mové el archivo a tests/src/test/java/ar/edu/utn/hidden/ y volvé a guardar.",
@@ -21264,7 +21266,7 @@
       "file": {
         "title": "Elegí una acción",
         "choose": "Importar",
-        "hint": ".json, .xlsx, .csv, .gift, .xml",
+        "hint": "Un archivo .json, .xlsx, .csv, .gift, .xml o .txt, de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
         "selected": "Archivo elegido:",
         "remove": "Quitar",
         "send": "Confirmar importación",
@@ -21342,11 +21344,7 @@
         "csv": "CSV",
         "gift": "Moodle GIFT",
         "xml": "Moodle XML"
-      },
-      "lossy": "Ese formato no conserva todas las preguntas o sus criterios. Elegí JSON para descargar el banco completo.",
-      "limit": "La descarga admite hasta 200 preguntas. Reducí el banco o exportá un conjunto más pequeño.",
-      "forbidden": "No tenés permiso para exportar las preguntas de este curso.",
-      "failed": "No pudimos descargar el banco. Volvé a intentar en unos minutos."
+      }
     }
   },
   "theoryQuestion": {

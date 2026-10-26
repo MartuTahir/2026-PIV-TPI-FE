@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,6 +14,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+
+import { finalize } from 'rxjs';
+
 import {
   GenericButton,
   GenericCallout,
@@ -27,11 +31,10 @@ import {
   GenericTableColumn,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
-import { finalize } from 'rxjs';
 
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ExportService } from '../../../../../core/services/export.service';
-import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import {
   QUESTION_EXPORT_FORMATS,
   QuestionFileExportService,
@@ -78,8 +81,8 @@ export const OPEN_EXISTING_ACTION = 'open';
  * texts talk of questions instead of rows.
  *
  * Accessibility: the picker is the kit's `GenericImportButton` (a native, focusable control), the
- * file is sent with a labelled button instead of on drop, and every message lives in an
- * `aria-live` region that is always in the page, so screen readers announce it. When the button
+ * file is sent with a labelled button instead of on drop. Import messages use the persistent
+ * polite live region; export errors use a separate alert to avoid duplicate announcements. When the button
  * that has the focus leaves the page (import, remove, import another), the focus moves to the
  * heading of what comes next instead of falling back to the top of the page.
  */
@@ -109,6 +112,7 @@ export class QuestionImportPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
   private readonly cohortId = routeCohortId();
 
   /** Heading of the file step: the focus goes back to it when the staged file leaves the page. */
@@ -134,10 +138,20 @@ export class QuestionImportPageComponent {
   private readonly _templateFailed = signal(false);
   private readonly _source = signal<QuestionImportSource>('sheet');
 
-  readonly exportOpen = signal(false);
-  readonly exporting = signal(false);
-  readonly exportFormat = signal<QuestionExportFormat>('json');
-  readonly exportFailure = signal<string | undefined>(undefined);
+  private readonly _exportOpen = signal(false);
+  private readonly _exporting = signal(false);
+  private readonly _exportFormat = signal<QuestionExportFormat>('json');
+  private readonly _exportFailure = signal<unknown>(undefined);
+
+  readonly exportOpen = this._exportOpen.asReadonly();
+  readonly exporting = this._exporting.asReadonly();
+  readonly exportFormat = this._exportFormat.asReadonly();
+  readonly exportFailure = this._exportFailure.asReadonly();
+  readonly exportFailureMessage = computed(() => {
+    this.i18n.lang();
+    const error = this.exportFailure();
+    return error === undefined ? undefined : userErrorMessage(error, this.i18n);
+  });
   readonly exportFormats = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return QUESTION_EXPORT_FORMATS.map(value => ({
@@ -149,16 +163,23 @@ export class QuestionImportPageComponent {
   /** Shows the inline format picker without starting a download. */
   toggleExport(): void {
     if (this.exporting() || this.submitting()) return;
-    this.exportOpen.update(open => !open);
-    if (!this.exportOpen()) {
-      afterNextRender(() => this.exportTrigger()?.focus(), { injector: this.injector });
-    }
+    if (this.exportOpen()) this.closeExport();
+    else this._exportOpen.set(true);
+  }
+
+  /** Closes the format picker and returns keyboard focus to its trigger. */
+  closeExport(event?: Event): void {
+    if (!this.exportOpen() || this.exporting()) return;
+    event?.stopPropagation();
+    this._exportOpen.set(false);
+    afterNextRender(() => this.exportTrigger()?.focus(), { injector: this.injector });
   }
 
   /** Keeps only a format the backend supports. */
   selectExportFormat(value: string): void {
+    if (this.exporting()) return;
     const format = QUESTION_EXPORT_FORMATS.find(candidate => candidate === value);
-    if (format) this.exportFormat.set(format);
+    if (format) this._exportFormat.set(format);
   }
 
   /** Downloads the complete bank in the selected format. */
@@ -166,12 +187,23 @@ export class QuestionImportPageComponent {
     const cohortId = this.cohortId();
     if (!cohortId || this.exporting() || this.submitting()) return;
     const format = this.exportFormat();
-    this.exporting.set(true);
-    this.exportFailure.set(undefined);
+    this._exporting.set(true);
+    this._exportFailure.set(undefined);
     this.exports
       .exportFile(cohortId, format)
       .pipe(
-        finalize(() => this.exporting.set(false)),
+        finalize(() => {
+          this._exporting.set(false);
+          if (!this.destroyRef.destroyed) {
+            afterNextRender(
+              () => {
+                if (this.document.activeElement === this.document.body)
+                  this.exportTrigger()?.focus();
+              },
+              { injector: this.injector },
+            );
+          }
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
@@ -179,18 +211,7 @@ export class QuestionImportPageComponent {
           const timestamp = new Date().toISOString().replaceAll(/[:.]/g, '');
           this.files.saveBlob(blob, `bank_items_export_${timestamp}.${format}`);
         },
-        error: (error: unknown) => {
-          const status = httpStatusOf(error);
-          const reason =
-            status === 422
-              ? 'lossy'
-              : status === 400
-                ? 'limit'
-                : status === 403
-                  ? 'forbidden'
-                  : 'failed';
-          this.exportFailure.set(`theoryBankUi.export.${reason}`);
-        },
+        error: (error: unknown) => this._exportFailure.set(error),
       });
   }
 
@@ -359,8 +380,8 @@ export class QuestionImportPageComponent {
     if (!file) {
       return;
     }
-    this.exportOpen.set(false);
-    this.exportFailure.set(undefined);
+    this._exportOpen.set(false);
+    this._exportFailure.set(undefined);
     const problem = importFileProblem(file);
     this._fileProblem.set(problem);
     this._selectedFile.set(problem ? undefined : file);

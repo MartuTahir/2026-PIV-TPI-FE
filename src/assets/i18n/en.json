@@ -66,6 +66,8 @@
       "action": "Back to start"
     },
     "byCode": {
+      "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "This format cannot preserve every question or grading rule. Choose JSON for a complete backup.",
+      "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "The question bank exceeds the export limit of {{ max }} questions, so it could not be downloaded. Contact the course administrator to continue.",
       "FRONTEND_KIND_UNKNOWN": "The selected frontend is unavailable. Reload the page and choose an option from the list.",
       "FRONTEND_KIND_REQUIRES_JAVA": "The selected frontend can only be used with Java challenges. Choose Java or “No frontend”.",
       "PRACTICAL_TEST_SOURCE_MISPLACED": "Private tests can only live inside the repository tests folder, not in src/test or test. Move the file to tests/src/test/java/ar/edu/utn/hidden/ and save again.",
@@ -21264,7 +21266,7 @@
       "file": {
         "title": "Choose an action",
         "choose": "Import",
-        "hint": ".json, .xlsx, .csv, .gift, .xml",
+        "hint": "A .json, .xlsx, .csv, .gift, .xml or .txt file, up to {{ maxSize }} and {{ maxQuestions }} questions.",
         "selected": "Chosen file:",
         "remove": "Remove",
         "send": "Confirm import",
@@ -21342,11 +21344,7 @@
         "csv": "CSV",
         "gift": "Moodle GIFT",
         "xml": "Moodle XML"
-      },
-      "lossy": "This format cannot preserve every question or grading rule. Choose JSON for a complete backup.",
-      "limit": "A download supports up to 200 questions. Reduce the bank or export a smaller set.",
-      "forbidden": "You do not have permission to export this course bank.",
-      "failed": "We could not download the bank. Try again in a few minutes."
+      }
     }
   },
   "theoryQuestion": {

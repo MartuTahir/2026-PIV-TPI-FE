@@ -1,5 +1,4 @@
-import { I18nPort } from '../../../../../core/i18n';
-import { provideSpanishI18n, provideSwitchableI18n } from '../../../../../core/i18n/i18n-testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -11,7 +10,18 @@ import {
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
+import { I18nPort } from '../../../../../core/i18n';
+import {
+  englishI18n,
+  portugueseI18n,
+  provideSpanishI18n,
+  provideSwitchableI18n,
+} from '../../../../../core/i18n/i18n-testing';
+import {
+  ApiError,
+  problemSlug,
+  ProblemDetails,
+} from '../../../../../core/models/problem-details.model';
 import { ExportService } from '../../../../../core/services/export.service';
 import {
   QuestionImportResult,
@@ -45,6 +55,24 @@ describe('QuestionImportPageComponent (HU108)', () => {
   });
 
   const csv = (name = 'preguntas.csv'): File => new File(['type,statement\n'], name);
+
+  const exportError = (
+    status: number,
+    code?: string,
+    params: Record<string, unknown> = {},
+  ): ApiError => {
+    const problem: ProblemDetails = {
+      type: 'about:blank',
+      title: 'Internal export failure',
+      status,
+      detail: 'Private backend detail',
+      instance: '/internal/export',
+      requestId: 'export-test',
+      code,
+      params,
+    };
+    return new ApiError(problem, problemSlug(problem));
+  };
 
   /** What the page says about a file of another format. */
   const EXTENSION_TEXT = 'Tiene que ser un archivo .xlsx, .csv, .json, .xml, .gift o .txt.';
@@ -186,11 +214,179 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(exportFile).toHaveBeenCalledTimes(1);
     expect(page.exporting()).toBe(true);
 
-    pending.error(new ApiError({ status: 422, title: 'Internal detail' } as ProblemDetails, null));
+    pending.error(exportError(422, 'THEORY_ITEM_EXPORT_NOT_REPRESENTABLE'));
     refresh();
     expect(page.exporting()).toBe(false);
     expect(pageText()).toContain('Elegí JSON');
-    expect(pageText()).not.toContain('Internal detail');
+    expect(pageText()).not.toContain('Private backend detail');
+  });
+
+  it('shows the import size and question limits before choosing a file', () => {
+    render();
+
+    expect(pageText()).toContain('.json, .xlsx, .csv, .gift, .xml o .txt');
+    expect(pageText()).toContain('hasta 1 MB y 200 preguntas');
+    expect(pageText()).not.toContain('{{');
+  });
+
+  it('uses the export limit supplied by the error contract, not a fixed number', () => {
+    exportFile.mockReturnValue(
+      throwError(() => exportError(400, 'THEORY_ITEM_EXPORT_TOO_MANY_ITEMS', { max: 37 })),
+    );
+    const page = render();
+
+    page.downloadBank();
+    refresh();
+
+    expect(pageText()).toContain('máximo de 37 preguntas por exportación');
+    expect(pageText()).not.toContain('exportá un conjunto más pequeño');
+    expect(pageText()).not.toContain('Private backend detail');
+    expect(saveBlob).not.toHaveBeenCalled();
+    expect(page.exporting()).toBe(false);
+  });
+
+  it.each([400, 403, 500])('uses the shared message for an uncoded %s export failure', status => {
+    exportFile.mockReturnValue(throwError(() => exportError(status)));
+    const page = render();
+
+    page.downloadBank();
+    refresh();
+
+    const key = `errors.byStatus.${status >= 500 ? '5xx' : status}`;
+    const text = pageText();
+    expect(text).toContain(TestBed.inject(I18nPort).t(key));
+    expect(text).not.toContain('máximo de');
+    expect(text).not.toContain('Private backend detail');
+    expect(text).not.toContain('Internal export failure');
+    expect(saveBlob).not.toHaveBeenCalled();
+    expect(page.exporting()).toBe(false);
+  });
+
+  it('hides unstructured HTTP and unexpected error details', () => {
+    exportFile.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 500, error: 'Private server output' })),
+    );
+    const page = render();
+    page.downloadBank();
+    refresh();
+    expect(pageText()).toContain(TestBed.inject(I18nPort).t('errors.byStatus.5xx'));
+    expect(pageText()).not.toContain('Private server output');
+
+    exportFile.mockReturnValueOnce(throwError(() => new Error('Private exception message')));
+    page.downloadBank();
+    refresh();
+    expect(pageText()).toContain(TestBed.inject(I18nPort).t('errors.unexpected'));
+    expect(pageText()).not.toContain('Private exception message');
+  });
+
+  it.each([
+    { language: 'English', i18n: englishI18n, text: 'export limit of 37 questions' },
+    { language: 'Portuguese', i18n: portugueseI18n, text: 'limite de 37 perguntas' },
+  ])('translates the export limit in $language', ({ i18n, text }) => {
+    TestBed.overrideProvider(I18nPort, { useValue: i18n() });
+    exportFile.mockReturnValue(
+      throwError(() => exportError(400, 'THEORY_ITEM_EXPORT_TOO_MANY_ITEMS', { max: 37 })),
+    );
+    const page = render();
+    page.downloadBank();
+
+    expect(page.exportFailureMessage()).toContain(text);
+    expect(page.exportFailureMessage()).not.toContain('{{');
+  });
+
+  it.each([
+    { action: 'Escape', target: 'select' },
+    { action: 'Escape', target: 'Descargar' },
+    { action: 'Escape', target: 'Cancelar' },
+    { action: 'Cancel', target: 'Cancelar' },
+  ])(
+    'closes the export picker with $action on $target and returns focus to its trigger',
+    async ({ action, target }) => {
+      render();
+      const root = fixture.nativeElement as HTMLElement;
+      const trigger = Array.from(root.querySelectorAll('button')).find(
+        button => button.textContent?.trim() === 'Exportar',
+      )!;
+      trigger.click();
+      refresh();
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(trigger.getAttribute('aria-controls')).toBe('question-export-options');
+      const control =
+        target === 'select'
+          ? root.querySelector<HTMLSelectElement>('#question-export-options select')!
+          : Array.from(
+              root.querySelectorAll<HTMLButtonElement>('#question-export-options button'),
+            ).find(button => button.textContent?.trim() === target)!;
+      control.focus();
+      if (action === 'Escape') {
+        control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      } else {
+        control.click();
+      }
+      refresh();
+      await fixture.whenStable();
+
+      expect(root.querySelector('#question-export-options')).toBeNull();
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(trigger.getAttribute('aria-controls')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(exportFile).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([false, true])(
+    'restores focus after an export only if the user has not moved it (moved: %s)',
+    async moved => {
+      const pending = new Subject<Blob>();
+      exportFile.mockReturnValue(pending);
+      const page = render();
+      page.toggleExport();
+      refresh();
+      const root = fixture.nativeElement as HTMLElement;
+      const buttons = Array.from(root.querySelectorAll('button'));
+      const trigger = buttons.find(button => button.textContent?.trim() === 'Exportar')!;
+      const download = buttons.find(button => button.textContent?.trim() === 'Descargar')!;
+      const other = buttons.find(
+        button => button.textContent?.trim() === 'Descargar plantilla de Excel',
+      )!;
+      download.focus();
+      download.click();
+      refresh();
+      // jsdom keeps disabled buttons focused; move through an enabled control to
+      // reproduce the browser's body focus without changing production behavior.
+      other.focus();
+      if (!moved) other.blur();
+      expect(document.activeElement).toBe(moved ? other : document.body);
+      pending.error(exportError(500));
+      refresh();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(moved ? other : trigger);
+    },
+  );
+
+  it('cancels the export when leaving the page without restoring focus on a destroyed view', () => {
+    const pending = new Subject<Blob>();
+    exportFile.mockReturnValue(pending);
+    const page = render();
+    page.downloadBank();
+    expect(pending.observed).toBe(true);
+
+    expect(() => fixture.destroy()).not.toThrow();
+    expect(pending.observed).toBe(false);
+  });
+
+  it('announces export failures through one alert outside the polite import live region', () => {
+    exportFile.mockReturnValue(throwError(() => exportError(500)));
+    const page = render();
+    page.downloadBank();
+    refresh();
+    const root = fixture.nativeElement as HTMLElement;
+    const alert = root.querySelector('[role="alert"]');
+
+    expect(alert?.textContent).toContain('No se descargó el banco');
+    expect(alert?.closest('[aria-live]')).toBeNull();
+    expect(root.querySelector('.status')?.getAttribute('aria-live')).toBe('polite');
   });
 
   it('offers the Excel template first and the CSV second, both from the backend', () => {

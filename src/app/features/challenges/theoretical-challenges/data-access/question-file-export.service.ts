@@ -1,7 +1,10 @@
 import { Injectable, inject } from '@angular/core';
+
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { mapBlobProblem } from '../../../../core/http/blob-problem';
+import { I18nPort } from '../../../../core/i18n';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import { ITEMS_PATH } from './theory-bank.service';
 
@@ -13,11 +16,15 @@ export type QuestionExportFormat = (typeof QUESTION_EXPORT_FORMATS)[number];
 @Injectable({ providedIn: 'root' })
 export class QuestionFileExportService {
   private readonly http = inject(HttpGenericService);
+  private readonly i18n = inject(I18nPort);
 
   exportFile(cohortId: string, format: QuestionExportFormat): Observable<Blob> {
-    return this.http.getBlob(`${ITEMS_PATH}/export`, {
-      params: { cohortId, format },
-      context: inlineErrors(),
-    });
+    return mapBlobProblem(
+      this.http.getBlob(`${ITEMS_PATH}/export`, {
+        params: { cohortId, format },
+        context: inlineErrors(),
+      }),
+      this.i18n,
+    );
   }
 }
