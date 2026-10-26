@@ -41,6 +41,7 @@ import type {
   BackendNodePatch,
   BackendNodeRequest,
   BackendNodeResponse,
+  BackendRoadmapResponse,
   BackendRuleTreeRequest,
   BackendRulesRequest,
   BackendRulesResponse,
@@ -74,6 +75,25 @@ const FIXTURE_E_WIRE: Wire<BackendRuleTreeRequest>['rule'] = {
     { op: 'OR', operands: [{ element_id: 'n-2' }, { element_id: 'n-4' }] },
   ],
   min_xp: 200,
+};
+
+/** A theoretical challenge saved with neither a description nor a lives policy. */
+const WIRE_BARE_CHALLENGE: Wire<BackendNodeResponse> = {
+  id: 'n-2',
+  type: 'THEORETICAL_CHALLENGE',
+  name: 'Cuestionario',
+  sort_order: 2,
+  mandatory: true,
+  challenge_id: 'ch-2',
+};
+
+/** The teacher read of c-1 with n-2 as {@link WIRE_BARE_CHALLENGE}; n-1 and n-3 as usual. */
+const WIRE_ROADMAP_BARE_CHALLENGE: Wire<BackendRoadmapResponse> = {
+  ...WIRE_ROADMAP,
+  sections: WIRE_ROADMAP.sections.map(section => ({
+    ...section,
+    nodes: section.nodes.map(node => (node.id === 'n-2' ? WIRE_BARE_CHALLENGE : node)),
+  })),
 };
 
 /** A relation as `RelationDtos.RelationResponse` serializes it. */
@@ -149,16 +169,16 @@ describe('HttpRoadmapAdapter wire contract (editor writes)', () => {
     return http.expectOne({ method, url: `${API_ROADMAP}${path}` });
   }
 
-  /** Answers the teacher read of course c-1 (primary roadmap r-1). */
-  function flushRoadmapRead(): void {
-    expectRequest('GET', '/courses/c-1').flush(envelope(WIRE_ROADMAP));
+  /** Answers the teacher read of course c-1 (primary roadmap r-1), with `wire` as the roadmap. */
+  function flushRoadmapRead(wire: Wire<BackendRoadmapResponse> = WIRE_ROADMAP): void {
+    expectRequest('GET', '/courses/c-1').flush(envelope(wire));
   }
 
   /** Reads the roadmap, as every screen does before editing, and returns it mapped. */
-  function readRoadmap(): Roadmap {
+  function readRoadmap(wire: Wire<BackendRoadmapResponse> = WIRE_ROADMAP): Roadmap {
     let roadmap: Roadmap | undefined;
     adapter.getRoadmap('c-1').subscribe(read => (roadmap = read));
-    flushRoadmapRead();
+    flushRoadmapRead(wire);
     if (!roadmap) throw new Error('the roadmap read did not emit');
     return roadmap;
   }
@@ -780,6 +800,11 @@ describe('HttpRoadmapAdapter wire contract (editor writes)', () => {
    * (a field it omits is cleared).
    */
   describe('PATCH or PUT /nodes/{nodeId} (edit the data of a node)', () => {
+    /** «Guardar datos» with the saved name and mandatory flag, as the graph editor builds it. */
+    function unchanged(node: EditableActivity): NewActivity {
+      return editedNodeWith(node, { name: node.name, isMandatory: node.isMandatory });
+    }
+
     /*
      * Contract: re-read, then PATCH `BackendNodePatch` with only the fields that differ from the
      * saved node (`nodePatchFor`); positions, window and limits never travel on it.
@@ -842,29 +867,113 @@ describe('HttpRoadmapAdapter wire contract (editor writes)', () => {
     });
 
     /*
-     * Contract (current code): the editor seeds a missing description as '' and a non-challenge
-     * lives policy as STANDARD, so they differ from the saved exam and travel (`newNodeFromEditor`
-     * says the backend rejects a lives policy outside challenges: unverified for the PATCH).
-     * Given «Guardar datos» on the exam n-3 without changing anything
-     * When the adapter saves it
-     * Then a PATCH `{ lives_policy: 'STANDARD', description: '' }` goes out anyway.
+     * Contract: the editor seeds a missing description or link as '' and a lives policy as
+     * STANDARD; `nodePatchFor` compares them normalized (blank = none, STANDARD = none), and a
+     * type without lives never sends one (`newNodeFromEditor`: the backend rejects it there).
+     * Given «Guardar datos» without changes on the reading n-1 (no description, no link) and on
+     * the exam n-3 (no description, no lives policy)
+     * When the adapter saves each one
+     * Then only the re-reads go out, and each node is emitted as it was read.
      */
-    it('PATCHes the editor seeds of an unchanged exam: empty description, STANDARD lives', () => {
-      const current = editableNode(readRoadmap(), 'n-3');
+    it('sends no PATCH for an unchanged reading or exam: the editor seeds are not changes', () => {
+      const roadmap = readRoadmap();
+
+      for (const id of ['n-1', 'n-3']) {
+        const current = editableNode(roadmap, id);
+        let saved: Activity | undefined;
+        adapter
+          .updateActivity('c-1', 's-1', id, unchanged(current))
+          .subscribe(activity => (saved = activity));
+        flushRoadmapRead();
+
+        http.expectNone(`${API_ROADMAP}/nodes/${id}`);
+        expect(saved).toEqual(current);
+      }
+    });
+
+    /*
+     * Contract: on a challenge, STANDARD is what a missing lives policy means (`Activity`
+     * `livesPolicy`), so the editor's STANDARD seed is no change either (`nodePatchFor`).
+     * Given «Guardar datos» without changes on a theoretical challenge saved with neither a
+     * description nor a lives policy
+     * When the adapter saves it
+     * Then no PATCH /nodes/n-2 goes out.
+     */
+    it('sends no PATCH for an unchanged challenge saved without description or lives policy', () => {
+      const current = editableNode(readRoadmap(WIRE_ROADMAP_BARE_CHALLENGE), 'n-2');
+
+      adapter.updateActivity('c-1', 's-1', 'n-2', unchanged(current)).subscribe();
+      flushRoadmapRead(WIRE_ROADMAP_BARE_CHALLENGE);
+
+      http.expectNone(`${API_ROADMAP}/nodes/n-2`);
+    });
+
+    /*
+     * Contract: normalizing never hides a real change: clearing a saved description still goes,
+     * as `''`, and a link typed on a reading goes as `resource_url` (`nodePatchFor`).
+     * Given the teacher empties the description of n-2, then types a link on the reading n-1
+     * When the adapter saves each edit
+     * Then the PATCHes are `{ description: '' }` and `{ resource_url }` alone.
+     */
+    it('PATCHes a cleared description as an empty string and a typed link', () => {
+      const roadmap = readRoadmap();
+      const link = 'https://example.test/guia.pdf';
+
       adapter
-        .updateActivity(
-          'c-1',
-          's-1',
-          'n-3',
-          editedNodeWith(current, { name: current.name, isMandatory: current.isMandatory }),
-        )
+        .updateActivity('c-1', 's-1', 'n-2', {
+          ...unchanged(editableNode(roadmap, 'n-2')),
+          description: '',
+        })
         .subscribe();
       flushRoadmapRead();
+      const cleared = expectRequest('PATCH', '/nodes/n-2');
+      const clearedBody: Wire<BackendNodePatch> = { description: '' };
+      expect(sentJson(cleared)).toEqual(clearedBody);
+      cleared.flush(envelope({ ...WIRE_ROADMAP.sections[0].nodes[1], description: '' }));
 
-      const request = expectRequest('PATCH', '/nodes/n-3');
-      const expected: Wire<BackendNodePatch> = { lives_policy: 'STANDARD', description: '' };
-      expect(sentJson(request)).toEqual(expected);
-      request.flush(envelope(WIRE_ROADMAP.sections[0].nodes[2]));
+      adapter
+        .updateActivity('c-1', 's-1', 'n-1', {
+          ...unchanged(editableNode(roadmap, 'n-1')),
+          resourceUrl: link,
+        })
+        .subscribe();
+      flushRoadmapRead();
+      const linked = expectRequest('PATCH', '/nodes/n-1');
+      const linkedBody: Wire<BackendNodePatch> = { resource_url: link };
+      expect(sentJson(linked)).toEqual(linkedBody);
+      linked.flush(envelope({ ...WIRE_ROADMAP.sections[0].nodes[0], resource_url: link }));
+    });
+
+    /*
+     * Contract: a lives policy other than STANDARD is a change on a challenge and goes alone; on a
+     * type without lives (an exam) it is never sent, whatever the caller passes (T-41.3).
+     * Given the bare challenge n-2 switched to RECOVERY, then the exam n-3 given RECOVERY
+     * When the adapter saves each edit
+     * Then n-2 gets the PATCH `{ lives_policy: 'RECOVERY' }` and n-3 no PATCH at all.
+     */
+    it('PATCHes a new lives policy on a challenge, never on an exam', () => {
+      const roadmap = readRoadmap(WIRE_ROADMAP_BARE_CHALLENGE);
+
+      adapter
+        .updateActivity('c-1', 's-1', 'n-2', {
+          ...unchanged(editableNode(roadmap, 'n-2')),
+          livesPolicy: 'RECOVERY',
+        })
+        .subscribe();
+      flushRoadmapRead(WIRE_ROADMAP_BARE_CHALLENGE);
+      const challenge = expectRequest('PATCH', '/nodes/n-2');
+      const expected: Wire<BackendNodePatch> = { lives_policy: 'RECOVERY' };
+      expect(sentJson(challenge)).toEqual(expected);
+      challenge.flush(envelope({ ...WIRE_BARE_CHALLENGE, lives_policy: 'RECOVERY' }));
+
+      adapter
+        .updateActivity('c-1', 's-1', 'n-3', {
+          ...unchanged(editableNode(roadmap, 'n-3')),
+          livesPolicy: 'RECOVERY',
+        })
+        .subscribe();
+      flushRoadmapRead(WIRE_ROADMAP_BARE_CHALLENGE);
+      http.expectNone(`${API_ROADMAP}/nodes/n-3`);
     });
 
     /*

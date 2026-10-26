@@ -285,15 +285,24 @@ describe('RequirementsPickerPage flows: unit candidates', () => {
     expect(candidate(child.page, 'u5')).toMatchObject(containment);
   });
 
-  // Suspected gap in the prerequisite policy: «Laboratorio» requiring «Proyecto», which requires
-  // «Redes», which cannot be completed without the nodes of «Laboratorio», is a deadlock. The
-  // policy has no edge from a node to the prerequisites of its own unit, so it offers u4 to z5.
+  // A subsection opens only inside its open unit (prerequisite policy, unit gate): «Laboratorio»
+  // requiring «Proyecto», which requires «Redes», which cannot be completed without the nodes of
+  // «Laboratorio», is a deadlock nobody could ever unlock.
   // Given the subsection «Laboratorio» as owner
-  // When «Proyecto» (requires the parent «Redes») is read
-  // Then it should be refused as a cycle; today it is offered as eligible
-  it.todo(
-    'refuses a unit that requires the unit containing the owner (deadlock through containment)',
-  );
+  // When «Proyecto» (requires the parent «Redes») and «Seguridad» (requires «Proyecto») are read
+  // Then both are refused as a cycle, while an unrelated unit such as «Fundamentos» stays eligible
+  it('refuses a unit that requires the unit containing the owner (deadlock through containment)', () => {
+    const { page } = unitOwner('z5');
+
+    for (const id of ['u4', 'u6']) {
+      expect(candidate(page, id)).toMatchObject({
+        eligible: false,
+        short: 'Crearía una dependencia circular',
+        full: 'formaría un ciclo de prerrequisitos',
+      });
+    }
+    expect(candidate(page, 'u1')).toMatchObject({ eligible: true, short: '', full: '' });
+  });
 
   // One click on a row picks it, a second one takes it out (screen doc, «Normal flow»), and a
   // screen reader hears which one changed.

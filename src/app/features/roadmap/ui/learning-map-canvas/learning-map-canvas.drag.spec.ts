@@ -474,9 +474,25 @@ describe('LearningMapCanvasComponent relation drag mechanics', () => {
     viewport().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   });
 
-  // Suspected bug (confirmed with a throwaway check): the auto-pan frame loop is only cancelled
-  // when the drag ends. If the canvas is destroyed mid-drag (tab change, route change), `step`
-  // keeps re-arming requestAnimationFrame forever on a destroyed view; DestroyRef only
-  // disconnects the ResizeObserver.
-  it.todo('cancels the auto-pan frame loop when the canvas is destroyed mid-drag');
+  // Rule: the auto-pan loop never outlives the canvas: destroying it mid-drag (tab or route
+  // change) cancels the pending frame (component: DestroyRef → cancelAutoPan).
+  // Given an 800 × 600 viewport and a drag from A resting near the right edge, already panning,
+  // When the canvas is destroyed and more frames go by,
+  // Then no frame is pending any more and the camera does not drift on the destroyed view.
+  it('cancels the auto-pan frame loop when the canvas is destroyed mid-drag', () => {
+    placeViewport(0, 0, 800, 600);
+    const a = centre('A');
+    pointer(handle('A'), 'pointerdown', a.x, a.y);
+    pointer(viewport(), 'pointermove', 790, 300);
+    vi.advanceTimersToNextFrame();
+    const panned = pan().x;
+    expect(panned).toBeLessThan(0);
+    expect(vi.getTimerCount()).toBe(1);
+
+    fixture.destroy();
+    vi.advanceTimersToNextFrame();
+
+    expect(vi.getTimerCount()).toBe(0);
+    expect(pan().x).toBe(panned);
+  });
 });

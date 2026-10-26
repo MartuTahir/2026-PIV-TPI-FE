@@ -41,6 +41,8 @@ export const ROADMAP_ROUTES: Routes = [
       {
         path: 'teacher/course/:id/requirements',
         title: () => inject(I18nPort).t('requirementsPicker.sideTitle'),
+        // Back, the sidebar or a link with unsaved prerequisites ask before discarding them.
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/requirements-picker-page/requirements-picker-page.component').then(
             m => m.RequirementsPickerPageComponent,
