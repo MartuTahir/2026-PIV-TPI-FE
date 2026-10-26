@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   inject,
   input,
@@ -10,7 +11,9 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
+  GenericCard,
   GenericConfirmModal,
   GenericIcon,
   GenericIconButton,
@@ -18,6 +21,7 @@ import {
   GenericRadioGroup,
   GenericRadioOption,
   GenericSpinner,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -53,196 +57,223 @@ import {
  */
 @Component({
   selector: 'app-inline-key-editor',
+  host: { '(document:fullscreenchange)': 'syncFullscreen()' },
   imports: [
     GenericButton,
+    GenericCard,
+    GenericBadge,
     GenericConfirmModal,
     GenericIcon,
     GenericIconButton,
     GenericInput,
     GenericRadioGroup,
     GenericSpinner,
+    GenericTitle,
     MonacoEditorComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="editor" aria-labelledby="inline-code-title">
+    <section
+      class="editor"
+      [class.editor-bugs-external]="isBugHunting() && !showBugList()"
+      aria-labelledby="inline-code-title"
+    >
       <h2 id="inline-code-title">{{ 'inlineAuthoring.codeTitle' | t }}</h2>
       <p class="hint">
         {{
           (isBugHunting() ? 'inlineAuthoring.codeHintBugs' : 'inlineAuthoring.codeHintBlanks') | t
         }}
       </p>
-      <div class="editor-pane">
-        @defer {
-          <app-monaco-editor
-            [value]="source()"
-            (valueChange)="sourceChange.emit($event)"
-            language="java"
-            [theme]="theme()"
-            [selectionActionLabel]="
-              (isBugHunting() ? 'inlineAuthoring.markBug' : 'inlineAuthoring.markBlank') | t
-            "
-            [showSelectionMenu]="!isBugHunting()"
-            [canActOnSelection]="canActOnSelection"
-            [highlightPattern]="isBugHunting() ? null : markerPattern"
-            [pickLineNumbers]="isBugHunting()"
-            [lineMarks]="bugMarks()"
-            [pendingLine]="isBugHunting() ? pendingStart() : null"
-            (selectionAction)="onSelectionAction($event)"
-            (lineNumberClick)="pickLine($event)"
-            (lineMarksChange)="moveBugs($event)"
-          />
-        } @placeholder {
-          <div class="hint">
-            <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
-          </div>
-        } @loading {
-          <div class="hint">
-            <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
-          </div>
-        }
+      <div class="editor-surface" #editorPane>
+        <generic-button
+          class="editor-fullscreen"
+          variant="secondary"
+          size="sm"
+          (click)="toggleFullscreen()"
+        >
+          {{
+            (isFullscreen() ? 'inlineAuthoring.exitFullscreen' : 'inlineAuthoring.fullscreen') | t
+          }}
+        </generic-button>
+        <div class="editor-pane">
+          @defer {
+            <app-monaco-editor
+              [value]="source()"
+              (valueChange)="sourceChange.emit($event)"
+              language="java"
+              [theme]="theme()"
+              [selectionActionLabel]="
+                (isBugHunting() ? 'inlineAuthoring.markBug' : 'inlineAuthoring.markBlank') | t
+              "
+              [showSelectionMenu]="!isBugHunting()"
+              [canActOnSelection]="canActOnSelection"
+              [highlightPattern]="isBugHunting() ? null : markerPattern"
+              [pickLineNumbers]="isBugHunting()"
+              [lineMarks]="bugMarks()"
+              [pendingLine]="isBugHunting() ? pendingStart() : null"
+              [autoHeight]="isFullscreen() ? null : codeAutoHeight"
+              (selectionAction)="onSelectionAction($event)"
+              (lineNumberClick)="pickLine($event)"
+              (lineMarksChange)="moveBugs($event)"
+            />
+          } @placeholder {
+            <div class="hint">
+              <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+            </div>
+          } @loading {
+            <div class="hint">
+              <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+            </div>
+          }
+        </div>
       </div>
 
       @if (isBugHunting()) {
-        <h3>{{ 'inlineAuthoring.bugsTitle' | t }}</h3>
-        @if (pendingStart(); as start) {
-          <p class="hint" aria-live="polite">
-            {{ 'inlineAttempt.bugs.pending' | t: { line: start } }}
-          </p>
-        }
-        @if (keyDraft().bugs.length === 0) {
-          <p class="hint">{{ 'inlineAuthoring.noBugs' | t }}</p>
-        } @else {
-          <ol class="items">
-            @for (bug of keyDraft().bugs; track bug.id; let index = $index) {
-              <li class="items-row">
-                <span>
-                  {{
-                    'inlineAuthoring.bugLines' | t: { n: index + 1, lines: rangeText(bug.lines) }
-                  }}
-                </span>
-                <button
-                  type="button"
-                  genericIconButton
-                  [attr.aria-label]="
-                    'inlineAuthoring.removeNamed'
-                      | t: { name: ('codeLines.rangeTag' | t: { range: index + 1 }) }
-                  "
-                  [attr.title]="'inlineAuthoring.remove' | t"
-                  (click)="removeBug(index)"
-                >
-                  <generic-icon name="close" [size]="16" />
-                </button>
-              </li>
-            }
-          </ol>
-        }
-      } @else {
-        <!-- Side by side, each one half of the width. -->
-        <div class="modes">
-          <generic-radio-group
-            name="answer-mode"
-            [label]="'inlineAuthoring.answerMode' | t"
-            [options]="answerModeOptions()"
-            [value]="keyDraft().answerMode"
-            (valueChange)="setAnswerMode($event)"
-          />
-          <generic-radio-group
-            name="scoring-mode"
-            [label]="'inlineAuthoring.scoringMode' | t"
-            [options]="scoringOptions()"
-            [value]="keyDraft().scoringMode"
-            (valueChange)="setScoringMode($event)"
-          />
-        </div>
-
-        @if (keyDraft().blanks.length === 0) {
-          <p class="hint">{{ 'inlineAuthoring.noBlanks' | t }}</p>
-        } @else if (isWritten()) {
-          <p class="hint">{{ 'inlineAuthoring.writtenHint' | t }}</p>
-        }
-        @for (blank of keyDraft().blanks; track blank.id; let blankIndex = $index) {
-          <fieldset class="blank">
-            <legend>{{ 'inlineAuthoring.blankLegend' | t: { n: blankIndex + 1 } }}</legend>
-            <!-- On the frame line, at the height of the legend and anchored to the right. -->
-            <button
-              type="button"
-              genericIconButton
-              class="blank-remove"
-              [attr.aria-label]="'inlineAuthoring.removeBlankNamed' | t: { n: blankIndex + 1 }"
-              [attr.title]="'inlineAuthoring.removeBlank' | t"
-              (click)="requestRemoveBlank(blankIndex)"
-            >
-              <generic-icon name="trash" [size]="16" />
-            </button>
-            @if (isWritten()) {
-              <generic-input
-                [label]="'inlineAuthoring.expectedAnswer' | t"
-                [value]="blank.correct"
-                (valueChange)="setExpected(blankIndex, $event)"
-              />
-              @for (text of blank.accepted; track $index; let textIndex = $index) {
-                <div class="items-row">
-                  <generic-input
-                    [label]="'inlineAuthoring.acceptedAnswer' | t: { n: textIndex + 1 }"
-                    [value]="text"
-                    (valueChange)="setAccepted(blankIndex, textIndex, $event)"
-                  />
+        @if (showBugList()) {
+          <h3>{{ 'inlineAuthoring.bugsTitle' | t }}</h3>
+          @if (pendingStart(); as start) {
+            <p class="hint" aria-live="polite">
+              {{ 'inlineAttempt.bugs.pending' | t: { line: start } }}
+            </p>
+          }
+          @if (keyDraft().bugs.length === 0) {
+            <p class="hint">{{ 'inlineAuthoring.noBugs' | t }}</p>
+          } @else {
+            <ol class="items">
+              @for (bug of keyDraft().bugs; track bug.id; let index = $index) {
+                <li class="items-row">
+                  <generic-badge tone="gold" appearance="soft" size="md">
+                    {{
+                      'inlineAuthoring.bugLines' | t: { n: index + 1, lines: rangeText(bug.lines) }
+                    }}
+                  </generic-badge>
                   <button
                     type="button"
                     genericIconButton
+                    size="md"
                     [attr.aria-label]="
                       'inlineAuthoring.removeNamed'
-                        | t: { name: ('inlineAuthoring.acceptedAnswer' | t: { n: textIndex + 1 }) }
+                        | t: { name: ('codeLines.rangeTag' | t: { range: index + 1 }) }
                     "
                     [attr.title]="'inlineAuthoring.remove' | t"
-                    (click)="removeAccepted(blankIndex, textIndex)"
+                    (click)="removeBug(index)"
                   >
                     <generic-icon name="close" [size]="16" />
                   </button>
-                </div>
+                </li>
               }
-              <generic-button variant="ghost" size="sm" (click)="addAccepted(blankIndex)">
-                {{ 'inlineAuthoring.addAccepted' | t }}
-              </generic-button>
-            } @else {
-              <!-- The options grow to the right and wrap when the row is full. -->
-              <div class="options">
-                <!-- The correct option is the code marked as the blank; every other one is wrong. -->
-                @let correctAt = correctIndex(blank);
-                @for (option of blank.options; track $index; let optionIndex = $index) {
-                  @let label =
-                    optionIndex === correctAt
-                      ? ('inlineAuthoring.correctOption' | t)
-                      : ('inlineAuthoring.wrongOption'
-                        | t: { n: wrongNumber(optionIndex, correctAt) });
-                  <div class="option">
+            </ol>
+          }
+        }
+      } @else {
+        <generic-card class="answer-settings" stack>
+          <generic-title [level]="3">{{ 'inlineAuthoring.responseAndScoring' | t }}</generic-title>
+          <div class="modes">
+            <generic-radio-group
+              name="answer-mode"
+              [label]="'inlineAuthoring.answerMode' | t"
+              [options]="answerModeOptions()"
+              [value]="keyDraft().answerMode"
+              (valueChange)="setAnswerMode($event)"
+            />
+            <generic-radio-group
+              name="scoring-mode"
+              [label]="'inlineAuthoring.scoringMode' | t"
+              [options]="scoringOptions()"
+              [value]="keyDraft().scoringMode"
+              (valueChange)="setScoringMode($event)"
+            />
+          </div>
+
+          @if (keyDraft().blanks.length === 0) {
+            <p class="hint">{{ 'inlineAuthoring.noBlanks' | t }}</p>
+          } @else if (isWritten()) {
+            <p class="hint">{{ 'inlineAuthoring.writtenHint' | t }}</p>
+          }
+          @for (blank of keyDraft().blanks; track blank.id; let blankIndex = $index) {
+            <fieldset class="blank">
+              <legend>{{ 'inlineAuthoring.blankLegend' | t: { n: blankIndex + 1 } }}</legend>
+              <!-- On the frame line, at the height of the legend and anchored to the right. -->
+              <button
+                type="button"
+                genericIconButton
+                class="blank-remove"
+                [attr.aria-label]="'inlineAuthoring.removeBlankNamed' | t: { n: blankIndex + 1 }"
+                [attr.title]="'inlineAuthoring.removeBlank' | t"
+                (click)="requestRemoveBlank(blankIndex)"
+              >
+                <generic-icon name="trash" [size]="16" />
+              </button>
+              @if (isWritten()) {
+                <generic-input
+                  [label]="'inlineAuthoring.expectedAnswer' | t"
+                  [value]="blank.correct"
+                  (valueChange)="setExpected(blankIndex, $event)"
+                />
+                @for (text of blank.accepted; track $index; let textIndex = $index) {
+                  <div class="items-row">
                     <generic-input
-                      [label]="label"
-                      [value]="option"
-                      (valueChange)="setOption(blankIndex, optionIndex, $event)"
+                      [label]="'inlineAuthoring.acceptedAnswer' | t: { n: textIndex + 1 }"
+                      [value]="text"
+                      (valueChange)="setAccepted(blankIndex, textIndex, $event)"
                     />
-                    @if (optionIndex !== correctAt && blank.options.length > 2) {
-                      <button
-                        type="button"
-                        genericIconButton
-                        [attr.aria-label]="'inlineAuthoring.removeNamed' | t: { name: label }"
-                        [attr.title]="'inlineAuthoring.remove' | t"
-                        (click)="removeOption(blankIndex, optionIndex)"
-                      >
-                        <generic-icon name="close" [size]="16" />
-                      </button>
-                    }
+                    <button
+                      type="button"
+                      genericIconButton
+                      [attr.aria-label]="
+                        'inlineAuthoring.removeNamed'
+                          | t
+                            : { name: ('inlineAuthoring.acceptedAnswer' | t: { n: textIndex + 1 }) }
+                      "
+                      [attr.title]="'inlineAuthoring.remove' | t"
+                      (click)="removeAccepted(blankIndex, textIndex)"
+                    >
+                      <generic-icon name="close" [size]="16" />
+                    </button>
                   </div>
                 }
-              </div>
-              <generic-button variant="ghost" size="sm" (click)="addOption(blankIndex)">
-                {{ 'inlineAuthoring.addOption' | t }}
-              </generic-button>
-            }
-          </fieldset>
-        }
+                <generic-button variant="ghost" size="sm" (click)="addAccepted(blankIndex)">
+                  {{ 'inlineAuthoring.addAccepted' | t }}
+                </generic-button>
+              } @else {
+                <!-- The options grow to the right and wrap when the row is full. -->
+                <div class="options">
+                  <!-- The correct option is the code marked as the blank; every other one is wrong. -->
+                  @let correctAt = correctIndex(blank);
+                  @for (option of blank.options; track $index; let optionIndex = $index) {
+                    @let label =
+                      optionIndex === correctAt
+                        ? ('inlineAuthoring.correctOption' | t)
+                        : ('inlineAuthoring.wrongOption'
+                          | t: { n: wrongNumber(optionIndex, correctAt) });
+                    <div class="option">
+                      <generic-input
+                        [label]="label"
+                        [value]="option"
+                        (valueChange)="setOption(blankIndex, optionIndex, $event)"
+                      />
+                      @if (optionIndex !== correctAt && blank.options.length > 2) {
+                        <button
+                          type="button"
+                          genericIconButton
+                          [attr.aria-label]="'inlineAuthoring.removeNamed' | t: { name: label }"
+                          [attr.title]="'inlineAuthoring.remove' | t"
+                          (click)="removeOption(blankIndex, optionIndex)"
+                        >
+                          <generic-icon name="close" [size]="16" />
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+                <generic-button variant="ghost" size="sm" (click)="addOption(blankIndex)">
+                  {{ 'inlineAuthoring.addOption' | t }}
+                </generic-button>
+              }
+            </fieldset>
+          }
+        </generic-card>
       }
 
       @let pending = pendingBlankRemoval();
@@ -276,10 +307,14 @@ import {
   styleUrl: './inline-key-editor.component.css',
 })
 export class InlineKeyEditorComponent {
+  readonly codeAutoHeight = { min: 420, max: 900 };
+  readonly isFullscreen = signal(false);
   /** Code the student reads. */
   readonly source = input.required<string>();
   /** The answer key being edited. */
   readonly keyDraft = input.required<AnswerKeyDraft>();
+  /** Whether this editor renders its bug list; pages can place it beside the statement. */
+  readonly showBugList = input(true);
   /** Monaco theme. */
   readonly theme = input('vs');
   /** Emits the edited code. */
@@ -301,6 +336,21 @@ export class InlineKeyEditorComponent {
   private readonly i18n = inject(I18nPort);
   /** The code editor, once its deferred block is loaded. */
   private readonly codeEditor = viewChild(MonacoEditorComponent);
+  private readonly editorPane = viewChild<ElementRef<HTMLElement>>('editorPane');
+
+  toggleFullscreen(): void {
+    const pane = this.editorPane()?.nativeElement;
+    if (!pane) return;
+    if (document.fullscreenElement === pane) {
+      void document.exitFullscreen().catch(() => undefined);
+    } else {
+      void pane.requestFullscreen().catch(() => undefined);
+    }
+  }
+
+  syncFullscreen(): void {
+    this.isFullscreen.set(document.fullscreenElement === this.editorPane()?.nativeElement);
+  }
 
   /**
    * Tells whether a selection of the code can become a blank.
