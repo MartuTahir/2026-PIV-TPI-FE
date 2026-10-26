@@ -226,7 +226,7 @@ export class GeneralSectionCardComponent {
       );
     }
 
-    const unit = this.store?.unitOfCourseSection(this.section().title);
+    const unit = this.store?.unitOfCourseSection(this.section().title, this.section().id);
     // Published resources of Courses, the ones the section lists; null while they load.
     const readyResources = resourceCountOf(this.resourceCounts(), this.section().id);
     if (unit) {

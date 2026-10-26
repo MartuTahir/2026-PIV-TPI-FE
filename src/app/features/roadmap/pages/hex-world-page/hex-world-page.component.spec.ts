@@ -42,6 +42,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
  */
 function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
   return {
+    setSelectedNode: vi.fn(),
     init: vi.fn().mockResolvedValue(undefined),
     applyTheme: vi.fn(),
     setEffectsEnabled: vi.fn(),
@@ -73,6 +74,7 @@ function html(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
 
 async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageComponent>> {
   const mockWorld3d = {
+    setSelectedNode: vi.fn(),
     init: vi.fn().mockResolvedValue(undefined),
     setView: vi.fn(),
     applyTheme: vi.fn(),
@@ -196,6 +198,7 @@ describe('PlayComponent', () => {
     init: MockInstance;
   }> {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn(init),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -322,6 +325,7 @@ describe('PlayComponent', () => {
 
   it('says that the challenge is opening while the attempt service is busy', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
@@ -498,6 +502,7 @@ describe('PlayComponent', () => {
 
   it('refreshes progress when the world opens, so returning from an attempt updates the island', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -553,6 +558,7 @@ describe('PlayComponent', () => {
 
   it('forces the biome from ?biome= (preview while the backend does not store it, D4)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -610,6 +616,7 @@ describe('PlayComponent', () => {
 
   it('rebuilds the world when the biome input changes (component input binding)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -670,6 +677,7 @@ describe('PlayComponent', () => {
 
   it('retries a failed world build in place without reloading the document', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi
         .fn()
         .mockRejectedValueOnce(new Error('WebGL context lost'))
@@ -731,6 +739,7 @@ describe('PlayComponent', () => {
 
   it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -810,6 +819,7 @@ describe('PlayComponent', () => {
 
   it('space: the librarian talk works with the keyboard only (T-69.1)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -890,6 +900,15 @@ describe('PlayComponent', () => {
     const box = el.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(document.activeElement).toBe(box);
 
+    // With the contents list open the box makes room for it instead of covering it
+    const talkHost = (): Element => el.querySelector('app-npc-dialogue')!;
+    component.contentsOpen.set(false);
+    fixture.detectChanges();
+    expect(talkHost().classList).not.toContain('hud-dialogue-beside-contents');
+    component.contentsOpen.set(true);
+    fixture.detectChanges();
+    expect(talkHost().classList).toContain('hud-dialogue-beside-contents');
+
     // Enter shows the whole line, then "Seguir" moves on to the next one
     const first = (press('Enter'), text());
     expect(options().some(b => b.textContent?.includes('Seguir'))).toBe(true);
@@ -906,6 +925,7 @@ describe('PlayComponent', () => {
 
   it('resolves section by numeric index if the id is not an exact id', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -963,6 +983,7 @@ describe('PlayComponent', () => {
 
   it('plays a section of a course created in the node model (not in the legacy model)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -1028,6 +1049,7 @@ describe('PlayComponent', () => {
 
   it('the way back from the world points to My courses, not to the 3D city', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -1085,6 +1107,7 @@ describe('PlayComponent', () => {
 
   it('has one level 1 heading and the HUD panels below it at level 2 (a11y, T-26.2)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -1146,6 +1169,7 @@ describe('PlayComponent', () => {
 
   it('toggles the visual effects when clicking the FX button', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
@@ -1267,6 +1291,7 @@ describe('PlayComponent', () => {
               {
                 provide: World3dService,
                 useValue: {
+                  setSelectedNode: vi.fn(),
                   init: vi.fn().mockResolvedValue(undefined),
                   setView: vi.fn(),
                   applyTheme: vi.fn(),
@@ -1722,6 +1747,7 @@ describe('PlayComponent', () => {
               {
                 provide: World3dService,
                 useValue: {
+                  setSelectedNode: vi.fn(),
                   init: vi.fn().mockResolvedValue(undefined),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
@@ -1884,6 +1910,9 @@ describe('PlayComponent', () => {
       await settle();
 
       expect(goToNode).toHaveBeenCalledWith('u1-a1');
+      expect(
+        fixture.debugElement.injector.get(World3dService).setSelectedNode,
+      ).toHaveBeenCalledWith('u1-a1');
     });
 
     it('takes the character to a challenge too, not only to chests', async () => {
@@ -2045,6 +2074,7 @@ describe('PlayComponent', () => {
               {
                 provide: World3dService,
                 useValue: {
+                  setSelectedNode: vi.fn(),
                   init: vi.fn().mockResolvedValue(undefined),
                   setView: vi.fn(),
                   applyTheme: vi.fn(),
@@ -2065,6 +2095,7 @@ describe('PlayComponent', () => {
               {
                 provide: DungeonShop3dService,
                 useValue: {
+                  setSelectedNode: vi.fn(),
                   init: vi.fn().mockResolvedValue(undefined),
                   resize: vi.fn(),
                   destroy: vi.fn(),
@@ -3239,6 +3270,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
   describe('non-primary roadmap selection (T-62.5 / D-2)', () => {
     it('opens RoadmapStore with roadmapId from query param and computes unitQuery', async () => {
       const mockWorld3d = {
+        setSelectedNode: vi.fn(),
         init: vi.fn().mockResolvedValue(undefined),
         setView: vi.fn(),
         applyTheme: vi.fn(),
@@ -3303,6 +3335,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
     it('defaults to primary roadmap (null) when ?roadmap is absent', async () => {
       const mockWorld3d = {
+        setSelectedNode: vi.fn(),
         init: vi.fn().mockResolvedValue(undefined),
         setView: vi.fn(),
         applyTheme: vi.fn(),

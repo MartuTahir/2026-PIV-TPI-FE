@@ -17,7 +17,6 @@ export default defineConfig({
       ? Number(process.env['VITEST_MAX_WORKERS'])
       : undefined,
     testTimeout: 20_000,
-    // Same for hooks: the first beforeEach of a heavy spec pays the cold TestBed compile.
     hookTimeout: 20_000,
   },
 });

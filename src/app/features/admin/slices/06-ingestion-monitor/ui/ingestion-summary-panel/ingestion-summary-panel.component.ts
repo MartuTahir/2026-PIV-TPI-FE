@@ -368,7 +368,7 @@ export class IngestionSummaryPanelComponent {
         const health = sourceHealth(stats);
         return {
           stats,
-          name: sourceLabel(stats.sourceTeam),
+          name: sourceLabel(stats.sourceTeam, this.i18n),
           health,
           // The same words as the light of the card, so one state reads the same everywhere.
           statusLabel: describeHealth(stats, this.i18n).label,
@@ -379,7 +379,7 @@ export class IngestionSummaryPanelComponent {
               : null,
           errorRatio:
             published(stats) && typeof stats.errorRatio === 'number'
-              ? formatErrorRatio(stats.errorRatio)
+              ? formatErrorRatio(stats.errorRatio, this.i18n.locale())
               : null,
         };
       })

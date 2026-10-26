@@ -106,11 +106,15 @@ const TIMELINE_GROUP_ICONS = {
   quality: 'alert',
 } as const;
 
-/** The tile of a trail row names its filter; clipboard events keep their own pen. */
+/**
+ * The tile of a trail row names its filter; clipboard events keep their own pen. The terminal is
+ * the `>` of a command prompt: `scroll` is a decorative glyph the kit does not draw in the sober
+ * look, which left the tile empty, and the kit has no terminal icon of its own.
+ */
 const TRAIL_ICONS: Readonly<Record<EvidenceTrailCategory, GenericIconName>> = {
   files: 'folder',
   ai: 'bot',
-  terminal: 'scroll',
+  terminal: 'chevron',
   other: 'link',
 };
 

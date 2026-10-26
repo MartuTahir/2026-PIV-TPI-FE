@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { GenericButton } from '@2026-p4-fe/ui';
+
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
 @Component({
   selector: 'section[arcadeFinishSign]',
-  imports: [GenericButton, TPipe],
+  imports: [GenericButtonStyle, TPipe],
   templateUrl: './arcade-finish-sign.component.html',
   styleUrl: './arcade-finish-sign.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -18,8 +19,8 @@ export class ArcadeFinishSignComponent {
   readonly awaitingReview = input(false);
   /** How many answers the professor still has to grade; only said while the attempt is under review. */
   readonly pendingCount = input(0);
-  /** Whether the student can go back to the roadmap from here. */
-  readonly canGoBack = input(false);
+  /** Whether the attempt came from a roadmap unit, which the way out then leads back to; else it leads home. */
+  readonly hasRoadmap = input(false);
   readonly detail = output<void>();
   readonly back = output<void>();
 }

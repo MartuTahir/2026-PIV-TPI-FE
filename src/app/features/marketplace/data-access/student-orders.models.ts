@@ -1,4 +1,5 @@
 import { OrderStatus, OrderStatusEvent } from './order-status.models';
+import type { StoredItemIcon } from './item-icon';
 import type { MarketplaceItemType } from './marketplace.models';
 
 /** Spring PagedModel is a raw body, not the platform API envelope. */
@@ -12,7 +13,8 @@ export interface StudentOrdersPage {
   };
 }
 
-export interface StudentOrder {
+/** An order of the student; its icon is the one copied from the offer when buying. */
+export interface StudentOrder extends StoredItemIcon {
   readonly orderId: number | string;
   readonly offerId: number;
   readonly customName?: string | null;

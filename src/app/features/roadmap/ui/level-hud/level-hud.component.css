@@ -8,7 +8,7 @@
 .level-hud {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 0;
   min-width: 0;
 }
 
@@ -47,6 +47,14 @@
 
 .level-hud-bar {
   min-width: 0;
+}
+
+/* The bar keeps its name for screen readers (aria-label), but the visible caption is dropped:
+   the level and XP amount above already say what it measures, and without it the bar sits
+   higher, clear of the island numbers on the archipelago.
+   ui-review: UI-004; generic-progress has no input to keep the label for screen readers only. */
+.level-hud-bar ::ng-deep .label {
+  display: none;
 }
 
 .level-hud-details {

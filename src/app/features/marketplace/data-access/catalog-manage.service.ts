@@ -1,9 +1,12 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { SpringPagedModel } from '../../../core/pagination/pagination';
+import { CATALOG_MAX_PAGE_SIZE, loadAllCatalogPages, withQuery } from './catalog-paging';
 import {
   ApplicableChallenges,
   BaseTemplate,
@@ -15,6 +18,7 @@ import {
   CourseCatalogManageOffer,
   ItemType,
 } from './catalog-manage.models';
+import { itemIconOf } from './item-icon';
 import { marketProblemOf } from './market-api-error';
 
 /**
@@ -54,7 +58,32 @@ interface RawManageOffer {
   publicationRemainingMinutes?: number | null;
   publicationExpiredAt?: string | null;
   configuration: RawManageOfferConfiguration;
+  /** Absent on a tpi-market older than DEC-046. */
+  iconShape?: number | null;
+  iconVariant?: string | null;
   updatedAt?: string;
+}
+
+/** Orders the manage listing accepts; without one the server puts active offers first. */
+export type ManageCatalogSort = 'recent' | 'sold' | 'price_asc' | 'price_desc' | 'name';
+
+/** Publication states the manage listing filters by; `ALL` (or none) keeps every offer. */
+export type ManageCatalogStatus = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'EXPIRED';
+
+/** One page of the manage listing, as the server answers it. */
+export type ManageCatalogPage = SpringPagedModel<RawManageOffer>;
+
+/** What a manage page is asked for; every part is read reactively and optional but the course. */
+export interface ManageCatalogQuery {
+  readonly courseId: () => string | undefined;
+  readonly itemType?: () => ItemType | undefined;
+  readonly status?: () => ManageCatalogStatus | undefined;
+  /** Free text over name, description and effect; accent- and case-insensitive on the server. */
+  readonly q?: () => string;
+  readonly sort?: () => ManageCatalogSort | undefined;
+  /** Zero-based. */
+  readonly page?: () => number;
+  readonly size?: () => number;
 }
 
 /** Rebuilds the discriminated configuration union by injecting `itemType` from the offer. */
@@ -104,6 +133,7 @@ export function mapOffer(raw: RawManageOffer): CourseCatalogManageOffer {
     publicationRemainingMinutes: raw.publicationRemainingMinutes ?? undefined,
     publicationExpiredAt: raw.publicationExpiredAt ?? undefined,
     configuration: mapConfiguration(raw.configuration, raw.itemType),
+    icon: itemIconOf(raw.itemType, raw, raw.configuration),
     effectSummary: raw.configuration.effectSummary,
     updatedAt: raw.updatedAt,
   };
@@ -150,18 +180,56 @@ export class CatalogManageService {
     return `/api/market/courses/${courseId}/catalog/manage`;
   }
 
-  /** Reactive query for a course's catalog manage offers; re-fetches when `courseId()` changes. */
-  catalogResource(
-    courseId: () => string | undefined,
-  ): HttpResourceRef<RawManageOffer[] | undefined> {
-    return this.httpService.resource<RawManageOffer[]>(() => {
-      const id = courseId();
+  /** The screens show their own error for the catalog, so the interceptor stays quiet. */
+  private quiet(): HttpContext {
+    return new HttpContext().set(SKIP_ERROR_TOAST, true);
+  }
+
+  /** One page of a course's manage offers; re-fetches when any part of the query changes. */
+  catalogPageResource(query: ManageCatalogQuery): HttpResourceRef<ManageCatalogPage | undefined> {
+    return this.httpService.resource<ManageCatalogPage>(() => {
+      const id = query.courseId();
       return id
         ? {
-            url: this.catalogPath(id),
-            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            url: withQuery(this.catalogPath(id), {
+              item_type: query.itemType?.(),
+              status: query.status?.(),
+              q: query.q?.().trim(),
+              sort: query.sort?.(),
+              page: query.page?.() ?? 0,
+              size: query.size?.(),
+            }),
+            context: this.quiet(),
           }
         : undefined;
+    });
+  }
+
+  /**
+   * How many manage offers match a type and a status: the `total_elements` of a page of one.
+   * For the counts next to the filters.
+   */
+  catalogTotalResource(
+    query: Pick<ManageCatalogQuery, 'courseId' | 'itemType' | 'status'>,
+  ): HttpResourceRef<ManageCatalogPage | undefined> {
+    return this.catalogPageResource({ ...query, page: () => 0, size: () => 1 });
+  }
+
+  /**
+   * Every manage offer of a course, all pages walked. For the screens that need the whole list
+   * (find an offer by id, selectors, sales); the catalog screen pages with
+   * {@link catalogPageResource}. Re-fetches when `courseId()` changes.
+   */
+  catalogResource(courseId: () => string | undefined): ResourceRef<RawManageOffer[] | undefined> {
+    return rxResource({
+      params: courseId,
+      stream: ({ params: id }) =>
+        loadAllCatalogPages(page =>
+          this.httpService.get<ManageCatalogPage>(
+            withQuery(this.catalogPath(id), { page, size: CATALOG_MAX_PAGE_SIZE }),
+            { context: this.quiet() },
+          ),
+        ),
     });
   }
 
@@ -174,12 +242,7 @@ export class CatalogManageService {
     enabled: () => boolean = () => true,
   ): HttpResourceRef<BaseTemplate[] | undefined> {
     return this.httpService.resource<BaseTemplate[]>(() =>
-      enabled()
-        ? {
-            url: '/api/market/templates',
-            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-          }
-        : undefined,
+      enabled() ? { url: '/api/market/templates', context: this.quiet() } : undefined,
     );
   }
 

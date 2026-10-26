@@ -13,7 +13,7 @@ import {
 } from '@angular/router';
 
 import { BehaviorSubject, NEVER, Observable, of, tap, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
@@ -165,6 +165,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     markAllTouched: vi.fn(() => autoGradingAllTouchedSignal.set(true)),
     setLanguage: vi.fn(),
     compiledYaml: signal('schemaVersion: 1\nprofile: java21-junit\n'),
+    retiredIds: signal<string[]>([]),
     loadProfiles: vi.fn(),
     applyGradingYaml: vi.fn((yaml: string | null) => {
       if (yaml?.includes('python3-pytest')) {

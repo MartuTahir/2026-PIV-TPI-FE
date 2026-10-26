@@ -456,13 +456,14 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.textContent).toContain('Expandir todo');
-    expect(compiled.textContent).toContain('Cerrar todo');
     component.setAllSectionsExpanded(true);
     fixture.detectChanges();
+    expect(compiled.textContent).toContain('Cerrar todo');
     expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(true);
 
     component.setAllSectionsExpanded(false);
     fixture.detectChanges();
+    expect(compiled.textContent).toContain('Expandir todo');
     expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(false);
   });
 

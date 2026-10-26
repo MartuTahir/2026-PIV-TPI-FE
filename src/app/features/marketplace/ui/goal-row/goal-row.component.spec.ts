@@ -150,10 +150,10 @@ describe('GoalRowComponent', () => {
     const root = await render();
 
     expect(root.querySelector('a[aria-label^="Ver detalle"]')?.getAttribute('href')).toBe(
-      '/marketplace/manage/C1/goals/42',
+      '/courses/C1/market/goals/42',
     );
     expect(root.querySelector('a[aria-label^="Editar"]')?.getAttribute('href')).toBe(
-      '/marketplace/manage/C1/goals/42/edit',
+      '/courses/C1/market/goals/42/edit',
     );
   });
 

@@ -350,16 +350,6 @@ import {
                       {{ 'evidencePanel.review.marks.confirm' | t }}
                     </generic-button>
                   }
-                  @if (canAppeal(mark.state)) {
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="submitting()"
-                      (click)="move(mark, 'APPEALED')"
-                    >
-                      {{ 'evidencePanel.review.marks.appeal' | t }}
-                    </generic-button>
-                  }
                   @if (canDiscard(mark.state)) {
                     <generic-button
                       variant="ghost"
@@ -795,10 +785,6 @@ export class EvidenceReviewMarksComponent {
 
   canConfirm(state: string): boolean {
     return state === 'OPEN' || state === 'APPEALED';
-  }
-
-  canAppeal(state: string): boolean {
-    return state === 'CONFIRMED';
   }
 
   canDiscard(state: string): boolean {

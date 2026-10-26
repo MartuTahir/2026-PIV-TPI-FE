@@ -29,7 +29,7 @@ import { CourseContentService } from '../../../courses/data-access/course-conten
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
-import { unitWithZoneNodes } from '../../data-access/roadmap/roadmap.models';
+import { sectionPath, unitWithZoneNodes } from '../../data-access/roadmap/roadmap.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
@@ -125,6 +125,7 @@ import {
   GenericDropdown,
   GenericEmptyState,
   GenericInput,
+  GenericListItem,
   GenericIcon,
   GenericModal,
   GenericPageLoading,
@@ -365,6 +366,7 @@ function linesFor(s: string, untitled: string): string[] {
     GenericDropdown,
     GenericEmptyState,
     GenericInput,
+    GenericListItem,
     GenericIcon,
     GenericModal,
     GenericPageLoading,
@@ -1799,6 +1801,99 @@ export class CourseMapPageComponent {
   subsectionsOf(sectionId: string): Section[] | null {
     const subsections = this.store.sectionById(sectionId)?.subsections;
     return subsections?.length ? subsections : null;
+  }
+
+  /**
+   * Rows of the "Subsections" list of a unit or a zone (HU-58), in their order: like the node
+   * rows, a row opens that zone's own panel, where it is edited.
+   */
+  subsectionRows(sectionId: string): { id: string; name: string; meta: string }[] {
+    this.i18n.lang();
+    return [...(this.subsectionsOf(sectionId) ?? [])]
+      .sort((left, right) => left.order - right.order)
+      .map(zone => ({
+        id: zone.id,
+        name: zone.name,
+        meta: this.i18n.t('courseMap.subsectionMeta', {
+          nodes: zone.activities.filter(isEditableActivity).length,
+          zones: zone.subsections?.length ?? 0,
+        }),
+      }));
+  }
+
+  /** Section that holds a zone (HU-58); undefined for a unit. */
+  zoneParentOf(sectionId: string): Section | undefined {
+    const parentId = this.store.sectionById(sectionId)?.parentSectionId;
+    return parentId ? this.store.sectionById(parentId) : undefined;
+  }
+
+  /**
+   * Whether a section mirrors one of Courses (HU-36, HU-58): its name and its removal are made in
+   * General, since the next sync would undo them here.
+   */
+  managedInCourses(sectionId: string): boolean {
+    return !!this.store.sectionById(sectionId)?.courseSectionId;
+  }
+
+  /** Levels of zones from the unit down to this section: 0 for a unit, 1 for its zones. */
+  zoneDepthOf(sectionId: string): number {
+    return Math.max(0, sectionPath(this.store.sections(), sectionId).length - 1);
+  }
+
+  /** Zone being renamed and the name typed; null while the form is closed. */
+  readonly zoneRename = signal<{ id: string; draft: string } | null>(null);
+
+  openZoneRename(sectionId: string): void {
+    if (this.managedInCourses(sectionId)) return;
+    this.zoneError.set('');
+    this.zoneRename.set({ id: sectionId, draft: this.store.sectionById(sectionId)?.name ?? '' });
+  }
+
+  cancelZoneRename(): void {
+    this.zoneError.set('');
+    this.zoneRename.set(null);
+  }
+
+  /** Renames the zone, keeping what else it has (the PUT is a full replacement). */
+  saveZoneRename(event: Event): void {
+    event.preventDefault();
+    const rename = this.zoneRename();
+    const zone = rename ? this.store.sectionById(rename.id) : undefined;
+    if (!rename || !zone) return;
+    const name = rename.draft.trim();
+    if (name.length < this.zoneNameMin || name.length > this.zoneNameMax) {
+      this.zoneError.set(
+        this.i18n.t('courseMap.zoneNameHint', { min: this.zoneNameMin, max: this.zoneNameMax }),
+      );
+      return;
+    }
+    this.zoneError.set('');
+    this.store.editSection(
+      zone.id,
+      { name, xpThreshold: zone.xpThreshold, biome: zone.biome },
+      () => this.zoneRename.set(null),
+    );
+  }
+
+  /** Zone waiting for the delete confirmation; null while nothing is asked. */
+  readonly zoneRemoveTarget = signal<{ id: string; label: string; parentId: string } | null>(null);
+
+  /**
+   * Asks to delete a zone. A zone that still holds zones is not offered: the backend refuses it
+   * (S5), so the inner ones go first.
+   */
+  requestRemoveZone(sectionId: string): void {
+    const zone = this.store.sectionById(sectionId);
+    if (!zone?.parentSectionId || zone.courseSectionId || this.subsectionsOf(sectionId)) return;
+    this.zoneRemoveTarget.set({ id: zone.id, label: zone.name, parentId: zone.parentSectionId });
+  }
+
+  /** Deletes the zone with its nodes and goes back to the section that held it. */
+  confirmRemoveZone(): void {
+    const target = this.zoneRemoveTarget();
+    this.zoneRemoveTarget.set(null);
+    if (!target) return;
+    this.store.removeSection(target.id, () => this.select(target.parentId));
   }
 
   openNewNode(sectionId: string): void {

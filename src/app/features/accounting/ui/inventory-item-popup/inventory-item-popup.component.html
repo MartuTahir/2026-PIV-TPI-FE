@@ -28,13 +28,17 @@
         {{ 'accounting.inventory.detailTitle' | t }}
       </h2>
       <b>{{ item().name }}</b>
-      <span class="muted">
-        {{ scopeKey() | t }}
-        @if (from() === 'pool') {
-          · {{ 'accounting.inventory.freeUnits' | t: { count: free() } }}
-        } @else {
-          · {{ 'accounting.inventory.inBackpack' | t }}
-        }
+      <span class="scope-row">
+        <generic-badge [tone]="section().tone" [appearance]="section().appearance" size="sm">
+          {{ section().labelKey | t }}
+        </generic-badge>
+        <span class="muted">
+          @if (from() === 'pool') {
+            {{ 'accounting.inventory.freeUnits' | t: { count: free() } }}
+          } @else {
+            {{ 'accounting.inventory.inBackpack' | t }}
+          }
+        </span>
       </span>
       @if (description(); as text) {
         <span>{{ text }}</span>
@@ -46,9 +50,6 @@
       }
       @if (noSlotReason(); as reason) {
         <span class="muted">{{ reason }}</span>
-      }
-      @if (spare()) {
-        <span class="spare">{{ 'accounting.inventory.spareNote' | t }}</span>
       }
     </div>
   </div>

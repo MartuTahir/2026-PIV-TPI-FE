@@ -4,6 +4,7 @@ import {
   ConsumptionRule,
   ItemType,
 } from './catalog-manage.models';
+import type { StoredItemIcon } from './item-icon';
 
 /**
  * Lifecycle status of a collective goal.
@@ -43,7 +44,7 @@ export interface GoalRewardItemConfiguration {
 /**
  * Reward item specification or snapshot for a collective goal (D27, D28).
  */
-export interface GoalRewardItem {
+export interface GoalRewardItem extends StoredItemIcon {
   sourceOfferId?: number;
   templateId?: string;
   itemType?: ItemType;

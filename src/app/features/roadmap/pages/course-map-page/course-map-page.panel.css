@@ -1,38 +1,37 @@
-/* Subsections of the selected unit (HU-58), each one with its own add-a-challenge button */
-.side-subsections {
+/* The subsections of a unit or a zone (HU-58): a titled list, one row per zone. */
+.side-nodes {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.side-nodes-title {
   margin: 0;
-  padding: var(--space-2);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-alt);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--tpi-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.side-node-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-/* The zones inside a zone (HU-58): indented under it, with a line that ties them to it. */
-.side-subsections-inner {
-  flex-basis: 100%;
-  margin-left: var(--space-3);
-  padding-left: var(--space-2);
-  border-left: 2px solid var(--tpi-border);
-  border-radius: 0;
+.side-node-list generic-list-item {
+  display: block;
+  width: 100%;
 }
 
-.side-subsection {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.side-zone-buttons {
-  display: inline-flex;
-  gap: var(--space-1);
-}
-
-/* New zone of the unit (HU-58): the name and its two actions, inside the side panel. */
+/* New or renamed zone (HU-58): the name and its two actions, inside the side panel. */
 .side-zone-form {
   display: flex;
   flex-direction: column;
