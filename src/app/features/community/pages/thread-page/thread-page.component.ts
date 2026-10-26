@@ -41,15 +41,9 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { appendAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
-import {
-  classifyAttachmentUploadError,
-  communityAttachmentContentType,
-  createAttachmentUploadItem,
-  revalidateAttachmentQueue,
-} from '../../data-access/community-attachments';
+import { ThreadAttachmentsCoordinator } from '../../data-access/thread-attachments';
 import { communityFailureCause } from '../../data-access/community.errors';
 import {
-  AttachmentUploadItem,
   AGENT_NOTE_STATUSES,
   AgentNote,
   PostAttachment,
@@ -61,8 +55,6 @@ import {
   UpdateAnswerRequest,
   UpdatePostRequest,
   VoteValue,
-  getAttachmentDisplayName,
-  isImageAttachment,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import {
@@ -165,18 +157,18 @@ export class ThreadPageComponent implements OnInit {
   /** Kit tone of a tag, the same one the feed cards give it. */
   readonly tagTone = tagTone;
 
-  readonly attachmentUrls = signal<Map<string, string>>(new Map());
+  readonly attachments = inject(ThreadAttachmentsCoordinator);
+
+  readonly attachmentUrls = this.attachments.attachmentUrls;
 
   /** Image attachments whose signed URL could not be obtained, so their thumbnail shows an error. */
-  readonly attachmentUrlFailures = signal<ReadonlySet<string>>(new Set());
+  readonly attachmentUrlFailures = this.attachments.attachmentUrlFailures;
 
   /** Per-file upload state for the post author, kept separate from persisted attachments. */
-  readonly attachmentUploads = signal<AttachmentUploadItem[]>([]);
+  readonly attachmentUploads = this.attachments.attachmentUploads;
 
   /** Prevents concurrent upload batches from starting in the same thread. */
-  readonly isUploadingAttachments = signal(false);
-
-  private nextAttachmentUploadId = 0;
+  readonly isUploadingAttachments = this.attachments.isUploadingAttachments;
   private readonly pageToastIds = new Set<string>();
 
   /** Loading state flag for initial thread load. */
@@ -1848,197 +1840,78 @@ export class ThreadPageComponent implements OnInit {
    * Pre-fetches download URLs for image attachments to render inline thumbnails.
    */
   private loadAttachmentPreviewUrls(attachments: PostAttachment[]): void {
-    for (const att of attachments) {
-      if (isImageAttachment(att) && !this.attachmentUrls().has(att.id)) {
-        this.communityService
-          .getAttachmentDownloadUrl(att.id)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: res => {
-              this.attachmentUrls.update(map => new Map(map).set(att.id, res.url));
-            },
-            error: () => {
-              this.attachmentUrlFailures.update(ids => new Set(ids).add(att.id));
-            },
-          });
-      }
-    }
+    this.attachments.loadAttachmentPreviewUrls(attachments);
   }
 
   /**
    * Handles download request from the attachments component.
    */
   onDownloadAttachment(attachment: PostAttachment): void {
-    const filename = getAttachmentDisplayName(attachment);
-    const cachedUrl = this.attachmentUrls().get(attachment.id);
-    if (cachedUrl) {
-      this.triggerBrowserDownload(cachedUrl, filename);
-      return;
-    }
-
-    this.communityService
-      .getAttachmentDownloadUrl(attachment.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: res => {
-          this.attachmentUrls.update(map => new Map(map).set(attachment.id, res.url));
-          this.triggerBrowserDownload(res.url, filename);
-        },
-        error: () => {
-          this.showPageToast('error', this.i18n.t('community.thread.attachments.downloadError'));
-        },
-      });
+    this.attachments.onDownloadAttachment(attachment);
   }
 
   /**
    * Triggers browser download by dynamically creating and clicking an anchor element.
    */
   triggerBrowserDownload(url: string, filename: string): void {
-    const anchor = this.document.createElement('a');
-    anchor.href = url;
-    anchor.download = filename;
-    anchor.target = '_blank';
-    anchor.rel = 'noopener noreferrer';
-    this.document.body.appendChild(anchor);
-    anchor.click();
-    this.document.body.removeChild(anchor);
+    this.attachments.triggerBrowserDownload(url, filename);
   }
 
   /**
    * Handles attachment deletion confirmed by the author.
    */
   onDeleteAttachment(attachment: PostAttachment): void {
-    this.communityService
-      .deleteAttachment(attachment.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.post.update(p => {
-            if (!p) return null;
-            return {
-              ...p,
-              attachments: p.attachments.filter(a => a.id !== attachment.id),
-            };
-          });
-          this.attachmentUrls.update(map => {
-            const next = new Map(map);
-            next.delete(attachment.id);
-            return next;
-          });
-          this.showPageToast('success', this.i18n.t('community.thread.attachments.deleteSuccess'));
-        },
-        error: () => {
-          this.showPageToast('error', this.i18n.t('community.thread.attachments.deleteError'));
-        },
+    this.attachments.onDeleteAttachment(attachment, deletedId => {
+      this.post.update(p => {
+        if (!p) return null;
+        return {
+          ...p,
+          attachments: p.attachments.filter(a => a.id !== deletedId),
+        };
       });
+    });
   }
 
   /** Adds selected files to the thread queue after checking author, lock, and read-only rules. */
   onAttachmentFilesSelected(files: File[]): void {
-    if (!this.canUploadAttachments()) return;
-    const selected = files.map(file =>
-      createAttachmentUploadItem(file, `thread-attachment-${++this.nextAttachmentUploadId}`),
-    );
-    this.attachmentUploads.update(items =>
-      revalidateAttachmentQueue([...items, ...selected], this.post()?.attachments.length ?? 0),
+    this.attachments.onAttachmentFilesSelected(
+      files,
+      this.canUploadAttachments(),
+      this.post()?.attachments.length ?? 0,
     );
   }
 
   /** Removes a queued file and recalculates any capacity errors for the remaining files. */
   onAttachmentUploadRemoved(id: string): void {
-    this.attachmentUploads.update(items =>
-      revalidateAttachmentQueue(
-        items.filter(item => item.id !== id),
-        this.post()?.attachments.length ?? 0,
-      ),
-    );
+    this.attachments.onAttachmentUploadRemoved(id, this.post()?.attachments.length ?? 0);
   }
 
   /** Starts all valid queued files in order, leaving individual failures available for retry. */
   onUploadAttachments(): void {
-    if (!this.canUploadAttachments() || this.isUploadingAttachments()) return;
-    const queued = this.attachmentUploads().filter(item => item.status === 'queued');
-    if (queued.length) this.uploadNextAttachment(queued, 0, 0);
+    this.attachments.onUploadAttachments(this.postId(), this.canUploadAttachments(), attachment => {
+      this.post.update(post => {
+        if (!post || post.attachments.some(existing => existing.id === attachment.id)) {
+          return post;
+        }
+        return { ...post, attachments: [...post.attachments, attachment] };
+      });
+    });
   }
 
   /** Retries only the selected failed file. */
   onRetryAttachmentUpload(id: string): void {
-    if (!this.canUploadAttachments() || this.isUploadingAttachments()) return;
-    const item = this.attachmentUploads().find(entry => entry.id === id);
-    if (item?.status !== 'failed' || item.retryable === false) return;
-    this.updateAttachmentUpload(id, { status: 'queued', errorKey: null, progress: 0 });
-    this.uploadNextAttachment([{ ...item, status: 'queued', errorKey: null, progress: 0 }], 0, 0);
-  }
-
-  /** Performs direct transfer and confirmation one file at a time to keep progress attributable. */
-  private uploadNextAttachment(
-    pending: AttachmentUploadItem[],
-    index: number,
-    completedCount: number,
-  ): void {
-    if (index === 0) this.isUploadingAttachments.set(true);
-    if (index >= pending.length) {
-      this.isUploadingAttachments.set(false);
-      if (completedCount > 0) {
-        this.showPageToast('success', this.i18n.t('community.attachments.success'));
-      }
-      return;
-    }
-
-    const item = pending[index];
-    this.updateAttachmentUpload(item.id, {
-      status: 'uploading',
-      progress: 0,
-      errorKey: null,
-    });
-    this.communityService
-      .uploadAttachment(
-        this.postId(),
-        item.file,
-        {
-          filename: item.file.name,
-          contentType: communityAttachmentContentType(item.file),
-          size: item.file.size,
-        },
-        progress =>
-          this.updateAttachmentUpload(item.id, {
-            status: progress.phase,
-            progress: progress.percent,
-            errorKey: null,
-          }),
-      )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: attachment => {
-          this.post.update(post => {
-            if (!post || post.attachments.some(existing => existing.id === attachment.id)) {
-              return post;
-            }
-            return { ...post, attachments: [...post.attachments, attachment] };
-          });
-          this.attachmentUploads.update(items => items.filter(entry => entry.id !== item.id));
-          this.loadAttachmentPreviewUrls([attachment]);
-          this.uploadNextAttachment(pending, index + 1, completedCount + 1);
-        },
-        error: (err: unknown) => {
-          const failure = classifyAttachmentUploadError(err);
-          this.updateAttachmentUpload(item.id, {
-            status: 'failed',
-            errorKey: failure.errorKey,
-            retryable: failure.retryable,
-          });
-          this.uploadNextAttachment(pending, index + 1, completedCount);
-        },
-      });
-  }
-
-  /** Applies a typed state transition to one visible upload item. */
-  private updateAttachmentUpload(
-    id: string,
-    patch: Partial<Pick<AttachmentUploadItem, 'status' | 'progress' | 'errorKey' | 'retryable'>>,
-  ): void {
-    this.attachmentUploads.update(items =>
-      items.map(item => (item.id === id ? { ...item, ...patch } : item)),
+    this.attachments.onRetryAttachmentUpload(
+      id,
+      this.postId(),
+      this.canUploadAttachments(),
+      attachment => {
+        this.post.update(post => {
+          if (!post || post.attachments.some(existing => existing.id === attachment.id)) {
+            return post;
+          }
+          return { ...post, attachments: [...post.attachments, attachment] };
+        });
+      },
     );
   }
 
