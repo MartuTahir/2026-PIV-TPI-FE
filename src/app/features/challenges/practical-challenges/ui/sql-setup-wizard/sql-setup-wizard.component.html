@@ -12,12 +12,24 @@
 
 <div class="layout">
   <nav class="side" [attr.aria-label]="'sqlSetup.steps.label' | t">
-    <generic-stepper
-      [steps]="steps()"
-      [currentIndex]="step()"
-      [orientation]="narrow() ? 'horizontal' : 'vertical'"
-      (stepClick)="goTo($event.index)"
-    />
+    <!-- TODO(ui-kit#263): GenericStepper once it shows the one-line description of each step. -->
+    <ol class="steps">
+      @for (item of steps(); track item.id; let index = $index) {
+        <li>
+          <generic-list-item
+            clickable
+            [active]="index === step()"
+            [title]="item.label"
+            [meta]="item.hint"
+            (itemClick)="goTo(index)"
+          >
+            <span leading class="step-number" [class.current]="index === step()">
+              {{ index + 1 }}
+            </span>
+          </generic-list-item>
+        </li>
+      }
+    </ol>
   </nav>
 
   <div class="content">
@@ -90,11 +102,10 @@
                 />
               </div>
 
-              <div class="field">
-                <!-- The cards name their group for screen readers only; this shows the question. -->
-                <p class="field-title" aria-hidden="true">{{ 'sqlSetup.kind.label' | t }}</p>
-                <generic-option-cards
+              <div class="field kinds">
+                <generic-radio-group
                   name="sql-kind"
+                  orientation="horizontal"
                   [label]="'sqlSetup.kind.label' | t"
                   [options]="kindOptions()"
                   [value]="keyDraft().kind"
@@ -103,11 +114,8 @@
                 <p class="hint">{{ 'sqlSetup.kind.engine' | t }}</p>
               </div>
 
-              <generic-disclosure
-                [title]="'sqlSetup.starter.title' | t"
-                [summary]="'sqlSetup.optional' | t"
-                [(open)]="starterOpen"
-              >
+              <generic-disclosure [title]="'sqlSetup.starter.title' | t" [(open)]="starterOpen">
+                <span disclosureBadges class="optional">{{ 'sqlSetup.optional' | t }}</span>
                 <div class="disclosure-body">
                   <p class="hint">{{ 'sqlSetup.starter.body' | t }}</p>
                   <app-sql-code-field
@@ -142,7 +150,7 @@
               <hr class="divider" />
 
               <div class="subheading">
-                <generic-title [level]="3">{{ 'sqlSetup.datasets.title' | t }}</generic-title>
+                <generic-title [level]="2">{{ 'sqlSetup.datasets.title' | t }}</generic-title>
                 <p class="hint">{{ 'sqlSetup.datasets.hint' | t }}</p>
               </div>
 
@@ -155,65 +163,6 @@
                   [height]="{ min: 160, max: 420 }"
                   (valueChange)="patchDataset(0, { seed: $event })"
                 />
-              </div>
-
-              <div data-field="datasets">
-                <generic-disclosure
-                  [title]="'sqlSetup.datasets.hidden.title' | t"
-                  [summary]="'sqlSetup.optional' | t"
-                  [count]="hiddenDatasets().length || undefined"
-                  [(open)]="hiddenOpen"
-                >
-                  <div class="disclosure-body">
-                    <p class="hint">{{ 'sqlSetup.datasets.hidden.body' | t }}</p>
-                    @for (dataset of hiddenDatasets(); track $index; let index = $index) {
-                      <div class="dataset">
-                        <div class="dataset-head">
-                          <generic-input
-                            class="dataset-id"
-                            [label]="'sqlSetup.datasets.hidden.id' | t"
-                            [required]="true"
-                            [value]="dataset.id"
-                            (valueChange)="patchDataset(index + 1, { id: $event })"
-                          />
-                          <generic-button
-                            variant="ghost"
-                            size="sm"
-                            destructive
-                            [ariaLabel]="
-                              'sqlSetup.datasets.hidden.removeLabel' | t: { id: dataset.id }
-                            "
-                            (click)="pendingRemoval.set(index + 1)"
-                          >
-                            {{ 'sqlSetup.datasets.hidden.remove' | t }}
-                          </generic-button>
-                        </div>
-                        <app-sql-code-field
-                          [label]="'sqlSetup.datasets.hidden.seed' | t: { id: dataset.id }"
-                          [fileName]="'sqlSetup.datasets.hidden.file' | t: { id: dataset.id }"
-                          [history]="true"
-                          [value]="dataset.seed"
-                          [height]="{ min: 120, max: 360 }"
-                          (valueChange)="patchDataset(index + 1, { seed: $event })"
-                        />
-                      </div>
-                    }
-                    @if (errorOf('datasets'); as message) {
-                      <p class="error-text" role="alert">{{ message }}</p>
-                    }
-                    <div>
-                      <generic-button
-                        variant="secondary"
-                        size="sm"
-                        [disabled]="!canAddDataset()"
-                        (click)="addDataset()"
-                      >
-                        <generic-icon name="plus" [size]="16" />
-                        {{ 'sqlSetup.datasets.hidden.add' | t }}
-                      </generic-button>
-                    </div>
-                  </div>
-                </generic-disclosure>
               </div>
             }
 
@@ -307,41 +256,20 @@
                     (checkedChange)="patch({ ordered: $event })"
                   />
                 </div>
+                <!-- As in the mock: what it decides on the left, the select on the right. -->
                 <div class="setting">
+                  <div class="setting-text">
+                    <span class="setting-label">{{ 'sqlSetup.compare.columns' | t }}</span>
+                    <span class="hint">{{ 'sqlSetup.compare.columnsHint' | t }}</span>
+                  </div>
                   <generic-select
+                    class="setting-control"
                     [label]="'sqlSetup.compare.columns' | t"
-                    [hint]="'sqlSetup.compare.columnsHint' | t"
+                    [labelHidden]="true"
                     [options]="columnNameOptions()"
                     [value]="keyDraft().columnNames"
                     (valueChange)="setColumnNames($event)"
                   />
-                </div>
-                <div data-field="tolerance">
-                  <generic-disclosure
-                    [title]="'sqlSetup.compare.more' | t"
-                    [summary]="'sqlSetup.optional' | t"
-                    [(open)]="moreOpen"
-                  >
-                    <div class="disclosure-body more">
-                      <generic-input
-                        type="number"
-                        step="any"
-                        min="0"
-                        [label]="'sqlAuthoring.tolerance' | t"
-                        [hint]="'sqlAuthoring.toleranceHint' | t"
-                        [value]="keyDraft().numericTolerance"
-                        [error]="errorOf('tolerance')"
-                        (valueChange)="patch({ numericTolerance: $event })"
-                      />
-                      <generic-select
-                        [label]="'sqlAuthoring.scoring' | t"
-                        [hint]="'sqlSetup.compare.scoringHint' | t"
-                        [options]="scoringOptions()"
-                        [value]="keyDraft().scoringMode"
-                        (valueChange)="setScoring($event)"
-                      />
-                    </div>
-                  </generic-disclosure>
                 </div>
               </section>
             }
@@ -414,14 +342,3 @@
     <p class="hint">{{ 'sqlSetup.preview.solutionHidden' | t }}</p>
   </div>
 </generic-modal>
-
-<generic-confirm-modal
-  [open]="pendingRemoval() !== null"
-  [title]="'sqlSetup.datasets.hidden.confirmTitle' | t"
-  [message]="'sqlSetup.datasets.hidden.confirmBody' | t"
-  [confirmLabel]="'sqlSetup.datasets.hidden.confirmAction' | t"
-  [cancelLabel]="'common.actions.cancel' | t"
-  [destructive]="true"
-  (confirmed)="confirmRemoval()"
-  (cancelled)="pendingRemoval.set(null)"
-/>

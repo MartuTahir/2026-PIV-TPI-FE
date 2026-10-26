@@ -87,27 +87,31 @@
                 <generic-badge tone="neutral" appearance="outline" size="sm">
                   {{ 'sqlAttempt.editor.dialect' | t }}
                 </generic-badge>
-                <!-- TODO(ui-kit#262): icon-only undo and redo once GenericIcon has undo and redo. -->
+                <!-- TODO(ui-kit#262): the undo and redo glyphs of the mock once GenericIcon has them. -->
                 <div
                   class="history"
                   role="group"
                   [attr.aria-label]="'sqlAttempt.editor.historyLabel' | t"
                 >
                   <generic-button
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
+                    iconOnly
+                    [ariaLabel]="'sqlAttempt.editor.undo' | t"
                     [disabled]="locked() || !history().canUndo"
                     (click)="undo()"
                   >
-                    {{ 'sqlAttempt.editor.undo' | t }}
+                    <generic-icon name="arrow-left" [size]="14" />
                   </generic-button>
                   <generic-button
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
+                    iconOnly
+                    [ariaLabel]="'sqlAttempt.editor.redo' | t"
                     [disabled]="locked() || !history().canRedo"
                     (click)="redo()"
                   >
-                    {{ 'sqlAttempt.editor.redo' | t }}
+                    <generic-icon name="arrow-right" [size]="14" />
                   </generic-button>
                 </div>
               </div>
@@ -150,7 +154,8 @@
                 }
               </span>
             </div>
-            <p class="hint keyboard">{{ 'sqlAttempt.editor.keyboardHint' | t }}</p>
+            <!-- The mock shows no keyboard help; screen reader and keyboard users still get it. -->
+            <p class="tpi-sr-only">{{ 'sqlAttempt.editor.keyboardHint' | t }}</p>
 
             <div
               class="editor-actions"
@@ -337,6 +342,7 @@
                       />
                     } @else {
                       <generic-empty-state
+                        appearance="plain"
                         [title]="'sqlAttempt.run.noRowsTitle' | t"
                         [description]="'sqlAttempt.run.noRowsBody' | t"
                       />
@@ -344,11 +350,14 @@
                     <p class="hint result-hint">{{ 'sqlAttempt.run.okHint' | t }}</p>
                   }
                 } @else if (!running() && !runFailure()) {
-                  <!-- TODO(ui-kit#262): terminal prompt icon on the empty result. -->
                   <generic-empty-state
+                    appearance="plain"
                     [title]="'sqlAttempt.run.idleTitle' | t"
                     [description]="'sqlAttempt.run.idleBody' | t"
-                  />
+                  >
+                    <!-- TODO(ui-kit#262): the terminal icon once GenericIcon has it. -->
+                    <span icon class="prompt" aria-hidden="true">&gt;_</span>
+                  </generic-empty-state>
                 }
               </div>
             </section>

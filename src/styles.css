@@ -248,6 +248,11 @@ generic-tabs .tpi-tabs {
   justify-content: safe center;
 }
 
+/* A tab list that asks for `align="start"` keeps its tabs on the left, as its mock draws them. */
+generic-tabs[align='start'] .tpi-tabs {
+  justify-content: flex-start;
+}
+
 /* Every tooltip speaks in the UI face (Chakra Petch in arcade, Inter in sober): the kit only sets
    it on the rail ones, and the general tooltip would otherwise inherit its container's font. */
 .tpi-ui-tooltip,

@@ -10,10 +10,6 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { BreakpointObserver } from '@angular/cdk/layout';
-
-import { map } from 'rxjs';
 
 import {
   GenericBadge,
@@ -21,32 +17,28 @@ import {
   GenericCallout,
   GenericCard,
   GenericCodeBlock,
-  GenericConfirmModal,
   GenericDisclosure,
   GenericIcon,
   GenericInput,
+  GenericListItem,
   GenericModal,
-  GenericOptionCards,
+  GenericRadioGroup,
   GenericSelect,
   GenericSpinner,
-  GenericStepper,
   GenericSwitch,
   GenericTextarea,
   GenericTitle,
-  type GenericOptionCard,
+  type GenericRadioOption,
   type GenericSelectOption,
-  type GenericStep,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
-  SQL_MAX_DATASETS,
   SqlAnswerKeyDraft,
   SqlDatasetDraft,
   needsVerifyQuery,
-  nextDatasetId,
 } from '../../data-access/sql-answer-key';
 import {
   SQL_SETUP_STEPS,
@@ -59,16 +51,20 @@ import {
 import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.component';
 import { SqlCodeFieldComponent } from '../sql-code-field/sql-code-field.component';
 
-/** Below this width the steps go in a row above the card instead of a column beside it. */
-const NARROW_QUERY = '(max-width: 40rem)';
+/** A step of the list beside the card: its name and what it is about. */
+interface SetupStepItem {
+  readonly id: string;
+  readonly label: string;
+  readonly hint: string;
+}
 
 /**
- * Setup of an SQL challenge in three steps: what the student has to solve (name, statement, kind
- * of task and the text the editor starts with), the tables and data it works on, and how it is
- * graded (reference solution, the state of its run on the server and the comparison rules). The
- * steps can be visited in any order; saving checks everything and takes the professor to the first
- * field to fix. "Vista del alumno" shows what the student will read. It only emits changes: the
- * page keeps the working copy and saves it.
+ * Setup of an SQL challenge in three steps, as the mock lays it out: what the student has to solve
+ * (name, statement, kind of task and the text the editor starts with), the tables and data it
+ * works on, and how it is graded (reference solution, the state of its run on the server and the
+ * comparison rules). The steps can be visited in any order from the list beside the card; saving
+ * checks everything and takes the professor to the first field to fix. "Vista del alumno" shows
+ * what the student will read. It only emits changes: the page keeps the working copy and saves it.
  */
 @Component({
   selector: 'app-sql-setup-wizard',
@@ -78,15 +74,14 @@ const NARROW_QUERY = '(max-width: 40rem)';
     GenericCallout,
     GenericCard,
     GenericCodeBlock,
-    GenericConfirmModal,
     GenericDisclosure,
     GenericIcon,
     GenericInput,
+    GenericListItem,
     GenericModal,
-    GenericOptionCards,
+    GenericRadioGroup,
     GenericSelect,
     GenericSpinner,
-    GenericStepper,
     GenericSwitch,
     GenericTextarea,
     GenericTitle,
@@ -147,25 +142,14 @@ export class SqlSetupWizardComponent {
 
   protected readonly previewOpen = signal(false);
   protected readonly starterOpen = signal(false);
-  protected readonly hiddenOpen = signal(false);
-  protected readonly moreOpen = signal(false);
 
-  /** Position of the hidden dataset waiting for the confirmation of its removal. */
-  protected readonly pendingRemoval = signal<number | null>(null);
-
-  protected readonly narrow = toSignal(
-    inject(BreakpointObserver)
-      .observe(NARROW_QUERY)
-      .pipe(map(state => state.matches)),
-    { initialValue: false },
-  );
-
-  protected readonly steps = computed<GenericStep[]>(() => {
+  /** The steps of the list beside the card, with the line that says what each one is about. */
+  protected readonly steps = computed<SetupStepItem[]>(() => {
     this.i18n.lang();
-    // TODO(ui-kit#263): pass the one-line description of each step once GenericStep has it.
     return SQL_SETUP_STEPS.map(id => ({
       id,
       label: this.i18n.t(`sqlSetup.steps.${id}.label`),
+      hint: this.i18n.t(`sqlSetup.steps.${id}.hint`),
     }));
   });
 
@@ -176,11 +160,11 @@ export class SqlSetupWizardComponent {
     return this.i18n.t(`sqlSetup.steps.${this.stepId()}.label`);
   });
 
-  protected readonly kindOptions = computed<GenericOptionCard[]>(() => {
+  protected readonly kindOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
     return (['QUERY', 'DML', 'DDL'] as const).map(kind => ({
       value: kind,
-      title: this.i18n.t(`sqlSetup.kind.${kind}.title`),
+      label: this.i18n.t(`sqlSetup.kind.${kind}.title`),
       description: this.i18n.t(`sqlSetup.kind.${kind}.description`),
     }));
   });
@@ -193,25 +177,10 @@ export class SqlSetupWizardComponent {
     }));
   });
 
-  protected readonly scoringOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return (['ALL_OR_NOTHING', 'PROPORTIONAL'] as const).map(mode => ({
-      value: mode,
-      label: this.i18n.t(`sqlAuthoring.scoringModes.${mode}`),
-    }));
-  });
-
   protected readonly verifyNeeded = computed(() => needsVerifyQuery(this.keyDraft().kind));
 
   /** The data of the visible dataset, the one the student sees and runs on. */
   protected readonly visibleSeed = computed(() => this.keyDraft().datasets[0]?.seed ?? '');
-
-  /** The hidden datasets, graded on submission. */
-  protected readonly hiddenDatasets = computed(() => this.keyDraft().datasets.slice(1));
-
-  protected readonly canAddDataset = computed(
-    () => this.keyDraft().datasets.length < SQL_MAX_DATASETS,
-  );
 
   protected readonly problems = computed<SqlSetupProblem[]>(() =>
     sqlSetupProblems(this.exerciseName(), this.statement(), this.keyDraft()),
@@ -294,8 +263,6 @@ export class SqlSetupWizardComponent {
       this.save.emit();
       return;
     }
-    if (first.field === 'datasets') this.hiddenOpen.set(true);
-    if (first.field === 'tolerance') this.moreOpen.set(true);
     this.step.set(SQL_SETUP_STEPS.indexOf(first.step));
     afterNextRender(() => this.focusField(first.field), { injector: this.injector });
   }
@@ -309,8 +276,8 @@ export class SqlSetupWizardComponent {
   }
 
   /**
-   * Changes the kind of task, ignoring a value the cards cannot offer.
-   * @param value kind picked in the cards
+   * Changes the kind of task, ignoring a value the options cannot offer.
+   * @param value kind picked in the options
    */
   protected setKind(value: string | undefined): void {
     if (value === 'QUERY' || value === 'DML' || value === 'DDL') this.patch({ kind: value });
@@ -325,15 +292,8 @@ export class SqlSetupWizardComponent {
   }
 
   /**
-   * Changes how the datasets add up.
-   * @param value mode picked in the select
-   */
-  protected setScoring(value: string): void {
-    if (value === 'ALL_OR_NOTHING' || value === 'PROPORTIONAL') this.patch({ scoringMode: value });
-  }
-
-  /**
-   * Applies a partial change to one dataset.
+   * Applies a partial change to one dataset. Hidden datasets of a key written before keep their
+   * place: only the visible one is edited here.
    * @param index position of the dataset, 0 being the visible one
    * @param change fields that change
    */
@@ -343,23 +303,6 @@ export class SqlSetupWizardComponent {
         position === index ? { ...dataset, ...change } : dataset,
       ),
     });
-  }
-
-  /** Adds an empty hidden dataset and keeps their list open. */
-  protected addDataset(): void {
-    if (!this.canAddDataset()) return;
-    this.hiddenOpen.set(true);
-    this.patch({
-      datasets: [...this.keyDraft().datasets, { id: nextDatasetId(this.keyDraft()), seed: '' }],
-    });
-  }
-
-  /** Removes the hidden dataset the professor confirmed. The visible one cannot be removed. */
-  protected confirmRemoval(): void {
-    const index = this.pendingRemoval();
-    this.pendingRemoval.set(null);
-    if (index === null || index === 0) return;
-    this.patch({ datasets: this.keyDraft().datasets.filter((_, position) => position !== index) });
   }
 
   /**

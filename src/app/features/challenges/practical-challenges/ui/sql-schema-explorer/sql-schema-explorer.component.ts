@@ -1,9 +1,9 @@
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
-  afterNextRender,
   computed,
   inject,
   input,
@@ -11,12 +11,12 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
-import { SqlTable } from '../../data-access/sql-attempt.models';
-import { SqlSchemaDiagramComponent } from '../sql-schema-diagram/sql-schema-diagram.component';
+import { SqlTable, SqlTableColumn } from '../../data-access/sql-attempt.models';
+import { baseTypeOf } from '../../data-access/sql-schema-diagram';
 
 /** Smallest and largest zoom, and how much a button or a key changes it. */
 const MIN_ZOOM = 0.25;
@@ -44,14 +44,15 @@ interface Drag {
 }
 
 /**
- * The diagram of the tables on a board the student explores: drag to move it, the zoom buttons
- * (or the + and − keys) to bring it closer or further, 0 or "Ajustar" to fit every table, and the
- * arrow keys to move it with the keyboard. The board starts fitted and fits again when its size
- * changes.
+ * The tables of the exercise on a board the student explores, as the mock draws them: one card per
+ * table with its name, a "Tabla" badge and a row per column (a key on the primary key, the base
+ * type and PK or FK). Drag to move the board, the zoom buttons (or the + and − keys) to bring it
+ * closer or further, 0 or "Ajustar" to fit every table, and the arrow keys to move it with the
+ * keyboard. The board starts fitted and fits again when its size changes.
  */
 @Component({
   selector: 'app-sql-schema-explorer',
-  imports: [GenericButton, SqlSchemaDiagramComponent, TPipe],
+  imports: [GenericBadge, GenericButton, GenericCard, GenericIcon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './sql-schema-explorer.component.css',
   template: `
@@ -102,15 +103,43 @@ interface Drag {
       (keydown)="onKey($event)"
     >
       <div #canvas class="canvas" [style.transform]="transform()">
-        <app-sql-schema-diagram [tables]="tables()" [naturalSize]="true" [textVersion]="false" />
+        @for (table of tables(); track table.name) {
+          <generic-card class="node" padding="none">
+            <div class="node-head">
+              <span class="node-name">{{ table.name }}</span>
+              <generic-badge tone="success" size="sm">
+                {{ 'sqlAttempt.explorer.table' | t }}
+              </generic-badge>
+            </div>
+            <ul class="node-fields">
+              @for (column of table.columns; track column.name) {
+                <li class="node-row">
+                  <span class="node-column">
+                    @if (column.primaryKey) {
+                      <generic-icon
+                        name="key"
+                        [size]="14"
+                        [label]="'sqlAttempt.explorer.primaryKey' | t"
+                      />
+                    }
+                    {{ column.name }}
+                  </span>
+                  <span class="node-type">{{ typeOf(column) }}</span>
+                </li>
+              }
+            </ul>
+          </generic-card>
+        }
       </div>
     </div>
     <p class="hint">{{ 'sqlAttempt.explorer.hint' | t }}</p>
   `,
 })
-export class SqlSchemaExplorerComponent {
+export class SqlSchemaExplorerComponent implements AfterViewInit {
   /** Tables of the visible dataset. */
   readonly tables = input.required<readonly SqlTable[]>();
+
+  private readonly i18n = inject(I18nPort);
 
   protected readonly minZoom = MIN_ZOOM;
   protected readonly maxZoom = MAX_ZOOM;
@@ -130,15 +159,37 @@ export class SqlSchemaExplorerComponent {
   private readonly viewport = viewChild.required<ElementRef<HTMLElement>>('viewport');
   private readonly canvas = viewChild.required<ElementRef<HTMLElement>>('canvas');
 
-  constructor() {
-    const destroyRef = inject(DestroyRef);
-    afterNextRender(() => {
-      this.fit();
-      if (typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(() => this.fit());
-      observer.observe(this.viewport().nativeElement);
-      destroyRef.onDestroy(() => observer.disconnect());
-    });
+  private readonly destroyRef = inject(DestroyRef);
+
+  ngAfterViewInit(): void {
+    this.fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    // The cards of the tables get their size once they are laid out, and the board changes size
+    // with the window: either way the tables fit again, as in the mock. The first report comes
+    // with the real sizes, so it also does the first fit.
+    const observer = new ResizeObserver(() => this.fit());
+    observer.observe(this.viewport().nativeElement);
+    observer.observe(this.canvas().nativeElement);
+    this.destroyRef.onDestroy(() => observer.disconnect());
+  }
+
+  /**
+   * Type of a column as the mock shows it: the base type, then PK, or FK and the column it points to.
+   * @param column the column
+   * @returns the text of the type
+   */
+  protected typeOf(column: SqlTableColumn): string {
+    const parts = [baseTypeOf(column.type)];
+    if (column.primaryKey) parts.push('PK');
+    if (column.references) {
+      parts.push(
+        this.i18n.t('sqlAttempt.explorer.foreignKey', {
+          table: column.references.table,
+          column: column.references.column,
+        }),
+      );
+    }
+    return parts.join(' · ');
   }
 
   /**

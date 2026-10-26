@@ -7,7 +7,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
@@ -25,7 +25,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-sql-code-field',
-  imports: [GenericBadge, GenericButton, GenericSpinner, MonacoEditorComponent, TPipe],
+  imports: [GenericBadge, GenericButton, GenericIcon, GenericSpinner, MonacoEditorComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './sql-code-field.component.css',
   template: `
@@ -50,29 +50,31 @@ let nextId = 0;
           <span class="note">{{ note() }}</span>
         }
         @if (history()) {
-          <!-- TODO(ui-kit#262): icon-only undo and redo buttons once GenericIcon has undo and redo. -->
+          <!-- TODO(ui-kit#262): the undo and redo glyphs of the mock once GenericIcon has them. -->
           <div
             class="history"
             role="group"
             [attr.aria-label]="'sqlSetup.history.label' | t: { field: label() }"
           >
             <generic-button
-              variant="ghost"
+              variant="secondary"
               size="sm"
+              iconOnly
               [disabled]="!canUndo()"
               [ariaLabel]="'sqlSetup.history.undoLabel' | t: { field: label() }"
               (click)="undo()"
             >
-              {{ 'sqlSetup.history.undo' | t }}
+              <generic-icon name="arrow-left" [size]="14" />
             </generic-button>
             <generic-button
-              variant="ghost"
+              variant="secondary"
               size="sm"
+              iconOnly
               [disabled]="!canRedo()"
               [ariaLabel]="'sqlSetup.history.redoLabel' | t: { field: label() }"
               (click)="redo()"
             >
-              {{ 'sqlSetup.history.redo' | t }}
+              <generic-icon name="arrow-right" [size]="14" />
             </generic-button>
           </div>
         }

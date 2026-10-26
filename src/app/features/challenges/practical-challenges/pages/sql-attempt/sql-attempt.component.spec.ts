@@ -327,18 +327,20 @@ describe('SqlAttemptComponent', () => {
 
   it('undoes and redoes in the editor, and turns the buttons on with its history', async () => {
     await load();
+    const history = (name: string): HTMLButtonElement =>
+      elementOf(fixture).querySelector<HTMLButtonElement>(`.history button[aria-label="${name}"]`)!;
 
-    expect(buttonWithText('Deshacer').disabled).toBe(true);
-    expect(buttonWithText('Rehacer').disabled).toBe(true);
+    expect(history('Deshacer').disabled).toBe(true);
+    expect(history('Rehacer').disabled).toBe(true);
     editor().historyChange.emit({ canUndo: true, canRedo: false });
     fixture.detectChanges();
-    expect(buttonWithText('Deshacer').disabled).toBe(false);
+    expect(history('Deshacer').disabled).toBe(false);
 
-    buttonWithText('Deshacer').click();
+    history('Deshacer').click();
     expect(editor().undo).toHaveBeenCalledTimes(1);
     editor().historyChange.emit({ canUndo: false, canRedo: true });
     fixture.detectChanges();
-    buttonWithText('Rehacer').click();
+    history('Rehacer').click();
     expect(editor().redo).toHaveBeenCalledTimes(1);
   });
 

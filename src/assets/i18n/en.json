@@ -19485,7 +19485,10 @@
   },
   "entityEditor": {
     "challengeSource": "Challenge source",
-    "challengeTabs": { "existing": "Existing challenge", "new": "New challenge" },
+    "challengeTabs": {
+      "existing": "Existing challenge",
+      "new": "New challenge"
+    },
     "newChallengeTitle": "A new challenge is authored in the Motor",
     "newChallengeBody": "The authoring form belongs to the Motor: this button takes you there with what you already chose, and it comes back assigned to this node. This panel does not edit the challenge.",
     "challengeOpening": "Opening the challenge editor…",
@@ -22324,13 +22327,6 @@
     "startTag": "Start"
   },
   "sqlAuthoring": {
-    "scoring": "Scoring",
-    "scoringModes": {
-      "ALL_OR_NOTHING": "All or nothing: every dataset must match",
-      "PROPORTIONAL": "Proportional: share of datasets that match"
-    },
-    "tolerance": "Numeric tolerance",
-    "toleranceHint": "Largest accepted difference between numbers. 0 asks for an exact match.",
     "problems": {
       "schema": "Write the schema of the tables.",
       "reference": "Write the reference solution.",
@@ -22432,20 +22428,7 @@
       "title": "Datasets",
       "hint": "Load the rows used to run the student's query and the teacher's solution.",
       "visible": "Dataset rows · INSERT",
-      "file": "data.sql",
-      "hidden": {
-        "title": "Hidden datasets",
-        "body": "They are graded on submission and the student does not see them: they keep an answer tailored to the visible data from passing.",
-        "id": "Dataset identifier",
-        "seed": "Rows of “{{ id }}” · INSERT",
-        "file": "{{ id }}.sql",
-        "add": "Add hidden dataset",
-        "remove": "Remove",
-        "removeLabel": "Remove the dataset “{{ id }}”",
-        "confirmTitle": "Remove this hidden dataset?",
-        "confirmBody": "Its identifier and rows are deleted. The change applies when you save.",
-        "confirmAction": "Remove dataset"
-      }
+      "file": "data.sql"
     },
     "reference": {
       "title": "Reference data",
@@ -22468,14 +22451,10 @@
       "columnModes": {
         "MATCH": "Must match",
         "IGNORE": "Ignore the names"
-      },
-      "more": "More grading options",
-      "scoringHint": "It matters with hidden datasets: one dataset is graded at a time."
+      }
     },
     "history": {
       "label": "Change history of {{ field }}",
-      "undo": "Undo",
-      "redo": "Redo",
       "undoLabel": "Undo in {{ field }}",
       "redoLabel": "Redo in {{ field }}"
     },
@@ -22835,16 +22814,6 @@
       "viewSql": "View structure as SQL",
       "tableCount": "{{ count }} tables"
     },
-    "diagram": {
-      "label": "Diagram of the tables of the exercise",
-      "intro": "Diagram with {{ count }} tables.",
-      "textTitle": "View as text",
-      "relationsTitle": "Relationships",
-      "noRelations": "There are no relationships between tables.",
-      "primaryKey": "primary key",
-      "foreignKey": "foreign key to {{ table }}.{{ column }}",
-      "relation": "{{ fromTable }}.{{ fromColumn }} references {{ toTable }}.{{ toColumn }}: many rows of {{ fromTable }} (N) for each one of {{ toTable }} (1)."
-    },
     "reasons": {
       "MATCH": "Your result matches the expected one.",
       "ROW_COUNT_DIFFERS": "Your query returns {{ actual_rows }} rows and {{ expected_rows }} were expected. Compare the two tables.",
@@ -22976,7 +22945,10 @@
       "percent": "{{ percent }} %",
       "fit": "Fit",
       "viewport": "Table diagram. Drag to move it; with the focus here, + and − change the zoom, 0 fits it and the arrows move it.",
-      "hint": "Drag to move · + / − to zoom in or out"
+      "hint": "Drag to move · + / − to zoom in or out",
+      "table": "Table",
+      "primaryKey": "Primary key",
+      "foreignKey": "FK → {{ table }}.{{ column }}"
     }
   },
   "notifications": {

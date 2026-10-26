@@ -170,7 +170,12 @@ describe('SqlReferenceComponent', () => {
     clickText('[role="tab"]', 'Tablas disponibles');
 
     expect(textOf(fixture)).toContain('Explorá las tablas');
-    expect(elementOf(fixture).querySelector('app-sql-schema-explorer svg')).not.toBeNull();
+    const nodes = elementOf(fixture).querySelectorAll('app-sql-schema-explorer .node');
+    expect(nodes.length).toBe(2);
+    expect(nodes[1].textContent).toContain('Tabla');
+    expect(nodes[1].textContent).toContain('INT · PK');
+    expect(nodes[1].textContent).toContain('INT · FK → department.id');
+    expect(nodes[1].querySelector('generic-icon')).not.toBeNull();
     const toggle = disclosureToggle(elementOf(fixture));
     expect(toggle?.textContent).toContain('Ver estructura como SQL');
     toggle?.click();

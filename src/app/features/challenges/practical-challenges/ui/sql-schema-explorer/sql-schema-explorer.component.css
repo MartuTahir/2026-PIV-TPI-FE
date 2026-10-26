@@ -52,10 +52,14 @@
   user-select: none;
 }
 
+/* The tables side by side, each one a card like the nodes of the mock. */
 .canvas {
   position: absolute;
   top: 0;
   left: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-6);
   width: max-content;
   transform-origin: 0 0;
 }
@@ -68,4 +72,52 @@
   .toolbar {
     justify-content: flex-end;
   }
+}
+
+.node {
+  width: 20rem;
+}
+
+.node-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--tpi-border);
+  background: color-mix(in srgb, var(--tpi-primary) 10%, var(--tpi-surface));
+}
+
+.node-name {
+  color: var(--tpi-text);
+  font-size: var(--fs-h3);
+  font-weight: 650;
+}
+
+.node-fields {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  list-style: none;
+}
+
+.node-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.node-column {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--tpi-text);
+}
+
+.node-type {
+  color: var(--tpi-text-secondary);
+  white-space: nowrap;
 }

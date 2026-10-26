@@ -14,6 +14,7 @@
         <generic-tabs
           #tabs
           idPrefix="sql-reference"
+          align="start"
           [tabs]="tabItems()"
           [activeId]="activeTab()"
           (tabChange)="onTab($event.id)"
@@ -69,7 +70,7 @@
           [attr.aria-labelledby]="tabs.tabId('structure')"
         >
           <app-sql-schema-explorer [tables]="list" />
-          <generic-disclosure [title]="'sqlAttempt.reference.viewSql' | t" [(open)]="sqlOpen">
+          <generic-disclosure flush [title]="'sqlAttempt.reference.viewSql' | t" [(open)]="sqlOpen">
             <generic-code-block
               language="sql"
               [code]="schema()"

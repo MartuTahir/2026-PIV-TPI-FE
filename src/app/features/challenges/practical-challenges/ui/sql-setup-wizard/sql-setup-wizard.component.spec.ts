@@ -127,14 +127,14 @@ describe('SqlSetupWizardComponent', () => {
   });
 
   it('jumps to a step from the list of steps', async () => {
-    buttonWithText('Corrección', 'generic-stepper button').click();
+    buttonWithText('Corrección', 'generic-list-item button').click();
     await settle();
 
     expect(textOf(fixture)).toContain('Paso 3 de 3');
   });
 
   it('saves a complete setup from the last step', async () => {
-    buttonWithText('Corrección', 'generic-stepper button').click();
+    buttonWithText('Corrección', 'generic-list-item button').click();
     await settle();
     buttonWithText('Guardar y subir').click();
     await settle();
@@ -144,7 +144,7 @@ describe('SqlSetupWizardComponent', () => {
 
   it('does not save what is missing: it opens the step of the first problem and lists them all', async () => {
     setUp('', 'Obtené los clientes', { ...complete, schema: '' });
-    buttonWithText('Corrección', 'generic-stepper button').click();
+    buttonWithText('Corrección', 'generic-list-item button').click();
     await settle();
     buttonWithText('Guardar y subir').click();
     await settle();
@@ -159,12 +159,12 @@ describe('SqlSetupWizardComponent', () => {
 
   it('asks for the verification query only for the kinds that change data or tables', async () => {
     elementOf(fixture)
-      .querySelector<HTMLInputElement>('generic-option-cards input[value="DML"]')
+      .querySelector<HTMLInputElement>('generic-radio-group input[value="DML"]')
       ?.click();
     await settle();
     expect(keys.at(-1)?.kind).toBe('DML');
 
-    buttonWithText('Corrección', 'generic-stepper button').click();
+    buttonWithText('Corrección', 'generic-list-item button').click();
     await settle();
     expect(textOf(fixture)).toContain('Consulta de verificación');
   });
@@ -185,7 +185,7 @@ describe('SqlSetupWizardComponent', () => {
 
   it('reports the run of the reference that the server did', async () => {
     fixture.componentRef.setInput('reference', { status: 'failed', detail: 'Invalid column' });
-    buttonWithText('Corrección', 'generic-stepper button').click();
+    buttonWithText('Corrección', 'generic-list-item button').click();
     await settle();
     expect(textOf(fixture)).toContain('La solución de referencia no se pudo ejecutar');
     expect(textOf(fixture)).toContain('Invalid column');
@@ -195,19 +195,19 @@ describe('SqlSetupWizardComponent', () => {
     expect(textOf(fixture)).toContain('Cambiaste la consulta o los datos.');
   });
 
-  it('adds a hidden dataset and removes it only after the confirmation', async () => {
-    buttonWithText('Tablas y datos').click();
-    await settle();
-    buttonWithText('Agregar conjunto oculto').click();
-    await settle();
-    expect(keys.at(-1)?.datasets.map(dataset => dataset.id)).toEqual(['visible', 'hidden-1']);
+  it('lists the steps as the mock does, with what each one is about, the current one active', () => {
+    const items = Array.from(elementOf(fixture).querySelectorAll('generic-list-item'));
 
-    buttonWithText('Quitar').click();
-    await settle();
-    expect(keys.at(-1)?.datasets).toHaveLength(2);
-    buttonWithText('Quitar conjunto', 'generic-confirm-modal button').click();
-    await settle();
-    expect(keys.at(-1)?.datasets.map(dataset => dataset.id)).toEqual(['visible']);
+    const steps = [
+      ['1', 'Consigna', 'Qué debe resolver'],
+      ['2', 'Tablas y datos', 'Con qué va a trabajar'],
+      ['3', 'Corrección', 'Cómo se evalúa'],
+    ];
+    expect(items).toHaveLength(3);
+    steps.forEach((texts, index) => {
+      for (const text of texts) expect(items[index].textContent).toContain(text);
+    });
+    expect(items[0].querySelector('button')?.getAttribute('aria-current')).toBe('page');
   });
 
   it('turns the undo and redo of a field on with the history of its editor', async () => {

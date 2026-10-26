@@ -160,8 +160,17 @@
   line-height: 1.7;
 }
 
-.keyboard {
-  padding: var(--space-1) var(--space-5) 0;
+/* The prompt of the mock above the empty result, in a soft circle. */
+.prompt {
+  display: grid;
+  place-items: center;
+  width: var(--space-7);
+  height: var(--space-7);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
+  color: var(--tpi-primary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
 }
 
 .padded {
@@ -247,7 +256,6 @@ generic-disclosure {
   }
 
   .editor-meta,
-  .keyboard,
   .padded,
   .editor-actions {
     padding-inline: var(--space-4);

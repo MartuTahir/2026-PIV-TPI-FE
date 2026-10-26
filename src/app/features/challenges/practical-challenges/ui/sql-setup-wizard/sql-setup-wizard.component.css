@@ -50,6 +50,34 @@
   min-width: 0;
 }
 
+/* The steps of the mock: a number in a ring, the name and what it is about; the current one filled. */
+.steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-number {
+  display: grid;
+  place-items: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  flex-shrink: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-pill);
+  color: var(--tpi-text);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+
+.step-number.current {
+  border-color: var(--tpi-primary);
+  background: var(--tpi-primary);
+  color: var(--on-accent-primary);
+}
+
 .content {
   min-width: 0;
 }
@@ -93,13 +121,6 @@
   right: 0;
 }
 
-.field-title {
-  margin: 0;
-  color: var(--tpi-text);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
 .field-head {
   display: flex;
   flex-wrap: wrap;
@@ -134,9 +155,10 @@
   padding-top: var(--space-2);
 }
 
-.more {
-  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-  align-items: start;
+/* "Opcional" on the right of the disclosure title, as the mock's summary. */
+.optional {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .divider {
@@ -151,36 +173,37 @@
   gap: var(--space-2);
 }
 
-.dataset {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-}
-
-.dataset-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.dataset-id {
-  flex: 0 1 18rem;
-}
-
 .reference,
 .compare {
   display: grid;
   gap: var(--space-3);
 }
 
-/* One rule per row, separated like the settings of the mock. */
+/* One rule per row, separated like the settings of the mock: the text left, the control right. */
 .setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
   padding-block: var(--space-3);
   border-bottom: 1px solid var(--tpi-border);
+}
+
+.setting-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.setting-label {
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.setting-control {
+  flex: 0 1 15rem;
 }
 
 .card-foot {
@@ -214,6 +237,15 @@
 
   .side {
     position: static;
+  }
+
+  /* The steps stay one per row above the card: three side by side would cut their words. */
+  .steps {
+    gap: var(--space-1);
+  }
+
+  .setting-control {
+    flex-basis: 100%;
   }
 
   .card-head,

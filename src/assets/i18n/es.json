@@ -19485,7 +19485,10 @@
   },
   "entityEditor": {
     "challengeSource": "Origen del desafío",
-    "challengeTabs": { "existing": "Desafío existente", "new": "Desafío nuevo" },
+    "challengeTabs": {
+      "existing": "Desafío existente",
+      "new": "Desafío nuevo"
+    },
     "newChallengeTitle": "El desafío nuevo se crea en el Motor",
     "newChallengeBody": "El formulario de autoría pertenece al Motor: desde acá te llevamos a él con lo que ya elegiste y, al guardarlo, vuelve asignado a este nodo. Este panel no edita el desafío.",
     "challengeOpening": "Abriendo el editor de desafíos…",
@@ -22324,13 +22327,6 @@
     "startTag": "Inicio"
   },
   "sqlAuthoring": {
-    "scoring": "Cómo se puntúa",
-    "scoringModes": {
-      "ALL_OR_NOTHING": "Todo o nada: acierta todos los conjuntos",
-      "PROPORTIONAL": "Proporcional: según los conjuntos acertados"
-    },
-    "tolerance": "Tolerancia numérica",
-    "toleranceHint": "Diferencia máxima aceptada entre números. 0 pide igualdad exacta.",
     "problems": {
       "schema": "Escribí el esquema de las tablas.",
       "reference": "Escribí la solución de referencia.",
@@ -22432,20 +22428,7 @@
       "title": "Conjuntos de datos",
       "hint": "Cargá los registros que se usarán para ejecutar la consulta del alumno y la solución del profesor.",
       "visible": "Datos del conjunto · INSERT",
-      "file": "datos.sql",
-      "hidden": {
-        "title": "Conjuntos ocultos",
-        "body": "Se corrigen al entregar y el alumno no los ve: evitan que acierte con una respuesta armada para los datos visibles.",
-        "id": "Identificador del conjunto",
-        "seed": "Datos de «{{ id }}» · INSERT",
-        "file": "{{ id }}.sql",
-        "add": "Agregar conjunto oculto",
-        "remove": "Quitar",
-        "removeLabel": "Quitar el conjunto «{{ id }}»",
-        "confirmTitle": "¿Quitás este conjunto oculto?",
-        "confirmBody": "Se borran su identificador y sus datos. El cambio se aplica cuando guardes.",
-        "confirmAction": "Quitar conjunto"
-      }
+      "file": "datos.sql"
     },
     "reference": {
       "title": "Datos de referencia",
@@ -22468,14 +22451,10 @@
       "columnModes": {
         "MATCH": "Deben coincidir",
         "IGNORE": "Ignorar los nombres"
-      },
-      "more": "Más opciones de corrección",
-      "scoringHint": "Cuenta cuando hay conjuntos ocultos: se evalúa un conjunto por vez."
+      }
     },
     "history": {
       "label": "Historial de cambios de {{ field }}",
-      "undo": "Deshacer",
-      "redo": "Rehacer",
       "undoLabel": "Deshacer en {{ field }}",
       "redoLabel": "Rehacer en {{ field }}"
     },
@@ -22835,16 +22814,6 @@
       "viewSql": "Ver estructura como SQL",
       "tableCount": "{{ count }} tablas"
     },
-    "diagram": {
-      "label": "Diagrama de las tablas del ejercicio",
-      "intro": "Diagrama con {{ count }} tablas.",
-      "textTitle": "Ver como texto",
-      "relationsTitle": "Relaciones",
-      "noRelations": "No hay relaciones entre tablas.",
-      "primaryKey": "clave primaria",
-      "foreignKey": "clave foránea a {{ table }}.{{ column }}",
-      "relation": "{{ fromTable }}.{{ fromColumn }} referencia a {{ toTable }}.{{ toColumn }}: muchas filas de {{ fromTable }} (N) por cada una de {{ toTable }} (1)."
-    },
     "reasons": {
       "MATCH": "Tu resultado coincide con el esperado.",
       "ROW_COUNT_DIFFERS": "Tu consulta devuelve {{ actual_rows }} filas y se esperaban {{ expected_rows }}. Compará las dos tablas.",
@@ -22976,7 +22945,10 @@
       "percent": "{{ percent }} %",
       "fit": "Ajustar",
       "viewport": "Diagrama de las tablas. Arrastrá para moverlo; con el foco acá, + y − cambian el zoom, 0 lo ajusta y las flechas lo mueven.",
-      "hint": "Arrastrá para mover · + / − para acercar o alejar"
+      "hint": "Arrastrá para mover · + / − para acercar o alejar",
+      "table": "Tabla",
+      "primaryKey": "Clave primaria",
+      "foreignKey": "FK → {{ table }}.{{ column }}"
     }
   },
   "notifications": {

@@ -285,9 +285,12 @@ const writeEditorHeight = (key: string, height: number): void => {
   ],
   template: `
     <section class="content">
-      <a [routerLink]="backTarget()" [state]="backState()" class="content__back">
-        {{ backLabelKey() | t }}
-      </a>
+      <!-- The SQL setup follows its mock: the breadcrumb of the shell is the way back. -->
+      @if (!sqlWizard()) {
+        <a [routerLink]="backTarget()" [state]="backState()" class="content__back">
+          {{ backLabelKey() | t }}
+        </a>
+      }
 
       <generic-page-loading
         [loading]="pageLoading()"
