@@ -11743,7 +11743,10 @@
         "gitLinkOptional": "Optional",
         "trustedDevices": "Trusted devices",
         "trustedDevicesValue": "Up to {{ count }} per user",
-        "trustedDevicesOff": "Turned off"
+        "trustedDevicesOff": "Turned off",
+        "globalGit": "GitHub connection",
+        "globalGitLinked": "Linked",
+        "globalGitUnlinked": "Not linked"
       },
       "actions": {
         "save": "Save changes",
@@ -11833,6 +11836,11 @@
           "step1": "Sets whether every student has to link their GitHub or Bitbucket account to finish onboarding.",
           "step2": "If you turn it off, onboarding ends with the tour and each student can link their account later from their profile.",
           "step3": "It is on by default, and while no provider is configured nobody has to link."
+        },
+        "globalGit": {
+          "step1": "This connection links a GitHub organization for global challenge templates.",
+          "step2": "Choose the organization and install the app on GitHub; when you finish, you return to this screen.",
+          "step3": "The connection is saved separately from the other settings."
         }
       },
       "gitLink": {
@@ -11841,6 +11849,30 @@
         "loadError": "This option could not be loaded.",
         "saveError": "It could not be saved. Try again.",
         "conflict": "Someone else changed this option at the same time. Showing the current value."
+      },
+      "globalGit": {
+        "title": "Connect GitHub",
+        "loading": "Loading the global GitHub organization…",
+        "loadError": "We could not read the global GitHub organization. Retry to check the connection.",
+        "organization": "Global GitHub organization",
+        "link": "Connect organization",
+        "relink": "Reconnect organization",
+        "linking": "Opening GitHub…",
+        "unsaved": "Save or discard your changes before connecting the organization.",
+        "forbidden": "You need administrator permissions to connect the global organization.",
+        "startError": "We could not start the GitHub connection. Your settings are still on this screen; try again.",
+        "inactiveHint": "The organization is saved, but the integration is unavailable for templates. Contact the platform administrator before reconnecting.",
+        "states": {
+          "linked": "Connected",
+          "disabled": "Disabled",
+          "attention": "Needs attention"
+        },
+        "results": {
+          "completed": "GitHub confirmed the installation. Check the current organization status.",
+          "cancelled": "You cancelled the installation. The previous connection is preserved; you can try again.",
+          "expired": "The installation link expired or was already used. Start a new connection from this screen.",
+          "failed": "We could not complete the connection. Check the current status and start the flow again if needed."
+        }
       }
     },
     "goldenSetCases": {
