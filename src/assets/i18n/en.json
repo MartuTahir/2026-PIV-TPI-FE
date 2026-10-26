@@ -4372,6 +4372,11 @@
         "title": "Dyslexia mode",
         "step1": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on."
       },
+      "whitelistRequest": {
+        "title": "Request access",
+        "step1": "You ask for a colleague's or assistant's email to be enabled before they sign up.",
+        "step2": "An administrator or manager reviews the request. The email must be institutional."
+      },
       "signOut": {
         "title": "Sign out",
         "step1": "Sign out on this device when you use public or shared computers.",
@@ -24988,7 +24993,6 @@
     "goal": "Goal",
     "courseBuilder": "Course builder",
     "badge": "Badge",
-    "whitelistRequest": "Request whitelist access",
     "survey": "Answer survey",
     "iaAlerts": "AI alerts",
     "iaCalibration": "Course calibration",

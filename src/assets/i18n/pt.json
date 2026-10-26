@@ -4372,6 +4372,11 @@
         "title": "Modo dislexia",
         "step1": "Mude todos os textos para a fonte OpenDyslexic, projetada para leitura com dislexia. Ele é baixado apenas quando você o ativa."
       },
+      "whitelistRequest": {
+        "title": "Solicitar habilitação",
+        "step1": "Você pede que o e-mail de um colega ou auxiliar seja habilitado antes de ele se cadastrar.",
+        "step2": "Um administrador ou gestor revisa a solicitação. O e-mail precisa ser institucional."
+      },
       "signOut": {
         "title": "Sair",
         "step1": "Saia deste dispositivo ao usar computadores públicos ou compartilhados.",
@@ -24791,7 +24796,6 @@
     "goal": "Objetivo",
     "courseBuilder": "Construtor de Curso",
     "badge": "Distintivo",
-    "whitelistRequest": "Solicitar lista de permissões",
     "survey": "Responder à pesquisa",
     "iaAlerts": "Alertas de IA",
     "iaCalibration": "Calibração do Curso",
