@@ -24,6 +24,7 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
+  GenericTabs,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -51,6 +52,8 @@ import {
   PLAN_DIMENSIONS,
   PlanDimension,
   PlanPromptEntry,
+  GradingPlanSimulationResponse,
+  PlanSimulationCaseInput,
   adjustPlanWeights,
   newCatalogItem,
   newDimensionItem,
@@ -78,6 +81,7 @@ import {
   PlanParamChange,
 } from '../../ui/grading-plan-item-panel/grading-plan-item-panel.component';
 import { GradingPlanPromptComponent } from '../../ui/grading-plan-prompt/grading-plan-prompt.component';
+import { GradingPlanSimulationComponent } from '../../ui/grading-plan-simulation/grading-plan-simulation.component';
 import { PlanNavComponent } from '../../ui/plan-nav/plan-nav.component';
 import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
 
@@ -109,10 +113,12 @@ interface SummaryLine {
     GenericInput,
     GenericSelect,
     GenericSkeleton,
+    GenericTabs,
     GradingPlanAddDialogComponent,
     GradingPlanInstructionsComponent,
     GradingPlanItemPanelComponent,
     GradingPlanPromptComponent,
+    GradingPlanSimulationComponent,
     HelpHintComponent,
     PlanNavComponent,
     PlanTotalComponent,
@@ -165,6 +171,11 @@ export class GradingPlanTabComponent {
   readonly navCollapsed = signal(false);
   readonly addOpen = signal(false);
   readonly presetKey = signal(CUSTOM_PRESET_KEY);
+  readonly activeView = signal('edit');
+  readonly simulationResult = signal<GradingPlanSimulationResponse | null>(null);
+  readonly simulationLoading = signal(false);
+  readonly simulationFailed = signal(false);
+  private simulationRequest: Subscription | null = null;
   /** Problems the backend found, placed on their rows. */
   private readonly serverIssues = signal<readonly PlanIssue[]>([]);
   /** The backend rejected the plan as a whole, without saying which field. */
@@ -208,6 +219,7 @@ export class GradingPlanTabComponent {
     return draft ? validatePlan(draft, this.context()) : [];
   });
   readonly issues = computed(() => [...this.clientIssues(), ...this.serverIssues()]);
+  readonly planValid = computed(() => this.clientIssues().length === 0);
 
   // Sidebar.
   private readonly groups = computed(() => {
@@ -335,6 +347,13 @@ export class GradingPlanTabComponent {
       { value: CUSTOM_PRESET_KEY, label: this.i18n.t('rubricAuthoring.preset.custom') },
     ];
   });
+  readonly viewTabs = computed(() => {
+    this.i18n.lang();
+    return [
+      { id: 'edit', label: this.i18n.t('rubricAuthoring.gradingPlan.simulation.tabEdit') },
+      { id: 'simulate', label: this.i18n.t('rubricAuthoring.gradingPlan.simulation.tabTest') },
+    ];
+  });
   readonly styleItem = computed(() =>
     this.draft()?.items.find(item => item.refType === 'DIMENSION' && item.refId === 'STYLE'),
   );
@@ -365,7 +384,10 @@ export class GradingPlanTabComponent {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.promptRequest?.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.promptRequest?.unsubscribe();
+      this.simulationRequest?.unsubscribe();
+    });
     // The prompts to review belong to the saved candidate, whenever AI items wait for approval.
     effect(() => {
       const stored = this.stored();
@@ -425,6 +447,31 @@ export class GradingPlanTabComponent {
 
   reload(): void {
     this.state.reload();
+  }
+
+  simulate(cases: readonly PlanSimulationCaseInput[]): void {
+    const document = this.draft();
+    if (!document || this.simulationLoading() || this.clientIssues().length > 0) return;
+    this.simulationRequest?.unsubscribe();
+    this.simulationResult.set(null);
+    this.simulationFailed.set(false);
+    this.simulationLoading.set(true);
+    const submittedDraft = JSON.stringify(document);
+    this.simulationRequest = this.service.simulate(this.challengeId(), document, cases).subscribe({
+      next: result => {
+        if (JSON.stringify(this.draft()) === submittedDraft) this.simulationResult.set(result);
+        this.simulationLoading.set(false);
+      },
+      error: () => {
+        this.simulationLoading.set(false);
+        this.simulationFailed.set(true);
+      },
+    });
+  }
+
+  clearSimulation(): void {
+    this.simulationResult.set(null);
+    this.simulationFailed.set(false);
   }
 
   /** After a conflict: drops the teacher's edits and shows the plan the backend holds. */
@@ -676,6 +723,7 @@ export class GradingPlanTabComponent {
   /** Every edit by hand clears what the backend said about the previous version of the draft. */
   private edit(next: GradingPlanDocument): void {
     this.draft.set(next);
+    this.clearSimulation();
     this.serverIssues.set([]);
     this.rejectedAsWhole.set(false);
     this.presetKey.set(CUSTOM_PRESET_KEY);
