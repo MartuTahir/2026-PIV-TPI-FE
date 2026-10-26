@@ -618,7 +618,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     it.each([
       ['another course in context', { id: 'cohort-2', aiEnabled: true }],
       ['no course in context', null],
-    ])('imports without the field with %s', (_label, context) => {
+    ])('imports with the AI correction off with %s', (_label, context) => {
       cohort.set(context);
       importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
       const fixture = render(approvedDraft());
@@ -627,7 +627,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       importAll(fixture);
 
       const requests = importItem.mock.calls.map(call => call[0] as object);
-      expect(requests[0]).not.toHaveProperty('aiCorrection');
+      expect(requests[0]).toMatchObject({ aiCorrection: false });
     });
 
     it('asks the AI correction again in another version of the draft', () => {
@@ -641,7 +641,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       expect(switches(fixture).map(candidate => candidate.checked())).toEqual([true, true]);
     });
 
-    it('imports without the field when the course could not be read', () => {
+    it('imports with the AI correction off when the course could not be read', () => {
       cohort.set(null);
       cohortError.set('No se pudo cargar el curso');
       importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
@@ -650,8 +650,8 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       importAll(fixture);
 
       const requests = importItem.mock.calls.map(call => call[0] as object);
-      expect(requests[0]).not.toHaveProperty('aiCorrection');
-      expect(requests[1]).not.toHaveProperty('aiCorrection');
+      expect(requests[0]).toMatchObject({ aiCorrection: false });
+      expect(requests[1]).toMatchObject({ aiCorrection: false });
     });
 
     it('turns the AI correction on again for a regenerated question', () => {

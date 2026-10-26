@@ -617,7 +617,7 @@ export class DraftReviewPageComponent {
   /**
    * Whether the course is still being read: the import waits for it, so an open question never goes
    * to the bank before the page knows whether to ask its AI correction. A failed read does not hold
-   * it: the backend then keeps its default for generated questions.
+   * it: the questions then go without the AI correction.
    */
   protected readonly courseLoading = computed(() => this.courseAi() === 'checking');
 
@@ -1058,9 +1058,9 @@ export class DraftReviewPageComponent {
     const questions = this.importable();
     const generationRequestId = this.requestId();
     const courseCohortId = this.cohortId();
-    // HU123: a course without AI says `false` outright; a course that could not be read leaves the
-    // field out, and the backend keeps its default for generated questions.
-    const courseAi = this.courseAi();
+    // HU123: only a course known to have AI asks the AI correction. Otherwise the field says `false`
+    // outright: left out, the backend would turn it on for generated questions, even without AI.
+    const courseHasAi = this.courseHasAi();
     if (questions.length === 0 || this.importing() || this.courseLoading()) {
       return;
     }
@@ -1073,12 +1073,7 @@ export class DraftReviewPageComponent {
           // The questions arrive without a category: the professor sorts them from the bank.
           const request = toImportedItem(question, generationRequestId, {
             courseCohortId,
-            aiCorrection:
-              courseAi === 'allowed'
-                ? this.aiCorrectionOf(question.id)
-                : courseAi === 'denied'
-                  ? false
-                  : undefined,
+            aiCorrection: courseHasAi && this.aiCorrectionOf(question.id),
           });
           const result: Observable<ImportResult> = request
             ? this.importer.importItem(request, courseCohortId).pipe(

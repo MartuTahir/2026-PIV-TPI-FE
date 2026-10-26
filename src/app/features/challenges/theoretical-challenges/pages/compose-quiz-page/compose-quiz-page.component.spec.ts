@@ -170,7 +170,9 @@ describe('ComposeQuizPageComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
     try {
-      // The editor reads its course each time it opens; a spec that does not care leaves it unread.
+      // HU123: every opening of the editor reads its course. The specs about that read answer it
+      // with answerCourse() and check when it happens; the rest open the editor for other reasons,
+      // so their pending read is answered here instead of in each one of them.
       for (const request of courseRequests()) {
         request.flush({ id: courseCohortId, ai_enabled: courseAiEnabled });
       }
