@@ -26,7 +26,8 @@ export type CoursesHelpTopicId =
   | 'suspicionAlerts'
   | 'studentCourses'
   | 'aiStudentAvailableCredits'
-  | 'aiReservedCredits';
+  | 'aiReservedCredits'
+  | 'dashboardSummary';
 
 /**
  * Help of each concept of the Courses screens: the course header, its tabs (General, Participants,
@@ -243,5 +244,14 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
     id: 'aiReservedCredits',
     titleKey: 'courses.help.aiReservedCredits.title',
     stepKeys: ['courses.help.aiReservedCredits.step1', 'courses.help.aiReservedCredits.step2'],
+  },
+  dashboardSummary: {
+    id: 'dashboardSummary',
+    titleKey: 'courses.help.dashboardSummary.title',
+    stepKeys: [
+      'courses.help.dashboardSummary.step1',
+      'courses.help.dashboardSummary.step2',
+      'courses.help.dashboardSummary.step3',
+    ],
   },
 };

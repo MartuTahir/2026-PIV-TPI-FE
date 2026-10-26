@@ -13565,6 +13565,12 @@
         "title": "Reserved credits",
         "step1": "Credits held while an AI operation is running or awaiting reconciliation.",
         "step2": "They are not final consumption: they are confirmed or released when it finishes."
+      },
+      "dashboardSummary": {
+        "title": "Cohort summary",
+        "step1": "The summary gathers the numbers of the whole cohort in four blocks: enrollment, attendance, progress and weekly XP.",
+        "step2": "Courses counts enrollment and attendance; Roadmap calculates progress and XP, and each block says the date of its data.",
+        "step3": "When something cannot be calculated or the group is too small, you see «Not available» with the reason: it does not mean zero."
       }
     },
     "common": {
@@ -26410,9 +26416,11 @@
       "cohortSelector": "Selected Cohort",
       "summary": {
         "loading": "Loading the cohort summary…",
+        "sectionLoading": "Loading…",
         "updatedAt": "Courses data as of {{ date }}",
         "progress": {
           "title": "Progress and activity",
+          "summary": "Average progress: {{ progress }} · Active in 7 days: {{ active }}",
           "loading": "Loading the cohort progress…",
           "updatedAt": "Roadmap data as of {{ date }}",
           "averageProgress": "Average progress",
@@ -26436,9 +26444,10 @@
         },
         "xp": {
           "title": "XP generated per week",
+          "summary": "Last {{ weeks }} weeks, up to {{ to }}",
           "loading": "Loading the weekly XP…",
           "updatedAt": "Roadmap data as of {{ date }}",
-          "period": "Last {{ weeks }} weeks, up to {{ to }}. It doesn't change the cards above.",
+          "period": "Last {{ weeks }} weeks, up to {{ to }}. It doesn't change the rest of the summary.",
           "caption": "XP generated per week in the last {{ weeks }} weeks, up to {{ to }}",
           "weekColumn": "Week",
           "xpColumn": "XP generated",
@@ -26476,6 +26485,7 @@
         },
         "enrollment": {
           "title": "Enrollment",
+          "summary": "Validated: {{ validated }} · Pending: {{ pending }} · Withdrawals: {{ withdrawn }}",
           "validated": "Validated enrollments",
           "pending": "Pending",
           "rejected": "Rejected",
@@ -26491,6 +26501,7 @@
         },
         "attendance": {
           "title": "Attendance",
+          "summary": "Average: {{ average }} · Classes given: {{ classes }}",
           "average": "Average attendance",
           "classes": "Classes given",
           "flagged": "Students flagged for attendance",
