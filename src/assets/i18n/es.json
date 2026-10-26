@@ -1082,6 +1082,7 @@
     },
     "teacher": {
       "back": "Volver al seguimiento",
+      "crumbTracking": "Seguimiento",
       "openDelivery": "Ver la entrega",
       "tabs": {
         "summary": {
@@ -4376,6 +4377,11 @@
         "title": "Modo dislexia",
         "step1": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás."
       },
+      "whitelistRequest": {
+        "title": "Solicitar habilitación",
+        "step1": "Pedís que se habilite el email de un colega o ayudante antes de que se registre.",
+        "step2": "Un administrador o gestor revisa la solicitud. El email tiene que ser institucional."
+      },
       "signOut": {
         "title": "Cerrar sesión",
         "step1": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas.",
@@ -5503,8 +5509,8 @@
       "searchPlaceholder": "Buscar subasta o ítem…",
       "viewToggle": {
         "group": "Vista de subastas",
-        "cards": "Cards",
-        "cardsTitle": "Ver como cards",
+        "cards": "Tarjetas",
+        "cardsTitle": "Ver como tarjetas",
         "list": "Lista",
         "listTitle": "Ver como lista"
       },
@@ -5659,10 +5665,10 @@
         "retry": "Reintentar",
         "viewToggle": {
           "group": "Vista de metas colectivas",
-          "cards": "Cards",
-          "cardsTitle": "Ver como cards",
-          "list": "Grilla",
-          "listTitle": "Ver como grilla"
+          "cards": "Tarjetas",
+          "cardsTitle": "Ver como tarjetas",
+          "list": "Lista",
+          "listTitle": "Ver como lista"
         },
         "units": {
           "coins": "monedas",
@@ -10198,8 +10204,6 @@
             "chart": "Gráfico",
             "levels": "Por nivel"
           },
-          "captionOne": "{{ course }} · 1 alumno, {{ calculated }} con riesgo calculado; según sus días sin actividad y los desafíos que reprobó",
-          "captionMany": "{{ course }} · {{ count }} alumnos, {{ calculated }} con riesgo calculado; según sus días sin actividad y los desafíos que reprobaron",
           "chartCaption": "Alumnos con riesgo calculado",
           "levelLink": "{{ level }}: ver {{ count }} en el panel docente",
           "share": "{{ share }} % de los alumnos con riesgo calculado",
@@ -10338,7 +10342,8 @@
             "occurredAt": "Cuándo",
             "user": "Usuario",
             "event": "Evento",
-            "resource": "Recurso y detalle"
+            "resource": "Recurso y detalle",
+            "actions": "Acciones"
           },
           "emptyTitle": "Sin registros de auditoría",
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
@@ -13273,6 +13278,7 @@
         "deactivateDraft": "No se pudo dar de baja el borrador del curso.",
         "createSubject": "Revisá que el backend esté activo y que la institución exista.",
         "loadSubjects": "No se pudieron cargar los cursos bases. Revisá que el backend esté activo.",
+        "loadCohortOptions": "No se pudieron cargar las opciones para crear la cursada. Volvé a intentarlo.",
         "createCourse": "Revisá que el backend esté activo y que los datos del curso sean válidos.",
         "cloneCourse": "No se pudo clonar el curso. Revisá que el backend esté activo y los datos sean válidos.",
         "createCourseForbidden": "Tu rol no puede crear cursos. Pedile a un gestor de tu institución que lo haga.",
@@ -13365,7 +13371,8 @@
       "emptyTitle": "Sin materias",
       "emptyDescription": "No se encontraron materias con el criterio ingresado.",
       "cardMode": {
-        "label": "Abrir cursos en Modo Aventura"
+        "label": "Abrir cursos en Modo Aventura",
+        "hint": "El Modo Aventura abre el mapa 3D interactivo; desactivado muestra el temario directo."
       }
     },
     "studentCard": {
@@ -13890,6 +13897,7 @@
       "activatedBody": "El curso quedó activo y su código de invitación fue generado correctamente.",
       "clonedBody": "Curso clonado exitosamente.",
       "cloneError": "No se pudo clonar el curso.",
+      "cloneOptionsError": "No se pudieron cargar las opciones para clonar el curso. Volvé a intentarlo.",
       "readOnlyArchived": "El curso está archivado: su configuración ya no se puede modificar.",
       "readOnlyAccess": "Tenés acceso de solo lectura en este curso: podés ver su configuración, pero no modificarla.",
       "activationErrors": {
@@ -13992,7 +14000,17 @@
         "cancel": "Seguir editando"
       },
       "aiRequested": "Pedido de IA registrado. La IA se enciende sola cuando la calibración quede activa.",
-      "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa."
+      "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.",
+      "activationReadiness": {
+        "title": "Estado de requisitos para activar",
+        "description": "Revisá las condiciones previas antes de pasar la cohorte a estado Activo.",
+        "datesValid": "Rango de fechas de cursada configurado",
+        "datesInvalid": "Falta definir fechas de inicio y fin válidas",
+        "calibrationApproved": "Calibración de IA aprobada",
+        "calibrationPending": "Calibración de IA pendiente de aprobación",
+        "calibrationNotRequired": "Calibración de IA no requerida (IA desactivada)",
+        "rosterInfo": "Padrón de estudiantes (opcional para activar)"
+      }
     },
     "settingsForm": {
       "identification": "Identificación",
@@ -14981,7 +14999,9 @@
       "memberCount": "{{ count }} integrantes",
       "memberCountOne": "1 integrante",
       "addNoCount": "← Añadir",
-      "removeNoCount": "Quitar →"
+      "removeNoCount": "Quitar →",
+      "inOtherGroup": "Ya en: {{ groups }}",
+      "selectAll": "Todos"
     },
     "professorAssignment": {
       "title": "Asignar profesor",
@@ -20548,6 +20568,8 @@
     "pageStatus": "Página {{ page }} de {{ pages }}",
     "generate": "Generar con IA",
     "newQuestion": "Nueva pregunta",
+    "newQuestionByHand": "Escribirla a mano",
+    "newQuestionMenu": "Cómo crear la pregunta",
     "created": "Pregunta creada",
     "close": "Cerrar",
     "searchLabel": "Buscar por enunciado",
@@ -23955,7 +23977,69 @@
       "tabs": {
         "pending": "Pendientes",
         "resolved": "Resueltos",
-        "dismissed": "Rechazados"
+        "dismissed": "Rechazados",
+        "audit": "Auditoría"
+      },
+      "audit": {
+        "title": "Auditoría de moderación",
+        "subtitle": "Historial inmutable de acciones de moderación de la cohorte",
+        "emptyTitle": "Sin registros de auditoría",
+        "emptyDescription": "No se han registrado acciones de moderación en esta cohorte todavía.",
+        "filterActionLabel": "Acción",
+        "filterActionAll": "Todas las acciones",
+        "filterModeratorLabel": "Moderador",
+        "filterModeratorAll": "Todos los moderadores",
+        "filterReset": "Limpiar filtros",
+        "filteredEmptyTitle": "Sin resultados para los filtros seleccionados",
+        "filteredEmptyDescription": "Probá cambiando los filtros de acción o moderador.",
+        "table": {
+          "caption": "Historial de auditoría de moderación",
+          "date": "Fecha",
+          "moderator": "Moderador",
+          "role": "Rol",
+          "delegated": "Por delegación",
+          "action": "Acción",
+          "target": "Objetivo",
+          "reason": "Motivo"
+        },
+        "delegated": {
+          "yes": "Sí",
+          "no": "No"
+        },
+        "actions": {
+          "HIDE_CONTENT": "Ocultar contenido",
+          "RESTORE_CONTENT": "Restaurar contenido",
+          "CLOSE_QUESTION": "Cerrar pregunta",
+          "REOPEN": "Reabrir pregunta",
+          "LOCK": "Bloquear",
+          "UNLOCK": "Desbloquear",
+          "DUPLICATE": "Marcar duplicado",
+          "FEATURE": "Destacar",
+          "DISMISS_REPORT": "Desestimar reporte"
+        },
+        "roles": {
+          "STUDENT": "Alumno",
+          "PROFESSOR": "Docente",
+          "PROFESSOR_READ_ONLY": "Docente (solo lectura)",
+          "GESTOR": "Gestor",
+          "ADMIN": "Administrador"
+        },
+        "target": {
+          "viewPost": "Ver pregunta",
+          "viewAnswer": "Ver respuesta",
+          "viewComment": "Ver comentario",
+          "unknown": "Ver objetivo"
+        },
+        "pagination": {
+          "noun": "registros",
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginación de auditoría",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página"
+        }
       },
       "column": {
         "content": "Contenido",
@@ -25024,7 +25108,6 @@
     "goal": "Meta",
     "courseBuilder": "Constructor del curso",
     "badge": "Insignia",
-    "whitelistRequest": "Solicitar lista blanca",
     "survey": "Responder encuesta",
     "iaAlerts": "Alertas de IA",
     "iaCalibration": "Calibración del curso",

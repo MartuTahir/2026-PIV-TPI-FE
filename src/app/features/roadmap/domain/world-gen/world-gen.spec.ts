@@ -797,7 +797,13 @@ describe('world-gen v2 (world per section)', () => {
     // Kit files must be lowercase .glb (an uppercase path 404s silently)
     const kitFiles = [space.tower!.model, ...space.tower!.parts!, ...space.annexes!];
     expect(kitFiles.every(f => /\/decoration\/space\/[a-z0-9_]+\.glb$/.test(f))).toBe(true);
-    for (const biome of ['meadow', 'desert', 'snow', 'lava'] as const) {
+    const desert = genSectionWorld(section({ biome: 'desert' }), 'a1');
+    const western = BIOME_BUILDINGS.desert!;
+    expect(towersOf(desert).every(t => t.model === western.tower!.model)).toBe(true);
+    expect(desert.attachments.every(a => a.model === western.annexes![0])).toBe(true);
+    expect(desert.castle.model).toBe(western.castle);
+    expect(desert.attachments.map(x => [x.q, x.r])).toEqual(moon.attachments.map(x => [x.q, x.r]));
+    for (const biome of ['meadow', 'snow', 'lava'] as const) {
       expect(BIOME_BUILDINGS[biome]).toBeUndefined();
       const w = genSectionWorld(section({ biome }), 'a1');
       expect(towersOf(w).every(t => t.model.includes('/buildings/green/building_tower_A_'))).toBe(
