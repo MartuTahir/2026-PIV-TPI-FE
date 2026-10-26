@@ -232,8 +232,25 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.goToStep('detail');
     fixture.detectChanges();
 
-    expect(text(fixture)).toContain('Desafío del Motor');
+    expect(text(fixture)).toContain('Desafío');
+    expect(text(fixture)).not.toMatch(/Motor/i);
     expect(text(fixture)).toContain('250 XP');
+  });
+
+  it('never mentions Motor in challenge type hints and callouts', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.nodeTypeValue = 'practical-challenge';
+    fixture.detectChanges();
+
+    expect(text(fixture)).not.toMatch(/Motor/i);
+
+    component.nodeTypeValue = 'theoretical-challenge';
+    fixture.detectChanges();
+
+    expect(text(fixture)).not.toMatch(/Motor/i);
   });
 
   it('offers the challenges of the selected modality', async () => {
