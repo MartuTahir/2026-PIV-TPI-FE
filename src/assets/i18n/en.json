@@ -10667,6 +10667,13 @@
           "navLabel": "Quick links",
           "none": "Your role has no Backoffice sections available."
         },
+        "dashboards": {
+          "title": "Dashboards",
+          "subtitle": "Quick access to indicator and reporting dashboards",
+          "all": "View all",
+          "view": "View dashboard",
+          "previewUnavailable": "Preview data is not available."
+        },
         "updatedAt": "Updated {{ time }}"
       },
       "audit": {

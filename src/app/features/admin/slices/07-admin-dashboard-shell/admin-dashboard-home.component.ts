@@ -8,7 +8,9 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { catchError, of } from 'rxjs';
 
 import {
   GenericButton,
@@ -42,6 +44,7 @@ import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access
 import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
 import { CsatKpi, csatKpiStatus } from '../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../15-kpi-dashboard/data-access/kpi-dashboard.service';
+import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
 import {
   TeacherPanel,
   countAtLevel,
@@ -208,6 +211,42 @@ export class AdminDashboardHomeComponent {
 
   private readonly kpiService = this.isAdmin ? inject(KpiDashboardService) : undefined;
   private readonly satisfaction = this.kpiService?.platformKpis;
+  private readonly dashboardsService = this.isAdmin ? inject(AdminDashboardsService) : undefined;
+
+  /** Live preview metrics; a failed preview leaves the shortcut available without blocking the page. */
+  readonly dashboardUsers = toSignal(
+    this.dashboardsService?.getUserMetrics().pipe(catchError(() => of(null))) ?? of(null),
+    { initialValue: null },
+  );
+  readonly dashboardCourses = toSignal(
+    this.dashboardsService?.getCourseMetrics().pipe(catchError(() => of(null))) ?? of(null),
+    { initialValue: null },
+  );
+  readonly dashboardAccounting = toSignal(
+    this.dashboardsService?.getAccountingMetrics().pipe(catchError(() => of(null))) ?? of(null),
+    { initialValue: null },
+  );
+
+  readonly dashboardUserPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    return (this.dashboardUsers()?.statusDistribution ?? []).map(({ label, value }) => ({
+      label: this.i18n.t(`admin.dashboards.userStatuses.${label}`),
+      value,
+    }));
+  });
+  readonly dashboardCoursePoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    return (this.dashboardCourses()?.statusDistribution ?? []).map(({ label, value }) => ({
+      label: this.i18n.t(`admin.dashboards.courseStatuses.${label}`),
+      value,
+    }));
+  });
+  readonly dashboardAccountingPoints = computed<GenericChartPoint[]>(() =>
+    [...(this.dashboardAccounting()?.courseBalances ?? [])]
+      .sort((a, b) => b.coins - a.coins)
+      .slice(0, 5)
+      .map(({ courseName, courseId, coins }) => ({ label: courseName ?? courseId, value: coins })),
+  );
 
   private readonly lastSatisfaction = lastLoaded(this.satisfaction);
   private readonly kpiList = computed<CsatKpi[]>(() => this.lastSatisfaction() ?? []);

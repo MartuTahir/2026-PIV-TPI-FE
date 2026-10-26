@@ -4,6 +4,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 
 import { vi } from 'vitest';
 
@@ -12,6 +13,7 @@ import { Capability, PermissionsService } from '../../../../core/services/permis
 
 import type { StudentActivitySummary } from '../../data-access/reports.models';
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
+import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
 import {
   AdminDashboardHomeComponent,
   HOME_REFRESH_MS,
@@ -124,6 +126,42 @@ describe('AdminDashboardHomeComponent', () => {
         provideSpanishI18n(),
         BackofficeStatusService,
         {
+          provide: AdminDashboardsService,
+          useValue: {
+            getCourseMetrics: (): ReturnType<AdminDashboardsService['getCourseMetrics']> =>
+              of({
+                totalCourses: 3,
+                activeCourses: 1,
+                plannedCourses: 1,
+                finishedCourses: 1,
+                statusDistribution: [
+                  { label: 'ACTIVE', value: 1 },
+                  { label: 'DRAFT', value: 1 },
+                  { label: 'ARCHIVED', value: 1 },
+                ],
+              }),
+            getUserMetrics: (): ReturnType<AdminDashboardsService['getUserMetrics']> =>
+              of({
+                totalUsers: 17,
+                activeUsers: 16,
+                roleDistribution: [{ label: 'STUDENT', value: 17 }],
+                statusDistribution: [
+                  { label: 'ACTIVE', value: 16 },
+                  { label: 'PENDING_COURSE', value: 1 },
+                ],
+              }),
+            getAccountingMetrics: (): ReturnType<AdminDashboardsService['getAccountingMetrics']> =>
+              of({
+                totalCoins: 1200,
+                totalLives: 9,
+                courseBalances: [
+                  { courseId: 'C-1', courseName: 'Curso 1', coins: 800, lives: 6 },
+                  { courseId: 'C-2', courseName: 'Curso 2', coins: 400, lives: 3 },
+                ],
+              }),
+          },
+        },
+        {
           provide: PermissionsService,
           useValue: { can: (c: Capability): boolean => allowed === 'all' || allowed.includes(c) },
         },
@@ -197,6 +235,44 @@ describe('AdminDashboardHomeComponent', () => {
   });
 
   describe('for an ADMIN', () => {
+    it('shows dashboard previews below the attention and recent-changes panel, linked to each tab', async () => {
+      create('all');
+      await settle();
+
+      const leftColumn = host().querySelector('.grid > .left-stack');
+      const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut'));
+
+      expect(leftColumn?.querySelector('.dashboard-shortcuts')).not.toBeNull();
+      expect(links.length).toBe(3);
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        '/admin/dashboards?tab=users',
+        '/admin/dashboards?tab=courses',
+        '/admin/dashboards?tab=accounting',
+      ]);
+      expect(links[0]?.textContent).toContain('Usuarios');
+      expect(links[1]?.textContent).toContain('Cursos');
+      expect(links[2]?.textContent).toContain('Economía');
+      expect(host().querySelectorAll('.dashboard-shortcut generic-chart').length).toBe(3);
+      expect(links[0]?.querySelector('.preview-facts')).toBeNull();
+      expect(links[1]?.querySelector('.preview-facts')).toBeNull();
+      expect(links[0]?.querySelector('generic-chart figcaption')).toBeNull();
+      expect(links[1]?.querySelector('generic-chart figcaption')).toBeNull();
+      expect(links[1]?.querySelector('.dashboard-icon generic-icon')?.getAttribute('name')).toBe(
+        'book',
+      );
+      expect(links.every(link => link.querySelector('.dashboard-tile-head .meta') === null)).toBe(
+        true,
+      );
+      expect(
+        links.every(
+          link => link.querySelector('.dashboard-tile-head:scope > generic-icon') === null,
+        ),
+      ).toBe(true);
+      expect(links[2]?.querySelector('.dashboard-icon generic-icon')?.getAttribute('name')).toBe(
+        'calculator',
+      );
+    });
+
     it('shows the four readings of the platform, each one linking to its module', async () => {
       create('all');
       await settle();
