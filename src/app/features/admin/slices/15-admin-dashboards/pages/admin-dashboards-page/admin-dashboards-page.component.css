@@ -15,11 +15,6 @@
   font-size: var(--fs-ui);
 }
 
-.tabs-container {
-  display: flex;
-  justify-content: center;
-}
-
 .filters-toolbar {
   display: flex;
   align-items: flex-start;
@@ -43,6 +38,11 @@
   align-items: flex-end;
   align-self: flex-end;
   padding-bottom: var(--space-1);
+}
+
+.tabs-container {
+  display: flex;
+  justify-content: flex-start;
 }
 
 .tab-panel {
@@ -70,14 +70,6 @@
   height: 100%;
 }
 
-.kpi-grid ::ng-deep .tpi-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  height: 100%;
-  box-sizing: border-box;
-}
-
 .kpi-header {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
@@ -103,21 +95,7 @@
   height: 100%;
 }
 
-.charts-grid ::ng-deep .tpi-card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  box-sizing: border-box;
-}
-
 .chart-card app-dashboard-accessible-chart {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  height: 100%;
-}
-
-.chart-card ::ng-deep .dashboard-chart {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;

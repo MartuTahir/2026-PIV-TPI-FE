@@ -6,15 +6,6 @@
     <p class="dashboards-subtitle">{{ 'admin.dashboards.subtitle' | t }}</p>
   </header>
 
-  <div class="tabs-container">
-    <generic-tabs
-      idPrefix="admin-dashboards"
-      [tabs]="tabs()"
-      [activeId]="selectedTab()"
-      (activeIdChange)="onTabSelected($event)"
-    />
-  </div>
-
   <section
     class="filters-toolbar"
     role="search"
@@ -50,6 +41,15 @@
     }
   </section>
 
+  <div class="tabs-container">
+    <generic-tabs
+      idPrefix="admin-dashboards"
+      [tabs]="tabs()"
+      [activeId]="selectedTab()"
+      (activeIdChange)="onTabSelected($event)"
+    />
+  </div>
+
   @if (selectedTab() === 'courses') {
     <div
       role="tabpanel"
@@ -69,26 +69,26 @@
         </generic-callout>
       } @else {
         <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.courses.title' | t">
-          <generic-card class="kpi-card">
+          <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.totalCourses' | t }}</div>
             <div class="kpi-value">{{ courseMetrics().totalCourses }}</div>
           </generic-card>
-          <generic-card class="kpi-card">
+          <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.activeCourses' | t }}</div>
             <div class="kpi-value">{{ courseMetrics().activeCourses }}</div>
           </generic-card>
-          <generic-card class="kpi-card">
+          <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.plannedCourses' | t }}</div>
             <div class="kpi-value">{{ courseMetrics().plannedCourses }}</div>
           </generic-card>
-          <generic-card class="kpi-card">
+          <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.finishedCourses' | t }}</div>
             <div class="kpi-value">{{ courseMetrics().finishedCourses }}</div>
           </generic-card>
         </section>
 
         <section class="charts-grid">
-          <generic-card class="chart-card">
+          <generic-card class="chart-card" fill stack>
             <app-dashboard-accessible-chart
               chartType="bar"
               [heading]="'admin.dashboards.courses.statusChart' | t"
@@ -121,18 +121,18 @@
         </generic-callout>
       } @else {
         <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.users.title' | t">
-          <generic-card class="kpi-card">
+          <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.users.totalUsers' | t }}</div>
             <div class="kpi-value">{{ userMetrics().totalUsers }}</div>
           </generic-card>
-          <generic-card class="kpi-card">
+          <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.users.activeUsers' | t }}</div>
             <div class="kpi-value">{{ userMetrics().activeUsers }}</div>
           </generic-card>
         </section>
 
         <section class="charts-grid">
-          <generic-card class="chart-card">
+          <generic-card class="chart-card" fill stack>
             <app-dashboard-accessible-chart
               chartType="donut"
               [heading]="'admin.dashboards.users.roleDistribution' | t"
@@ -141,7 +141,7 @@
               [height]="280"
             />
           </generic-card>
-          <generic-card class="chart-card">
+          <generic-card class="chart-card" fill stack>
             <app-dashboard-accessible-chart
               chartType="bar"
               [heading]="'admin.dashboards.users.statusDistribution' | t"
@@ -164,18 +164,18 @@
       class="tab-panel"
     >
       <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.accounting.title' | t">
-        <generic-card class="kpi-card">
+        <generic-card class="kpi-card" fill stack>
           <div class="kpi-header">{{ 'admin.dashboards.accounting.totalCoins' | t }}</div>
           <div class="kpi-value">{{ accountingMetrics().totalCoins }}</div>
         </generic-card>
-        <generic-card class="kpi-card">
+        <generic-card class="kpi-card" fill stack>
           <div class="kpi-header">{{ 'admin.dashboards.accounting.totalLives' | t }}</div>
           <div class="kpi-value">{{ accountingMetrics().totalLives }}</div>
         </generic-card>
       </section>
 
       <section class="charts-grid">
-        <generic-card class="chart-card">
+        <generic-card class="chart-card" fill stack>
           <app-dashboard-accessible-chart
             chartType="bar"
             [heading]="'admin.dashboards.accounting.distributionChart' | t"
