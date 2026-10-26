@@ -3507,7 +3507,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
         const text = document.body.textContent ?? '';
         expect(text).toContain('¿Salir sin guardar los cambios?');
         // The dialog still asks to confirm leaving without saving; only the header button changed.
-        expect(text).toContain('Salir sin guardar');
+        const dialogButtons = Array.from(
+          document.body.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+        ).map(button => button.textContent?.trim());
+        expect(dialogButtons).toContain('Salir sin guardar');
         expect(text).toContain('cambios sin guardar en los archivos: 1');
         expect(text).toContain(
           'Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.',
@@ -3724,6 +3727,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const exit = host.querySelector<HTMLButtonElement>('[data-testid="calibration-exit"] button')!;
     expect(exit).not.toBeNull();
     expect(exit.disabled).toBe(false);
+    expect(exit.textContent?.trim()).toBe('Volver a desafíos');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     exit.click();
     fixture.detectChanges();
