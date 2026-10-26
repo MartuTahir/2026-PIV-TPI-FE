@@ -18,7 +18,6 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import {
   PRACTICAL_AUTHORING_IDEMPOTENCY_HEADER,
   PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS,
-  PRACTICAL_AUTHORING_LAYOUT_RULES,
   PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS,
   PracticalAuthoringError,
   PracticalAuthoringService,
@@ -216,7 +215,9 @@ describe('PracticalAuthoringService', () => {
       base_revision: 'abc123',
     });
     const body = request.request.body as { instruction: string };
-    expect(body.instruction.startsWith(PRACTICAL_AUTHORING_LAYOUT_RULES)).toBe(true);
+    expect(body.instruction).toBe(
+      withPracticalAuthoringLayoutRules('Agregá validación de rango.', 'es'),
+    );
     expect(body.instruction.endsWith('Agregá validación de rango.')).toBe(true);
 
     request.flush(operationWire(), { status: 202, statusText: 'Accepted' });
