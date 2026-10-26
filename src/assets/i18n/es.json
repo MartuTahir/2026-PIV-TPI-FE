@@ -11858,7 +11858,10 @@
         "gitLinkOptional": "Opcional",
         "trustedDevices": "Dispositivos de confianza",
         "trustedDevicesValue": "Hasta {{ count }} por usuario",
-        "trustedDevicesOff": "Desactivados"
+        "trustedDevicesOff": "Desactivados",
+        "globalGit": "Conexión con GitHub",
+        "globalGitLinked": "Vinculado",
+        "globalGitUnlinked": "Sin vincular"
       },
       "actions": {
         "save": "Guardar cambios",
@@ -11948,6 +11951,11 @@
           "step1": "Define si cada estudiante tiene que vincular su cuenta de GitHub o Bitbucket para terminar el onboarding.",
           "step2": "Si la apagás, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil.",
           "step3": "Viene encendida por defecto, y si no hay ningún proveedor configurado nadie está obligado a vincular."
+        },
+        "globalGit": {
+          "step1": "Esta vinculación conecta una organización de GitHub para las plantillas globales de desafíos.",
+          "step2": "Elegí la organización e instalá la app en GitHub; al terminar, volvés a esta pantalla.",
+          "step3": "La vinculación se guarda por separado de los demás ajustes."
         }
       },
       "gitLink": {
@@ -11956,6 +11964,30 @@
         "loadError": "No se pudo cargar esta opción.",
         "saveError": "No se pudo guardar. Intentá de nuevo.",
         "conflict": "Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual."
+      },
+      "globalGit": {
+        "title": "Vincular GitHub",
+        "loading": "Cargando la organización global de GitHub…",
+        "loadError": "No pudimos leer la organización global de GitHub. Reintentá para comprobar la vinculación.",
+        "organization": "Organización global de GitHub",
+        "link": "Vincular organización",
+        "relink": "Volver a vincular organización",
+        "linking": "Abriendo GitHub…",
+        "unsaved": "Guardá o descartá los cambios antes de vincular la organización.",
+        "forbidden": "Necesitás permisos de administración para vincular la organización global.",
+        "startError": "No pudimos iniciar la vinculación con GitHub. Tus ajustes siguen en esta pantalla; volvé a intentarlo.",
+        "inactiveHint": "La organización está guardada, pero la integración no está disponible para usar las plantillas. Consultá a quien administra la plataforma antes de volver a vincularla.",
+        "states": {
+          "linked": "Vinculada",
+          "disabled": "Deshabilitada",
+          "attention": "Requiere atención"
+        },
+        "results": {
+          "completed": "GitHub confirmó la instalación. Comprobá el estado actual de la organización.",
+          "cancelled": "Cancelaste la instalación. La vinculación anterior se conserva; podés volver a intentarlo.",
+          "expired": "El enlace de instalación venció o ya se usó. Iniciá una nueva vinculación desde esta pantalla.",
+          "failed": "No pudimos completar la vinculación. Comprobá el estado actual y volvé a iniciar el flujo si hace falta."
+        }
       }
     },
     "goldenSetCases": {
