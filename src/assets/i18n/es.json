@@ -13124,7 +13124,17 @@
         "verdictPassed": "Aprobado",
         "verdictFailed": "Desaprobado",
         "verdictPending": "Pendiente",
-        "verdictNone": "Sin corregir"
+        "verdictNone": "Sin corregir",
+        "verdictNotDelivered": "Sin entrega",
+        "drawer": {
+          "gradedButton": "Corregidos ({{ count }})",
+          "ungradedButton": "Sin corregir ({{ count }})",
+          "gradedTitle": "Desafíos corregidos",
+          "ungradedTitle": "Desafíos sin corregir",
+          "gradedEmpty": "Todavía no hay desafíos corregidos.",
+          "ungradedEmpty": "No hay desafíos sin corregir.",
+          "close": "Cerrar"
+        }
       },
       "attendance": {
         "title": "Asistencia",

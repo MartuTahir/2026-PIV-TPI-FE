@@ -243,39 +243,7 @@
                 />
               </div>
               @if (grade.challenges.length > 0) {
-                <ul class="challenge-list">
-                  @for (challenge of grade.challenges; track challenge.challengeId) {
-                    <li class="challenge">
-                      <span class="challenge-title">
-                        {{ challenge.title ?? ('dashboard.studentProgress.grade.untitled' | t) }}
-                      </span>
-                      <span class="challenge-score">
-                        {{ challenge.countedScore ?? '—' }}
-                      </span>
-                      <generic-badge tone="neutral">
-                        @switch (challenge.verdict) {
-                          @case ('PASSED') {
-                            {{ 'dashboard.studentProgress.grade.verdictPassed' | t }}
-                          }
-                          @case ('FAILED') {
-                            {{ 'dashboard.studentProgress.grade.verdictFailed' | t }}
-                          }
-                          @case ('PENDING') {
-                            {{ 'dashboard.studentProgress.grade.verdictPending' | t }}
-                          }
-                          @default {
-                            {{ 'dashboard.studentProgress.grade.verdictNone' | t }}
-                          }
-                        }
-                      </generic-badge>
-                      @if (challenge.pendingCorrection) {
-                        <generic-badge tone="gold" size="sm">
-                          {{ 'dashboard.studentProgress.grade.pendingCorrection' | t }}
-                        </generic-badge>
-                      }
-                    </li>
-                  }
-                </ul>
+                <app-student-grade-challenges [challenges]="grade.challenges" />
               } @else {
                 <generic-empty-state
                   [description]="'dashboard.studentProgress.grade.noChallenges' | t"

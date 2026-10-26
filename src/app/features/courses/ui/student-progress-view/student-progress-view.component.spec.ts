@@ -155,9 +155,10 @@ describe('StudentProgressViewComponent', () => {
         .querySelector('.level-xp [role="progressbar"]')
         ?.getAttribute('aria-label'),
     ).toBe('50 de 100 XP para completar el nivel.');
-    expect(text()).toContain('Loops');
-    expect(text()).toContain('Desafío sin título');
-    expect(text()).toContain('Corrección pendiente');
+    // The challenges are behind two buttons now, so the card keeps its size.
+    expect(text()).toContain('Corregidos (2)');
+    expect(text()).toContain('Sin corregir (2)');
+    expect(text()).not.toContain('Loops');
     expect(text()).toContain('Llega puntual.');
     expect(text()).toContain('Top 10%');
 

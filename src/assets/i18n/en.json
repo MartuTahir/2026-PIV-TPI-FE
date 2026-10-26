@@ -13124,7 +13124,17 @@
         "verdictPassed": "Passed",
         "verdictFailed": "Failed",
         "verdictPending": "Pending",
-        "verdictNone": "Not graded"
+        "verdictNone": "Not graded",
+        "verdictNotDelivered": "Not delivered",
+        "drawer": {
+          "gradedButton": "Graded ({{ count }})",
+          "ungradedButton": "Not graded ({{ count }})",
+          "gradedTitle": "Graded challenges",
+          "ungradedTitle": "Challenges not graded",
+          "gradedEmpty": "There are no graded challenges yet.",
+          "ungradedEmpty": "There are no challenges left to grade.",
+          "close": "Close"
+        }
       },
       "attendance": {
         "title": "Attendance",

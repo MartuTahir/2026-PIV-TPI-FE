@@ -20,6 +20,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseGradeStatus } from '../../data-access/cohort-grades.models';
 import { StudentProgressView } from '../../data-access/student-progress.view';
 import { Zone } from '../../../ranking/data-access/ranking.models';
+import { StudentGradeChallengesComponent } from '../student-grade-challenges/student-grade-challenges.component';
 
 /**
  * Read-only "Mi progreso" screen: one card per source, each with its own loading, error and empty
@@ -40,6 +41,7 @@ import { Zone } from '../../../ranking/data-access/ranking.models';
     GenericSkeleton,
     GenericStat,
     GenericTitle,
+    StudentGradeChallengesComponent,
     TPipe,
   ],
   templateUrl: './student-progress-view.component.html',
