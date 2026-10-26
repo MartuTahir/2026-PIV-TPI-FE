@@ -18,12 +18,12 @@ import {
   GenericInput,
   GenericSelect,
   GenericSwitch,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseAiPermission } from '../../utils/course-ai-permission';
 import { xpRangeOrProductDefault } from '../../utils/challenge-authoring.util';
+import { FieldInfoComponent } from '../field-info/field-info.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
@@ -63,9 +63,9 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
     GenericInput,
     GenericSelect,
     GenericSwitch,
-    GenericTooltip,
     NumberStepperComponent,
     TPipe,
+    FieldInfoComponent,
   ],
   templateUrl: './challenge-rules-card.component.html',
   styleUrl: './challenge-rules-card.component.css',
@@ -132,7 +132,7 @@ export class ChallengeRulesCardComponent {
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
   readonly gradingHint = computed(() => {
     this.i18n.lang();
-    if (this.gradingLocked()) return this.i18n.t('challengeCreate.rules.theoreticalGradingHint');
+    if (this.gradingLocked()) return this.i18n.t('challengeCreate.rules.gradingLockedTheoretical');
     return this.i18n.t(`challengeCreate.rules.gradingHelp.${this.settings().gradingMode}`);
   });
   readonly roundingHint = computed(() => {
@@ -321,6 +321,21 @@ export class ChallengeRulesCardComponent {
     }
   });
 
+  /** The AI block shows its reason on screen instead of in the field help while it cannot be used. */
+  readonly aiNotice = computed(() => this.aiLocked() || this.aiPermission() !== 'allowed');
+  /** What happens when the attempt runs out of time, or that it needs a time limit first. */
+  readonly onTimeLimitHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.timeLimit() === null
+        ? 'challengeCreate.rules.timeLimitActionDisabledHint'
+        : 'challengeCreate.rules.timeLimitActionHint',
+    );
+  });
+  /** Field help of the AI block: what each use does, and why the Evaluator is off when it is. */
+  readonly aiInfoText = computed(() =>
+    [this.aiHintText(), this.evaluatorReasonText()].filter(Boolean).join(' '),
+  );
   readonly aiHintText = computed(() => {
     this.i18n.lang();
     return this.i18n.t(this.aiHintKey());

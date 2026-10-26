@@ -17,6 +17,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { FieldInfoComponent } from '../field-info/field-info.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
 
@@ -30,6 +31,7 @@ import { LanguageCatalogService } from '../../practical-challenges/data-access/l
     GenericTooltip,
     ChallengeRichTextFieldComponent,
     TPipe,
+    FieldInfoComponent,
   ],
   templateUrl: './challenge-definition-card.component.html',
   styleUrl: './challenge-definition-card.component.css',

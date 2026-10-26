@@ -9,38 +9,33 @@
   </div>
   <div class="grid2">
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.gradingLabel' | t }}</div>
-      <!-- A disabled select cannot be hovered nor focused: while the type locks it, this anchor lets
-           the tooltip explain why, by mouse and keyboard. -->
-      <generic-tooltip
-        class="grading-tip"
-        position="top"
-        [text]="'challengeCreate.rules.gradingLockedTheoretical' | t"
-        [disabled]="!gradingLocked()"
-      >
-        <span
-          class="grading-anchor"
-          [class.locked]="gradingLocked()"
-          [attr.tabindex]="gradingLocked() ? 0 : null"
-          [attr.role]="gradingLocked() ? 'group' : null"
-          [attr.aria-label]="gradingLocked() ? ('challengeCreate.rules.gradingLabel' | t) : null"
-        >
-          <generic-select
-            [label]="'challengeCreate.rules.gradingLabel' | t"
-            [labelHidden]="true"
-            [options]="options().gradingMode"
-            [value]="settings().gradingMode"
-            [disabled]="disabled() || gradingLocked()"
-            [error]="validationErrors()['gradingMode'] || ''"
-            (valueChange)="updateGradingMode($event)"
-          />
-        </span>
-      </generic-tooltip>
-      <div class="hint" id="gradingHelp" role="tooltip">{{ gradingHint() }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.gradingLabel' | t }}
+        <app-field-info
+          id="gradingHelp"
+          [field]="'challengeCreate.rules.gradingLabel' | t"
+          [text]="gradingHint()"
+        />
+      </div>
+      <generic-select
+        [label]="'challengeCreate.rules.gradingLabel' | t"
+        [labelHidden]="true"
+        [options]="options().gradingMode"
+        [value]="settings().gradingMode"
+        [disabled]="disabled() || gradingLocked()"
+        [error]="validationErrors()['gradingMode'] || ''"
+        (valueChange)="updateGradingMode($event)"
+      />
     </div>
 
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.roundingLabel' | t }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.roundingLabel' | t }}
+        <app-field-info
+          [field]="'challengeCreate.rules.roundingLabel' | t"
+          [text]="roundingHint()"
+        />
+      </div>
       <generic-select
         [label]="'challengeCreate.rules.roundingLabel' | t"
         [labelHidden]="true"
@@ -49,13 +44,16 @@
         [disabled]="disabled()"
         (valueChange)="updateRounding($event)"
       />
-      <div class="hint" id="roundHelp" role="tooltip">{{ roundingHint() }}</div>
     </div>
 
     <div class="field">
       <div class="lbl">
         {{ 'challengeCreate.rules.approvalThresholdLabel' | t }}
         <span class="req">*</span>
+        <app-field-info
+          [field]="'challengeCreate.rules.approvalThresholdLabel' | t"
+          [text]="'challengeCreate.rules.thresholdHint' | t"
+        />
       </div>
       <generic-input
         type="number"
@@ -71,13 +69,16 @@
         [error]="validationErrors()['approvalThreshold'] || ''"
         (valueChange)="updateThreshold($event)"
       />
-      <div class="hint" id="thresholdHint" role="tooltip">
-        {{ 'challengeCreate.rules.thresholdHint' | t }}
-      </div>
     </div>
 
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.coinsLabel' | t }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.coinsLabel' | t }}
+        <app-field-info
+          [field]="'challengeCreate.rules.coinsLabel' | t"
+          [text]="'challengeCreate.rules.coinsHint' | t"
+        />
+      </div>
       <generic-input
         type="number"
         name="coins"
@@ -91,13 +92,15 @@
         [error]="errors()['coins'] || ''"
         (valueChange)="updateCoins($event)"
       />
-      <div class="hint" id="coinsHint" role="tooltip">
-        {{ 'challengeCreate.rules.coinsHint' | t }}
-      </div>
     </div>
 
     <div class="field">
-      <div class="lbl">{{ xpLabel() }}</div>
+      <div class="lbl">
+        {{ xpLabel() }}
+        @if (xpHint(); as hint) {
+          <app-field-info [field]="xpLabel()" [text]="hint" />
+        }
+      </div>
       <generic-input
         type="number"
         name="xp"
@@ -112,7 +115,6 @@
         [error]="errors()['xp'] || ''"
         (valueChange)="updateXp($event)"
       />
-      <div class="hint" id="xpStdLabel" role="tooltip">{{ xpHint() }}</div>
     </div>
 
     <div class="field">
@@ -148,7 +150,13 @@
     </div>
 
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.itemsLabel' | t }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.itemsLabel' | t }}
+        <app-field-info
+          [field]="'challengeCreate.rules.itemsLabel' | t"
+          [text]="'challengeCreate.rules.itemsHint' | t"
+        />
+      </div>
       <generic-switch
         id="itemsSwitch"
         [checked]="settings().itemsAllowed"
@@ -161,13 +169,16 @@
         "
         (checkedChange)="updateItemsAllowed($event)"
       />
-      <div class="hint" id="itemsHint" role="tooltip">
-        {{ 'challengeCreate.rules.itemsHint' | t }}
-      </div>
     </div>
 
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.timeLimitActionLabel' | t }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.timeLimitActionLabel' | t }}
+        <app-field-info
+          [field]="'challengeCreate.rules.timeLimitActionLabel' | t"
+          [text]="onTimeLimitHint()"
+        />
+      </div>
       <generic-select
         [label]="'challengeCreate.rules.timeLimitActionLabel' | t"
         [labelHidden]="true"
@@ -176,18 +187,15 @@
         [disabled]="disabled() || timeLimit() === null"
         (valueChange)="updateTimeLimitAction($event)"
       />
-      <div class="hint" id="onTimeLimitHint" role="tooltip">
-        {{
-          (timeLimit() === null
-            ? 'challengeCreate.rules.timeLimitActionDisabledHint'
-            : 'challengeCreate.rules.timeLimitActionHint'
-          ) | t
-        }}
-      </div>
     </div>
 
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.aiLabel' | t }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.aiLabel' | t }}
+        @if (!aiNotice()) {
+          <app-field-info [field]="'challengeCreate.rules.aiLabel' | t" [text]="aiInfoText()" />
+        }
+      </div>
       <div class="ai-ctl">
         <generic-filter-chips
           class="ai-uses"
@@ -202,27 +210,26 @@
           [attr.aria-describedby]="evaluatorReasonText() ? 'aiEvalReason' : null"
         />
       </div>
-      <div
-        class="hint"
-        id="aiHint"
-        [class.hint-notice]="aiLocked() || aiPermission() !== 'allowed'"
-        [attr.role]="aiLocked() || aiPermission() !== 'allowed' ? null : 'tooltip'"
-      >
-        <span aria-live="polite">{{ aiHintText() }}</span>
-        @if (canRetryAi()) {
-          <button
-            genericButton
-            variant="link"
-            type="button"
-            class="ai-retry"
-            (click)="retryAiPermission()"
-          >
-            {{ 'challengeCreate.rules.aiRetry' | t }}
-          </button>
-        }
-      </div>
+      <!-- While the course does not allow AI (or is being checked) the reason stays on screen. -->
+      @if (aiNotice()) {
+        <div class="hint hint-notice" id="aiHint">
+          <span aria-live="polite">{{ aiHintText() }}</span>
+          @if (canRetryAi()) {
+            <button
+              genericButton
+              variant="link"
+              type="button"
+              class="ai-retry"
+              (click)="retryAiPermission()"
+            >
+              {{ 'challengeCreate.rules.aiRetry' | t }}
+            </button>
+          }
+        </div>
+      }
       @if (evaluatorReasonText(); as reason) {
-        <div class="hint" id="aiEvalReason">{{ reason }}</div>
+        <!-- Read with the chips; on screen it is part of the field help. -->
+        <div class="visually-hidden" id="aiEvalReason">{{ reason }}</div>
       }
     </div>
   </div>

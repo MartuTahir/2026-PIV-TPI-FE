@@ -42,6 +42,15 @@
       <div class="lbl">
         {{ 'challengeCreate.ui.definition.type' | t }}
         <span class="req">*</span>
+        <app-field-info
+          [field]="'challengeCreate.ui.definition.type' | t"
+          [text]="
+            (type() === 'PRACTICAL'
+              ? 'challengeCreate.ui.definition.typePracticalHint'
+              : 'challengeCreate.ui.definition.typeTheoreticalHint'
+            ) | t
+          "
+        />
       </div>
       <generic-segmented
         class="type-seg"
@@ -53,18 +62,15 @@
       @if (typeError()) {
         <div class="err" id="challenge-type-error" role="alert">{{ typeError() }}</div>
       }
-      <div class="hint" id="typeHint" role="tooltip">
-        {{
-          type() === 'PRACTICAL'
-            ? ('challengeCreate.ui.definition.typePracticalHint' | t)
-            : ('challengeCreate.ui.definition.typeTheoreticalHint' | t)
-        }}
-      </div>
     </div>
     <div class="field">
       <div class="lbl">
         {{ 'challengeCreate.ui.definition.difficulty' | t }}
         <span class="req">*</span>
+        <app-field-info
+          [field]="'challengeCreate.ui.definition.difficulty' | t"
+          [text]="'challengeCreate.ui.definition.difficultyHint' | t"
+        />
       </div>
       <generic-carousel
         class="difficulty-carousel"
@@ -80,16 +86,19 @@
       @if (difficultyError()) {
         <div class="err" role="alert">{{ difficultyError() }}</div>
       }
-      <div class="hint" role="tooltip">
-        {{ 'challengeCreate.ui.definition.difficultyHint' | t }}
-      </div>
     </div>
     @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
       <div class="field nochg practical-only">
-        <label class="lbl" for="modality">
-          <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
-          <span class="req">*</span>
-        </label>
+        <div class="lbl">
+          <label for="modality">
+            <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
+            <span class="req">*</span>
+          </label>
+          <app-field-info
+            [field]="'challengeCreate.ui.definition.modality' | t"
+            [text]="'challengeCreate.ui.definition.modalityHint' | t"
+          />
+        </div>
         <generic-select
           id="modality"
           class="field-select"
@@ -101,15 +110,18 @@
           [disabled]="disabled() || readOnly()"
           [required]="true"
         />
-        <div class="hint" role="tooltip">
-          {{ 'challengeCreate.ui.definition.modalityHint' | t }}
-        </div>
       </div>
       <div class="field practical-only">
-        <label class="lbl" for="language">
-          <span>{{ 'contentPage.language' | t }}</span>
-          <span class="req">*</span>
-        </label>
+        <div class="lbl">
+          <label for="language">
+            <span>{{ 'contentPage.language' | t }}</span>
+            <span class="req">*</span>
+          </label>
+          <app-field-info
+            [field]="'contentPage.language' | t"
+            [text]="'challengeCreate.ui.definition.languageHint' | t"
+          />
+        </div>
         <generic-select
           id="language"
           class="field-select"
@@ -121,16 +133,19 @@
           [disabled]="disabled() || readOnly()"
           [required]="true"
         />
-        <div class="hint" role="tooltip">
-          {{ 'challengeCreate.ui.definition.languageHint' | t }}
-        </div>
       </div>
       @if (offersFrontendChoices()) {
         <div class="field practical-only">
-          <label class="lbl" for="frontendKind">
-            <span>{{ 'practicalFrontend.label' | t }}</span>
-            <span class="req">*</span>
-          </label>
+          <div class="lbl">
+            <label for="frontendKind">
+              <span>{{ 'practicalFrontend.label' | t }}</span>
+              <span class="req">*</span>
+            </label>
+            <app-field-info
+              [field]="'practicalFrontend.label' | t"
+              [text]="'practicalFrontend.hint' | t"
+            />
+          </div>
           <generic-select
             id="frontendKind"
             class="field-select"
@@ -142,9 +157,6 @@
             [disabled]="disabled() || readOnly()"
             [required]="true"
           />
-          <div class="hint" role="tooltip">
-            {{ 'practicalFrontend.hint' | t }}
-          </div>
         </div>
       }
     }

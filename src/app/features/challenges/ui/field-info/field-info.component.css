@@ -1,0 +1,13 @@
+:host {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+/* Small enough to sit inside the label row without making it taller. */
+.field-info {
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+}

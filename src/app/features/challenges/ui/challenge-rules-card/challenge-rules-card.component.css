@@ -15,18 +15,6 @@
   width: 100%;
 }
 
-/* The grading select keeps its full width inside the tooltip that explains the theoretical lock. */
-.grading-tip,
-.grading-anchor {
-  display: block;
-  width: 100%;
-}
-
-/* Over the locked (disabled) select the anchor takes the pointer, so the tooltip opens. */
-.grading-anchor.locked generic-select {
-  pointer-events: none;
-}
-
 :host generic-switch {
   display: flex;
   align-items: center;

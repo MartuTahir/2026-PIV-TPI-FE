@@ -68,35 +68,31 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.settings().scoreRounding).toBe('DOWN');
   });
 
-  describe('grading lock tooltip', () => {
-    const anchor = (): HTMLElement =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.grading-anchor')!;
-    const hint = (): string =>
-      (fixture.nativeElement as HTMLElement).querySelector('#gradingHelp')!.textContent.trim();
+  describe('grading field help', () => {
+    const info = (): HTMLButtonElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '#gradingHelp button',
+      )!;
+    /** Opens the "i" from the keyboard and reads its tooltip, which the kit renders in an overlay. */
+    const infoText = (): string | undefined => {
+      info().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      return document.getElementById(info().getAttribute('aria-describedby') ?? '')?.textContent;
+    };
 
-    it('explains why a theoretical challenge cannot change its grading, by keyboard', () => {
+    it('tells why a theoretical challenge cannot change its grading', () => {
       fixture.componentRef.setInput('type', 'THEORETICAL');
       fixture.detectChanges();
-      expect(anchor().getAttribute('tabindex')).toBe('0');
-      expect(anchor().getAttribute('aria-label')).toBe('Cómo se deberá corregir');
-      anchor().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-      fixture.detectChanges();
-      // The kit renders the bubble in an overlay: reach it through the anchor it describes.
-      const tooltip = document.getElementById(anchor().getAttribute('aria-describedby') ?? '');
-      expect(tooltip?.textContent).toContain('Para elegirla, cambiá el tipo a Práctico.');
-      expect(hint()).toBe(
-        'En los desafíos teóricos, las respuestas abiertas las corrige el docente.',
-      );
+      expect(info().getAttribute('aria-label')).toBe('Ayuda: Cómo se deberá corregir');
+      expect(infoText()).toContain('Para elegirla, cambiá el tipo a Práctico.');
     });
 
-    it('stays out of the way while a practical challenge can choose its grading', () => {
+    it('explains the chosen grading of a practical challenge', () => {
       fixture.componentRef.setInput('type', 'PRACTICAL');
       fixture.detectChanges();
-      expect(anchor().hasAttribute('tabindex')).toBe(false);
-      anchor().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-      fixture.detectChanges();
-      expect(document.querySelector('[role="tooltip"].bubble')).toBeNull();
-      expect(hint()).toBe('Las pruebas corrigen cada entrega y esa nota queda como definitiva.');
+      expect(infoText()).toBe(
+        'Las pruebas corrigen cada entrega y esa nota queda como definitiva.',
+      );
     });
   });
 
@@ -285,10 +281,11 @@ describe('ChallengeRulesCardComponent', () => {
       expect(aiTutor().disabled).toBe(false);
       // Evaluator still disabled because evaluatorAvailable is false by default
       expect(aiEval().disabled).toBe(true);
-      expect(aiHint().textContent).toContain(
+      // Usable: no notice on screen, the explanation moves to the field help.
+      expect(root().querySelector('#aiHint')).toBeNull();
+      expect(component.aiInfoText()).toContain(
         'Tutor durante el intento y variante LLM para la consigna.',
       );
-      expect(aiHint().classList).not.toContain('hint-notice');
     });
 
     it('disables the AI block when card disabled is true', () => {
@@ -389,13 +386,18 @@ describe('ChallengeRulesCardComponent', () => {
     });
 
     it('announces the notice once and skips the evaluator reason while editing', () => {
+      fixture.componentRef.setInput('aiPermission', 'denied');
+      fixture.detectChanges();
+      expect(aiHint().querySelectorAll('[aria-live]').length).toBe(1);
+      expect(root().textContent?.split(aiHint().textContent?.trim() ?? '\u0000').length).toBe(2);
+
       fixture.componentRef.setInput('aiPermission', 'allowed');
       fixture.componentRef.setInput('evaluatorAvailable', false);
       fixture.componentRef.setInput('evaluatorReason', 'manual');
       fixture.detectChanges();
-      expect(aiHint().querySelectorAll('[aria-live]').length).toBe(1);
-      expect(root().textContent?.split(aiHint().textContent?.trim() ?? '\u0000').length).toBe(2);
       expect(evalReason()).not.toBeNull();
+      // The reason is read with the chips and shown in the field help.
+      expect(component.aiInfoText()).toContain(evalReason()!);
 
       fixture.componentRef.setInput('aiLocked', true);
       fixture.detectChanges();
@@ -409,13 +411,13 @@ describe('ChallengeRulesCardComponent', () => {
         retryCount++;
       });
       const retry = (): HTMLButtonElement | null =>
-        aiHint().querySelector<HTMLButtonElement>('button.ai-retry');
+        root().querySelector<HTMLButtonElement>('#aiHint button.ai-retry');
 
       for (const state of ['allowed', 'denied', 'checking', 'none'] as const) {
         fixture.componentRef.setInput('aiPermission', state);
         fixture.detectChanges();
         expect(retry()).toBeNull();
-        expect(aiHint().getAttribute('tabindex')).toBeNull();
+        expect(root().querySelector('#aiHint')?.getAttribute('tabindex') ?? null).toBeNull();
       }
 
       fixture.componentRef.setInput('aiPermission', 'unknown');

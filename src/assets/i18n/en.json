@@ -26853,6 +26853,7 @@
       "gradingLockedTheoretical": "In theory challenges the grading method is fixed: the teacher grades the open answers. To choose it, switch the type to Practical."
     },
     "ui": {
+      "fieldInfo": "Help: {{ field }}",
       "difficultyCarousel": {
         "label": "Difficulty",
         "previous": "Previous difficulty",

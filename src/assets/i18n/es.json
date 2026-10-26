@@ -26853,6 +26853,7 @@
       "gradingLockedTheoretical": "En los desafíos teóricos la forma de corrección es fija: las respuestas abiertas las corrige el docente. Para elegirla, cambiá el tipo a Práctico."
     },
     "ui": {
+      "fieldInfo": "Ayuda: {{ field }}",
       "difficultyCarousel": {
         "label": "Dificultad",
         "previous": "Dificultad anterior",
