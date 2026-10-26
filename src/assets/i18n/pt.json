@@ -418,6 +418,7 @@
       "invalid_amount": "A quantidade de créditos é inválida. Confira o formato e os limites permitidos antes de tentar novamente.",
       "budget_exceeded": "O orçamento disponível não cobre esta operação. Atualize os saldos e confira a quantidade antes de tentar novamente.",
       "idempotency_conflict": "A referência da operação já pertence a outra solicitação. Atualize os dados e revise a ação antes de enviá-la novamente.",
+      "ROADMAP_PRIMARY_ARCHIVE": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
       "PRACTICAL_TEST_SOURCE_MISPLACED": "Os testes privados só podem ficar dentro da pasta tests do repositório, não em src/test nem em test. Mova o arquivo para tests/src/test/java/ar/edu/utn/hidden/ e salve novamente."
     },
     "byStatus": {
@@ -12257,7 +12258,12 @@
       "emptySearchBody": "Nenhum curso corresponde aos filtros escolhidos.",
       "clearFilters": "Limpar filtros",
       "commission": "Com. {{ commission }}",
-      "noYear": "Outros"
+      "noYear": "Outros",
+      "standings": {
+        "promo": "promovidos",
+        "regular": "regulares",
+        "risk": "em risco"
+      }
     },
     "page": {
       "title": "Classificação",
@@ -12423,6 +12429,12 @@
       "roadmap": {
         "label": "Escopo de classificação",
         "course": "Todo o curso"
+      },
+      "summary": {
+        "label": "Estudantes por zona",
+        "promo": "promovidos",
+        "regular": "regulares",
+        "free": "livres"
       }
     },
     "detail": {
@@ -13574,7 +13586,6 @@
       "ARCHIVED": "Arquivado"
     },
     "list": {
-      "loadingAria": "Carregando cursos",
       "student": {
         "loading": "Carregando seus cursos...",
         "errorTitle": "Erro ao carregar seus cursos",
@@ -13641,7 +13652,8 @@
         "createCourseForbidden": "Seu papel não pode criar cursos. Peça a um gestor da sua instituição que o faça.",
         "createSubjectForbidden": "Sua função não pode criar disciplinas. Peça a um gestor da sua instituição que o faça.",
         "deactivateDraftForbidden": "Você não tem permissão para desativar este rascunho."
-      }
+      },
+      "loadingAria": "Carregando cursos"
     },
     "card": {
       "ranking": "Classificação",
@@ -14568,7 +14580,8 @@
       "roadmapBadges": "Insígnias do curso",
       "staffActions": "Ações de gestão",
       "manageMarketplace": "Gerenciar vitrine",
-      "dragHint": "Arraste uma unidade para mudar a ordem dela no curso."
+      "dragHint": "Arraste uma unidade para mudar a ordem dela no curso.",
+      "roadmap": "Roadmap"
     },
     "sectionCard": {
       "outOfIndex": "Fora do índice",
@@ -14611,7 +14624,7 @@
       "sectionActions": "Ações da seção {{ title }}",
       "menu": {
         "view": "Ver",
-        "settings": "Configurações",
+        "settings": "Editar",
         "edit": "Editar",
         "unitRules": "Regras da unidade",
         "hide": "Ocultar",
@@ -14972,7 +14985,11 @@
         "CARD": "Cartão",
         "BANNER": "Banner em destaque",
         "COMPACT": "Compacto"
-      }
+      },
+      "descriptionSection": "Descripción",
+      "descriptionSectionHint": "Resumen breve que acompaña el título; se puede plegar.",
+      "contentSection": "Contenido",
+      "contentSectionHint": "Cuerpo de la sección; se puede plegar para no cargar la vista."
     },
     "resourcesEditor": {
       "title": "Recursos da seção",
@@ -19309,7 +19326,8 @@
     "backToArchipelago": "Voltar ao arquipélago",
     "pageHeading": "Unidade de roteiro",
     "castleBackWorlds": "Voltar ao Arquipélago",
-    "castleBackCourses": "Voltar para Meus Cursos"
+    "castleBackCourses": "Voltar para Meus Cursos",
+    "viewChallenge": "Ver desafio"
   },
   "roadmapLabels": {
     "biome": {
@@ -19719,7 +19737,66 @@
     "shortcutConnect": "Unir a outro nó",
     "shortcutEdges": "Atravessar arestas conectadas",
     "shortcutDelete": "Excluir elemento",
-    "shortcutZoom": "Zoom e redefinir"
+    "shortcutZoom": "Zoom e redefinir",
+    "multiTitle": "Prerrequisitos de «{{ name }}»",
+    "multiHint": "Ctrl + clic (o Espacio / Enter sobre un nodo enfocado) suma o quita prerrequisitos. Sin modificador, el clic sigue seleccionando un nodo.",
+    "multiStarted": "Elegí los prerrequisitos de «{{ name }}»: Ctrl + clic, Espacio o Enter sobre un nodo.",
+    "multiNeedsNode": "Elegí primero un nodo: la selección múltiple arma su regla de prerrequisitos.",
+    "multiNotAllowed": "«{{ name }}» no puede ser prerrequisito de este nodo.",
+    "multiAdded": "«{{ name }}» se sumó a los prerrequisitos.",
+    "multiRemoved": "«{{ name }}» salió de los prerrequisitos.",
+    "multiDropped": "{{ n }} prerrequisitos guardados ya no existen: se quitaron de la regla.",
+    "multiCancelled": "Se cerró la selección de prerrequisitos y no se guardó nada.",
+    "multiCancel": "Cancelar la selección",
+    "multiSaved": "La regla de prerrequisitos se guardó.",
+    "multiSaveFailed": "No se pudo guardar la regla de prerrequisitos.",
+    "multiInvalidXp": "Hay un XP mínimo inválido en la regla guardada. Corregilo en los grupos antes de guardar.",
+    "multiCreateRule": "Crear regla",
+    "multiCreateGroup": "Crear grupo de reglas",
+    "multiSelectedOrder": "prerrequisito {{ n }} de la regla",
+    "draggingUnit": "Moviendo la unidad «{{ name }}»",
+    "nodePlaced": "El nodo «{{ name }}» quedó en esta posición",
+    "unitPlaced": "La unidad «{{ name }}» quedó en esta posición",
+    "factNodes": "Nodos",
+    "factVisited": "Visitados",
+    "deleteBlockedTitle": "No se puede borrar este nodo",
+    "deleteBlockedBody": "Dejaría sin camino desde el inicio a: {{ names }}. Conectá ese contenido con el resto del recorrido y volvé a intentar.",
+    "deleteConnectedTitle": "Este nodo está conectado",
+    "deleteConnectedBody": "Es prerrequisito de: {{ names }}. Si lo borrás, se quita esa relación del recorrido.",
+    "deleteChangePrerequisites": "Cambiar prerrequisitos",
+    "deleteBackToPrerequisites": "Volver a seleccionar prerrequisitos",
+    "deleteSure": "¿Estás seguro?",
+    "deleteSureTitle": "¿Borrar y quitar la relación?",
+    "deleteSureBody": "Se va a borrar «{{ name }}» y se quita la relación con {{ names }}.",
+    "hideMapHint": "Ocultar esta ayuda",
+    "edgeTypeChange": "Cambiar el tipo de relación",
+    "legendKinds": "Elementos del grafo",
+    "legendContent": "Contenido",
+    "legendSection": "Sección",
+    "legendUnitsLabel": "Unidades del roadmap",
+    "viewGroup": "Vista del roadmap",
+    "viewMap": "Mapa",
+    "viewMapTitle": "Ver el roadmap como grafo",
+    "viewList": "Lista",
+    "viewListTitle": "Ver el roadmap como lista editable",
+    "listTitle": "Unidades y nodos del roadmap",
+    "listHint": "La lista es la versión accesible del mapa: elegí un nodo para verlo y editarlo en el panel.",
+    "listEmpty": "Este roadmap todavía no tiene unidades.",
+    "listColumnPosition": "N°",
+    "listColumnName": "Nodo",
+    "listColumnType": "Tipo",
+    "listColumnRequirement": "Requisito",
+    "listOpen": "Abrir «{{ name }}»",
+    "listSelected": "En el panel",
+    "listTableCaption": "Nodos de {{ name }}",
+    "shortcutMulti": "Sumar o quitar un nodo de los prerrequisitos",
+    "shortcutKeyClick": "Clic",
+    "shortcutTab": "Recorrer nodos y controles",
+    "shortcutArrows": "Navegar al nodo vecino",
+    "shortcutKeyArrows": "Flechas",
+    "shortcutKeySpace": "Espacio",
+    "shortcutKeyDelete": "Supr",
+    "editRules": "Regras"
   },
   "entityEditor": {
     "challengeSource": "Origem do desafio",
@@ -19728,7 +19805,7 @@
       "new": "Desafio novo"
     },
     "newChallengeTitle": "O novo desafio é criado no Motor",
-    "newChallengeBody": "O formulário de autoria pertence ao Motor: daqui levamos você até ele com o que já escolheu e, ao salvá-lo, ele volta atribuído a este nó. Este painel não edita o desafio.",
+    "newChallengeBody": "Levamos você ao Motor com a configuração que você já escolheu nos painéis. Ao salvar, ele volta atribuído a este nó.",
     "challengeOpening": "Abrindo o editor de desafios…",
     "challengeAuthoringUnavailable": "Você não pode criar desafios com seu papel atual. Pode escolher um existente.",
     "scopeTitle": "Escopo destas alterações",
@@ -19760,7 +19837,7 @@
     "difficulty": "Dificuldade",
     "difficultyXp": "Concede {{ xp }} XP.",
     "allowedItems": "Itens permitidos no desafio",
-    "allowedItemsHint": "Marque os itens do mercado que o aluno pode usar neste desafio. Os itens de vida não se aplicam: são usados fora da tentativa.",
+    "allowedItemsHint": "Marque os itens do mercado que o aluno pode usar neste desafio.",
     "itemLifeNotAllowed": "Consumível fora da tentativa: não é habilitado aqui.",
     "itemEffects": {
       "ABSORB_FAILURE": "Escudo: absorve uma falha",
@@ -19857,7 +19934,9 @@
       "challengeDifficulty": "Dificuldade do Desafio",
       "availability": "Janela de disponibilidade",
       "availabilityState": "Status do nó",
-      "rules": "Regras de desbloqueio"
+      "rules": "Regras de desbloqueio",
+      "lives": "Vidas",
+      "ai": "IA"
     },
     "tabs": {
       "identity": "Identidade",
@@ -19868,7 +19947,7 @@
     "availableFrom": "Disponível em",
     "availableUntil": "Disponível até",
     "date": "Data",
-    "windowHint": "Vazio = sem limite. Fora da janela, o aluno vê o nó, mas não pode começá-lo.",
+    "windowHint": "Fora da disponibilidade o aluno vê o nó, mas não pode iniciá-lo.",
     "windowOrder": "“Desde” deve ser anterior a “até”.",
     "allowedRetries": "Novas tentativas permitidas",
     "allowedRetriesHint": "Vazio = usa o do desafio escolhido. 0 = sem novas tentativas.",
@@ -19910,10 +19989,25 @@
     "removePublishedResourceBody": "Você vai remover {{ name }} desta seção. Esta ação não pode ser desfeita.",
     "removePublishedResourceConfirm": "Excluir recurso",
     "resourceRemovalErrorTitle": "Não foi possível excluir o recurso",
-    "resourceRemovalError": "Não foi possível remover este recurso. Verifique a conexão e tente novamente."
+    "resourceRemovalError": "Não foi possível remover este recurso. Verifique a conexão e tente novamente.",
+    "challengeLimitsHint": "Vazio = usa o do desafio escolhido. 0 tentativas = sem tentativas; tempo vazio = sem limite.",
+    "help": "Ayuda",
+    "helpAbout": "Ayuda sobre: {{ topic }}",
+    "rulesPicker": {
+      "hint": "Los prerrequisitos se eligen en modo selección: cualquier nodo del curso, sin importar la unidad ni el orden, y también una unidad o subsección como elemento. Entrá con «Elegir prerrequisitos».",
+      "unitsLabel": "Elementos que pueden ser prerrequisito",
+      "startSelection": "Elegir prerrequisitos",
+      "finishSelection": "Terminar selección",
+      "cancelSelection": "Descartar la selección",
+      "added": "«{{ name }}» se sumó a la regla.",
+      "removed": "«{{ name }}» salió de la regla.",
+      "selectionMode": "Modo selección activo: elegí los elementos y terminá con «Terminar selección».",
+      "selectionKept": "Selección terminada: lo elegido sigue en la regla, sin guardar todavía.",
+      "selectionCleared": "Se descartó la selección: la regla quedó como estaba."
+    }
   },
   "courseEditor": {
-    "backToCourse": "Voltar para a disciplina",
+    "backToCourse": "Voltar ao curso",
     "newCourse": "Novo curso",
     "nameUnavailable": "Nome da disciplina não disponível",
     "nameUnavailableHint": "Não foi possível carregar o nome da disciplina. Recarregue a página para tentar novamente.",
@@ -19934,9 +20028,9 @@
     "nodeMany": "{{ n }} nós",
     "understood": "Entendido",
     "editInCourse": "↗ Editar os nós na disciplina",
-    "tabNodes": "Visualização de nós",
-    "tabGuide": "Personagem guia",
-    "tabRoadmaps": "Roteiros",
+    "tabNodes": "Grafo",
+    "tabGuide": "Personagem",
+    "tabRoadmaps": "Mapas do curso",
     "otherRoadmap": {
       "title": "Você está editando um roteiro que não é o principal",
       "body": "As mudanças em unidades e nós vão para este roteiro. As unidades não sincronizam com Disciplinas: isso só acontece no principal.",
@@ -19947,7 +20041,8 @@
       "all": "Todos os grupos",
       "emptyTitle": "Este grupo não tem roteiros visíveis",
       "emptyBody": "Este grupo ainda não pode ver nenhum roteiro. Atribua pelo menos um a partir da configuração de visibilidade dos roteiros."
-    }
+    },
+    "tabBadges": "Insígnias"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -20258,8 +20353,8 @@
     "notFound": "Arquipélago não encontrado",
     "backToClasses": "Voltar para Meus cursos",
     "updated": "🗺️ Arquipélago Atualizado",
-    "enterDock": "⛵ ZARPAR PARA ESTA ILHA →",
-    "enterIn": "⛵ ZARPAR / ENTRAR NA ILHA →",
+    "enterDock": "ENTRAR NA ILHA",
+    "enterIn": "ENTRAR NA ILHA",
     "controlsAria": "Controles de diorama",
     "atmosphereAria": "Iluminação do arquipélago",
     "day": "Dia",
@@ -20547,7 +20642,31 @@
       "grouped": "Grupo {{ n }} criado com {{ count }} elementos.",
       "groupRemoved": "Grupo {{ n }} removido; seus elementos permanecem na regra.",
       "groupMarked": "Grupo {{ n }} marcado para agrupamento.",
-      "groupUnmarked": "Grupo {{ n }} desmarcado."
+      "groupUnmarked": "Grupo {{ n }} desmarcado.",
+      "marked": "«{{ name }}» marcado para agrupar.",
+      "unmarked": "«{{ name }}» desmarcado."
+    },
+    "editingTitle": "Selección de prerrequisitos",
+    "editingLead": "El alumno tiene que completar, en este orden:",
+    "editingEmpty": "Todavía no elegiste ningún nodo en el mapa.",
+    "markLeafAria": "Marcar «{{ name }}» para agruparlo con otro elemento",
+    "unmarkLeafAria": "Dejar de marcar «{{ name }}»",
+    "groupKind": "Grupo",
+    "groupMembers": "{{ n }} elementos",
+    "groupMembersLabel": "Elementos del grupo {{ n }}",
+    "previewLabel": "La regla queda:",
+    "tree": {
+      "unitTag": "Unidad",
+      "subsectionTag": "Subsección",
+      "nodeTag": "Nodo",
+      "pickHint": "Clic o Espacio para elegir o quitar",
+      "selectingHint": "Modo selección: un clic en cualquier elemento lo suma o lo quita de la regla; la flecha de una unidad o subsección solo la abre o cierra. Esc sale del modo.",
+      "unitPicked": "{{ n }} en la regla",
+      "leafOrder": "prerrequisito {{ n }} de la regla",
+      "blocked": "No se puede elegir: cerraría un ciclo de prerrequisitos.",
+      "expandAria": "Mostrar el contenido de «{{ name }}»",
+      "collapseAria": "Ocultar el contenido de «{{ name }}»",
+      "collapsedCount": "{{ n }} elementos"
     }
   },
   "inventoryRm": {
@@ -27438,6 +27557,127 @@
     "lead": "Defina o que o aluno deve resolver e como sua resposta será avaliada.",
     "eyebrow": "Desafio prático · SQL Server",
     "loadingEditor": "Carregando o editor…"
+  },
+  "sqlAuthoring": {
+    "title": "Consulta SQL: resposta e dados",
+    "intro": "O servidor executa e corrige o script do aluno em relação a esses dados. Corrigido no dialeto SQL Server (T-SQL).",
+    "kind": "Tipo de exercício",
+    "kindHint": "O que você pede ao aluno: ler dados, modificá-los ou definir tabelas.",
+    "kinds": {
+      "QUERY": "Consulta (SELECT)",
+      "DML": "Dados (INSERIR, ATUALIZAR, EXCLUIR)",
+      "DDL": "Definição (CREATE TABLE…)"
+    },
+    "scoring": "Como é pontuado",
+    "scoringHint": "Um conjunto de dados é avaliado por vez.",
+    "scoringModes": {
+      "ALL_OR_NOTHING": "Tudo ou nada: combine todos os conjuntos",
+      "PROPORTIONAL": "Proporcional: de acordo com os conjuntos corretos"
+    },
+    "schema": "Esquema (tabelas)",
+    "schemaHint": "Apenas CREATE TABLE, CREATE INDEX e ALTER TABLE. O aluno vê junto com o editor.",
+    "datasetsTitle": "Conjuntos de dados",
+    "datasetsHint": "O primeiro é visto pelo aluno ao testar seu script. Os demais ficam ocultos e servem para que não seja possível acertar com valores fixos. Até 5.",
+    "visibleDataset": "Identificador de conjunto visível",
+    "hiddenDataset": "Identificador de conjunto oculto",
+    "seed": "Dados de «{{ id }}» (INSERT)",
+    "addDataset": "Adicionar conjunto oculto",
+    "removeDataset": "Remover conjunto",
+    "reference": "Solução de referência",
+    "referenceHint": "O script que resolve o exercício. A plataforma executa em cada conjunto e compara.",
+    "verifyQuery": "Consulta de verificação",
+    "verifyQueryHint": "Um SELECT do estado final das tabelas: compara-se o que a solução e o script do aluno deixam.",
+    "compareTitle": "Comparação do resultado",
+    "ordered": "A ordem das linhas é importante",
+    "orderedHint": "Se desativado, eles serão comparados como um conjunto.",
+    "columnNames": "Nomes de colunas",
+    "columnNameModes": {
+      "MATCH": "Eles devem combinar",
+      "IGNORE": "São ignorados"
+    },
+    "tolerance": "Tolerância numérica",
+    "toleranceHint": "Diferença máxima aceita entre números. 0 pede igualdade exata.",
+    "starter": "Texto inicial do editor (opcional)",
+    "starterHint": "O que o aluno vê ao abrir o desafio, por exemplo um comentário e um SELECT.",
+    "problems": {
+      "schema": "Escreva o esquema das tabelas.",
+      "reference": "Escreva a solução de referência.",
+      "verifyQuery": "Este tipo de exercício necessita da consulta de verificação.",
+      "datasetCount": "Deve haver entre 1 e 5 conjuntos de dados.",
+      "datasetId": "Os identificadores de conjunto são exclusivos e contêm apenas letras, números, hifens e sublinhados.",
+      "tolerance": "Tolerância numérica é um número maior ou igual a 0."
+    }
+  },
+  "sectionDrawer": {
+    "title": "Editar {{ name }}",
+    "subtitle": "Ajustá la identidad, el mapa y las reglas de la unidad.",
+    "save": "Guardar cambios",
+    "saving": "Guardando…",
+    "tabs": {
+      "identity": "Identidad",
+      "rules": "Reglas"
+    },
+    "map": {
+      "title": "Mapa",
+      "biome": "Bioma",
+      "biomeHint": "Aspecto visual de la unidad en el mapa 2D y el mundo 3D."
+    },
+    "visibility": {
+      "title": "Visibilidad",
+      "summary": "Filtrar por grupo o comisión y por fecha.",
+      "anyGroup": "Cualquier grupo",
+      "hint": "Si elegís un grupo, la sección solo se muestra a sus integrantes. Las fechas limitan cuándo está disponible; podés dejar una o las dos vacías.",
+      "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas."
+    },
+    "rules": {
+      "title": "Reglas de la unidad",
+      "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
+      "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
+      "empty": "Ainda não há outras unidades para escolher."
+    }
+  },
+  "challengePreview": {
+    "title": "Prévia do desafio",
+    "subtitle": "Conteúdo somente leitura. Não inicia tentativas nem consome vidas, moedas ou itens.",
+    "back": "Voltar aos Desafios",
+    "loading": "Carregando a prévia…",
+    "errorTitle": "Não foi possível carregar a prévia",
+    "errorDescription": "Verifique sua conexão e tente novamente.",
+    "retry": "Tentar novamente",
+    "noDescription": "Este desafio não tem descrição.",
+    "noAttempt": "Esta é uma visualização somente leitura: não abre tentativas nem gasta vidas ou moedas.",
+    "theoreticalTitle": "Conteúdo teórico",
+    "questionsCount": "{{ n }} perguntas",
+    "noQuestions": "Este conteúdo ainda não tem perguntas.",
+    "practicalTitle": "Prévia do prático",
+    "practicalBody": "A execução de teste ainda não está disponível. Esta visualização não inicia tentativas nem altera seu progresso.",
+    "yes": "Sim",
+    "no": "Não",
+    "noMaterial": "Sem material vinculado",
+    "noDueDate": "Sem prazo",
+    "fields": {
+      "version": "Versão",
+      "mandatory": "Obrigatório",
+      "retries": "Tentativas",
+      "threshold": "Limite de aprovação",
+      "material": "Material",
+      "dueDate": "Prazo"
+    },
+    "type": {
+      "THEORETICAL": "Teórico",
+      "PRACTICAL": "Prático"
+    },
+    "difficulty": {
+      "BASIC": "Básica",
+      "MEDIUM": "Média",
+      "ADVANCED": "Avançada"
+    },
+    "status": {
+      "DRAFT": "Rascunho",
+      "PUBLISHED": "Publicado",
+      "ARCHIVED": "Arquivado"
+    },
+    "backToRoadmap": "Voltar ao roadmap"
   },
   "practicalAuthoringCopilot": {
     "activator": "Copiloto de autoria",

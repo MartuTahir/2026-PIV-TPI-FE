@@ -114,9 +114,10 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     const tabs = [...page.querySelectorAll<HTMLElement>('[role="tab"]')];
 
     expect(tabs.map(t => t.textContent?.trim())).toEqual([
-      'Vista de nodos',
-      'Personaje guía',
-      'Roadmaps',
+      'Grafo',
+      'Personaje',
+      'Mapas del curso',
+      'Insignias',
     ]);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(page.textContent).toContain('map view');
@@ -125,7 +126,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(mentors.fetch).not.toHaveBeenCalled();
     // The nodes are still edited in the course, where it leads back
     expect(links).not.toContain(`/teacher/course/${COURSE_SEED_ID}/list`);
-    expect(page.textContent).toContain('Volver a la materia');
+    expect(page.textContent).toContain('Volver al curso');
     expect(page.textContent).toContain('Editar los nodos en la materia');
     expect(links).toContain(`/courses/${COURSE_SEED_ID}/general`);
   });
@@ -171,7 +172,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     const back = (): HTMLElement | null => page.querySelector<HTMLElement>('app-back-link');
 
     expect(bar().querySelector('[role="tablist"]')).not.toBeNull();
-    expect(back()?.textContent).toContain('Volver a la materia');
+    expect(back()?.textContent).toContain('Volver al curso');
     expect(back()?.nextElementSibling?.classList.contains('editor-head')).toBe(true);
     expect(bar().textContent).toContain('Editar los nodos en la materia');
     expect(page.querySelector('.editor-head')?.textContent).not.toContain('Editar los nodos');
@@ -180,7 +181,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    expect(back()?.textContent).toContain('Volver a la materia');
+    expect(back()?.textContent).toContain('Volver al curso');
     expect(bar().textContent).not.toContain('Editar los nodos en la materia');
   });
 
@@ -267,7 +268,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     const page = await open(COURSE_SEED_ID, '/roadmaps');
     const tabs = [...page.querySelectorAll<HTMLElement>('[role="tab"]')];
 
-    expect(tabs[2].textContent?.trim()).toBe('Roadmaps');
+    expect(tabs[2].textContent?.trim()).toBe('Mapas del curso');
     expect(tabs[2].getAttribute('aria-selected')).toBe('true');
     expect(tabs[0].getAttribute('aria-selected')).toBe('false');
     expect(page.querySelector('#course-editor-panel-roadmaps')?.textContent).toContain(

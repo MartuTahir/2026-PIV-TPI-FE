@@ -110,6 +110,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 
@@ -276,6 +277,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
   private readonly document = inject(DOCUMENT);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
@@ -517,6 +519,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const challenge = this.challenge();
     return challenge ? this.activityOf(challenge.moduleId) : undefined;
   });
+
+  protected readonly canPreviewChallenges = computed(() =>
+    this.permissions.can('previewChallenges'),
+  );
+
+  /** Opens the Motor preview with the challenge content; it never starts an attempt. */
+  protected openChallengePreview(activity: Activity): void {
+    if (!activity.challengeId) return;
+    void this.router.navigate(['/challenges', activity.challengeId, 'preview'], {
+      queryParams: {
+        origin: 'roadmap',
+        courseCohortId: this.aid(),
+        nodeId: activity.id,
+        returnUrl: this.router.url,
+      },
+    });
+  }
 
   /** Labels for the read-only challenge detail of the teacher preview. */
   protected readonly NODE_TYPE_LABEL = NODE_TYPE_LABEL;
