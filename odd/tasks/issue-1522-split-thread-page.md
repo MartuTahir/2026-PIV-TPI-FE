@@ -5,6 +5,7 @@ Branch: `refactor/1522-split-thread-page` (base `origin/develop` d59c94aa0). Iss
 ## Objective
 
 Refactor `ThreadPageComponent` (currently 2,049 lines in `src/app/features/community/pages/thread-page/thread-page.component.ts`) by decomposing independent flows and states into dedicated coordinators/services scoped to the community feature, turning `ThreadPageComponent` into a thin container that orchestrates child interactions without holding flow logic:
+
 1. **Attachments coordinator (`thread-attachments.ts` / `ThreadAttachmentsCoordinator`):** Download signed URLs, sequential uploads queue, retries, deletions and preview modals.
 2. **Reactions coordinator (`thread-reactions.ts` / `ThreadReactionsCoordinator`):** Post and answer upvotes/downvotes, answer accepted toggling, and teacher verification.
 3. **Agent coordinator (`thread-agent.ts` / `ThreadAgentCoordinator`):** Mention insertion, agent notes retrieval, polling loops and announcements.
