@@ -187,7 +187,6 @@ describe('BackofficeShellComponent', () => {
       const withTabs: string[] = [];
       for (const url of [
         '/admin/ai-consumption/domains/rag',
-        '/admin/users/new',
         '/admin/users/7/role',
         '/admin/parameters/xp/history',
         '/admin/ingestion/T02',
@@ -367,9 +366,9 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('keeps the user screens under the Users section', async () => {
-      const { shell } = await openAt('/admin/users/new');
+      const { shell } = await openAt('/admin/users/7/role');
 
-      expect(trail(shell)).toBe('Cuentas / Usuarios / Nuevo administrador');
+      expect(trail(shell)).toBe('Cuentas / Usuarios / Cambiar rol');
     });
 
     describe('the course of the teacher panel', () => {

@@ -316,14 +316,6 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       {
-        path: 'users/new',
-        canMatch: [permissionGuard('createUsers')],
-        loadComponent: () =>
-          import('./pages/user-create-page/user-create-page.component').then(
-            m => m.UserCreatePageComponent,
-          ),
-      },
-      {
         path: 'users/:id/role',
         loadComponent: () =>
           import('./pages/user-role-page/user-role-page.component').then(

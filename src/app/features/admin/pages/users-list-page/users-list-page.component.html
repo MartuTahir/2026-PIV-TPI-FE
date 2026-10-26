@@ -255,11 +255,7 @@
 <ng-template #sidePanel>
   @if (creating()) {
     <aside class="side-panel-area" [attr.aria-label]="'admin.usersList.createPanel' | t">
-      <app-user-create-page
-        [embedded]="true"
-        (created)="onUserCreated()"
-        (cancelled)="creating.set(false)"
-      />
+      <app-user-create-page (created)="onUserCreated()" (cancelled)="creating.set(false)" />
     </aside>
   } @else if (roleUser(); as user) {
     <aside class="side-panel-area" [attr.aria-label]="'admin.usersList.rolePanel' | t">

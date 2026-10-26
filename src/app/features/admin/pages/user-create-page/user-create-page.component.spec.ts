@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -50,7 +50,7 @@ describe('UserCreatePageComponent', () => {
     return fixture.componentInstance as unknown as CreatePageInternals;
   }
 
-  function setup(embedded = true): void {
+  function setup(): void {
     TestBed.configureTestingModule({
       imports: [UserCreatePageComponent],
       providers: [
@@ -68,7 +68,6 @@ describe('UserCreatePageComponent', () => {
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(UserCreatePageComponent);
-    fixture.componentRef.setInput('embedded', embedded);
     fixture.detectChanges();
   }
 
@@ -154,7 +153,7 @@ describe('UserCreatePageComponent', () => {
     http.verify();
   });
 
-  it('clears the form after a successful invitation in embedded mode', () => {
+  it('clears the form after a successful invitation', () => {
     canCreateUsers = false;
     setup();
     internals().form.controls['email'].setValue('gus@frc.utn.edu.ar');
@@ -230,11 +229,6 @@ describe('UserCreatePageComponent', () => {
       expect(text()).toContain('Los gestores y profesores reciben un enlace');
       expect(text()).not.toContain('administradores');
     });
-
-    it('has no back link outside the embedded mode: the breadcrumb goes up to Usuarios', () => {
-      setup(false);
-      expect(text()).not.toContain('Volver a usuarios');
-    });
   });
 
   describe('inviting', () => {
@@ -268,16 +262,6 @@ describe('UserCreatePageComponent', () => {
       internals().form.controls['email'].setValue(' gus@frc.utn.edu.ar ');
       internals().submit();
       http.expectNone(API.whitelist);
-    });
-
-    it('navigates to the users list when not embedded', () => {
-      canCreateUsers = false;
-      setup(false);
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-      internals().form.controls['email'].setValue('gus@frc.utn.edu.ar');
-      internals().submit();
-      http.expectOne(API.whitelist).flush({ id: 'entry-5' });
-      expect(navigate).toHaveBeenCalledWith('/admin/users');
     });
 
     it.each([

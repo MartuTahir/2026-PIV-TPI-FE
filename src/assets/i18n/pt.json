@@ -9612,7 +9612,6 @@
         "goldenSetCases": "Conjunto de ouro institucional",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
-        "userCreate": "Novo administrador",
         "userRole": "Mudar função"
       },
       "parameters": {

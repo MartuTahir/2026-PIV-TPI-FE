@@ -9615,7 +9615,6 @@
         "goldenSetCases": "Institutional golden set",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
-        "userCreate": "New administrator",
         "userRole": "Change role"
       },
       "parameters": {

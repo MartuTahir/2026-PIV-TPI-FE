@@ -4,10 +4,6 @@
   flex-direction: column;
 }
 
-.card {
-  margin-top: 1.25rem;
-}
-
 .lead {
   font-size: 0.875rem;
   margin-bottom: 1.5rem;
@@ -27,17 +23,7 @@
   gap: 1rem;
 }
 
-/* Full-width page: keep the standalone form at a readable width. */
-.card .form {
-  max-width: 32rem;
-}
-
-.submit {
-  width: 100%;
-  margin-top: 0.5rem;
-}
-
-/* Embedded: the form wraps the whole panel so the footer button submits it. */
+/* The form wraps the whole side panel so the footer button submits it. */
 .panel-form {
   display: flex;
   flex: 1;

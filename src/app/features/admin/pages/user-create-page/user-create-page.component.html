@@ -1,46 +1,25 @@
-@if (embedded()) {
-  <form class="panel-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <app-side-panel
-      [heading]="'admin.userCreate.title' | t"
-      [subtitle]="'admin.userCreate.subtitle' | t"
-      [closeDisabled]="loading()"
-      [closeLabel]="'admin.userCreate.closeLabel' | t"
-      (closed)="cancelled.emit()"
-    >
-      <ng-container [ngTemplateOutlet]="intro" />
-      <div class="form">
-        <ng-container [ngTemplateOutlet]="fields" />
-      </div>
-      <ng-container ngProjectAs="[panelActions]">
-        <generic-button variant="ghost" [disabled]="loading()" (click)="cancelled.emit()">
-          {{ 'admin.userCreate.cancel' | t }}
-        </generic-button>
-        <generic-button type="submit" variant="primary" [disabled]="loading()">
-          {{ submitLabel() }}
-        </generic-button>
-      </ng-container>
-    </app-side-panel>
-  </form>
-} @else {
-  <app-page [title]="'admin.userCreate.title' | t">
-    <generic-card padding="md" class="card">
-      <ng-container [ngTemplateOutlet]="intro" />
-
-      <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
-        <ng-container [ngTemplateOutlet]="fields" />
-        <generic-button
-          type="submit"
-          variant="primary"
-          size="lg"
-          [disabled]="loading()"
-          class="submit"
-        >
-          {{ submitLabel() }}
-        </generic-button>
-      </form>
-    </generic-card>
-  </app-page>
-}
+<form class="panel-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <app-side-panel
+    [heading]="'admin.userCreate.title' | t"
+    [subtitle]="'admin.userCreate.subtitle' | t"
+    [closeDisabled]="loading()"
+    [closeLabel]="'admin.userCreate.closeLabel' | t"
+    (closed)="cancelled.emit()"
+  >
+    <ng-container [ngTemplateOutlet]="intro" />
+    <div class="form">
+      <ng-container [ngTemplateOutlet]="fields" />
+    </div>
+    <ng-container ngProjectAs="[panelActions]">
+      <generic-button variant="ghost" [disabled]="loading()" (click)="cancelled.emit()">
+        {{ 'admin.userCreate.cancel' | t }}
+      </generic-button>
+      <generic-button type="submit" variant="primary" [disabled]="loading()">
+        {{ submitLabel() }}
+      </generic-button>
+    </ng-container>
+  </app-side-panel>
+</form>
 
 <ng-template #intro>
   <p class="lead">

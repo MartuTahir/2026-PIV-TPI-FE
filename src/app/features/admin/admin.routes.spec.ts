@@ -53,7 +53,6 @@ const REAL_ROUTE_PATHS = [
   'parameters',
   'parameters/:key/history',
   'users',
-  'users/new',
   'users/:id/role',
   'whitelist',
   'alerts',
@@ -192,7 +191,7 @@ describe('ADMIN_ROUTES', () => {
       route => route.path,
     );
 
-    for (const path of ['users', 'users/new', 'users/:id/role', 'users/:id/delete', 'whitelist']) {
+    for (const path of ['users', 'users/:id/role', 'users/:id/delete', 'whitelist']) {
       expect(outsideShell).not.toContain(path);
       expect(BACKOFFICE_ROUTES.some(route => route.path === path)).toBe(true);
     }
@@ -411,7 +410,6 @@ describe('AI usage routes (17-ai-consumption: domains and domain detail)', () =>
 
 /** Routes whose `canMatch` guard must stay pinned (05-N3, guard specs). */
 const GUARDED_ROUTES: readonly { path: string; capability: Capability }[] = [
-  { path: 'users/new', capability: 'createUsers' },
   { path: 'settings', capability: 'editGlobalConfig' },
   { path: 'parameters', capability: 'editGlobalConfig' },
   { path: 'parameters/:key/history', capability: 'editGlobalConfig' },

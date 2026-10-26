@@ -271,11 +271,6 @@ export const SUB_SCREENS: readonly {
     paramIsCourse: true,
   },
   {
-    segments: ['admin', 'users', 'new'],
-    sectionId: 'users',
-    labelKey: 'admin.backoffice.screens.userCreate',
-  },
-  {
     segments: ['admin', 'users', ':id', 'role'],
     sectionId: 'users',
     labelKey: 'admin.backoffice.screens.userRole',

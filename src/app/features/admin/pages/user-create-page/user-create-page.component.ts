@@ -4,24 +4,20 @@ import {
   Component,
   computed,
   inject,
-  input,
   output,
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { WhitelistableRole } from '../../data-access/admin-users.model';
 import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
 import {
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
@@ -40,10 +36,8 @@ const ROLE_ORDER: WhitelistableRole[] = ['ADMIN', 'GESTOR', 'PROFESSOR'];
     SidePanelComponent,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericInput,
     GenericRadioGroup,
-    PageComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,12 +48,9 @@ export class UserCreatePageComponent {
   private readonly fb = inject(FormBuilder);
   private readonly adminService = inject(AdminUsersService);
   private readonly toast = inject(ToastService);
-  private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
   protected readonly i18n = inject(I18nPort);
 
-  /** Renders as a side panel next to the users table and emits `created` instead of navigating. */
-  readonly embedded = input(false);
   readonly created = output();
   readonly cancelled = output();
 
@@ -118,12 +109,8 @@ export class UserCreatePageComponent {
           this.i18n.t('admin.userCreate.invitationSentTitle'),
           this.i18n.t('admin.whitelist.invitationCreated'),
         );
-        if (this.embedded()) {
-          this.resetForm();
-          this.created.emit();
-        } else {
-          void this.router.navigateByUrl('/admin/users');
-        }
+        this.resetForm();
+        this.created.emit();
       },
       error: (error: unknown) => {
         this.loading.set(false);
