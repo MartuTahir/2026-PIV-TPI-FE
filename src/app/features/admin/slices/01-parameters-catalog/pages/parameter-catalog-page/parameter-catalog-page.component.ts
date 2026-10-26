@@ -453,7 +453,14 @@ export class ParameterCatalogPageComponent {
     this.historyKey.set(null);
     this.idempotencyKey = generateIdempotencyKey();
     this.saveError.set('');
-    this.selectedParamForEdit.set({ key: param.key, value: param.value, version: param.version });
+    this.selectedParamForEdit.set({
+      key: param.key,
+      value: param.value,
+      version: param.version,
+      name: param.name,
+      isDynamic: param.dynamic ?? isDynamicParameterKey(param.key),
+      valueType: param.valueType,
+    });
     return true;
   }
 

@@ -827,6 +827,11 @@
     },
     "breakdown": {
       "title": "Cómo se calculó tu resultado",
+      "loading": "Cargando el desglose…",
+      "failed": "No pudimos cargar el desglose",
+      "failedBody": "Probá de nuevo para consultar los criterios y resultados disponibles.",
+      "unavailable": "El desglose no está disponible: no se informaron resultados por criterio ni por dimensión.",
+      "labelsFailed": "No pudimos cargar los nombres de la rúbrica fijada. Podés reintentar.",
       "scope": "Cada evaluación tiene un peso, un logro y un aporte al resultado.",
       "partialScore": "{{ score }} de 100",
       "score": "Puntaje parcial",
@@ -1194,7 +1199,8 @@
         "pending": "Pendiente",
         "pendingReview": "En revisión docente",
         "notApplicable": "No aplica",
-        "notGraded": "Sin calificar"
+        "notGraded": "Sin calificar",
+        "unavailable": "No disponible"
       },
       "found": "Qué encontramos",
       "noEvidence": "La corrección no informó detalles para esta evaluación.",
@@ -4236,7 +4242,6 @@
         "removeFailed": "No pudimos quitar la foto. Probá de nuevo; si sigue fallando, revisá tu conexión."
       },
       "add": "Agregar foto",
-      "hint": "JPG, PNG o WebP · hasta 5 MB",
       "removeConfirmTitle": "¿Quitar tu foto de perfil?",
       "removeConfirmText": "Vas a volver a ver tus iniciales en lugar de la foto. Podés subir otra cuando quieras."
     },
@@ -4425,6 +4430,7 @@
     "totp": {
       "title": "App autenticadora",
       "loading": "Cargando…",
+      "refreshFailed": "No pudimos sincronizar el estado de tu aplicación de autenticación.",
       "on": "Activada",
       "off": "Desactivada",
       "codesLeft": "Códigos de recuperación disponibles: {{ count }}.",
@@ -7091,6 +7097,9 @@
       }
     },
     "desk": {
+      "adminsLoadErrorTitle": "No pudimos cargar Administración",
+      "adminsLoadErrorBody": "No se pudo consultar el directorio. Reintentá para volver a buscar administradores.",
+      "adminsLoading": "Cargando administradores",
       "railLabel": "Cursos y personas",
       "title": "Chat",
       "loadingPeople": "Cargando personas",
@@ -9063,8 +9072,6 @@
       "countOne": "{{ count }} usuario",
       "countMany": "{{ count }} usuarios",
       "loadErrorTitle": "No pudimos cargar los usuarios",
-      "createPanel": "Alta de administrador",
-      "rolePanel": "Cambiar rol de usuario",
       "search": {
         "label": "Buscar usuarios",
         "placeholder": "Buscar por nombre o email…",
@@ -11950,6 +11957,15 @@
         "courseCol": "Curso",
         "coinsCol": "Monedas disponibles",
         "livesCol": "Vidas"
+      },
+      "filters": {
+        "label": "Filtrado por fecha",
+        "from": "Desde",
+        "to": "Hasta",
+        "reset": "Restablecer a una semana",
+        "missing": "Completá la fecha de inicio y de fin.",
+        "reversed": "La fecha de fin no puede ser anterior a la de inicio.",
+        "future": "El período no puede incluir fechas futuras."
       }
     }
   },
@@ -13497,6 +13513,7 @@
       "ARCHIVED": "Archivado"
     },
     "list": {
+      "loadingAria": "Cargando cursos",
       "student": {
         "loading": "Cargando tus cursos...",
         "errorTitle": "Error al cargar tus cursos",
@@ -26710,6 +26727,7 @@
       "downloadJson": "Descargar JSON",
       "errors": {
         "invalidJson": "El contenido no es un JSON válido.",
+        "unreadableFile": "No se pudo leer el archivo. Probá de nuevo o pegá su contenido.",
         "invalidObject": "El archivo debe contener un objeto JSON.",
         "format": "El formato debe ser tpi.challenge-create/v1.",
         "text": "Un campo de texto tiene un formato inválido.",

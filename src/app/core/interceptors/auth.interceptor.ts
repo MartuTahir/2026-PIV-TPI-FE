@@ -290,16 +290,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         }
         return throwError(() => apiError);
 
-      case 'onboarding-pending':
-        // The OAuth callback finishes linking and decides where to navigate itself.
-        if (
-          !router.url.startsWith('/onboarding') &&
-          !router.url.startsWith('/vinculacion/callback')
-        ) {
+      case 'onboarding-pending': {
+        // The OAuth callback finishes linking and decides where to navigate itself. At boot the
+        // router has not resolved the URL yet (router.url is '/') while the shell's first calls
+        // already fail with this slug, so the browser location is the reliable signal there.
+        const onLinkCallback =
+          router.url.startsWith('/vinculacion/callback') ||
+          window.location.pathname.startsWith('/vinculacion/callback') ||
+          window.location.pathname.startsWith('/onboarding/github/callback');
+        if (!router.url.startsWith('/onboarding') && !onLinkCallback) {
           announceGate('/onboarding', toast, i18n);
           void router.navigateByUrl('/onboarding');
         }
         return throwError(() => apiError);
+      }
 
       case 'terms-pending':
         // Scenario 6: the active version's enforcementDate crosses while the session is
