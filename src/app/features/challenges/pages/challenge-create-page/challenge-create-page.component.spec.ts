@@ -1567,8 +1567,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(bindSpy).toHaveBeenCalled();
       expect(parentFactory?.()).toEqual([
         { label: 'Cursos', path: '/courses' },
-        { label: 'Programming', path: `/courses/${COHORT_ID}/general` },
-        { label: 'Editar Curso', path: COURSE_RETURN_URL },
+        { label: 'Programming', path: COURSE_RETURN_URL },
       ]);
     });
 
@@ -1586,7 +1585,6 @@ describe('ChallengeCreatePageComponent', () => {
       expect(parentFactory?.()).toEqual([
         { label: 'Cursos', path: '/courses' },
         { label: 'Programming', path: `/courses/${COHORT_ID}/general` },
-        { label: 'Editar Curso', path: `/courses/${COHORT_ID}/general` },
       ]);
     });
 
@@ -1656,8 +1654,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(parentFactory?.()).toEqual([
         { label: 'Cursos', path: '/courses' },
-        { label: 'Programming', path: `/courses/${COHORT_ID}/general` },
-        { label: 'Editar Curso', path: COURSE_RETURN_URL },
+        { label: 'Programming', path: COURSE_RETURN_URL },
       ]);
     });
 
@@ -1716,8 +1713,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(parentFactory?.()).toEqual([
         { label: 'Cursos', path: '/courses' },
-        { label: 'Cursos', path: `/courses/${COHORT_ID}/general` },
-        { label: 'Editar Curso', path: COURSE_RETURN_URL },
+        { label: 'Cursos', path: COURSE_RETURN_URL },
       ]);
     });
 
@@ -1752,8 +1748,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.isReadOnly()).toBe(true);
       expect(parentFactory?.()).toEqual([
         { label: 'Cursos', path: '/courses' },
-        { label: 'Programming', path: `/courses/${COHORT_ID}/general` },
-        { label: 'Editar Curso', path: COURSE_RETURN_URL },
+        { label: 'Programming', path: COURSE_RETURN_URL },
       ]);
       expect(component.cancelButtonKey()).toBe('challengeForm.backToCourse');
       const cancelBtn = (fixture.nativeElement as HTMLElement).querySelector('.btn-cancel');

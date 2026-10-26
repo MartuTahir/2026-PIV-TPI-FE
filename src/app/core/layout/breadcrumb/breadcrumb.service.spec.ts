@@ -196,17 +196,15 @@ describe('BreadcrumbService', () => {
         service.bindParentCrumb(() => [
           { label: 'Cursos', path: '/courses' },
           { label: 'Programación IV', path: '/courses/7/general' },
-          { label: 'Editar Curso', path: '/courses/7/general' },
         ]),
       );
 
       expect(service.items().map(item => item.label)).toEqual([
         'Cursos',
         'Programación IV',
-        'Editar Curso',
         'Detalle',
       ]);
-      expect(service.parent()).toEqual({ label: 'Editar Curso', path: '/courses/7/general' });
+      expect(service.parent()).toEqual({ label: 'Programación IV', path: '/courses/7/general' });
 
       service.go(service.items()[1]);
       await vi.waitFor(() => expect(router.url).toBe('/courses/7/general'));

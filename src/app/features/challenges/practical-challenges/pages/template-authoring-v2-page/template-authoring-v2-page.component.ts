@@ -1744,10 +1744,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         },
         {
           label: cohortDisplayName(course),
-          path: `/courses/${courseId}/general`,
-        },
-        {
-          label: this.i18n.t('courses.cohortForm.titles.edit'),
           path: returnPath,
         },
       ];

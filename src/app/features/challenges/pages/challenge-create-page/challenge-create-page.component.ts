@@ -788,10 +788,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           },
           {
             label: cohortDisplayName(course),
-            path: `/courses/${courseId}/general`,
-          },
-          {
-            label: this.i18n.t('courses.cohortForm.titles.edit'),
             path: returnPath,
           },
         ];
@@ -804,10 +800,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           },
           {
             label: this.i18n.t('navbar.items.courses'),
-            path: `/courses/${courseId}/general`,
-          },
-          {
-            label: this.i18n.t('courses.cohortForm.titles.edit'),
             path: returnPath,
           },
         ];
