@@ -16,7 +16,7 @@
         type="date"
         [label]="'admin.dashboards.filters.from' | t"
         [value]="fromDate()"
-        [max]="toDate() || today()"
+        [max]="today()"
         (focusin)="refreshToday()"
         (valueChange)="setFromDate($event)"
       />
@@ -26,7 +26,6 @@
         type="date"
         [label]="'admin.dashboards.filters.to' | t"
         [value]="toDate()"
-        [min]="fromDate() || undefined"
         [max]="today()"
         [error]="dateRangeError() ?? ''"
         (focusin)="refreshToday()"
