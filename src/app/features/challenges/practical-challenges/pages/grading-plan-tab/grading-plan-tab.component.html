@@ -323,6 +323,8 @@
       [open]="templateDialogOpen()"
       [busy]="templates.saving()"
       [overwriting]="overwritingTemplate()"
+      [clashLanguage]="nameClashLanguage()"
+      [capReached]="templateCapReached()"
       [failure]="templates.saveFailure()"
       [(name)]="templateName"
       (save)="saveTemplate($event)"

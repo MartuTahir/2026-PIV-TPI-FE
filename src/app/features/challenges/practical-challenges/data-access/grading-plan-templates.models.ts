@@ -7,6 +7,9 @@
  */
 import { GradingPlanDocument } from './grading-plan.models';
 
+/** Most templates a professor can have, across all languages. */
+export const PLAN_TEMPLATE_MAX_COUNT = 50;
+
 /** Longest name the backend accepts. */
 export const PLAN_TEMPLATE_NAME_MAX_LENGTH = 100;
 

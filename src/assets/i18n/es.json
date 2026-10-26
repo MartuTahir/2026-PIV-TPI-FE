@@ -21993,6 +21993,8 @@
           "name": "Nombre de la plantilla",
           "required": "Ingresá un nombre para la plantilla.",
           "tooLong": "El nombre puede tener hasta 100 caracteres.",
+          "clash": "Ya tenés una plantilla con ese nombre en {{ language }}. Elegí otro nombre.",
+          "capReached": "Ya tenés 50 plantillas, el máximo. Eliminá alguna que no uses o reemplazá una usando su mismo nombre.",
           "overwrite": "Ya tenés una plantilla con ese nombre. Si seguís, se reemplaza su contenido por el plan que estás editando.",
           "save": "Guardar plantilla",
           "replace": "Reemplazar plantilla"

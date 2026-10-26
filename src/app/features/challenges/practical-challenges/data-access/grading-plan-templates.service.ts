@@ -64,14 +64,15 @@ export class GradingPlanTemplateError extends WriteHttpError {
 export class GradingPlanTemplatesService {
   private readonly http = inject(HttpGenericService);
 
-  /** @param language language of the challenge, or undefined while it is not known */
-  list(language: () => string | undefined): HttpResourceRef<GradingPlanTemplate[] | undefined> {
-    return this.http.resource<GradingPlanTemplate[]>(() => {
-      const code = language();
-      return code
-        ? { url: gradingPlanTemplatesEndpoint(), params: { language: code }, context: silent() }
-        : undefined;
-    });
+  /**
+   * Every template of the professor, whatever its language: names are unique across languages, so
+   * a name check needs them all. The caller narrows the list to a language.
+   * @param enabled whether to read now
+   */
+  list(enabled: () => boolean): HttpResourceRef<GradingPlanTemplate[] | undefined> {
+    return this.http.resource<GradingPlanTemplate[]>(() =>
+      enabled() ? { url: gradingPlanTemplatesEndpoint(), context: silent() } : undefined,
+    );
   }
 
   /** Saves `document` as a new template; its language is the one of the document. */

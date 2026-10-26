@@ -412,6 +412,15 @@ export class GradingPlanTabComponent {
       name.trim() !== '' && this.templates.templates().some(t => sameTemplateName(t.name, name))
     );
   });
+  /** Language of another template that already uses the typed name, or null. */
+  readonly nameClashLanguage = computed(() => {
+    const name = this.templateName();
+    return name.trim() === '' ? null : this.templates.languageOfClash(name);
+  });
+  /** The professor has 50 templates and the typed name would be a new one. */
+  readonly templateCapReached = computed(
+    () => this.templates.atCapacity() && !this.overwritingTemplate() && !this.nameClashLanguage(),
+  );
   /** Saving as a template needs a plan the editor already accepts. */
   readonly templateSaveDisabled = computed(
     () => !this.planValid() || this.templates.saving() || this.draft() === null,
@@ -719,6 +728,7 @@ export class GradingPlanTabComponent {
   saveTemplate(name: string): void {
     const draft = this.draft();
     if (!draft || !this.planValid()) return;
+    if (this.templates.languageOfClash(name) !== null || this.templateCapReached()) return;
     this.templates.save(name, draft, template => {
       this.presetKey.set(planTemplateKey(template.templateId));
       this.appliedTemplateId.set(template.templateId);

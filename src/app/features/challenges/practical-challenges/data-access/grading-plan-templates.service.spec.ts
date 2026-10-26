@@ -174,11 +174,12 @@ describe('GradingPlanTemplatesService (wire contract)', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('keeps the list read quiet, asks for one language and reads the array in camelCase', async () => {
-    const list = TestBed.runInInjectionContext(() => service.list(() => 'JAVA'));
+  it('keeps the list read quiet, unfiltered by language, and reads the array in camelCase', async () => {
+    const list = TestBed.runInInjectionContext(() => service.list(() => true));
     TestBed.tick();
     const request = http.expectOne(candidate => candidate.url === URL);
-    expect(request.request.params.get('language')).toBe('JAVA');
+    // Names are unique across languages, so the whole list is read and the caller narrows it.
+    expect(request.request.params.has('language')).toBe(false);
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush([wireElement]);
     for (let round = 0; round < 3; round++) {

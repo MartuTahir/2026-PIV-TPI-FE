@@ -21993,6 +21993,8 @@
           "name": "Template name",
           "required": "Enter a name for the template.",
           "tooLong": "The name can have up to 100 characters.",
+          "clash": "You already have a template with that name in {{ language }}. Choose another name.",
+          "capReached": "You already have 50 templates, the maximum. Delete one you do not use or replace one by using its name.",
           "overwrite": "You already have a template with that name. If you continue, its content is replaced by the plan you are editing.",
           "save": "Save template",
           "replace": "Replace template"

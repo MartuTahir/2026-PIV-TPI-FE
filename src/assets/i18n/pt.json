@@ -21993,6 +21993,8 @@
           "name": "Nome do modelo",
           "required": "Informe um nome para o modelo.",
           "tooLong": "O nome pode ter até 100 caracteres.",
+          "clash": "Você já tem um modelo com esse nome em {{ language }}. Escolha outro nome.",
+          "capReached": "Você já tem 50 modelos, o máximo. Exclua um que você não usa ou substitua um usando o mesmo nome.",
           "overwrite": "Você já tem um modelo com esse nome. Se continuar, o conteúdo dele é substituído pelo plano que você está editando.",
           "save": "Salvar modelo",
           "replace": "Substituir modelo"

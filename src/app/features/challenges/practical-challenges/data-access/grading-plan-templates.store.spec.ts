@@ -69,16 +69,40 @@ describe('GradingPlanTemplatesStore with a real list resource', () => {
 
   afterEach(() => http.verify());
 
-  it('reads the templates of the language and lists them in camelCase by name', async () => {
+  it('reads every template once, unfiltered, and narrows the combo list to the language', async () => {
     const [read] = reads();
-    expect(read.request.params.get('language')).toBe('JAVA');
+    expect(read.request.params.has('language')).toBe(false);
     read.flush([wire('t-2', 'Zeta'), wire('t-1', 'Alpha'), wire('t-3', 'Py', 'PYTHON')]);
     await settle();
 
     expect(names()).toEqual(['Alpha', 'Zeta']);
     expect(store.templates()[0].templateId).toBe('t-1');
     expect(store.templates()[0].document.passingThreshold).toBe(60);
+    expect(store.allTemplates().length).toBe(3);
+    expect(store.languageOfClash('py')).toBe('PYTHON');
+    expect(store.languageOfClash('ZETA')).toBeNull();
     expect(store.loadFailed()).toBe(false);
+  });
+
+  it('counts the cap over every language and refuses to send past it or a clashing name', async () => {
+    const many = Array.from({ length: 50 }, (_, index) =>
+      wire('t-' + index, 'Name ' + index, index % 2 === 0 ? 'JAVA' : 'PYTHON'),
+    );
+    reads()[0].flush(many);
+    await settle();
+    expect(store.templates().length).toBe(25);
+    expect(store.atCapacity()).toBe(true);
+
+    store.save('A brand new one', document, vi.fn());
+    store.save('name 1', document, vi.fn());
+    expect(store.saving()).toBe(false);
+    http.expectNone({ method: 'POST', url: URL });
+
+    // Replacing a template of this language is still allowed at the cap.
+    store.save('NAME 0', document, vi.fn());
+    http.expectOne({ method: 'PUT', url: URL + '/t-0' }).flush(wire('t-0', 'NAME 0'));
+    await settle();
+    expect(store.saving()).toBe(false);
   });
 
   it('reports a failed read from a real 500 and recovers on retry', async () => {

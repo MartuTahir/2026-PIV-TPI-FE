@@ -8,6 +8,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { GradingPlanDocument } from './grading-plan.models';
 import {
   GradingPlanTemplate,
+  PLAN_TEMPLATE_MAX_COUNT,
   normalizedTemplateName,
   sameTemplateName,
 } from './grading-plan-templates.models';
@@ -40,17 +41,22 @@ export class GradingPlanTemplatesStore {
   /** Language of the challenge; nothing is read until it is set. */
   readonly language = signal<string | undefined>(undefined);
 
-  private readonly resource = this.service.list(() => this.language());
+  private readonly resource = this.service.list(() => this.language() !== undefined);
 
   /** The first read is in flight. */
   readonly loading = computed(() => this.resource.isLoading() && !this.resource.hasValue());
   /** The read failed and there is nothing to show. */
   readonly loadFailed = computed(() => !!this.resource.error() && !this.resource.hasValue());
+  /** Every template of the professor, in every language: names and the cap count over all. */
+  readonly allTemplates = computed<readonly GradingPlanTemplate[]>(() =>
+    this.resource.hasValue() ? this.resource.value() : [],
+  );
+  /** The professor already has the most templates there can be. */
+  readonly atCapacity = computed(() => this.allTemplates().length >= PLAN_TEMPLATE_MAX_COUNT);
   /** Templates of the challenge language, by name. A template of another language never shows. */
   readonly templates = computed<readonly GradingPlanTemplate[]>(() => {
     const language = this.language()?.toUpperCase();
-    const all = this.resource.hasValue() ? this.resource.value() : [];
-    return [...all]
+    return [...this.allTemplates()]
       .filter(template => template.language.toUpperCase() === language)
       .sort((first, second) => first.name.localeCompare(second.name));
   });
@@ -85,6 +91,19 @@ export class GradingPlanTemplatesStore {
     return this.templates().find(template => sameTemplateName(template.name, name));
   }
 
+  /**
+   * The language of a template in ANOTHER language that already uses this name (names are unique
+   * per professor across languages), or null when no such template exists.
+   */
+  languageOfClash(name: string): string | null {
+    const language = this.language()?.toUpperCase();
+    const clash = this.allTemplates().find(
+      template =>
+        sameTemplateName(template.name, name) && template.language.toUpperCase() !== language,
+    );
+    return clash?.language ?? null;
+  }
+
   clearSaveFailure(): void {
     this.saveFailure.set(null);
   }
@@ -102,6 +121,8 @@ export class GradingPlanTemplatesStore {
     if (this.saving()) return;
     const clean = normalizedTemplateName(name);
     const existing = this.findByName(clean);
+    // A name used in another language, or no room for one more: the screen says so, nothing is sent.
+    if (this.languageOfClash(clean) !== null || (!existing && this.atCapacity())) return;
     this.saving.set(true);
     this.saveFailure.set(null);
     const request = existing

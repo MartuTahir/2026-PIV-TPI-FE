@@ -61,6 +61,7 @@ describe('GradingPlanTabComponent professor templates', () => {
   const empty = { candidate: null, active: null, pendingPromptItemIds: [] };
 
   let list: ReturnType<typeof resource>;
+  const listSpy = vi.fn((_enabled: () => boolean) => list);
   let api: Record<'create' | 'replace' | 'remove', ReturnType<typeof vi.fn>>;
   let fixture: ComponentFixture<GradingPlanTabComponent>;
   const tab = (): GradingPlanTabComponent => fixture.componentInstance;
@@ -83,7 +84,7 @@ describe('GradingPlanTabComponent professor templates', () => {
             save: vi.fn(() => of(empty)),
           },
         },
-        { provide: GradingPlanTemplatesService, useValue: { list: () => list, ...api } },
+        { provide: GradingPlanTemplatesService, useValue: { list: listSpy, ...api } },
         { provide: LanguageCatalogService, useValue: { descriptor: () => undefined } },
         { provide: ToastService, useValue: toast },
         provideSpanishI18n(),
@@ -96,6 +97,7 @@ describe('GradingPlanTabComponent professor templates', () => {
 
   beforeEach(() => {
     Object.values(toast).forEach(spy => spy.mockReset());
+    listSpy.mockClear();
     api = { create: vi.fn(), replace: vi.fn(), remove: vi.fn() };
   });
 
@@ -454,6 +456,91 @@ describe('GradingPlanTabComponent professor templates', () => {
     };
 
     afterEach(() => root().remove());
+
+    it('reads the whole list but offers only the language of the challenge in the combo', () => {
+      render([template('t-1', 'Alpha'), template('t-3', 'Taken', 'PYTHON')]);
+      attach();
+
+      expect(listSpy.mock.calls[0].length).toBe(1);
+      expect(listSpy.mock.calls[0][0]()).toBe(true);
+      expect(tab().templates.allTemplates().length).toBe(2);
+      expect(optionValues()).toContain('template:t-1');
+      expect(optionValues()).not.toContain('template:t-3');
+    });
+
+    it('does not offer to replace a name used in another language: inline error, nothing sent', () => {
+      api.create.mockReturnValue(of(template('t-9', 'Fresh')));
+      render([template('t-1', 'Alpha'), template('t-3', 'Taken', 'PYTHON')]);
+      attach();
+
+      click('Guardar como plantilla', root());
+      const field = document.querySelector<HTMLInputElement>(
+        'app-grading-plan-template-dialog input',
+      );
+      // The professor types in the field, so that is where the focus is.
+      field?.focus();
+      typeName('  tAKEN ');
+
+      const dialog = document.querySelector<HTMLElement>('app-grading-plan-template-dialog');
+      expect(dialog?.textContent).toContain(
+        'Ya tenés una plantilla con ese nombre en PYTHON. Elegí otro nombre.',
+      );
+      expect(dialog?.textContent).not.toContain('Reemplazar plantilla');
+      expect(field?.getAttribute('aria-invalid')).toBe('true');
+      const send = [...(dialog?.querySelectorAll('button') ?? [])].find(button =>
+        button.textContent?.includes('Guardar plantilla'),
+      );
+      expect(send?.disabled).toBe(true);
+      send?.click();
+      tab().saveTemplate('Taken');
+      expect(api.create).not.toHaveBeenCalled();
+      expect(api.replace).not.toHaveBeenCalled();
+      expect(tab().templateDialogOpen()).toBe(true);
+      expect(document.activeElement).toBe(field);
+
+      typeName('Fresh');
+      expect(dialog?.textContent).not.toContain('Ya tenés una plantilla con ese nombre en');
+      expect(send?.disabled).toBe(false);
+      click('Guardar plantilla');
+      expect(api.create).toHaveBeenCalledWith('Fresh', tab().draft());
+    });
+
+    it('still replaces a template of the same language, ignoring case', () => {
+      api.replace.mockReturnValue(of(template('t-1', 'alpha')));
+      render([template('t-1', 'Alpha'), template('t-3', 'Taken', 'PYTHON')]);
+      attach();
+
+      click('Guardar como plantilla', root());
+      typeName('ALPHA');
+      expect(document.body.textContent).not.toContain('Ya tenés una plantilla con ese nombre en');
+      click('Reemplazar plantilla');
+      expect(api.replace).toHaveBeenCalledWith('t-1', 'ALPHA', tab().draft());
+    });
+
+    it('says the 50 templates are used up, counting every language, but still allows a replace', () => {
+      const many = Array.from({ length: 50 }, (_, index) =>
+        template('t-' + index, 'Name ' + index, index % 2 === 0 ? 'JAVA' : 'PYTHON'),
+      );
+      api.replace.mockReturnValue(of(template('t-0', 'name 0')));
+      render(many);
+      attach();
+
+      click('Guardar como plantilla', root());
+      typeName('A new one');
+      const dialog = document.querySelector<HTMLElement>('app-grading-plan-template-dialog');
+      expect(dialog?.textContent).toContain('Ya tenés 50 plantillas, el máximo.');
+      const send = [...(dialog?.querySelectorAll('button') ?? [])].find(button =>
+        button.textContent?.includes('Guardar plantilla'),
+      );
+      expect(send?.disabled).toBe(true);
+      tab().saveTemplate('A new one');
+      expect(api.create).not.toHaveBeenCalled();
+
+      typeName('name 0');
+      expect(dialog?.textContent).not.toContain('Ya tenés 50 plantillas');
+      click('Reemplazar plantilla');
+      expect(api.replace).toHaveBeenCalledWith('t-0', 'name 0', tab().draft());
+    });
 
     it('picks a template in the combo and loads its document', () => {
       render([template('t-1', 'Alpha')]);
