@@ -23,6 +23,7 @@ import {
   GenericCallout,
   GenericCodeBlock,
   GenericEmptyState,
+  GenericSectionCard,
   GenericSkeleton,
   GenericSubtitle,
   GenericTitle,
@@ -62,10 +63,11 @@ import {
   readFailure,
   refactoringEvidenceView,
   resultGate,
-  rubricView,
+  resultBreakdown,
   technicalFailureOf,
   technicalState,
   telemetryOf,
+  toNumber,
 } from '../../data-access/attempt-feedback.rules';
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
 import {
@@ -87,12 +89,12 @@ import {
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { CountedAttemptCardComponent } from '../../ui/counted-attempt-card/counted-attempt-card.component';
-import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
+import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
+import { ResultSummaryComponent } from '../../ui/result-summary/result-summary.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
 import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.component';
 import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
 import { RefactoringEvidenceComponent } from '../../ui/refactoring-evidence/refactoring-evidence.component';
-import { RubricUsedComponent } from '../../ui/rubric-used/rubric-used.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
 import {
   CodeFailure,
@@ -208,18 +210,19 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     GenericCallout,
     GenericCodeBlock,
     GenericEmptyState,
+    GenericSectionCard,
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     AiEvaluationComponent,
     CountedAttemptCardComponent,
-    DimensionBreakdownComponent,
+    ResultBreakdownComponent,
+    ResultSummaryComponent,
     FindingsListComponent,
     ReviewMetricsComponent,
     ReviewMarkWarningComponent,
     RefactoringEvidenceComponent,
-    RubricUsedComponent,
     RunTelemetryComponent,
     SubmissionCodeViewerComponent,
     EvidencePanelPageComponent,
@@ -627,8 +630,8 @@ export class PracticalReviewPageComponent {
   });
 
   // ---- automatic grading feedback (Tema 05): published guidance and the teacher's draft ----
-  readonly gradingFeedback = computed(() =>
-    gradingFeedbackOf(
+  readonly gradingFeedback = computed(() => {
+    const view = gradingFeedbackOf(
       this.isTeacher
         ? this.codeReviews.hasValue()
           ? this.codeReviews.value()
@@ -636,15 +639,20 @@ export class PracticalReviewPageComponent {
         : this.studentReviews.hasValue()
           ? this.studentReviews.value()
           : undefined,
-    ),
-  );
+    );
+    return this.isTeacher ? view : { ...view, draft: null };
+  });
   private readonly gradingFeedbackOpen = computed(() => {
     const view = this.gradingFeedback();
     return !!view.published || !!view.draft;
   });
-  /** Public criteria pinned to the attempt, read only when there is feedback to label. */
+  /** Public criteria pinned to the attempt, shared by the table and narrative. */
   private readonly criteriaId = computed(() =>
-    this.gradingFeedbackOpen() ? this.projectId() : undefined,
+    (this.gradingFeedbackOpen() ||
+      (this.activeTab() === 'review' && !!this.current()?.criteria?.length)) &&
+    this.canInspectSubmission()
+      ? this.projectId()
+      : undefined,
   );
   readonly llmCriteria = this.llmRubric.attemptCriteria(this.criteriaId);
   readonly gradingCriteria = computed(() => {
@@ -1016,19 +1024,46 @@ export class PracticalReviewPageComponent {
     const data = this.correctionData();
     return data ? legacyFeedback(data) : [];
   });
-  readonly findings = computed(() => {
+  readonly remainingFindings = computed(() => {
     const data = this.correctionData();
-    return data ? groupFindings(data) : [];
+    const displayed = this.breakdown()?.rows.flatMap(row => row.findings) ?? [];
+    return data ? groupFindings(data, displayed) : [];
   });
   readonly dimensions = computed(() => {
     const data = this.correctionData();
     return data ? dimensionRows(data) : [];
   });
+  /** How the result was computed: the criteria Motor keeps, else the correction's dimensions. */
+  readonly breakdown = computed(() =>
+    resultBreakdown(
+      this.correctionData(),
+      this.current(),
+      this.llmCriteria.hasValue() ? (this.llmCriteria.value()?.criteria ?? []) : [],
+      this.gradingFeedback().published,
+    ),
+  );
+  readonly breakdownLoading = computed(
+    () =>
+      this.llmCriteria.isLoading() ||
+      this.studentReviews.isLoading() ||
+      this.codeReviews.isLoading(),
+  );
+  readonly breakdownFailed = computed(
+    () => !!this.llmCriteria.error() || !!this.studentReviews.error() || !!this.codeReviews.error(),
+  );
+
+  reloadBreakdown(): void {
+    this.llmCriteria.reload();
+    if (this.isTeacher) this.codeReviews.reload();
+    else this.studentReviews.reload();
+    this.reloadCorrection();
+  }
+  readonly coins = computed(() => toNumber(this.current()?.coins));
+  readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
   readonly telemetry = computed(() => {
     const data = this.correctionData();
     return data ? telemetryOf(data) : null;
   });
-  readonly rubric = computed(() => rubricView(this.correctionData()?.rubric));
   readonly evaluatedAt = computed(() => this.formatDate(this.correctionData()?.evaluatedAt));
 
   // ---- header ----

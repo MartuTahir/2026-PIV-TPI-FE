@@ -10,14 +10,15 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
-import { Observable, forkJoin, of } from 'rxjs';
+import { Observable, Subscription, forkJoin, of } from 'rxjs';
 import { catchError, filter, map, startWith, switchMap } from 'rxjs/operators';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { HttpGenericService, errorStatus } from '../../../../core/http';
+import { errorStatus, HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
@@ -122,25 +123,30 @@ interface DeskCourse {
           @if (isProfessor() || isAdmin()) {
             <section class="rail__course">
               <h3 class="rail__course-name">{{ 'chat.desk.administration' | t }}</h3>
-              @if (adminsFailed()) {
-                <generic-callout tone="danger" density="compact">
-                  <p>{{ 'chat.desk.adminsError' | t }}</p>
-                  <generic-button action variant="ghost" size="sm" type="button" (click)="reload()">
+              @if (adminDirectoryLoading()) {
+                <div class="rail__admin-loading">
+                  <generic-spinner label="{{ 'chat.desk.adminsLoading' | t }}" />
+                </div>
+              } @else if (adminDirectoryFailed()) {
+                <generic-callout tone="danger" [title]="'chat.desk.adminsLoadErrorTitle' | t">
+                  <p>{{ 'chat.desk.adminsLoadErrorBody' | t }}</p>
+                  <generic-button variant="ghost" size="sm" type="button" (click)="reloadAdmins()">
                     {{ 'common.actions.retry' | t }}
                   </generic-button>
                 </generic-callout>
               } @else if (admins().length === 0) {
                 <p class="rail__empty">{{ 'chat.desk.noAdmins' | t }}</p>
-              }
-              @for (person of admins(); track person.userId) {
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  type="button"
-                  (click)="openAdmin(person)"
-                >
-                  {{ 'chat.desk.adminOf' | t: { name: person.name } }}
-                </generic-button>
+              } @else {
+                @for (person of admins(); track person.userId) {
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    (click)="openAdmin(person)"
+                  >
+                    {{ 'chat.desk.adminOf' | t: { name: person.name } }}
+                  </generic-button>
+                }
               }
             </section>
           }
@@ -233,6 +239,12 @@ interface DeskCourse {
       gap: 0.4rem;
     }
 
+    .rail__admin-loading {
+      display: flex;
+      justify-content: center;
+      padding: 0.5rem 0;
+    }
+
     .rail__course-name {
       display: flex;
       align-items: center;
@@ -277,6 +289,7 @@ export class ChatDeskComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly directory = inject(ChatPeopleDirectory);
+  private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly path = toSignal(
@@ -300,7 +313,9 @@ export class ChatDeskComponent {
   readonly courses = signal<readonly DeskCourse[]>([]);
   readonly admins = signal<readonly CourseChatPerson[]>([]);
   /** The admin list failed, so an empty list must not read as "there are no admins". */
-  readonly adminsFailed = signal(false);
+  readonly adminDirectoryFailed = signal(false);
+  /** The admin directory is loading (first read or after a retry). */
+  readonly adminDirectoryLoading = signal(true);
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   private readonly reloadNonce = signal(0);
@@ -332,7 +347,10 @@ export class ChatDeskComponent {
       }
       this.loading.set(true);
       this.loadError.set(null);
-      this.adminsFailed.set(false);
+      this.adminDirectoryFailed.set(false);
+      if (this.isProfessor() || this.isAdmin()) {
+        this.adminDirectoryLoading.set(true);
+      }
       const coursesSub = this.coursesApi
         .getMyCohorts('ACTIVE')
         .pipe(
@@ -349,37 +367,44 @@ export class ChatDeskComponent {
             this.courses.set(rows);
             this.loading.set(false);
           },
-          error: () => {
+          error: (error: unknown) => {
             this.loadError.set(this.i18n.t('chat.desk.coursesError'));
             this.loading.set(false);
+            this.logger.error('Failed to read courses for chat rail', error);
           },
         });
       const adminSub =
         this.isProfessor() || this.isAdmin()
           ? this.users
-              // Quiet: the admin section says it failed. GET /api/users is the ADMIN/GESTOR
-              // directory, so a professor is refused it by design (403): no admins, not a failure.
               .listUsers({ quiet: true })
-              .pipe(
-                catchError((error: unknown) => {
-                  this.adminsFailed.set(errorStatus(error) !== 403);
-                  return of([]);
-                }),
-                takeUntilDestroyed(this.destroyRef),
-              )
-              .subscribe(rows => {
-                const admins = rows
-                  .filter(user => user.role === 'ADMIN' && user.id !== actor.id)
-                  .map(user => ({
-                    userId: user.id,
-                    name: `${user.firstNames} ${user.lastNames}`.trim() || 'Administración',
-                    legajo: user.legajo ?? null,
-                    role: 'ADMIN' as const,
-                    kind: 'ADMIN_DIRECT' as const,
-                    access: 'OPEN' as const,
-                  }));
-                this.directory.remember(admins);
-                this.admins.set(admins);
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe({
+                next: rows => {
+                  const admins = rows
+                    .filter(user => user.role === 'ADMIN' && user.id !== actor.id)
+                    .map(user => ({
+                      userId: user.id,
+                      name:
+                        `${user.firstNames} ${user.lastNames}`.trim() ||
+                        this.i18n.t('chat.desk.administration'),
+                      legajo: user.legajo ?? null,
+                      role: 'ADMIN' as const,
+                      kind: 'ADMIN_DIRECT' as const,
+                      access: 'OPEN' as const,
+                    }));
+                  this.directory.remember(admins);
+                  this.admins.set(admins);
+                  this.adminDirectoryLoading.set(false);
+                },
+                error: (error: unknown) => {
+                  this.admins.set([]);
+                  const isForbidden = errorStatus(error) === 403;
+                  this.adminDirectoryFailed.set(!isForbidden);
+                  this.adminDirectoryLoading.set(false);
+                  if (!isForbidden) {
+                    this.logger.error('Admin directory read failed', error);
+                  }
+                },
               })
           : null;
       onCleanup(() => {
@@ -425,6 +450,46 @@ export class ChatDeskComponent {
     const actor = this.actor();
     if (!actor) return;
     this.open(openPeopleRequest(actor, person, null, 'Consulta de la cursada'));
+  }
+
+  reloadAdmins(): void {
+    this.adminDirectoryLoading.set(true);
+    this.adminDirectoryFailed.set(false);
+    this.fetchAdmins();
+  }
+
+  private fetchAdmins(): Subscription | null {
+    return this.users
+      .listUsers({ quiet: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: rows => {
+          const admins = rows
+            .filter(user => user.role === 'ADMIN' && user.id !== this.actor()?.id)
+            .map(user => ({
+              userId: user.id,
+              name:
+                `${user.firstNames} ${user.lastNames}`.trim() ||
+                this.i18n.t('chat.desk.administration'),
+              legajo: user.legajo ?? null,
+              role: 'ADMIN' as const,
+              kind: 'ADMIN_DIRECT' as const,
+              access: 'OPEN' as const,
+            }));
+          this.directory.remember(admins);
+          this.admins.set(admins);
+          this.adminDirectoryLoading.set(false);
+        },
+        error: (error: unknown) => {
+          this.admins.set([]);
+          const isForbidden = errorStatus(error) === 403;
+          this.adminDirectoryFailed.set(!isForbidden);
+          this.adminDirectoryLoading.set(false);
+          if (!isForbidden) {
+            this.logger.error('Admin directory read failed', error);
+          }
+        },
+      });
   }
 
   reload(): void {

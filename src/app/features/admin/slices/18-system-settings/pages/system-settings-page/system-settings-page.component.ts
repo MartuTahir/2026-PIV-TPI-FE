@@ -34,7 +34,11 @@ import { parameterErrorMessage } from '../../../01-parameters-catalog/data-acces
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
-import { ParameterDefinitionRequest } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
+import {
+  ParameterCapability,
+  ParameterDefinitionRequest,
+  ParameterRejection,
+} from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
 
 import { GitLinkSettingsService } from '../../data-access/git-link-settings.service';
 import {
@@ -177,12 +181,54 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly isCreateDrawerOpen = signal(false);
   protected readonly isCreatingParameter = signal(false);
   protected readonly createParameterError = signal<string | null>(null);
+  protected readonly capabilityOwner = signal('T12_BACKOFFICE');
+  protected readonly capabilitiesResource = this.parametersService.capabilitiesResource(() =>
+    this.isCreateDrawerOpen() ? this.capabilityOwner() : undefined,
+  );
+  protected readonly capabilitiesFailed = computed(
+    () => this.capabilitiesResource.error() !== undefined,
+  );
+  protected readonly capabilitiesLoading = computed(() => {
+    if (this.capabilitiesFailed()) return false;
+    const response = this.capabilitiesResource.value();
+    return (
+      this.capabilitiesResource.isLoading() ||
+      this.capabilitiesResource.status() === 'idle' ||
+      (response !== undefined && response.owner_microservice !== this.capabilityOwner())
+    );
+  });
+  protected readonly capabilities = computed<ParameterCapability[]>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner()
+      ? response.parameters.filter(
+          capability => capability.status === 'OFFERED' && capability.parameter_type === 'SYSTEM',
+        )
+      : [];
+  });
+  protected readonly capabilityCatalogVersion = computed<number | null>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return null;
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner()
+      ? (response.catalog_version ?? null)
+      : null;
+  });
+  protected readonly rejectedCapabilities = computed<ParameterRejection[]>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner() ? (response.rejected ?? []) : [];
+  });
+
+  protected retryCapabilities(): void {
+    this.capabilitiesResource.reload();
+  }
 
   protected openCreateDrawer(): void {
     if (this.isReadOnly()) {
       return;
     }
     this.createParameterError.set(null);
+    this.capabilityOwner.set('T12_BACKOFFICE');
     this.isCreateDrawerOpen.set(true);
   }
 

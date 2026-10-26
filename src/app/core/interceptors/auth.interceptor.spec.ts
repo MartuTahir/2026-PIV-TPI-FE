@@ -69,6 +69,7 @@ describe('authInterceptor', () => {
   });
 
   afterEach(() => {
+    window.history.pushState({}, '', '/');
     httpTestingController.verify();
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
@@ -130,6 +131,36 @@ describe('authInterceptor', () => {
       });
       expect(errorResponse).toBeInstanceOf(ApiError);
     });
+
+    it('reads a problem body that arrived as text, as a stream does', () => {
+      let errorResponse: unknown;
+
+      httpClient
+        .get('/api/llm/admin/evaluator-models/d1/chat/stream', { responseType: 'text' })
+        .subscribe({
+          next: () => fail('should have failed'),
+          error: err => {
+            errorResponse = err;
+          },
+        });
+
+      httpTestingController.expectOne('/api/llm/admin/evaluator-models/d1/chat/stream').flush(
+        JSON.stringify({
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+          detail: 'Session expired',
+        }),
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
+        queryParams: { reason: 'not-authenticated' },
+      });
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('not-authenticated');
+    });
   });
 
   describe('403 onboarding-pending', () => {
@@ -140,6 +171,33 @@ describe('authInterceptor', () => {
       '/onboarding/github/callback?code=test-code&state=test-state',
     ])('does not navigate from the OAuth callback %s and propagates the error', callbackUrl => {
       routerSpy.url = callbackUrl;
+      let errorResponse: unknown;
+
+      httpClient.get('/api/notifications/unread-count').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+
+    it('does not navigate when the browser is on the callback and the router has not resolved it yet', () => {
+      routerSpy.url = '/';
+      window.history.pushState({}, '', '/vinculacion/callback?code=test-code&state=test-state');
       let errorResponse: unknown;
 
       httpClient.get('/api/notifications/unread-count').subscribe({

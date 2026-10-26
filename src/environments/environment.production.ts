@@ -12,5 +12,5 @@ export const environment = {
   customNotificationSoundsEnabled: true,
   // Practical challenge rubric tab edits the hybrid grading plan (`/grading-plan`) instead of the
   // legacy rubric. Off until the backend ships it; preview it with `npm run dev:grading-plan`.
-  gradingPlanEnabled: false,
+  gradingPlanEnabled: true,
 };

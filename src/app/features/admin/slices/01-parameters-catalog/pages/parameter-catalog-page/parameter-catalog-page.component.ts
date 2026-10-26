@@ -201,7 +201,9 @@ export class ParameterCatalogPageComponent {
     if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
     const response = this.capabilitiesResource.value();
     return response?.owner_microservice === this.capabilityOwner()
-      ? response.parameters.filter(capability => capability.status === 'OFFERED')
+      ? response.parameters.filter(
+          capability => capability.status === 'OFFERED' && capability.parameter_type === 'COURSE',
+        )
       : [];
   });
   readonly capabilityCatalogVersion = computed<number | null>(() => {
@@ -451,7 +453,14 @@ export class ParameterCatalogPageComponent {
     this.historyKey.set(null);
     this.idempotencyKey = generateIdempotencyKey();
     this.saveError.set('');
-    this.selectedParamForEdit.set({ key: param.key, value: param.value, version: param.version });
+    this.selectedParamForEdit.set({
+      key: param.key,
+      value: param.value,
+      version: param.version,
+      name: param.name,
+      isDynamic: param.dynamic ?? isDynamicParameterKey(param.key),
+      valueType: param.valueType,
+    });
     return true;
   }
 

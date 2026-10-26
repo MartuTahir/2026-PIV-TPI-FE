@@ -1,0 +1,143 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+
+import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../../core/i18n';
+import { SuggestionView } from '../../data-access/correction-suggestion.rules';
+import { GradeScale } from '../../data-access/grade-scale';
+
+type RubricView = Extract<SuggestionView, { kind: 'rubric' }>;
+type TermsView = Extract<SuggestionView, { kind: 'terms' }>;
+
+/** The one-line message of each case without a usable suggestion. */
+const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
+  requested: 'manualCorrection.suggestion.requested',
+  unavailable: 'manualCorrection.suggestion.unavailable',
+  noMaterial: 'manualCorrection.suggestion.noMaterial',
+  review: 'manualCorrection.suggestion.review',
+};
+
+/**
+ * The Tema 07 suggestion of an open answer, as the professor reads it in the
+ * correction queue (HU123): the verdict, the points and the reasons, all in
+ * sight, so grading needs no extra click. Presentational: the queue decides
+ * what to do with it. The verdict is always text, never color alone, and
+ * everything that comes from the service is shown as text.
+ */
+@Component({
+  selector: 'app-correction-suggestion',
+  imports: [GenericBadge, GenericCallout, TPipe],
+  template: `
+    @if (suspect()) {
+      <generic-callout
+        tone="warning"
+        density="compact"
+        [title]="'manualCorrection.suggestion.suspectTitle' | t"
+      >
+        <p>{{ 'manualCorrection.suggestion.suspectBody' | t }}</p>
+      </generic-callout>
+    }
+
+    @if (rubric(); as rubric) {
+      <div class="suggestion">
+        <span class="source">{{ 'manualCorrection.suggestion.rubricSource' | t }}</span>
+        <p class="verdict">
+          <generic-badge [tone]="rubric.met ? 'success' : 'danger'" appearance="soft" size="sm">
+            {{
+              (rubric.met
+                ? 'manualCorrection.suggestion.rubricMet'
+                : 'manualCorrection.suggestion.rubricNotMet'
+              ) | t
+            }}
+          </generic-badge>
+          <strong>
+            {{
+              'manualCorrection.suggestion.points' | t: { points: rubric.points, scale: scale() }
+            }}
+          </strong>
+        </p>
+        @if (rubric.justification) {
+          <p class="justification">{{ rubric.justification }}</p>
+        }
+        <p class="private">{{ 'manualCorrection.suggestion.private' | t }}</p>
+      </div>
+    } @else if (terms(); as terms) {
+      <div class="suggestion">
+        <span class="source">{{ 'manualCorrection.suggestion.termsSource' | t }}</span>
+        <p class="verdict">
+          <generic-badge [tone]="terms.correct ? 'success' : 'danger'" appearance="soft" size="sm">
+            {{
+              (terms.correct
+                ? 'manualCorrection.suggestion.correct'
+                : 'manualCorrection.suggestion.incorrect'
+              ) | t
+            }}
+          </generic-badge>
+          <strong>
+            {{ 'manualCorrection.suggestion.points' | t: { points: terms.points, scale: scale() } }}
+          </strong>
+        </p>
+        @if (terms.matchedTerms.length > 0) {
+          <div class="terms">
+            <span class="terms-label">{{ 'manualCorrection.suggestion.matched' | t }}</span>
+            <ul class="term-list">
+              @for (term of terms.matchedTerms; track term) {
+                <li>
+                  <generic-badge tone="neutral" appearance="outline" size="sm">
+                    {{ term }}
+                  </generic-badge>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+        @if (terms.missingTerms.length > 0) {
+          <div class="terms">
+            <span class="terms-label">{{ 'manualCorrection.suggestion.missing' | t }}</span>
+            <ul class="term-list">
+              @for (term of terms.missingTerms; track term) {
+                <li>
+                  <generic-badge tone="neutral" appearance="outline" size="sm">
+                    {{ term }}
+                  </generic-badge>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+        <p class="private">{{ 'manualCorrection.suggestion.private' | t }}</p>
+      </div>
+    } @else if (noticeKey(); as key) {
+      <generic-callout tone="info" density="compact">
+        <p>{{ key | t }}</p>
+      </generic-callout>
+    }
+  `,
+  styleUrl: './correction-suggestion.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CorrectionSuggestionComponent {
+  /** What the professor sees of the suggestion. */
+  readonly view = input.required<SuggestionView>();
+  /** The scale the professor reads grades in: the suggested points are already on it. */
+  readonly scale = input.required<GradeScale>();
+  /** Whether the answer seems to carry instructions for a model. */
+  readonly suspect = input(false);
+
+  /** The suggestion by the professor's rubric, if that is the case. */
+  protected readonly rubric = computed((): RubricView | null => {
+    const view = this.view();
+    return view.kind === 'rubric' ? view : null;
+  });
+
+  /** The suggestion by the key terms, if that is the case. */
+  protected readonly terms = computed((): TermsView | null => {
+    const view = this.view();
+    return view.kind === 'terms' ? view : null;
+  });
+
+  /** The message of a case without a usable suggestion; none for an answer without one. */
+  protected readonly noticeKey = computed(
+    (): string | null => NOTICE_KEYS[this.view().kind] ?? null,
+  );
+}
