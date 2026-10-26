@@ -136,16 +136,14 @@ export class MapUnitListComponent {
       title: `${unit.code} · ${unit.name}`,
       summary: this.i18n.t('courseMap.nodesBadgeLabel', { n: unit.nodes.length }),
       hidden: unit.hidden,
-      rows: unit.nodes.map(
-        (node): GenericTableRow => ({
-          id: node.id,
-          position: node.position,
-          name: node.name,
-          typeLabel: node.typeLabel,
-          requirementLabel: node.requirementLabel,
-          selected: node.selected,
-        }),
-      ),
+      rows: unit.nodes.map((node): GenericTableRow => ({
+        id: node.id,
+        position: node.position,
+        name: node.name,
+        typeLabel: node.typeLabel,
+        requirementLabel: node.requirementLabel,
+        selected: node.selected,
+      })),
     }));
   });
 
