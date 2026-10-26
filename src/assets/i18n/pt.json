@@ -3203,6 +3203,13 @@
     }
   },
   "challengeHelp": {
+    "modality": "Como é resolvido e corrigido.",
+    "language": "Catálogo do Motor de Desafios.",
+    "frontend": "Framework ou tecnologia de frontend usada com a linguagem selecionada.",
+    "description": "Ele é salvo como HTML. A prévia mostra como ficará nos Desafios; scripts, <style> e imagens são removidos.",
+    "challengeCard": "O que é e quando é entregue",
+    "rulesCard": "Como é corrigido e o que ganha",
+    "hiddenFormat": "Se você voltar ao Texto enriquecido sem alterar o texto, a formatação volta.",
     "ariaLabel": "Ajuda sobre: {{ field }}",
     "names": {
       "approvalThreshold": "Pontuação mínima para aprovação"
@@ -18046,8 +18053,7 @@
     },
     "rejected": "O frontend escolhido só pode ser usado com desafios Java. Escolha Java ou “Sem frontend”.",
     "badge": "Frontend: {{ kind }}",
-    "emptyFolder": "O desafio usa {{ kind }}, mas ainda não tem arquivos em frontend/. Crie os arquivos do frontend dentro dessa pasta.",
-    "hint": "Framework ou tecnologia de frontend usada com a linguagem selecionada."
+    "emptyFolder": "O desafio usa {{ kind }}, mas ainda não tem arquivos em frontend/. Crie os arquivos do frontend dentro dessa pasta."
   },
   "writeError": {
     "http": "{{ action }} falhou (HTTP {{ status }}).",
@@ -26807,14 +26813,12 @@
     },
     "rules": {
       "title": "Regras",
-      "tooltip": "Como é corrigido e o que ganha",
       "gradingLabel": "Como deverá ser corrigido",
       "grading": {
         "AUTOMATIC": "Os testes definem a nota final",
         "MIXED": "Os testes propõem, você analisa",
         "MANUAL": "Você corrige e coloca a nota"
       },
-      "theoreticalGradingHint": "Nos desafios teóricos, as respostas abertas são corrigidas pelo professor.",
       "roundingLabel": "Arredondamento da nota",
       "rounding": {
         "HALF_UP": "Metade para cima",
@@ -26840,7 +26844,6 @@
         "MARK_LATE": "Continua, marcado como atrasado"
       },
       "itemsLabel": "Itens da loja",
-      "itemsHint": "Dicas, tempo extra e outros itens durante a tentativa.",
       "aiLabel": "Uso de IA",
       "aiChecking": "Verificando se o curso permite IA…",
       "aiHelp": "Tutor durante a tentativa e variante LLM para o enunciado.",
@@ -26861,38 +26864,18 @@
         "DOWN": "Para baixo",
         "NONE": "Não arredondado"
       },
-      "gradingHelp": {
-        "AUTOMATIC": "Os testes corrigem cada entrega e essa nota fica como definitiva.",
-        "MIXED": "Os testes propõem uma nota e a entrega fica aguardando sua revisão: você pode ajustá-la antes de fechá-la.",
-        "MANUAL": "Cada entrega está esperando que você a corrija e dê sua nota."
-      },
-      "roundingHelp": {
-        "HALF_UP": "A nota é arredondada antes de ser comparada com a nota de aprovação: 59,4 permanece em 59 e 59,5 sobe para 60.",
-        "DOWN": "Os decimais são descartados antes de comparar: 59,9 vira 59. É a opção mais exigente.",
-        "NONE": "Compara-se com os decimais tal como estão: 59,9 não chega a 60."
-      },
-      "thresholdHint": "Pontuação mínima.",
-      "coinsHint": "Para a loja estudantil.",
       "timeLimitPlaceholder": "Sem limite",
       "xpStandardHint": "Vazio usa o XP padrão desta dificuldade: {{baseXp}}. Você pode informar entre {{min}} e {{max}}.",
       "xpChangedHint": "Com pontuação completa concede até o XP indicado; com uma pontuação de aprovação menor, concede a parte proporcional. O padrão é {{baseXp}}. Informe entre {{min}} e {{max}}.",
       "xpFlatHint": "Concede {{ value }} XP fixos ao aprovar, independentemente da pontuação. Informe entre {{ min }} e {{ max }}.",
       "itemsAllowed": "Permitido",
       "itemsNotAllowed": "Não permitido",
-      "timeLimitActionDisabledHint": "Só se aplica com tempo por tentativa.",
-      "timeLimitActionHint": "O que acontece com a tentativa quando o tempo acaba.",
       "aiGroupLabel": "Onde a IA é usada",
-      "theoreticalGradingTitle": "As respostas abertas são corrigidas manualmente."
+      "gradingLockedTheoretical": "Nos desafios teóricos a forma de correção não é escolhida."
     },
     "ui": {
       "difficultyCarousel": {
         "label": "Dificuldade",
-        "previous": "Dificuldade anterior",
-        "next": "Próxima dificuldade",
-        "basic": "Fácil",
-        "medium": "Médio",
-        "advanced": "Difícil",
-        "position": "nível {{ current }} de {{ total }}",
         "previousLevel": "Nível anterior",
         "nextLevel": "Próximo nível"
       },
@@ -26918,7 +26901,6 @@
       },
       "definition": {
         "title": "O desafio",
-        "tooltip": "O que é e quando é entregue",
         "help": "Ajuda sobre o desafio",
         "fieldTitle": "Título",
         "titlePlaceholder": "Título do desafio",
@@ -26928,12 +26910,7 @@
         "type": "Tipo de desafio",
         "practical": "Prático",
         "theoretical": "Teórico",
-        "typePracticalHint": "É resolvido escrevendo código.",
-        "typeTheoreticalHint": "Sem código: sem modalidade nem linguagem.",
-        "difficulty": "Dificuldade",
-        "difficultyHint": "Define o XP padrão.",
-        "modalityHint": "Como é resolvido e corrigido.",
-        "languageHint": "Catálogo do Motor de Desafios."
+        "difficulty": "Dificuldade"
       },
       "dateTime": {
         "weekdays": {
@@ -27000,11 +26977,9 @@
       "descriptionLabel": "Descrição",
       "titlePlaceholder": "Título do desafio",
       "descriptionPlaceholder": "Descrição (opcional): o que se pratica, passos, links...",
-      "hint": "Ele é salvo como HTML. A prévia mostra como ficará nos Desafios; scripts, <style> e imagens são removidos.",
       "manualTitleHint": "É assim que os alunos veem.",
       "optional": "opcional",
       "manualDescriptionPlaceholder": "Breve descrição do desafio",
-      "manualDescriptionHint": "Aparece abaixo do título.",
       "countTitle": "Caracteres salvos: as marcas de formatação também contam",
       "preview": "Visualização",
       "showPreview": "Mostrar prévia",
