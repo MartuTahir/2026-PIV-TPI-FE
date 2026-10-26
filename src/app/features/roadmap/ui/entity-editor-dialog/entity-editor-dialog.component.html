@@ -608,7 +608,23 @@
         [attr.aria-labelledby]="tabTabId('availability')"
       >
         <fieldset class="editor-section">
-          <legend>{{ 'entityEditor.sections.availability' | t }}</legend>
+          <legend>
+            <span>{{ 'entityEditor.sections.availability' | t }}</span>
+            <generic-tooltip [text]="'entityEditor.windowHint' | t">
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [iconOnly]="true"
+                class="help-icon"
+                [ariaLabel]="
+                  'entityEditor.helpAbout'
+                    | t: { topic: ('entityEditor.sections.availability' | t) }
+                "
+              >
+                <generic-status-icon tone="info" [size]="16" />
+              </generic-button>
+            </generic-tooltip>
+          </legend>
           <div class="window-grid">
             <generic-date-time-field
               [label]="'entityEditor.availableFrom' | t"
@@ -629,13 +645,28 @@
 
         @if (isChallengeType()) {
           <fieldset class="editor-section">
-            <legend>{{ 'entityEditor.sections.challengeLimits' | t }}</legend>
+            <legend>
+              <span>{{ 'entityEditor.sections.challengeLimits' | t }}</span>
+              <generic-tooltip [text]="'entityEditor.challengeLimitsHint' | t">
+                <generic-button
+                  variant="quiet"
+                  size="sm"
+                  [iconOnly]="true"
+                  class="help-icon"
+                  [ariaLabel]="
+                    'entityEditor.helpAbout'
+                      | t: { topic: ('entityEditor.sections.challengeLimits' | t) }
+                  "
+                >
+                  <generic-status-icon tone="info" [size]="16" />
+                </generic-button>
+              </generic-tooltip>
+            </legend>
             <div class="window-grid">
               <generic-input
                 type="number"
                 inputmode="numeric"
                 [label]="'entityEditor.allowedRetries' | t"
-                [hint]="'entityEditor.allowedRetriesHint' | t"
                 [error]="retriesError()"
                 [(value)]="allowedRetriesField"
               />
@@ -643,15 +674,10 @@
                 type="number"
                 inputmode="numeric"
                 [label]="'entityEditor.timeLimit' | t"
-                [hint]="'entityEditor.timeLimitHint' | t"
                 [error]="timeLimitError()"
                 [(value)]="timeLimitField"
               />
             </div>
-            <!-- What an empty field inherits, with the challenge chosen right now. -->
-            @if (retriesHint()) {
-              <p class="field-hint" role="status">{{ retriesHint() }}</p>
-            }
           </fieldset>
         }
 
@@ -668,17 +694,37 @@
         }
 
         @if (kind() === 'node') {
+          @if (isChallengeType()) {
+            <fieldset class="editor-section">
+              <legend>
+                <span>{{ 'entityEditor.sections.lives' | t }}</span>
+                <generic-tooltip [text]="'entityEditor.livesHint' | t">
+                  <generic-button
+                    variant="quiet"
+                    size="sm"
+                    [iconOnly]="true"
+                    class="help-icon"
+                    [ariaLabel]="
+                      'entityEditor.helpAbout' | t: { topic: ('entityEditor.sections.lives' | t) }
+                    "
+                  >
+                    <generic-status-icon tone="info" [size]="16" />
+                  </generic-button>
+                </generic-tooltip>
+              </legend>
+              <div class="lives-field">
+                <generic-segmented
+                  [label]="'entityEditor.livesPolicy' | t"
+                  [options]="livesOptions()"
+                  [value]="livesPolicy()"
+                  (valueChange)="setLivesPolicy($event)"
+                />
+              </div>
+            </fieldset>
+          }
+
           <fieldset class="editor-section">
-            <legend>{{ 'entityEditor.sections.livesAndAi' | t }}</legend>
-            @if (isChallengeType()) {
-              <generic-segmented
-                [label]="'entityEditor.livesPolicy' | t"
-                [options]="livesOptions()"
-                [value]="livesPolicy()"
-                (valueChange)="setLivesPolicy($event)"
-              />
-              <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
-            }
+            <legend>{{ 'entityEditor.sections.ai' | t }}</legend>
             <generic-switch
               [label]="'entityEditor.usesAi' | t"
               [hint]="usesAiHint()"
@@ -688,64 +734,89 @@
           </fieldset>
         }
 
-        <fieldset class="editor-section">
-          <legend>{{ 'entityEditor.sections.availabilityState' | t }}</legend>
-          @if (isChallengeType()) {
-            <generic-checkbox
-              [label]="'entityEditor.challengeMandatory' | t"
-              [description]="'entityEditor.challengeMandatoryHint' | t"
-              [checked]="isMandatory()"
-              (checkedChange)="isMandatory.set($event)"
-            />
-          } @else if (nodeType() === 'theory') {
-            <generic-checkbox
-              [label]="'entityEditor.mandatory' | t"
-              [checked]="isMandatory()"
-              (checkedChange)="isMandatory.set($event)"
-            />
-          }
-          @if (!isNew()) {
-            <generic-checkbox
-              [label]="'entityEditor.available' | t"
-              [checked]="available()"
-              (checkedChange)="available.set($event)"
-            />
-            @if (reenableHint()) {
-              <p class="field-hint reenable-hint" role="status">
-                {{ 'entityEditor.reenableHint' | t }}
-              </p>
-            }
-          }
-        </fieldset>
-
         @if (isChallengeType()) {
           <fieldset class="editor-section">
-            <legend>{{ 'entityEditor.allowedItems' | t }}</legend>
+            <legend>
+              <span>{{ 'entityEditor.allowedItems' | t }}</span>
+              <generic-tooltip [text]="'entityEditor.allowedItemsHint' | t">
+                <generic-button
+                  variant="quiet"
+                  size="sm"
+                  [iconOnly]="true"
+                  class="help-icon"
+                  [ariaLabel]="
+                    'entityEditor.helpAbout' | t: { topic: ('entityEditor.allowedItems' | t) }
+                  "
+                >
+                  <generic-status-icon tone="info" [size]="16" />
+                </generic-button>
+              </generic-tooltip>
+            </legend>
             <p class="field-hint">{{ 'entityEditor.allowedItemsHint' | t }}</p>
-            @if (itemOffers().length) {
+            @if (selectableItemOffers().length) {
               <div class="item-offers">
-                @for (offer of itemOffers(); track offer.id) {
-                  <generic-checkbox
-                    [label]="offer.customName"
-                    [description]="
-                      itemEffectOf(offer)
-                        ? (offer.effectSummary ??
-                          ('entityEditor.itemEffects.' + itemEffectOf(offer) | t))
-                        : ('entityEditor.itemLifeNotAllowed' | t)
-                    "
-                    [checked]="hasItemOfferEffect(offer)"
-                    [disabled]="!itemEffectOf(offer)"
-                    (checkedChange)="toggleItemOffer(offer)"
-                  />
+                @for (offer of selectableItemOffers(); track offer.id) {
+                  <div class="item-offer">
+                    <generic-item-icon
+                      [kind]="itemKindOf(offer)"
+                      [tier]="offer.icon.shape"
+                      [variant]="offer.icon.variant"
+                      [size]="24"
+                    />
+                    <generic-checkbox
+                      [label]="offer.customName"
+                      [description]="
+                        offer.effectSummary ??
+                        ('entityEditor.itemEffects.' + itemEffectOf(offer) | t)
+                      "
+                      [checked]="hasItemOfferEffect(offer)"
+                      (checkedChange)="toggleItemOffer(offer)"
+                    />
+                  </div>
                 }
               </div>
             } @else {
               @for (option of itemEffectOptions(); track option.effect) {
-                <generic-checkbox
-                  [label]="option.labelKey | t"
-                  [checked]="hasItemEffect(option.effect)"
-                  (checkedChange)="toggleItemEffect(option.effect)"
-                />
+                <div class="item-offer">
+                  <generic-item-icon [kind]="itemKindOfEffect(option.effect)" [size]="24" />
+                  <generic-checkbox
+                    [label]="option.labelKey | t"
+                    [checked]="hasItemEffect(option.effect)"
+                    (checkedChange)="toggleItemEffect(option.effect)"
+                  />
+                </div>
+              }
+            }
+          </fieldset>
+        }
+
+        @if (isChallengeType() || nodeType() === 'theory' || !isNew()) {
+          <fieldset class="editor-section">
+            <legend>{{ 'entityEditor.sections.availabilityState' | t }}</legend>
+            @if (isChallengeType()) {
+              <generic-checkbox
+                [label]="'entityEditor.challengeMandatory' | t"
+                [description]="'entityEditor.challengeMandatoryHint' | t"
+                [checked]="isMandatory()"
+                (checkedChange)="isMandatory.set($event)"
+              />
+            } @else if (nodeType() === 'theory') {
+              <generic-checkbox
+                [label]="'entityEditor.mandatory' | t"
+                [checked]="isMandatory()"
+                (checkedChange)="isMandatory.set($event)"
+              />
+            }
+            @if (!isNew()) {
+              <generic-checkbox
+                [label]="'entityEditor.available' | t"
+                [checked]="available()"
+                (checkedChange)="available.set($event)"
+              />
+              @if (reenableHint()) {
+                <p class="field-hint reenable-hint" role="status">
+                  {{ 'entityEditor.reenableHint' | t }}
+                </p>
               }
             }
           </fieldset>
@@ -761,35 +832,76 @@
         [id]="tabPanelId('rules')"
         [attr.aria-labelledby]="tabTabId('rules')"
       >
-        <fieldset class="editor-section">
+        <fieldset class="editor-section rules-section">
           <legend>
             {{ 'entityEditor.sections.rules' | t }} ·
             {{ 'rulesWizard.node.titleFor' | t: { name: title() } }}
           </legend>
-          @if (rulesCombined()) {
+          @if (!showsRulePicker()) {
             <p class="field-hint">{{ 'rulesWizard.combinedHint' | t }}</p>
           } @else {
-            <p class="field-hint">{{ 'rulesWizard.node.question' | t }}</p>
-            <div class="rule-options">
-              @for (candidate of ruleCandidates(); track candidate.id) {
-                <generic-checkbox
-                  [label]="candidate.name"
-                  [description]="
-                    candidate.misplaced ? ('rulesWizard.misplaced' | t) : (candidate.detail ?? '')
-                  "
-                  [disabled]="candidate.blocked"
-                  [checked]="ruleSelected(candidate.id)"
-                  (checkedChange)="toggleRule(candidate.id, $event)"
-                />
+            <p class="field-hint">{{ 'entityEditor.rulesPicker.hint' | t }}</p>
+
+            <!--
+            The same button opens and closes the mode, so the focus stays on it. While it is on, a
+            click outside the drawer does not close it and the pick can be dropped from here.
+          -->
+            <div class="rule-actions">
+              <generic-button
+                size="sm"
+                [variant]="selecting() ? 'secondary' : 'primary'"
+                (click)="toggleRuleSelection()"
+              >
+                {{
+                  (selecting()
+                    ? 'entityEditor.rulesPicker.finishSelection'
+                    : 'entityEditor.rulesPicker.startSelection'
+                  ) | t
+                }}
+              </generic-button>
+              @if (selecting()) {
+                <button
+                  type="button"
+                  genericButton
+                  variant="quiet"
+                  size="sm"
+                  class="rule-cancel"
+                  (click)="cancelRuleSelection()"
+                >
+                  {{ 'entityEditor.rulesPicker.cancelSelection' | t }}
+                </button>
               }
             </div>
-            @if (ruleModeApplies()) {
-              <generic-select
-                [label]="'rulesWizard.modeQuestion' | t"
-                [options]="ruleModeOptions()"
-                [(value)]="ruleModeValue"
-              />
-            }
+
+            <!--
+            Sections and subsections are picked as elements of their own, besides the nodes.
+            Their arrow only folds them, in both modes; a click on the line picks.
+          -->
+            <app-prerequisite-picker
+              [label]="'entityEditor.rulesPicker.unitsLabel' | t"
+              [sections]="rulePickerOptions().sections"
+              [selected]="selecting() ? ruleLeafIds() : []"
+              [selecting]="selecting()"
+              [startCollapsed]="true"
+              (toggled)="toggleRuleLeaf($event)"
+              (cleared)="cancelRuleSelection()"
+            />
+
+            <!-- What is picked: its place in the rule, the way out of each one and the all / any choice. -->
+            <app-requirements-rule-panel
+              class="rule-panel"
+              [rows]="ruleRows()"
+              [marked]="ruleMarked()"
+              [mode]="draftRuleMode()"
+              [editing]="selecting()"
+              [summary]="ruleSummary()"
+              (mark)="markRuleOperand($event)"
+              (group)="groupRuleOperands($event)"
+              (remove)="removeRuleOperand($event)"
+              (modeChange)="setRuleMode($event)"
+            />
+
+            <p class="tpi-sr-only" aria-live="polite">{{ ruleAnnouncement() }}</p>
           }
         </fieldset>
       </section>

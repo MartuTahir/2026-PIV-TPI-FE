@@ -156,7 +156,7 @@
       "ROADMAP_GROUP_RESTRICTED": "This content is restricted to another group. Check the selected group or contact the teacher.",
       "ROADMAP_AVAILABILITY_WINDOW_INVALID": "The opening date must be before the closing date. Correct the dates and save again.",
       "ROADMAP_NODE_BOUNDARY_REQUIRED": "Start and end nodes are required and cannot be deleted. Select another node to remove.",
-      "ROADMAP_NODE_LEAVES_WITHOUT_PATH": "Deleting this would leave content without a path from the start. Connect it to the remaining path before deleting again.",
+      "ROADMAP_NODE_LEAVES_WITHOUT_PATH": "It cannot be deleted: {{ nodes }} requires it and would be left with no path from the start. Change its requirements first.",
       "ROADMAP_NODE_PREREQUISITE_DUPLICATE": "A condition is repeated. Remove the duplicate and save the rules again.",
       "ROADMAP_SECTION_PREREQUISITE_INVALID": "A prerequisite unit is invalid: it cannot be the same unit or belong to another roadmap. Correct the selection and save.",
       "ROADMAP_RULE_TOO_DEEP": "The rules contain too many nested groups. Simplify the groups and save again.",
@@ -360,21 +360,6 @@
       "COURSE_BASE_NAME_TAKEN": "An active subject with that name already exists in the institution. Choose another name.",
       "COURSE_BASE_SHORT_NAME_TAKEN": "An active subject with that short name already exists in the institution. Choose another short name.",
       "COURSE_COHORT_NAME_TAKEN": "A course with that name already exists. Choose another name.",
-      "COURSE_REPOSITORY_URL_INVALID": "That link is not a GitHub repository. Use the form https://github.com/user/repository.",
-      "COURSE_REPOSITORY_NOT_FOUND": "We couldn't find that repository on GitHub. If it is private, add a token that can read it.",
-      "COURSE_REPOSITORY_REF_NOT_FOUND": "The branch, tag or commit in the link doesn't exist in the repository, or the repository is empty.",
-      "COURSE_GITHUB_RATE_LIMITED": "GitHub is limiting the requests of the platform. Try again in a few minutes.",
-      "COURSE_GITHUB_UNAVAILABLE": "We couldn't reach GitHub. Try again in a few minutes.",
-      "COURSE_REPOSITORY_PATH_NOT_FOUND": "That file or folder is not in the published version of the repository.",
-      "COURSE_REPOSITORY_SOURCE_GONE": "GitHub no longer has this file: the repository was deleted or is no longer public. Let your teacher know.",
-      "COURSE_REPOSITORY_REFRESH_TOO_SOON": "The repository was updated a moment ago. Wait {{ retryAfterSeconds }} seconds and try again.",
-      "COURSE_REPOSITORY_TOKEN_INVALID": "That doesn't look like a GitHub token: it must start with github_pat_ or ghp_.",
-      "COURSE_REPOSITORY_TOKEN_REJECTED": "GitHub rejected the token: it was copied wrong, it expired, or it cannot read this repository.",
-      "COURSE_REPOSITORY_TOO_LARGE": "The private repository is too large to copy to the platform.",
-      "COURSE_REPOSITORY_TOKEN_REQUIRED": "This repository is private: updating it needs a GitHub token.",
-      "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "This file of the private repository is not available. Ask your teacher to update the repository.",
-      "COURSE_REPOSITORY_SELECTION_INVALID": "One of the chosen folders or files is not a valid path of the repository. Read the repository again and choose again.",
-      "COURSE_REPOSITORY_SELECTION_EMPTY": "What you chose leaves no file to publish. Choose at least one.",
       "DUPLICATE_LETTER": "Another status already uses that letter. Pick another.",
       "INVALID_LETTER": "The letter must be a single letter from A to Z.",
       "LETTER_USED_AS_NEXT_KEY": "That letter is the key that moves to the next student. Pick another.",
@@ -418,7 +403,23 @@
       "ROADMAP_UNAVAILABLE": "We could not check whether you can start this challenge right now. Try again in a few minutes.",
       "invalid_amount": "The credit amount is invalid. Check the format and permitted limits before retrying.",
       "budget_exceeded": "The available budget does not cover this operation. Refresh the balances and review the amount before retrying.",
-      "idempotency_conflict": "The operation reference already belongs to another request. Refresh the data and review the action before submitting it again."
+      "idempotency_conflict": "The operation reference already belongs to another request. Refresh the data and review the action before submitting it again.",
+      "ROADMAP_PRIMARY_ARCHIVE": "The primary roadmap cannot be archived. First make another one primary.",
+      "COURSE_REPOSITORY_URL_INVALID": "That link is not a GitHub repository. Use the form https://github.com/user/repository.",
+      "COURSE_REPOSITORY_NOT_FOUND": "We couldn't find that repository on GitHub. If it is private, add a token that can read it.",
+      "COURSE_REPOSITORY_REF_NOT_FOUND": "The branch, tag or commit in the link doesn't exist in the repository, or the repository is empty.",
+      "COURSE_GITHUB_RATE_LIMITED": "GitHub is limiting the requests of the platform. Try again in a few minutes.",
+      "COURSE_GITHUB_UNAVAILABLE": "We couldn't reach GitHub. Try again in a few minutes.",
+      "COURSE_REPOSITORY_PATH_NOT_FOUND": "That file or folder is not in the published version of the repository.",
+      "COURSE_REPOSITORY_SOURCE_GONE": "GitHub no longer has this file: the repository was deleted or is no longer public. Let your teacher know.",
+      "COURSE_REPOSITORY_REFRESH_TOO_SOON": "The repository was updated a moment ago. Wait {{ retryAfterSeconds }} seconds and try again.",
+      "COURSE_REPOSITORY_TOKEN_INVALID": "That doesn't look like a GitHub token: it must start with github_pat_ or ghp_.",
+      "COURSE_REPOSITORY_TOKEN_REJECTED": "GitHub rejected the token: it was copied wrong, it expired, or it cannot read this repository.",
+      "COURSE_REPOSITORY_TOO_LARGE": "The private repository is too large to copy to the platform.",
+      "COURSE_REPOSITORY_TOKEN_REQUIRED": "This repository is private: updating it needs a GitHub token.",
+      "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "This file of the private repository is not available. Ask your teacher to update the repository.",
+      "COURSE_REPOSITORY_SELECTION_INVALID": "One of the chosen folders or files is not a valid path of the repository. Read the repository again and choose again.",
+      "COURSE_REPOSITORY_SELECTION_EMPTY": "What you chose leaves no file to publish. Choose at least one."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -11085,6 +11086,10 @@
         "save": "Save",
         "saveReindex": "Save and reindex",
         "saving": "Saving…",
+        "noFreeSlot": {
+          "title": "All 3 candidate slots are taken",
+          "body": "To propose this model, drop one of the candidates that is not grading and save again. The evaluator in use is left untouched."
+        },
         "toast": {
           "saved": "{{ name }} updated",
           "savedBody": "It is used from the next answer.",
@@ -12253,7 +12258,12 @@
       "emptySearchBody": "No course matches the chosen filters.",
       "clearFilters": "Clear filters",
       "commission": "Com. {{ commission }}",
-      "noYear": "Other"
+      "noYear": "Other",
+      "standings": {
+        "promo": "promoted",
+        "regular": "regular",
+        "risk": "at risk"
+      }
     },
     "page": {
       "title": "Ranking",
@@ -12419,6 +12429,12 @@
       "roadmap": {
         "label": "Ranking scope",
         "course": "Entire course"
+      },
+      "summary": {
+        "label": "Students by zone",
+        "promo": "promoted",
+        "regular": "regular",
+        "free": "free"
       }
     },
     "detail": {
@@ -13570,7 +13586,6 @@
       "ARCHIVED": "Archived"
     },
     "list": {
-      "loadingAria": "Loading courses",
       "student": {
         "loading": "Loading your courses...",
         "errorTitle": "Couldn't load your courses",
@@ -13637,7 +13652,8 @@
         "createCourseForbidden": "Your role can't create courses. Ask a manager at your institution to do it.",
         "createSubjectForbidden": "Your role can't create subjects. Ask a manager at your institution to do it.",
         "deactivateDraftForbidden": "You don't have permission to remove this draft."
-      }
+      },
+      "loadingAria": "Loading courses"
     },
     "card": {
       "ranking": "Ranking",
@@ -14564,7 +14580,8 @@
       "roadmapBadges": "Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",
-      "dragHint": "Drag a unit to change its order in the course."
+      "dragHint": "Drag a unit to change its order in the course.",
+      "roadmap": "Roadmap"
     },
     "sectionCard": {
       "outOfIndex": "Not in the index",
@@ -14607,7 +14624,7 @@
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
-        "settings": "Settings",
+        "settings": "Edit",
         "edit": "Edit",
         "unitRules": "Unit rules",
         "hide": "Hide",
@@ -14713,124 +14730,6 @@
       "read": "Read",
       "blocked": "Blocked"
     },
-    "repository": {
-      "routeTitle": "Repository",
-      "loading": "Loading the repository...",
-      "notFoundTitle": "We couldn't find this repository",
-      "notFoundBody": "It may have been removed from the course, or you may not have access to its section.",
-      "details": "{{ name }} · branch {{ ref }} · commit {{ commit }}",
-      "openOnGithub": "View on GitHub",
-      "refresh": "Update to the latest commit",
-      "editSelection": "Choose what students see",
-      "refreshing": "Updating...",
-      "upToDate": "The repository was already at the latest commit of its branch.",
-      "refreshed": "Done: the repository now shows commit {{ commit }}.",
-      "refreshErrorTitle": "The repository couldn't be updated",
-      "refreshErrorBody": "Try again in a few minutes.",
-      "truncatedTitle": "Only part of the repository is shown",
-      "truncatedBody": "The repository is very large and not all of its files fit. The rest can be seen on GitHub.",
-      "trailAria": "Repository folders",
-      "folderTitle": "Files",
-      "entriesAria": "Files and folders",
-      "loadingFolder": "Loading the folder...",
-      "folderErrorTitle": "The folder couldn't be opened",
-      "folderErrorBody": "Try again in a few minutes.",
-      "emptyFolderTitle": "The folder is empty",
-      "emptyFolderBody": "It has no files in this version of the repository.",
-      "folder": "Folder",
-      "file": "File",
-      "openFile": "Open · {{ size }}",
-      "fileTitle": "{{ name }}",
-      "readmeTitle": "{{ name }} of the folder",
-      "noFileTitle": "File",
-      "noFileHeading": "Choose a file",
-      "noFileBody": "Select a file in the list to see its content here.",
-      "loadingFile": "Loading the file...",
-      "fileErrorTitle": "The file couldn't be opened",
-      "fileErrorBody": "Try again in a few minutes.",
-      "tooLargeTitle": "The file is too large to view here",
-      "binaryTitle": "This file is not text",
-      "onlyOnGithub": "You can view or download it on GitHub.",
-      "openFileOnGithub": "View this file on GitHub",
-      "privateNote": "Private repository: its files were copied to the platform when it was published.",
-      "tokenTitle": "Update the private repository",
-      "tokenSubtitle": "Paste a GitHub token that can read this repository. It is only used for this update and is not saved.",
-      "tokenLabel": "GitHub token",
-      "tokenConfirm": "Update",
-      "retry": "Retry"
-    },
-    "repositorySelection": {
-      "routeTitle": "GitHub repository",
-      "back": "Back",
-      "title": "Publish a GitHub repository",
-      "editTitle": "Choose what students see of the repository",
-      "helpStep1": "See the whole repository, check what you want your students to see and publish only that.",
-      "helpStep2": "Nothing is created or changed until you confirm.",
-      "loading": "Loading the section...",
-      "loadErrorTitle": "We couldn't open the section",
-      "loadErrorBody": "Try again in a few minutes.",
-      "missingTitle": "We couldn't find this repository",
-      "missingBody": "It may have been removed from the section. Go back to the section to see its resources.",
-      "readOnlyTitle": "You can only view this course",
-      "readOnlyBody": "Publishing or changing a repository needs edit access to the course.",
-      "sourceTitle": "Repository",
-      "editing": "You are changing what is shown of {{ name }}, at the same commit that is published.",
-      "titleLabel": "Title for students",
-      "urlLabel": "Repository link",
-      "urlHint": "For example https://github.com/user/repository. The latest commit of the branch is published.",
-      "tokenLabel": "GitHub token (only for private repositories)",
-      "tokenLabelRequired": "GitHub token",
-      "tokenHint": "Create a fine-grained token on GitHub with access to this repository only and the Contents: Read-only permission. It is used only now and is not saved.",
-      "tokenLink": "Create a token on GitHub",
-      "tokenRequired": "This repository is private: paste a GitHub token that can read it.",
-      "loadPreview": "See the content",
-      "reloadPreview": "Read the repository again",
-      "loadingPreview": "Reading the repository...",
-      "previewErrorTitle": "We couldn't read the repository",
-      "previewError": "Check the link and, if it is private, the token. Then try again.",
-      "serviceUnavailable": "The courses service didn't answer in time. Wait a few seconds and try again; if it keeps happening, let the Courses team know.",
-      "truncatedTitle": "The repository is very large",
-      "truncatedBody": "Only part of its files is shown, and only that part can be published.",
-      "publicNoteTitle": "What you leave out is only hidden here",
-      "publicNoteBody": "The repository is public: anyone can see all its files on GitHub. If there is something your students must not see, such as solutions, keep it in a private repository.",
-      "treeTitle": "Files of {{ name }}",
-      "treeLabel": "Files and folders of the repository",
-      "selectAll": "Choose all",
-      "selectNone": "Clear all",
-      "chosenTitle": "What you are going to publish",
-      "chosenTab": "Chosen",
-      "studentTab": "Student view",
-      "summary": "{{ files }} of {{ total }} files chosen · {{ size }}",
-      "nothingChosen": "You have not chosen any file yet.",
-      "wholeRepository": "The whole repository is published. Files added later will also show up when you update it.",
-      "rulesLead": "These folders and files are published. Anything added later inside a chosen folder will also show up when you update it:",
-      "studentLead": "This is how your students will see the repository.",
-      "studentLabel": "Files students will see",
-      "saveErrorTitle": "The repository couldn't be published",
-      "saveError": "Try again in a few minutes.",
-      "chooseSomething": "Choose at least one file to publish.",
-      "noChanges": "You have not changed anything yet.",
-      "readyNote": "{{ files }} files will be published.",
-      "saving": "Publishing...",
-      "saveChanges": "Save changes",
-      "publish": "Publish",
-      "published": "Done: the repository is published with what you chose.",
-      "updated": "Done: students now see what you chose.",
-      "titleRequired": "Write a title for the repository.",
-      "collapseFolder": "Close the folder {{ name }}",
-      "expandFolder": "Open the folder {{ name }}",
-      "folderFiles": "{{ total }} files",
-      "folderChosen": "{{ chosen }} of {{ total }} files",
-      "leave": {
-        "title": "Leave without publishing?",
-        "body": "What you chose of the repository will be lost.",
-        "confirm": "Leave without publishing",
-        "cancel": "Keep choosing"
-      }
-    },
-    "repositoryTree": {
-      "aria": "Folders and files of {{ title }}"
-    },
     "content": {
       "types": {
         "FILE": "File",
@@ -14932,6 +14831,10 @@
       "identificationHint": "Main information shown in the course content.",
       "summary": "Summary",
       "summaryHelp": "Short text shown in the section header.",
+      "descriptionSection": "Description",
+      "descriptionSectionHint": "Short summary under the title; it can be folded.",
+      "contentSection": "Content",
+      "contentSectionHint": "Section body; fold it so the view stays light.",
       "content": "Content",
       "format": "Content format",
       "formatOptions": {
@@ -17808,6 +17711,124 @@
       "label": "Course AI sections",
       "consumption": "Consumption",
       "credits": "Credits"
+    },
+    "repository": {
+      "routeTitle": "Repository",
+      "loading": "Loading the repository...",
+      "notFoundTitle": "We couldn't find this repository",
+      "notFoundBody": "It may have been removed from the course, or you may not have access to its section.",
+      "details": "{{ name }} · branch {{ ref }} · commit {{ commit }}",
+      "openOnGithub": "View on GitHub",
+      "refresh": "Update to the latest commit",
+      "editSelection": "Choose what students see",
+      "refreshing": "Updating...",
+      "upToDate": "The repository was already at the latest commit of its branch.",
+      "refreshed": "Done: the repository now shows commit {{ commit }}.",
+      "refreshErrorTitle": "The repository couldn't be updated",
+      "refreshErrorBody": "Try again in a few minutes.",
+      "truncatedTitle": "Only part of the repository is shown",
+      "truncatedBody": "The repository is very large and not all of its files fit. The rest can be seen on GitHub.",
+      "trailAria": "Repository folders",
+      "folderTitle": "Files",
+      "entriesAria": "Files and folders",
+      "loadingFolder": "Loading the folder...",
+      "folderErrorTitle": "The folder couldn't be opened",
+      "folderErrorBody": "Try again in a few minutes.",
+      "emptyFolderTitle": "The folder is empty",
+      "emptyFolderBody": "It has no files in this version of the repository.",
+      "folder": "Folder",
+      "file": "File",
+      "openFile": "Open · {{ size }}",
+      "fileTitle": "{{ name }}",
+      "readmeTitle": "{{ name }} of the folder",
+      "noFileTitle": "File",
+      "noFileHeading": "Choose a file",
+      "noFileBody": "Select a file in the list to see its content here.",
+      "loadingFile": "Loading the file...",
+      "fileErrorTitle": "The file couldn't be opened",
+      "fileErrorBody": "Try again in a few minutes.",
+      "tooLargeTitle": "The file is too large to view here",
+      "binaryTitle": "This file is not text",
+      "onlyOnGithub": "You can view or download it on GitHub.",
+      "openFileOnGithub": "View this file on GitHub",
+      "privateNote": "Private repository: its files were copied to the platform when it was published.",
+      "tokenTitle": "Update the private repository",
+      "tokenSubtitle": "Paste a GitHub token that can read this repository. It is only used for this update and is not saved.",
+      "tokenLabel": "GitHub token",
+      "tokenConfirm": "Update",
+      "retry": "Retry"
+    },
+    "repositorySelection": {
+      "routeTitle": "GitHub repository",
+      "back": "Back",
+      "title": "Publish a GitHub repository",
+      "editTitle": "Choose what students see of the repository",
+      "helpStep1": "See the whole repository, check what you want your students to see and publish only that.",
+      "helpStep2": "Nothing is created or changed until you confirm.",
+      "loading": "Loading the section...",
+      "loadErrorTitle": "We couldn't open the section",
+      "loadErrorBody": "Try again in a few minutes.",
+      "missingTitle": "We couldn't find this repository",
+      "missingBody": "It may have been removed from the section. Go back to the section to see its resources.",
+      "readOnlyTitle": "You can only view this course",
+      "readOnlyBody": "Publishing or changing a repository needs edit access to the course.",
+      "sourceTitle": "Repository",
+      "editing": "You are changing what is shown of {{ name }}, at the same commit that is published.",
+      "titleLabel": "Title for students",
+      "urlLabel": "Repository link",
+      "urlHint": "For example https://github.com/user/repository. The latest commit of the branch is published.",
+      "tokenLabel": "GitHub token (only for private repositories)",
+      "tokenLabelRequired": "GitHub token",
+      "tokenHint": "Create a fine-grained token on GitHub with access to this repository only and the Contents: Read-only permission. It is used only now and is not saved.",
+      "tokenLink": "Create a token on GitHub",
+      "tokenRequired": "This repository is private: paste a GitHub token that can read it.",
+      "loadPreview": "See the content",
+      "reloadPreview": "Read the repository again",
+      "loadingPreview": "Reading the repository...",
+      "previewErrorTitle": "We couldn't read the repository",
+      "previewError": "Check the link and, if it is private, the token. Then try again.",
+      "serviceUnavailable": "The courses service didn't answer in time. Wait a few seconds and try again; if it keeps happening, let the Courses team know.",
+      "truncatedTitle": "The repository is very large",
+      "truncatedBody": "Only part of its files is shown, and only that part can be published.",
+      "publicNoteTitle": "What you leave out is only hidden here",
+      "publicNoteBody": "The repository is public: anyone can see all its files on GitHub. If there is something your students must not see, such as solutions, keep it in a private repository.",
+      "treeTitle": "Files of {{ name }}",
+      "treeLabel": "Files and folders of the repository",
+      "selectAll": "Choose all",
+      "selectNone": "Clear all",
+      "chosenTitle": "What you are going to publish",
+      "chosenTab": "Chosen",
+      "studentTab": "Student view",
+      "summary": "{{ files }} of {{ total }} files chosen · {{ size }}",
+      "nothingChosen": "You have not chosen any file yet.",
+      "wholeRepository": "The whole repository is published. Files added later will also show up when you update it.",
+      "rulesLead": "These folders and files are published. Anything added later inside a chosen folder will also show up when you update it:",
+      "studentLead": "This is how your students will see the repository.",
+      "studentLabel": "Files students will see",
+      "saveErrorTitle": "The repository couldn't be published",
+      "saveError": "Try again in a few minutes.",
+      "chooseSomething": "Choose at least one file to publish.",
+      "noChanges": "You have not changed anything yet.",
+      "readyNote": "{{ files }} files will be published.",
+      "saving": "Publishing...",
+      "saveChanges": "Save changes",
+      "publish": "Publish",
+      "published": "Done: the repository is published with what you chose.",
+      "updated": "Done: students now see what you chose.",
+      "titleRequired": "Write a title for the repository.",
+      "collapseFolder": "Close the folder {{ name }}",
+      "expandFolder": "Open the folder {{ name }}",
+      "folderFiles": "{{ total }} files",
+      "folderChosen": "{{ chosen }} of {{ total }} files",
+      "leave": {
+        "title": "Leave without publishing?",
+        "body": "What you chose of the repository will be lost.",
+        "confirm": "Leave without publishing",
+        "cancel": "Keep choosing"
+      }
+    },
+    "repositoryTree": {
+      "aria": "Folders and files of {{ title }}"
     }
   },
   "attemptLaunch": {
@@ -19305,7 +19326,8 @@
     "backToArchipelago": "Back to the archipelago",
     "pageHeading": "Roadmap unit",
     "castleBackWorlds": "Back to Archipelago",
-    "castleBackCourses": "Back to My Courses"
+    "castleBackCourses": "Back to My Courses",
+    "viewChallenge": "View challenge"
   },
   "roadmapLabels": {
     "biome": {
@@ -19565,20 +19587,6 @@
     "positionEnd": "Last in the unit (after “{{ name }}”)"
   },
   "courseMap": {
-    "zoneInCourses": "This subsection comes from General: its name is edited and it is deleted there.",
-    "newNodeHereZone": "+ Node in this subsection",
-    "subsectionBadge": "Subsection",
-    "backToSection": "Back to {{ name }}",
-    "subsectionsTitle": "Subsections ({{ n }})",
-    "subsectionsAria": "Subsections of {{ name }}",
-    "subsectionsEmpty": "It has no subsections yet.",
-    "subsectionMeta": "Nodes: {{ nodes }} · Subsections: {{ zones }}",
-    "renameZone": "Edit name",
-    "renameZoneOf": "Edit the name of {{ name }}",
-    "saveZoneName": "Save name",
-    "zoneDeleteTitle": "Delete the subsection?",
-    "zoneDeleteMessage": "«{{ name }}» and its nodes are removed.",
-    "zoneDeleteInnerFirst": "To delete it, first delete the subsections inside it.",
     "zoneRules": "Rules",
     "zoneRulesOf": "Rules of the zone {{ name }}",
     "newZone": "+ Subsection",
@@ -19594,8 +19602,8 @@
     "viewMaterial": "View material",
     "prerequisites": "Prerequisites",
     "ruleSummaryTitle": "Unlock rule",
-    "dropInsideUnit": "The node has to stay inside a unit",
-    "dragHint": "Drag a node onto a sibling to swap them, or inside another unit to move it.",
+    "dropInsideUnit": "Drop to place the node here",
+    "dragHint": "Drag nodes and units to arrange the map. A node on a sibling swaps them, on another unit moves it, and anywhere else stays where you drop it. Free positions last for this visit only.",
     "dragOnSibling": "Drop to swap with “{{ name }}”",
     "dragOnUnit": "Drop to move the node to “{{ name }}”",
     "draggingNode": "Moving “{{ name }}”",
@@ -19687,7 +19695,7 @@
     "connectTypeSelected": "Relationship type: {{ type }}",
     "legendRelationTypes": "Relationship types",
     "shortcuts": "Keyboard shortcuts",
-    "shortcutOpenPanel": "Open the node panel",
+    "shortcutOpenPanel": "Open the node panel (or add it to the rule)",
     "shortcutHelp": "Tab: enter graph · Arrows: navigate nodes · Space: select · Enter: edit · C: connect · E: cycle edges · Del: delete · +/-/0: zoom",
     "viewPath": "Learning path",
     "viewGraph": "Author graph",
@@ -19709,26 +19717,88 @@
     "subsectionNodes": "{{ name }} · Nodes: {{ n }}",
     "newNodeInSubsection": "+ Challenge",
     "newNodeInSubsectionOf": "Add a challenge to the subsection {{ name }}",
-    "shortcutTraverse": "Navigate nodes and controls",
-    "shortcutNeighbor": "Navigate to neighboring node",
+    "multiTitle": "Prerequisites of “{{ name }}”",
+    "multiHint": "Ctrl + click (or Space / Enter on a focused node) adds or removes prerequisites. Without the modifier, a click still selects a node.",
+    "multiStarted": "Pick the prerequisites of “{{ name }}”: Ctrl + click, Space or Enter on a node.",
+    "multiNeedsNode": "Select a node first: the multi-selection builds its prerequisite rule.",
+    "multiNotAllowed": "“{{ name }}” cannot be a prerequisite of this node.",
+    "multiAdded": "“{{ name }}” was added to the prerequisites.",
+    "multiRemoved": "“{{ name }}” was removed from the prerequisites.",
+    "multiDropped": "{{ n }} saved prerequisites no longer exist: they were removed from the rule.",
+    "multiCancelled": "The prerequisite selection was closed and nothing was saved.",
+    "multiCancel": "Cancel the selection",
+    "multiSaved": "The prerequisite rule was saved.",
+    "multiSaveFailed": "The prerequisite rule could not be saved.",
+    "multiInvalidXp": "The saved rule has an invalid minimum XP. Fix it in the groups before saving.",
+    "multiCreateRule": "Create rule",
+    "multiCreateGroup": "Create rule group",
+    "multiSelectedOrder": "prerequisite {{ n }} of the rule",
+    "draggingUnit": "Moving the unit “{{ name }}”",
+    "nodePlaced": "The node “{{ name }}” stays here",
+    "unitPlaced": "The unit “{{ name }}” stays here",
+    "factNodes": "Nodes",
+    "factVisited": "Visited",
+    "deleteBlockedTitle": "This node cannot be deleted",
+    "deleteBlockedBody": "It would leave these without a path from the start: {{ names }}. Connect that content to the rest of the path and try again.",
+    "deleteConnectedTitle": "This node is connected",
+    "deleteConnectedBody": "It is a prerequisite of: {{ names }}. Deleting it removes that relationship from the path.",
+    "deleteChangePrerequisites": "Change prerequisites",
+    "deleteBackToPrerequisites": "Choose prerequisites again",
+    "deleteSure": "Are you sure?",
+    "deleteSureTitle": "Delete and remove the relationship?",
+    "deleteSureBody": "“{{ name }}” will be deleted and the relationship with {{ names }} is removed.",
+    "hideMapHint": "Hide this hint",
+    "edgeTypeChange": "Change the relationship type",
+    "legendKinds": "Graph elements",
+    "legendContent": "Content",
+    "legendSection": "Section",
+    "legendUnitsLabel": "Roadmap units",
+    "viewGroup": "Roadmap view",
+    "viewMap": "Map",
+    "viewMapTitle": "See the roadmap as a graph",
+    "viewList": "List",
+    "viewListTitle": "See the roadmap as an editable list",
+    "listTitle": "Units and nodes of the roadmap",
+    "listHint": "The list is the accessible version of the map: pick a node to see and edit it in the panel.",
+    "listEmpty": "This roadmap has no units yet.",
+    "listColumnPosition": "No.",
+    "listColumnName": "Node",
+    "listColumnType": "Type",
+    "listColumnRequirement": "Requirement",
+    "listOpen": "Open «{{ name }}»",
+    "listSelected": "In the panel",
+    "listTableCaption": "Nodes of {{ name }}",
+    "shortcutMulti": "Add or remove a node from the prerequisites",
+    "shortcutKeyClick": "Click",
+    "shortcutTab": "Walk through nodes and controls",
+    "shortcutArrows": "Move to the neighbour node",
     "shortcutSelect": "Select node",
     "shortcutConnect": "Connect to another node",
     "shortcutEdges": "Traverse connected edges",
     "shortcutDelete": "Delete item",
-    "shortcutZoom": "Zoom and reset"
+    "shortcutZoom": "Zoom and reset",
+    "shortcutKeyArrows": "Arrows",
+    "shortcutKeySpace": "Space",
+    "shortcutKeyDelete": "Del",
+    "zoneInCourses": "This subsection comes from General: its name is edited and it is deleted there.",
+    "newNodeHereZone": "+ Node in this subsection",
+    "subsectionBadge": "Subsection",
+    "backToSection": "Back to {{ name }}",
+    "subsectionsTitle": "Subsections ({{ n }})",
+    "subsectionsAria": "Subsections of {{ name }}",
+    "subsectionsEmpty": "It has no subsections yet.",
+    "subsectionMeta": "Nodes: {{ nodes }} · Subsections: {{ zones }}",
+    "renameZone": "Edit name",
+    "renameZoneOf": "Edit the name of {{ name }}",
+    "saveZoneName": "Save name",
+    "zoneDeleteTitle": "Delete the subsection?",
+    "zoneDeleteMessage": "«{{ name }}» and its nodes are removed.",
+    "zoneDeleteInnerFirst": "To delete it, first delete the subsections inside it.",
+    "shortcutTraverse": "Navigate nodes and controls",
+    "shortcutNeighbor": "Navigate to neighboring node",
+    "editRules": "Rules"
   },
   "entityEditor": {
-    "challengeSource": "Challenge source",
-    "challengeTabs": {
-      "existing": "Existing challenge",
-      "new": "New challenge"
-    },
-    "newChallengeTitle": "A new challenge is authored in the Motor",
-    "newChallengeBody": "The authoring form belongs to the Motor: this button takes you there with what you already chose, and it comes back assigned to this node. This panel does not edit the challenge.",
-    "challengeOpening": "Opening the challenge editor…",
-    "challengeAuthoringUnavailable": "Your current role cannot create challenges. You can select an existing one.",
-    "scopeTitle": "Scope of these changes",
-    "scopeBody": "These changes apply only to this node in this course. They do not modify the challenge's general configuration in the catalog.",
     "challengeList": {
       "difficulty": "Difficulty",
       "allDifficulties": "All",
@@ -19756,7 +19826,7 @@
     "difficulty": "Difficulty",
     "difficultyXp": "Awards {{ xp }} XP.",
     "allowedItems": "Items allowed in the challenge",
-    "allowedItemsHint": "Pick the market items the student may use in this challenge. Life items do not apply: they are used outside the attempt.",
+    "allowedItemsHint": "Pick the market items the student may use in this challenge.",
     "itemLifeNotAllowed": "Consumable outside the attempt: not enabled here.",
     "itemEffects": {
       "ABSORB_FAILURE": "Shield: absorbs one failure",
@@ -19824,17 +19894,6 @@
     "materialSourceUnitHint": "Pick a file already uploaded to this unit.",
     "materialSourceNew": "File",
     "materialSourceNewHint": "A PDF, presentation, document, or image uploaded to the course.",
-    "materialSourceLink": "Link",
-    "materialSourceLinkHint": "A web page the student opens in another tab.",
-    "materialSourceVideo": "External video",
-    "materialSourceVideoHint": "YouTube or Vimeo, with a preview.",
-    "singleResourceLimitTitle": "Content is already linked",
-    "singleResourceLimit": "Each theoretical content item allows only one file or resource. Remove the current one before adding another.",
-    "externalResourceSubtitle": "The resource will be published in this section.",
-    "externalResourceTitle": "Title",
-    "externalResourceUrl": "URL",
-    "externalResourceUrlPlaceholder": "https://…",
-    "externalResourceError": "Enter a valid URL (http or https).",
     "linkedResourceMark": "Resource linked",
     "linkedResourceToast": "Resource linked successfully",
     "missingResourceTitle": "We could not find the new resource",
@@ -19849,6 +19908,8 @@
       "challengeLimits": "Challenge settings",
       "challengeParams": "Difficulty",
       "livesAndAi": "Lives and AI",
+      "lives": "Lives",
+      "ai": "AI",
       "appearanceLives": "Appearance and lives",
       "challengeDifficulty": "Challenge difficulty",
       "availability": "Availability window",
@@ -19864,10 +19925,11 @@
     "availableFrom": "Available from",
     "availableUntil": "Available until",
     "date": "Date",
-    "windowHint": "Empty = no bound. Outside the window the student sees the node but cannot start it.",
+    "windowHint": "Outside the availability window the student sees the node but cannot start it.",
     "windowOrder": "\"From\" has to be earlier than \"until\".",
     "allowedRetries": "Allowed attempts",
     "allowedRetriesHint": "Empty = uses the chosen challenge's. 0 = no retries.",
+    "challengeLimitsHint": "Empty = uses the chosen challenge's. 0 retries = no retries; empty time = no limit.",
     "timeLimit": "Time limit (minutes)",
     "timeLimitHint": "Empty = no time limit.",
     "countInvalid": "Enter a whole number of 0 or more.",
@@ -19878,6 +19940,42 @@
     },
     "materialSourceHtml": "HTML code",
     "materialSourceHtmlHint": "Write or paste a web page with a preview; once saved it is linked to this reading.",
+    "help": "Help",
+    "helpAbout": "Help about: {{ topic }}",
+    "scopeTitle": "Scope of these changes",
+    "scopeBody": "These changes apply only to this node in this course. They do not modify the challenge's general configuration in the catalog.",
+    "rulesPicker": {
+      "hint": "Prerequisites are chosen in selection mode: any node of the course, whatever its unit or its order, and a unit or subsection as an element of its own. Enter with “Choose prerequisites”.",
+      "unitsLabel": "Elements that can be a prerequisite",
+      "startSelection": "Choose prerequisites",
+      "finishSelection": "Finish selection",
+      "cancelSelection": "Discard the pick",
+      "added": "“{{ name }}” joined the rule.",
+      "removed": "“{{ name }}” left the rule.",
+      "selectionMode": "Selection mode on: pick the elements and finish with “Finish selection”.",
+      "selectionKept": "Selection finished: what you chose stays in the rule, not saved yet.",
+      "selectionCleared": "The pick was discarded: the rule is as it was."
+    },
+    "challengeSource": "Challenge source",
+    "challengeTabs": {
+      "existing": "Existing challenge",
+      "new": "New challenge"
+    },
+    "newChallengeTitle": "A new challenge is authored in the Motor",
+    "newChallengeBody": "We take you to the Motor with the configuration you already chose in the panels. When you save it, it comes back assigned to this node.",
+    "challengeOpening": "Opening the challenge editor…",
+    "challengeAuthoringUnavailable": "Your current role cannot create challenges. You can select an existing one.",
+    "materialSourceLink": "Link",
+    "materialSourceLinkHint": "A web page the student opens in another tab.",
+    "materialSourceVideo": "External video",
+    "materialSourceVideoHint": "YouTube or Vimeo, with a preview.",
+    "singleResourceLimitTitle": "Content is already linked",
+    "singleResourceLimit": "Each theoretical content item allows only one file or resource. Remove the current one before adding another.",
+    "externalResourceSubtitle": "The resource will be published in this section.",
+    "externalResourceTitle": "Title",
+    "externalResourceUrl": "URL",
+    "externalResourceUrlPlaceholder": "https://…",
+    "externalResourceError": "Enter a valid URL (http or https).",
     "materialSourceRichContent": "Rich content",
     "materialSourceRichContentHint": "Write, paste, or upload an HTML file for this reading.",
     "materialSourceRichContentMarkdown": "Text or Markdown",
@@ -19909,7 +20007,7 @@
     "resourceRemovalError": "We could not remove this resource. Check your connection and try again."
   },
   "courseEditor": {
-    "backToCourse": "← Back to the subject",
+    "backToCourse": "Back to the course",
     "newCourse": "New course",
     "nameUnavailable": "Subject name unavailable",
     "nameUnavailableHint": "We could not load the subject name. Reload the page to try again.",
@@ -19930,9 +20028,9 @@
     "nodeMany": "{{ n }} nodes",
     "understood": "Got it",
     "editInCourse": "↗ Edit the nodes in the subject",
-    "tabNodes": "Nodes view",
-    "tabGuide": "Guide character",
-    "tabRoadmaps": "Roadmaps",
+    "tabNodes": "Graph",
+    "tabGuide": "Character",
+    "tabRoadmaps": "Course maps",
     "otherRoadmap": {
       "title": "You are editing a roadmap that is not the primary one",
       "body": "Changes to units and nodes go to this roadmap. Units are not synced with Courses: that only happens on the primary one.",
@@ -19943,7 +20041,8 @@
       "all": "All groups",
       "emptyTitle": "No roadmaps for this group",
       "emptyBody": "This group cannot see any roadmap yet. Assign at least one roadmap to it in the roadmap visibility settings."
-    }
+    },
+    "tabBadges": "Badges"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -20254,8 +20353,8 @@
     "notFound": "Archipelago not found",
     "backToClasses": "Back to My courses",
     "updated": "🗺️ Archipelago updated",
-    "enterDock": "⛵ SAIL TO THIS ISLAND →",
-    "enterIn": "⛵ SAIL / ENTER THE ISLAND →",
+    "enterDock": "ENTER THE ISLAND",
+    "enterIn": "ENTER THE ISLAND",
     "controlsAria": "Diorama controls",
     "atmosphereAria": "Archipelago lighting",
     "day": "Day",
@@ -20543,7 +20642,31 @@
       "grouped": "Group {{ n }} created with {{ count }} elements.",
       "groupRemoved": "Group {{ n }} removed; its elements stay in the rule.",
       "groupMarked": "Group {{ n }} marked to be grouped.",
-      "groupUnmarked": "Group {{ n }} unmarked."
+      "groupUnmarked": "Group {{ n }} unmarked.",
+      "marked": "“{{ name }}” marked for grouping.",
+      "unmarked": "“{{ name }}” unmarked."
+    },
+    "editingTitle": "Prerequisite selection",
+    "editingLead": "The student has to complete, in this order:",
+    "editingEmpty": "No node picked on the map yet.",
+    "markLeafAria": "Mark “{{ name }}” to group it with another element",
+    "unmarkLeafAria": "Unmark “{{ name }}”",
+    "groupKind": "Group",
+    "groupMembers": "{{ n }} elements",
+    "groupMembersLabel": "Elements of group {{ n }}",
+    "previewLabel": "The rule reads:",
+    "tree": {
+      "unitTag": "Unit",
+      "subsectionTag": "Subsection",
+      "nodeTag": "Node",
+      "pickHint": "Click or Space to choose or remove",
+      "selectingHint": "Selection mode: a click on any element adds it to the rule or takes it out; the arrow of a unit or subsection only opens or closes it. Esc leaves the mode.",
+      "unitPicked": "{{ n }} in the rule",
+      "leafOrder": "prerequisite {{ n }} of the rule",
+      "blocked": "It cannot be chosen: it would close a prerequisite cycle.",
+      "expandAria": "Show the content of “{{ name }}”",
+      "collapseAria": "Hide the content of “{{ name }}”",
+      "collapsedCount": "{{ n }} items"
     }
   },
   "inventoryRm": {
@@ -22786,153 +22909,54 @@
     "rangeTag": "Bug {{ range }}",
     "startTag": "Start"
   },
-  "sqlSetup": {
-    "eyebrow": "Practical challenge · SQL Server",
-    "title": "Design the exercise, step by step.",
-    "lead": "Define what the student has to solve and how their answer will be graded.",
-    "optional": "Optional",
-    "loadingEditor": "Loading the editor…",
-    "position": "Step {{ current }} of {{ total }}",
-    "footer": "Step {{ current }} of {{ total }} · {{ name }}",
-    "back": "Back",
-    "next": {
-      "data": "Tables and data",
-      "grading": "Set up grading"
+  "sqlAuthoring": {
+    "title": "SQL query: answer and data",
+    "intro": "The server runs and grades the student script against this data, in the SQL Server (T-SQL) dialect.",
+    "kind": "Exercise kind",
+    "kindHint": "What the student does: read data, change it or define tables.",
+    "kinds": {
+      "QUERY": "Query (SELECT)",
+      "DML": "Data change (INSERT, UPDATE, DELETE)",
+      "DDL": "Definition (CREATE TABLE…)"
     },
-    "save": "Save and upload",
-    "saving": "Saving…",
-    "savedToast": "Exercise saved",
-    "steps": {
-      "label": "Setup sections",
-      "statement": {
-        "label": "Statement",
-        "hint": "What to solve"
-      },
-      "data": {
-        "label": "Tables and data",
-        "hint": "What it works with"
-      },
-      "grading": {
-        "label": "Grading",
-        "hint": "How it is graded"
-      }
+    "scoring": "Scoring",
+    "scoringHint": "One dataset is graded at a time.",
+    "scoringModes": {
+      "ALL_OR_NOTHING": "All or nothing: every dataset must match",
+      "PROPORTIONAL": "Proportional: share of datasets that match"
     },
-    "badges": {
-      "student": "Visible to the student",
-      "teacher": "Teacher only",
-      "hidden": "Not shown to the student"
+    "schema": "Schema (tables)",
+    "schemaHint": "Only CREATE TABLE, CREATE INDEX and ALTER TABLE. The student sees it next to the editor.",
+    "datasetsTitle": "Datasets",
+    "datasetsHint": "The first one is shown to the student when trying a script. The others stay hidden so hard-coded values cannot pass. Up to 5.",
+    "visibleDataset": "Visible dataset identifier",
+    "hiddenDataset": "Hidden dataset identifier",
+    "seed": "Data of \"{{ id }}\" (INSERT)",
+    "addDataset": "Add hidden dataset",
+    "removeDataset": "Remove dataset",
+    "reference": "Reference solution",
+    "referenceHint": "The script that solves the exercise. The platform runs it on every dataset and compares.",
+    "verifyQuery": "Verification query",
+    "verifyQueryHint": "A SELECT of the final state of the tables: what the solution and the student script leave is compared.",
+    "compareTitle": "Result comparison",
+    "ordered": "Row order matters",
+    "orderedHint": "When off, rows are compared as a set.",
+    "columnNames": "Column names",
+    "columnNameModes": {
+      "MATCH": "Must match",
+      "IGNORE": "Ignored"
     },
-    "statement": {
-      "title": "What does the student have to solve?",
-      "description": "A clear statement defines the goal and the expected result."
-    },
-    "data": {
-      "title": "Prepare the tables and the data",
-      "description": "First define the structure. Then, the data it will be tried on."
-    },
-    "grading": {
-      "title": "Define how it is graded",
-      "description": "The reference solution sets the expected result."
-    },
-    "fields": {
-      "title": "Exercise name",
-      "titleHint": "A short name that helps recognize the challenge in the course.",
-      "statement": "Statement",
-      "statementHint": "State the expected columns, the conditions and the order, if it matters.",
-      "statementPlaceholder": "Get the customers who made more than one purchase. Show the columns name and purchase_count…",
-      "schema": "Database schema",
-      "schemaFile": "schema.sql",
-      "schemaNote": "CREATE TABLE · CREATE INDEX · ALTER TABLE",
-      "schemaHint": "The student sees this schema next to the editor. Load the rows in the datasets below.",
-      "reference": "Reference solution",
-      "referenceFile": "solution.sql",
-      "referenceNote": "T-SQL",
-      "referenceHint": "The platform runs this solution on the loaded data. The teacher's result is the reference the student's query is graded against.",
-      "verify": "Verification query",
-      "verifyFile": "verification.sql",
-      "verifyHint": "A SELECT of the state the tables are left in: what the solution and the student's script leave is compared."
-    },
-    "kind": {
-      "label": "What kind of task will they solve?",
-      "engine": "Grading engine: SQL Server (T-SQL).",
-      "QUERY": {
-        "title": "Query data",
-        "description": "SELECT · get a result"
-      },
-      "DML": {
-        "title": "Change data",
-        "description": "INSERT, UPDATE or DELETE"
-      },
-      "DDL": {
-        "title": "Define tables",
-        "description": "CREATE or ALTER"
-      }
-    },
-    "starter": {
-      "title": "Starting text of the editor",
-      "body": "The student starts with this text. You can include a hint or the outline of the query.",
-      "file": "starter.sql"
-    },
-    "datasets": {
-      "title": "Datasets",
-      "hint": "Load the rows used to run the student's query and the teacher's solution.",
-      "visible": "Dataset rows · INSERT",
-      "file": "data.sql"
-    },
-    "compare": {
-      "title": "Result comparison",
-      "ordered": "Row order matters",
-      "orderedHint": "On: the rows must come in the same order.",
-      "columns": "Column names",
-      "columnsHint": "Choose whether the names and aliases must match.",
-      "columnModes": {
-        "MATCH": "Must match",
-        "IGNORE": "Ignore the names"
-      }
-    },
-    "history": {
-      "label": "Change history of {{ field }}",
-      "undoLabel": "Undo in {{ field }}",
-      "redoLabel": "Redo in {{ field }}"
-    },
-    "review": {
-      "saveFailed": "The exercise could not be saved"
-    },
-    "errors": {
-      "titleUnavailable": "We could not read the challenge details to rename it. Reload the page and try again."
-    },
-    "preview": {
-      "open": "Student view",
-      "eyebrow": "What the student sees",
-      "untitled": "Untitled exercise",
-      "close": "Close preview",
-      "noStatement": "You have not written the statement yet.",
-      "schema": "Database schema",
-      "noSchema": "You have not defined the schema yet.",
-      "starter": "Your editor at the start",
-      "emptyStarter": "Empty editor.",
-      "solutionHidden": "The teacher's solution is not shown in this view."
-    },
-    "validation": {
-      "title": "Complete these fields before saving",
-      "titleRequired": "Enter the exercise name.",
-      "titleTooLong": "The name allows up to 100 characters.",
-      "statementRequired": "Write the exercise statement.",
-      "schemaRequired": "Complete the initial database schema.",
-      "schemaTooLong": "The schema allows up to 20,000 characters.",
-      "referenceRequired": "Write the reference solution used for grading.",
-      "referenceTooLong": "The reference solution allows up to 10,000 characters.",
-      "verifyRequired": "Write the query that checks the final state after running the solution.",
-      "verifyTooLong": "The verification query allows up to 10,000 characters.",
-      "datasetsInvalid": "The key needs between 1 and 5 datasets with unique valid identifiers.",
-      "seedTooLong": "Each dataset seed allows up to 100,000 characters.",
-      "toleranceInvalid": "The stored numeric tolerance must be a number greater than or equal to zero.",
-      "schemaRejected": "Review the initial schema: use valid CREATE, ALTER or INSERT statements for the exercise database.",
-      "referenceRejected": "Review the reference solution: it must run successfully with the selected task kind and initial data.",
-      "verifyRejected": "Review the verification query: it must be a single SELECT query that reads the final state and produces the expected result.",
-      "datasetsRejected": "Review the initial data: it must load successfully into the exercise schema.",
-      "rejected": "The configuration was not saved because grading validation failed. Review the highlighted fields and save again. Your content is preserved.",
-      "ddlSchemaHint": "Define only the initial structure, excluding tables the student must create. The current engine requires an initial schema and does not accept an empty database."
+    "tolerance": "Numeric tolerance",
+    "toleranceHint": "Largest accepted difference between numbers. 0 asks for an exact match.",
+    "starter": "Editor starter text (optional)",
+    "starterHint": "What the student sees on opening the challenge, for example a comment and a SELECT.",
+    "problems": {
+      "schema": "Write the schema of the tables.",
+      "reference": "Write the reference solution.",
+      "verifyQuery": "This kind of exercise needs the verification query.",
+      "datasetCount": "There must be between 1 and 5 datasets.",
+      "datasetId": "Dataset identifiers are unique and only hold letters, digits, hyphen and underscore.",
+      "tolerance": "The numeric tolerance is a number greater than or equal to 0."
     }
   },
   "inlineAuthoring": {
@@ -27598,6 +27622,226 @@
       "activateBody": "The LLM evaluator is not activated until you approve the prompt. Meanwhile the challenge keeps using the internal engine.",
       "keepBody": "New attempts of this challenge cannot start until you approve the prompt of the saved rubric.",
       "review": "Review and approve"
+    }
+  },
+  "sectionDrawer": {
+    "title": "Edit {{ name }}",
+    "subtitle": "Adjust the identity, the map and the unit rules.",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "tabs": {
+      "identity": "Identity",
+      "rules": "Rules"
+    },
+    "map": {
+      "title": "Map",
+      "biome": "Biome",
+      "biomeHint": "Visual look of the unit on the 2D map and in the 3D world."
+    },
+    "visibility": {
+      "title": "Visibility",
+      "summary": "Filter by group or commission and by date.",
+      "anyGroup": "Any group",
+      "hint": "If you pick a group, the section is only shown to its members. The dates limit when it is available; you can leave one or both empty.",
+      "loadError": "The current restrictions could not be read. The other changes are saved without touching them."
+    },
+    "rules": {
+      "title": "Unit rules",
+      "intro": "Choose which units must be completed before entering this one.",
+      "noUnit": "This section is not synced with the map yet. Sync it to edit its rules.",
+      "empty": "There are no other units to choose from yet."
+    }
+  },
+  "challengePreview": {
+    "title": "Challenge preview",
+    "subtitle": "Read-only content. It does not start attempts or consume lives, coins or items.",
+    "back": "Back to Challenges",
+    "loading": "Loading the preview…",
+    "errorTitle": "We could not load the preview",
+    "errorDescription": "Check your connection and try again.",
+    "retry": "Retry",
+    "noDescription": "This challenge has no description.",
+    "noAttempt": "This is a read-only view: it does not open attempts, spend lives or coins.",
+    "theoreticalTitle": "Theoretical content",
+    "questionsCount": "{{ n }} questions",
+    "noQuestions": "This content has no questions yet.",
+    "practicalTitle": "Practical preview",
+    "practicalBody": "Test execution is not available yet. This view does not start attempts or change your progress.",
+    "yes": "Yes",
+    "no": "No",
+    "noMaterial": "No linked material",
+    "noDueDate": "No deadline",
+    "fields": {
+      "version": "Version",
+      "mandatory": "Mandatory",
+      "retries": "Retries",
+      "threshold": "Approval threshold",
+      "material": "Material",
+      "dueDate": "Deadline"
+    },
+    "type": {
+      "THEORETICAL": "Theoretical",
+      "PRACTICAL": "Practical"
+    },
+    "difficulty": {
+      "BASIC": "Basic",
+      "MEDIUM": "Medium",
+      "ADVANCED": "Advanced"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "PUBLISHED": "Published",
+      "ARCHIVED": "Archived"
+    },
+    "backToRoadmap": "Back to the roadmap"
+  },
+  "sqlSetup": {
+    "eyebrow": "Practical challenge · SQL Server",
+    "title": "Design the exercise, step by step.",
+    "lead": "Define what the student has to solve and how their answer will be graded.",
+    "optional": "Optional",
+    "loadingEditor": "Loading the editor…",
+    "position": "Step {{ current }} of {{ total }}",
+    "footer": "Step {{ current }} of {{ total }} · {{ name }}",
+    "back": "Back",
+    "next": {
+      "data": "Tables and data",
+      "grading": "Set up grading"
+    },
+    "save": "Save and upload",
+    "saving": "Saving…",
+    "savedToast": "Exercise saved",
+    "steps": {
+      "label": "Setup sections",
+      "statement": {
+        "label": "Statement",
+        "hint": "What to solve"
+      },
+      "data": {
+        "label": "Tables and data",
+        "hint": "What it works with"
+      },
+      "grading": {
+        "label": "Grading",
+        "hint": "How it is graded"
+      }
+    },
+    "badges": {
+      "student": "Visible to the student",
+      "teacher": "Teacher only",
+      "hidden": "Not shown to the student"
+    },
+    "statement": {
+      "title": "What does the student have to solve?",
+      "description": "A clear statement defines the goal and the expected result."
+    },
+    "data": {
+      "title": "Prepare the tables and the data",
+      "description": "First define the structure. Then, the data it will be tried on."
+    },
+    "grading": {
+      "title": "Define how it is graded",
+      "description": "The reference solution sets the expected result."
+    },
+    "fields": {
+      "title": "Exercise name",
+      "titleHint": "A short name that helps recognize the challenge in the course.",
+      "statement": "Statement",
+      "statementHint": "State the expected columns, the conditions and the order, if it matters.",
+      "statementPlaceholder": "Get the customers who made more than one purchase. Show the columns name and purchase_count…",
+      "schema": "Database schema",
+      "schemaFile": "schema.sql",
+      "schemaNote": "CREATE TABLE · CREATE INDEX · ALTER TABLE",
+      "schemaHint": "The student sees this schema next to the editor. Load the rows in the datasets below.",
+      "reference": "Reference solution",
+      "referenceFile": "solution.sql",
+      "referenceNote": "T-SQL",
+      "referenceHint": "The platform runs this solution on the loaded data. The teacher's result is the reference the student's query is graded against.",
+      "verify": "Verification query",
+      "verifyFile": "verification.sql",
+      "verifyHint": "A SELECT of the state the tables are left in: what the solution and the student's script leave is compared."
+    },
+    "kind": {
+      "label": "What kind of task will they solve?",
+      "engine": "Grading engine: SQL Server (T-SQL).",
+      "QUERY": {
+        "title": "Query data",
+        "description": "SELECT · get a result"
+      },
+      "DML": {
+        "title": "Change data",
+        "description": "INSERT, UPDATE or DELETE"
+      },
+      "DDL": {
+        "title": "Define tables",
+        "description": "CREATE or ALTER"
+      }
+    },
+    "starter": {
+      "title": "Starting text of the editor",
+      "body": "The student starts with this text. You can include a hint or the outline of the query.",
+      "file": "starter.sql"
+    },
+    "datasets": {
+      "title": "Datasets",
+      "hint": "Load the rows used to run the student's query and the teacher's solution.",
+      "visible": "Dataset rows · INSERT",
+      "file": "data.sql"
+    },
+    "compare": {
+      "title": "Result comparison",
+      "ordered": "Row order matters",
+      "orderedHint": "On: the rows must come in the same order.",
+      "columns": "Column names",
+      "columnsHint": "Choose whether the names and aliases must match.",
+      "columnModes": {
+        "MATCH": "Must match",
+        "IGNORE": "Ignore the names"
+      }
+    },
+    "history": {
+      "label": "Change history of {{ field }}",
+      "undoLabel": "Undo in {{ field }}",
+      "redoLabel": "Redo in {{ field }}"
+    },
+    "review": {
+      "saveFailed": "The exercise could not be saved"
+    },
+    "errors": {
+      "titleUnavailable": "We could not read the challenge details to rename it. Reload the page and try again."
+    },
+    "preview": {
+      "open": "Student view",
+      "eyebrow": "What the student sees",
+      "untitled": "Untitled exercise",
+      "close": "Close preview",
+      "noStatement": "You have not written the statement yet.",
+      "schema": "Database schema",
+      "noSchema": "You have not defined the schema yet.",
+      "starter": "Your editor at the start",
+      "emptyStarter": "Empty editor.",
+      "solutionHidden": "The teacher's solution is not shown in this view."
+    },
+    "validation": {
+      "title": "Complete these fields before saving",
+      "titleRequired": "Enter the exercise name.",
+      "titleTooLong": "The name allows up to 100 characters.",
+      "statementRequired": "Write the exercise statement.",
+      "schemaRequired": "Complete the initial database schema.",
+      "schemaTooLong": "The schema allows up to 20,000 characters.",
+      "referenceRequired": "Write the reference solution used for grading.",
+      "referenceTooLong": "The reference solution allows up to 10,000 characters.",
+      "verifyRequired": "Write the query that checks the final state after running the solution.",
+      "verifyTooLong": "The verification query allows up to 10,000 characters.",
+      "datasetsInvalid": "The key needs between 1 and 5 datasets with unique valid identifiers.",
+      "seedTooLong": "Each dataset seed allows up to 100,000 characters.",
+      "toleranceInvalid": "The stored numeric tolerance must be a number greater than or equal to zero.",
+      "schemaRejected": "Review the initial schema: use valid CREATE, ALTER or INSERT statements for the exercise database.",
+      "referenceRejected": "Review the reference solution: it must run successfully with the selected task kind and initial data.",
+      "verifyRejected": "Review the verification query: it must be a single SELECT query that reads the final state and produces the expected result.",
+      "datasetsRejected": "Review the initial data: it must load successfully into the exercise schema.",
+      "rejected": "The configuration was not saved because grading validation failed. Review the highlighted fields and save again. Your content is preserved.",
+      "ddlSchemaHint": "Define only the initial structure, excluding tables the student must create. The current engine requires an initial schema and does not accept an empty database."
     }
   }
 }
