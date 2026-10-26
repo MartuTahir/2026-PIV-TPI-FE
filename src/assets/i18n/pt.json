@@ -3449,7 +3449,10 @@
           "title": "Insígnia editável",
           "step1": "Insígnia criada por um professor; pode ser editada."
         }
-      }
+      },
+      "nodesLoadErrorDescription": "Você pode consultar as insígnias. Tente novamente para recuperar os nós necessários ao formulário.",
+      "nodesLoadErrorTitle": "Não foi possível carregar os nós do curso",
+      "nodesLoading": "Carregando os nós do curso…"
     },
     "mine": {
       "earned": "Insígnias obtidas",
@@ -11741,7 +11744,10 @@
         "gitLinkOptional": "Opcional",
         "trustedDevices": "Dispositivos confiáveis",
         "trustedDevicesValue": "Até {{ count }} por usuário",
-        "trustedDevicesOff": "Desativado"
+        "trustedDevicesOff": "Desativado",
+        "globalGit": "Conexão com o GitHub",
+        "globalGitLinked": "Vinculada",
+        "globalGitUnlinked": "Não vinculada"
       },
       "actions": {
         "save": "Salvar alterações",
@@ -11831,6 +11837,11 @@
           "step1": "Define se cada aluno deve vincular sua conta GitHub ou Bitbucket para concluir a integração.",
           "step2": "Se você desativar, a integração termina com o tour e cada aluno pode vincular sua conta depois pelo perfil.",
           "step3": "Vem ativada por padrão e, se não houver nenhum provedor configurado, ninguém é obrigado a vincular."
+        },
+        "globalGit": {
+          "step1": "Esta vinculação conecta uma organização do GitHub aos modelos globais de desafios.",
+          "step2": "Escolha a organização e instale o aplicativo no GitHub; ao terminar, você volta a esta tela.",
+          "step3": "A vinculação é salva separadamente das demais configurações."
         }
       },
       "gitLink": {
@@ -11839,6 +11850,30 @@
         "loadError": "Esta opção não pôde ser carregada.",
         "saveError": "Não foi possível salvar. Tente novamente.",
         "conflict": "Outra pessoa alterou esta opção ao mesmo tempo. Mostramos o valor atual."
+      },
+      "globalGit": {
+        "title": "Vincular GitHub",
+        "loading": "Carregando a organização global do GitHub…",
+        "loadError": "Não foi possível consultar a organização global do GitHub. Tente novamente para verificar a vinculação.",
+        "organization": "Organização global do GitHub",
+        "link": "Vincular organização",
+        "relink": "Vincular organização novamente",
+        "linking": "Abrindo o GitHub…",
+        "unsaved": "Salve ou descarte as alterações antes de vincular a organização.",
+        "forbidden": "Você precisa de permissões de administração para vincular a organização global.",
+        "startError": "Não foi possível iniciar a vinculação com o GitHub. Suas configurações continuam nesta tela; tente novamente.",
+        "inactiveHint": "A organização está salva, mas a integração não está disponível para usar os modelos. Consulte quem administra a plataforma antes de vinculá-la novamente.",
+        "states": {
+          "linked": "Vinculada",
+          "disabled": "Desativada",
+          "attention": "Requer atenção"
+        },
+        "results": {
+          "completed": "O GitHub confirmou a instalação. Verifique o estado atual da organização.",
+          "cancelled": "Você cancelou a instalação. A vinculação anterior foi mantida; você pode tentar novamente.",
+          "expired": "O link de instalação expirou ou já foi usado. Inicie uma nova vinculação nesta tela.",
+          "failed": "Não foi possível concluir a vinculação. Verifique o estado atual e reinicie o processo se necessário."
+        }
       }
     },
     "goldenSetCases": {
@@ -22539,56 +22574,6 @@
     "rangeTag": "Bug {{ range }}",
     "startTag": "Página inicial"
   },
-  "sqlAuthoring": {
-    "title": "Consulta SQL: resposta e dados",
-    "intro": "O servidor executa e corrige o script do aluno contra estes dados. A correção é feita no dialeto SQL Server (T-SQL).",
-    "kind": "Tipo de exercício",
-    "kindHint": "O que você pede ao aluno: ler dados, modificá-los ou definir tabelas.",
-    "kinds": {
-      "QUERY": "Consulta (SELECT)",
-      "DML": "Dados (INSERT, UPDATE, DELETE)",
-      "DDL": "Definição (CREATE TABLE…)"
-    },
-    "scoring": "Como é pontuado",
-    "scoringHint": "Um conjunto de dados é avaliado por vez.",
-    "scoringModes": {
-      "ALL_OR_NOTHING": "Tudo ou nada: acertar todos os conjuntos",
-      "PROPORTIONAL": "Proporcional: de acordo com os conjuntos corretos"
-    },
-    "schema": "Esquema (tabelas)",
-    "schemaHint": "Só CREATE TABLE, CREATE INDEX e ALTER TABLE. O aluno vê junto ao editor.",
-    "datasetsTitle": "Conjuntos de dados",
-    "datasetsHint": "O primeiro é visto pelo aluno ao testar seu script. Os demais ficam ocultos e servem para que não seja possível acertar com valores fixos. Até 5.",
-    "visibleDataset": "Identificador de conjunto visível",
-    "hiddenDataset": "Identificador de conjunto oculto",
-    "seed": "Dados de «{{ id }}» (INSERT)",
-    "addDataset": "Adicionar conjunto oculto",
-    "removeDataset": "Remover conjunto",
-    "reference": "Solução de referência",
-    "referenceHint": "O script que resolve o exercício. A plataforma o executa em cada conjunto e compara.",
-    "verifyQuery": "Consulta de verificação",
-    "verifyQueryHint": "Um SELECT do estado final das tabelas: compara-se o que a solução e o script do aluno deixam.",
-    "compareTitle": "Comparação do resultado",
-    "ordered": "A ordem das linhas é importante",
-    "orderedHint": "Se desativado, eles serão comparados como um conjunto.",
-    "columnNames": "Nomes de colunas",
-    "columnNameModes": {
-      "MATCH": "Eles devem combinar",
-      "IGNORE": "São ignorados"
-    },
-    "tolerance": "Tolerância numérica",
-    "toleranceHint": "Diferença máxima aceita entre números. 0 pede igualdade exata.",
-    "starter": "Texto inicial do editor (opcional)",
-    "starterHint": "O que o aluno vê ao abrir o desafio, por exemplo um comentário e um SELECT.",
-    "problems": {
-      "schema": "Escreva o esquema das tabelas.",
-      "reference": "Escreva a solução de referência.",
-      "verifyQuery": "Este tipo de exercício necessita da consulta de verificação.",
-      "datasetCount": "Precisa haver entre 1 e 5 conjuntos de dados.",
-      "datasetId": "Os identificadores dos conjuntos são únicos e só levam letras, números, hífen e sublinhado.",
-      "tolerance": "A tolerância numérica é um número maior ou igual a 0."
-    }
-  },
   "inlineAuthoring": {
     "codeTitle": "Código que o aluno lê",
     "codeHintBugs": "Escreva o código com os bugs. Em seguida, marque cada bug no mesmo editor: toque no número da sua primeira linha e depois no número da última; se ocupar uma única linha, toque duas vezes. Com teclado: selecione as linhas e pressione Alt+M.",
@@ -22717,34 +22702,33 @@
     "unsupportedBody": "Este ambiente ainda não tem os desafios de SQL ativados. Avise seu docente.",
     "retry": "Tentar novamente",
     "reload": "Recarregar",
-    "kind": {
-      "QUERY": "Desafio SQL · Consulta",
-      "DML": "Desafio SQL · Modificação de dados",
-      "DDL": "Desafio SQL · Definição de tabelas"
-    },
     "timeLeft": "Tempo restante:",
-    "statement": "Enunciado",
     "schema": {
       "title": "Esquema",
-      "hint": "As tabelas com as quais você trabalha. É somente para leitura.",
       "file": "esquema.sql"
     },
     "data": {
       "title": "Dados de exemplo",
-      "hint": "Os dados sobre os quais roda «Testar». A entrega também é corrigida com outros dados que você não vê.",
       "file": "dados-de-exemplo.sql"
     },
     "editor": {
       "title": "Seu script",
       "label": "Editor de SQL. Escreva seu script de SQL Server.",
       "keyboardHint": "No editor, Tab insere uma parada de tabulação. Pressione Esc para sair do editor com o teclado e Ctrl+Enter para testar o script.",
-      "dialect": "SQL Server"
+      "dialect": "SQL Server",
+      "historyLabel": "Histórico de alterações da sua consulta",
+      "file": "consulta.sql",
+      "resetStarter": "Voltar ao texto inicial",
+      "undo": "Desfazer",
+      "redo": "Refazer"
     },
     "toolbar": {
       "label": "Ações de script",
       "run": "Testar",
       "running": "Testando…",
-      "submit": "Entregar"
+      "submit": "Entregar",
+      "shortcut": "Ctrl + Enter",
+      "notSubmission": "Não conta como entrega."
     },
     "chars": "{{ count }} / {{ max }} caracteres",
     "charsOver": "você passou do máximo",
@@ -22765,9 +22749,7 @@
       "resultTitle": "Resultado da sua consulta",
       "stateTitle": "Estado deixado pelo seu script",
       "stateHint": "Mostra como ficam os dados depois de executar seu script, não o que cada instrução devolve.",
-      "idle": "Você ainda não testou seu script. Use «Testar»: roda nos dados de exemplo e não conta como entrega.",
       "running": "Executando seu script…",
-      "meta": "{{ count }} linhas · {{ ms }} ms",
       "truncatedTitle": "Resultado recortado",
       "truncatedBody": "Há mais resultados do que os mostrados (até {{ max }} linhas). Adicione um filtro ou um TOP para ver menos.",
       "serverMessage": "Mensagem do servidor:",
@@ -22801,18 +22783,24 @@
         }
       },
       "hint": {
-        "empty": "Escreva seu script para poder testá-lo.",
         "closed": "A tentativa não aceita mais alterações, portanto não pode ser testada.",
         "cooldown": "Você pode tentar novamente em {{ seconds }} segundos.",
         "tooLong": "Seu script supera {{ max }} caracteres: encurte-o para testar ou entregar."
       },
-      "success": "Execução bem-sucedida",
-      "technicalDetail": "Detalhe técnico"
+      "technicalDetail": "Detalhe técnico",
+      "status": {
+        "modified": "Consulta alterada · teste novamente",
+        "error": "Revise sua consulta",
+        "ok": "Teste · {{ count }} linhas · {{ ms }} ms"
+      },
+      "idleTitle": "Seu primeiro resultado começa aqui.",
+      "noRowsTitle": "A consulta não retornou linhas.",
+      "noRowsBody": "Verifique suas condições e os dados de teste.",
+      "okHint": "A consulta foi executada. Compare as colunas, os filtros e a ordem com o enunciado antes de entregar.",
+      "idleBody": "Escreva sua consulta e escolha «Testar consulta». Você pode testar quantas vezes precisar antes de entregar."
     },
     "submit": {
       "confirmTitle": "Entregar seu script?",
-      "confirmMessage": "É corrigida com o último script salvo e depois você não poderá alterá-lo.",
-      "confirmEmpty": "Seu script está vazio ou possui apenas comentários, portanto será corrigido como incorreto. Depois disso, você não poderá alterá-lo.",
       "confirmAction": "Sim, entregar",
       "cancel": "Continuar editando",
       "failedTitle": "Não foi possível entregar",
@@ -22822,7 +22810,9 @@
         "stale": "Seu script mudou em outra aba. Recarregue para continuar com a última versão.",
         "unsupported": "Os desafios SQL não estão habilitados neste ambiente.",
         "other": "Tente novamente em alguns segundos. Conservamos seu script."
-      }
+      },
+      "confirmUntested": "Você ainda não testou esta versão. Volte ao editor para testá-la ou confirme a entrega.",
+      "confirmTested": "A versão atual da sua consulta será enviada para avaliação. Depois, você não poderá alterá-la."
     },
     "result": {
       "title": "Resultado",
@@ -22912,28 +22902,9 @@
       "rowCount": "{{ count }} linhas",
       "truncated": "Mostram-se {{ shown }} de {{ total }} linhas.",
       "gridCaption": "Linhas da tabela {{ table }}",
-      "structureCaption": "Colunas da tabela {{ table }}",
-      "structure": {
-        "column": "Coluna",
-        "type": "Tipo",
-        "constraints": "Restrições",
-        "fk": "FK → {{ table }}.{{ column }}"
-      },
       "note": "Testar usa estes dados. Entregar também avalia casos ocultos.",
       "viewSql": "Ver SQL",
-      "sqlTitle": "SQL de referência",
-      "close": "Fechar"
-    },
-    "diagram": {
-      "title": "Tabelas disponíveis",
-      "label": "Diagrama das tabelas do exercício",
-      "intro": "Diagrama com {{ count }} tabelas.",
-      "textTitle": "Ver como texto",
-      "relationsTitle": "Relacionamentos",
-      "noRelations": "Não há relacionamentos entre tabelas.",
-      "primaryKey": "chave primária",
-      "foreignKey": "chave estrangeira para {{ table }}.{{ column }}",
-      "relation": "{{ fromTable }}.{{ fromColumn }} referencia {{ toTable }}.{{ toColumn }}: muitas linhas de {{ fromTable }} (N) para cada uma de {{ toTable }} (1)."
+      "tableCount": "{{ count }} tabelas"
     },
     "reasons": {
       "MATCH": "Seu resultado coincide com o esperado.",
@@ -23031,7 +23002,46 @@
         "title": "Algo deu errado",
         "body": "O servidor não conseguiu executar o script e não sabemos mais. Confira o script e tente de novo. Dica: abra o «Detalhe técnico», pode ajudar."
       }
-    }
+    },
+    "explorer": {
+      "table": "Tabela",
+      "zoomReset": "Restaurar o zoom para 100 %. Zoom atual: {{ percent }} %",
+      "hint": "Arraste para mover · + / − para ampliar ou reduzir",
+      "zoomGroup": "Zoom das tabelas",
+      "zoomOut": "Reduzir",
+      "fit": "Ajustar",
+      "intro": "Explore as tabelas",
+      "foreignKey": "FK → {{ table }}.{{ column }}",
+      "primaryKey": "Chave primária",
+      "viewport": "Diagrama das tabelas. Arraste para movê-lo; com o foco aqui, + e − alteram o zoom, 0 ajusta o diagrama e as setas o movem.",
+      "zoomIn": "Ampliar",
+      "percent": "{{ percent }} %"
+    },
+    "reset": {
+      "confirm": "Voltar ao texto inicial",
+      "title": "Voltar ao texto inicial?",
+      "body": "Sua consulta atual será substituída pelo texto inicial do exercício.",
+      "cancel": "Continuar editando"
+    },
+    "kindShort": {
+      "DML": "Modificação de dados SQL",
+      "QUERY": "Consulta SQL",
+      "DDL": "Definição de tabelas SQL"
+    },
+    "objective": {
+      "title": "Seu objetivo",
+      "badge": "Enunciado"
+    },
+    "submitted": {
+      "title": "Você entregou sua consulta",
+      "body": "A versão atual foi enviada para avaliação. O resultado aparece abaixo assim que estiver pronto."
+    },
+    "toast": {
+      "emptyRun": "Escreva uma consulta para testá-la.",
+      "submitted": "Entrega concluída",
+      "emptySubmit": "Escreva sua consulta antes de entregar."
+    },
+    "eyebrow": "{{ kind }} · Prática"
   },
   "notifications": {
     "chat": {
@@ -25445,12 +25455,12 @@
       "news": {
         "title": "Notícias",
         "emptyTitle": "Ainda não há novidades",
-        "emptyDescription": "Quando alguém postar uma pergunta neste fórum, você a verá aqui."
+        "emptyDescription": "Quando alguém postar uma pergunta, você a verá aqui."
       },
       "mostRated": {
         "title": "Mais bem avaliadas",
         "emptyTitle": "Ainda não há perguntas avaliadas",
-        "emptyDescription": "As perguntas mais votadas neste fórum aparecem aqui."
+        "emptyDescription": "As perguntas mais votadas aparecem aqui."
       }
     },
     "side": {
@@ -27250,7 +27260,133 @@
       "datasetsRejected": "Revise os dados iniciais: eles devem carregar no esquema do exercício.",
       "rejected": "A configuração não foi salva porque a validação da correção falhou. Revise os campos indicados e salve novamente. O conteúdo foi preservado.",
       "ddlSchemaHint": "Defina apenas a estrutura inicial, sem incluir as tabelas que o aluno deve criar. O motor atual exige um esquema inicial e não aceita um banco vazio."
-    }
+    },
+    "preview": {
+      "starter": "Seu editor ao começar",
+      "noStatement": "Você ainda não escreveu o enunciado.",
+      "solutionHidden": "A solução do professor não é mostrada nesta visualização.",
+      "untitled": "Exercício sem nome",
+      "eyebrow": "Assim o aluno vê",
+      "schema": "Esquema do banco",
+      "noSchema": "Você ainda não definiu o esquema.",
+      "close": "Fechar visualização",
+      "emptyStarter": "Editor vazio.",
+      "open": "Visão do aluno"
+    },
+    "fields": {
+      "referenceHint": "A plataforma executa esta solução com os dados carregados. O resultado do professor é usado como referência para corrigir a consulta do aluno.",
+      "verifyFile": "verificacao.sql",
+      "referenceFile": "solucao.sql",
+      "titleHint": "Um nome breve que ajude a reconhecer o desafio no curso.",
+      "verifyHint": "Um SELECT do estado final das tabelas: compara os resultados deixados pela solução e pelo script do aluno.",
+      "schemaNote": "CREATE TABLE · CREATE INDEX · ALTER TABLE",
+      "reference": "Solução de referência",
+      "verify": "Consulta de verificação",
+      "statementHint": "Indique as colunas esperadas, as condições e a ordem, se relevante.",
+      "schemaFile": "esquema.sql",
+      "referenceNote": "T-SQL",
+      "statementPlaceholder": "Obtenha os clientes que fizeram mais de uma compra. Mostre as colunas nome e quantidade_compras…",
+      "title": "Nome do exercício",
+      "statement": "Enunciado",
+      "schemaHint": "O aluno vê este esquema ao lado do editor. Carregue os registros nos conjuntos de dados abaixo.",
+      "schema": "Esquema do banco"
+    },
+    "footer": "Etapa {{ current }} de {{ total }} · {{ name }}",
+    "data": {
+      "description": "Primeiro defina a estrutura. Depois, os dados que serão usados nos testes.",
+      "title": "Prepare as tabelas e os dados"
+    },
+    "steps": {
+      "grading": {
+        "hint": "Como é avaliado",
+        "label": "Correção"
+      },
+      "label": "Seções de configuração",
+      "statement": {
+        "label": "Enunciado",
+        "hint": "O que deve resolver"
+      },
+      "data": {
+        "hint": "Com o que vai trabalhar",
+        "label": "Tabelas e dados"
+      }
+    },
+    "history": {
+      "undoLabel": "Desfazer em {{ field }}",
+      "redoLabel": "Refazer em {{ field }}",
+      "label": "Histórico de alterações de {{ field }}"
+    },
+    "kind": {
+      "QUERY": {
+        "description": "SELECT · obter um resultado",
+        "title": "Consultar dados"
+      },
+      "DDL": {
+        "description": "CREATE ou ALTER",
+        "title": "Definir tabelas"
+      },
+      "engine": "Motor de avaliação: SQL Server (T-SQL).",
+      "DML": {
+        "description": "INSERT, UPDATE ou DELETE",
+        "title": "Modificar dados"
+      },
+      "label": "Que tipo de tarefa o aluno vai resolver?"
+    },
+    "datasets": {
+      "title": "Conjuntos de dados",
+      "hint": "Carregue os registros usados para executar a consulta do aluno e a solução do professor.",
+      "file": "dados.sql",
+      "visible": "Dados do conjunto · INSERT"
+    },
+    "compare": {
+      "columnModes": {
+        "MATCH": "Devem coincidir",
+        "IGNORE": "Ignorar os nomes"
+      },
+      "ordered": "A ordem das linhas importa",
+      "title": "Comparação do resultado",
+      "columns": "Nomes das colunas",
+      "columnsHint": "Defina se os nomes e aliases devem coincidir.",
+      "orderedHint": "Ativado: as linhas devem aparecer na mesma ordem."
+    },
+    "starter": {
+      "body": "O aluno começa com este texto. Você pode incluir uma dica ou a estrutura da consulta.",
+      "file": "editor-inicial.sql",
+      "title": "Texto inicial do editor"
+    },
+    "savedToast": "Exercício salvo",
+    "grading": {
+      "title": "Defina como será corrigido",
+      "description": "A solução de referência determina o resultado esperado."
+    },
+    "title": "Crie o exercício, passo a passo.",
+    "saving": "Salvando…",
+    "next": {
+      "data": "Tabelas e dados",
+      "grading": "Configurar correção"
+    },
+    "optional": "Opcional",
+    "badges": {
+      "hidden": "Não é mostrado ao aluno",
+      "teacher": "Somente professor",
+      "student": "Visível para o aluno"
+    },
+    "review": {
+      "saveFailed": "Não foi possível salvar o exercício"
+    },
+    "position": "Etapa {{ current }} de {{ total }}",
+    "errors": {
+      "titleUnavailable": "Não foi possível consultar os dados do desafio para alterar o nome. Recarregue a página e tente novamente."
+    },
+    "statement": {
+      "description": "Um enunciado claro define o objetivo e o resultado esperado.",
+      "title": "O que o aluno deve resolver?"
+    },
+    "back": "Anterior",
+    "save": "Salvar e enviar",
+    "lead": "Defina o que o aluno deve resolver e como sua resposta será avaliada.",
+    "eyebrow": "Desafio prático · SQL Server",
+    "loadingEditor": "Carregando o editor…"
   },
   "practicalAuthoringCopilot": {
     "activator": "Copiloto de autoria",

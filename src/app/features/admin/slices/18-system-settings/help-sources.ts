@@ -62,6 +62,11 @@ const GIT_LINK_OWNER = 'defined by Martina Tahir (users-service), 2026-10-19';
 export const SYSTEM_SETTINGS_HELP_SOURCES: Readonly<
   Record<keyof typeof SYSTEM_SETTINGS_HELP_TOPICS, HelpSources>
 > = {
+  globalGit: [
+    '2026-PIV-TPI-FE:src/app/features/admin/slices/18-system-settings/data-access/global-git-integration.service.ts',
+    '2026-PIV-TPI-FE:docs/SPEC-admin-global-git-installation.md',
+    'defined by the screen owner, approved in Spanish and English, 2026-10-25',
+  ],
   overview: [`${CATALOG} (L2-4)`, `${CONTROLLER} (L106-107)`, OWNER],
   organization: [SYS06_MIGRATION, `${SYS06_RULES} (L80-81, L183-190)`, SYS06_OWNER],
   region: [`${CATALOG} (L33-34)`, `${LANG_PREFERENCE} (L6-18)`, OWNER],
