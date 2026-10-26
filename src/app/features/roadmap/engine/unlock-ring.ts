@@ -40,7 +40,6 @@ export function createUnlockRing(point: THREE.Vector3, radius: number): UnlockRi
     side: THREE.DoubleSide,
     depthWrite: false,
     blending: THREE.NormalBlending,
-    depthTest: false,
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(point.x, point.y + 0.07, point.z);

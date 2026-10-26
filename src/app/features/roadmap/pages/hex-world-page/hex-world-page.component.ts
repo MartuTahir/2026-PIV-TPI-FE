@@ -1900,6 +1900,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * Some backends report the next item as pending before its fog opens, so its status never
    * transitions from `locked`. A completed reading still advances the student's objective; guide
    * that new target directly when the ordinary unlock diff did not already start a celebration.
+   *
+   * This shares `this.celebrations`' queue (`enqueueDirect`), not a direct `playCelebration` call:
+   * calling `playCelebration` straight away left the queue thinking it was idle while a celebration
+   * was actually on screen, so the ordinary diff effect could start a second one for another node
+   * and its camera trip would cancel this one mid-flight, landing on the wrong node.
    */
   private guideChangedObjective(previousId: string | null, completedId: string): void {
     if (this.celebrations.isBusy) return;
@@ -1914,7 +1919,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       unitName: this.title() || null,
     };
     this.completionGuidedNodes.add(target.id);
-    if (!this.playCelebration(target, () => undefined)) {
+    if (!this.celebrations.enqueueDirect(target)) {
       this.completionGuidedNodes.delete(target.id);
     }
   }
