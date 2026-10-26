@@ -10802,6 +10802,37 @@
           "noTrace": "No trace recorded",
           "copyTrace": "Copy trace",
           "traceCopied": "Trace copied",
+          "fields": {
+            "paramKey": "Key",
+            "name": "Name",
+            "description": "Description",
+            "ownerMicroservice": "Responsible area",
+            "parameterType": "Scope",
+            "valueType": "Data type",
+            "validationRules": "Allowed limits",
+            "defaultValue": "Initial value",
+            "status": "Status",
+            "initialLives": "Initial lives",
+            "maxLives": "Maximum lives"
+          },
+          "statuses": {
+            "active": "Active",
+            "inactive": "Inactive",
+            "deprecated": "Deprecated"
+          },
+          "rules": {
+            "min": "Minimum",
+            "max": "Maximum",
+            "minLength": "Minimum length",
+            "maxLength": "Maximum length",
+            "pattern": "Format",
+            "minItems": "Minimum items",
+            "maxItems": "Maximum items",
+            "requiredKeys": "Required keys"
+          },
+          "reasons": {
+            "initialDefinition": "Initial creation of the dynamic parameter"
+          },
           "close": "Close"
         },
         "filters": {

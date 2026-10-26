@@ -10802,6 +10802,37 @@
           "noTrace": "Nenhum rastreamento registrado",
           "copyTrace": "Copiar rastreamento",
           "traceCopied": "Rastreamento copiado",
+          "fields": {
+            "paramKey": "Chave",
+            "name": "Nome",
+            "description": "Descrição",
+            "ownerMicroservice": "Área responsável",
+            "parameterType": "Alcance",
+            "valueType": "Tipo de dado",
+            "validationRules": "Limites permitidos",
+            "defaultValue": "Valor inicial",
+            "status": "Situação",
+            "initialLives": "Vidas iniciais",
+            "maxLives": "Vidas máximas"
+          },
+          "statuses": {
+            "active": "Ativo",
+            "inactive": "Inativo",
+            "deprecated": "Em desuso"
+          },
+          "rules": {
+            "min": "Mínimo",
+            "max": "Máximo",
+            "minLength": "Comprimento mínimo",
+            "maxLength": "Comprimento máximo",
+            "pattern": "Formato",
+            "minItems": "Mínimo de itens",
+            "maxItems": "Máximo de itens",
+            "requiredKeys": "Chaves obrigatórias"
+          },
+          "reasons": {
+            "initialDefinition": "Criação inicial do parâmetro dinâmico"
+          },
           "close": "Fechar"
         },
         "filters": {
