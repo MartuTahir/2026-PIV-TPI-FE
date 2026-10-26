@@ -340,6 +340,7 @@ export class ChestFormComponent {
   }
 
   private recalculateSuggestedRarities(): void {
+    if (this.isFrozen()) return;
     const price = this.coinPrice();
     if (!price || price <= 0) return;
     let changed = false;

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ChestRequest } from '../../data-access/chest.models';
 import { ChestFormComponent, ChestOfferOption } from './chest-form.component';
 
 const OFFERS: ChestOfferOption[] = [
@@ -94,36 +95,46 @@ describe('ChestFormComponent', () => {
     });
   });
 
-  it('disables weights and prizes when editing a published chest', () => {
-    fixture.componentRef.setInput('initialChest', {
-      chestId: 10,
-      courseId: 'course-1',
-      name: 'Cofre Activo',
-      coinPrice: 100,
-      status: 'PUBLISHED',
-      showProbabilities: true,
-      rarityWeights: { common: 60, rare: 25, epic: 12, legendary: 3 },
-      prizes: [
-        {
-          prizeId: 1,
-          rewardKind: 'ITEM',
-          position: 0,
-          rarity: 'COMMON',
-          suggestedRarity: 'COMMON',
-          probability: 100,
-          sourceOfferId: 101,
-          itemValue: 50,
-          itemType: 'SHIELD',
-          name: 'Escudo Simple',
-        },
-      ],
-      warnings: [],
-      createdAt: '',
-      updatedAt: '',
-      version: 2,
-    });
-    fixture.detectChanges();
+  for (const status of ['PUBLISHED', 'DEACTIVATED', 'DRAFT'] as const) {
+    it(`preserves frozen prize rarities when changing price in ${status}`, () => {
+      fixture.componentRef.setInput('initialChest', {
+        chestId: 10,
+        courseId: 'course-1',
+        name: 'Cofre Activo',
+        coinPrice: 100,
+        status,
+        showProbabilities: true,
+        rarityWeights: { common: 60, rare: 25, epic: 12, legendary: 3 },
+        prizes: [
+          {
+            prizeId: 1,
+            rewardKind: 'ITEM',
+            position: 0,
+            rarity: 'COMMON',
+            suggestedRarity: 'COMMON',
+            probability: 100,
+            sourceOfferId: 101,
+            itemValue: 50,
+            itemType: 'SHIELD',
+            name: 'Escudo Simple',
+          },
+        ],
+        warnings: [],
+        createdAt: '',
+        updatedAt: '',
+        version: 2,
+      });
+      fixture.detectChanges();
 
-    expect(component.isFrozen()).toBe(true);
-  });
+      const emitted: ChestRequest[] = [];
+      component.save.subscribe(value => emitted.push(value));
+      (component as unknown as { onPriceChange: (v: string) => void }).onPriceChange('25');
+      component.onSubmit();
+
+      expect(component.isFrozen()).toBe(status !== 'DRAFT');
+      expect(emitted[0].coinPrice).toBe(25);
+      expect(emitted[0].prizes[0].rarity).toBe(status === 'DRAFT' ? 'EPIC' : 'COMMON');
+      expect(emitted[0].rarityWeights).toEqual({ common: 60, rare: 25, epic: 12, legendary: 3 });
+    });
+  }
 });
