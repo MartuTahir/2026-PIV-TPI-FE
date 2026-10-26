@@ -827,6 +827,11 @@
     },
     "breakdown": {
       "title": "Cómo se calculó tu resultado",
+      "loading": "Cargando el desglose…",
+      "failed": "No pudimos cargar el desglose",
+      "failedBody": "Probá de nuevo para consultar los criterios y resultados disponibles.",
+      "unavailable": "El desglose no está disponible: no se informaron resultados por criterio ni por dimensión.",
+      "labelsFailed": "No pudimos cargar los nombres de la rúbrica fijada. Podés reintentar.",
       "scope": "Cada evaluación tiene un peso, un logro y un aporte al resultado.",
       "partialScore": "{{ score }} de 100",
       "score": "Puntaje parcial",
@@ -1194,7 +1199,8 @@
         "pending": "Pendiente",
         "pendingReview": "En revisión docente",
         "notApplicable": "No aplica",
-        "notGraded": "Sin calificar"
+        "notGraded": "Sin calificar",
+        "unavailable": "No disponible"
       },
       "found": "Qué encontramos",
       "noEvidence": "La corrección no informó detalles para esta evaluación.",

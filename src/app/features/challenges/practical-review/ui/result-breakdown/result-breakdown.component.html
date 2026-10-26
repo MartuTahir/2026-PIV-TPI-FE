@@ -65,7 +65,9 @@
                 }
               </span>
             </td>
-            <td class="r num">{{ item.weightText ?? '—' }}</td>
+            <td class="r num">
+              {{ item.weightText ?? ('practicalReview.resultBreakdown.state.unavailable' | t) }}
+            </td>
             <td>
               @if (item.stateText) {
                 <span class="note" [class.pending]="item.row.state === 'pending'">
@@ -90,8 +92,11 @@
               @if (item.row.cappedByCorrectness) {
                 <span class="contrib zero">{{ 'practicalReview.resultBreakdown.capped' | t }}</span>
               } @else {
-                <span class="contrib num" [class.zero]="!item.row.contribution">
-                  {{ item.contributionText ?? '—' }}
+                <span class="contrib num" [class.zero]="item.row.contribution === 0">
+                  {{
+                    item.contributionText ??
+                      ('practicalReview.resultBreakdown.state.unavailable' | t)
+                  }}
                 </span>
               }
             </td>
