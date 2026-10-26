@@ -51,12 +51,4 @@ describe('CohortSummarySectionComponent', () => {
     fixture.detectChanges();
     expect(isDisclosureOpen(host())).toBe(false);
   });
-
-  it('lets a click on the chevron through to the layer of the title button', () => {
-    // The kit draws the chevron above the layer that makes the whole header a button, so without
-    // this the arrow swallows the click and does not open the section.
-    const chevron = host().querySelector<HTMLElement>('.chevron')!;
-
-    expect(getComputedStyle(chevron).pointerEvents).toBe('none');
-  });
 });

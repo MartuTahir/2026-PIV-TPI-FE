@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -38,7 +39,8 @@ const CHART_HEIGHT = 280;
 /**
  * The weekly XP of the cohort, in a closed section whose summary line names the weeks it covers.
  * Opened, it shows a chart that always comes with the same data in a table; the chart is drawn
- * only while the section is open, so it is measured on a visible box. It is presentational: the
+ * after the first opening, so it is measured on a visible box and its accessible view state is
+ * preserved when the section is closed again. It is presentational: the
  * page decides when to read and in what state the request is, and a failed read replaces the
  * section with an error, so it is on screen and not behind a closed section. The series is a flow
  * per ISO week, not accumulated XP, and it does not filter the rest of the summary. When Roadmap
@@ -139,6 +141,15 @@ export class CohortXpTimelineComponent {
 
   /** Whether the section is open: it starts closed and opens on its own. */
   protected readonly open = signal(false);
+
+  /** Keep the chart mounted after the first opening so closing the section does not reset it. */
+  protected readonly hasBeenOpened = signal(false);
+
+  readonly rememberFirstOpening = effect(() => {
+    if (this.open()) {
+      this.hasBeenOpened.set(true);
+    }
+  });
 
   /** The line under the title while the section is closed: the weeks, or why there are none. */
   protected readonly summary = computed<string>(() => {

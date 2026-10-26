@@ -13,8 +13,9 @@
     />
   }
 } @else {
-  <div class="sections" [attr.aria-busy]="state() === 'loading'">
+  <div class="sections">
     <app-cohort-summary-section
+      [attr.aria-busy]="state() === 'loading'"
       icon="users"
       [title]="'dashboards.course.summary.enrollment.title' | t"
       [summary]="enrollmentSummary()"
@@ -74,6 +75,7 @@
     </app-cohort-summary-section>
 
     <app-cohort-summary-section
+      [attr.aria-busy]="state() === 'loading'"
       icon="check"
       [title]="'dashboards.course.summary.attendance.title' | t"
       [summary]="attendanceSummary()"

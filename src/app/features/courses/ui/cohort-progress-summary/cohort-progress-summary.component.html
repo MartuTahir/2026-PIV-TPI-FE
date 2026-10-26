@@ -14,6 +14,7 @@
   }
 } @else {
   <app-cohort-summary-section
+    [attr.aria-busy]="state() === 'loading'"
     icon="map"
     [title]="'dashboards.course.summary.progress.title' | t"
     [summary]="summary()"

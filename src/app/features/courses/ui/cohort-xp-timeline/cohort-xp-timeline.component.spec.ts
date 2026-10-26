@@ -124,6 +124,25 @@ describe('CohortXpTimelineComponent', () => {
     expect(table).toContain('29');
   });
 
+  it('ready_available_keepsTheChartAndItsSelectedTableViewWhenTheSectionCloses', async () => {
+    show({ state: 'ready', timeline: timeline() });
+    await openSection();
+
+    const chart = el().querySelector('app-dashboard-accessible-chart');
+    const tableOption = Array.from(
+      el().querySelectorAll<HTMLElement>('button, [role="radio"]'),
+    ).find(option => /tabla/i.test(option.textContent ?? ''));
+    tableOption?.click();
+    fixture.detectChanges();
+    disclosureToggle(el())!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(isDisclosureOpen(el())).toBe(false);
+    expect(el().querySelector('app-dashboard-accessible-chart')).toBe(chart);
+    expect(el().querySelector('generic-table')).not.toBeNull();
+  });
+
   it('ready_noData_saysThereIsNoXpInsteadOfDrawingZeros', () => {
     // GIVEN
     show({ state: 'ready', timeline: timeline({ status: 'NO_DATA', points: [] }) });
@@ -131,6 +150,7 @@ describe('CohortXpTimelineComponent', () => {
     // THEN: the summary line says it, and the section explains it once opened
     expect(summaryLine()).toBe('Todavía no hay XP en estas semanas');
     expect(text()).toContain('Cuando los alumnos empiecen a sumar XP');
+    expect(text()).toContain('Datos de Roadmap al');
     expect(el().querySelector('app-dashboard-accessible-chart')).toBeNull();
   });
 

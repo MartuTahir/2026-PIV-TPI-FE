@@ -14,6 +14,7 @@
   }
 } @else {
   <app-cohort-summary-section
+    [attr.aria-busy]="state() === 'loading'"
     icon="star"
     [title]="'dashboards.course.summary.xp.title' | t"
     [summary]="summary()"
@@ -21,7 +22,7 @@
   >
     @if (periodParams(); as period) {
       <p class="note">{{ 'dashboards.course.summary.xp.period' | t: period }}</p>
-      @if (open()) {
+      @if (hasBeenOpened()) {
         <app-dashboard-accessible-chart
           chartType="line"
           [caption]="caption()"
@@ -31,11 +32,6 @@
           [height]="chartHeight"
         />
       }
-      @if (generatedAt(); as updated) {
-        <p class="note updated">
-          {{ 'dashboards.course.summary.xp.updatedAt' | t: { date: updated } }}
-        </p>
-      }
     } @else if (emptyKey(); as reason) {
       <generic-empty-state
         [title]="'dashboards.course.summary.xp.' + reason + '.title' | t"
@@ -43,6 +39,11 @@
       />
     } @else {
       <generic-skeleton />
+    }
+    @if (generatedAt(); as updated) {
+      <p class="note updated">
+        {{ 'dashboards.course.summary.xp.updatedAt' | t: { date: updated } }}
+      </p>
     }
   </app-cohort-summary-section>
   @if (state() === 'loading') {
