@@ -80,6 +80,17 @@ describe('FieldHelpService', () => {
     ).toEqual([]);
   });
 
+  it('keeps explaining when the engine leaves a figure table out', () => {
+    const { help } = setup({
+      ...FAKE_AUTHORING_PARAMETERS,
+      xpByComplexity: undefined,
+      xpByDifficulty: undefined,
+    } as unknown as AuthoringParameters);
+
+    expect(() => help.text('llmAllowed')).not.toThrow();
+    expect(help.text('difficulty')).toContain('—');
+  });
+
   it('explains the create screen fields with a name and a text of their own', () => {
     const { help } = setup(null);
 

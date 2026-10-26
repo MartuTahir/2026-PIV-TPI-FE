@@ -113,7 +113,10 @@ export class FieldHelpService {
     return this.i18n.t('challengeHelp.ariaLabel', { field: this.i18n.t(LABEL_KEYS[field]) });
   }
 
-  /** The Backoffice figure behind the field, or an empty text when it is not available. */
+  /**
+   * The Backoffice figure behind the field, or an empty text when it is not available. A table the
+   * engine leaves out shows "—" instead of breaking every help of the screen.
+   */
   private liveLine(field: HelpField): string {
     const parameters = this.parameters.parameters();
     if (!parameters) {
@@ -126,9 +129,9 @@ export class FieldHelpService {
         return t('retries', { max: parameters.maxRetries });
       case 'difficulty':
         return t('xp', {
-          easy: parameters.xpByDifficulty['easy'] ?? '—',
-          medium: parameters.xpByDifficulty['medium'] ?? '—',
-          hard: parameters.xpByDifficulty['hard'] ?? '—',
+          easy: parameters.xpByDifficulty?.['easy'] ?? '—',
+          medium: parameters.xpByDifficulty?.['medium'] ?? '—',
+          hard: parameters.xpByDifficulty?.['hard'] ?? '—',
         });
       case 'qualityVariationEnabled':
         return t('quality', { percent: parameters.qualityVariationPercent });
@@ -136,9 +139,9 @@ export class FieldHelpService {
         return t('ai', { percent: parameters.aiAdjustmentPercent });
       case 'llmAllowed':
         return t('llm', {
-          low: parameters.xpByComplexity['low'] ?? '—',
-          medium: parameters.xpByComplexity['medium'] ?? '—',
-          high: parameters.xpByComplexity['high'] ?? '—',
+          low: parameters.xpByComplexity?.['low'] ?? '—',
+          medium: parameters.xpByComplexity?.['medium'] ?? '—',
+          high: parameters.xpByComplexity?.['high'] ?? '—',
         });
       default:
         return '';
