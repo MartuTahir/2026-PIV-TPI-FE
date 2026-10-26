@@ -305,6 +305,43 @@ describe('CourseChestsStudentPageComponent', () => {
     expect(reloadChestsSpy).toHaveBeenCalled();
   });
 
+  it('uses refreshed limits and prices for the selected chest after an opening', () => {
+    component.selectChest(mockChests[0]);
+    component.onRouletteStopped(mockDrawnPrize);
+    chestsSignal.set([
+      {
+        ...mockChests[0],
+        coinPrice: 150,
+        purchaseLimit: { maxPerStudent: 3, period: 'WEEK', remainingInPeriod: 0 },
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.selected()?.coinPrice).toBe(150);
+    expect(component.selected()?.purchaseLimit?.remainingInPeriod).toBe(0);
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.buttons-row button',
+    );
+    expect(button?.disabled).toBe(true);
+    component.openChest(component.selected()!);
+    expect(TestBed.inject(ChestStudentService).purchase).not.toHaveBeenCalled();
+  });
+
+  it('prevents another purchase while the catalog refreshes', () => {
+    component.selectChest(mockChests[0]);
+    isLoadingSignal.set(true);
+    component.openChest(mockChests[0]);
+    expect(TestBed.inject(ChestStudentService).purchase).not.toHaveBeenCalled();
+  });
+
+  it('clears a selected chest removed from the refreshed catalog', () => {
+    component.selectChest(mockChests[0]);
+    chestsSignal.set([mockChests[1]]);
+    expect(component.selected()).toBeNull();
+    component.openChest(mockChests[0]);
+    expect(TestBed.inject(ChestStudentService).purchase).not.toHaveBeenCalled();
+  });
+
   it('handles order failure gracefully with toast message', () => {
     component.selectChest(mockChests[0]);
     fixture.detectChanges();

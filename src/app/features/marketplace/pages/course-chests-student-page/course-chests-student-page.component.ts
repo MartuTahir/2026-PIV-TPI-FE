@@ -307,7 +307,12 @@ export class CourseChestsStudentPageComponent {
     return list.slice(start, start + this.pageSize);
   });
 
-  readonly selected = signal<ChestStudentView | null>(null);
+  private readonly selectedChestId = signal<number | null>(null);
+  readonly selected = computed(() => {
+    if (this.chestsResource.error()) return null;
+    const id = this.selectedChestId();
+    return this.chestsResource.value()?.find(chest => chest.chestId === id) ?? null;
+  });
   readonly purchasing = signal(false);
   readonly tracking = signal(false);
   readonly spinning = signal(false);
@@ -335,7 +340,11 @@ export class CourseChestsStudentPageComponent {
   });
 
   protected readonly canOpen = computed(
-    () => !this.isBusy() && this.hasEnoughBalance() && !this.isLimitReached(),
+    () =>
+      !this.isBusy() &&
+      !this.chestsResource.isLoading() &&
+      this.hasEnoughBalance() &&
+      !this.isLimitReached(),
   );
 
   protected readonly loadErrorMessage = computed(() => {
@@ -344,7 +353,7 @@ export class CourseChestsStudentPageComponent {
   });
 
   selectChest(chest: ChestStudentView): void {
-    this.selected.set(chest);
+    this.selectedChestId.set(chest.chestId);
     this.wonPrize.set(null);
     this.confirmedPendingPrize.set(null);
     this.round.set(null);
@@ -352,7 +361,7 @@ export class CourseChestsStudentPageComponent {
 
   closeChest(): void {
     if (this.isBusy()) return;
-    this.selected.set(null);
+    this.selectedChestId.set(null);
     this.wonPrize.set(null);
     this.confirmedPendingPrize.set(null);
     this.round.set(null);
