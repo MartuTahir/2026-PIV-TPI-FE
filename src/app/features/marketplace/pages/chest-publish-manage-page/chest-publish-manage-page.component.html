@@ -1,0 +1,59 @@
+@if (forbidden()) {
+  <app-manage-forbidden-state />
+} @else {
+  <section class="editor-page">
+    <div class="head-block">
+      <header>
+        <app-back-link
+          [to]="link(courseId(), 'chests')"
+          [label]="'marketplace.chests.manage.backToSection' | t"
+        />
+        <generic-title [level]="1">
+          {{ 'marketplace.chests.manage.createTitle' | t }}
+        </generic-title>
+        <p class="subtitle">{{ 'marketplace.chests.manage.createSubtitle' | t }}</p>
+      </header>
+    </div>
+
+    @if (errorDetail(); as message) {
+      <generic-callout tone="danger" [title]="'marketplace.chests.manage.createFailedTitle' | t">
+        <p>{{ message }}</p>
+      </generic-callout>
+    }
+
+    @if (closed()) {
+      <app-course-closed-notice audience="professor" />
+    } @else if (professorReadOnly()) {
+      <generic-callout tone="info" [title]="'marketplace.chests.manage.readOnlyTitle' | t">
+        {{ 'marketplace.chests.manage.readOnlyCreate' | t }}
+      </generic-callout>
+    } @else if (offersResource.isLoading()) {
+      <div class="loading-state">
+        <generic-skeleton variant="card" />
+      </div>
+    } @else {
+      <app-chest-form
+        [courseId]="courseId()"
+        [availableOffers]="availableOffers()"
+        [serverErrors]="serverErrors()"
+        [serverWarnings]="serverWarnings()"
+        [submitting]="isSubmitting()"
+        (save)="onSubmit($event)"
+        (cancelled)="goBack()"
+      />
+    }
+  </section>
+}
+
+@if (leave.pendingUrl()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'marketplace.unsavedLeave.title' | t"
+    [message]="'marketplace.unsavedLeave.message' | t"
+    [confirmLabel]="'marketplace.unsavedLeave.confirm' | t"
+    [cancelLabel]="'marketplace.unsavedLeave.stay' | t"
+    (confirmed)="leave.confirm()"
+    (cancelled)="leave.stay()"
+  />
+}

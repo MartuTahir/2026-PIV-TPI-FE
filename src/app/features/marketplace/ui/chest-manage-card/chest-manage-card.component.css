@@ -1,0 +1,139 @@
+:host {
+  display: block;
+  height: 100%;
+  min-width: 0;
+}
+
+generic-card {
+  display: grid;
+  height: 100%;
+  border-radius: var(--radius-card);
+  transition: box-shadow var(--duration-fast) ease;
+}
+
+:host(:hover) generic-card,
+:host(:focus-within) generic-card {
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 3px var(--focus-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  generic-card {
+    transition: none;
+  }
+}
+
+.chest-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  min-width: 0;
+}
+
+.card-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.chest-title-link {
+  display: block;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.chest-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+.chest-title-link:hover .chest-title {
+  color: var(--color-brand);
+}
+
+.chest-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.card-body {
+  display: flex;
+  gap: var(--space-4);
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-top: var(--border-width) solid var(--color-line);
+  border-bottom: var(--border-width) solid var(--color-line);
+  min-width: 0;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.metric-label {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.price-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-gold);
+  font-size: var(--fs-ui);
+}
+
+.prizes-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-small);
+  color: var(--text-primary);
+}
+
+.card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  min-width: 0;
+}
+
+.limit-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}

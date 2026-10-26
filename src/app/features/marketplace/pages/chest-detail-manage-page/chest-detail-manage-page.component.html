@@ -1,0 +1,259 @@
+@if (forbidden()) {
+  <app-manage-forbidden-state />
+} @else {
+  <section class="detail-page">
+    <div class="head-block">
+      <header class="page-head">
+        <div class="head-text">
+          <app-back-link
+            [to]="link(courseId(), 'chests')"
+            [label]="'marketplace.chests.manage.backToSection' | t"
+          />
+          <div class="title-row">
+            <generic-title [level]="1">
+              {{ chest()?.name ?? ('marketplace.chests.manage.detail.titleFallback' | t) }}
+            </generic-title>
+            @if (chest(); as c) {
+              <generic-badge size="md" [tone]="statusTone()">
+                {{ 'marketplace.chests.manage.status.' + c.status | t }}
+              </generic-badge>
+            }
+          </div>
+          <p class="subtitle">{{ courseName() ?? '' }}</p>
+        </div>
+
+        @if (canManage() && chest(); as c) {
+          <div class="head-actions">
+            <a genericButton variant="secondary" size="sm" [routerLink]="editLink()">
+              <generic-icon name="edit" [size]="16" />
+              {{ 'marketplace.chests.manage.detail.editAction' | t }}
+            </a>
+
+            @if (c.status === 'DRAFT' || c.status === 'DEACTIVATED') {
+              <generic-button
+                variant="primary"
+                size="sm"
+                (click)="publishModalOpen.set(true)"
+                [disabled]="actionInFlight()"
+              >
+                {{ 'marketplace.chests.manage.detail.publishAction' | t }}
+              </generic-button>
+            }
+
+            @if (c.status === 'PUBLISHED') {
+              <generic-button
+                variant="secondary"
+                destructive
+                size="sm"
+                (click)="deactivateModalOpen.set(true)"
+                [disabled]="actionInFlight()"
+              >
+                {{ 'marketplace.chests.manage.detail.deactivateAction' | t }}
+              </generic-button>
+            }
+
+            @if (c.status === 'DRAFT') {
+              <generic-button
+                variant="ghost"
+                destructive
+                size="sm"
+                (click)="deleteModalOpen.set(true)"
+                [disabled]="actionInFlight()"
+              >
+                <generic-icon name="trash" [size]="16" />
+                {{ 'marketplace.chests.manage.detail.deleteAction' | t }}
+              </generic-button>
+            }
+          </div>
+        }
+      </header>
+    </div>
+
+    @if (closed()) {
+      <app-course-closed-notice audience="professor" />
+    }
+
+    @if (chestResource.isLoading()) {
+      <div class="loading-state">
+        <generic-skeleton variant="card" />
+      </div>
+    } @else if (chest(); as c) {
+      @if (c.warnings.length > 0) {
+        <generic-callout
+          tone="warning"
+          [title]="'marketplace.chests.manage.form.warningsTitle' | t"
+        >
+          <ul class="warnings-list">
+            @for (w of c.warnings; track $index) {
+              <li>{{ w.message }}</li>
+            }
+          </ul>
+        </generic-callout>
+      }
+
+      <div class="summary-grid">
+        <generic-card>
+          <div class="card-inner">
+            <h3 class="card-title">{{ 'marketplace.chests.manage.detail.summaryTitle' | t }}</h3>
+            @if (c.description) {
+              <p class="description-text">{{ c.description }}</p>
+            }
+            <dl class="data-list">
+              <div class="data-item">
+                <dt>{{ 'marketplace.chests.manage.form.priceLabel' | t }}</dt>
+                <dd class="price-val">
+                  <generic-icon name="coin" [size]="16" />
+                  <strong>{{ c.coinPrice }}</strong>
+                </dd>
+              </div>
+
+              <div class="data-item">
+                <dt>{{ 'marketplace.chests.manage.detail.limitTitle' | t }}</dt>
+                <dd>{{ limitText() }}</dd>
+              </div>
+
+              <div class="data-item">
+                <dt>{{ 'marketplace.chests.manage.form.showProbabilitiesLabel' | t }}</dt>
+                <dd>
+                  {{
+                    c.showProbabilities
+                      ? ('marketplace.chests.manage.detail.showProbabilitiesOn' | t)
+                      : ('marketplace.chests.manage.detail.showProbabilitiesOff' | t)
+                  }}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </generic-card>
+
+        <generic-card>
+          <div class="card-inner">
+            <h3 class="card-title">{{ 'marketplace.chests.manage.detail.weightsTitle' | t }}</h3>
+            <p class="section-desc">
+              {{ 'marketplace.chests.manage.form.weightsSectionDescription' | t }}
+            </p>
+            <div class="weights-list">
+              <div class="weight-badge-item">
+                <generic-badge size="sm" tone="neutral">
+                  {{ 'marketplace.chests.manage.form.weightCommon' | t }}:
+                  {{ c.rarityWeights.common }}
+                </generic-badge>
+              </div>
+              <div class="weight-badge-item">
+                <generic-badge size="sm" tone="primary">
+                  {{ 'marketplace.chests.manage.form.weightRare' | t }}: {{ c.rarityWeights.rare }}
+                </generic-badge>
+              </div>
+              <div class="weight-badge-item">
+                <generic-badge size="sm" tone="secondary">
+                  {{ 'marketplace.chests.manage.form.weightEpic' | t }}: {{ c.rarityWeights.epic }}
+                </generic-badge>
+              </div>
+              <div class="weight-badge-item">
+                <generic-badge size="sm" tone="gold">
+                  {{ 'marketplace.chests.manage.form.weightLegendary' | t }}:
+                  {{ c.rarityWeights.legendary }}
+                </generic-badge>
+              </div>
+            </div>
+          </div>
+        </generic-card>
+      </div>
+
+      <generic-card class="prizes-card">
+        <div class="card-inner">
+          <div class="prizes-header">
+            <h3 class="card-title">{{ 'marketplace.chests.manage.detail.prizesTitle' | t }}</h3>
+            <span class="prizes-count-badge">
+              <generic-badge size="sm" tone="neutral">
+                {{ c.prizes.length }}
+              </generic-badge>
+            </span>
+          </div>
+
+          @if (c.prizes.length === 0) {
+            <p class="empty-notice">{{ 'marketplace.chests.manage.form.noPrizesError' | t }}</p>
+          } @else {
+            <div class="prizes-table-wrapper">
+              <!-- ui-kit#216: GenericTable lacks custom cell contents with badges and sprites -->
+              <table class="prizes-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'marketplace.chests.manage.form.prizeOffer' | t }}</th>
+                    <th scope="col">{{ 'marketplace.chests.manage.form.prizeRarity' | t }}</th>
+                    <th scope="col">{{ 'marketplace.chests.manage.form.prizeProbability' | t }}</th>
+                    <th scope="col">{{ 'marketplace.chests.manage.form.priceLabel' | t }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (prize of c.prizes; track prize.prizeId) {
+                    <tr>
+                      <td class="prize-name-cell">
+                        <div class="prize-name-group">
+                          <generic-item-icon [kind]="'chest'" [size]="24" />
+                          <span class="prize-name">{{ prize.name }}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <generic-badge size="sm" [tone]="rarityTone(prize.rarity)">
+                          {{ rarityLabel(prize.rarity) }}
+                        </generic-badge>
+                      </td>
+                      <td>
+                        <strong>{{ prize.probability }}%</strong>
+                      </td>
+                      <td>
+                        <span class="item-value">
+                          <generic-icon name="coin" [size]="14" />
+                          {{ prize.itemValue }}
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </generic-card>
+    }
+  </section>
+}
+
+@if (publishModalOpen()) {
+  <generic-confirm-modal
+    [open]="true"
+    [title]="'marketplace.chests.manage.detail.publishConfirmTitle' | t"
+    [message]="'marketplace.chests.manage.detail.publishConfirmMessage' | t"
+    [confirmLabel]="'marketplace.chests.manage.detail.confirmPublish' | t"
+    [cancelLabel]="'marketplace.chests.manage.detail.cancel' | t"
+    (confirmed)="onPublish()"
+    (cancelled)="publishModalOpen.set(false)"
+  />
+}
+
+@if (deactivateModalOpen()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'marketplace.chests.manage.detail.deactivateConfirmTitle' | t"
+    [message]="'marketplace.chests.manage.detail.deactivateConfirmMessage' | t"
+    [confirmLabel]="'marketplace.chests.manage.detail.confirmDeactivate' | t"
+    [cancelLabel]="'marketplace.chests.manage.detail.cancel' | t"
+    (confirmed)="onDeactivate()"
+    (cancelled)="deactivateModalOpen.set(false)"
+  />
+}
+
+@if (deleteModalOpen()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'marketplace.chests.manage.detail.deleteConfirmTitle' | t"
+    [message]="'marketplace.chests.manage.detail.deleteConfirmMessage' | t"
+    [confirmLabel]="'marketplace.chests.manage.detail.confirmDelete' | t"
+    [cancelLabel]="'marketplace.chests.manage.detail.cancel' | t"
+    (confirmed)="onDelete()"
+    (cancelled)="deleteModalOpen.set(false)"
+  />
+}
