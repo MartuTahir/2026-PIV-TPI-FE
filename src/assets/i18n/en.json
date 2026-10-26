@@ -14475,7 +14475,7 @@
         "noRoster": "The roster must have at least one active student before activating the course.",
         "calibration": "The course calibration must be approved before activating it.",
         "forbidden": "You don't have permission to activate this course. Only the Manager and professors with edit permission can do it.",
-        "conflict": "The course doesn't meet all the requirements to be activated yet.",
+        "conflict": "The course doesn't meet the requirements to be activated yet: it must be a Draft, have at least one active student in the roster and, if it uses AI, an approved calibration.",
         "generic": "Couldn't activate the course. Try again in a few minutes."
       },
       "configErrors": {
@@ -14852,7 +14852,7 @@
       "addResource": "+ Add an activity or resource",
       "unavailableTitle": "Section unavailable",
       "unavailableBody": "The requested section wasn't found.",
-      "createSubsectionError": "Couldn't create the subsection. Try again.",
+      "createSubsectionError": "Couldn't create the subsection. Check the title and try again; if it keeps happening, reload the page.",
       "lockedContentBody": "Locked content: complete the requirements to unlock it.",
       "breadcrumbSection": "Section"
     },
@@ -15278,8 +15278,6 @@
         "role": "Couldn't update the role.",
         "group": "Couldn't update the group.",
         "export": "Error exporting participants to CSV.",
-        "template": "Couldn't generate the CSV template.",
-        "import": "Error importing the CSV file.",
         "reactivate": "Could not reactivate participant.",
         "reloadWarning": "Could not refresh the participants list. Displayed data might be outdated."
       },
@@ -15290,7 +15288,6 @@
         "csvProcessed": "CSV roster processed successfully.",
         "added": "{{ email }} was added to the roster.",
         "duplicate": "{{ email }} was already in the roster.",
-        "templateDownloaded": "CSV template downloaded.",
         "reactivated": "Participant reactivated successfully."
       },
       "reactivateTitle": "Reactivate participant",
@@ -15360,8 +15357,7 @@
       "summary": "{{ count }} students in the roster",
       "exportErrorTitle": "Couldn't export the roster",
       "paginationNoun": "students",
-      "loadErrorFallback": "Error loading the roster.",
-      "loadError": "We couldn't get the roster students. Check that the backend is running.",
+      "loadError": "We couldn't load the student roster. Please try again in a few minutes.",
       "noResultsDescription": "Try adjusting the search or check there are students loaded for that criterion.",
       "emptyDescription": "No students have been registered in this course's roster yet.",
       "exportError": "Couldn't generate the roster CSV. Try again.",
@@ -15468,7 +15464,7 @@
         "reject": "The enrollment was rejected.",
         "withdraw": "The enrollment was withdrawn."
       },
-      "decisionError": "Couldn't record the decision. Try again."
+      "decisionError": "Couldn't record the decision. Reload the list to check whether the enrollment already changed its status, and try again."
     },
     "decisionModal": {
       "errorTitle": "Couldn't record the decision",
@@ -26504,11 +26500,11 @@
       "subtitle": "Academic satisfaction surveys and feedback for continuous improvement.",
       "loading": "Loading pending surveys...",
       "errorTitle": "Error loading surveys",
+      "loadError": "We couldn't load your pending surveys. Select Retry; if it keeps happening, try again in a few minutes.",
       "retry": "Retry",
       "emptyTitle": "You're all caught up!",
       "emptyDescription": "You have no pending surveys to complete right now.",
-      "startSurvey": "Complete evaluation",
-      "loadError": "The pending surveys could not be loaded."
+      "startSurvey": "Complete evaluation"
     },
     "respond": {
       "sectionLabel": "Section {{ n }}",

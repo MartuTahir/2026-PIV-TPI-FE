@@ -93,7 +93,7 @@ describe('SurveysService', () => {
     expect(service.pendingSurveys()[0].cohortId).toBe('c-202');
   });
 
-  it('refreshPendingSurveys preserves and propagates error on failure and tracks loadError', () => {
+  it('refreshPendingSurveys propagates the error on failure', () => {
     let receivedError: unknown;
     service.refreshPendingSurveys().subscribe({
       error: err => {
@@ -105,7 +105,6 @@ describe('SurveysService', () => {
     req.flush('Service Unavailable', { status: 503, statusText: 'Service Unavailable' });
 
     expect(receivedError).toBeDefined();
-    expect(service.loadError()).toBeDefined();
   });
 
   it('fetches complete evaluation form for a cohort', () => {

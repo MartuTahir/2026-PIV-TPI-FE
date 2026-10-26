@@ -14475,7 +14475,7 @@
         "noRoster": "El padrón debe tener al menos un estudiante activo antes de activar el curso.",
         "calibration": "La calibración del curso debe estar aprobada antes de activarlo.",
         "forbidden": "No tenés permisos para activar este curso. La operación está reservada al Gestor y a los profesores con permiso de edición.",
-        "conflict": "El curso todavía no cumple todos los requisitos para activarse.",
+        "conflict": "El curso todavía no cumple los requisitos para activarse: tiene que estar en Borrador, tener al menos un estudiante activo en el padrón y, si usa IA, la calibración aprobada.",
         "generic": "No se pudo activar el curso. Intentá nuevamente en unos minutos."
       },
       "configErrors": {
@@ -14852,7 +14852,7 @@
       "addResource": "+ Añadir una actividad o recurso",
       "unavailableTitle": "Sección no disponible",
       "unavailableBody": "No se encontró la sección solicitada.",
-      "createSubsectionError": "No se pudo crear la subsección. Intentá nuevamente.",
+      "createSubsectionError": "No se pudo crear la subsección. Revisá el título y volvé a intentar; si sigue pasando, recargá la página.",
       "lockedContentBody": "Contenido bloqueado: cumplí los requisitos para desbloquearlo.",
       "breadcrumbSection": "Sección"
     },
@@ -15278,8 +15278,6 @@
         "role": "No se pudo actualizar el rol.",
         "group": "No se pudo actualizar el grupo.",
         "export": "Error al exportar participantes a CSV.",
-        "template": "No se pudo generar la plantilla CSV.",
-        "import": "Error al importar archivo CSV.",
         "reactivate": "No se pudo volver a activar al participante.",
         "reloadWarning": "No se pudo actualizar la nómina de participantes. Los datos mostrados pueden no estar actualizados."
       },
@@ -15290,7 +15288,6 @@
         "csvProcessed": "Padrón CSV procesado correctamente.",
         "added": "Se agregó {{ email }} al padrón.",
         "duplicate": "{{ email }} ya estaba en el padrón.",
-        "templateDownloaded": "Plantilla CSV descargada.",
         "reactivated": "Participante vuelto a activar correctamente."
       },
       "reactivateTitle": "Volver a activar al participante",
@@ -15360,8 +15357,7 @@
       "summary": "{{ count }} alumnos en el padrón",
       "exportErrorTitle": "No se pudo exportar el padrón",
       "paginationNoun": "alumnos",
-      "loadErrorFallback": "Error al cargar el padrón.",
-      "loadError": "No se pudieron obtener los alumnos del padrón. Verificá que el backend esté activo.",
+      "loadError": "No pudimos cargar el padrón de alumnos. Por favor, intentá nuevamente en unos minutos.",
       "noResultsDescription": "Probá ajustar la búsqueda o verificá que haya alumnos cargados para ese criterio.",
       "emptyDescription": "Todavía no se registraron alumnos en el padrón de este curso.",
       "exportError": "No se pudo generar el CSV del padrón. Intentalo nuevamente.",
@@ -15468,7 +15464,7 @@
         "reject": "La matrícula fue rechazada.",
         "withdraw": "La matrícula fue dada de baja."
       },
-      "decisionError": "No se pudo registrar la decisión. Intenta de nuevo."
+      "decisionError": "No se pudo registrar la decisión. Recargá la lista para ver si la inscripción ya cambió de estado y volvé a intentar."
     },
     "decisionModal": {
       "errorTitle": "No se pudo registrar la decisión",
@@ -26504,11 +26500,11 @@
       "subtitle": "Encuestas académicas de satisfacción y retroalimentación para la mejora continua.",
       "loading": "Cargando encuestas pendientes...",
       "errorTitle": "Error al cargar las encuestas",
+      "loadError": "No pudimos cargar las encuestas pendientes. Tocá Reintentar; si sigue pasando, probá de nuevo en unos minutos.",
       "retry": "Reintentar",
       "emptyTitle": "¡Estás al día!",
       "emptyDescription": "No tienes encuestas pendientes de completar en este momento.",
-      "startSurvey": "Completar evaluación",
-      "loadError": "No se pudieron cargar las encuestas pendientes."
+      "startSurvey": "Completar evaluación"
     },
     "respond": {
       "sectionLabel": "Sección {{ n }}",

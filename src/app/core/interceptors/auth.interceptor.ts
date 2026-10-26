@@ -1,5 +1,4 @@
 import {
-  HttpContext,
   HttpContextToken,
   HttpErrorResponse,
   HttpEvent,
@@ -182,16 +181,8 @@ export { httpStatusOf } from '../models/problem-details.model';
  * author names in the parameter history): the error still reaches the caller, but no
  * global toast is shown for it.
  */
-export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
-
-/**
- * Context for a request whose failure the screen shows itself, so the global toast is skipped.
- * Pass it as `{ context: skipErrorToast() }`. A new context per call, because the interceptor
- * writes to it. Session redirects (401) still happen.
- */
-export function skipErrorToast(): HttpContext {
-  return new HttpContext().set(SKIP_ERROR_TOAST, true);
-}
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../http/http-context-tokens';
+export { SKIP_ERROR_TOAST, skipErrorToast };
 
 /**
  * A text response (`responseType: 'text'`, e.g. the SSE chat) carries its problem+json as a raw
