@@ -9136,6 +9136,8 @@
       "emptyEnabled": "Todavía no hay emails habilitados.",
       "pageStatus": "Página {{ page }} de {{ pages }} · {{ count }} emails",
       "noun": "emails",
+      "nounRequests": "solicitudes",
+      "requestsRange": "Mostrando {{ from }}–{{ to }} de {{ total }} solicitudes",
       "approveNote": "Al aprobar, el email queda habilitado como",
       "approve": "Aprobar",
       "reject": "Rechazar",

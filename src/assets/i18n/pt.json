@@ -9126,6 +9126,8 @@
       "emptyEnabled": "Ainda não há e-mails ativados.",
       "pageStatus": "Página {{ page }} de {{ pages }} · {{ count }} e-mails",
       "noun": "e-mails",
+      "nounRequests": "solicitações",
+      "requestsRange": "Mostrando {{ from }}–{{ to }} de {{ total }} solicitações",
       "approveNote": "Após a aprovação, o e-mail é habilitado como",
       "approve": "Aprovar",
       "reject": "Rejeitar",
