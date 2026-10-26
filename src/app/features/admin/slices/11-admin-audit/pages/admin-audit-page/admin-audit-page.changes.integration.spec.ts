@@ -122,7 +122,7 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
 
   afterEach(() => httpTesting.verify());
 
-  it('changeWithBeforeAndAfter_showsTheRowAndTheStoredKeysInTheDiff', async () => {
+  it('changeWithBeforeAndAfter_showsTheRowAndTheReadableKeysInTheDiff', async () => {
     // GIVEN a page with one change of two stored keys
     await answerAudit();
 
@@ -138,10 +138,14 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
     expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.before'));
     expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.after'));
 
-    // THEN the keys are the ones the backend stored, not a camelCase version (S3-17)
-    expect(drawerText()).toContain('initial_lives');
-    expect(drawerText()).toContain('max_lives');
-    expect(drawerText()).not.toContain('initialLives');
+    // THEN the keys read in plain language and the stored names stay as the tooltip for support (S3-17)
+    expect(drawerText()).toContain('Vidas iniciales');
+    expect(drawerText()).toContain('Vidas máximas');
+    expect(drawerText()).not.toContain('initial_lives');
+    const stored = Array.from(root().querySelectorAll('[title]')).map(node =>
+      node.getAttribute('title'),
+    );
+    expect(stored).toEqual(expect.arrayContaining(['initial_lives', 'max_lives']));
     expect(drawerText()).toContain('3');
     expect(drawerText()).toContain('5');
   });
