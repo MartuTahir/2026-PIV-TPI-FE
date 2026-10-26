@@ -1199,6 +1199,53 @@ describe('SystemSettingsPageComponent', () => {
       expect(owner()).toBe('T12_BACKOFFICE');
     });
 
+    it('keeps the drawer owner and the page owner in sync, starting from Backoffice', () => {
+      const drawer = openDrawer();
+
+      expect(drawer.ownerMicroservice()).toBe('T12_BACKOFFICE');
+
+      drawer.ownerMicroservice.set('T07_LLM');
+      fixture.detectChanges();
+
+      expect(
+        (
+          fixture.componentInstance as unknown as { capabilityOwner: () => string }
+        ).capabilityOwner(),
+      ).toBe('T07_LLM');
+      const owner = parametersService.capabilitiesResource.mock.calls[0][0] as () =>
+        string | undefined;
+      expect(owner()).toBe('T07_LLM');
+    });
+
+    it('resets the owner to Backoffice every time the drawer is reopened', () => {
+      const drawer = openDrawer();
+      drawer.ownerMicroservice.set('T07_LLM');
+      fixture.detectChanges();
+      drawer.cancelled.emit();
+      fixture.detectChanges();
+
+      const reopened = openDrawer();
+
+      expect(reopened.ownerMicroservice()).toBe('T12_BACKOFFICE');
+    });
+
+    it('hands the drawer the catalog version of the owner it asked for, and none while loading', () => {
+      const drawer = openDrawer();
+
+      expect(drawer.catalogVersion()).toBeNull();
+
+      capabilitiesStub.status.set('resolved');
+      capabilitiesStub.value.set({
+        owner_microservice: 'T12_BACKOFFICE',
+        catalog_version: 3,
+        parameters: [],
+        rejected: [],
+      });
+      fixture.detectChanges();
+
+      expect(drawer.catalogVersion()).toBe(3);
+    });
+
     it('hands the drawer only the offered system capabilities, with the screen classification locked', () => {
       const drawer = openDrawer();
       capabilitiesStub.status.set('resolved');

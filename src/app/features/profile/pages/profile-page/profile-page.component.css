@@ -4,8 +4,8 @@
   /* Width every card action shares: the widest label of the profile cards fits in it. */
   --profile-action-width: 16rem;
 
-  /* Height of the body of the security cards: the tallest step fits, so no card changes size. */
-  --profile-security-body-height: 11rem;
+  /* Minimum height of the body of the security cards: idle cards stay short; multi-step flows grow the row. */
+  --profile-security-body-height: 7rem;
 }
 
 .profile {
@@ -149,9 +149,7 @@ app-accent-picker {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: var(--space-3);
-}
 
-.security-row.compact {
   --profile-action-width: 13.5rem;
 }
 

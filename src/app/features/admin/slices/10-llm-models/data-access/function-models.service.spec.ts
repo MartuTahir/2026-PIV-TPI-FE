@@ -188,7 +188,7 @@ describe('FunctionModelsService', () => {
     expect(request.request.reportProgress).toBe(true);
     expect(request.request.headers.get('Accept')).toBe('text/event-stream');
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush('event:delta\ndata:Hola\n\nevent:delta\ndata: mundo\n\nevent:done\ndata:\n\n');
+    request.flush('event:delta\ndata:Hola\n\nevent:delta\ndata:  mundo\n\nevent:done\ndata:\n\n');
 
     expect(events).toEqual([
       { type: 'delta', text: 'Hola' },
@@ -218,7 +218,7 @@ describe('FunctionModelsService', () => {
     });
     expect(events).toEqual([{ type: 'delta', text: 'Hola' }]);
 
-    request.flush(`${streamed}ta\ndata: mundo\n\nevent:done\ndata:\n\n`);
+    request.flush(`${streamed}ta\ndata:  mundo\n\nevent:done\ndata:\n\n`);
     expect(events).toEqual([
       { type: 'delta', text: 'Hola' },
       { type: 'delta', text: ' mundo' },
@@ -243,7 +243,7 @@ describe('FunctionModelsService', () => {
       loaded: 9,
       partialText: 'event:del',
     });
-    const grown = `${first}event:delta\ndata: mundo\n\n`;
+    const grown = `${first}event:delta\ndata:  mundo\n\n`;
     request.event({
       type: HttpEventType.DownloadProgress,
       loaded: grown.length,

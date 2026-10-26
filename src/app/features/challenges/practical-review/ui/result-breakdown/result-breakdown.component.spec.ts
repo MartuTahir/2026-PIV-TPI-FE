@@ -108,6 +108,30 @@ describe('ResultBreakdownComponent', () => {
     expect(host.textContent).toContain('Bajo el mínimo');
   });
 
+  it('labels missing numbers as unavailable and never styles them as zero', () => {
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      total: null,
+      rows: [
+        row({
+          id: 'design',
+          dimension: null,
+          label: 'Design',
+          state: 'unavailable',
+          weight: null,
+          score: null,
+          contribution: null,
+          minimum: null,
+          belowMinimum: false,
+        }),
+      ],
+    });
+    fixture.detectChanges();
+    expect(host.querySelector('tbody')?.textContent).toContain('No disponible');
+    expect(host.querySelector('.contrib.zero')).toBeNull();
+    expect(host.querySelector('.mini')).toBeNull();
+  });
+
   it('opens the row under its minimum first, with its evidence and its account', () => {
     expect(component.openId()).toBe('CORRECTNESS');
     const text = host.textContent ?? '';

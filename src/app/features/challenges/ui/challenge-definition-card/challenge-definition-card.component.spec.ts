@@ -53,6 +53,17 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(elementOf(fixture).querySelector('.practical-only')).toBeNull();
   });
 
+  it('does not ask for the modality of an SQL challenge, which the SQL setup picks', () => {
+    component.programmingLanguage.set('JAVA');
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('#modality')).not.toBeNull();
+
+    component.programmingLanguage.set('SQL');
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('#modality')).toBeNull();
+    expect(elementOf(fixture).querySelector('#language')).not.toBeNull();
+  });
+
   it('disables both type options when the type is locked', () => {
     fixture.componentRef.setInput('isTypeLocked', true);
     fixture.detectChanges();
