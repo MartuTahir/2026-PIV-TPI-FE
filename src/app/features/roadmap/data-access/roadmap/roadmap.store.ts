@@ -15,6 +15,7 @@ import { RoadmapDataPort, type RelationPatch } from './roadmap-data.port';
 import { roadmapErrorMessage, roadmapPartialErrorMessage } from './roadmap-error-message';
 import {
   Activity,
+  activitiesOf,
   CONTENT_LINK_FAILED,
   type CatalogRelationType,
   CourseOverview,
@@ -219,6 +220,29 @@ function isAiEndpointUnavailable(err: unknown): boolean {
     err !== null &&
     'status' in err &&
     (err.status === 404 || err.status === 405)
+  );
+}
+
+/**
+ * Whether two values read from the port say the same: equal primitives, or arrays and objects
+ * with the same entries at any depth, whatever their key order. A key holding `undefined` counts
+ * as absent, as it does on the wire.
+ */
+function sameData(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) {
+    return false;
+  }
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  const definedEntries = (value: object): [string, unknown][] =>
+    Object.entries(value).filter(([, entry]) => entry !== undefined);
+  const leftEntries = definedEntries(left);
+  const rightEntries = new Map(definedEntries(right));
+  return (
+    leftEntries.length === rightEntries.size &&
+    leftEntries.every(
+      ([key, entry]) => rightEntries.has(key) && sameData(entry, rightEntries.get(key)),
+    )
   );
 }
 
@@ -1112,8 +1136,15 @@ export class RoadmapStore {
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
+    const before = activitiesOf(this.sections()).find(activity => activity.id === activityId);
     this.port.updateActivity(courseCohortId, sectionId, activityId, dto).subscribe({
-      next: () => {
+      next: saved => {
+        // An edit with nothing to write comes back as the node already on screen: it was not
+        // saved, so there is nothing to re-read nor to confirm. The caller still closes its save.
+        if (before && sameData(saved, before)) {
+          onOk();
+          return;
+        }
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
         onOk();
