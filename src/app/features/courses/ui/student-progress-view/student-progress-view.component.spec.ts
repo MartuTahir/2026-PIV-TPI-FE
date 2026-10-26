@@ -122,7 +122,7 @@ describe('StudentProgressViewComponent', () => {
   }
 
   function card(index: number): HTMLElement {
-    return (fixture.nativeElement as HTMLElement).querySelectorAll('generic-card')[
+    return (fixture.nativeElement as HTMLElement).querySelectorAll('generic-disclosure')[
       index
     ] as HTMLElement;
   }
@@ -319,6 +319,49 @@ describe('StudentProgressViewComponent', () => {
       }),
     );
     expect(card(4).querySelector('generic-progress')).toBeNull();
+  });
+
+  it('render_whenSectionsAreClosed_showsOneLineOfNumbersUnderEachTitle', () => {
+    create(buildView());
+    const sections = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-disclosure'),
+    ).map(section => (section.textContent ?? '').replace(/\s+/g, ' '));
+
+    expect(sections[0]).toContain('XP: 120 · Nodos: 2 / 4');
+    expect(sections[1]).toContain('Nivel 2 · XP: 50 / 100');
+    expect(sections[2]).toContain('Monedas: 30 · Vidas: 2 / 3');
+    expect(sections[3]).toContain('Nota: 75 · Aprobados: 1 · Desaprobados: 1');
+    expect(sections[4]).toContain('Asistencia: 80% · Faltas: 2');
+    expect(sections[5]).toContain('Posición: 2 / 20 · Percentil: 90');
+  });
+
+  it('render_whenTheTitleIsPressed_opensAndClosesTheSection', () => {
+    create(buildView());
+    const root = fixture.nativeElement as HTMLElement;
+    const toggle = card(2).querySelector<HTMLButtonElement>('button.toggle');
+    const body = card(2).querySelector<HTMLElement>('.body');
+
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(body?.hidden).toBe(true);
+
+    toggle?.click();
+    fixture.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      root.querySelector('#' + toggle?.getAttribute('aria-controls'))?.hasAttribute('hidden'),
+    ).toBe(false);
+
+    toggle?.click();
+    fixture.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('render_whenASectionHasNoData_showsNoSummaryForIt', () => {
+    create(buildView({ states: { ...readyStates, account: 'error' }, account: null }));
+    const account = card(2);
+
+    expect(account.textContent).not.toContain('Monedas:');
+    expect(card(0).textContent).toContain('XP: 120');
   });
 
   it('gradeStatusKey_whenStatusChanges_returnsTheMatchingKey', () => {

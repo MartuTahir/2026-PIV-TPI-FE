@@ -13152,12 +13152,14 @@
         "practical": {
           "title": "Entregas práticas",
           "empty": "Ainda não há entregas práticas deste aluno.",
-          "noAccess": "Somente o professor do curso pode abrir a entrega e a evidência de cada tentativa."
+          "noAccess": "Somente o professor do curso pode abrir a entrega e a evidência de cada tentativa.",
+          "summary": "Desafios: {{ challenges }} · Tentativas: {{ attempts }}"
         },
         "attendanceClasses": {
           "title": "Presença por aula",
           "empty": "Não há presença para mostrar deste aluno.",
-          "cellAria": "Situação do aluno na aula de {{ date }}: {{ status }}"
+          "cellAria": "Situação do aluno na aula de {{ date }}: {{ status }}",
+          "summary": "Aulas: {{ classes }} · Faltas: {{ absences }}"
         },
         "title": "Progresso do aluno",
         "titleNamed": "Progresso de {{ name }}",
@@ -13200,8 +13202,21 @@
             "insufficientSample": "Menos de 3 desafios avaliados",
             "livesExhausted": "Ficou sem vidas",
             "moderatePerformanceGap": "Desempenho um pouco abaixo do esperado"
-          }
+          },
+          "summary": "{{ level }} · Fatores: {{ count }}"
         }
+      },
+      "summary": {
+        "roadmap": "XP: {{ xp }} · Nós: {{ done }} / {{ total }}",
+        "level": "Nível {{ level }} · XP: {{ current }} / {{ required }}",
+        "levelMax": "Nível {{ level }} · Nível máximo",
+        "levelOnly": "Nível {{ level }}",
+        "account": "Moedas: {{ coins }} · Vidas: {{ lives }} / {{ max }}",
+        "grade": "Nota: {{ score }} · Aprovados: {{ passed }} · Reprovados: {{ failed }}",
+        "gradeNoScore": "Aprovados: {{ passed }} · Reprovados: {{ failed }}",
+        "attendance": "Frequência: {{ percent }}% · Faltas: {{ absences }}",
+        "attendanceNoPercent": "Aulas dadas: {{ classes }} · Faltas: {{ absences }}",
+        "ranking": "Posição: {{ position }} / {{ total }} · Percentil: {{ percentile }}"
       }
     }
   },

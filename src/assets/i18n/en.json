@@ -13165,12 +13165,14 @@
         "practical": {
           "title": "Practical deliveries",
           "empty": "This student has no practical deliveries yet.",
-          "noAccess": "Only the professor of the course can open the delivery and the evidence of each attempt."
+          "noAccess": "Only the professor of the course can open the delivery and the evidence of each attempt.",
+          "summary": "Challenges: {{ challenges }} · Attempts: {{ attempts }}"
         },
         "attendanceClasses": {
           "title": "Attendance by class",
           "empty": "There is no attendance to show for this student.",
-          "cellAria": "Status of the student in the class of {{ date }}: {{ status }}"
+          "cellAria": "Status of the student in the class of {{ date }}: {{ status }}",
+          "summary": "Classes: {{ classes }} · Absences: {{ absences }}"
         },
         "title": "Student progress",
         "titleNamed": "{{ name }}'s progress",
@@ -13213,8 +13215,21 @@
             "insufficientSample": "Fewer than 3 challenges evaluated",
             "livesExhausted": "Ran out of lives",
             "moderatePerformanceGap": "Performance somewhat below expected"
-          }
+          },
+          "summary": "{{ level }} · Factors: {{ count }}"
         }
+      },
+      "summary": {
+        "roadmap": "XP: {{ xp }} · Nodes: {{ done }} / {{ total }}",
+        "level": "Level {{ level }} · XP: {{ current }} / {{ required }}",
+        "levelMax": "Level {{ level }} · Max level",
+        "levelOnly": "Level {{ level }}",
+        "account": "Coins: {{ coins }} · Lives: {{ lives }} / {{ max }}",
+        "grade": "Grade: {{ score }} · Passed: {{ passed }} · Failed: {{ failed }}",
+        "gradeNoScore": "Passed: {{ passed }} · Failed: {{ failed }}",
+        "attendance": "Attendance: {{ percent }}% · Absences: {{ absences }}",
+        "attendanceNoPercent": "Classes given: {{ classes }} · Absences: {{ absences }}",
+        "ranking": "Position: {{ position }} / {{ total }} · Percentile: {{ percentile }}"
       }
     }
   },
