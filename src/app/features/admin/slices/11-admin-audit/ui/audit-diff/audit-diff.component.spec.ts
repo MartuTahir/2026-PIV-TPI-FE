@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditDiffComponent } from './audit-diff.component';
 
 describe('AuditDiffComponent (S3-15)', () => {
@@ -26,7 +27,10 @@ describe('AuditDiffComponent (S3-15)', () => {
     );
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    TestBed.configureTestingModule({ providers: [provideSwitchableI18n()] });
+    const i18n = TestBed.inject(I18nPort);
+    // The switchable fake translates dynamically but inherits an empty dictionary for has().
+    vi.spyOn(i18n, 'has').mockImplementation(key => i18n.t(key) !== key);
     fixture = TestBed.createComponent(AuditDiffComponent);
   });
 
@@ -215,17 +219,57 @@ describe('AuditDiffComponent (S3-15)', () => {
     ]);
   });
 
-  it('renamedField_keepsTheStoredNameAsTooltipForSupport', () => {
+  it.each([
+    [{ min: 3 }, { min: '3' }],
+    [{ required_keys: [1] }, { required_keys: ['1'] }],
+  ])('keeps different rule types distinguishable after formatting', (before, after) => {
+    const lines = cells(render({ validation_rules: before }, { validation_rules: after }));
+
+    expect(lines).toEqual([
+      ['Límites permitidos', JSON.stringify(before), `${JSON.stringify(after)}, Cambió`],
+    ]);
+  });
+
+  it('keeps a changed code distinct from a literal equal to its translated label', () => {
+    expect(cells(render({ status: 'ACTIVE' }, { status: 'Activo' }))).toEqual([
+      ['Estado', 'ACTIVE', 'Activo, Cambió'],
+    ]);
+  });
+
+  it('updates readable fields, codes and rules when the active language changes', async () => {
+    const element = render(null, { owner_microservice: 'T01_USERS', validation_rules: { min: 3 } });
+    expect(element.textContent).toContain('Usuarios y Autenticación');
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    expect(cells(element)).toEqual([
+      ['Responsible area', '— (new record)', 'Users and Authentication'],
+      ['Allowed limits', '— (new record)', 'Minimum: 3'],
+    ]);
+  });
+
+  it('renamedField_keepsTheStoredNameReachableByKeyboard', async () => {
     // GIVEN a field the dictionary renames and one it does not
     const element = render({ max_lives: 3, other: 1 }, { max_lives: 5, other: 1 });
 
     // WHEN
-    const tooltips = [...element.querySelectorAll('tbody td .value[title]')].map(cell =>
-      cell.getAttribute('title'),
-    );
+    const trigger = element.querySelector<HTMLElement>('generic-tooltip [tabindex="0"]');
+    expect(trigger).not.toBeNull();
+    expect(element.querySelectorAll('generic-tooltip')).toHaveLength(1);
+    expect(element.querySelector('.value[title]')).toBeNull();
+    trigger!.focus();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(trigger);
+    const describedBy = trigger!.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    expect(document.getElementById(describedBy!)?.textContent).toContain('max_lives');
 
-    // THEN: only the renamed one carries its stored name
-    expect(tooltips).toEqual(['max_lives']);
+    trigger!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(trigger!.getAttribute('aria-describedby')).toBeNull();
   });
 
   it('withoutSubject_usesTheGenericCaption', () => {

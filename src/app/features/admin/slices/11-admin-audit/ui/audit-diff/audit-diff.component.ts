@@ -6,6 +6,7 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -34,7 +35,7 @@ function storedValue(container: unknown, field: string | null): unknown {
 @Component({
   selector: 'app-audit-diff',
   standalone: true,
-  imports: [GenericBadge, GenericTable, GenericTableCell, TPipe],
+  imports: [GenericBadge, GenericTable, GenericTableCell, GenericTooltip, TPipe],
   template: `
     <generic-table
       [columns]="columns()"
@@ -44,8 +45,13 @@ function storedValue(container: unknown, field: string | null): unknown {
       [caption]="caption()"
     >
       <ng-template genericTableCell="field" let-row>
-        <!-- The stored name stays reachable for support as the tooltip of the readable one. -->
-        <span class="value" [attr.title]="row.technical">{{ row.field }}</span>
+        @if (row.technical) {
+          <generic-tooltip [text]="row.technical">
+            <span class="value field-name" tabindex="0">{{ row.field }}</span>
+          </generic-tooltip>
+        } @else {
+          <span class="value">{{ row.field }}</span>
+        }
       </ng-template>
       <ng-template genericTableCell="before" let-row>
         <span class="value">{{ row.before }}</span>
@@ -110,13 +116,18 @@ export class AuditDiffComponent {
         line.after === null
           ? null
           : auditValueLabel(this.i18n, field, storedValue(after, field), line.after);
+      // Keep the stored representations when readable labels hide a real difference.
+      const labelsHideChange = line.changed && beforeText !== null && beforeText === afterText;
       return {
         field: readableField,
         // The stored name, kept as a tooltip for support when the dictionary renamed it.
         technical: field !== null && readableField !== field ? field : null,
-        before: beforeText ?? (isCreation ? newRecord : MISSING_VALUE),
+        before:
+          (labelsHideChange ? line.before : beforeText) ?? (isCreation ? newRecord : MISSING_VALUE),
         // An explicitly stored null is empty, not removed; a new record cannot remove a field.
-        after: afterText ?? (isCreation || hasAfterField ? MISSING_VALUE : removed),
+        after:
+          (labelsHideChange ? line.after : afterText) ??
+          (isCreation || hasAfterField ? MISSING_VALUE : removed),
         changed: line.changed,
       };
     });

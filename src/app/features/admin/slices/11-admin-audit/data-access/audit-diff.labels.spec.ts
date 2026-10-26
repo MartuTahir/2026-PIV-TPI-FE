@@ -41,6 +41,16 @@ describe('audit diff labels', () => {
     expect(auditValueLabel(i18n, 'owner_microservice', 'T99_X', 'T99_X')).toBe('T99_X');
   });
 
+  it.each(['constructor', 'toString', 'hasOwnProperty', '__proto__'])(
+    'prototype property %s is treated as unknown audit data',
+    name => {
+      expect(auditFieldLabel(i18n, name)).toBe(name);
+      expect(auditValueLabel(i18n, name, 'original', 'original')).toBe('original');
+      expect(auditValueLabel(i18n, 'status', name, name)).toBe(name);
+      expect(auditReasonLabel(i18n, name)).toBe(name);
+    },
+  );
+
   it('auditValueLabel_plainValueWithoutField_staysAsText', () => {
     // GIVEN / WHEN / THEN
     expect(auditValueLabel(i18n, null, 5, '5')).toBe('5');

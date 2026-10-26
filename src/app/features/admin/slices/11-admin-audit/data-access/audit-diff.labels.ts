@@ -14,23 +14,23 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
 const RULES_SEPARATOR = ' · ';
 
 /** Fields whose value is one of a closed set of codes, with the options that name each code. */
-const CODE_FIELDS: Readonly<Record<string, readonly LocalizedOption[]>> = {
-  ownerMicroservice: OWNER_MICROSERVICE_KEYS,
-  parameterType: PARAMETER_TYPE_KEYS,
-  valueType: VALUE_TYPE_KEYS,
-};
+const CODE_FIELDS: ReadonlyMap<string, readonly LocalizedOption[]> = new Map([
+  ['ownerMicroservice', OWNER_MICROSERVICE_KEYS],
+  ['parameterType', PARAMETER_TYPE_KEYS],
+  ['valueType', VALUE_TYPE_KEYS],
+]);
 
 /** Status codes of a parameter definition and the key that names each one. */
-const STATUS_KEYS: Readonly<Record<string, string>> = {
-  ACTIVE: 'active',
-  INACTIVE: 'inactive',
-  DEPRECATED: 'deprecated',
-};
+const STATUS_KEYS: ReadonlyMap<string, string> = new Map([
+  ['ACTIVE', 'active'],
+  ['INACTIVE', 'inactive'],
+  ['DEPRECATED', 'deprecated'],
+]);
 
 /** Reasons the backend writes itself, in English, and the key that translates each one. */
-const REASON_KEYS: Readonly<Record<string, string>> = {
-  'Initial dynamic parameter definition creation': 'initialDefinition',
-};
+const REASON_KEYS: ReadonlyMap<string, string> = new Map([
+  ['Initial dynamic parameter definition creation', 'initialDefinition'],
+]);
 
 /** `param_key` and `paramKey` are the same field: the audit trail may carry either spelling. */
 function camelCase(name: string): string {
@@ -67,17 +67,18 @@ export function auditValueLabel(
     return rulesText(i18n, value) ?? text;
   }
   if (typeof value !== 'string') return text;
-  const option = CODE_FIELDS[name]?.find(candidate => candidate.value === value);
+  const option = CODE_FIELDS.get(name)?.find(candidate => candidate.value === value);
   if (option && i18n.has(option.labelKey)) return i18n.t(option.labelKey);
-  if (name === 'status' && STATUS_KEYS[value] !== undefined) {
-    return i18n.t(`${DIFF_KEYS}.statuses.${STATUS_KEYS[value]}`);
+  const statusKey = STATUS_KEYS.get(value);
+  if (name === 'status' && statusKey !== undefined) {
+    return i18n.t(`${DIFF_KEYS}.statuses.${statusKey}`);
   }
   return text;
 }
 
 /** The reason of a change, translated when it is one the backend writes itself. */
 export function auditReasonLabel(i18n: I18nPort, reason: string): string {
-  const key = REASON_KEYS[reason];
+  const key = REASON_KEYS.get(reason);
   return key === undefined ? reason : i18n.t(`${DIFF_KEYS}.reasons.${key}`);
 }
 
