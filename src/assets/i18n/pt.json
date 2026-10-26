@@ -4372,6 +4372,11 @@
         "title": "Modo dislexia",
         "step1": "Mude todos os textos para a fonte OpenDyslexic, projetada para leitura com dislexia. Ele é baixado apenas quando você o ativa."
       },
+      "whitelistRequest": {
+        "title": "Solicitar habilitação",
+        "step1": "Você pede que o e-mail de um colega ou auxiliar seja habilitado antes de ele se cadastrar.",
+        "step2": "Um administrador ou gestor revisa a solicitação. O e-mail precisa ser institucional."
+      },
       "signOut": {
         "title": "Sair",
         "step1": "Saia deste dispositivo ao usar computadores públicos ou compartilhados.",
@@ -13067,7 +13072,8 @@
         "cloneCourse": "O curso não pôde ser clonado. Verifique se o backend está ativo e os dados são válidos.",
         "createCourseForbidden": "Sua função não pode criar cursos. Peça a um gerente da sua instituição para fazer isso.",
         "createSubjectForbidden": "Sua função não pode criar assuntos. Peça a um gerente da sua instituição para fazer isso.",
-        "deactivateDraftForbidden": "Você não tem permissão para excluir este rascunho."
+        "deactivateDraftForbidden": "Você não tem permissão para excluir este rascunho.",
+        "loadCohortOptions": "Não foi possível carregar as opções para criar o período letivo. Tente novamente."
       }
     },
     "card": {
@@ -13155,7 +13161,8 @@
       "emptyTitle": "Sem assuntos",
       "emptyDescription": "Nenhum sujeito foi encontrado com os critérios inseridos.",
       "cardMode": {
-        "label": "Cursos abertos no Modo Aventura"
+        "label": "Cursos abertos no Modo Aventura",
+        "hint": "O Modo Aventura abre o mapa 3D interativo; desativado mostra o plano de aula direto."
       }
     },
     "studentCard": {
@@ -13489,7 +13496,8 @@
       "aiConsumption": "IA",
       "market": "Mercado",
       "parameters": "Parâmetros",
-      "community": "Comunidade"
+      "community": "Comunidade",
+      "dashboard": "Resumo"
     },
     "attempts": {
       "description": "Revise suas tentativas deste curso e abra o retorno para cada desafio corrigido.",
@@ -13606,6 +13614,10 @@
       "calibrationOverlay": {
         "title": "Editor de rubricas do desafio",
         "description": "Dimensões, pesos e publicação da rubrica de um desafio"
+      },
+      "dashboard": {
+        "title": "Resumo",
+        "description": "Matrícula, frequência, progresso e XP da turma inteira."
       }
     },
     "archiveErrors": {
@@ -13778,7 +13790,18 @@
         "cancel": "Continuar editando"
       },
       "aiRequested": "Pedido AI registrado. A IA liga automaticamente quando a calibração está ativa.",
-      "aiRequestOnSave": "Sem uma calibração aprovada, o salvamento registra a solicitação de IA e é ativado quando a calibração se torna ativa."
+      "aiRequestOnSave": "Sem uma calibração aprovada, o salvamento registra a solicitação de IA e é ativado quando a calibração se torna ativa.",
+      "cloneOptionsError": "Não foi possível carregar as opções para clonar o curso. Tente novamente.",
+      "activationReadiness": {
+        "title": "Status dos requisitos para ativação",
+        "description": "Revise as condições prévias antes de definir a turma como Ativa.",
+        "datesValid": "Intervalo de datas do curso configurado",
+        "datesInvalid": "É necessário definir datas de início e término válidas",
+        "calibrationApproved": "Calibração de IA aprovada",
+        "calibrationPending": "Calibração de IA pendente de aprovação",
+        "calibrationNotRequired": "Calibração de IA não necessária (IA desativada)",
+        "rosterInfo": "Lista de estudantes (opcional para ativação)"
+      }
     },
     "settingsForm": {
       "identification": "Identificação",
@@ -14767,7 +14790,9 @@
       "memberCount": "{{ count }} membros",
       "memberCountOne": "1 membro",
       "addNoCount": "← Adicionar",
-      "removeNoCount": "Remover →"
+      "removeNoCount": "Remover →",
+      "inOtherGroup": "Já em: {{ groups }}",
+      "selectAll": "Todos"
     },
     "professorAssignment": {
       "title": "Atribuir professor",
@@ -24773,7 +24798,6 @@
     "goal": "Objetivo",
     "courseBuilder": "Construtor de Curso",
     "badge": "Distintivo",
-    "whitelistRequest": "Solicitar lista de permissões",
     "survey": "Responder à pesquisa",
     "iaAlerts": "Alertas de IA",
     "iaCalibration": "Calibração do Curso",
