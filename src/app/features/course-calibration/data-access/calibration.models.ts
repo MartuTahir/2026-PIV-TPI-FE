@@ -119,8 +119,12 @@ export interface ChallengeContext {
   statement?: string;
 }
 
-export type DimensionScores = Partial<Record<Dimension, number>>;
-export type DimensionNotes = Partial<Record<Dimension, string>>;
+/**
+ * Scores and notes of a case, by dimension key: the five institutional dimensions, or the free
+ * keys of a rubric pack when the Golden Set was derived for one.
+ */
+export type DimensionScores = Partial<Record<string, number>>;
+export type DimensionNotes = Partial<Record<string, string>>;
 
 /** A case of a version detail; the editable fields round-trip into a PATCH. */
 export interface GoldenSetCase {
@@ -144,6 +148,24 @@ export interface GoldenSetDetail {
   state: VersionState;
   based_on_version_id?: string | null;
   cases: GoldenSetCase[];
+  /** The rubric pack version this Golden Set was derived for, if any. */
+  prepared_for_rubric_version_id?: string | null;
+  /** The pack's dimension keys when it was derived: its cases are scored on these. */
+  prepared_dimension_keys?: string[] | null;
+}
+
+/**
+ * @param detail a Golden Set version
+ * @returns the dimension keys its cases are scored on: the pack's keys when it was derived for a
+ *   rubric pack, the five institutional dimensions otherwise
+ */
+export function caseDimensionKeys(
+  detail: Pick<GoldenSetDetail, 'prepared_dimension_keys'> | null | undefined,
+): readonly string[] {
+  const prepared = (detail?.prepared_dimension_keys ?? []).filter(
+    key => typeof key === 'string' && key.trim() !== '',
+  );
+  return prepared.length ? [...new Set(prepared)] : DIMENSIONS;
 }
 
 /** Body of `POST /golden-sets/{id}/cases` and `PATCH .../cases/{caseId}` (full replace). */
@@ -548,10 +570,14 @@ export function parseReferenceScore(text: string): number | null {
 
 /**
  * @param scores a case's human reference scores
+ * @param keys the dimensions the case is scored on (see `caseDimensionKeys`)
  * @returns whether every dimension has a whole score within the reference scale
  */
-export function scoresComplete(scores: DimensionScores | null | undefined): boolean {
-  return DIMENSIONS.every(key => {
+export function scoresComplete(
+  scores: DimensionScores | null | undefined,
+  keys: readonly string[] = DIMENSIONS,
+): boolean {
+  return keys.every(key => {
     const value = scores?.[key];
     return (
       Number.isInteger(value) && value! >= MIN_REFERENCE_SCORE && value! <= MAX_REFERENCE_SCORE
