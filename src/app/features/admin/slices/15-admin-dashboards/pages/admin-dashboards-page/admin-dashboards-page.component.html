@@ -61,6 +61,15 @@
       tabindex="0"
       class="tab-panel"
     >
+      <div class="tab-header">
+        <div class="title-row">
+          <generic-title [level]="2">
+            {{ 'admin.dashboards.courses.title' | t }}
+          </generic-title>
+          <app-help-hint [topic]="help.coursesOverview" />
+        </div>
+      </div>
+
       @if (coursesState() === 'loading') {
         <div class="space-y-4" data-testid="courses-loading">
           <generic-skeleton variant="card" />
@@ -113,6 +122,15 @@
       tabindex="0"
       class="tab-panel"
     >
+      <div class="tab-header">
+        <div class="title-row">
+          <generic-title [level]="2">
+            {{ 'admin.dashboards.users.title' | t }}
+          </generic-title>
+          <app-help-hint [topic]="help.usersOverview" />
+        </div>
+      </div>
+
       @if (usersLoading()) {
         <div class="space-y-4" data-testid="users-loading">
           <generic-skeleton variant="card" />
@@ -166,6 +184,15 @@
       tabindex="0"
       class="tab-panel"
     >
+      <div class="tab-header">
+        <div class="title-row">
+          <generic-title [level]="2">
+            {{ 'admin.dashboards.accounting.title' | t }}
+          </generic-title>
+          <app-help-hint [topic]="help.accountingOverview" />
+        </div>
+      </div>
+
       <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.accounting.title' | t">
         <generic-card class="kpi-card">
           <div class="kpi-header">{{ 'admin.dashboards.accounting.totalCoins' | t }}</div>

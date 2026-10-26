@@ -33,7 +33,12 @@ describe('ADMIN_DASHBOARDS_HELP_TOPICS', () => {
     const topicKeys = Object.keys(ADMIN_DASHBOARDS_HELP_TOPICS).sort();
 
     // THEN
-    expect(topicKeys).toEqual(['overview']);
+    expect(topicKeys).toEqual([
+      'accountingOverview',
+      'coursesOverview',
+      'overview',
+      'usersOverview',
+    ]);
   });
 
   for (const topic of topics) {

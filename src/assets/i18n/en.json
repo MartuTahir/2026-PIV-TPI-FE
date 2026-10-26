@@ -11973,6 +11973,24 @@
           "step1": "Dashboards consolidate platform indicators regarding courses, users, and institutional economy.",
           "step2": "You can narrow the metrics using the date filter to analyze a specific time period.",
           "step3": "Data updates reactively integrating catalog, identity, and balance services."
+        },
+        "coursesOverview": {
+          "title": "Course metrics",
+          "step1": "Reflects the status of platform courses and cohorts (active, planned, and finished).",
+          "step2": "Allows evaluating academic distribution to plan teaching capacity and spots.",
+          "step3": "Data is provided by the administrative course catalog and updates automatically."
+        },
+        "usersOverview": {
+          "title": "User metrics",
+          "step1": "Shows the total and active volume of accounts across the institutional platform.",
+          "step2": "Breaks down participation by roles (students, professors, managers) and account statuses.",
+          "step3": "Data is provided by the central identity and users service."
+        },
+        "accountingOverview": {
+          "title": "Economy metrics",
+          "step1": "Consolidates the total circulation of coins and assigned lives across the platform.",
+          "step2": "Compares balances across courses to monitor the health of the reward model.",
+          "step3": "Integrates transactions from the general ledger and administrative wallets."
         }
       }
     }

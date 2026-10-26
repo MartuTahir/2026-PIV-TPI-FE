@@ -11973,6 +11973,24 @@
           "step1": "Os painéis consolidam os indicadores da plataforma sobre cursos, usuários e economia institucional.",
           "step2": "Você pode restringir as métricas usando o filtro de datas para analisar um período específico.",
           "step3": "Os dados são atualizados de forma reativa integrando os serviços de catálogo, identidades e balanços."
+        },
+        "coursesOverview": {
+          "title": "Métricas de cursos",
+          "step1": "Reflete o status dos cursos e turmas da plataforma (ativos, planejados e concluídos).",
+          "step2": "Permite avaliar a distribuição acadêmica para planejar a oferta docente e vagas.",
+          "step3": "Os dados são fornecidos pelo catálogo administrativo de cursos e atualizados automaticamente."
+        },
+        "usersOverview": {
+          "title": "Métricas de usuários",
+          "step1": "Mostra o volume total e ativo de contas na plataforma institucional.",
+          "step2": "Detraha a participação por funções (estudantes, professores, gestores) e status da conta.",
+          "step3": "Os dados são fornecidos pelo serviço central de identidades e usuários."
+        },
+        "accountingOverview": {
+          "title": "Métricas de economia",
+          "step1": "Consolida a circulação total de moedas e o saldo de vidas atribuídas na plataforma.",
+          "step2": "Compara os saldos por curso para monitorar a saúde do modelo de recompensas.",
+          "step3": "Integra as transações do razão geral e carteiras administrativas."
         }
       }
     }

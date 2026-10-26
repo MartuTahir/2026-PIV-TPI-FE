@@ -5,6 +5,14 @@ import type { ADMIN_DASHBOARDS_HELP_TOPICS } from './help-topics';
 const DASHBOARD_SERVICE =
   '2026-PIV-TPI-FE@develop:src/app/features/admin/slices/15-admin-dashboards/data-access/admin-dashboards.service.ts';
 
+/** Course catalog model and data contracts. */
+const COURSE_CATALOG =
+  '2026-PIV-TPI-FE@develop:src/app/features/admin/data-access/admin-course-catalog.service.ts';
+
+/** Identity and user management service. */
+const USER_SERVICE =
+  '2026-PIV-TPI-FE@develop:src/app/features/admin/data-access/admin-users.service.ts';
+
 /** Main template with header title, tabs, and date filters. */
 const DASHBOARD_PAGE =
   '2026-PIV-TPI-FE@develop:src/app/features/admin/slices/15-admin-dashboards/pages/admin-dashboards-page/admin-dashboards-page.component.html';
@@ -20,4 +28,7 @@ export const ADMIN_DASHBOARDS_HELP_SOURCES: Readonly<
   Record<keyof typeof ADMIN_DASHBOARDS_HELP_TOPICS, HelpSources>
 > = {
   overview: [`${DASHBOARD_PAGE} (L1-16)`, `${DASHBOARD_SERVICE} (L1-85)`, OWNER],
+  coursesOverview: [`${DASHBOARD_PAGE} (L56-105)`, `${COURSE_CATALOG} (L1-60)`, OWNER],
+  usersOverview: [`${DASHBOARD_PAGE} (L108-158)`, `${USER_SERVICE} (L1-80)`, OWNER],
+  accountingOverview: [`${DASHBOARD_PAGE} (L161-190)`, `${DASHBOARD_SERVICE} (L80-120)`, OWNER],
 };
