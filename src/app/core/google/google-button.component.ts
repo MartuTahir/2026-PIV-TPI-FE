@@ -38,7 +38,7 @@ import { GoogleButtonText, GoogleIdentityService } from './google-identity.servi
       <div class="face" [attr.inert]="ready() ? '' : null">
         <generic-button
           type="button"
-          variant="ghost"
+          [variant]="variant()"
           [block]="block()"
           [disabled]="busy()"
           (click)="unavailable.emit()"
@@ -149,6 +149,8 @@ export class GoogleButtonComponent {
   /** What Google writes on its own button. */
   readonly gisText = input<GoogleButtonText>('continue_with');
   readonly busy = input(false);
+  /** Look of the themed face: the login keeps the quiet ghost, the account cards use the primary. */
+  readonly variant = input<'ghost' | 'primary'>('ghost');
   /** Full-width button (login form) instead of one that is as wide as its label. */
   readonly block = input(true);
 

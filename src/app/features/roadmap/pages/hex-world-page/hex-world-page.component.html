@@ -516,6 +516,17 @@
             @if (a.description) {
               <p class="hud-text">{{ a.description }}</p>
             }
+            @if (a.challengeId && canPreviewChallenges()) {
+              <generic-button
+                block
+                variant="primary"
+                size="sm"
+                class="hud-btn"
+                (click)="openChallengePreview(a)"
+              >
+                {{ 'hexWorld.viewChallenge' | t }}
+              </generic-button>
+            }
             <p class="hud-hint">
               @if (a.type) {
                 {{ NODE_TYPE_LABEL[a.type] | t }}

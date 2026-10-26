@@ -1,6 +1,7 @@
 import {
   Injectable,
   WritableSignal,
+  computed,
   effect,
   inject,
   linkedSignal,
@@ -50,6 +51,17 @@ export class AccountLinksState {
   readonly secondaryVerified = this.field(me => Boolean(me.secondaryEmailVerified), false);
   readonly googleLinked = this.field(me => Boolean(me.googleLinked), false);
   readonly googleEmail = this.field(me => me.googleEmail ?? null, null);
+  /** The account's main e-mail, to tell when Google is linked with it. */
+  readonly mainEmail = this.field(me => me.email ?? null, null);
+
+  /**
+   * Google is linked with the main e-mail. Then it is not the backup address: the backup
+   * is independent, and saving another one does not unlink Google.
+   */
+  readonly googleOnMainEmail = computed(() => {
+    const google = this.googleEmail()?.trim().toLowerCase();
+    return this.googleLinked() && !!google && google === this.mainEmail()?.trim().toLowerCase();
+  });
 
   constructor() {
     // The cards keep what they showed, which may now be stale: say so instead of freezing quietly.
@@ -74,6 +86,7 @@ export class AccountLinksState {
     this.secondaryVerified.set(Boolean(me.secondaryEmailVerified));
     this.googleLinked.set(Boolean(me.googleLinked));
     this.googleEmail.set(me.googleEmail ?? null);
+    this.mainEmail.set(me.email ?? null);
   }
 
   /** A field that follows each successful read and keeps its last value while a read is pending or fails. */

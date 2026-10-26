@@ -18,7 +18,15 @@
   max-width: 32rem;
 }
 
-/* Embedded: the side panel body already pads the top. */
-app-side-panel .roles {
+/* Embedded: the drawer footer holds the cancel and save buttons. */
+.drawer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+/* Embedded: the drawer body already pads the top. */
+generic-drawer .roles {
   margin-top: 0;
 }

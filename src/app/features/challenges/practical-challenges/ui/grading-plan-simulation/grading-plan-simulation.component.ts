@@ -64,7 +64,8 @@ const scoreDecimalPlaces = (value: string): number => {
     TPipe,
   ],
   templateUrl: './grading-plan-simulation.component.html',
-  styleUrl: './grading-plan-simulation.component.css',
+  // Two sheets so each stays under the per-stylesheet budget.
+  styleUrls: ['./grading-plan-simulation.component.css', './grading-plan-simulation.results.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GradingPlanSimulationComponent {

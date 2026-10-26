@@ -16,8 +16,9 @@ const BALANCE = 'admin.aiConsumption.summary.balance';
  * The remaining amount may be negative when a provider was overspent, and keeps its sign. With a
  * funded total of zero there is nothing to subtract from, so it says that no funds were
  * contributed instead of a negative number. Funded is the last total declared for each provider
- * (zero for one with none); the summary carries the amount, not whether it was declared, so a zero
- * declared on purpose and a zero never declared read the same until the contract tells them apart.
+ * (zero for one with none). Since 4.24.0 the service also counts the providers with usage that
+ * never had their funds declared, so the block can tell them apart instead of reading them as a
+ * declared zero.
  */
 @Component({
   selector: 'app-funds-balance',
@@ -32,6 +33,9 @@ const BALANCE = 'admin.aiConsumption.summary.balance';
         <app-help-hint [topic]="help.providersBalance" />
       </div>
       <p class="hint">{{ balanceKey + '.hint' | t }}</p>
+      @if (undeclaredMessage(); as message) {
+        <p class="undeclared">{{ message }}</p>
+      }
       <ul class="stats" role="list">
         <li class="item">
           <span class="k">{{ balanceKey + '.remaining' | t }}</span>
@@ -67,6 +71,20 @@ export class FundsBalanceComponent {
    * tell a zero the admin declared from one that was never declared: the contract does not say.
    */
   protected readonly noFunds = computed(() => sameUsdAmount(this.balance().fundedUsd, '0'));
+
+  /**
+   * What to say about the providers with usage and no declared funds, or null when there are none.
+   * An older service does not send the count, and that means none.
+   */
+  protected readonly undeclaredMessage = computed(() => {
+    const count = this.balance().undeclaredProviders ?? 0;
+    if (count <= 0) {
+      return null;
+    }
+    return this.i18n.t(count === 1 ? `${BALANCE}.undeclaredOne` : `${BALANCE}.undeclaredMany`, {
+      count,
+    });
+  });
 
   /**
    * An amount in US dollars, rounded to two decimals.
