@@ -15,11 +15,13 @@ import {
   NodeMaterial,
   NewActivity,
   NodeBlockReason,
+  NodeBoundary,
   NodeDetail,
   MissingRule,
   NodeProgress,
   NodeRules,
   RuleGroup,
+  RuleLeaf,
   RuleNode,
   NodeType,
   PrerequisiteMode,
@@ -31,6 +33,8 @@ import {
   UnitMaterial,
   UnlockedNodeDetail,
   CourseMaterials,
+  ITEM_EFFECTS,
+  type ItemEffect,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
 import type { Biome } from '../roadmap/biomes';
@@ -68,7 +72,15 @@ const FRONT_TO_BACKEND_TYPE: Record<NodeType, BackendNodeType> = {
   milestone: 'UNIT',
 };
 
-const BACKEND_TO_FRONT_TYPE: Record<BackendNodeType, NodeType> = {
+/** Backend types the front can draw and edit: every one but the unit boundaries (HU-64). */
+type EditableBackendNodeType = Exclude<BackendNodeType, 'START' | 'END'>;
+
+/** Whether the backend type belongs to the editable catalog (i.e. it is not a boundary). */
+function isEditableBackendNodeType(type: BackendNodeType): type is EditableBackendNodeType {
+  return type !== 'START' && type !== 'END';
+}
+
+const BACKEND_TO_FRONT_TYPE: Record<EditableBackendNodeType, NodeType> = {
   CONTENT: 'theory',
   THEORETICAL_CHALLENGE: 'theoretical-challenge',
   PRACTICAL_CHALLENGE: 'practical-challenge',
@@ -76,14 +88,28 @@ const BACKEND_TO_FRONT_TYPE: Record<BackendNodeType, NodeType> = {
   UNIT: 'milestone',
 };
 
-/** Front node type -> backend node type. */
+/** Backend boundary type -> the marker the front keeps. The editable catalog has no entry. */
+const BACKEND_TO_BOUNDARY: Record<'START' | 'END', NodeBoundary> = {
+  START: 'start',
+  END: 'end',
+};
+
+/**
+ * Front node type -> backend node type. A `NodeType` is the editable catalog, so this never
+ * produces `START`/`END`: a boundary is created by the system, never by the front (HU-64).
+ */
 export function frontNodeTypeToBackend(type: NodeType): BackendNodeType {
   return FRONT_TO_BACKEND_TYPE[type];
 }
 
-/** Backend node type -> front node type. */
-export function backendNodeTypeToFront(type: BackendNodeType): NodeType {
-  return BACKEND_TO_FRONT_TYPE[type];
+/** Backend node type -> front node type; a boundary (`START`/`END`) has none. */
+export function backendNodeTypeToFront(type: BackendNodeType): NodeType | undefined {
+  return isEditableBackendNodeType(type) ? BACKEND_TO_FRONT_TYPE[type] : undefined;
+}
+
+/** Backend boundary type -> front marker; an editable node has none. */
+export function backendNodeTypeToBoundary(type: BackendNodeType): NodeBoundary | undefined {
+  return isEditableBackendNodeType(type) ? undefined : BACKEND_TO_BOUNDARY[type];
 }
 
 const FRONT_TO_BACKEND_ICON_KEY: Record<IconKey, BackendIconKey> = {
@@ -119,16 +145,30 @@ export function backendIconKeyToFront(iconKey: BackendIconKey | undefined): Icon
 }
 
 /**
- * Backend node -> front activity. Editor fields (T-41.2) come from the backend;
- * only `allowedRetries` stays mock-local (retries belong to the Motor, P-23).
+ * Backend node -> front activity. Editor fields (T-41.2) and the challenge parameters
+ * (`allowed_retries`, `time_limit_minutes`) come from the backend.
+ *
+ * A `START`/`END` node (HU-64) becomes a boundary: it keeps its id, name and place, and carries no
+ * `type`, no rules and no challenge, because it is not an activity of the catalog.
  */
 export function backendNodeToActivity(node: BackendNodeResponse): Activity {
+  if (!isEditableBackendNodeType(node.type)) {
+    return {
+      id: node.id,
+      name: node.name,
+      boundary: BACKEND_TO_BOUNDARY[node.type],
+      isMandatory: node.mandatory,
+      positionX: node.positionX ?? 0,
+      positionY: node.positionY ?? 0,
+      sortOrder: node.sortOrder,
+      available: node.available ?? true,
+    };
+  }
   return {
     id: node.id,
     name: node.name,
-    type: backendNodeTypeToFront(node.type),
+    type: BACKEND_TO_FRONT_TYPE[node.type],
     isMandatory: node.mandatory,
-    allowedRetries: 0,
     challengeId: node.challengeId,
     description: node.description,
     difficulty: node.difficulty,
@@ -145,7 +185,64 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     iconKey: backendIconKeyToFront(node.iconKey),
     contentId: node.contentId ?? undefined,
     biome: node.biome,
+    ...availabilityOf(node),
+    ...challengeParametersOf(node),
+    ...itemEffectsOf(node),
+    ...aiUsageOf(node),
   };
+}
+
+/** `uses_ai` of a node; absent (or null) means off, so no `usesAi` key is added. */
+function aiUsageOf(dto: { usesAi?: boolean | null }): { usesAi?: boolean } {
+  return typeof dto.usesAi === 'boolean' ? { usesAi: dto.usesAi } : {};
+}
+
+/**
+ * Effects the node allows, filtered to the closed catalog: the Motor's names are the only ones
+ * that mean something, and an unknown value is dropped instead of reaching the screen.
+ */
+function itemEffectsOf(dto: { allowedItemEffects?: string[] | null }): {
+  allowedItemEffects?: ItemEffect[];
+} {
+  if (!Array.isArray(dto.allowedItemEffects)) return {};
+  const known = dto.allowedItemEffects.filter((effect): effect is ItemEffect =>
+    (ITEM_EFFECTS as readonly string[]).includes(effect),
+  );
+  return { allowedItemEffects: known };
+}
+
+/** Availability window of a unit or a node, as the front keeps it: the ISO-8601 instants verbatim. */
+export interface AvailabilityWindow {
+  availableFrom?: string;
+  availableUntil?: string;
+}
+
+/**
+ * Backend availability window -> front one. Null and absent both mean "no bound", so neither
+ * reaches the screen: the editor must not show an empty field as a configured date.
+ */
+export function availabilityOf(dto: {
+  availableFrom?: string | null;
+  availableUntil?: string | null;
+}): AvailabilityWindow {
+  const window: AvailabilityWindow = {};
+  if (dto.availableFrom) window.availableFrom = dto.availableFrom;
+  if (dto.availableUntil) window.availableUntil = dto.availableUntil;
+  return window;
+}
+
+/**
+ * Challenge parameters of a node -> front ones. Absent means the node sets no override (the Motor
+ * decides), which is why zero is kept and null is dropped: they are different answers.
+ */
+function challengeParametersOf(dto: {
+  allowedRetries?: number | null;
+  timeLimitMinutes?: number | null;
+}): { allowedRetries?: number; timeLimitMinutes?: number } {
+  const parameters: { allowedRetries?: number; timeLimitMinutes?: number } = {};
+  if (typeof dto.allowedRetries === 'number') parameters.allowedRetries = dto.allowedRetries;
+  if (typeof dto.timeLimitMinutes === 'number') parameters.timeLimitMinutes = dto.timeLimitMinutes;
+  return parameters;
 }
 
 /**
@@ -208,11 +305,17 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     xpThreshold: 0,
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),
-    visible: section.visible ?? true,
+    visible: section.isVisible ?? section.visible ?? true,
+    ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
+    ...(section.courseSectionId ? { courseSectionId: section.courseSectionId } : {}),
     ...(mode ? { prerequisiteMode: mode } : {}),
     ...(unitIds.length ? { prerequisiteSectionIds: [...unitIds] } : {}),
     ...(tree ? { rule: tree } : {}),
+    ...availabilityOf(section),
     activities: section.nodes.map(backendNodeToActivity),
+    ...(section.subsections?.length
+      ? { subsections: section.subsections.map(backendSectionToSection) }
+      : {}),
   };
 }
 
@@ -228,7 +331,8 @@ export function backendRoadmapToRoadmap(
 ): Roadmap {
   const sections = dto.sections.map(backendSectionToSection);
   const connections: Connection[] = [];
-  for (const section of dto.sections) {
+  // The nodes of sections and zones at any depth (HU-58): prerequisites are edges like any other
+  for (const section of flattenBackendSections(dto.sections)) {
     for (const node of section.nodes) {
       const rule = fromBackendRule(node.rule);
       // A nested rule may list in its flat field only the top-level nodes: the graph draws every leaf.
@@ -265,16 +369,37 @@ export function backendRoadmapToRoadmap(
   };
 }
 
+/** Backend sections in depth-first order, including zones nested at any depth. */
+function flattenBackendSections(
+  sections: readonly BackendSectionResponse[],
+): BackendSectionResponse[] {
+  return sections.flatMap(section => [
+    section,
+    ...flattenBackendSections(section.subsections ?? []),
+  ]);
+}
+
 /**
- * Front section draft -> backend create/update body. Always carries the biome: the PUT is a
- * full replacement, so leaving it out would turn the section back to meadow.
+ * Front section draft -> backend create/update body. Always carries the biome: the PUT is a full
+ * replacement, so leaving it out would turn the section back to meadow. The availability window
+ * goes the same way, so a caller that knows it must always pass it.
  */
 export function toBackendSectionBody(
   name: string,
   sortOrder: number,
   biome: Biome | undefined,
+  window: AvailabilityWindow = {},
+  parentSectionId?: string,
 ): BackendSectionRequest {
-  return { name, sortOrder, biome: toBackendBiome(biome) };
+  return {
+    name,
+    sortOrder,
+    biome: toBackendBiome(biome),
+    ...(window.availableFrom !== undefined ? { availableFrom: window.availableFrom } : {}),
+    ...(window.availableUntil !== undefined ? { availableUntil: window.availableUntil } : {}),
+    // A zone of a unit (HU-58): the backend only reads it on create
+    ...(parentSectionId ? { parentSectionId } : {}),
+  };
 }
 
 /** Front activity draft -> backend create body (T-41.2 sends the editor fields). */
@@ -295,6 +420,10 @@ export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendN
   if (dto.positionX !== undefined) body.positionX = dto.positionX;
   if (dto.positionY !== undefined) body.positionY = dto.positionY;
   if (dto.biome !== undefined) body.biome = dto.biome;
+  if (dto.availableFrom !== undefined) body.availableFrom = dto.availableFrom;
+  if (dto.availableUntil !== undefined) body.availableUntil = dto.availableUntil;
+  if (dto.allowedRetries !== undefined) body.allowedRetries = dto.allowedRetries;
+  if (dto.timeLimitMinutes !== undefined) body.timeLimitMinutes = dto.timeLimitMinutes;
   return body;
 }
 
@@ -314,6 +443,7 @@ export function toBackendNodePatchBody(changes: {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
+  allowedRetries?: number | null;
 }): BackendNodePatch {
   const body: BackendNodePatch = {};
   if (changes.type !== undefined) body.type = frontNodeTypeToBackend(changes.type);
@@ -330,7 +460,76 @@ export function toBackendNodePatchBody(changes: {
   if (changes.positionX !== undefined) body.positionX = changes.positionX;
   if (changes.positionY !== undefined) body.positionY = changes.positionY;
   if (changes.biome !== undefined) body.biome = changes.biome;
+  if (changes.allowedRetries !== undefined) body.allowedRetries = changes.allowedRetries;
   return body;
+}
+
+/** Fields a partial node update can carry, with only the ones that differ from the saved node. */
+export type NodePatchChanges = Parameters<typeof toBackendNodePatchBody>[0];
+
+/** Lives policy of a challenge saved without one: absent means STANDARD (`Activity.livesPolicy`). */
+const DEFAULT_LIVES_POLICY: LivesPolicy = 'STANDARD';
+
+/**
+ * Node types that have a lives policy: the challenges (T-41.3). The backend rejects it on any other
+ * type, which is why `newNodeFromEditor` never sets one there.
+ */
+const TYPES_WITH_LIVES_POLICY: ReadonlySet<NodeType> = new Set<NodeType>([
+  'theoretical-challenge',
+  'practical-challenge',
+]);
+
+/** A free-text field as the node keeps it: a blank text and an absent one both mean «none». */
+function textOrNone(value: string | undefined): string | undefined {
+  return value?.trim() ? value : undefined;
+}
+
+/**
+ * What a PATCH /nodes/{id} has to change, computed against the saved node: an edit that only
+ * renames it or changes its difficulty travels alone, and an empty result means there is nothing
+ * to write. The window and the limits are absent on purpose — a partial update cannot empty them,
+ * so a change there goes through the full PUT (`replaceBoundaries`).
+ *
+ * Values are compared the way the backend reads them, so the defaults the editor seeds are not
+ * changes: a blank description or link is the same as none (clearing a saved one still goes, as
+ * `''`), STANDARD is the same as no lives policy, and a type without lives never sends one.
+ */
+export function nodePatchFor(dto: NewActivity, current: Activity): NodePatchChanges {
+  const patch: NodePatchChanges = {};
+  if (dto.name !== current.name) patch.name = dto.name;
+  if (dto.type !== current.type) patch.type = dto.type;
+  if (dto.isMandatory !== current.isMandatory) patch.mandatory = dto.isMandatory;
+  if (
+    dto.description !== undefined &&
+    textOrNone(dto.description) !== textOrNone(current.description)
+  ) {
+    patch.description = textOrNone(dto.description) ?? '';
+  }
+  if (dto.challengeId !== undefined && dto.challengeId !== current.challengeId) {
+    patch.challengeId = dto.challengeId;
+  }
+  if (
+    TYPES_WITH_LIVES_POLICY.has(dto.type) &&
+    dto.livesPolicy !== undefined &&
+    dto.livesPolicy !== (current.livesPolicy ?? DEFAULT_LIVES_POLICY)
+  ) {
+    patch.livesPolicy = dto.livesPolicy;
+  }
+  if (dto.iconKey !== undefined && dto.iconKey !== current.iconKey) patch.iconKey = dto.iconKey;
+  if (dto.difficulty !== undefined && dto.difficulty !== current.difficulty) {
+    patch.difficulty = dto.difficulty;
+  }
+  if (
+    dto.resourceUrl !== undefined &&
+    textOrNone(dto.resourceUrl) !== textOrNone(current.resourceUrl)
+  ) {
+    patch.resourceUrl = textOrNone(dto.resourceUrl) ?? '';
+  }
+  if (dto.resourceType !== undefined && dto.resourceType !== current.resourceType) {
+    patch.resourceType = dto.resourceType;
+  }
+  if (dto.biome !== undefined && dto.biome !== current.biome) patch.biome = dto.biome;
+  return patch;
 }
 
 /** Rules editor state -> backend `PATCH /rules` body. */
@@ -354,14 +553,18 @@ export function toBackendRule(rule: RuleNode): BackendRuleNode {
         operands: rule.operands.map(toBackendRule),
         ...(rule.minXp !== undefined ? { minXp: rule.minXp } : {}),
       }
-    : { elementId: rule.elementId };
+    : {
+        elementId: rule.elementId,
+        ...(rule.elementType ? { elementType: rule.elementType } : {}),
+      };
 }
 
 /**
  * Backend rule tree -> front rule tree, only for the shapes this editor knows (groups of nodes or
- * units, with an optional `min_xp` on a group). Anything else — a leaf asking for XP, a negative or
- * fractional `min_xp` — gives `undefined` so the caller falls back to the flat fields instead of
- * showing half a rule.
+ * units, with an optional `min_xp` on a group, and leaves optionally typed `NODE` / `SECTION`).
+ * Anything else — a leaf asking for XP or with another `element_type`, a negative or fractional
+ * `min_xp` — gives `undefined` so the caller falls back to the flat fields instead of showing half
+ * a rule.
  */
 export function fromBackendRule(dto: BackendRuleNode | null | undefined): RuleGroup | undefined {
   const rule = dto ? readRule(dto) : undefined;
@@ -376,7 +579,7 @@ function readRule(dto: unknown): RuleNode | undefined {
     !('operands' in candidate) &&
     !('minXp' in candidate)
   ) {
-    return { elementId: candidate['elementId'] };
+    return readLeaf(candidate['elementId'], candidate['elementType']);
   }
   const op = candidate['op'];
   const operands = candidate['operands'];
@@ -387,6 +590,18 @@ function readRule(dto: unknown): RuleNode | undefined {
   if (minXp === undefined || minXp === null) return { op, operands: read as RuleNode[] };
   if (typeof minXp !== 'number' || !isValidMinXp(minXp)) return undefined;
   return { op, operands: read as RuleNode[], minXp };
+}
+
+/**
+ * A leaf as `toBackendRule` writes it: untyped, or typed when it names another kind of element
+ * than the rule's owner (a unit required by a node). The type is kept, so the next save re-sends
+ * it; an unknown one makes the leaf unreadable rather than silently untyped.
+ */
+function readLeaf(elementId: string, elementType: unknown): RuleLeaf | undefined {
+  if (elementType === undefined || elementType === null) return { elementId };
+  return elementType === 'NODE' || elementType === 'SECTION'
+    ? { elementId, elementType }
+    : undefined;
 }
 
 /** `{ rule }` for an activity when the backend sent a readable tree, nothing otherwise. */
@@ -517,7 +732,8 @@ export function backendNodeDetailToNodeDetail(dto: BackendNodeDetail): NodeDetai
     id: dto.id,
     status: 'unlocked',
     title: dto.title ?? '',
-    type: backendNodeTypeToFront(dto.type ?? 'CONTENT'),
+    // The endpoint only serves content nodes, so a boundary (or an absent type) reads as content.
+    type: (dto.type ? backendNodeTypeToFront(dto.type) : undefined) ?? 'theory',
     isMandatory: dto.mandatory ?? false,
     readByMe: dto.readByMe ?? false,
   };

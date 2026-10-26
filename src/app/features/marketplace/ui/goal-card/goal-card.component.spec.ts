@@ -64,6 +64,25 @@ describe('GoalCardComponent', () => {
     );
   });
 
+  it('clamps a long title to two lines and shows it whole only on the title', () => {
+    const title = 'W'.repeat(150);
+    const root = render({ title });
+    const heading = root.querySelector<HTMLElement>('.goal-title');
+    if (!heading) throw new Error('No goal title');
+
+    expect(heading.textContent?.trim()).toBe(title);
+    expect(heading.getAttribute('title')).toBe(title);
+    expect(root.querySelector('.goal-title-link')?.hasAttribute('title')).toBe(false);
+    // An unbroken title wraps first, so the clamp can cut it at the second line.
+    const style = getComputedStyle(heading);
+    expect(style.overflowWrap).toBe('anywhere');
+    expect(style.overflow).toBe('hidden');
+    // jsdom resolves the reserved `2lh` height to pixels, so the clamp is checked instead.
+    expect(style.display).toBe('-webkit-box');
+    expect(style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+    expect(style.getPropertyValue('line-clamp')).toBe('2');
+  });
+
   it('groups the thousands of the confirmed and target amounts (G11)', () => {
     fixture.componentRef.setInput('goal', {
       ...mockGoal,
@@ -123,6 +142,25 @@ describe('GoalCardComponent', () => {
     clickAction('Descartar borrador');
     expect(publishedId).toBe(42);
     expect(discardedId).toBe(42);
+  });
+
+  it('turns only the pressed action into its busy text while the card is busy', () => {
+    fixture.componentRef.setInput('goal', { ...mockGoal, status: 'DRAFT' });
+    fixture.detectChanges();
+
+    clickAction('Publicar meta');
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+
+    expect(actionLabels()).toContain('Publicando…');
+    expect(actionLabels()).toContain('Descartar borrador');
+    expect(actionLabels()).not.toContain('Publicar meta');
+
+    fixture.componentRef.setInput('busy', false);
+    fixture.detectChanges();
+
+    expect(actionLabels()).toContain('Publicar meta');
+    expect(actionLabels()).not.toContain('Publicando…');
   });
 
   it.each(['FUNDED', 'SETTLING', 'FAILED', 'CANCELLED', 'FORFEITING'] as const)(

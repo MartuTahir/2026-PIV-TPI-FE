@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="case-editor-title">
+  <span class="tpi-sr-only" role="status">
+    @if (detail.isLoading() && !detail.value()) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <h2 id="case-editor-title">
       {{
@@ -153,7 +158,7 @@
     >
       <div class="section">
         <p class="hint">{{ 'courses.calibration.caseEditor.scoresHint' | t }}</p>
-        @for (key of dimensions; track key) {
+        @for (key of dimensions(); track key) {
           <fieldset class="score">
             <legend>{{ dimensionLabel(key) }}</legend>
             <div class="field score-value" [attr.data-field]="'score.' + key">
@@ -185,8 +190,12 @@
 
     <div class="feedback" aria-live="polite">
       @if (saveError()) {
-        <generic-callout tone="danger" [title]="'courses.calibration.caseEditor.errors.title' | t">
-          {{ 'courses.calibration.caseEditor.errors.generic' | t }}
+        <generic-callout
+          tone="danger"
+          [live]="false"
+          [title]="'courses.calibration.caseEditor.errors.title' | t"
+        >
+          {{ saveErrorKey() | t }}
         </generic-callout>
       }
     </div>

@@ -31,7 +31,11 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
-import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import { inlineErrors } from '../../data-access/challenge-error-message';
+import {
+  challengeMutationErrorKey,
+  challengePublicationErrorKey,
+} from '../../data-access/challenge-page-errors';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
 
 import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
@@ -69,6 +73,7 @@ import {
   toDateTimeLocal,
   baseXpFor,
   settingsContext,
+  xpRangeFor,
 } from '../../utils/challenge-authoring.util';
 
 /**
@@ -179,6 +184,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       this.retries(),
       this.approvalThreshold(),
       baseXpFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
+      xpRangeFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
     ),
   );
 
@@ -335,47 +341,47 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
 
     // With a future opening date the author chooses: open now (default) or keep the date.
     const mode = this.scheduledOpening() ? (opening ?? 'NOW') : undefined;
-    this.service.updateChallengeStatus(id, 'PUBLISHED', mode).subscribe({
-      next: published => {
-        if (mode === 'NOW') {
-          // The engine moved the opening date to now: the form must not send the old one back.
-          this.opensAt.set('');
-          this.loadedOpensAt.set(null);
-          this.snapshotDraft();
-        }
-        // Hide the action using the PATCH response, without waiting for a fresh GET.
-        this.catalogResource.value.update(catalog =>
-          catalog
-            ? { ...catalog, status: published.status, currentVersion: published.currentVersion }
-            : catalog,
-        );
-        this.publishSuccessMessage.set(this.i18n.t('challengeForm.publishSuccess'));
-        this.publishing.set(false);
-        this.versionsResource.reload();
-        this.catalogResource.reload();
-        afterNextRender(
-          () =>
-            this.host.nativeElement
-              .querySelector<HTMLElement>('generic-callout[role="status"][tabindex="-1"]')
-              ?.focus(),
-          { injector: this.injector },
-        );
-      },
-      error: (err: unknown) => {
-        this.publishing.set(false);
-        this.publishError.set(
-          challengeErrorMessage(err, this.i18n.t('challengeForm.errors.publish')),
-        );
-        afterNextRender(
-          () => {
-            this.host.nativeElement
-              .querySelector<HTMLElement>('section[data-form-view="publish"] [role="alert"]')
-              ?.focus();
-          },
-          { injector: this.injector },
-        );
-      },
-    });
+    this.service
+      .updateChallengeStatus(id, 'PUBLISHED', mode, { context: inlineErrors() })
+      .subscribe({
+        next: published => {
+          if (mode === 'NOW') {
+            // The engine moved the opening date to now: the form must not send the old one back.
+            this.opensAt.set('');
+            this.loadedOpensAt.set(null);
+            this.snapshotDraft();
+          }
+          // Hide the action using the PATCH response, without waiting for a fresh GET.
+          this.catalogResource.value.update(catalog =>
+            catalog
+              ? { ...catalog, status: published.status, currentVersion: published.currentVersion }
+              : catalog,
+          );
+          this.publishSuccessMessage.set(this.i18n.t('challengeForm.publishSuccess'));
+          this.publishing.set(false);
+          this.versionsResource.reload();
+          this.catalogResource.reload();
+          afterNextRender(
+            () =>
+              this.host.nativeElement
+                .querySelector<HTMLElement>('generic-callout[role="status"][tabindex="-1"]')
+                ?.focus(),
+            { injector: this.injector },
+          );
+        },
+        error: (err: unknown) => {
+          this.publishing.set(false);
+          this.publishError.set(this.i18n.t(challengePublicationErrorKey(err)));
+          afterNextRender(
+            () => {
+              this.host.nativeElement
+                .querySelector<HTMLElement>('section[data-form-view="publish"] [role="alert"]')
+                ?.focus();
+            },
+            { injector: this.injector },
+          );
+        },
+      });
   }
 
   /** Title of the challenge as saved in the backend (does not mutate while editing in the form) */
@@ -761,7 +767,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.errorMessage.set(
           keys.length
             ? keys.map(key => this.i18n.t(key)).join(' ')
-            : challengeErrorMessage(err, this.i18n.t('challengeForm.errors.update')),
+            : this.i18n.t(challengeMutationErrorKey(err, 'challengeForm.errors.update')),
         );
         if (refusal?.fields.length) {
           this.focusFirstInvalidField();

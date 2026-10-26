@@ -32,6 +32,7 @@ interface BadgesCatalogInternals {
 
 describe('Feature: Badges Catalog (BDD)', (): void => {
   let fixture: ComponentFixture<BadgesCatalogPageComponent>;
+  let harness: RouterTestingHarness;
   let component: BadgesCatalogPageComponent;
   let httpTesting: HttpTestingController;
 
@@ -71,6 +72,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           useValue: {
             courseCohortId: signal(COURSE_ID),
             sections: signal([]),
+            roadmapStatus: signal('ready'),
             open: (): void => undefined,
           },
         },
@@ -78,7 +80,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
     }).compileComponents();
 
     httpTesting = TestBed.inject(HttpTestingController);
-    const harness = await RouterTestingHarness.create();
+    harness = await RouterTestingHarness.create();
     component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
 
     // Flush initial catalog query triggered on navigation
@@ -90,6 +92,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
       timestamp: '2026-10-06T00:00:00Z',
     };
     initReq.flush(envelope);
+    await harness.fixture.whenStable();
 
     fixture = {
       detectChanges: (): void => harness.detectChanges(),
@@ -115,7 +118,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
       });
 
       describe('When submitting the form and POST /api/roadmap/courses/{courseId}/badges is sent', (): void => {
-        it('Then catalog refreshes and form closes', (): void => {
+        it('Then catalog refreshes and form closes', async (): Promise<void> => {
           const comp = component as unknown as BadgesCatalogInternals;
           comp.submit(new Event('submit'));
           fixture.detectChanges();
@@ -151,6 +154,9 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           };
           postReq.flush(postEnvelope);
 
+          // Resource reload dispatches its GET on Angular's next synchronization.
+          TestBed.tick();
+
           // Component refreshes catalog via GET
           const refreshReq = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges`);
           expect(refreshReq.request.method).toBe('GET');
@@ -161,6 +167,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
             timestamp: '2026-10-06T00:00:00Z',
           };
           refreshReq.flush(refreshEnvelope);
+          await harness.fixture.whenStable();
           fixture.detectChanges();
 
           const root = fixture.nativeElement as HTMLElement;

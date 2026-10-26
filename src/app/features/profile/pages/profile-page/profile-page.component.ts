@@ -15,7 +15,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { Observable, catchError, of, switchMap } from 'rxjs';
@@ -43,6 +42,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../core/accent/accent.service';
+import { LocalDayPipe } from '../../../../core/format';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
@@ -52,6 +52,9 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { NoticeDotComponent } from '../../../../core/ui/notice-dot/notice-dot.component';
+import { CreateWhitelistRequest } from '../../../admin/data-access/admin-users.model';
+import { AccountLinksState } from '../../data-access/account-links.state';
+import { whitelistRequestErrorMessage } from '../../data-access/whitelist-request-error';
 import {
   DESCRIPTION_MAX_LENGTH,
   UpdateProfileDetailsRequest,
@@ -64,17 +67,12 @@ import {
   ProfileService,
   StudentEnrollment,
 } from '../../data-access/profile.service';
-import {
-  defaultNotificationPreferences,
-  NotificationPreferenceKey,
-} from '../../data-access/notification-preferences.service';
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
-import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
+import { LinkedProvidersPanelComponent } from '../linked-providers-panel/linked-providers-panel.component';
 import { BannerCropDialogComponent } from '../../ui/banner-crop-dialog/banner-crop-dialog.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
-import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PROFILE_HELP_TOPICS } from '../../help-topics';
@@ -83,6 +81,7 @@ import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profi
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
 import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
+import { WhitelistRequestDrawerComponent } from '../../ui/whitelist-request-drawer/whitelist-request-drawer.component';
 import { TrustedDevicesPanelComponent } from '../../ui/trusted-devices-card/trusted-devices-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { DyslexiaModeService } from '../../../../core/a11y/dyslexia-mode.service';
@@ -93,7 +92,6 @@ import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-te
 import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
 import { TermsSectionChangeComponent } from '../../../auth/ui/terms-section-change/terms-section-change.component';
 import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
-import { PersonalNotificationPreferencesComponent } from '../../../notifications/ui/personal-notification-preferences/personal-notification-preferences.component';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -124,7 +122,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
-    DatePipe,
+    LocalDayPipe,
     GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
@@ -142,7 +140,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     TPipe,
     LanguageSwitcherComponent,
     AccentPickerComponent,
-    LinkedProvidersComponent,
+    LinkedProvidersPanelComponent,
     GoogleAccountPanelComponent,
     SecondaryEmailPanelComponent,
     TotpPanelComponent,
@@ -150,7 +148,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
     AccessHistoryPanelComponent,
-    ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileActivityCardComponent,
     HelpHintComponent,
@@ -161,7 +158,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     NoticeDotComponent,
     BannerCropDialogComponent,
     ChangePasswordFormComponent,
-    PersonalNotificationPreferencesComponent,
+    WhitelistRequestDrawerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -176,6 +173,8 @@ export class ProfilePageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly profileService = inject(ProfileService);
+  /** The Google and backup-email panels read the `/me` this page already loaded from here. */
+  private readonly accountLinks = inject(AccountLinksState);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
@@ -187,17 +186,27 @@ export class ProfilePageComponent {
   private readonly toast = inject(ToastService);
   readonly permissions = inject(PermissionsService);
 
+  /** `undefined` while loading, `null` when `/me` could not be read (the page offers a retry). */
   protected readonly me = signal<MeResponse | null | undefined>(undefined);
+  /** Coming back from /profile/sessions: land on the card the user left from, not the top. */
+  private returnToSessions = false;
 
   /** Student enrollments: `undefined` until loaded, `null` if the request failed. */
   protected readonly enrollments = signal<StudentEnrollment[] | null | undefined>(undefined);
   protected readonly enrollmentsLoading = signal(false);
-  /** Pending whitelist requests for admins; `null` while unknown. */
-  protected readonly pendingRequests = signal<number | null>(null);
-  protected readonly notificationPreferences = signal(defaultNotificationPreferences());
-  protected readonly notificationPreferencesLoading = signal(true);
-  protected readonly notificationPreferenceSaving = signal<NotificationPreferenceKey | null>(null);
-  protected readonly notificationPreferencesError = signal('');
+  /**
+   * Per-status counts of the whitelist review queue, read only by whoever may manage it.
+   * Asking for the counts keeps the page from downloading the whole queue just to count it.
+   */
+  protected readonly pendingSummary = this.permissions.can('manageWhitelist')
+    ? this.profileService.whitelistRequestsSummaryResource()
+    : null;
+  /** Pending whitelist requests for admins; `null` while loading or after a failure. */
+  protected readonly pendingRequests = computed(() =>
+    this.pendingSummary?.hasValue() ? this.pendingSummary.value().pending : null,
+  );
+  /** The count could not be read: the notice says so and offers a retry instead of vanishing. */
+  protected readonly pendingRequestsFailed = computed(() => !!this.pendingSummary?.error());
 
   /** The extended profile. A failed load leaves it without a value: its parts are then left out. */
   private readonly detailsResource = this.profileService.profileDetailsResource();
@@ -327,6 +336,10 @@ export class ProfilePageComponent {
   protected readonly revokeConfirmOpen = signal(false);
   protected readonly revoking = signal(false);
   protected readonly photoRemoveConfirmOpen = signal(false);
+
+  protected readonly whitelistRequestOpen = signal(false);
+  protected readonly whitelistSaving = signal(false);
+  protected readonly whitelistError = signal<string | null>(null);
   protected readonly bannerRemoveConfirmOpen = signal(false);
   protected readonly passwordOpen = signal(false);
   protected readonly logoutConfirmOpen = signal(false);
@@ -380,13 +393,10 @@ export class ProfilePageComponent {
   constructor() {
     const query = inject(ActivatedRoute).snapshot.queryParamMap;
     const requestedTab = query.get('tab');
-    // Coming back from /profile/sessions: land on the card the user left from, not the top.
-    let returnToSessions = requestedTab === 'security' && query.get('section') === 'sessions';
+    this.returnToSessions = requestedTab === 'security' && query.get('section') === 'sessions';
     if (requestedTab && ['account', 'appearance', 'security'].includes(requestedTab)) {
       this.activeTab.set(requestedTab);
     }
-
-    this.loadNotificationPreferences();
 
     // The dot on the security tab is drawn by CSS, which a screen reader does not announce: the
     // tab points to a visually hidden sentence for as long as there is news.
@@ -420,95 +430,11 @@ export class ProfilePageComponent {
     });
     this.destroyRef.onDestroy(() => this.accentService.discardPreview());
 
-    this.profileService
-      .me()
-      .pipe(
-        catchError(() => of(null)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(me => {
-        this.me.set(me);
-        if (me?.role === 'STUDENT') this.loadEnrollments();
-        if (me && returnToSessions) {
-          // Only on arrival: a later refresh of `me` must not yank the page back to the card.
-          returnToSessions = false;
-          afterNextRender(
-            () =>
-              document
-                .getElementById('profile-sessions-title')
-                ?.closest('generic-card')
-                ?.scrollIntoView({ block: 'center' }),
-            { injector: this.injector },
-          );
-        }
-      });
-
-    if (this.permissions.can('manageWhitelist')) {
-      this.profileService
-        .whitelistRequests()
-        .pipe(
-          catchError(() => of(null)),
-          takeUntilDestroyed(this.destroyRef),
-        )
-        .subscribe(requests =>
-          this.pendingRequests.set(
-            requests ? requests.filter(request => request.status === 'PENDING').length : null,
-          ),
-        );
-    }
+    this.loadMe();
   }
 
-  protected changeNotificationPreference(key: NotificationPreferenceKey, enabled: boolean): void {
-    if (this.notificationPreferenceSaving()) return;
-    const previous = this.notificationPreferences()[key];
-    this.notificationPreferences.update(current => ({ ...current, [key]: enabled }));
-    this.notificationPreferencesError.set('');
-    this.notificationPreferenceSaving.set(key);
-    this.profileService.updateNotificationPreference(key, enabled).subscribe({
-      next: response => {
-        this.notificationPreferences.update(current => {
-          const next = { ...current };
-          for (const preference of response.preferences) {
-            next[preference.key] = preference.enabled;
-          }
-          return next;
-        });
-        this.notificationPreferenceSaving.set(null);
-      },
-      error: (error: unknown) => {
-        this.notificationPreferences.update(current => ({ ...current, [key]: previous }));
-        this.notificationPreferenceSaving.set(null);
-        this.notificationPreferencesError.set(this.notificationPreferenceError(error, false));
-      },
-    });
-  }
-
-  private loadNotificationPreferences(): void {
-    this.profileService.notificationPreferences().subscribe({
-      next: response => {
-        const preferences = { ...defaultNotificationPreferences() };
-        for (const preference of response.preferences) {
-          preferences[preference.key] = preference.enabled;
-        }
-        this.notificationPreferences.set(preferences);
-        this.notificationPreferencesLoading.set(false);
-      },
-      error: (error: unknown) => {
-        this.notificationPreferencesLoading.set(false);
-        this.notificationPreferencesError.set(this.notificationPreferenceError(error, true));
-      },
-    });
-  }
-
-  private notificationPreferenceError(error: unknown, isLoad: boolean): string {
-    if (error instanceof ApiError && error.slug === 'validation') {
-      return this.i18n.t('profile.notificationPreferences.errors.invalid');
-    }
-    return this.i18n.t(
-      isLoad
-        ? 'profile.notificationPreferences.errors.load'
-        : 'profile.notificationPreferences.errors.save',
-    );
+  protected retryPendingRequests(): void {
+    this.pendingSummary?.reload();
   }
 
   protected setTheme(theme: string): void {
@@ -547,7 +473,7 @@ export class ProfilePageComponent {
     this.showAccentToast('info', this.i18n.t('profile.appearance.resetDone'));
   }
 
-  private loadEnrollments(): void {
+  protected loadEnrollments(): void {
     this.enrollmentsLoading.set(true);
     this.profileService
       .myEnrollments()
@@ -742,6 +668,32 @@ export class ProfilePageComponent {
     });
   }
 
+  /** Sends the professor's request to enable another teacher's email, then closes the drawer. */
+  protected sendWhitelistRequest(request: CreateWhitelistRequest): void {
+    if (this.whitelistSaving()) return;
+    this.whitelistSaving.set(true);
+    this.whitelistError.set(null);
+    this.profileService.createWhitelistRequest(request).subscribe({
+      next: () => {
+        this.whitelistSaving.set(false);
+        this.whitelistRequestOpen.set(false);
+        this.toast.success(
+          this.i18n.t('profile.whitelistRequest.sentTitle'),
+          this.i18n.t('profile.whitelistRequest.sent'),
+        );
+      },
+      error: (error: unknown) => {
+        this.whitelistSaving.set(false);
+        this.whitelistError.set(whitelistRequestErrorMessage(error, this.i18n));
+      },
+    });
+  }
+
+  protected openWhitelistRequest(): void {
+    this.whitelistError.set(null);
+    this.whitelistRequestOpen.set(true);
+  }
+
   /** Navigates to an in-app route from a button, which renders no link of its own. */
   protected navigate(url: string): void {
     void this.router.navigateByUrl(url);
@@ -778,20 +730,23 @@ export class ProfilePageComponent {
 
   /**
    * Reading the current version counts as seeing it: a non-blocking one the caller had not seen is
-   * marked, so its dot goes out. Silent on purpose - nothing was asked of the caller, so a failure
-   * here is not worth an error; the notice just stays until the next read.
+   * marked, so its dot goes out. Nothing was asked of the caller, so a failure here is only a soft
+   * warning: the notice just stays until the next read.
    */
   protected markCurrentSeen(): void {
     const current = this.currentUnseen();
     if (!current || this.currentNoticeMarking()) return;
     this.currentNoticeMarking.set(true);
-    this.termsService.dismissTermsNotice(current.versionCode).subscribe({
+    this.termsService.dismissTermsNotice(current.versionCode, { quiet: true }).subscribe({
       next: () => {
         this.currentNoticeMarking.set(false);
         this.me.update(me => (me ? { ...me, termsLastSeenVersion: current.versionCode } : me));
         this.termsSync.check({ own: true });
       },
-      error: () => this.currentNoticeMarking.set(false),
+      error: () => {
+        this.currentNoticeMarking.set(false);
+        this.toast.warning(this.i18n.t('profile.terms.noticeNotSaved'));
+      },
     });
   }
 
@@ -912,13 +867,57 @@ export class ProfilePageComponent {
     });
   }
 
+  /**
+   * Reads `/me` for the page; a failure leaves `me` null so the page says so and offers a retry.
+   * Quiet: that empty state is the message, a toast on top would repeat it.
+   */
+  private loadMe(): void {
+    this.profileService
+      .me({ quiet: true })
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(me => {
+        this.me.set(me);
+        if (me) this.accountLinks.seed(me);
+        if (me?.role === 'STUDENT') this.loadEnrollments();
+        if (me && this.returnToSessions) {
+          // Only on arrival: a later refresh of `me` must not yank the page back to the card.
+          this.returnToSessions = false;
+          afterNextRender(
+            () =>
+              document
+                .getElementById('profile-sessions-title')
+                ?.closest('generic-card')
+                ?.scrollIntoView({ block: 'center' }),
+            { injector: this.injector },
+          );
+        }
+      });
+  }
+
+  /** Reads the profile again after a failed load, without reloading the browser. */
+  protected retryMe(): void {
+    this.me.set(undefined);
+    this.loadMe();
+  }
+
   /** Reloads `/me` after accepting ahead of time, so `termsVersion` reflects it right away. */
   private refreshMe(): void {
     this.profileService
-      .me()
-      .pipe(catchError(() => of(null)))
+      .me({ quiet: true })
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe(me => {
-        if (me) this.me.set(me);
+        if (me) {
+          this.me.set(me);
+          this.accountLinks.seed(me);
+        } else {
+          this.toast.warning(this.i18n.t('profile.terms.refreshFailed'));
+        }
       });
   }
 

@@ -1,17 +1,21 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   afterNextRender,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../i18n';
 import { GoogleButtonText, GoogleIdentityService } from './google-identity.service';
 
 /**
@@ -34,7 +38,7 @@ import { GoogleButtonText, GoogleIdentityService } from './google-identity.servi
       <div class="face" [attr.inert]="ready() ? '' : null">
         <generic-button
           type="button"
-          variant="primary"
+          [variant]="variant()"
           [block]="block()"
           [disabled]="busy()"
           (click)="unavailable.emit()"
@@ -133,6 +137,11 @@ import { GoogleButtonText, GoogleIdentityService } from './google-identity.servi
 })
 export class GoogleButtonComponent {
   private readonly google = inject(GoogleIdentityService);
+  private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+  private started = false;
+  /** Names Google's button again; set once it is being watched. */
+  private rename: (() => void) | null = null;
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
 
   /** What the stand-in button says, and what the screen reader announces. */
@@ -140,6 +149,8 @@ export class GoogleButtonComponent {
   /** What Google writes on its own button. */
   readonly gisText = input<GoogleButtonText>('continue_with');
   readonly busy = input(false);
+  /** Look of the themed face: the login keeps the quiet ghost, the account cards use the primary. */
+  readonly variant = input<'ghost' | 'primary'>('ghost');
   /** Full-width button (login form) instead of one that is as wide as its label. */
   readonly block = input(true);
 
@@ -152,11 +163,55 @@ export class GoogleButtonComponent {
 
   constructor() {
     afterNextRender(() => {
-      if (!this.google.configured) return;
-      this.google
-        .render(this.host().nativeElement, this.gisText(), value => this.credential.emit(value))
-        .then(() => this.ready.set(true))
-        .catch(() => this.ready.set(false));
+      this.started = true;
+      this.draw();
+      this.keepGoogleButtonNamed();
     });
+    // Google paints its button in the language it is given, so it is drawn again when the
+    // person changes language. The first run only subscribes: `afterNextRender` does the first draw.
+    effect(() => {
+      this.i18n.lang();
+      if (this.started) untracked(() => this.draw());
+    });
+    effect(() => {
+      this.label();
+      untracked(() => this.rename?.());
+    });
+  }
+
+  /**
+   * Google writes its own text on its button, in the language of the person's Google account or
+   * browser, whatever `locale` it is given. Ours is out of the a11y tree once Google's covers it,
+   * so the name a screen reader says is Google's. This gives Google's button the app's label
+   * (`label()`), and again every time Google draws its button anew.
+   */
+  private keepGoogleButtonNamed(): void {
+    const host = this.host().nativeElement;
+    const name = (): void => {
+      const target = host.querySelector<HTMLElement>('[role="button"], iframe, button');
+      if (!target) return;
+      target.setAttribute('aria-label', this.label());
+      if (target.tagName === 'IFRAME') target.setAttribute('title', this.label());
+    };
+    name();
+    if (typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(name);
+    observer.observe(host, { childList: true, subtree: true });
+    this.destroyRef.onDestroy(() => observer.disconnect());
+    // The label can change with the language: the effect below names the button again.
+    this.rename = name;
+  }
+
+  private draw(): void {
+    if (!this.google.configured) return;
+    this.google
+      .render(
+        this.host().nativeElement,
+        this.gisText(),
+        value => this.credential.emit(value),
+        this.i18n.lang(),
+      )
+      .then(() => this.ready.set(true))
+      .catch(() => this.ready.set(false));
   }
 }

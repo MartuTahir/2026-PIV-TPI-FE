@@ -1,14 +1,20 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { EMPTY, of } from 'rxjs';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { TheoryItemType } from '../../data-access/theory-bank.models';
+import { OpenAnswerRubricService } from '../../data-access/open-answer-rubric.service';
+import { TheoryItem, TheoryItemType } from '../../data-access/theory-bank.models';
+import { provideOpenAnswerRubricStub } from '../open-answer-criterion/open-answer-criterion.testing';
 import { TheoryItemFormComponent } from './theory-item-form.component';
 
 describe('TheoryItemFormComponent authoring operations', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n(), provideRouter([]), ...provideOpenAnswerRubricStub()],
+    });
   });
 
   const render = (type: TheoryItemType): TheoryItemFormComponent => {
@@ -19,16 +25,15 @@ describe('TheoryItemFormComponent authoring operations', () => {
     return fixture.componentInstance;
   };
 
+  // HU122: one row per pair; the answers after the pairs are the distractors.
   const matching = (): TheoryItemFormComponent => {
     const form = render('MATCHING');
     form.matchingLeft.set(['TCP', 'UDP']);
     form.matchingRight.set(['Reliable', 'Datagrams']);
-    form.setMatchingPair('TCP', 'Reliable');
-    form.setMatchingPair('UDP', 'Datagrams');
     return form;
   };
 
-  it('shows the saved pairs chosen when a matching question opens', () => {
+  const savedMatching = (): TheoryItemFormComponent => {
     const fixture = TestBed.createComponent(TheoryItemFormComponent);
     fixture.componentRef.setInput('type', 'MATCHING');
     fixture.componentRef.setInput('item', {
@@ -40,7 +45,7 @@ describe('TheoryItemFormComponent authoring operations', () => {
       type: 'MATCHING',
       authorId: 'prof-1',
       createdAt: '2026-09-01T10:00:00Z',
-      payload: { left: ['TCP', 'UDP'], right: ['Reliable', 'Datagrams'] },
+      payload: { left: ['TCP', 'UDP'], right: ['Connectionless', 'Datagrams', 'Reliable'] },
       criterion: {
         pairs: [
           { left: 'TCP', right: 'Reliable' },
@@ -49,90 +54,104 @@ describe('TheoryItemFormComponent authoring operations', () => {
       },
     });
     fixture.detectChanges();
+    return fixture.componentInstance;
+  };
 
-    const selects = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLSelectElement>(
-      '.pair-select',
-    );
-    expect(Array.from(selects, select => select.value)).toEqual(['Reliable', 'Datagrams']);
+  it('HU122: opens a saved matching question with each answer beside its concept', () => {
+    const form = savedMatching();
+    expect(form.matchingRight()).toEqual(['Reliable', 'Datagrams', 'Connectionless']);
+    expect(form.matchingPairs()).toEqual([
+      { left: 'TCP', right: 'Reliable' },
+      { left: 'UDP', right: 'Datagrams' },
+    ]);
   });
 
-  it('adds a matching concept without losing existing pairs', () => {
-    const form = matching();
-    form.addMatchingLeft();
-    expect(form.matchingLeft()).toEqual(['TCP', 'UDP', '']);
-    expect(form.getMatchedRightFor('TCP')).toBe('Reliable');
-    expect(form.getMatchedRightFor('UDP')).toBe('Datagrams');
-  });
-
-  it('removes a concept and only the pairs belonging to that concept', () => {
-    const form = matching();
-    form.removeMatchingLeft(0);
+  it('HU122: keeps the saved order of the answers while they do not change', () => {
+    const form = savedMatching();
+    form.statement.set('Match each protocol with what it does');
     expect(form.buildRequest().payload).toEqual({
-      left: ['UDP'],
-      right: ['Reliable', 'Datagrams'],
+      left: ['TCP', 'UDP'],
+      right: ['Connectionless', 'Datagrams', 'Reliable'],
     });
-    expect(form.buildRequest().criterion).toEqual({ pairs: [{ left: 'UDP', right: 'Datagrams' }] });
-    expect(form.getMatchedRightFor('TCP')).toBe('');
   });
 
-  it('renames a concept while keeping its correct definition', () => {
+  it('HU122: shuffles the answers of new pairs, so their order does not give the pairs away', () => {
+    const form = matching();
+    form.matchingLeft.set(['A', 'B', 'C']);
+    form.matchingRight.set(['1', '2', '3']);
+    const payload = form.buildRequest().payload as { right: string[] };
+    expect([...payload.right].sort()).toEqual(['1', '2', '3']);
+    expect(payload.right).not.toEqual(['1', '2', '3']);
+    expect(form.buildRequest().criterion).toEqual({
+      pairs: [
+        { left: 'A', right: '1' },
+        { left: 'B', right: '2' },
+        { left: 'C', right: '3' },
+      ],
+    });
+  });
+
+  it('HU122: adds a pair before the distractors, without moving the existing pairs', () => {
+    const form = matching();
+    form.addMatchingDistractor();
+    form.updateMatchingDistractor(0, 'Encrypted');
+    form.addMatchingPair();
+    expect(form.matchingLeft()).toEqual(['TCP', 'UDP', '']);
+    expect(form.matchingRight()).toEqual(['Reliable', 'Datagrams', '', 'Encrypted']);
+    expect(form.matchingPairs()[0]).toEqual({ left: 'TCP', right: 'Reliable' });
+  });
+
+  it('HU122: removes a pair with its answer and leaves the distractors alone', () => {
+    const form = matching();
+    form.addMatchingDistractor();
+    form.updateMatchingDistractor(0, 'Encrypted');
+    form.removeMatchingPair(0);
+    expect(form.matchingLeft()).toEqual(['UDP']);
+    expect(form.matchingRight()).toEqual(['Datagrams', 'Encrypted']);
+    expect(form.matchingPairs()).toEqual([{ left: 'UDP', right: 'Datagrams' }]);
+  });
+
+  it('HU122: renames a concept or an answer and the pair follows it', () => {
     const form = matching();
     form.updateMatchingLeft(0, 'Transmission Control Protocol');
-    expect(form.getMatchedRightFor('Transmission Control Protocol')).toBe('Reliable');
-    expect(form.getMatchedRightFor('TCP')).toBe('');
-    expect(form.getMatchedRightFor('UDP')).toBe('Datagrams');
-    expect(form.buildRequest().criterion).toMatchObject({
+    form.updateMatchingRight(0, 'Ordered and reliable');
+    expect(form.buildRequest().criterion).toEqual({
       pairs: [
-        { left: 'Transmission Control Protocol', right: 'Reliable' },
+        { left: 'Transmission Control Protocol', right: 'Ordered and reliable' },
         { left: 'UDP', right: 'Datagrams' },
       ],
     });
   });
 
-  it('adds a definition without changing current matching choices', () => {
+  it('HU122: removes a distractor without touching the pairs', () => {
     const form = matching();
-    form.addMatchingRight();
-    expect(form.matchingRight()).toEqual(['Reliable', 'Datagrams', '']);
-    expect(form.matchingPairs()).toHaveLength(2);
-    expect(form.getMatchedRightFor('TCP')).toBe('Reliable');
+    form.addMatchingDistractor();
+    form.updateMatchingDistractor(0, 'Encrypted');
+    form.removeMatchingDistractor(0);
+    expect(form.matchingRight()).toEqual(['Reliable', 'Datagrams']);
   });
 
-  it('removes a definition and clears pairs that refer to it', () => {
+  it('HU122: marks a pair without its answer as incomplete', () => {
     const form = matching();
-    form.removeMatchingRight(1);
-    expect(form.matchingRight()).toEqual(['Reliable']);
-    expect(form.getMatchedRightFor('UDP')).toBe('');
-    expect(form.getMatchedRightFor('TCP')).toBe('Reliable');
+    form.updateMatchingRight(1, '');
     expect(form.isComplete()).toBe(false);
   });
 
-  it('renames a definition without leaving stale values in the correction key', () => {
+  it('HU122: a distractor left blank does not stop the question from saving, and is not sent', () => {
     const form = matching();
-    form.updateMatchingRight(0, 'Ordered and reliable');
-    expect(form.getMatchedRightFor('TCP')).toBe('Ordered and reliable');
-    expect(form.getMatchedRightFor('UDP')).toBe('Datagrams');
-    expect(form.buildRequest().payload).toMatchObject({
-      right: ['Ordered and reliable', 'Datagrams'],
-    });
-  });
+    form.addMatchingDistractor();
+    form.addMatchingDistractor();
+    form.updateMatchingDistractor(1, 'Encrypted');
 
-  it('replaces a concept pair instead of appending a second correction', () => {
-    const form = matching();
-    form.setMatchingPair('TCP', 'Datagrams');
-    expect(form.matchingPairs().filter(pair => pair.left === 'TCP')).toEqual([
-      { left: 'TCP', right: 'Datagrams' },
-    ]);
-    expect(form.matchingPairs()).toHaveLength(2);
-    form.setMatchingPair('TCP', '');
-    expect(form.getMatchedRightFor('TCP')).toBe('');
-    expect(form.matchingPairs()).toEqual([{ left: 'UDP', right: 'Datagrams' }]);
+    expect(form.problems()).toEqual([]);
+    const payload = form.buildRequest().payload as { right: string[] };
+    expect([...payload.right].sort()).toEqual(['Datagrams', 'Encrypted', 'Reliable']);
   });
 
   it('trims the matching payload and correction together when saving', () => {
     const form = render('MATCHING');
     form.matchingLeft.set([' TCP ']);
     form.matchingRight.set([' Reliable ']);
-    form.setMatchingPair(' TCP ', ' Reliable ');
     expect(form.buildRequest()).toMatchObject({
       payload: { left: ['TCP'], right: ['Reliable'] },
       criterion: { pairs: [{ left: 'TCP', right: 'Reliable' }] },
@@ -290,18 +309,27 @@ describe('TheoryItemFormComponent authoring operations', () => {
     expect(form.mwGaps()[1]).toEqual({ options: ['D', 'E'], correctIndex: 0 });
   });
 
-  it('removes only the chosen gap and saves the surviving correction', () => {
+  it('HU122: keeps one gap per marker of the text, like the cloze', () => {
     const form = render('MISSING_WORD');
-    form.mwText.set('  Java uses ___  ');
-    form.mwGaps.set([
-      { options: ['Old', 'Unused'], correctIndex: 1 },
-      { options: [' JVM ', ' CLR '], correctIndex: 0 },
-    ]);
-    form.removeMwGap(0);
+    form.setMwText('Java uses ___ and ___ ');
+    expect(form.mwGaps()).toHaveLength(2);
+    form.updateMwGapOption(0, 0, ' JVM ');
+    form.updateMwGapOption(0, 1, ' CLR ');
+
+    form.setMwText('  Java uses ___  ');
+
+    expect(form.mwGaps()).toHaveLength(1);
     expect(form.buildRequest()).toMatchObject({
       payload: { text: 'Java uses ___', gaps: [{ options: ['JVM', 'CLR'] }] },
       criterion: { gaps: [{ correct_index: 0 }] },
     });
+  });
+
+  it('HU122: starts a missing word with no gap until the text has a marker', () => {
+    const form = render('MISSING_WORD');
+    expect(form.mwGaps()).toEqual([]);
+    form.setMwText('Java uses no marker yet');
+    expect(form.mwGaps()).toEqual([]);
   });
 
   it('splits CLOZE points across three blanks without losing a point', () => {
@@ -429,5 +457,286 @@ describe('TheoryItemFormComponent authoring operations', () => {
     expect(form.mcWeights()).toEqual([0, 100]);
     expect(form.isMcOptionCorrect(1)).toBe(true);
     expect(form.getMcWeight(4)).toBe('0');
+  });
+
+  describe('grading criterion of an open answer (D19)', () => {
+    const open = (criterion?: Record<string, unknown>): TheoryItemFormComponent => {
+      const fixture = TestBed.createComponent(TheoryItemFormComponent);
+      fixture.componentRef.setInput('type', 'OPEN_ANSWER');
+      fixture.componentRef.setInput('item', {
+        itemId: 1,
+        itemVersionId: 10,
+        versionNumber: 1,
+        totalVersions: 1,
+        statement: 'Explain dependency inversion',
+        type: 'OPEN_ANSWER',
+        authorId: 'prof-1',
+        createdAt: '2026-09-01T10:00:00Z',
+        payload: { instructions: 'Use an example' },
+        criterion,
+      });
+      fixture.detectChanges();
+      return fixture.componentInstance;
+    };
+
+    it('saves the rubric of the professor and the criterion of the AI as two texts', () => {
+      const form = open();
+      form.openRubric.set('  Look at the example  ');
+      form.openGradingInstructions.set('  Mentions abstractions  ');
+
+      expect(form.buildRequest().criterion).toEqual({
+        rubric: 'Look at the example',
+        gradingInstructions: 'Mentions abstractions',
+      });
+    });
+
+    it('saves only the text that was written', () => {
+      const onlyRubric = open();
+      onlyRubric.openRubric.set('Look at the example');
+      const onlyAi = open();
+      onlyAi.openGradingInstructions.set('Mentions abstractions');
+
+      expect(onlyRubric.buildRequest().criterion).toEqual({ rubric: 'Look at the example' });
+      expect(onlyAi.buildRequest().criterion).toEqual({
+        gradingInstructions: 'Mentions abstractions',
+      });
+    });
+
+    it('saves which predefined rubric the criterion of the AI still is', () => {
+      const form = open();
+      form.openGradingInstructions.set('Compare both');
+      form.openRubricRef.set({ id: 'comparison', version: 1 });
+
+      expect(form.buildRequest().criterion).toEqual({
+        gradingInstructions: 'Compare both',
+        rubricRef: { id: 'comparison', version: 1 },
+      });
+    });
+
+    it('opens a saved criterion with both texts and its reference', () => {
+      const form = open({
+        rubric: 'Look at the example',
+        gradingInstructions: 'Compare both',
+        rubricRef: { id: 'comparison', version: 1 },
+      });
+
+      expect(form.openRubric()).toBe('Look at the example');
+      expect(form.openGradingInstructions()).toBe('Compare both');
+      expect(form.openRubricRef()).toEqual({ id: 'comparison', version: 1 });
+      expect(form.dirty()).toBe(false);
+    });
+
+    it('keeps the rubric of the professor when only the criterion of the AI changes', () => {
+      const form = open({ rubric: 'Look at the example', gradingInstructions: 'Compare both' });
+      form.openGradingInstructions.set('Compare both, with an example');
+
+      expect(form.buildRequest().criterion).toEqual({
+        rubric: 'Look at the example',
+        gradingInstructions: 'Compare both, with an example',
+      });
+    });
+
+    it('opens a question that only has the old rubric without copying it to the AI', () => {
+      const form = open({ rubric: 'Old rubric' });
+
+      expect(form.openRubric()).toBe('Old rubric');
+      expect(form.openGradingInstructions()).toBe('');
+      expect(form.openRubricRef()).toBeNull();
+      expect(form.dirty()).toBe(false);
+      expect(form.buildRequest().criterion).toEqual({ rubric: 'Old rubric' });
+    });
+
+    it('sends no criterion when both texts are cleared, and no reference without text', () => {
+      const form = open({
+        rubric: 'Look at the example',
+        gradingInstructions: 'Compare both',
+        rubricRef: { id: 'comparison', version: 1 },
+      });
+      form.openRubric.set('   ');
+      form.openGradingInstructions.set('   ');
+
+      expect(form.buildRequest().criterion).toBeUndefined();
+    });
+
+    it('drops the reference when the criterion of the AI is cleared', () => {
+      const form = open({
+        rubric: 'Look at the example',
+        gradingInstructions: 'Compare both',
+        rubricRef: { id: 'comparison', version: 1 },
+      });
+      form.openGradingInstructions.set('');
+
+      expect(form.buildRequest().criterion).toEqual({ rubric: 'Look at the example' });
+    });
+
+    it('does not count the default rubric of a new question as an edit, but saves it', () => {
+      TestBed.overrideProvider(OpenAnswerRubricService, {
+        useValue: {
+          list: () =>
+            of({
+              rubrics: [
+                {
+                  id: 'general',
+                  version: 2,
+                  title: 'General',
+                  description: '',
+                  gradingInstructions: 'Explains the concept',
+                  default: true,
+                },
+              ],
+            }),
+          suggest: () => EMPTY,
+        },
+      });
+      const fixture = TestBed.createComponent(TheoryItemFormComponent);
+      fixture.componentRef.setInput('type', 'OPEN_ANSWER');
+      fixture.detectChanges();
+      const form = fixture.componentInstance;
+
+      expect(form.openGradingInstructions()).toBe('Explains the concept');
+      expect(form.dirty()).toBe(false);
+      expect(form.buildRequest().criterion).toEqual({
+        gradingInstructions: 'Explains the concept',
+        rubricRef: { id: 'general', version: 2 },
+      });
+
+      form.openGradingInstructions.set('Explains the concept with an example');
+      expect(form.dirty()).toBe(true);
+    });
+
+    it('counts a changed reference as an edit', () => {
+      const form = open({ gradingInstructions: 'Compare both' });
+      form.openRubricRef.set({ id: 'comparison', version: 1 });
+
+      expect(form.dirty()).toBe(true);
+    });
+  });
+});
+
+describe('AI correction switch of an open answer', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n(), provideRouter([]), ...provideOpenAnswerRubricStub()],
+    });
+  });
+
+  const savedOpen = (aiCorrection?: boolean): TheoryItem => ({
+    itemId: 1,
+    itemVersionId: 10,
+    versionNumber: 1,
+    totalVersions: 1,
+    statement: 'Explain dependency inversion',
+    type: 'OPEN_ANSWER',
+    authorId: 'prof-1',
+    createdAt: '2026-09-01T10:00:00Z',
+    payload: { instructions: 'Use an example' },
+    criterion: { rubric: 'Look at the example' },
+    ...(aiCorrection === undefined ? {} : { aiCorrection }),
+  });
+
+  const open = (
+    options: { type?: TheoryItemType; item?: TheoryItem | null; courseHasAi?: boolean } = {},
+  ): ComponentFixture<TheoryItemFormComponent> => {
+    const fixture = TestBed.createComponent(TheoryItemFormComponent);
+    fixture.componentRef.setInput('type', options.type ?? 'OPEN_ANSWER');
+    fixture.componentRef.setInput('item', options.item ?? null);
+    fixture.componentRef.setInput('courseHasAi', options.courseHasAi ?? false);
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const switchOf = (fixture: ComponentFixture<TheoryItemFormComponent>): HTMLElement | null =>
+    (fixture.nativeElement as HTMLElement).querySelector('generic-switch');
+
+  it('shows the switch on an open answer of a course with AI', () => {
+    expect(switchOf(open({ courseHasAi: true }))).not.toBeNull();
+  });
+
+  it('hides the switch in a course without AI', () => {
+    expect(switchOf(open({ courseHasAi: false }))).toBeNull();
+  });
+
+  it('hides the switch on the other types', () => {
+    expect(switchOf(open({ type: 'TRUE_FALSE', courseHasAi: true }))).toBeNull();
+  });
+
+  it('starts on for a new question and that alone is not an edit', () => {
+    const form = open({ courseHasAi: true }).componentInstance;
+
+    expect(form.aiCorrection()).toBe(true);
+    expect(form.dirty()).toBe(false);
+  });
+
+  it('opens a saved question with the value it was saved with', () => {
+    expect(
+      open({ item: savedOpen(false), courseHasAi: true }).componentInstance.aiCorrection(),
+    ).toBe(false);
+    expect(
+      open({ item: savedOpen(true), courseHasAi: true }).componentInstance.aiCorrection(),
+    ).toBe(true);
+  });
+
+  it('opens a saved question that never said as off', () => {
+    expect(open({ item: savedOpen(), courseHasAi: true }).componentInstance.aiCorrection()).toBe(
+      false,
+    );
+  });
+
+  it('counts a toggle as an unsaved edit', () => {
+    const form = open({ item: savedOpen(true), courseHasAi: true }).componentInstance;
+    form.aiCorrection.set(false);
+
+    expect(form.dirty()).toBe(true);
+
+    form.aiCorrection.set(true);
+
+    expect(form.dirty()).toBe(false);
+  });
+
+  it('sends the choice for an open answer of a course with AI', () => {
+    const form = open({ courseHasAi: true }).componentInstance;
+    form.statement.set('Explain');
+    form.openInstructions.set('Use an example');
+
+    expect(form.buildRequest().aiCorrection).toBe(true);
+
+    form.aiCorrection.set(false);
+
+    expect(form.buildRequest().aiCorrection).toBe(false);
+  });
+
+  it('omits the field without AI, so an edit keeps the saved value', () => {
+    const form = open({ item: savedOpen(true), courseHasAi: false }).componentInstance;
+    form.statement.set('Explain');
+
+    expect(form.buildRequest()).not.toHaveProperty('aiCorrection');
+  });
+
+  it('leaves out a value it never read, so an edit does not overwrite it', () => {
+    const form = open({ item: savedOpen(), courseHasAi: true }).componentInstance;
+    form.statement.set('Explain again');
+
+    expect(form.buildRequest()).not.toHaveProperty('aiCorrection');
+  });
+
+  it('sends a value it never read once the professor changes it', () => {
+    const form = open({ item: savedOpen(), courseHasAi: true }).componentInstance;
+    form.aiCorrection.set(true);
+
+    expect(form.buildRequest().aiCorrection).toBe(true);
+  });
+
+  it('sends the saved value it read on an edit', () => {
+    const form = open({ item: savedOpen(false), courseHasAi: true }).componentInstance;
+    form.statement.set('Explain again');
+
+    expect(form.buildRequest().aiCorrection).toBe(false);
+  });
+
+  it('never sends it for another type', () => {
+    const form = open({ type: 'TRUE_FALSE', courseHasAi: true }).componentInstance;
+    form.statement.set('Is it?');
+
+    expect(form.buildRequest()).not.toHaveProperty('aiCorrection');
   });
 });

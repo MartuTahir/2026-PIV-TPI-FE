@@ -1,7 +1,6 @@
-/* Six figures: one row, three by two, two by three or one column. Five once the month is
-   closed: one row, three plus two, or one column (two columns would leave a lone card). Never a
-   lone card. The columns follow the width the block gets, not the window (the shell keeps a
-   sidebar). */
+/* Four figures: two by two, so the numbers fill the width. Three once the month is closed: one row
+   (two columns would leave a lone figure). One column when the block is narrow. The columns follow
+   the width the block gets, not the window (the shell keeps a sidebar). */
 :host {
   display: block;
   container-type: inline-size;
@@ -10,70 +9,102 @@
 .metrics {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-2);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-3) var(--space-4);
 }
 
 header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
 }
 
 .stats {
-  --cards: 6;
+  --cards: 2;
 
   display: grid;
-  grid-template-columns: repeat(var(--cards), minmax(0, 1fr));
-  grid-auto-rows: 1fr;
-  gap: var(--space-3);
+  grid-template-columns: repeat(var(--cards), auto);
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .stats.closed {
-  --cards: 5;
+  --cards: 3;
 }
 
-@container (max-width: 60rem) {
-  .stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@container (max-width: 30rem) {
+@container (max-width: 36rem) {
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* Five figures in two columns would end in a lone card (2 + 2 + 1): a closed month stacks. */
+  .stats.closed {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 24rem) {
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .stats.closed {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@container (max-width: 16rem) {
-  .stats {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* Every card as tall as the tallest of its row, whatever the length of its hint: the host of
-   GenericStat is a block, so making it a grid lets the kit's card stretch to the row. */
+/* One block, plain figures: the number leads, its name sits above it, no card around each. */
 .item {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
 }
 
-.item > generic-stat {
-  display: grid;
+.k {
+  color: var(--tpi-text);
+  font-size: var(--fs-ui);
+  font-weight: 500;
 }
 
-/* A heading and its help button side by side; the row never shrinks under the button. */
+.v {
+  font-size: var(--figure-size, var(--fs-h2));
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* An estimate, not a measure: quieter than the figures that were counted, and tagged. */
+.v.est {
+  color: var(--tpi-text-secondary);
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.hint {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.tag {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* A heading and its help button side by side; the title may wrap so the badge stays on its row. */
 .title-row {
   display: flex;
-  flex-shrink: 0;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -35,6 +36,11 @@ import {
 import { AdminUser } from '../../../../data-access/admin-users.model';
 import { SourceFreshness, StudentActivitySummary } from '../../../../data-access/reports.models';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
+import { Alert } from '../../../14-alerts/data-access/alerts.models';
+import { CsatKpi } from '../../../15-kpi-dashboard/data-access/csat-kpi.models';
+import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
 import { StudentRowView } from '../../data-access/teacher-panel.view';
@@ -124,6 +130,29 @@ const panel = (overrides: Partial<TeacherPanel> = {}): TeacherPanel => ({
   ...overrides,
 });
 
+const dashboardAlert = (courseId: string | null): Alert => ({
+  id: `alert-${courseId ?? 'platform'}`,
+  thresholdId: 'threshold-1',
+  indicator: 'FAILURE_RATE',
+  courseId,
+  currentValue: 20,
+  status: 'ACTIVE',
+  triggeredAt: '2026-10-24T10:00:00Z',
+  resolvedAt: null,
+  details: null,
+});
+
+const dashboardKpi = (courseId: string | null): CsatKpi => ({
+  courseId,
+  distribution: {},
+  responses: 0,
+  abstentions: null,
+  satisfiedPct: null,
+  detractorPct: null,
+  insufficientSample: false,
+  availableAfterCourseClose: false,
+});
+
 describe('TeacherPanelPageComponent', () => {
   let fixture: ComponentFixture<TeacherPanelPageComponent>;
   let http: HttpTestingController;
@@ -134,6 +163,8 @@ describe('TeacherPanelPageComponent', () => {
   let freshnessReads: TestRequest[];
   /** What those reads are answered with: the stats of the sources, or an error status. */
   let freshness: SourceIngestionStats[] | number;
+  const dashboardAlerts = signal<Alert[]>([]);
+  const dashboardKpis = signal<CsatKpi[]>([]);
 
   beforeEach(async () => {
     // Only the timer of the refresh is faked: requests and rendering keep their real clock.
@@ -142,6 +173,8 @@ describe('TeacherPanelPageComponent', () => {
     lookups = [];
     freshnessReads = [];
     freshness = [];
+    dashboardAlerts.set([]);
+    dashboardKpis.set([]);
     await TestBed.configureTestingModule({
       imports: [TeacherPanelPageComponent],
       providers: [
@@ -150,13 +183,20 @@ describe('TeacherPanelPageComponent', () => {
         provideFakeI18n(
           spanishSubset(
             'admin.courseCatalog',
+            'admin.backoffice.ingestion.freshnessBadge',
+            'admin.teamNames',
             'admin.teacherPanel.page',
             'admin.teacherPanel.summary',
             'admin.teacherPanel.courseForm',
+            'admin.teacherPanel.lives',
+            'admin.teacherPanel.help',
+            'core.helpHint',
             'common',
           ),
         ),
         { provide: Router, useValue: { navigate } },
+        { provide: BackofficeStatusService, useValue: { alerts: dashboardAlerts } },
+        { provide: KpiDashboardService, useValue: { courseKpis: dashboardKpis } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -378,6 +418,61 @@ describe('TeacherPanelPageComponent', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     fixture.detectChanges();
   }
+
+  describe('help', () => {
+    const helpButtons = (): HTMLButtonElement[] =>
+      Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+      );
+
+    it('should explain the page with one help beside its heading, never inside it', async () => {
+      await settle();
+
+      const buttons = helpButtons();
+
+      expect(buttons.length).toBe(1);
+      expect(buttons[0].getAttribute('aria-label')).toBe('Ayuda: Panel docente');
+      expect(buttons[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    });
+
+    it('should keep the help while a course is open', async () => {
+      openCourse();
+      await answer(panel());
+
+      expect(helpButtons().length).toBe(1);
+    });
+
+    it('should open the help and read its three steps, the last one closing it', async () => {
+      await settle();
+      helpButtons()[0].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // It goes forward with the right arrow and the last step closes with the cross.
+      const steps: string[] = [];
+      for (let index = 0; index < 3; index++) {
+        steps.push(document.querySelector('[role="dialog"] .step')?.textContent?.trim() ?? '');
+        const navigation = document.querySelectorAll<HTMLButtonElement>(
+          '[role="dialog"] .nav button',
+        );
+        const closeCross = document.querySelector<HTMLButtonElement>(
+          '[role="dialog"] button[aria-label="Cerrar la ayuda"]',
+        );
+        (index < 2 ? navigation[navigation.length - 1] : closeCross)?.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      expect(steps).toEqual([
+        'El panel lista a los alumnos del curso con su nivel de riesgo académico, para saber a quién acompañar primero.',
+        'El riesgo sube por días sin actividad (desde 5, medio; más de 10, alto) y desafíos fallidos (desde 40 %, medio; más de 60 %, alto).',
+        'Evolución compara el riesgo actual con el de la medición anterior; si no hay una anterior, dice "Primera medición".',
+      ]);
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+    });
+  });
 
   it('should ask for a course and request nothing when the route has none', async () => {
     await settle();
@@ -630,6 +725,23 @@ describe('TeacherPanelPageComponent', () => {
     expect(filterMenus()[0]).toContain('Riesgo medio');
   });
 
+  it('should open filtered by the risk level the link asks for', async () => {
+    fixture.componentRef.setInput('risk', 'YELLOW');
+    openCourse();
+    await answer(panel());
+
+    expect(listedNames()).toEqual(['Yago Amarillo']);
+    expect(filterMenus()[0]).toContain('Riesgo medio');
+  });
+
+  it('should open with every student when the link asks for an unknown level', async () => {
+    fixture.componentRef.setInput('risk', 'PURPLE');
+    openCourse();
+    await answer(panel());
+
+    expect(listedNames().length).toBe(3);
+  });
+
   it('should say no student matches when the filters leave nobody', async () => {
     openCourse();
     await answer(
@@ -721,6 +833,35 @@ describe('TeacherPanelPageComponent', () => {
     fixture.detectChanges();
 
     expect(dialog()).toBeNull();
+  });
+
+  it('should open the full progress of the student in the course of the panel, and come back here', async () => {
+    openCourse();
+    await answer(
+      panel({
+        students: [student({ studentId: 'red-0001', riskLevel: 'RED' })],
+        riskDistribution: { RED: 1 },
+      }),
+    );
+    openDetailOf(0);
+    navigate.mockClear();
+
+    fixture.componentInstance.openSelectedProgress();
+
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'CURS-1', 'students', 'red-0001', 'progress'],
+      { queryParams: { returnTo: '/admin/reports/teacher/CURS-1' } },
+    );
+  });
+
+  it('should not go anywhere when no student is open', async () => {
+    openCourse();
+    await answer(panel());
+    navigate.mockClear();
+
+    fixture.componentInstance.openSelectedProgress();
+
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('should keep the detail open when a filter hides that student from the table', async () => {
@@ -1436,6 +1577,40 @@ describe('TeacherPanelPageComponent', () => {
     // A role T02 serves `/course-cohorts/me` to.
     beforeEach(() => {
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+    });
+
+    it('knownCourseIds_catalogUnavailable_offersTheCoursesOfTheOverviewAlertsAndKpis', () => {
+      // GIVEN
+      dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT'), dashboardAlert('ALL')]);
+      dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI'), dashboardKpi(null)]);
+      fixture.detectChanges();
+
+      // WHEN
+      http
+        .expectOne(req => req.url.startsWith(MY_COURSES_URL))
+        .flush({ message: 'down' }, { status: 503, statusText: 'x' });
+      fixture.detectChanges();
+
+      // THEN
+      const picker = fixture.debugElement.query(By.directive(CoursePickerComponent))
+        .componentInstance as CoursePickerComponent;
+      expect(picker.extraIds()).toEqual(['COURSE-FROM-ALERT', 'COURSE-FROM-KPI']);
+    });
+
+    it('knownCourseIds_catalogAnswered_keepsTheListOfTheCatalog', () => {
+      // GIVEN
+      dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT')]);
+      dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI')]);
+      fixture.detectChanges();
+
+      // WHEN
+      answerMyCourses([cohort()]);
+      fixture.detectChanges();
+
+      // THEN: a course of an alert that the catalog does not list would only be one more unnamed option
+      const picker = fixture.debugElement.query(By.directive(CoursePickerComponent))
+        .componentInstance as CoursePickerComponent;
+      expect(picker.extraIds()).toEqual([]);
     });
 
     it('should ask for the courses of the user once, whatever the route', async () => {
@@ -2697,13 +2872,7 @@ describe('TeacherPanelPageComponent', () => {
       levelXp: 500,
       lives: 5,
       maxLives: 5,
-      livesHearts: [
-        { filled: true },
-        { filled: true },
-        { filled: true },
-        { filled: true },
-        { filled: true },
-      ],
+      livesSource: 'COHORT',
       coins: 125,
       actions: [],
       ...overrides,
@@ -2922,6 +3091,113 @@ describe('TeacherPanelPageComponent', () => {
       expect(heartIcons.length).toBe(15);
     });
 
+    describe('lives as hearts (HU24)', () => {
+      /** Heart icons drawn in the table, as "heart" / "heart-empty". */
+      const tableHearts = (): string[] =>
+        fixture.debugElement
+          .queryAll(By.css('generic-table app-teacher-panel-lives-hearts generic-icon'))
+          .map(icon => (icon.componentInstance as GenericIcon).name());
+
+      const livesTexts = (): string[] =>
+        Array.from(
+          element().querySelectorAll('generic-table app-teacher-panel-lives-hearts .tpi-sr-only'),
+        ).map(node => node.textContent?.trim() ?? '');
+
+      it('hearts_whenCohortMaxIs5AndStudentHas3_drawsThreeFullAndTwoEmpty', async () => {
+        // GIVEN: the cohort has PAR-12 with 5 maximum lives and the student has 3
+        openCourse();
+        await answer(
+          panel({
+            students: [student({ studentId: 'green-01', currentLives: 3 })],
+            livesConfig: { initialLives: 3, maxLives: 5, source: 'COHORT' },
+          }),
+        );
+
+        // THEN
+        expect(tableHearts()).toEqual(['heart', 'heart', 'heart', 'heart-empty', 'heart-empty']);
+        expect(livesTexts()).toEqual(['3 de 5 vidas']);
+        expect(element().querySelector('.lives-note')).toBeNull();
+      });
+
+      it('hearts_whenStudentKeptMoreLivesThanTheMax_drawsTheMaxFullAndCountsTheRest', async () => {
+        // GIVEN: PAR-12 was lowered to 3 and the student kept their 5 lives
+        openCourse();
+        await answer(
+          panel({
+            students: [student({ studentId: 'green-01', currentLives: 5 })],
+            livesConfig: { initialLives: 3, maxLives: 3, source: 'COHORT' },
+          }),
+        );
+
+        // THEN
+        expect(tableHearts()).toEqual(['heart', 'heart', 'heart']);
+        expect(element().querySelector('generic-table .extra')?.textContent?.trim()).toBe('+2');
+        expect(livesTexts()).toEqual(['5 vidas, 2 más que el máximo de 3']);
+      });
+
+      it('hearts_withoutABalanceFromT08_drawsNone', async () => {
+        // GIVEN: the cohort config arrived, but T08 has no balance for the student
+        openCourse();
+        await answer(
+          panel({
+            students: [student({ studentId: 'green-01', currentLives: null, livesExhausted: 2 })],
+            livesConfig: { initialLives: 3, maxLives: 5, source: 'GLOBAL' },
+          }),
+        );
+
+        // THEN: no hearts are made up, and no note explains a maximum nobody sees
+        expect(tableHearts()).toEqual([]);
+        expect(element().querySelector('.lives-note')).toBeNull();
+      });
+
+      it('hearts_fromABackendWithoutTheLivesConfig_drawsNone', async () => {
+        // GIVEN: an older backend, without lives_config (current_lives alone says nothing)
+        openCourse();
+        await answer(panel({ students: [student({ studentId: 'green-01', currentLives: 3 })] }));
+
+        // THEN
+        expect(tableHearts()).toEqual([]);
+      });
+
+      it('livesNote_whenTheCourseUsesTheGlobalSetting_saysSoOnce', async () => {
+        // GIVEN
+        openCourse();
+        await answer(
+          panel({
+            students: [
+              student({ studentId: 'green-01', currentLives: 3 }),
+              student({ studentId: 'red-0001', riskLevel: 'RED', currentLives: 0 }),
+            ],
+            livesConfig: { initialLives: 3, maxLives: 3, source: 'GLOBAL' },
+          }),
+        );
+
+        // THEN
+        const notes = element().querySelectorAll('.lives-note');
+        expect(notes.length).toBe(1);
+        expect(notes[0].textContent?.trim()).toBe(
+          'Las vidas siguen la configuración general de la plataforma: este curso no tiene una propia.',
+        );
+        expect(livesTexts()).toContain('0 de 3 vidas');
+      });
+
+      it('livesNote_whenOnlyTheFactoryDefaultApplies_saysSo', async () => {
+        // GIVEN
+        openCourse();
+        await answer(
+          panel({
+            students: [student({ studentId: 'green-01', currentLives: 3 })],
+            livesConfig: { initialLives: 3, maxLives: 3, source: 'FACTORY_DEFAULT' },
+          }),
+        );
+
+        // THEN
+        expect(element().querySelector('.lives-note')?.textContent).toContain(
+          'valor predeterminado del sistema',
+        );
+      });
+    });
+
     it('onInlineSendNotice_whenRequestFails_preservesSameIdempotencyKeyOnRetry', async () => {
       // GIVEN
       openCourse();
@@ -2939,7 +3215,10 @@ describe('TeacherPanelPageComponent', () => {
       req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
 
       // THEN
-      expect(toastErrorSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.failed');
+      // The notice says why it failed and what to do (ERR-099); this spec translates keys to keys.
+      expect(toastErrorSpy).toHaveBeenCalledWith(
+        'admin.teacherPanel.notice.failed admin.backoffice.errors.messages.server',
+      );
       expect(comp.remindSending()).toBe(false);
       expect(comp.inlineNoticeIdempotencyKey()).toBe(key1!);
 
@@ -3062,6 +3341,8 @@ describe('TeacherPanelPageComponent', () => {
       dict['admin.teacherPanel.passedPlural'] = '{{ count }} passed';
       dict['admin.teacherPanel.failedSingle'] = '1 failed';
       dict['admin.teacherPanel.failedPlural'] = '{{ count }} failed';
+      dict['admin.teacherPanel.page.statusLoaded'] =
+        'Panel loaded. Showing {{ shown }} of {{ total }} students.';
       await i18n.setLang('en');
 
       openCourse();
@@ -3093,6 +3374,7 @@ describe('TeacherPanelPageComponent', () => {
       const progress = fixture.debugElement.query(By.directive(GenericProgress))
         .componentInstance as GenericProgress;
       expect(progress.label()).toBe('2 of 3 attempts passed');
+      expect(fixture.componentInstance.status()).toBe('Panel loaded. Showing 1 of 1 students.');
       expect(fixture.componentInstance.tableRows()[0]['challenges']).toBe(
         '2/3 · 2 passed · 1 failed',
       );

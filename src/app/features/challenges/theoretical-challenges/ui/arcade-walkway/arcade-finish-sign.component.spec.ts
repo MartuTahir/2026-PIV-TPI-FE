@@ -30,4 +30,35 @@ describe('ArcadeFinishSignComponent', () => {
     host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
     expect(detail).toHaveBeenCalledTimes(1);
   });
+
+  it('says what is left for the professor, and no score when nothing was graded yet', () => {
+    fixture.componentRef.setInput('awaitingReview', true);
+    fixture.componentRef.setInput('pendingCount', 2);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.finish-title')?.textContent).toContain('¡Cuestionario entregado!');
+    expect(host.querySelector('.finish-review')?.textContent).toContain(
+      'Faltan corregir 2 respuestas abiertas',
+    );
+
+    fixture.componentRef.setInput('total', 0);
+    fixture.detectChanges();
+    expect(host.querySelector('.finish-score')).toBeNull();
+  });
+
+  it('always offers the way out: the roadmap when it can go back, else the home', () => {
+    const back = vi.fn();
+    fixture.componentInstance.back.subscribe(back);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.finish-back')?.textContent).toContain('Ir al inicio');
+
+    fixture.componentRef.setInput('hasRoadmap', true);
+    fixture.detectChanges();
+    expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al roadmap');
+    host.querySelector<HTMLButtonElement>('.finish-back')!.click();
+
+    expect(back).toHaveBeenCalledTimes(1);
+  });
 });

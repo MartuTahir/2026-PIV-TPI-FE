@@ -68,7 +68,7 @@ function normalize(text: string): string {
       } @else if (ranking.error()) {
         <generic-callout tone="danger" [title]="'courses.attendance.ranking.loadError' | t">
           <generic-button variant="secondary" size="sm" (click)="ranking.reload()">
-            {{ 'courses.common.retry' | t }}
+            {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else if (ranking.value(); as data) {
@@ -92,6 +92,7 @@ function normalize(text: string): string {
                 <app-help-hint [topic]="help.attendanceRanking" />
               </div>
               <generic-search-field
+                [clearLabel]="'kit.search.clear' | t"
                 class="search"
                 [placeholder]="'courses.attendance.ranking.search' | t"
                 [label]="'courses.attendance.ranking.search' | t"

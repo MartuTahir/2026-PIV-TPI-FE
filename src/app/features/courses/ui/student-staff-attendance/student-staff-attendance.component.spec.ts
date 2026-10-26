@@ -1,0 +1,184 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
+import { AttendanceStatus } from '../../data-access/attendance/attendance.models';
+import { AttendanceClassMark, ProgressBlockState } from '../../data-access/student-progress.view';
+import { StudentStaffAttendanceComponent } from './student-staff-attendance.component';
+
+const status = (overrides: Partial<AttendanceStatus> = {}): AttendanceStatus => ({
+  id: 's-present',
+  code: 'PRESENT',
+  name: 'Presente',
+  letter: 'P',
+  color: 'GREEN',
+  value: 1,
+  systemDefined: true,
+  active: true,
+  sortOrder: 1,
+  ...overrides,
+});
+
+const present = status();
+const absent = status({
+  id: 's-absent',
+  code: 'ABSENT',
+  name: 'Ausente',
+  letter: 'A',
+  color: 'RED',
+  value: 0,
+});
+const late = status({
+  id: 's-late',
+  code: 'LATE',
+  name: 'Tarde',
+  letter: 'T',
+  color: 'AMBER',
+  systemDefined: false,
+});
+
+const mark = (overrides: Partial<AttendanceClassMark> = {}): AttendanceClassMark => ({
+  classId: 'c1',
+  classDate: '2026-10-08',
+  label: '',
+  method: 'MANUAL',
+  present: true,
+  base: present,
+  tags: [],
+  observation: '',
+  ...overrides,
+});
+
+describe('StudentStaffAttendanceComponent', () => {
+  let fixture: ComponentFixture<StudentStaffAttendanceComponent>;
+
+  const render = (
+    state: ProgressBlockState,
+    classes: readonly AttendanceClassMark[] | null,
+  ): HTMLElement => {
+    fixture.componentRef.setInput('state', state);
+    fixture.componentRef.setInput('classes', classes);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  const marks = (root: HTMLElement): HTMLElement[] =>
+    Array.from(root.querySelectorAll<HTMLElement>('.marks'));
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [StudentStaffAttendanceComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(StudentStaffAttendanceComponent);
+  });
+
+  it('is a section the professor opens, named and summed up in one line while closed', () => {
+    const root = render('ready', [mark(), mark({ classId: 'c2', present: false, base: absent })]);
+    const disclosure = root.querySelector('generic-disclosure');
+
+    expect(disclosure?.textContent).toContain('Asistencia por clase');
+    expect(disclosure?.textContent).toContain('Clases: 2 · Ausencias: 1');
+  });
+
+  it('writes out the mark of every class, not just a letter or a color', () => {
+    const root = render('ready', [
+      mark({ classId: 'c2', classDate: '2026-10-15', present: false, base: absent }),
+      mark({ classId: 'c1', tags: [late] }),
+    ]);
+
+    const namesOf = (item: HTMLElement): (string | undefined)[] =>
+      Array.from(item.querySelectorAll('.name')).map(name => name.textContent?.trim());
+
+    expect(marks(root).map(namesOf)).toEqual([['Ausente'], ['Presente', 'Tarde']]);
+  });
+
+  it('gives a screen reader the date and every status of the class', () => {
+    const root = render('ready', [mark({ tags: [late] })]);
+
+    expect(marks(root)[0].getAttribute('role')).toBe('img');
+    // The day is written the way the active locale writes it (8/10 or 08/10).
+    expect(marks(root)[0].getAttribute('aria-label')).toMatch(
+      /^Estado del alumno en la clase del 0?8\/10: Presente, Tarde$/,
+    );
+  });
+
+  it('shows the date, the label of the class and how it was taken', () => {
+    const root = render('ready', [
+      mark({ classId: 'c1', classDate: '2026-10-01', label: 'Teoría' }),
+      mark({ classId: 'c2', classDate: '2026-10-08', method: 'QR', label: 'QR' }),
+    ]);
+    const text = root.textContent ?? '';
+
+    expect(text).toMatch(/0?1\/10 · Teoría/);
+    // A QR class labelled just "QR" says it once, in the type column.
+    expect(text).toMatch(/0?8\/10/);
+    expect(text).not.toMatch(/0?8\/10 · QR/);
+    expect(text).toContain('Manual');
+  });
+
+  it('shows the note of the professor in its own column', () => {
+    const root = render('ready', [mark({ observation: 'Llegó 20 minutos tarde' })]);
+
+    expect(root.textContent).toContain('Llegó 20 minutos tarde');
+  });
+
+  it('pages a long course ten classes at a time', () => {
+    const many = Array.from({ length: 12 }, (_, index) =>
+      mark({ classId: `c${index}`, classDate: `2026-10-${String(index + 1).padStart(2, '0')}` }),
+    );
+    const root = render('ready', many);
+
+    expect(marks(root).length).toBe(10);
+    expect(root.querySelector('generic-pagination')).not.toBeNull();
+  });
+
+  it('goes back to the first page when the classes change', () => {
+    const many = Array.from({ length: 12 }, (_, index) =>
+      mark({ classId: `c${index}`, classDate: `2026-10-${String(index + 1).padStart(2, '0')}` }),
+    );
+    render('ready', many);
+    fixture.componentInstance.page.set(1);
+    fixture.detectChanges();
+    expect(marks(fixture.nativeElement as HTMLElement).length).toBe(2);
+
+    const root = render('ready', [...many.slice(0, 11)]);
+
+    expect(marks(root).length).toBe(10);
+  });
+
+  it('says the course has no classes yet when the list is empty', () => {
+    const root = render('ready', []);
+
+    expect(root.textContent).toContain('Todavía no hay clases registradas.');
+    expect(root.querySelector('.marks')).toBeNull();
+  });
+
+  it('says there is nothing to show when the student could not be matched', () => {
+    const root = render('empty', null);
+
+    expect(root.textContent).toContain('No hay asistencia para mostrar de este alumno.');
+  });
+
+  it('shows a loading state without content', () => {
+    const root = render('loading', null);
+
+    expect(root.querySelector('generic-skeleton')).not.toBeNull();
+    expect(root.querySelector('.marks')).toBeNull();
+  });
+
+  it('offers a retry on error and asks the page to reload', () => {
+    let retries = 0;
+    fixture.componentInstance.retry.subscribe(() => (retries += 1));
+    const root = render('error', null);
+
+    root
+      .querySelector('generic-button button')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(root.textContent).toContain('No pudimos cargar esta sección');
+    expect(retries).toBe(1);
+  });
+});

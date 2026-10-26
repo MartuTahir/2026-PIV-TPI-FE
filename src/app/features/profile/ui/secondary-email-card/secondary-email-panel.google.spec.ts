@@ -6,6 +6,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AccountLinksState } from '../../data-access/account-links.state';
 import { ProfileService } from '../../data-access/profile.service';
 import { SecondaryEmailApi } from '../../data-access/secondary-email.api';
 import { SecondaryEmailCardComponent } from './secondary-email-card.component';
@@ -63,6 +64,13 @@ describe('SecondaryEmailPanelComponent with Google', () => {
         { provide: ToastService, useValue: toast },
       ],
     });
+    // The profile page seeds the shared state with the `/me` it already read.
+    TestBed.inject(AccountLinksState).seed({
+      secondaryEmail: 'ada@gmail.com',
+      secondaryEmailVerified: true,
+      googleLinked: true,
+      googleEmail: 'ada@gmail.com',
+    } as MeResponse);
     fixture = TestBed.createComponent(SecondaryEmailPanelComponent);
     fixture.detectChanges();
   });
@@ -77,9 +85,9 @@ describe('SecondaryEmailPanelComponent with Google', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('shows the Google address as the backup address and says where it comes from', () => {
+  it('shows the Google address as the backup address, with no sentence about where it comes from', () => {
     expect(text()).toContain('ada@gmail.com');
-    expect(text()).toContain('viene de tu cuenta de Google');
+    expect(text()).not.toContain('viene de tu cuenta de Google');
   });
 
   it('sends a plain request without the unlink flag', () => {
@@ -123,6 +131,7 @@ describe('SecondaryEmailPanelComponent with Google', () => {
     fixture.componentInstance.confirm('123456');
     fixture.detectChanges();
     expect(api.confirm).toHaveBeenCalledWith('otro@gmail.com', '123456');
+    expect(profile.me).toHaveBeenCalledOnce();
     expect(text()).toContain('otro@gmail.com');
     expect(text()).toContain('Pendiente');
     expect(text()).not.toContain('viene de tu cuenta de Google');

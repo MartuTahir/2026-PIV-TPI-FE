@@ -12,6 +12,7 @@ try {
   // Already initialized
 }
 
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { EvaluationFormResponse, PendingSurvey, SubmitSurveyRequest } from './survey.models';
 import { SurveysService } from './surveys.service';
@@ -92,7 +93,7 @@ describe('SurveysService', () => {
     expect(service.pendingSurveys()[0].cohortId).toBe('c-202');
   });
 
-  it('refreshPendingSurveys preserves and propagates error on failure and tracks loadError', () => {
+  it('refreshPendingSurveys propagates the error on failure', () => {
     let receivedError: unknown;
     service.refreshPendingSurveys().subscribe({
       error: err => {
@@ -104,7 +105,6 @@ describe('SurveysService', () => {
     req.flush('Service Unavailable', { status: 503, statusText: 'Service Unavailable' });
 
     expect(receivedError).toBeDefined();
-    expect(service.loadError()).toBeDefined();
   });
 
   it('fetches complete evaluation form for a cohort', () => {
@@ -211,5 +211,21 @@ describe('SurveysService', () => {
     // After submit, the cohort survey is removed from pendingSurveys
     expect(service.pendingSurveys().length).toBe(0);
     expect(service.hasPendingSurveys()).toBe(false);
+  });
+
+  it('keeps the global error toast off when loading the survey form, because the screen shows its own error', () => {
+    service.getSurveyForm('c-101').subscribe();
+
+    const req = httpMock.expectOne('/api/course/course-cohorts/c-101/survey');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(null);
+  });
+
+  it('keeps the global error toast off when submitting responses, because the screen shows its own error', () => {
+    service.submitResponses('c-101', { answers: [] }).subscribe();
+
+    const req = httpMock.expectOne('/api/course/course-cohorts/c-101/survey/responses');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(null);
   });
 });

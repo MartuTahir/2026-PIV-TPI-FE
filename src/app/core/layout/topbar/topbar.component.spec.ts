@@ -5,18 +5,18 @@ import { signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VisionService } from '../../a11y/vision.service';
 import { provideSystemSettingsTesting } from '../../config/system-settings/system-settings.testing';
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
-import { provideFakeI18n } from '../../i18n/i18n-testing';
+import { provideFakeI18n, spanishI18n } from '../../i18n/i18n-testing';
 import { TopbarComponent } from './topbar.component';
 
 describe('TopbarComponent', () => {
   let fixture: ComponentFixture<TopbarComponent>;
   const unreadTotal = signal(0);
-  const polling = { total: unreadTotal, start: vi.fn(), stop: vi.fn() };
+  const sessionOpen = signal(true);
+  const polling = { total: unreadTotal, sessionOpen, start: vi.fn(), stop: vi.fn() };
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const trigger = (): HTMLButtonElement => host().querySelector<HTMLButtonElement>('.me-chip')!;
@@ -24,6 +24,7 @@ describe('TopbarComponent', () => {
 
   beforeEach(() => {
     unreadTotal.set(0);
+    sessionOpen.set(true);
     polling.start.mockClear();
     polling.stop.mockClear();
     TestBed.configureTestingModule({
@@ -119,24 +120,20 @@ describe('TopbarComponent', () => {
     });
   });
 
-  it('turns the color blind mode on and off from the account menu', () => {
-    localStorage.removeItem('tpi-vision');
-    const vision = TestBed.inject(VisionService);
-    vision.set('default');
+  it('offers the light and dark theme in the account menu, with no color blind or dyslexia switch', () => {
     trigger().click();
     fixture.detectChanges();
-    const toggle = menu()!.querySelector<HTMLInputElement>('generic-switch input[role="switch"]')!;
+    const labels = Array.from(menu()!.querySelectorAll('generic-segmented button')).map(button =>
+      button.textContent?.trim(),
+    );
 
-    expect(toggle.checked).toBe(false);
-    toggle.click();
-    fixture.detectChanges();
-    expect(vision.mode()).toBe('colorblind');
-    expect(document.documentElement.getAttribute('data-vision')).toBe('colorblind');
-
-    toggle.click();
-    fixture.detectChanges();
-    expect(vision.mode()).toBe('default');
-    expect(document.documentElement.hasAttribute('data-vision')).toBe(false);
+    expect(labels).toContain('navbar.account.dark');
+    expect(labels).toContain('navbar.account.light');
+    // This spec's fake port echoes keys, so check the keys exist in the real dictionary too.
+    const spanish = spanishI18n();
+    expect(spanish.t('navbar.account.dark')).toBe('Oscuro');
+    expect(spanish.t('navbar.account.light')).toBe('Claro');
+    expect(menu()!.querySelector('generic-switch')).toBeNull();
   });
 
   it('puts the chat panel trigger next to the notifications for students, professors and admins', () => {
@@ -160,6 +157,23 @@ describe('TopbarComponent', () => {
 
     it('starts the unread polling for roles that have the chat', () => {
       expect(polling.start).toHaveBeenCalled();
+    });
+
+    it('does not start the unread polling while a gate keeps the chat closed', () => {
+      sessionOpen.set(false);
+      polling.start.mockClear();
+      polling.stop.mockClear();
+
+      const gated = TestBed.createComponent(TopbarComponent);
+      gated.componentRef.setInput('user', {
+        firstName: 'Fabio',
+        lastName: 'Bruschetti',
+        role: 'PROFESSOR',
+      });
+      gated.detectChanges();
+
+      expect(polling.start).not.toHaveBeenCalled();
+      expect(polling.stop).toHaveBeenCalled();
     });
 
     it('stops the unread polling when the signed-in role has no chat', () => {
@@ -292,7 +306,7 @@ describe('TopbarComponent', () => {
     trigger().click();
     fixture.detectChanges();
 
-    expect(menu()?.querySelector('a[href="/roadmap/student/avatar"]')).toBeNull();
+    expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).toBeNull();
     expect(menu()?.querySelector('a[href^="/accounting"]')).toBeNull();
   });
 
@@ -306,7 +320,7 @@ describe('TopbarComponent', () => {
     trigger().click();
     fixture.detectChanges();
 
-    expect(menu()?.querySelector('a[href="/roadmap/student/avatar"]')).not.toBeNull();
+    expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
     expect(menu()?.querySelector('.legajo')).not.toBeNull();

@@ -8,7 +8,6 @@
     @if (linked()) {
       <p class="address">{{ email() }}</p>
       <generic-badge tone="success">{{ 'profile.googleAccount.linked' | t }}</generic-badge>
-      <generic-text size="md">{{ 'profile.googleAccount.linkedHint' | t }}</generic-text>
       <div class="actions">
         <generic-button
           [block]="true"
@@ -22,7 +21,6 @@
         </generic-button>
       </div>
     } @else if (codeStep()) {
-      <generic-text>{{ 'profile.googleAccount.codeSent' | t }}</generic-text>
       <generic-input
         type="text"
         inputmode="numeric"
@@ -35,15 +33,6 @@
       <div class="actions">
         <generic-button
           [block]="true"
-          variant="primary"
-          size="md"
-          [disabled]="busy()"
-          (click)="submitCode()"
-        >
-          {{ (busy() ? 'profile.busy.confirming' : 'profile.googleAccount.confirm') | t }}
-        </generic-button>
-        <generic-button
-          [block]="true"
           variant="ghost"
           size="md"
           [disabled]="busy()"
@@ -51,11 +40,21 @@
         >
           {{ 'profile.googleAccount.cancel' | t }}
         </generic-button>
+        <generic-button
+          [block]="true"
+          variant="primary"
+          size="md"
+          [disabled]="busy()"
+          (click)="submitCode()"
+        >
+          {{ (busy() ? 'profile.busy.confirming' : 'profile.googleAccount.confirm') | t }}
+        </generic-button>
       </div>
     } @else {
       <app-google-button
         [label]="'profile.googleAccount.link' | t"
         gisText="signin_with"
+        variant="primary"
         [block]="true"
         [busy]="busy()"
         (credential)="credential.emit($event)"

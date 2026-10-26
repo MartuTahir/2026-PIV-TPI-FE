@@ -2,12 +2,18 @@ import { DecimalUsd } from './decimal-usd';
 
 /**
  * Models of the AI consumption screens (Backoffice, Tema 12), as the llm-service (Tema 07) answers
- * them under `/api/llm/admin/**`. The contract is the OpenAPI `llm-service.openapi.yaml`: 3.6.0 for
- * summary, providers, domains and timeseries; 3.7.0 (not merged yet) for users and course budget.
+ * them under `/api/llm/admin/**`. The contract is aligned with `llm-service.openapi.yaml` 4.27.0:
+ * summary, providers, domains, timeseries and the per-credential keys [4.17.0]. `GET
+ * /consumption/providers` is a `ProviderBalanceList`: one row per provider with the sum of its keys
+ * (`keys`, `withoutKeyUsd`), not one row per vault key. `balance.undeclaredProviders` came in 4.24.0;
+ * the 4.26.0 change (decision models) does not touch consumption. Users and course budget remain
+ * 3.7.0 (not merged yet).
  *
  * The wire is snake_case; `caseConverterInterceptor` turns the keys of every body into camelCase,
  * so these models are camelCase. Values are not converted: domain names, enums and dates arrive as
  * the service sends them. Amounts are always `DecimalUsd` strings and percentages are strings too.
+ * A version in brackets names the contract version that introduced that endpoint or field, not the
+ * current one.
  */
 
 /** A percentage as the service sends it, with two decimals (`"25.00"`). */
@@ -22,7 +28,9 @@ export const AI_DOMAINS = [
   'rag',
   'moderation',
   'generator',
+  'authoring',
   'open_answer_grader',
+  'practical_grader',
   'platform',
   'unattributed',
 ] as const;
@@ -99,6 +107,11 @@ export interface FundsBalance {
   fundedUsd: DecimalUsd;
   consumedUsd: DecimalUsd;
   remainingUsd: DecimalUsd;
+  /**
+   * Providers with usage that never had their funds declared [4.24.0]. Optional: a service older
+   * than 4.24.0 does not send it, and an absent value means none.
+   */
+  undeclaredProviders?: number;
 }
 
 /** `GET /api/llm/admin/consumption/summary` [3.6.0]. */
@@ -126,18 +139,78 @@ export interface FundsUpdate {
   at: string;
 }
 
-/** One provider with usage. */
+/**
+ * One provider with usage. Since 4.17.0 its money is the sum of its global and course keys: the
+ * balance is kept per key, so a provider with no keys has no balance.
+ */
 export interface ProviderConsumption extends FundsBalance {
   providerKey: string;
   displayName: string;
   liveStatus: LiveStatus;
   liveCredit: LiveCredit | null;
   lastFundsUpdate: FundsUpdate | null;
+  /** How many keys it adds up [4.17.0]. */
+  keys?: number;
+  /** Usage recorded without a key (older calls, keys from the environment): it has no balance. */
+  withoutKeyUsd?: DecimalUsd;
+  /** What its keys spent in the period asked for [4.17.0]. */
+  periodSpentUsd?: DecimalUsd;
+  /** What it spent without a key in that period [4.17.0]. */
+  periodWithoutKeyUsd?: DecimalUsd;
+}
+
+/** `SET` fixes the balance of a key and its usage counts from then; `TOP_UP` adds an amount. */
+export type KeyFundsMovementKind = 'SET' | 'TOP_UP';
+
+/** The last load of a key's balance. */
+export interface KeyFundsMovement {
+  kind: KeyFundsMovementKind;
+  amountUsd: DecimalUsd;
+  /** UUID of whoever loaded it. */
+  by: string;
+  at: string;
+}
+
+/**
+ * Approximate balance of one key [4.17.0]: what was loaded since its last correction minus the
+ * cost of the tokens its calls used since then. Informative only, it never blocks a call.
+ */
+export interface KeyFunds {
+  fundedUsd: DecimalUsd;
+  consumedUsd: DecimalUsd;
+  /** Negative when more was spent than loaded. */
+  remainingUsd: DecimalUsd;
+  /** Usage counts from here; null when it was never loaded (then all its usage counts). */
+  since: string | null;
+  lastMovement: KeyFundsMovement | null;
+}
+
+/** Where a key lives, as llm-service names it. */
+export type KeyScope = 'GLOBAL' | 'COURSE' | 'USER';
+
+/** One key in `GET /api/llm/admin/consumption/credentials`, and the answer of a load. */
+export interface CredentialFunds extends KeyFunds {
+  credentialId: string;
+  providerKey: string;
+  displayName: string;
+  scope: KeyScope;
+  courseCohortId: string | null;
+  /** What the key spent in the period asked for; only in the listing [4.17.0]. */
+  periodSpentUsd?: DecimalUsd;
+}
+
+/** `GET /api/llm/admin/consumption/credentials` [4.17.0]: global and course keys. */
+export interface CredentialsConsumption {
+  /** Period the spending was asked for [4.17.0]. */
+  period?: ConsumptionPeriod;
+  items: CredentialFunds[];
 }
 
 /** `GET /api/llm/admin/consumption/providers` [3.6.0]. Providers without usage are left out. */
 export interface ProvidersConsumption {
   estimated: boolean;
+  /** Period the spending was asked for [4.17.0]; the balances do not depend on it. */
+  period?: ConsumptionPeriod;
   items: ProviderConsumption[];
 }
 

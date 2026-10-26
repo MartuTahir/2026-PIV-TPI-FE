@@ -18,7 +18,7 @@
                 {{ 'myTermsHistory.entryVersion' | t: { version: event.versionCode } }}
               </span>
               <time class="when" [attr.datetime]="event.occurredAt">
-                {{ event.occurredAt | date: 'dd/MM/yyyy HH:mm' }}
+                {{ event.occurredAt | localDateTime }}
               </time>
             </li>
           }
@@ -42,6 +42,13 @@
                       total: historyPage.totalElements,
                     }
             "
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
           />
         } @else {
           <p class="count">

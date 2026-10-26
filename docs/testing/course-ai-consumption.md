@@ -1,53 +1,11 @@
-# Course AI usage and student budgets
+# Professor course AI consumption
 
-The professor view is available at `/courses/:cohortId/ai-consumption`, through the **IA / AI** tab next to course settings. The tab and page are hidden unless Courses explicitly reports `aiEnabled: true`. Students do not see the tab. Existing cohort membership and professor guards still apply; backend authorization remains authoritative. Direct links wait for the requested cohort to finish loading and redirect to General when its AI flag is false or unspecified; a previous cohort never decides access.
+The IA course entry opens /courses/:cohortId/ai-consumption. Consumption is read-only: one applied UTC period drives estimated USD cost, usage by feature, evolution, spend per student and provider evidence. Invalid draft dates preserve the applied query. Both dates are required together, or both omitted for backend defaults.
 
-## Approved interface
+This PR deliberately withdraws the earlier USD assignment and top-up functionality from the professor area. The unused USD methods, budget models and top-up store are removed. Administration belongs exclusively to Credits, where drafts are available but real credit submission is disabled pending a published, merged and deployed backend contract. This is a temporary capability loss and is not described as behavior preservation.
 
-- Cohort lifetime budget: total, estimated consumed and available to allocate. Available to allocate is not the students' remaining usable balance.
-- Inclusive UTC range, up to 366 days, for usage by feature and the always-visible provider breakdown.
-- Named student rows only; no card mode, selection checkbox or timeseries. Search ignores case and accents across the complete cohort roster. Numeric columns sort highest first, then lowest, using exact decimal ranks in dedicated `allocatedRank`/`consumedRank`/`remainingRank` keys and the kit's accessible sort state. Original decimal strings and unknown amounts are preserved. Filtering and sorting apply to the entire roster before taking a page; the kit and external pager share `pageSize = 10`, so only one pager is visible.
-- Ten students per page, translated pager, focus return to the heading and an announced range.
-- Amount errors belong to their input and receive focus; section load errors use the shared error state and offer retry. Help uses the shared `app-help-hint` with the approved three-step definitions. Field help comes from the reviewed UI and the allocation/top-up contracts; Spanish and English texts were approved through this task's preview review.
-- A read-only professor can consult data. Eligibility and display names reuse the Courses helpers `isParticipantActive` and `getParticipantDisplayName`. Active membership includes normalized ACTIVE, VALIDATED, CONFIRMED and ENROLLED states. Inactive students retain history but cannot receive new assignments; their disabled row action explains why. Allocations whose student ID is absent from the current roster remain visible as read-only history with a warning. They still count in the pool and never join mass writes; missing membership is not inferred from an allocation record.
+Costs and tokens are reported by the backend. No frontend USD/credit conversion is performed; the proposed unit selector was cancelled. Courses provides names; missing use is distinct from zero. Name search, exact decimal sorting and ten-row pagination cover all loaded students. Refresh clamps pages when rows disappear.
 
-## Real endpoints
+Error messages use shared core translations and never raw server detail. Provider evidence uses a visible kit section while [UI-kit #265](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues/265) remains open. The roster fix accepting pending invitations without accounts is preserved.
 
-All requests use `HttpGenericService` and the gateway session. No example cohort IDs, invented identity headers or ADMIN usage routes are used by this page.
-
-| Action                                                              | Endpoint under `/api/llm/courses/{cohortId}`   |
-| ------------------------------------------------------------------- | ---------------------------------------------- |
-| Summary                                                             | GET `/ai-consumption`                          |
-| Usage by feature                                                    | GET `/ai-consumption/domains`                  |
-| Cohort budget                                                       | GET `/ai-budget`                               |
-| Existing allocations                                                | GET `/ai-budget/students`                      |
-| Replace one allocation                                              | PUT `/ai-budget/students/{studentId}`          |
-| Set one amount for all active students                              | POST `/ai-budget/students/bulk`                |
-| Add funds to one active student as part of the all-students command | POST `/ai-budget/students/{studentId}/top-ups` |
-
-Courses supplies the paginated roster at `/api/course/course-cohorts/{cohortId}/participants?role=STUDENT`. Every page is loaded and checked before exposing the roster for global search, sorting and mass actions. Angular `resource` aggregates the requests and cancels them when the cohort changes; a single `httpResource` cannot aggregate multiple pages. Incomplete responses produce an error rather than silently acting on a partial class.
-
-`Fijar monto a todos` replaces the total allocation uniformly and uses the atomic bulk endpoint. It is capped at the backend limit of 500 active students. `COURSE_AI_BULK_LIMIT` names this contract constraint; see the bulk operation description and `BulkAllocationInput` in the [LLM OpenAPI contract](https://github.com/2026-P4-BE/tpi-llm/blob/6bd6664bbdf138a834859c149bf4b77b7ad9edf1/docs/contracts/llm-service.openapi.yaml#L2554). The UI also uses that cap for a single top-up run; top-ups themselves remain individual commands.
-
-`Sumar saldo a todos` uses true financial top-up commands with `amount_usd`, a reason and a UUID per student. It does not read an old amount and guess a replacement total. There is no atomic bulk-top-up endpoint: requests have concurrency three and return individual outcomes. Confirmed top-ups are retained; the screen reports confirmed/pending counts and retries only pending students with their original keys while the operation remains mounted. Closing the editor preserves a visible pending-operation notice and changes the action to Resume. Reopening restores the original amount and shows progress before confirmation. Changing that amount or recipient set is blocked while a run remains pending, preventing a second intent from replacing uncertain credits. The help explicitly explains partial results. Reloading/leaving the screen does not constitute a guarantee that an in-flight write did not happen; check backend records before beginning a new operation after an uncertain interruption.
-
-The professor budget and allocation endpoints are defined in the same [versioned LLM OpenAPI contract](https://github.com/2026-P4-BE/tpi-llm/blob/6bd6664bbdf138a834859c149bf4b77b7ad9edf1/docs/contracts/llm-service.openapi.yaml#L2499); top-ups have their own [operation](https://github.com/2026-P4-BE/tpi-llm/blob/6bd6664bbdf138a834859c149bf4b77b7ad9edf1/docs/contracts/llm-service.openapi.yaml#L2622). These operations authorize active teachers with the corresponding course permissions, independently of the admin endpoints. The deployed LLM version must expose `/top-ups`. Reports alone, an informative enforcement marker or the earlier reporting PR do not prove that this financial API is deployed. A missing or unavailable endpoint is reported as a failure; it is not simulated and there is no unsafe fallback to guessed absolute writes.
-
-Money remains decimal text. Inputs accept up to four decimals; consumption/minimum comparisons preserve reported precision. The backend enforces available cohort capacity, active membership, minimum amounts and idempotency. A 409 with `budget_exceeded` explains insufficient capacity; an idempotency conflict asks the professor to review the operation result, and an unrecognized 409 remains a generic conflict rather than a misleading budget error.
-
-Changing cohorts clears editor feedback and selection state and ignores late results from the previous cohort. Query errors are never interpreted as zero usage or an empty successful roster.
-
-## Focused local validation
-
-```sh
-npm test -- --include="src/app/features/courses/data-access/course-ai-consumption*.spec.ts" --include="src/app/features/courses/data-access/cohort-ai-enabled.guard.spec.ts" --include="src/app/features/courses/pages/cohort-ai-consumption-page/*.spec.ts" --include="src/app/features/courses/ui/cohort-professor-nav/*.spec.ts" --include="src/app/features/courses/pages/cohort-layout-page/cohort-layout-page.component.spec.ts" --include="src/app/features/courses/courses.routes.spec.ts" --include="src/app/core/i18n/dictionaries.spec.ts"
-npm run check:fast
-```
-
-The regression specs use controlled HTTP/resources. They include actual clicks on the UI-kit sortable headers, decimal values beyond floating-point precision, sorting across pages, partial-credit cancellation/resumption, off-roster history, date-error focus and asynchronous AI route access.
-
-Local integration was also exercised against isolated Courses and LLM services through the Angular proxy: reads, individual assignment, idempotent retry, individual top-up and an atomic allocation to 12 students. Courses returned VALIDATED memberships. Those local checks use test data and do not certify a production deployment or the production gateway configuration.
-
-For the previously published head `582ae165`, the author ran `npm run verify`; its `local-verify` status refers to that tree. A later code change requires fresh validation for its own tree. Focused checks while editing are not equivalent to full verify or CI. Production endpoint availability, actual gateway authorization and coverage above 90% must not be inferred from the local regression suite; no coverage measurement was produced by these checks. Before merging, check the current commit's verification and build statuses separately.
-
-The local `.angular/ai-consumption-preview/` is an ignored visual experiment. Its bootstrap, sample names, mock balances and translations are not production deliverables. The approved interface is implemented in `src/app/features/courses/pages/cohort-ai-consumption-page/`.
+See [Credits testing](course-ai-credits.md) for query state, refresh policy, integration gate and manual review steps. The PR description contains the current SHA-specific validation record. No custom admin changes, production build or quality-gate bypass are part of this work.

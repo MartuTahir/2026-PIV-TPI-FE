@@ -6,7 +6,7 @@ import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   buildRosterTemplateCsv,
@@ -14,7 +14,11 @@ import {
   CSV_TEMPLATE_FILE_NAME,
 } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
-import { RosterUploadService } from '../../data-access/roster-upload.service';
+import {
+  RosterUploadError,
+  RosterUploadService,
+  rosterUploadErrorMessage,
+} from '../../data-access/roster-upload.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 
@@ -168,7 +172,8 @@ export class CsvImportPageComponent {
   private readonly importService = inject(CsvImportService);
   private readonly uploadService = inject(RosterUploadService);
   private readonly router = inject(Router);
-  private readonly persistBlob = inject(BLOB_SAVER);
+  /** Saves the generated files: the shared download of core (audit #1314, B-02). */
+  private readonly exportService = inject(ExportService);
   private readonly cohortFacade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
 
@@ -214,7 +219,7 @@ export class CsvImportPageComponent {
   downloadTemplate(): void {
     this.errorMessage.set('');
     this.successMessage.set('');
-    this.persistBlob(buildRosterTemplateCsv(), CSV_TEMPLATE_FILE_NAME);
+    this.exportService.saveBlob(buildRosterTemplateCsv(), CSV_TEMPLATE_FILE_NAME);
   }
 
   submitRoster(file: File): void {
@@ -248,13 +253,11 @@ export class CsvImportPageComponent {
           );
         },
         error: (error: unknown) => {
-          if (error instanceof ApiError) {
-            this.errorMessage.set(error.problem.detail || error.problem.title);
-          } else if (error instanceof Error && error.message) {
-            this.errorMessage.set(error.message);
-          } else {
-            this.errorMessage.set(this.i18n.t('csvImport.importFailed'));
-          }
+          this.errorMessage.set(
+            error instanceof RosterUploadError
+              ? error.message
+              : this.i18n.t('csvImport.importFailed'),
+          );
         },
       });
   }
@@ -299,11 +302,7 @@ export class CsvImportPageComponent {
             this.errorMessage.set(this.i18n.t('csvImport.duplicateEntry'));
             return;
           }
-          if (error instanceof ApiError) {
-            this.errorMessage.set(error.problem.detail || error.problem.title);
-          } else {
-            this.errorMessage.set(this.i18n.t('csvImport.addFailed'));
-          }
+          this.errorMessage.set(rosterUploadErrorMessage(error, this.i18n, 'csvImport.addFailed'));
         },
       });
   }

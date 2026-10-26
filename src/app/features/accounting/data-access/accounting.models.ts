@@ -32,8 +32,9 @@ export interface ItemScopeSection {
 /**
  * Item scopes in display order. Prácticos takes the red of the kit item tile marker for
  * practical items (`scope-practice`, `--accent-danger-fill`), so its badge and the marker on
- * each tile match. No other category is red, and `secondary` paints like the `primary` of
- * Teóricos in `@2026-p4-fe/ui`, while every `outline` badge is grey.
+ * each tile match. No other category is red. Teóricos is green (`success`): `primary` and
+ * `secondary` change hue with the palette and carry white text in the dark theme, while the
+ * success fill stays green with dark text like the red and gold ones. Every `outline` badge is grey.
  */
 export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
@@ -53,14 +54,14 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
     scope: 'THEORETICAL_ONLY',
     labelKey: 'accounting.scopes.THEORETICAL_ONLY.label',
-    tone: 'primary',
+    tone: 'success',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.THEORETICAL_ONLY.description',
   },
   {
     scope: 'NO_EXAMS',
     labelKey: 'accounting.scopes.NO_EXAMS.label',
-    tone: 'success',
+    tone: 'gold',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.NO_EXAMS.description',
     unsupported: true,
@@ -81,16 +82,28 @@ export interface ScopedItems {
 }
 
 /**
+ * Color family of a course backpack. Each value is resolved to a UI Kit
+ * accent token, so the backpack adapts automatically to light/dark themes.
+ */
+export type BackpackTone = 'red' | 'green' | 'cyan' | 'gold' | 'magenta';
+
+/**
  * Visual description of a course backpack. `imageUrl` is reserved for the
  * definitive asset; while it is absent, a pixel placeholder is drawn in the accent
  * the user picked (the theme's own accent when they picked none).
  */
 export interface CourseBackpack {
+  tone?: BackpackTone;
   /** Library icon drawn on the front pocket. Takes precedence over `emblemText`. */
   emblemIcon?: GenericIconName;
   /** Short text (1-2 chars) drawn on the front pocket, e.g. "A" or "JS". */
   emblemText?: string;
   imageUrl?: string;
+  /**
+   * glTF/GLB model of the backpack for the 3D showcase. No backpack model exists yet, so no
+   * course sets it and the showcase shows the picture above; setting it is all a model needs.
+   */
+  modelUrl?: string;
 }
 
 /**
@@ -120,6 +133,11 @@ export interface AccountingItem {
   maxCharges?: number;
   /** Accounting item instances grouped into this item, one per unit. */
   instanceIds?: string[];
+  /**
+   * When each unit was bought (Accounting `created_datetime`), by instance id. A challenge
+   * reserves the oldest unit of each effect first, so the backpack can tell which ones wait.
+   */
+  instanceCreated?: Record<string, string>;
 }
 
 /**
@@ -131,6 +149,10 @@ export interface CourseRef {
   courseId: string;
   courseName: string;
   backpack: CourseBackpack;
+  /** First day of the cohort (`yyyy-MM-dd`), when Course sends it. */
+  startDate?: string;
+  /** Last day of the cohort (`yyyy-MM-dd`), when Course sends it. */
+  endDate?: string;
 }
 
 /** Accounting and progress of the student inside a single course. */

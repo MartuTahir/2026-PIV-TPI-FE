@@ -21,20 +21,22 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
+  MAX_PERIOD_DAYS,
   MIN_PERIOD_DAYS,
   defaultPeriodStartIsoDate,
   periodDays as countPeriodDays,
   todayIsoDate,
 } from '../../../../utils/date-range.util';
-import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
+import { formatCount, formatNps, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
-import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
-import { CsatKpi } from '../../data-access/csat-kpi.models';
+import { REPORT_CONFIG_ERROR_KEYS } from '../../../15-report-builder/data-access/report-config.validation';
+import { CsatKpi, CsatKpiStatus, csatKpiStatus } from '../../data-access/csat-kpi.models';
 import {
   KpiDashboardService,
   KpiExportRequest,
@@ -101,6 +103,7 @@ export class KpiDashboardPageComponent {
   /** Formatters of the KPI values, shared with the course cards. */
   readonly formatPercent = formatPercent;
   readonly formatCount = formatCount;
+  readonly formatNps = formatNps;
 
   /** Tabs of the page, named in the language on screen. */
   readonly tabs = computed<GenericTabItem[]>(() =>
@@ -151,15 +154,23 @@ export class KpiDashboardPageComponent {
 
   /** Validation error message for the selected period, or null when valid. */
   readonly periodError = computed<string | null>(() => {
+    this.i18n.lang();
     if (!this.fromDate() || !this.toDate()) {
-      return 'Debe ingresar las fechas Desde y Hasta.';
+      return this.i18n.t('admin.kpiDashboard.period.missing');
     }
     if (this.toDate() < this.fromDate()) {
       // ISO dates (yyyy-MM-dd) order lexicographically like the calendar.
-      return 'La fecha Desde no puede ser posterior a la fecha Hasta.';
+      return this.i18n.t('admin.kpiDashboard.period.reversed');
     }
     if (this.periodDays() < MIN_PERIOD_DAYS) {
-      return REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT;
+      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_SHORT, {
+        min: MIN_PERIOD_DAYS,
+      });
+    }
+    if (this.periodDays() > MAX_PERIOD_DAYS) {
+      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_LONG, {
+        max: MAX_PERIOD_DAYS,
+      });
     }
     return null;
   });
@@ -178,13 +189,28 @@ export class KpiDashboardPageComponent {
 
   /** Load failure of the platform KPIs. */
   readonly loadError = this.service.platformKpis.error;
+  /** Why the KPIs could not be read and what to do, in the user's language (never the server text). */
+  readonly loadErrorReason = computed(() => {
+    this.i18n.lang();
+    const error = this.loadError();
+    return error ? backofficeErrorText(error, this.i18n).message : '';
+  });
+
+  /** Why the values on screen are shown or hidden; null while there is no KPI. */
+  readonly status = computed<CsatKpiStatus | null>(() => {
+    const kpi = this.kpi();
+    return kpi ? csatKpiStatus(kpi) : null;
+  });
+
+  /** Whether no survey reached the Backoffice yet: there is nothing to show, not even zeros. */
+  readonly noData = computed(() => this.status() === 'NO_DATA');
 
   /** Whether the answers are below the PAR-18 threshold. */
-  readonly insufficientSample = computed(() => this.kpi()?.insufficientSample ?? false);
+  readonly insufficientSample = computed(() => this.status() === 'INSUFFICIENT_SAMPLE');
 
   /** Whether the scores are only visible after the course closes. */
   readonly availableAfterCourseClose = computed(
-    () => this.kpi()?.availableAfterCourseClose ?? false,
+    () => this.status() === 'AVAILABLE_AFTER_COURSE_CLOSE',
   );
 
   constructor() {

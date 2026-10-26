@@ -30,9 +30,12 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
   addMonthsIso,
+  DEFAULT_CLASS_END_TIME,
+  DEFAULT_CLASS_START_TIME,
   DEFAULT_COHORT_LENGTH_MONTHS,
   formatDisplayDate,
   parseDisplayDate,
@@ -84,6 +87,7 @@ function cohortYear(startDate: string): number {
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="modalTitle()"
       [subtitle]="'courses.cohortForm.subtitle' | t"
@@ -104,6 +108,14 @@ function cohortYear(startDate: string): number {
         @if (requestError()) {
           <generic-callout tone="danger" [title]="'courses.cohortForm.errorTitle' | t">
             <p>{{ requestError() }}</p>
+          </generic-callout>
+        }
+        @if (loadError()) {
+          <generic-callout tone="danger" [title]="'courses.cohortForm.loadErrorTitle' | t">
+            <p>{{ loadError() }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="loadRetried.emit()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
           </generic-callout>
         }
 
@@ -378,27 +390,39 @@ function cohortYear(startDate: string): number {
                 <label class="field-label" for="course-search-input">
                   {{ 'courses.cohortForm.subjectLabel' | t }}
                 </label>
-                <div class="search-inner">
-                  <input
-                    id="course-search-input"
-                    class="arcade-search-input"
-                    type="text"
-                    [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
-                    autocomplete="off"
-                    [disabled]="submitting()"
-                    [value]="courseBaseSearch()"
-                    (input)="onCourseSearchInput($event)"
-                    (focus)="isCourseDropdownOpen.set(true)"
-                  />
-                  <button
-                    type="button"
-                    class="dropdown-arrow"
-                    [attr.aria-label]="'courses.cohortForm.subjectToggle' | t"
-                    [disabled]="submitting()"
-                    (click)="toggleCourseDropdown()"
-                  >
-                    ▼
-                  </button>
+                <div class="subject-input-row">
+                  <div class="search-inner">
+                    <input
+                      id="course-search-input"
+                      class="arcade-search-input"
+                      type="text"
+                      [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
+                      autocomplete="off"
+                      [disabled]="submitting()"
+                      [value]="courseBaseSearch()"
+                      (input)="onCourseSearchInput($event)"
+                      (focus)="isCourseDropdownOpen.set(true)"
+                    />
+                    <button
+                      type="button"
+                      class="dropdown-arrow"
+                      [attr.aria-label]="'courses.cohortForm.subjectToggle' | t"
+                      [disabled]="submitting()"
+                      (click)="toggleCourseDropdown()"
+                    >
+                      ▼
+                    </button>
+                  </div>
+                  @if (canCreateCourseBase()) {
+                    <generic-button
+                      type="button"
+                      variant="secondary"
+                      [disabled]="submitting()"
+                      (click)="requestCreateCourseBase()"
+                    >
+                      {{ 'courses.cohortForm.createSubject' | t }}
+                    </generic-button>
+                  }
                 </div>
 
                 @if (courseBaseIdError()) {
@@ -523,10 +547,10 @@ function cohortYear(startDate: string): number {
 
                 <div class="field-box" role="group" aria-labelledby="visible-to-students-label">
                   <span class="field-label" id="visible-to-students-label">
-                    {{ 'courses.cohortForm.visibleToStudents' | t }}
+                    {{ 'courses.cohortForm.visibility' | t }}
                   </span>
                   <generic-switch
-                    [label]="'courses.cohortForm.visibleToStudentsHint' | t"
+                    [label]="'courses.cohortForm.visibilityStudents' | t"
                     [disabled]="submitting()"
                     [checked]="visibility() === 'PUBLIC'"
                     (checkedChange)="onVisibleToStudentsChange($event)"
@@ -1160,6 +1184,15 @@ function cohortYear(startDate: string): number {
       display: flex;
       align-items: center;
     }
+    .subject-input-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .subject-input-row .search-inner {
+      flex: 1;
+      min-width: 0;
+    }
     .arcade-search-input {
       width: 100%;
       height: 2.5rem;
@@ -1391,8 +1424,15 @@ export class CourseCohortFormModalComponent {
   readonly initialCourseBaseId = input<string>('');
   readonly submitting = input(false);
   readonly requestError = input('');
+  /** Why part of the form's options could not be loaded; the form stays usable without them. */
+  readonly loadError = input('');
   /** True when the backend rejected the last submit because the course name is taken. */
   readonly nameConflict = input(false);
+  /** Shows the "new subject" action next to the subject picker; the parent opens the subject form. */
+  readonly canCreateCourseBase = input(false);
+  readonly createCourseBaseRequested = output<void>();
+  /** The user asked to load the options of `loadError` again. */
+  readonly loadRetried = output<void>();
   readonly submitted = output<CreateCourseCohortRequest>();
   readonly cloneSubmitted = output<{ originCohortId: string; payload: CloneCourseCohortRequest }>();
   readonly cancelled = output<void>();
@@ -1409,6 +1449,7 @@ export class CourseCohortFormModalComponent {
   /** Last automatic clone name, to tell it apart from a name the user typed. */
   private lastSuggestedCloneName = '';
   private autoAssignedProfessor = false;
+  private scheduleDefaultsApplied = false;
   readonly inheritSettings = signal(true);
   readonly settingsInheritanceMode = signal<'ALL' | 'CUSTOM'>('ALL');
   readonly inheritModality = signal(true);
@@ -1627,7 +1668,7 @@ export class CourseCohortFormModalComponent {
     const conflicting = this.conflictingName();
     if (conflicting === null || conflicting !== this.submittedName()) return '';
     this.i18n.lang();
-    return this.i18n.t('courses.list.errors.duplicateCourseName');
+    return this.i18n.t(errorCodeMessageKey('COURSE_COHORT_NAME_TAKEN'));
   });
 
   private submittedName(): string {
@@ -1875,6 +1916,11 @@ export class CourseCohortFormModalComponent {
           this.courseBaseSearch.set(single.name);
         }
 
+        if (!this.scheduleDefaultsApplied) {
+          untracked(() => this.applyScheduleDefaults());
+          this.scheduleDefaultsApplied = true;
+        }
+
         if (!this.autoAssignedProfessor) {
           const user = this.authService?.currentUser();
           if (user) {
@@ -1969,8 +2015,18 @@ export class CourseCohortFormModalComponent {
 
   /**
    * Keeps the typed dd/mm/yyyy text and, once it is a full valid date, the ISO start date. The end
-   * date follows at start + 6 months while it is empty or still holds that suggestion.
+   * date follows at start + DEFAULT_COHORT_LENGTH_MONTHS while it is empty or still holds that
+   * suggestion.
    */
+  /** A new cohort starts today, lasts the usual length and has the usual class hours. */
+  private applyScheduleDefaults(): void {
+    if (!this.startDate()) {
+      this.onStartDateText(formatDisplayDate(this.todayIso));
+    }
+    if (!this.startTime()) this.startTime.set(DEFAULT_CLASS_START_TIME);
+    if (!this.endTime()) this.endTime.set(DEFAULT_CLASS_END_TIME);
+  }
+
   onStartDateText(text: string): void {
     this.startDateText.set(text);
     const iso = parseDisplayDate(text);
@@ -2048,6 +2104,11 @@ export class CourseCohortFormModalComponent {
     if (!val) {
       this.courseBaseId.set('');
     }
+  }
+
+  requestCreateCourseBase(): void {
+    this.isCourseDropdownOpen.set(false);
+    this.createCourseBaseRequested.emit();
   }
 
   selectCourseBase(course: CourseBaseResponse): void {

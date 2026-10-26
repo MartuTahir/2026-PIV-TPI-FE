@@ -7,13 +7,13 @@ import { vi, type Mock } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
-import { BLOB_SAVER, saveBlob } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortRole } from '../../data-access/course-cohort.models';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
-import { RosterUploadService } from '../../data-access/roster-upload.service';
+import { RosterUploadError, RosterUploadService } from '../../data-access/roster-upload.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportPageComponent } from './csv-import-page.component';
 
@@ -89,7 +89,7 @@ describe('CsvImportPageComponent', () => {
         { provide: CsvImportService, useValue: service },
         { provide: RosterUploadService, useValue: upload },
         { provide: CohortContextFacade, useValue: facadeStub },
-        { provide: BLOB_SAVER, useValue: saveSpy },
+        { provide: ExportService, useValue: { saveBlob: saveSpy } },
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -157,17 +157,32 @@ describe('CsvImportPageComponent', () => {
     expect(fixture.debugElement.query(By.css('app-csv-import-summary'))).toBeNull();
   });
 
-  it('surfaces the backend error when the upload fails', () => {
-    upload.importResponse = throwError(() => new Error('CSV inválido'));
+  it('shows the message the upload service picked when the upload fails', () => {
+    upload.importResponse = throwError(
+      () => new RosterUploadError('El servicio de padrón no está disponible.'),
+    );
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
 
     component.submitRoster(file);
 
-    expect(es.t(component.errorMessage())).toBe('CSV inválido');
+    expect(component.errorMessage()).toBe('El servicio de padrón no está disponible.');
     expect(component.isBusy()).toBe(false);
   });
 
-  it('surfaces ApiError detail when upload fails', () => {
+  it('shows the import fallback instead of the text of an unexpected error', () => {
+    upload.importResponse = throwError(
+      () => new Error('Http failure response for /api/course/course-cohorts/cohort-123: 0'),
+    );
+    const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
+
+    component.submitRoster(file);
+
+    expect(component.errorMessage()).toBe(
+      'Ocurrió un problema durante la lectura del archivo CSV. Comprobá que el archivo no esté dañado e intentá de nuevo.',
+    );
+  });
+
+  it('never shows the ApiError detail of a rejected upload', () => {
     upload.importResponse = throwError(
       () =>
         new ApiError(
@@ -179,7 +194,9 @@ describe('CsvImportPageComponent', () => {
 
     component.submitRoster(file);
 
-    expect(es.t(component.errorMessage())).toBe('El archivo CSV tiene un encabezado inválido.');
+    expect(component.errorMessage()).toBe(
+      'Ocurrió un problema durante la lectura del archivo CSV. Comprobá que el archivo no esté dañado e intentá de nuevo.',
+    );
     expect(component.isBusy()).toBe(false);
   });
 
@@ -259,15 +276,43 @@ describe('CsvImportPageComponent', () => {
       expect(component.isAddingEmail()).toBe(false);
     });
 
-    it('surfaces the backend error when the addition fails', () => {
+    it('never shows the ApiError detail of a rejected addition', () => {
       service.addEntryResponse = throwError(
         () =>
-          new ApiError(problemDetail('El email no pertenece a la institución.', 400), 'validation'),
+          new ApiError(problemDetail('institutional_email must match pattern', 400), 'validation'),
       );
 
       component.addSingleEmail('ana@externa.com');
 
-      expect(es.t(component.errorMessage())).toBe('El email no pertenece a la institución.');
+      expect(component.errorMessage()).toBe(
+        'No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.',
+      );
+    });
+
+    it('uses the shared status text when the addition is forbidden', () => {
+      service.addEntryResponse = throwError(
+        () =>
+          new ApiError(
+            { ...problemDetail('Access is denied', 403), code: 'COURSE_ACCESS_DENIED' },
+            null,
+          ),
+      );
+
+      component.addSingleEmail('ana@frc.utn.edu.ar');
+
+      expect(component.errorMessage()).toBe(
+        'No tenés permiso para hacer esto. Si creés que es un error, consultalo con un docente o un administrador.',
+      );
+    });
+
+    it('shows the addition fallback for an unexpected error', () => {
+      service.addEntryResponse = throwError(() => new Error('Unexpected token < in JSON'));
+
+      component.addSingleEmail('ana@frc.utn.edu.ar');
+
+      expect(component.errorMessage()).toBe(
+        'No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.',
+      );
     });
 
     it('blocks the addition when professor has read-only access', () => {
@@ -317,63 +362,5 @@ describe('CsvImportPageComponent', () => {
     closeButton?.triggerEventHandler('click', undefined);
 
     expect(navigatedUrl).toEqual(['/courses', 'cohort-123', 'roster']);
-  });
-});
-
-describe('BLOB_SAVER', () => {
-  it('defaults to the saveBlob implementation when not provided', () => {
-    TestBed.configureTestingModule({});
-    const saver = TestBed.inject(BLOB_SAVER);
-
-    expect(saver).toBe(saveBlob);
-  });
-});
-
-describe('saveBlob', () => {
-  let createObjectURLSpy: Mock;
-  let revokeObjectURLSpy: Mock;
-  let clickSpy: Mock;
-  let originalCreate: typeof URL.createObjectURL;
-  let originalRevoke: typeof URL.revokeObjectURL;
-  let originalClick: typeof HTMLAnchorElement.prototype.click;
-
-  beforeEach(() => {
-    originalCreate = URL.createObjectURL;
-    originalRevoke = URL.revokeObjectURL;
-    originalClick = HTMLAnchorElement.prototype.click;
-    createObjectURLSpy = vi.fn().mockReturnValue('blob:mock-url');
-    revokeObjectURLSpy = vi.fn();
-    clickSpy = vi.fn();
-    Object.defineProperty(URL, 'createObjectURL', {
-      configurable: true,
-      value: createObjectURLSpy,
-    });
-    Object.defineProperty(URL, 'revokeObjectURL', {
-      configurable: true,
-      value: revokeObjectURLSpy,
-    });
-    Object.defineProperty(HTMLAnchorElement.prototype, 'click', {
-      configurable: true,
-      value: clickSpy,
-    });
-  });
-
-  afterEach(() => {
-    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: originalCreate });
-    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: originalRevoke });
-    Object.defineProperty(HTMLAnchorElement.prototype, 'click', {
-      configurable: true,
-      value: originalClick,
-    });
-  });
-
-  it('triggers an anchor download and revokes the object URL', () => {
-    const blob = new Blob(['nombre,email\n'], { type: 'text/csv' });
-
-    saveBlob(blob, 'plantilla-padron.csv');
-
-    expect(createObjectURLSpy).toHaveBeenCalledWith(blob);
-    expect(clickSpy).toHaveBeenCalled();
-    expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:mock-url');
   });
 });

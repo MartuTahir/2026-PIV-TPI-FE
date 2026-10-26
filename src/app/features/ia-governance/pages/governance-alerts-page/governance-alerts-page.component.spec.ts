@@ -1,10 +1,16 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  ApiError,
+  ProblemDetails,
+  problemSlug,
+} from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import {
@@ -13,6 +19,7 @@ import {
   IaGovernanceAlertsResponse,
 } from '../../data-access/ia-governance.models';
 import { IaGovernanceService } from '../../data-access/ia-governance.service';
+import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { GovernanceAlertsPageComponent } from './governance-alerts-page.component';
 
 function alert(overrides: Partial<IaGovernanceAlert> = {}): IaGovernanceAlert {
@@ -33,6 +40,23 @@ function alert(overrides: Partial<IaGovernanceAlert> = {}): IaGovernanceAlert {
   };
 }
 
+/** Builds the error as the auth interceptor hands it over for a `problem+json` answer. */
+function apiError(overrides: Partial<ProblemDetails> = {}): ApiError {
+  const problem: ProblemDetails = {
+    type: 'about:blank',
+    title: 'Internal Server Error',
+    status: 500,
+    detail: 'Alert alert-1 could not be updated in notifications-service',
+    instance: '/notifications/ia-governance/alerts/alert-1/read',
+    requestId: 'req-mark-1',
+    ...overrides,
+  };
+  return new ApiError(problem, problemSlug(problem));
+}
+
+const MARK_ERROR =
+  'No pudimos marcar la alerta como leída. Volvé a presionar «Marcar como leída»; si sigue fallando, recargá la página.';
+
 function page(items: IaGovernanceAlert[]): IaGovernanceAlertsResponse {
   return { items, page: 0, size: 10, total: items.length, totalPages: 1, hasNext: false };
 }
@@ -45,7 +69,7 @@ class IaGovernanceServiceStub {
   lastQuery: GovernanceAlertsQuery | null = null;
   reloadCalled = false;
   markedAlertId = '';
-  markFails = false;
+  markError: unknown = null;
 
   alertsResource(
     query: () => GovernanceAlertsQuery,
@@ -69,7 +93,20 @@ class IaGovernanceServiceStub {
 
   markAlertAsRead(alertId: string): Observable<void> {
     this.markedAlertId = alertId;
-    return this.markFails ? throwError(() => new Error('rejected')) : of(undefined);
+    const error = this.markError;
+    return error ? throwError(() => error) : of(undefined);
+  }
+}
+
+class CourseLookupStub {
+  readonly requested: string[] = [];
+
+  request(ids: Iterable<string>): void {
+    this.requested.push(...ids);
+  }
+
+  label(id: string): string {
+    return id === 'course-1' ? 'Programación IV - 2026' : 'Curso sin nombre';
   }
 }
 
@@ -77,11 +114,15 @@ describe('GovernanceAlertsPageComponent', () => {
   let fixture: ComponentFixture<GovernanceAlertsPageComponent>;
   let serviceStub: IaGovernanceServiceStub;
   let navigatedTo: string;
+  let courseLookup: CourseLookupStub;
+  let toastErrors: string[];
   const isAdmin = signal(false);
 
   beforeEach(async () => {
     serviceStub = new IaGovernanceServiceStub();
     navigatedTo = '';
+    courseLookup = new CourseLookupStub();
+    toastErrors = [];
     isAdmin.set(false);
 
     await TestBed.configureTestingModule({
@@ -90,6 +131,15 @@ describe('GovernanceAlertsPageComponent', () => {
         provideSpanishI18n(),
         { provide: IaGovernanceService, useValue: serviceStub },
         { provide: TokenStoreService, useValue: { isAdmin } },
+        {
+          provide: ToastService,
+          useValue: {
+            error: (title: string): string => {
+              toastErrors.push(title);
+              return 'toast-1';
+            },
+          },
+        },
         {
           provide: Router,
           useValue: {
@@ -100,7 +150,11 @@ describe('GovernanceAlertsPageComponent', () => {
           },
         },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(GovernanceAlertsPageComponent, {
+        set: { providers: [{ provide: CourseLookupService, useValue: courseLookup }] },
+      })
+      .compileComponents();
 
     fixture = TestBed.createComponent(GovernanceAlertsPageComponent);
     fixture.detectChanges();
@@ -108,6 +162,21 @@ describe('GovernanceAlertsPageComponent', () => {
 
   it('asks the backend for the first page without a course filter', () => {
     expect(serviceStub.lastQuery).toEqual({ page: 0, size: 10, courseId: null });
+  });
+
+  it('names the course of each alert instead of showing its id', () => {
+    expect(courseLookup.requested).toContain('course-1');
+    expect(textOf(fixture)).toContain('Programación IV - 2026');
+    expect(textOf(fixture)).not.toContain('course-1');
+  });
+
+  it('names the course in the accessible labels of the actions', () => {
+    const labels = Array.from(elementOf(fixture).querySelectorAll('generic-button')).map(
+      button => button.getAttribute('aria-label') ?? '',
+    );
+
+    expect(labels.some(label => label.includes('Programación IV - 2026'))).toBe(true);
+    expect(labels.some(label => label.includes('course-1'))).toBe(false);
   });
 
   it('renders the governance condition of each alert', () => {
@@ -147,13 +216,47 @@ describe('GovernanceAlertsPageComponent', () => {
   });
 
   it('reports a failed mark instead of leaving the row silently unread', () => {
-    serviceStub.markFails = true;
+    serviceStub.markError = apiError();
+
+    fixture.componentInstance.onMarkAsRead(alert());
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.operationError()).toBe(MARK_ERROR);
+    expect(toastErrors).toEqual([MARK_ERROR]);
+    expect(textOf(fixture)).toContain('No pudimos actualizar la alerta');
+    expect(textOf(fixture)).toContain(MARK_ERROR);
+  });
+
+  it('never shows the backend detail of a failed mark', () => {
+    serviceStub.markError = apiError();
+
+    fixture.componentInstance.onMarkAsRead(alert());
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).not.toContain('notifications-service');
+    expect(toastErrors.join(' ')).not.toContain('notifications-service');
+  });
+
+  it('shows the agreed text of a known error type when the mark is refused', () => {
+    serviceStub.markError = apiError({
+      type: 'https://api.tpi.utn/errors/access-denied',
+      title: 'Forbidden',
+      status: 403,
+    });
 
     fixture.componentInstance.onMarkAsRead(alert());
 
     expect(fixture.componentInstance.operationError()).toBe(
-      'No fue posible marcar la alerta como leída.',
+      'No tenés permisos para realizar esta acción.',
     );
+  });
+
+  it('shows the screen text when the mark fails without reaching the server', () => {
+    serviceStub.markError = new HttpErrorResponse({ status: 0 });
+
+    fixture.componentInstance.onMarkAsRead(alert());
+
+    expect(fixture.componentInstance.operationError()).toBe(MARK_ERROR);
   });
 
   it('returns to the first page when the course filter changes', () => {

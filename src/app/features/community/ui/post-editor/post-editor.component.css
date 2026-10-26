@@ -3,8 +3,7 @@
 }
 
 .editor-card {
-  max-width: 48rem;
-  margin: var(--space-4, 1rem) auto;
+  margin: var(--space-4, 1rem) 0;
   width: 100%;
 }
 
@@ -113,4 +112,42 @@
   margin: 0;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+.type-selector {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.suggestions-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestions-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.tag-suggestions {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

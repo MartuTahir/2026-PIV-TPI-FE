@@ -49,6 +49,60 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     httpTesting.verify();
   });
 
+  it('keeps publication errors inline when the page owns their feedback', () => {
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    service
+      .updateChallengeStatus('c1', 'PUBLISHED', undefined, { context })
+      .subscribe({ error: () => undefined });
+    const request = httpTesting.expectOne('/api/engine-challenge/challenges/c1/estado');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({}, { status: 403, statusText: 'Forbidden' });
+  });
+
+  it('passes the page error context to a library query', () => {
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    TestBed.runInInjectionContext(() => service.getChallengesResource(undefined, context));
+    TestBed.tick();
+    const request = httpTesting.expectOne('/api/engine-challenge/challenges');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ content: [], page: 0, size: 5, totalElements: 0, totalPages: 0 });
+  });
+
+  it('reads the staff challenge preview without opening an attempt', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.getChallengePreviewResource(() => 'c1'),
+    );
+    TestBed.tick();
+
+    const request = httpTesting.expectOne('/api/engine-challenge/challenges/c1/preview');
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      challenge_id: 'c1',
+      title: 'Algoritmos',
+      description: 'Consigna',
+      type: 'THEORETICAL',
+      difficulty: 'BASIC',
+      status: 'PUBLISHED',
+      current_version: 2,
+      content_reference: null,
+      due_date: null,
+      approval_threshold: 60,
+      mandatory: true,
+      retries: 1,
+      settings: { max_score: 100 },
+      theoretical_content: null,
+    });
+    await Promise.resolve();
+    TestBed.tick();
+    await Promise.resolve();
+    TestBed.tick();
+
+    expect(resource.value()?.title).toBe('Algoritmos');
+    expect(resource.value()?.currentVersion).toBe(2);
+    expect(resource.value()?.theoreticalContent).toBeNull();
+  });
+
   it('sends createChallenge in snake_case and reads the snake_case response in camelCase', () => {
     let result: Challenge | undefined;
     const payload: CreateChallengeRequest = {
@@ -213,6 +267,7 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     const req = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001/estado');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ status: 'ARCHIVED' });
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     req.flush({
       id: 'chal-001',

@@ -10,6 +10,8 @@ import { TestBed } from '@angular/core/testing';
 
 import { catchError, throwError } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { ERROR_API_FIXTURES } from './data-access/error-api.fixtures';
@@ -27,6 +29,7 @@ describe('adminErrorInterceptor', () => {
       providers: [
         provideHttpClient(withInterceptors([adminErrorInterceptor])),
         provideHttpClientTesting(),
+        provideSpanishI18n(),
       ],
     });
 
@@ -69,8 +72,11 @@ describe('adminErrorInterceptor', () => {
     const notifications = notificationService.notifications();
     expect(notifications.length).toBe(1);
     expect(notifications[0]?.type).toBe('error');
-    expect(notifications[0]?.title).toBe('Conflict');
-    expect(notifications[0]?.message).toBe(ERROR_API_FIXTURES.conflict.message);
+    // The banner speaks to the admin: never the status phrase nor the server text in English.
+    expect(notifications[0]?.title).toBe('Hubo un conflicto con los datos actuales');
+    expect(notifications[0]?.message).toBe(
+      'Ya existe algo igual o alguien lo cambió al mismo tiempo. Recargá la página, revisá los datos y volvé a intentar.',
+    );
     expect(notifications[0]?.status).toBe(409);
     expect(notificationService.activeError()).toBe(notifications[0] ?? null);
   });
@@ -101,7 +107,7 @@ describe('adminErrorInterceptor', () => {
 
     expect(captured.error instanceof HttpErrorResponse).toBe(true);
     expect(notificationService.notifications().length).toBe(1);
-    expect(notificationService.notifications()[0]?.title).toBe('Service Unavailable');
+    expect(notificationService.notifications()[0]?.title).toBe('El servicio no está disponible');
   });
 
   it('does not notify a failed Backoffice administration read, leaving it to the screen', () => {
@@ -176,8 +182,10 @@ describe('adminErrorInterceptor', () => {
     const notifications = notificationService.notifications();
     expect(notifications.length).toBe(1);
     expect(notifications[0]?.status).toBe(500);
-    expect(notifications[0]?.message.length).toBeGreaterThan(0);
+    expect(notifications[0]?.title).toBe('No se pudo completar la operación');
+    expect(notifications[0]?.message).toContain('no se guardó ningún cambio');
     expect(notifications[0]?.message).not.toContain('/api/backoffice');
+    expect(notifications[0]?.message).not.toContain('Internal Server Error');
   });
 
   it('passes Backoffice successful responses transparently', () => {
@@ -250,6 +258,7 @@ describe('adminErrorInterceptor with an upstream ApiError (API Gateway problem+j
       providers: [
         provideHttpClient(withInterceptors([adminErrorInterceptor, fakeGatewayProblemInterceptor])),
         provideHttpClientTesting(),
+        provideSpanishI18n(),
       ],
     });
 
@@ -262,7 +271,7 @@ describe('adminErrorInterceptor with an upstream ApiError (API Gateway problem+j
     httpTestingController.verify();
   });
 
-  it('notifies a failed Backoffice mutation that surfaced as an ApiError with the Gateway status and title', () => {
+  it('notifies a failed Backoffice mutation that surfaced as an ApiError in the admin words, never the Gateway text', () => {
     const problem: ProblemDetails = {
       type: 'https://api.example.com/errors/service-unavailable',
       title: 'Service Unavailable',
@@ -291,10 +300,69 @@ describe('adminErrorInterceptor with an upstream ApiError (API Gateway problem+j
     const notifications = notificationService.notifications();
     expect(notifications.length).toBe(1);
     expect(notifications[0]?.type).toBe('error');
-    expect(notifications[0]?.title).toBe('Service Unavailable');
+    expect(notifications[0]?.title).toBe('El servicio no está disponible');
     expect(notifications[0]?.message).toBe(
-      'The administration service is temporarily unavailable.',
+      'El servidor no responde en este momento. Intentá de nuevo en unos minutos.',
     );
     expect(notifications[0]?.status).toBe(503);
+  });
+});
+
+describe('adminErrorInterceptor and the global toast', () => {
+  let httpClient: HttpClient;
+  let httpTestingController: HttpTestingController;
+  let notificationService: AdminErrorNotificationService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([adminErrorInterceptor])),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+      ],
+    });
+
+    httpClient = TestBed.inject(HttpClient);
+    httpTestingController = TestBed.inject(HttpTestingController);
+    notificationService = TestBed.inject(AdminErrorNotificationService);
+  });
+
+  afterEach(() => {
+    httpTestingController.verify();
+  });
+
+  function skipsToast(method: 'GET' | 'PUT', url: string): boolean {
+    httpClient.request(method, url, { body: method === 'GET' ? null : {} }).subscribe();
+    const request = httpTestingController.expectOne(url);
+    const skipped = request.request.context.get(SKIP_ERROR_TOAST);
+    request.flush({});
+    return skipped;
+  }
+
+  it('asks for no global toast on a Backoffice mutation while the banner is on screen', () => {
+    const detach = notificationService.attachOutlet();
+
+    expect(skipsToast('PUT', '/api/backoffice/parameters/PAR-01')).toBe(true);
+    detach();
+  });
+
+  it('keeps the global toast of a Backoffice mutation made where no banner is shown', () => {
+    // A course page outside the Backoffice layout (e.g. the AI keys of a course) has no banner.
+    expect(skipsToast('PUT', '/api/backoffice/llm/providers/mine')).toBe(false);
+  });
+
+  it('keeps the global toast again once the banner leaves the screen', () => {
+    notificationService.attachOutlet()();
+
+    expect(notificationService.hasOutlet()).toBe(false);
+    expect(skipsToast('PUT', '/api/backoffice/parameters/PAR-01')).toBe(false);
+  });
+
+  it('leaves reads and other teams requests as they are', () => {
+    const detach = notificationService.attachOutlet();
+
+    expect(skipsToast('GET', '/api/backoffice/parameters')).toBe(false);
+    expect(skipsToast('PUT', '/api/courses/institution')).toBe(false);
+    detach();
   });
 });

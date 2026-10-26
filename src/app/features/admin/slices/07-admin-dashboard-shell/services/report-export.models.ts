@@ -10,6 +10,10 @@ export type ReportExportType =
  */
 export type ReportExportStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'EXPIRED';
 
+/** Trusted, client-generated notes that can be announced next to a tracked export. */
+export type ReportExportNotice =
+  'expired' | 'stillRunning' | 'forbiddenCourse' | 'forbiddenReport' | 'notFound' | 'generic';
+
 /**
  * File format of an export (HU09, ExportFormat).
  */
@@ -48,6 +52,18 @@ export interface ReportExportJob {
 }
 
 /**
+ * Filters of a PARAMETERS_AUDIT export: the ones of GET /backoffice/audit, so the file holds the
+ * rows of the audit screen. Instants are ISO-8601 in UTC; a missing field is no filter.
+ */
+export interface ReportExportAuditFilters {
+  resource?: string;
+  actorId?: string;
+  eventType?: string[];
+  from?: string;
+  to?: string;
+}
+
+/**
  * What the admin asks to export; the course is required by some reports.
  */
 export interface ReportExportRequest {
@@ -55,6 +71,8 @@ export interface ReportExportRequest {
   courseId?: string;
   /** CSV when absent. */
   format?: ReportExportFormat;
+  /** Only for PARAMETERS_AUDIT: the backend refuses them on any other report. */
+  filters?: ReportExportAuditFilters;
 }
 
 /**

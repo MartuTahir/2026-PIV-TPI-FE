@@ -76,6 +76,32 @@ export class CohortGradesService {
     });
   }
 
+  /**
+   * Grade breakdown of one student for the staff view. Motor needs the challenges of the course, so
+   * Roadmap is asked first; a cohort without a roadmap has nothing to grade and Motor is not asked,
+   * the same rule as the gradebook matrix.
+   *
+   * @param ref cohort and student; `undefined` keeps the resource idle.
+   */
+  studentBreakdown(
+    ref: () => { cohortId: string; studentId: string } | undefined,
+  ): ResourceRef<CourseGradeBreakdown | undefined> {
+    return rxResource({
+      params: () => ({ ref: ref() }),
+      stream: ({ params }) => {
+        const target = params.ref;
+        if (!target) {
+          return of(undefined);
+        }
+        return this.roadmapColumns(target.cohortId).pipe(
+          switchMap(columns =>
+            columns.length ? this.loadBreakdown({ ...target, columns }) : of(undefined),
+          ),
+        );
+      },
+    });
+  }
+
   /** Own course history; Motor resolves the student from the authenticated session. */
   ownBreakdown(
     cohortId: () => string | undefined,
@@ -102,7 +128,11 @@ export class CohortGradesService {
     }).pipe(
       switchMap(({ columns, students }) =>
         this.matrix(context.cohortId, columns).pipe(
-          map(matrix => ({ columns: gradedColumns(columns, matrix), students, matrix })),
+          map(matrix => ({
+            columns: gradedColumns(columns, matrix),
+            students,
+            matrix,
+          })),
         ),
       ),
     );

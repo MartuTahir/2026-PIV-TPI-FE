@@ -13,12 +13,12 @@ import {
   nodesBefore,
   nodeRuleCandidates,
   nodesThatWouldCloseCycle,
-  prerequisitesBrokenByMove,
   prerequisitesOf,
   previousInUnit,
   sectionLockState,
   unitLockReasonKey,
   unitLockMessage,
+  unitLockNextStep,
   unitLockOf,
   unitRuleCandidates,
 } from './unlock-rules';
@@ -126,34 +126,34 @@ describe('blockReasonOf (HU-14)', () => {
   });
 
   it('reports an archived course first', () => {
-    expect(blockReasonOf(roadmap({ archived: true }), unit, quiz, progress([], 0))).toBe(
+    expect(blockReasonOf(roadmap({ archived: true }), quiz, progress([], 0))).toBe(
       'course_archived',
     );
   });
 
   it('reports a node the teacher switched off', () => {
-    expect(
-      blockReasonOf(roadmap(), unit, act('x', 'theory', { available: false }), progress()),
-    ).toBe('node_unavailable');
+    expect(blockReasonOf(roadmap(), act('x', 'theory', { available: false }), progress())).toBe(
+      'node_unavailable',
+    );
   });
 
   it('reports no lives only for challenges', () => {
     const rm = roadmap({ connections: [edge('c-1', 'q-1')] });
-    expect(blockReasonOf(rm, unit, quiz, progress(['c-1'], 0))).toBe('no_lives');
-    expect(blockReasonOf(rm, unit, content, progress([], 0))).toBe('prerequisite_pending');
+    expect(blockReasonOf(rm, quiz, progress(['c-1'], 0))).toBe('no_lives');
+    expect(blockReasonOf(rm, content, progress([], 0))).toBe('prerequisite_pending');
   });
 
   it('reports a pending prerequisite', () => {
     const rm = roadmap({ connections: [edge('c-1', 'q-1')] });
-    expect(blockReasonOf(rm, unit, quiz, progress())).toBe('prerequisite_pending');
+    expect(blockReasonOf(rm, quiz, progress())).toBe('prerequisite_pending');
   });
 
-  it('reports unread mandatory content for an evaluated node without pending prerequisites', () => {
-    expect(blockReasonOf(roadmap(), unit, quiz, progress())).toBe('content_not_read');
+  it('does not require mandatory unit content before a challenge', () => {
+    expect(blockReasonOf(roadmap(), quiz, progress())).toBe('prerequisite_pending');
   });
 
   it('falls back to a pending prerequisite when nothing else explains the lock', () => {
-    expect(blockReasonOf(roadmap(), unit, quiz, progress(['c-1']))).toBe('prerequisite_pending');
+    expect(blockReasonOf(roadmap(), quiz, progress(['c-1']))).toBe('prerequisite_pending');
   });
 });
 
@@ -184,15 +184,36 @@ describe('previousInUnit', () => {
 describe('nodeRuleCandidates', () => {
   const sections = [section('u1', ['a', 'b']), section('u2', ['c', 'd', 'e'])];
 
-  it('offers the nodes above it in its unit, with the name of the unit', () => {
+  it('offers nodes across units independently of order', () => {
     const candidates = nodeRuleCandidates(sections, [], 'e');
 
-    expect(candidates.map(c => c.id)).toEqual(['c', 'd']);
-    expect(candidates[0].detail).toBe('u2');
+    expect(candidates.map(c => c.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(candidates[0].detail).toBe('u1');
   });
 
-  it('also offers a prerequisite of another unit saved before, so it can be removed', () => {
-    expect(nodeRuleCandidates(sections, [edge('a', 'd')], 'd').map(c => c.id)).toEqual(['a', 'c']);
+  it('carries the unit of each candidate, so a list can fold them by unit', () => {
+    const candidates = nodeRuleCandidates(sections, [edge('a', 'd')], 'd');
+
+    // A prerequisite saved in another unit keeps its own unit, never the one of the node.
+    expect(candidates.map(c => [c.id, c.unitId, c.unitName])).toEqual([
+      ['a', 'u1', 'u1'],
+      ['b', 'u1', 'u1'],
+      ['c', 'u2', 'u2'],
+      ['e', 'u2', 'u2'],
+    ]);
+  });
+
+  it('lets the first node of a unit require the one after it', () => {
+    expect(nodeRuleCandidates(sections, [], 'a').map(c => c.id)).toEqual(['b', 'c', 'd', 'e']);
+  });
+
+  it('keeps a prerequisite of another unit saved, so it can be removed', () => {
+    expect(nodeRuleCandidates(sections, [edge('a', 'd')], 'd').map(c => c.id)).toEqual([
+      'a',
+      'b',
+      'c',
+      'e',
+    ]);
   });
 
   it('blocks a node that would close a cycle', () => {
@@ -201,13 +222,11 @@ describe('nodeRuleCandidates', () => {
     expect(candidates.find(c => c.id === 'c')?.blocked).toBe(true);
   });
 
-  it('flags a saved prerequisite that no longer comes before the node, but keeps it removable', () => {
-    // `d` was saved as a prerequisite of `c` and now sits below it: requiring it would look
-    // forward inside the unit. Blocking it would leave it ticked with no way to take it out.
+  it('keeps later prerequisites eligible and removable', () => {
     const candidates = nodeRuleCandidates(sections, [edge('d', 'c')], 'c');
     const misplaced = candidates.find(c => c.id === 'd');
 
-    expect(misplaced?.misplaced).toBe(true);
+    expect(misplaced?.misplaced).toBe(false);
     expect(misplaced?.blocked).toBe(false);
     expect(candidates.filter(c => c.id !== 'd').every(c => !c.misplaced)).toBe(true);
   });
@@ -217,7 +236,7 @@ describe('nodeRuleCandidates', () => {
     // and can be removed.
     const candidates = nodeRuleCandidates(sections, [edge('e', 'a')], 'a');
 
-    expect(candidates.map(c => c.id)).toEqual(['e']);
+    expect(candidates.map(c => c.id)).toEqual(['b', 'c', 'd', 'e']);
     expect(candidates[0].blocked).toBe(false);
     expect(candidates[0].misplaced).toBe(false);
   });
@@ -226,9 +245,9 @@ describe('nodeRuleCandidates', () => {
 describe('unitRuleCandidates', () => {
   const sections = [section('u1', ['a']), section('u2', ['b']), section('u3', ['c'])];
 
-  it('offers the units before it in the course, and nothing for the first one', () => {
+  it('offers other units independently of order', () => {
     expect(unitRuleCandidates(sections, 'u3').map(c => c.id)).toEqual(['u1', 'u2']);
-    expect(unitRuleCandidates(sections, 'u1')).toEqual([]);
+    expect(unitRuleCandidates(sections, 'u1').map(c => c.id)).toEqual(['u2', 'u3']);
     expect(unitRuleCandidates(sections, 'missing')).toEqual([]);
   });
 
@@ -237,17 +256,17 @@ describe('unitRuleCandidates', () => {
       s.id === 'u1' ? { ...s, prerequisiteSectionIds: ['u3'] } : s,
     );
 
-    expect(unitRuleCandidates(withRule, 'u1').map(c => c.id)).toEqual(['u3']);
+    expect(unitRuleCandidates(withRule, 'u1').map(c => c.id)).toEqual(['u2', 'u3']);
   });
 
-  it('marks a later unit saved before as misplaced, and the units before as in place', () => {
+  it('does not mark later saved units as misplaced', () => {
     const withRule = sections.map(s =>
       s.id === 'u2' ? { ...s, prerequisiteSectionIds: ['u1', 'u3'] } : s,
     );
 
     expect(unitRuleCandidates(withRule, 'u2').map(c => [c.id, c.misplaced])).toEqual([
       ['u1', false],
-      ['u3', true],
+      ['u3', false],
     ]);
   });
 });
@@ -281,6 +300,20 @@ describe('unitLockOf (the student cannot enter a unit yet)', () => {
       key: 'worldsPage.unitLocked.one',
       params: { name: 'u1' },
     });
+  });
+
+  it('keeps an empty pending-name list when backend says the local unit rules are met', () => {
+    const lock = unitLockOf(
+      [u1, u2],
+      progress([
+        { nodeId: 'a', status: 'completed' },
+        { nodeId: 'b', status: 'completed' },
+        { nodeId: 'c', status: 'locked', blockReason: 'unit_prerequisite_pending' },
+      ]),
+      'u2',
+    );
+
+    expect(lock).toEqual({ mode: 'AND', pendingNames: [], missingXp: 0 });
   });
 
   it('does not lock without progress (a teacher, or not loaded yet)', () => {
@@ -358,6 +391,26 @@ describe('unitLockOf (the student cannot enter a unit yet)', () => {
       );
     });
   });
+
+  it('never names units the student no longer needs when the rules are already met', () => {
+    // OR rule with u1 already complete: the rule is met, but the backend still reports the unit as
+    // pending. Asking for u2 (not complete, not needed) would be a wrong instruction.
+    const first = section('u1', ['a']);
+    const other = section('u2', ['b']);
+    const target: Section = {
+      ...section('u3', ['c']),
+      prerequisiteMode: 'OR',
+      prerequisiteSectionIds: ['u1', 'u2'],
+    };
+    const nodes: Progress['nodes'] = [
+      { nodeId: 'a', status: 'completed' },
+      { nodeId: 'c', status: 'locked', blockReason: 'unit_prerequisite_pending' },
+    ];
+
+    const lock = unitLockOf([first, other, target], progress(nodes), 'u3');
+
+    expect(lock).toEqual({ mode: 'OR', pendingNames: [], missingXp: 0 });
+  });
 });
 
 describe('sectionLockState (front-derived unit lock)', () => {
@@ -420,6 +473,19 @@ describe('sectionLockState (front-derived unit lock)', () => {
     expect(sectionLockState(u2, roadmap([u1, u2]), progress([]))).toEqual({
       locked: true,
       reason: 'unit_prerequisite_pending',
+    });
+  });
+
+  it('does not treat a START boundary edge as a cross-unit prerequisite', () => {
+    const start = { ...act('start-u1', 'theory'), type: undefined, boundary: 'start' as const };
+    const s = unit('u1', [start, act('first', 'theory')]);
+    const graph = roadmap([s], {
+      connections: [{ id: 'start-edge', nodeOriginId: start.id, nodeDestinationId: 'first' }],
+    });
+
+    expect(sectionLockState(s, graph, progress([]))).toEqual({
+      locked: false,
+      reason: 'unknown',
     });
   });
 
@@ -519,18 +585,60 @@ describe('sectionLockState (front-derived unit lock)', () => {
     expect(sectionLockState(s, roadmap([s]), progress(nodes, 0)).locked).toBe(false);
   });
 
-  it('does not lock a unit whose nodes only wait for its mandatory reading', () => {
-    const s = unit('u1', [act('q-1', 'practical-challenge')]);
-    const nodes: Progress['nodes'] = [
-      { nodeId: 'q-1', status: 'locked', blockReason: 'content_not_read' },
-    ];
-
-    expect(sectionLockState(s, roadmap([s]), progress(nodes)).locked).toBe(false);
-  });
-
   it('does not lock a unit whose first node has no pending prerequisite', () => {
     const s = unit('u1', [act('c-1', 'theory')]);
     expect(sectionLockState(s, roadmap([s]), progress([])).locked).toBe(false);
+  });
+
+  const boundary = (id: string, kind: 'start' | 'end'): Activity => ({
+    id,
+    name: id,
+    boundary: kind,
+    isMandatory: true,
+    allowedRetries: 0,
+    positionX: 0,
+    positionY: 0,
+  });
+
+  it('never opens a unit through its boundaries (HU-64)', () => {
+    // The backend reports the boundaries as reachable: they are not something to enter, so they
+    // must not turn a unit whose only node is cut off into an open one.
+    const s = unit('u1', [
+      boundary('start-1', 'start'),
+      act('q-1', 'practical-challenge'),
+      boundary('end-1', 'end'),
+    ]);
+    const nodes: Progress['nodes'] = [
+      { nodeId: 'start-1', status: 'enabled' },
+      { nodeId: 'end-1', status: 'completed' },
+      { nodeId: 'q-1', status: 'locked', blockReason: 'prerequisite_pending' },
+    ];
+
+    expect(sectionLockState(s, roadmap([s]), progress(nodes))).toEqual({
+      locked: true,
+      reason: 'prerequisite_pending',
+    });
+  });
+
+  it('does not open the unit from a boundary in the derivation without progress rows', () => {
+    const s = unit('u1', [
+      boundary('start-1', 'start'),
+      act('x', 'practical-challenge'),
+      boundary('end-1', 'end'),
+    ]);
+    const r = roadmap([s], { connections: [edge('other', 'x')] });
+
+    expect(sectionLockState(s, r, progress([])).locked).toBe(true);
+  });
+
+  it('does not open a unit through a node hidden for the student (T-49.10)', () => {
+    const s = unit('u1', [act('c-1', 'theory'), act('q-1', 'practical-challenge')]);
+    const nodes: Progress['nodes'] = [
+      { nodeId: 'c-1', status: 'enabled', hidden: true },
+      { nodeId: 'q-1', status: 'locked', blockReason: 'prerequisite_pending' },
+    ];
+
+    expect(sectionLockState(s, roadmap([s]), progress(nodes)).locked).toBe(true);
   });
 });
 
@@ -548,60 +656,71 @@ describe('unitLockReasonKey (message of a locked unit)', () => {
   });
 });
 
-describe('prerequisitesBrokenByMove', () => {
-  const unit = section('u', ['a', 'b', 'c']).activities;
-  const entries = (map: Map<string, string[]>): [string, string[]][] => [...map.entries()];
-
-  it('breaks the edges of the nodes that required the first one when it goes to the end', () => {
-    const connections = [edge('a', 'b'), edge('a', 'c'), edge('b', 'c')];
-
-    const broken = prerequisitesBrokenByMove(unit, connections, 'a', 'c', false);
-
-    expect(entries(broken)).toEqual([
-      ['b', ['a']],
-      ['c', ['a']],
-    ]);
-  });
-
-  it('breaks the edges of the moved node to the ones it now sits above', () => {
-    const connections = [edge('a', 'c'), edge('b', 'c')];
-
-    const broken = prerequisitesBrokenByMove(unit, connections, 'c', 'a', true);
-
-    expect(entries(broken)).toEqual([['c', ['a', 'b']]]);
-  });
-
-  it('leaves alone an edge to a node of another unit', () => {
+describe('unitLockNextStep (what the student has to do next)', () => {
+  it('names the single unit to complete', () => {
     expect(
-      prerequisitesBrokenByMove(unit, [edge('x', 'a'), edge('c', 'y')], 'a', 'c', false).size,
-    ).toBe(0);
+      unitLockNextStep(
+        { mode: 'AND', pendingNames: ['U1'], missingXp: 0 },
+        'unit_prerequisite_pending',
+      ),
+    ).toEqual({
+      key: 'worldsPage.unitLocked.nextStep.one',
+      params: { name: 'U1' },
+    });
   });
 
-  it('returns an empty map when the move crosses no edge', () => {
-    expect(
-      prerequisitesBrokenByMove(unit, [edge('a', 'b'), edge('b', 'c')], 'c', 'b', false).size,
-    ).toBe(0);
-  });
+  it('names several units as all or any, following the mode of the rule', () => {
+    const lock = { pendingNames: ['U1', 'U2'], missingXp: 0 };
 
-  it('leaves alone an edge between two nodes that did not move', () => {
-    expect(prerequisitesBrokenByMove(unit, [edge('b', 'c')], 'a', 'c', false).size).toBe(0);
-  });
-
-  it('reads the prerequisites of a grouped rule from the node', () => {
-    const grouped = unit.map(node =>
-      node.id === 'c'
-        ? {
-            ...node,
-            rule: {
-              op: 'AND' as const,
-              operands: [{ elementId: 'b' }, { op: 'OR' as const, operands: [{ elementId: 'a' }] }],
-            },
-          }
-        : node,
+    expect(unitLockNextStep({ ...lock, mode: 'AND' }, 'unit_prerequisite_pending').key).toBe(
+      'worldsPage.unitLocked.nextStep.all',
     );
+    expect(unitLockNextStep({ ...lock, mode: 'OR' }, 'unit_prerequisite_pending').key).toBe(
+      'worldsPage.unitLocked.nextStep.any',
+    );
+  });
 
-    expect(entries(prerequisitesBrokenByMove(grouped, [], 'a', 'c', false))).toEqual([
-      ['c', ['a']],
-    ]);
+  it('adds the missing XP to the units the unit waits for', () => {
+    expect(
+      unitLockNextStep(
+        { mode: 'AND', pendingNames: ['U1'], missingXp: 40 },
+        'unit_prerequisite_pending',
+      ),
+    ).toEqual({
+      key: 'worldsPage.unitLocked.nextStep.oneXp',
+      params: { name: 'U1', xp: '40' },
+    });
+  });
+
+  it('asks only for XP when the units are already complete', () => {
+    expect(
+      unitLockNextStep(
+        { mode: 'AND', pendingNames: [], missingXp: 25 },
+        'unit_prerequisite_pending',
+      ),
+    ).toEqual({ key: 'worldsPage.unitLocked.nextStep.xp', params: { xp: '25' } });
+  });
+
+  it('follows the reason when the unit has no rules of its own', () => {
+    expect(unitLockNextStep(null, 'course_archived').key).toBe(
+      'worldsPage.unitLocked.nextStep.archived',
+    );
+    expect(unitLockNextStep(null, 'no_lives').key).toBe('worldsPage.unitLocked.nextStep.noLives');
+    expect(unitLockNextStep(null, 'date_restricted').key).toBe(
+      'worldsPage.unitLocked.nextStep.dateRestricted',
+    );
+    expect(unitLockNextStep(null, 'node_unavailable').key).toBe(
+      'worldsPage.unitLocked.nextStep.nodeUnavailable',
+    );
+    expect(unitLockNextStep(null, 'group_restricted').key).toBe(
+      'worldsPage.unitLocked.nextStep.groupRestricted',
+    );
+  });
+
+  it('falls back to a generic next step when the reason does not name an action', () => {
+    expect(unitLockNextStep(null, 'prerequisite_pending').key).toBe(
+      'worldsPage.unitLocked.nextStep.generic',
+    );
+    expect(unitLockNextStep(null, 'unknown').key).toBe('worldsPage.unitLocked.nextStep.generic');
   });
 });

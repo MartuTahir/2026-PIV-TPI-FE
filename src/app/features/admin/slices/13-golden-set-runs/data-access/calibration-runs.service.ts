@@ -1,14 +1,18 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 import { GOLDEN_SET_API_BASE } from '../../../data-access/calibration-facade';
-import { toRunDetail } from './calibration-run.models';
+import { CalibrationRun, toRunDetail } from './calibration-run.models';
 
 /** Endpoint of the institutional calibration runs of llm-service (T07). */
 export const CALIBRATION_RUNS_ENDPOINT = `${GOLDEN_SET_API_BASE}/runs`;
+
+/** Evaluator model candidates of llm-service (T07): the models a run can calibrate. */
+export const EVALUATOR_MODELS_ENDPOINT = '/llm/admin/evaluator-models';
 
 /**
  * Data-access service of the golden set runs slice (S13, HU06).
@@ -22,8 +26,10 @@ export const CALIBRATION_RUNS_ENDPOINT = `${GOLDEN_SET_API_BASE}/runs`;
 export class CalibrationRunsService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Context that keeps the T07 answer exactly as the facade forwards it. */
-  private readonly keepWireCase = new HttpContext().set(SKIP_CASE_CONVERSION, true);
+  /** Fresh context for a request handled by this page; it preserves the wire and hides global errors. */
+  private requestContext(): HttpContext {
+    return new HttpContext().set(SKIP_CASE_CONVERSION, true).set(SKIP_ERROR_TOAST, true);
+  }
 
   /**
    * Reactive query of the calibration runs. The answer is a free object, so it is
@@ -34,7 +40,7 @@ export class CalibrationRunsService {
   runsResource(): HttpResourceRef<unknown> {
     return this.httpService.resource<unknown>(() => ({
       url: CALIBRATION_RUNS_ENDPOINT,
-      context: this.keepWireCase,
+      context: this.requestContext(),
     }));
   }
 
@@ -43,26 +49,108 @@ export class CalibrationRunsService {
    * the evaluator candidate with the institutional profile. A fresh `Idempotency-Key`
    * per click: llm-service requires it so a retried request does not queue twice.
    *
-   * @returns the started run, as T07 reports it.
+   * @returns the started run, as T07 reports it; null when the answer has no body.
    */
-  startRun(): Observable<unknown> {
-    return this.httpService.post<unknown, void>(CALIBRATION_RUNS_ENDPOINT, undefined, {
-      context: this.keepWireCase,
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
-    });
+  startRun(): Observable<CalibrationRun | null> {
+    return this.httpService.post<CalibrationRun | null, void>(
+      CALIBRATION_RUNS_ENDPOINT,
+      undefined,
+      {
+        context: this.requestContext(),
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+      },
+    );
   }
 
   /**
-   * Loads one calibration run with its per-dimension errors.
+   * Reactive query of one calibration run with its per-dimension errors, keyed
+   * by the selected run. A newer id cancels the request in flight, so a late
+   * response never replaces it.
    *
-   * @param runId the run id.
-   * @returns the run with its errors, flattened by `toRunDetail`.
+   * @param runId the selected run; null or empty sends no request.
+   * @returns the run with its errors, flattened by `toRunDetail`; undefined while it loads.
    */
-  getRun(runId: string): Observable<unknown> {
-    return this.httpService
-      .get<unknown>(`${CALIBRATION_RUNS_ENDPOINT}/${encodeURIComponent(runId)}`, {
-        context: this.keepWireCase,
-      })
-      .pipe(map(toRunDetail));
+  runResource(runId: () => string | null): HttpResourceRef<unknown> {
+    return this.httpService.resource<unknown>(
+      () => {
+        const id = runId();
+        if (!id) {
+          return undefined;
+        }
+        return {
+          url: `${CALIBRATION_RUNS_ENDPOINT}/${encodeURIComponent(id)}`,
+          context: this.requestContext(),
+        };
+      },
+      { parse: toRunDetail },
+    );
+  }
+
+  /**
+   * Reactive query of the evaluator candidates (the models with a card): one of them is the
+   * calibration target a run judges. Raw, in the wire casing.
+   *
+   * @returns the raw list answer; undefined while it loads.
+   */
+  candidatesResource(): HttpResourceRef<unknown> {
+    return this.httpService.resource<unknown>(() => ({
+      url: EVALUATOR_MODELS_ENDPOINT,
+      context: this.requestContext(),
+    }));
+  }
+
+  /**
+   * Reactive query of the evaluator in use: the model that grades every course without its own.
+   *
+   * @returns the raw deployment, null when there is none; undefined while it loads.
+   */
+  activeEvaluatorResource(): HttpResourceRef<unknown> {
+    return this.httpService.resource<unknown>(() => ({
+      url: `${EVALUATOR_MODELS_ENDPOINT}/active`,
+      context: this.requestContext(),
+    }));
+  }
+
+  /**
+   * Reactive query of the candidate the next run calibrates.
+   *
+   * @returns the raw deployment, null when none is selected; undefined while it loads.
+   */
+  calibrationTargetResource(): HttpResourceRef<unknown> {
+    return this.httpService.resource<unknown>(() => ({
+      url: `${EVALUATOR_MODELS_ENDPOINT}/calibration-target`,
+      context: this.requestContext(),
+    }));
+  }
+
+  /**
+   * Makes a candidate the one the next run calibrates. llm-service only takes a candidate with
+   * a card and not archived (409 otherwise), which is what a passed run can activate.
+   *
+   * @param deploymentId the candidate.
+   * @returns the candidate, as T07 reports it.
+   */
+  selectForCalibration(deploymentId: string): Observable<unknown> {
+    return this.httpService.post<unknown, void>(
+      `${EVALUATOR_MODELS_ENDPOINT}/${encodeURIComponent(deploymentId)}/select-for-calibration`,
+      undefined,
+      { context: this.requestContext() },
+    );
+  }
+
+  /**
+   * Sends a test prompt to a candidate. A reply counts as its chat verification, the one
+   * llm-service asks for before activating a model by hand.
+   *
+   * @param deploymentId the candidate.
+   * @param message what to ask it.
+   * @returns the reply (`text`, `input_tokens`, `output_tokens`).
+   */
+  chat(deploymentId: string, message: string): Observable<unknown> {
+    return this.httpService.post<unknown>(
+      `${EVALUATOR_MODELS_ENDPOINT}/${encodeURIComponent(deploymentId)}/chat`,
+      { message },
+      { context: this.requestContext() },
+    );
   }
 }

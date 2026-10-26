@@ -86,7 +86,7 @@ describe('CatalogManageListPageComponent', () => {
         provideRouter([]),
         { provide: CoursesService, useValue: { getMyCohortsResource } },
         { provide: CatalogSummaryService, useValue: { summaryResource } },
-        { provide: MarketplaceService, useValue: { catalog } },
+        { provide: MarketplaceService, useValue: { allOffers: catalog } },
         {
           provide: AccountingService,
           useValue: { userAccounting: { value: signal(undefined), error: signal(undefined) } },
@@ -243,6 +243,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
 
       expect(element().querySelector('h1')?.textContent?.trim()).toBe('Economía');
+      expect(element().querySelector('generic-title')).toBeNull();
       expect(element().querySelector('.page-subtitle')?.textContent?.trim()).toBe(
         'Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.',
       );
@@ -424,7 +425,7 @@ describe('CatalogManageListPageComponent', () => {
   });
 
   it('sets the heading in the UI font, not the pixel font', () => {
-    const h1 = element().querySelector('h1')!;
+    const h1 = element().querySelector('generic-title, h1') ?? element();
 
     expect(getComputedStyle(h1).fontFamily).not.toContain('--font-retro');
   });
@@ -438,13 +439,13 @@ describe('CatalogManageListPageComponent', () => {
   });
 
   it('shows the management heading by default and the one given by the route data', () => {
-    expect(element().querySelector('h1')?.textContent).toContain('Vitrinas');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Vitrinas');
 
     fixture.componentRef.setInput('heading', 'Mercado');
     fixture.componentRef.setInput('subtitle', 'Elegí una cohorte para abrir su vitrina.');
     fixture.detectChanges();
 
-    expect(element().querySelector('h1')?.textContent).toContain('Mercado');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Mercado');
     expect(element().querySelector('.page-subtitle')?.textContent).toContain(
       'Elegí una cohorte para abrir su vitrina.',
     );

@@ -1,9 +1,25 @@
 import * as THREE from 'three';
 
-export type CameraMode = 'follow' | 'reading' | 'dialogue' | 'returning';
+export type CameraMode = 'follow' | 'reading' | 'dialogue' | 'returning' | 'focus';
 
 /** Camera view: third (from behind), first (on the head) or free (orbital). */
 export type View = 'third' | 'first' | 'free';
+
+/** What a camera trip to a point does, and when the caller hears about it. */
+export interface CameraFocusOptions {
+  /** Seconds it takes to reach the point; 0 snaps there. Defaults to 0.9. */
+  duration?: number;
+  /** Seconds it stays framing the point before going back to the character. */
+  hold?: number;
+  /** Called once, when the camera reaches the point (or right away when duration is 0). */
+  onArrive?: () => void;
+  /** Called once, when the focus ends and the camera goes back to the character. */
+  onDone?: () => void;
+}
+
+const FOCUS_DURATION = 0.9;
+/** Radians/second the camera drifts around a held focus target (view "3", free/orbital). */
+const FOCUS_ORBIT_SPEED = 0.18;
 
 /**
  * Base movement yaw: in third it moves relative to the character's front
@@ -38,6 +54,24 @@ export class CameraController {
   /** Smoothed facing for third: the camera stays behind without whiplash. */
   private smoothYaw: number | null = null;
   private tmp = new THREE.Vector3();
+  // Trip to a point of the map (an unlock): where it starts and ends, and how it is going.
+  private focusFrom = new THREE.Vector3();
+  private focusFromLook = new THREE.Vector3();
+  private focusTo = new THREE.Vector3();
+  private focusLook = new THREE.Vector3();
+  private focusT = 0;
+  private focusDuration = FOCUS_DURATION;
+  private focusHold = 0;
+  private focusHoldT = 0;
+  private focusArrived = false;
+  private focusOnArrive?: () => void;
+  private focusOnDone?: () => void;
+  // Orbit around the target while held (view "3" / free's own motion), picked up where the
+  // approach left the camera so the hold does not jump to a different angle.
+  private focusOrbitCenter = new THREE.Vector3();
+  private focusOrbitDist = 0;
+  private focusOrbitHeight = 0;
+  private focusOrbitYaw = 0;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(55, aspect, 0.1, 300);
@@ -129,6 +163,7 @@ export class CameraController {
   }
 
   startReading(): void {
+    this.dropFocus();
     this.savedCam = { yaw: this.yaw, dist: this.dist, height: this.height };
     this.mode = 'reading';
   }
@@ -138,6 +173,7 @@ export class CameraController {
    * takes the side of the pair it is already on, so it does not swing across the board.
    */
   startDialogue(char: THREE.Object3D, other: THREE.Vector3): void {
+    this.dropFocus();
     this.savedCam = { yaw: this.yaw, dist: this.dist, height: this.height };
     this.talkTo.copy(other);
     const a = char.position;
@@ -163,11 +199,111 @@ export class CameraController {
     this.height = this.savedCam.height;
   }
 
+  /**
+   * Takes the camera to `target` (the base of a node or an island) and holds the framing for
+   * `hold` seconds, then goes back to the character. Used by the unlock celebration; the caller
+   * is told when the camera gets there (to show the sign) and when the trip is over.
+   */
+  focusOn(target: THREE.Vector3, options: CameraFocusOptions = {}): void {
+    this.focusFrom.copy(this.camera.position);
+    // The gaze leaves from where it was looking: interpolating it avoids a jump in the first frame.
+    this.camera.getWorldDirection(this.tmp);
+    this.focusFromLook.copy(this.camera.position).addScaledVector(this.tmp, 6);
+    this.focusLook.set(target.x, target.y + 1, target.z);
+    const dist =
+      this.view === 'third' ? THIRD_PERSON_DIST + 1.2 : Math.max(5, Math.min(9, this.dist));
+    const height =
+      this.view === 'third' ? THIRD_PERSON_HEIGHT + 1.2 : Math.max(3.5, this.height * 0.75);
+    this.focusTo.set(
+      target.x + Math.sin(this.yaw) * dist,
+      target.y + height,
+      target.z + Math.cos(this.yaw) * dist,
+    );
+    // The hold orbits around the same framing the approach arrives at: same center, radius and
+    // height, starting at the approach's own yaw so it picks up smoothly instead of snapping.
+    this.focusOrbitCenter.set(target.x, target.y + 1, target.z);
+    this.focusOrbitDist = dist;
+    this.focusOrbitHeight = target.y + height;
+    this.focusOrbitYaw = this.yaw;
+    this.focusDuration = options.duration ?? FOCUS_DURATION;
+    this.focusHold = options.hold ?? 0;
+    this.focusHoldT = 0;
+    this.focusT = 0;
+    this.focusArrived = false;
+    this.focusOnArrive = options.onArrive;
+    this.focusOnDone = options.onDone;
+    this.mode = 'focus';
+    // No travel (duration 0): the camera is there at once and the caller hears about it now.
+    if (this.focusDuration <= 0) this.updateFocus(0, this.focusLook);
+  }
+
+  /** Whether the camera is on its way to (or framing) a point of the map. */
+  get isFocused(): boolean {
+    return this.mode === 'focus';
+  }
+
+  /** Ends the trip and goes back to the character without calling the pending callbacks. */
+  cancelFocus(): void {
+    if (this.mode !== 'focus') return;
+    this.finishFocus(false);
+  }
+
+  /** Leaves the focus for another framing (reading, dialogue), telling the caller it ended. */
+  private dropFocus(): void {
+    if (this.mode !== 'focus') return;
+    this.finishFocus(true);
+  }
+
+  /** Goes back to the character; `notify` says whether the caller's onDone runs. */
+  private finishFocus(notify: boolean): void {
+    this.mode = 'returning';
+    this.returnT = 0;
+    this.fromPos.copy(this.camera.position);
+    this.focusOnArrive = undefined;
+    const done = this.focusOnDone;
+    this.focusOnDone = undefined;
+    if (notify) done?.();
+  }
+
+  /** One frame of the trip: travel to the point, report arrival, hold, then go back. */
+  private updateFocus(dt: number, look: THREE.Vector3): void {
+    if (this.focusT < 1) {
+      this.focusT =
+        this.focusDuration <= 0 ? 1 : Math.min(1, this.focusT + dt / this.focusDuration);
+      const k = this.focusT * this.focusT * (3 - 2 * this.focusT); // smoothstep
+      this.camera.position.lerpVectors(this.focusFrom, this.focusTo, k);
+      look.lerpVectors(this.focusFromLook, this.focusLook, k);
+      this.camera.lookAt(look);
+    } else {
+      // Held: drift slowly around the target (view "3" / free's own motion) instead of staying
+      // locked in one framing, so the reveal keeps a little life to it.
+      this.focusOrbitYaw += dt * FOCUS_ORBIT_SPEED;
+      this.camera.position.set(
+        this.focusOrbitCenter.x + Math.sin(this.focusOrbitYaw) * this.focusOrbitDist,
+        this.focusOrbitHeight,
+        this.focusOrbitCenter.z + Math.cos(this.focusOrbitYaw) * this.focusOrbitDist,
+      );
+      this.camera.lookAt(this.focusLook);
+    }
+    if (!this.focusArrived && this.focusT >= 1) {
+      this.focusArrived = true;
+      const arrive = this.focusOnArrive;
+      this.focusOnArrive = undefined;
+      arrive?.();
+      return;
+    }
+    if (!this.focusArrived) return;
+    this.focusHoldT += dt;
+    if (this.focusHoldT >= this.focusHold) this.finishFocus(true);
+  }
+
   update(dt: number, char: THREE.Object3D): void {
     const cam = this.camera;
     const charPos = char.position;
 
-    if (this.mode === 'reading') {
+    if (this.mode === 'focus') {
+      this.updateFocus(dt, this.tmp);
+    } else if (this.mode === 'reading') {
       const ry = char.rotation.y;
       const fx = Math.sin(ry);
       const fz = Math.cos(ry);

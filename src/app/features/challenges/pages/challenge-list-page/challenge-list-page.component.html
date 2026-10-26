@@ -134,6 +134,10 @@
     }
   </div>
 
+  @if (restoreWarning()) {
+    <generic-callout tone="warning">{{ 'teacherCatalog.restoreWarning' | t }}</generic-callout>
+  }
+
   <p class="visually-hidden" aria-live="polite">
     @if (!itemsResource.isLoading() && !itemsResource.error()) {
       {{
@@ -169,15 +173,12 @@
         }
       </div>
     } @else if (itemsResource.error()) {
-      <generic-empty-state
-        role="status"
+      <app-error-state
         [title]="'teacherCatalog.errorTitle' | t"
-        [description]="'teacherCatalog.errorDescription' | t"
-      >
-        <generic-button action variant="ghost" size="sm" (click)="itemsResource.reload()">
-          {{ 'teacherCatalog.retry' | t }}
-        </generic-button>
-      </generic-empty-state>
+        [description]="catalogErrorKey() | t"
+        [retryLabel]="'teacherCatalog.retry' | t"
+        (retry)="itemsResource.reload()"
+      />
     } @else {
       @if (currentChallenges().length === 0) {
         <generic-empty-state
@@ -220,6 +221,7 @@
               (openHistory)="openDrawerHistory($event)"
               (tracking)="openDrawerTracking($event)"
               (edit)="openPanelEdit($event)"
+              (editQuestions)="openQuestionsEditor($event)"
               (preview)="openDrawerDetails($event)"
               (publish)="requestPublish($event)"
               (remove)="openDelete($event)"
@@ -281,6 +283,8 @@
               (retryVersions)="versionsResource.reload()"
               (publish)="requestPublish($event)"
               (content)="openContent($event)"
+              [quizEdit]="selectedQuizEdit()"
+              (editQuestions)="openQuestionsEditor($event)"
               (openFull)="openDetail($event)"
               (remove)="openDelete($event)"
             />
@@ -305,6 +309,7 @@
             [previousLabel]="'teacherCatalog.previous' | t"
             [nextLabel]="'teacherCatalog.next' | t"
             [pageLabel]="'teacherCatalog.page' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
           />
         </div>
       }

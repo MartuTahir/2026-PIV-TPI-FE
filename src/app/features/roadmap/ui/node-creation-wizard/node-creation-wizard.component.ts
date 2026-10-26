@@ -2,11 +2,13 @@ import {
   Component,
   ChangeDetectionStrategy,
   computed,
+  effect,
   inject,
   input,
   OnInit,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -14,17 +16,29 @@ import {
   GenericCallout,
   GenericCard,
   GenericCheckbox,
+  GenericDateTimeField,
   GenericInput,
   GenericDrawer,
   GenericRadioGroup,
+  GenericSegmented,
+  type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
   GenericStepper,
+  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import type { NodeWizardDraft } from '../../data-access/node-draft/node-draft.storage';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  countIsInvalid,
+  countOf,
+  dateTimeFieldValue,
+  localDateTimeToIso,
+  windowClosesBeforeItOpens,
+} from '../entity-editor-dialog/editor-mappers';
 import {
   challengePoolTypeOf,
   emptyChallengePoolCatalog,
@@ -33,21 +47,57 @@ import {
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import type {
+  Activity,
+  Connection,
   Difficulty,
   MaterialChoices,
   NewActivity,
   NewSection,
   NodeType,
   PrerequisiteMode,
+  RuleGroup,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
-import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import { isEditableActivity, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
 import type { Biome } from '../../data-access/roadmap/biomes';
+import {
+  canvasVerdictOf,
+  draftToRule,
+  emptyRequirementDraft,
+  invalidDraftLeafIds,
+  invalidMinXpGroupIds,
+  requirementCanvasOf,
+  requirementItemsOf,
+  requirementLeaf,
+  requirementSummary,
+  type RequirementCanvas,
+  type RequirementDraft,
+} from '../../domain/requirement-picker';
 import { type RuleCandidate } from '../../domain/unlock-rules';
 import { BIOME_LABEL } from '../labels';
+import { PrerequisitesStepComponent } from '../prerequisites-step/prerequisites-step.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { SectionContentUploaderComponent } from '../../../courses/ui/section-content-uploader/section-content-uploader.component';
+import type {
+  CourseContent,
+  CourseContentDraft,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
+import {
+  CREATABLE_NODE_TYPES,
+  insertionNodesOf,
+  isCreatableNodeType,
+} from './node-creation-wizard.selection';
 
-export type NodeWizardStepId = 'kind' | 'section' | 'type' | 'detail' | 'review' | 'sectionForm';
+export type NodeWizardStepId =
+  'kind' | 'section' | 'type' | 'detail' | 'prerequisites' | 'review' | 'sectionForm';
+
+/**
+ * Placeholder id of the node being created: it has no id until the backend answers, so the
+ * prerequisite canvas places this stand-in in its unit and the shared policy judges every
+ * candidate against it. It never leaves the assistant.
+ */
+export const NEW_NODE_ID = '__wizard-new-node';
 
 /** What the assistant creates: a node inside a unit, or a whole unit (section). */
 export type WizardKind = 'node' | 'section';
@@ -60,6 +110,12 @@ export interface NodeWizardResult {
    * inserted after. The parent chains the prerequisites accordingly.
    */
   position: string;
+  /**
+   * Unlock rule chosen in the «Prerrequisitos» step, nested groups and minimum XP included. The
+   * store saves it right after the node is created (the node has no id before); an empty root
+   * means no prerequisites. Absent keeps the default of the unit order (the node before it).
+   */
+  rule?: RuleGroup;
 }
 
 /** What the assistant emits when creating a unit (section) instead of a node. */
@@ -80,7 +136,7 @@ interface WizardStep {
 
 /** Steps of each kind: a node goes through unit/type/detail/review, a unit has its own form. */
 const STEP_ORDER: Record<WizardKind, readonly NodeWizardStepId[]> = {
-  node: ['kind', 'section', 'type', 'detail', 'review'],
+  node: ['kind', 'section', 'type', 'detail', 'prerequisites', 'review'],
   section: ['kind', 'sectionForm'],
 };
 
@@ -89,11 +145,12 @@ const STEP_LABEL: Record<NodeWizardStepId, string> = {
   section: 'nodeWizard.step.section',
   type: 'nodeWizard.step.type',
   detail: 'nodeWizard.step.detail',
+  prerequisites: 'nodeWizard.step.prerequisites',
   review: 'nodeWizard.step.review',
   sectionForm: 'nodeWizard.step.sectionForm',
 };
 
-const SELECTABLE_TYPES: NodeType[] = ['theory', 'theoretical-challenge', 'practical-challenge'];
+const SELECTABLE_TYPES: readonly NodeType[] = CREATABLE_NODE_TYPES;
 
 /** Dictionary keys of the labels of the assistant. */
 const TYPE_LABEL: Record<NodeType, string> = {
@@ -127,8 +184,10 @@ const NAME_MAX = 80;
 const NODE_NAME_MIN = 2;
 
 /**
- * Four-step node creation assistant (HU-01, T-01.5): unit, type, detail and
- * review. Only uses UI kit components and emits the `NewActivity` ready for
+ * Node creation assistant (HU-01, T-01.5): unit, type, detail, prerequisites and
+ * review. The prerequisites step builds the unlock rule with the shared prerequisite policy
+ * (`requirementCanvasOf` around a {@link NEW_NODE_ID} stand-in) and the same draft model as the
+ * requirements picker; the rule travels in {@link NodeWizardResult.rule}. Only uses UI kit components and emits the `NewActivity` ready for
  * `RoadmapStore.addActivity`; the parent saves and closes on the store `onOk`,
  * like the edit dialog (05 S6: never lose typed data on error).
  */
@@ -142,30 +201,38 @@ const NODE_NAME_MIN = 2;
     GenericCallout,
     GenericCard,
     GenericCheckbox,
+    GenericDateTimeField,
     GenericInput,
     GenericDrawer,
     GenericRadioGroup,
+    GenericSegmented,
     GenericSelect,
     GenericSpinner,
     GenericStepper,
+    GenericSwitch,
     GenericTextarea,
+    PrerequisitesStepComponent,
+    SectionContentUploaderComponent,
     TPipe,
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       size="lg"
       [title]="'nodeWizard.title' | t"
       [subtitle]="'nodeWizard.subtitle' | t"
       (closed)="cancelled.emit()"
     >
+      <!-- Always present, so a pool notice that appears later is announced; the callouts are not live. -->
+      <p class="tpi-sr-only" aria-live="polite">{{ poolNotice() }}</p>
       <generic-stepper
         [steps]="steps()"
         [currentIndex]="activeIndex()"
         (stepClick)="onStepClick($event.index)"
       />
 
-      <!-- Paso 1: qué crear (nodo o unidad) -->
+      <!-- Step 1: what to create (node or unit) -->
       @if (activeStepId() === 'kind') {
         <div class="pane">
           <h3>{{ 'nodeWizard.kindQuestion' | t }}</h3>
@@ -187,7 +254,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 2 (unidad): unidad destino -->
+      <!-- Step 2 (unit): destination unit -->
       @if (activeStepId() === 'section') {
         <div class="pane">
           <h3>{{ 'nodeWizard.sectionQuestion' | t }}</h3>
@@ -232,7 +299,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 2 (unidad): datos de la unidad -->
+      <!-- Step 2 (unit): unit details -->
       @if (activeStepId() === 'sectionForm') {
         <div class="pane">
           <h3>{{ 'nodeWizard.sectionFormTitle' | t }}</h3>
@@ -301,7 +368,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 3: tipo de nodo -->
+      <!-- Step 3: node type -->
       @if (activeStepId() === 'type') {
         <div class="pane">
           <h3>{{ 'nodeWizard.typeQuestion' | t }}</h3>
@@ -326,10 +393,14 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 3: detalle según el tipo -->
+      <!-- Step 3: details by node type -->
       @if (activeStepId() === 'detail') {
         <div class="pane">
           <h3>{{ 'nodeWizard.detailIntro' | t }}</h3>
+          <!-- Scope of what is created here: the node of this course, not the Motor's challenge. -->
+          <generic-callout tone="info" [title]="'entityEditor.scopeTitle' | t">
+            {{ 'entityEditor.scopeBody' | t }}
+          </generic-callout>
           <generic-input
             [label]="'nodeWizard.name' | t"
             [placeholder]="'nodeWizard.namePlaceholder' | t"
@@ -343,32 +414,68 @@ const NODE_NAME_MIN = 2;
             [(value)]="description"
           />
           @if (isTheory()) {
-            @switch (materials().status) {
-              @case ('loading') {
-                <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
-              }
-              @case ('error') {
-                <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
-                  {{ 'entityEditor.materialsErrorBody' | t }}
-                  <generic-button action variant="ghost" size="sm" (click)="retryMaterials.emit()">
-                    {{ 'entityEditor.retry' | t }}
-                  </generic-button>
-                </generic-callout>
-              }
-              @case ('unmatched') {
-                <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
-                  {{ 'entityEditor.unmatchedBody' | t }}
-                </generic-callout>
-              }
-              @default {
-                <generic-select
-                  [label]="'entityEditor.material' | t"
-                  [placeholder]="'entityEditor.materialPlaceholder' | t"
-                  [options]="materialOptions()"
-                  [hint]="materialHint()"
-                  [error]="materialError()"
-                  [(value)]="contentId"
+            @if (canUploadDirectly()) {
+              <div class="theory-source-toggle">
+                <generic-segmented
+                  size="sm"
+                  [label]="'courses.resourcesEditor.type' | t"
+                  [options]="theorySourceOptions()"
+                  [value]="theorySource()"
+                  (valueChange)="onTheorySourceChange($event)"
                 />
+              </div>
+            }
+
+            @if (theorySource() === 'upload' && canUploadDirectly()) {
+              <div class="theory-uploader-panel">
+                @if (uploadedContent(); as uploaded) {
+                  <generic-callout
+                    tone="success"
+                    [title]="'nodeWizard.theoryUploadedSuccess' | t: { title: uploaded.title }"
+                  >
+                    <p>{{ uploaded.fileName || uploaded.title }}</p>
+                  </generic-callout>
+                }
+                <app-section-content-uploader
+                  [publishing]="contentUploading()"
+                  [publishError]="contentUploadError()"
+                  [publishedContent]="uploadedContent()"
+                  (publishRequested)="onContentUploadRequested($event)"
+                />
+              </div>
+            } @else {
+              @switch (materials().status) {
+                @case ('loading') {
+                  <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
+                }
+                @case ('error') {
+                  <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
+                    {{ 'entityEditor.wizardMaterialsErrorBody' | t }}
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryMaterials.emit()"
+                    >
+                      {{ 'entityEditor.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+                @case ('unmatched') {
+                  <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
+                    {{ 'entityEditor.unmatchedBody' | t }}
+                  </generic-callout>
+                }
+                @default {
+                  <generic-select
+                    [label]="'entityEditor.material' | t"
+                    [placeholder]="'entityEditor.materialPlaceholder' | t"
+                    [options]="materialOptions()"
+                    [hint]="materialHint()"
+                    [error]="materialError()"
+                    [(value)]="contentId"
+                  />
+                }
               }
             }
             <generic-checkbox
@@ -377,15 +484,50 @@ const NODE_NAME_MIN = 2;
               [(checked)]="isMandatory"
             />
           } @else {
-            @switch (challengePoolChoices().status) {
-              @case ('loading') {
-                <div aria-live="polite" role="status">
-                  <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
-                </div>
-              }
-              @case ('error') {
-                <div aria-live="polite" role="status">
-                  <generic-callout tone="danger" [title]="'challengePool.errorTitle' | t">
+            <generic-segmented
+              [label]="'entityEditor.challengeSource' | t"
+              [options]="challengeTabOptions()"
+              [value]="challengeTab()"
+              (valueChange)="setChallengeTab($event)"
+            />
+            @if (challengeTab() === 'new') {
+              <generic-callout
+                tone="info"
+                [live]="false"
+                [title]="'entityEditor.newChallengeTitle' | t"
+              >
+                {{ 'entityEditor.newChallengeBody' | t }}
+                @if (canCreateChallenge()) {
+                  <generic-button
+                    action
+                    variant="secondary"
+                    [disabled]="challengeAuthoring()"
+                    (click)="requestNewChallenge()"
+                  >
+                    {{
+                      (challengeAuthoring()
+                        ? 'entityEditor.challengeOpening'
+                        : 'entityEditor.createChallenge'
+                      ) | t
+                    }}
+                  </generic-button>
+                } @else {
+                  <p>{{ 'entityEditor.challengeAuthoringUnavailable' | t }}</p>
+                }
+              </generic-callout>
+            } @else {
+              @switch (challengePoolChoices().status) {
+                @case ('loading') {
+                  <div aria-live="polite" role="status">
+                    <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
+                  </div>
+                }
+                @case ('error') {
+                  <generic-callout
+                    tone="danger"
+                    [live]="false"
+                    [title]="'challengePool.errorTitle' | t"
+                  >
                     {{ 'challengePool.errorRetry' | t }}
                     <generic-button
                       action
@@ -396,11 +538,13 @@ const NODE_NAME_MIN = 2;
                       {{ 'challengePool.retry' | t }}
                     </generic-button>
                   </generic-callout>
-                </div>
-              }
-              @case ('empty') {
-                <div aria-live="polite" role="status">
-                  <generic-callout tone="warning" [title]="'challengePool.emptyTitle' | t">
+                }
+                @case ('empty') {
+                  <generic-callout
+                    tone="warning"
+                    [live]="false"
+                    [title]="'challengePool.emptyTitle' | t"
+                  >
                     {{ 'challengePool.emptyBody' | t }}
                     <generic-button
                       action
@@ -411,16 +555,16 @@ const NODE_NAME_MIN = 2;
                       {{ 'challengePool.reload' | t }}
                     </generic-button>
                   </generic-callout>
-                </div>
-              }
-              @default {
-                <generic-select
-                  [label]="'challengePool.label' | t"
-                  [placeholder]="'challengePool.placeholder' | t"
-                  [options]="challengeOptions()"
-                  [(value)]="challengeId"
-                  [error]="challengeError()"
-                />
+                }
+                @default {
+                  <generic-select
+                    [label]="'challengePool.label' | t"
+                    [placeholder]="'challengePool.placeholder' | t"
+                    [options]="challengeOptions()"
+                    [(value)]="challengeId"
+                    [error]="challengeError()"
+                  />
+                }
               }
             }
             <generic-select
@@ -431,12 +575,61 @@ const NODE_NAME_MIN = 2;
             <generic-callout tone="info" [title]="'nodeWizard.rewardTitle' | t">
               {{ 'nodeWizard.rewardBody' | t: { xp: xpPreview() } }}
             </generic-callout>
+            <generic-segmented
+              [label]="'entityEditor.livesPolicy' | t"
+              [options]="livesOptions()"
+              [value]="livesPolicyValue"
+              (valueChange)="livesPolicyValue = $event"
+            />
+            <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
             <generic-checkbox
               [label]="'nodeWizard.challengeMandatoryLabel' | t"
               [description]="'nodeWizard.challengeMandatoryHint' | t"
               [(checked)]="isMandatory"
             />
           }
+          <generic-switch
+            [label]="'entityEditor.usesAi' | t"
+            [hint]="usesAiHint()"
+            [disabled]="!aiAllowed()"
+            [(checked)]="usesAi"
+          />
+          <div class="availability">
+            <h4>{{ 'entityEditor.sections.availability' | t }}</h4>
+            <div class="grid-2">
+              <generic-date-time-field
+                [label]="'entityEditor.availableFrom' | t"
+                [hint]="'entityEditor.windowHint' | t"
+                [dateLabel]="'entityEditor.date' | t"
+                [(value)]="availableFromField"
+              />
+              <generic-date-time-field
+                [label]="'entityEditor.availableUntil' | t"
+                [dateLabel]="'entityEditor.date' | t"
+                [min]="availableFromField()"
+                [error]="windowError()"
+                [(value)]="availableUntilField"
+              />
+            </div>
+            @if (isChallenge()) {
+              <div class="grid-2">
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [label]="'entityEditor.allowedRetries' | t"
+                  [error]="retriesError()"
+                  [(value)]="allowedRetriesField"
+                />
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [label]="'entityEditor.timeLimit' | t"
+                  [error]="timeLimitError()"
+                  [(value)]="timeLimitField"
+                />
+              </div>
+            }
+          </div>
           <div class="actions">
             <generic-button variant="ghost" (click)="goToStep('type')">
               {{ 'nodeWizard.backType' | t }}
@@ -444,8 +637,49 @@ const NODE_NAME_MIN = 2;
             <span class="spacer"></span>
             <generic-button
               variant="primary"
-              (click)="goToStep('review')"
+              (click)="goToStep('prerequisites')"
               [disabled]="!canLeaveDetail()"
+            >
+              {{ 'nodeWizard.nextPrerequisites' | t }}
+            </generic-button>
+          </div>
+        </div>
+      }
+
+      <!-- Paso 5: prerrequisitos del nodo nuevo -->
+      @if (activeStepId() === 'prerequisites') {
+        <div class="pane">
+          <h3>{{ 'nodeWizard.prerequisites.title' | t: { name: newNodeName() } }}</h3>
+          @if (prerequisiteCanvas(); as canvas) {
+            <app-prerequisites-step [canvas]="canvas" [(draft)]="prerequisiteDraftValue" />
+          } @else {
+            <generic-callout
+              tone="info"
+              [live]="false"
+              [title]="'requirementsPicker.noneTitle' | t"
+            >
+              {{ 'nodeWizard.prerequisites.noneBody' | t }}
+            </generic-callout>
+          }
+          @if (prerequisitesBlocked()) {
+            <generic-callout
+              tone="danger"
+              [live]="false"
+              [title]="'nodeWizard.prerequisites.blockedTitle' | t"
+            >
+              {{ prerequisitesBlocked() }}
+            </generic-callout>
+          }
+          <p class="tpi-sr-only" aria-live="polite">{{ prerequisitesBlocked() }}</p>
+          <div class="actions">
+            <generic-button variant="ghost" (click)="goToStep('detail')">
+              {{ 'nodeWizard.backDetail' | t }}
+            </generic-button>
+            <span class="spacer"></span>
+            <generic-button
+              variant="primary"
+              (click)="goToStep('review')"
+              [disabled]="!canCreate()"
             >
               {{ 'nodeWizard.nextReview' | t }}
             </generic-button>
@@ -453,7 +687,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 4: revisión y guardado -->
+      <!-- Step 4: review and save -->
       @if (activeStepId() === 'review') {
         <div class="pane">
           <h3>{{ 'nodeWizard.reviewTitle' | t }}</h3>
@@ -509,16 +743,20 @@ const NODE_NAME_MIN = 2;
                 <dt>{{ 'nodeWizard.reviewPosition' | t }}</dt>
                 <dd>{{ positionLabel() }}</dd>
               </div>
+              <div>
+                <dt>{{ 'graphEditor.rule.unlocksWith' | t }}</dt>
+                <dd>{{ prerequisiteSummary() || ('requirementsPicker.summaryEmpty' | t) }}</dd>
+              </div>
             </dl>
           </generic-card>
           @if (!canCreate()) {
             <generic-callout tone="danger" [title]="'nodeWizard.missingTitle' | t">
-              {{ 'nodeWizard.missingBody' | t }}
+              {{ prerequisitesBlocked() || ('nodeWizard.missingBody' | t) }}
             </generic-callout>
           }
           <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('detail')">
-              {{ 'nodeWizard.backDetail' | t }}
+            <generic-button variant="ghost" (click)="goToStep('prerequisites')">
+              {{ 'nodeWizard.backPrerequisites' | t }}
             </generic-button>
             <span class="spacer"></span>
             <generic-button
@@ -541,11 +779,99 @@ export class NodeCreationWizardComponent implements OnInit {
   protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
   protected readonly TYPE_DESCRIPTION = TYPE_DESCRIPTION;
 
+  /** Cohort and section IDs for uploading content directly from the wizard (HU-69, #582). */
+  readonly courseCohortId = input<string>('');
+  readonly courseSectionId = input<string>('');
+  readonly contentUploading = input(false);
+  readonly contentUploadError = input<string | null>(null);
+  readonly uploadedContent = input<CourseContent | null>(null);
+  readonly contentUploadRequested = output<SectionContentPublishRequest>();
+
   /** Units to choose the destination from. */
   readonly sections = input.required<Section[]>();
 
   /** Preselected unit (the one that opened the assistant). */
   readonly initialSectionId = input<string>('');
+  readonly initialDraft = input<NodeWizardDraft | null>(null);
+  readonly canCreateChallenge = input(false);
+  readonly challengeAuthoring = input(false);
+  readonly createChallenge = output<NodeWizardDraft>();
+  readonly challengeTab = signal<'existing' | 'new'>('existing');
+  readonly available = signal(true);
+  readonly challengeTabOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'existing', label: this.i18n.t('entityEditor.challengeTabs.existing') },
+      { value: 'new', label: this.i18n.t('entityEditor.challengeTabs.new') },
+    ];
+  });
+
+  setChallengeTab(value: string): void {
+    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
+  }
+
+  constructor() {
+    effect(() => {
+      const draft = this.initialDraft();
+      if (draft) untracked(() => this.restoreDraft(draft));
+    });
+  }
+
+  /** Authoring is a separate action: changing the source never creates or saves a node. */
+  requestNewChallenge(): void {
+    if (
+      !this.isChallenge() ||
+      !this.canCreateChallenge() ||
+      this.challengeAuthoring() ||
+      this.saving() ||
+      !this.sectionId()
+    )
+      return;
+    this.createChallenge.emit({
+      sectionId: this.sectionId(),
+      nodeType: this.nodeType(),
+      position: this.position(),
+      name: this.name(),
+      description: this.description(),
+      contentId: this.contentId(),
+      challengeId: this.challengeId(),
+      difficulty: this.difficulty(),
+      isMandatory: this.isMandatory(),
+      livesPolicy: this.livesPolicy(),
+      usesAi: this.usesAi(),
+      available: this.available(),
+      availableFromField: this.availableFromField(),
+      availableUntilField: this.availableUntilField(),
+      allowedRetriesField: this.allowedRetriesField(),
+      timeLimitField: this.timeLimitField(),
+      ruleIds: [...this.ruleIds()],
+      ruleMode: this.ruleMode(),
+    });
+  }
+
+  private restoreDraft(draft: NodeWizardDraft): void {
+    this.kind.set('node');
+    this.sectionId.set(draft.sectionId);
+    this.nodeType.set(draft.nodeType);
+    this.position.set(draft.position);
+    this.name.set(draft.name);
+    this.description.set(draft.description);
+    this.contentId.set(draft.contentId);
+    this.challengeId.set(draft.challengeId);
+    this.difficulty.set(draft.difficulty);
+    this.isMandatory.set(draft.isMandatory);
+    this.livesPolicy.set(draft.livesPolicy);
+    this.usesAi.set(draft.usesAi);
+    this.available.set(draft.available);
+    this.availableFromField.set(draft.availableFromField);
+    this.availableUntilField.set(draft.availableUntilField);
+    this.allowedRetriesField.set(draft.allowedRetriesField);
+    this.timeLimitField.set(draft.timeLimitField);
+    this.ruleIds.set([...draft.ruleIds]);
+    this.ruleMode.set(draft.ruleMode);
+    this.challengeTab.set('existing');
+    this.activeStep.set('detail');
+  }
 
   /** Motor challenges of both modalities a challenge node can link to (HU-47). */
   readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
@@ -555,6 +881,15 @@ export class NodeCreationWizardComponent implements OnInit {
     status: 'unmatched',
     materials: [],
   }));
+
+  /**
+   * Relations of the roadmap, so the shared policy sees the same dependencies as the other
+   * prerequisite editors (cycle check).
+   */
+  readonly connections = input<readonly Connection[]>([]);
+
+  /** Whether the course has the platform AI on; with it off, the new node cannot use the AI. */
+  readonly aiEnabled = input(true);
 
   /** Node ready to save, with its unit. */
   readonly completed = output<NodeWizardResult>();
@@ -606,6 +941,35 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly challengeId = signal('');
   readonly difficulty = signal<Difficulty>('MEDIUM');
   readonly isMandatory = signal(true);
+  /** Lives of a challenge node: consumed per attempt or recovered. Never the LLM. */
+  readonly livesPolicy = signal<'STANDARD' | 'RECOVERY'>('STANDARD');
+  /** Whether the new node uses the platform AI; locked off while the course has the AI disabled. */
+  readonly usesAi = signal(false);
+  /**
+   * Availability window and challenge limits, as the node editor asks them (T-41.2). A new node is
+   * available from today; emptying the field leaves it without a start bound.
+   */
+  readonly availableFromField = signal(dateTimeFieldValue());
+  readonly availableUntilField = signal(dateTimeFieldValue(undefined, 7));
+  readonly allowedRetriesField = signal('');
+  readonly timeLimitField = signal('');
+
+  /** A node cannot close before it opens. */
+  readonly windowError = computed(() => {
+    const from = localDateTimeToIso(this.availableFromField());
+    const until = localDateTimeToIso(this.availableUntilField());
+    if (!windowClosesBeforeItOpens(from, until)) return '';
+    this.i18n.lang();
+    return this.i18n.t('entityEditor.windowOrder');
+  });
+  readonly retriesError = computed(() => this.countError(this.allowedRetriesField()));
+  readonly timeLimitError = computed(() => this.countError(this.timeLimitField()));
+
+  private countError(value: string): string {
+    if (!countIsInvalid(value)) return '';
+    this.i18n.lang();
+    return this.i18n.t('entityEditor.countInvalid');
+  }
 
   /** Steps of the chosen kind; detail/review stay locked without a valid unit. */
   readonly steps = computed<WizardStep[]>(() => {
@@ -613,7 +977,8 @@ export class NodeCreationWizardComponent implements OnInit {
     return STEP_ORDER[this.kind()].map(id => ({
       id,
       label: this.i18n.t(STEP_LABEL[id]),
-      locked: (id === 'detail' || id === 'review') && !this.canLeaveSection(),
+      locked:
+        (id === 'detail' || id === 'prerequisites' || id === 'review') && !this.canLeaveSection(),
     }));
   });
 
@@ -779,8 +1144,8 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   /** Nodes already in the chosen unit, in the order the student walks them. */
-  readonly unitNodes = computed(
-    () => this.sections().find(s => s.id === this.sectionId())?.activities ?? [],
+  readonly unitNodes = computed(() =>
+    insertionNodesOf(this.sections().find(s => s.id === this.sectionId())),
   );
 
   /**
@@ -822,11 +1187,7 @@ export class NodeCreationWizardComponent implements OnInit {
     return this.nodeType();
   }
   set nodeTypeValue(value: string | undefined) {
-    if (
-      value === 'theory' ||
-      value === 'theoretical-challenge' ||
-      value === 'practical-challenge'
-    ) {
+    if (isCreatableNodeType(value)) {
       // A challenge belongs to one modality: changing the type drops the chosen one (HU-47).
       if (value !== this.nodeType()) this.challengeId.set('');
       this.nodeType.set(value);
@@ -835,6 +1196,40 @@ export class NodeCreationWizardComponent implements OnInit {
 
   readonly isTheory = computed(() => this.nodeType() === 'theory');
   readonly isChallenge = computed(() => !this.isTheory());
+
+  readonly theorySource = signal<'existing' | 'upload'>('existing');
+
+  private readonly selectUploadedContent = effect(() => {
+    const content = this.uploadedContent();
+    if (!content) return;
+    untracked(() => {
+      this.contentId.set(content.id);
+      if (!this.name().trim()) this.name.set(content.title);
+    });
+  });
+
+  readonly effectiveCourseSectionId = computed(() => this.courseSectionId() || this.sectionId());
+  readonly canUploadDirectly = computed(
+    () => !!this.courseCohortId() && !!this.effectiveCourseSectionId(),
+  );
+
+  readonly theorySourceOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'existing', label: this.i18n.t('nodeWizard.theorySourceExisting') },
+      { value: 'upload', label: this.i18n.t('nodeWizard.theorySourceUpload') },
+    ];
+  });
+
+  onTheorySourceChange(value: string): void {
+    this.theorySource.set(value as 'existing' | 'upload');
+  }
+
+  onContentUploadRequested(draft: CourseContentDraft): void {
+    const courseSectionId = this.effectiveCourseSectionId();
+    if (!this.canUploadDirectly() || !courseSectionId) return;
+    this.contentUploadRequested.emit({ draft, courseSectionId });
+  }
 
   /** Files and links of the chosen unit, as read from Courses (a reading node links to one). */
   readonly materials = computed(() => this.materialsOf()(this.sectionId()));
@@ -849,7 +1244,10 @@ export class NodeCreationWizardComponent implements OnInit {
     }));
     const current = this.contentId();
     if (current && !options.some(option => option.value === current)) {
-      options.push({ value: current, label: this.i18n.t('entityEditor.materialMissing') });
+      options.push({
+        value: current,
+        label: this.uploadedContent()?.title ?? this.i18n.t('entityEditor.materialMissing'),
+      });
     }
     return options;
   });
@@ -869,6 +1267,8 @@ export class NodeCreationWizardComponent implements OnInit {
     this.i18n.lang();
     const current = this.contentId();
     if (!current) return this.i18n.t('entityEditor.noMaterial');
+    const uploaded = this.uploadedContent();
+    if (uploaded?.id === current) return uploaded.title;
     return (
       this.materials().materials.find(m => m.contentId === current)?.title ??
       this.i18n.t('entityEditor.materialMissing')
@@ -886,7 +1286,9 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** A reading node needs its material: there are no nodes without content. */
   readonly hasMaterial = computed(
-    () => this.materials().status === 'ready' && this.contentId() !== '',
+    () =>
+      (this.materials().status === 'ready' && this.contentId() !== '') ||
+      (this.uploadedContent()?.id === this.contentId() && this.contentId() !== ''),
   );
 
   /** Says the material is missing once the unit's files are listed and none is chosen. */
@@ -914,19 +1316,38 @@ export class NodeCreationWizardComponent implements OnInit {
     return type ? this.challengePool()[type] : { status: 'empty', challenges: [] };
   });
 
+  /**
+   * What the hidden live line reads when the pool of the detail step fails or comes back empty.
+   * The line is always in the wizard, so the change is announced; the callouts are not live
+   * regions themselves (RM-07), since they are created already filled.
+   */
+  readonly poolNotice = computed(() => {
+    this.i18n.lang();
+    if (this.activeStepId() !== 'detail' || this.isTheory()) return '';
+    switch (this.challengePoolChoices().status) {
+      case 'error':
+        return `${this.i18n.t('challengePool.errorTitle')} ${this.i18n.t('challengePool.errorRetry')}`;
+      case 'empty':
+        return `${this.i18n.t('challengePool.emptyTitle')} ${this.i18n.t('challengePool.emptyBody')}`;
+      default:
+        return '';
+    }
+  });
+
   /** Options of the challenge selector: the challenges of the current modality (HU-47). */
-  readonly challengeOptions = computed<GenericSelectOption[]>(() =>
-    this.challengePoolChoices().challenges.map(challenge => ({
+  readonly challengeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.challengePoolChoices().challenges.map(challenge => ({
       value: challenge.challengeId,
-      label: challenge.title || challenge.challengeId,
-    })),
-  );
+      label: challenge.title || this.i18n.t('challengePool.untitled'),
+    }));
+  });
 
   /** Title of the chosen challenge, for the review step. */
   readonly challengeTitle = computed(
     () =>
       this.challengeOptions().find(option => option.value === this.challengeId())?.label ??
-      this.challengeId(),
+      this.i18n.t('challengePool.currentMissing'),
   );
 
   readonly difficultyOptions = computed(() => {
@@ -949,6 +1370,34 @@ export class NodeCreationWizardComponent implements OnInit {
 
   readonly xpPreview = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
 
+  /** Lives choices of a challenge node; the kit renders them as two exclusive pressed buttons. */
+  readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'STANDARD', label: this.i18n.t('entityEditor.lives.consume') },
+      { value: 'RECOVERY', label: this.i18n.t('entityEditor.lives.recovery') },
+    ];
+  });
+
+  /** Whether the course allows the AI: with it off the switch is locked and off. */
+  readonly aiAllowed = computed(() => this.aiEnabled());
+
+  /** Why the AI switch is where it is: the course forbids it, or what it does for the node. */
+  readonly usesAiHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.aiAllowed() ? 'entityEditor.usesAiHint' : 'entityEditor.usesAiDisabledHint',
+    );
+  });
+
+  /** Two-way bridge of the lives control with the union it keeps. */
+  get livesPolicyValue(): string {
+    return this.livesPolicy();
+  }
+  set livesPolicyValue(value: string) {
+    if (value === 'STANDARD' || value === 'RECOVERY') this.livesPolicy.set(value);
+  }
+
   readonly canLeaveSection = computed(
     () => this.sections().length === 0 || this.sectionId() !== '',
   );
@@ -957,13 +1406,144 @@ export class NodeCreationWizardComponent implements OnInit {
     () =>
       this.name().trim().length >= NODE_NAME_MIN &&
       this.name().trim().length <= NAME_MAX &&
-      (this.isChallenge() ? this.challengeId().trim() !== '' : this.hasMaterial()),
+      !this.windowError() &&
+      !this.retriesError() &&
+      !this.timeLimitError() &&
+      (this.isChallenge()
+        ? this.challengeTab() === 'existing' && this.challengeId().trim() !== ''
+        : this.hasMaterial()),
   );
 
-  readonly canCreate = computed(() => this.canLeaveSection() && this.canLeaveDetail());
+  // -------------------------------------------------------------------------------------------
+  // «Prerrequisitos»: the rule of the node being created, with the shared policy.
+  // -------------------------------------------------------------------------------------------
+
+  /** Name of the new node as typed, or a neutral one while it has none. */
+  readonly newNodeName = computed(() => {
+    this.i18n.lang();
+    return this.name().trim() || this.i18n.t('nodeWizard.prerequisites.newNode');
+  });
+
+  /**
+   * The course with the new node placed where it goes, so `requirementCanvasOf` and the shared
+   * policy judge every candidate exactly as they would for a saved node. `null` without a unit.
+   */
+  readonly prerequisiteCanvas = computed<RequirementCanvas | null>(() => {
+    const sectionId = this.sectionId();
+    if (!sectionId) return null;
+    const stand: Activity = {
+      id: NEW_NODE_ID,
+      name: this.newNodeName(),
+      type: this.nodeType(),
+      isMandatory: this.isMandatory(),
+      positionX: 0,
+      positionY: 0,
+    };
+    const position = this.effectivePosition();
+    const place = (activities: Activity[]): Activity[] => {
+      const editable = activities.filter(isEditableActivity);
+      let index: number;
+      if (position === '__start' && editable.length > 0) {
+        index = activities.indexOf(editable[0]);
+      } else if (position !== '__start' && position !== '__end') {
+        index = activities.findIndex(activity => activity.id === position) + 1;
+      } else {
+        const last = editable.at(-1);
+        index = last
+          ? activities.indexOf(last) + 1
+          : activities.filter(activity => activity.boundary === 'start').length;
+      }
+      return [...activities.slice(0, index), stand, ...activities.slice(index)];
+    };
+    const sections = this.sections().map(section =>
+      section.id === sectionId ? { ...section, activities: place(section.activities) } : section,
+    );
+    return requirementCanvasOf(sections, 'node', NEW_NODE_ID, this.connections());
+  });
+
+  private readonly prerequisiteVerdictOf = computed(() => {
+    const canvas = this.prerequisiteCanvas();
+    return canvas ? canvasVerdictOf(canvas, 'node') : undefined;
+  });
+
+  /**
+   * The rule the step starts from while the teacher has not touched it: the node before the new
+   * one, as the unit order would chain it, when the policy allows it; otherwise nothing.
+   */
+  private readonly defaultPrerequisiteDraft = computed<RequirementDraft>(() => {
+    const nodes = this.unitNodes();
+    const position = this.effectivePosition();
+    const previous =
+      position === '__start'
+        ? undefined
+        : position === '__end'
+          ? nodes.at(-1)
+          : nodes.find(node => node.id === position);
+    const verdictOf = this.prerequisiteVerdictOf();
+    if (!previous || !verdictOf?.(previous.id).allowed) return emptyRequirementDraft();
+    return { ...emptyRequirementDraft(), operands: [requirementLeaf(previous.id)] };
+  });
+
+  /** What the teacher built; `null` while the step still shows the default. */
+  private readonly editedPrerequisites = signal<RequirementDraft | null>(null);
+  readonly prerequisiteDraft = computed(
+    () => this.editedPrerequisites() ?? this.defaultPrerequisiteDraft(),
+  );
+
+  /** Two-way bridge of the step with the draft: any edit makes it the teacher's own. */
+  get prerequisiteDraftValue(): RequirementDraft {
+    return this.prerequisiteDraft();
+  }
+  set prerequisiteDraftValue(draft: RequirementDraft) {
+    this.editedPrerequisites.set(draft);
+  }
+
+  /** Why the rule cannot be saved yet, in words; empty when it can. */
+  readonly prerequisitesBlocked = computed(() => {
+    this.i18n.lang();
+    const draft = this.prerequisiteDraft();
+    if (invalidMinXpGroupIds(draft).length > 0) return this.i18n.t('requirementsPicker.xpInvalid');
+    const verdictOf = this.prerequisiteVerdictOf();
+    if (verdictOf && invalidDraftLeafIds(draft, verdictOf).length > 0) {
+      return this.i18n.t('requirementsPicker.invalidBlock');
+    }
+    return '';
+  });
+
+  /** The rule as the backend receives it: nested groups kept, leaves in course order. */
+  readonly prerequisiteRule = computed<RuleGroup>(() => {
+    const canvas = this.prerequisiteCanvas();
+    const order = new Map(
+      canvas ? requirementItemsOf(canvas).map(item => [item.id, item.index]) : [],
+    );
+    return draftToRule(this.prerequisiteDraft(), id => order.get(id) ?? 0);
+  });
+
+  /** «Se desbloquea con», for the review step. */
+  readonly prerequisiteSummary = computed(() => {
+    this.i18n.lang();
+    const canvas = this.prerequisiteCanvas();
+    const names = new Map(
+      canvas ? requirementItemsOf(canvas).map(item => [item.id, item.name]) : [],
+    );
+    return requirementSummary(this.prerequisiteDraft(), id => names.get(id) ?? id, {
+      and: this.i18n.t('rulesWizard.group.and'),
+      or: this.i18n.t('rulesWizard.group.or'),
+      xp: minXp => this.i18n.t('graphEditor.rule.xpAtLeast', { xp: minXp }),
+    });
+  });
+
+  readonly canCreate = computed(
+    () =>
+      !this.challengeAuthoring() &&
+      this.canLeaveSection() &&
+      this.canLeaveDetail() &&
+      !this.prerequisitesBlocked(),
+  );
 
   ngOnInit(): void {
-    if (this.initialSectionId()) this.sectionId.set(this.initialSectionId());
+    if (!this.initialDraft() && this.initialSectionId())
+      this.sectionId.set(this.initialSectionId());
   }
 
   /** Click on a stepper step: only backwards or to unlocked steps. */
@@ -978,6 +1558,9 @@ export class NodeCreationWizardComponent implements OnInit {
       this.activeStep.set(step.id);
     }
     if (step.id === 'detail' && this.canLeaveSection()) this.activeStep.set(step.id);
+    if (step.id === 'prerequisites' && this.canLeaveSection() && this.canLeaveDetail()) {
+      this.activeStep.set(step.id);
+    }
     if (step.id === 'review' && this.canCreate()) this.activeStep.set(step.id);
   }
 
@@ -988,6 +1571,9 @@ export class NodeCreationWizardComponent implements OnInit {
       return;
     }
     if (step === 'detail' && this.canLeaveSection()) this.activeStep.set(step);
+    if (step === 'prerequisites' && this.canLeaveSection() && this.canLeaveDetail()) {
+      this.activeStep.set(step);
+    }
     if (step === 'review' && this.canCreate()) this.activeStep.set(step);
   }
 
@@ -1017,13 +1603,27 @@ export class NodeCreationWizardComponent implements OnInit {
     const node: NewActivity = {
       name,
       type,
+      available: this.available(),
       isMandatory: this.isMandatory(),
-      allowedRetries: 1,
       description,
       difficulty: theory ? undefined : this.difficulty(),
       contentId: theory ? this.contentId() : undefined,
       challengeId: theory ? undefined : this.challengeId().trim() || undefined,
+      livesPolicy: theory ? undefined : this.livesPolicy(),
+      // The AI flag is saved on its own endpoint by the store; a course with AI off never turns it on.
+      usesAi: this.aiAllowed() ? this.usesAi() : false,
+      availableFrom: localDateTimeToIso(this.availableFromField()),
+      availableUntil: localDateTimeToIso(this.availableUntilField()),
+      // Retries and the time limit only make sense for a challenge: absent lets the Motor decide,
+      // and an empty field is absent, never a zero or a "no change" placeholder.
+      allowedRetries: theory ? undefined : (countOf(this.allowedRetriesField()) ?? undefined),
+      timeLimitMinutes: theory ? undefined : (countOf(this.timeLimitField()) ?? undefined),
     };
-    this.completed.emit({ sectionId: this.sectionId(), node, position: this.effectivePosition() });
+    this.completed.emit({
+      sectionId: this.sectionId(),
+      node,
+      position: this.effectivePosition(),
+      rule: this.prerequisiteRule(),
+    });
   }
 }

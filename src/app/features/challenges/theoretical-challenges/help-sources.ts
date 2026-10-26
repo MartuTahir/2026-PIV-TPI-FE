@@ -4,16 +4,38 @@ import type { THEORY_HELP_TOPICS, TypeWithHelp } from './help-topics';
 /** The definitions were written and approved by the owner of the topic. */
 const OWNER = 'defined by Guzmán Facundo (G04), 2026-10-22';
 
+/** The helps of the draft review (HU120), approved by their owner. */
+const DRAFT_OWNER = 'defined by Claribel Medina (G04), 2026-10-24';
+
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
  * nothing here travels in the bundle. The type asks for one entry per topic and each entry for at
  * least one source: a help without evidence does not compile.
  */
 export const THEORY_HELP_SOURCES: Readonly<Record<keyof typeof THEORY_HELP_TOPICS, HelpSources>> = {
+  // HU56 keeps the queue anonymous; HU121 makes the feedback the only text the student reads.
+  correctionQueue: [
+    'tpi-theoristcal-challenge@develop:src/main/java/ar/edu/utn/frc/tup/p4/dtos/corrections/PendingCorrectionResponse.java',
+    'tpi-theoristcal-challenge@develop:docs/app_doc/hu121-devolucion-del-docente.md',
+    'defined by Claribel Medina (G04), 2026-10-25',
+  ],
   // Twenty is the most categories one question can be in (HU110); past it the backend answers 422.
   categories: [
     '2026-PIV-TPI-FE@c76330797:src/app/features/challenges/theoretical-challenges/data-access/item-category.models.ts (L4-L5)',
     OWNER,
+  ],
+  // The approval rules and the frozen version come from what the review screen already said.
+  draftVersion: [
+    'tpi-llm:docs/contracts/equipos/tema-04-desafios-teoricos.md (§5, E8 and E9)',
+    '2026-PIV-TPI-FE@ddd1bd956:src/app/features/challenges/theoretical-challenges/data-access/draft-review.rules.ts (canApproveDraft)',
+    '2026-PIV-TPI-FE@ddd1bd956:src/assets/i18n/es.json (theoretical.draftReview.approvalHint, approvedHint)',
+    DRAFT_OWNER,
+  ],
+  // An imported question is not duplicated: the bank answers 200 for an origin it already has (HU84).
+  draftImport: [
+    '2026-PIV-TPI-FE@ddd1bd956:src/app/features/challenges/theoretical-challenges/data-access/question-import.ts',
+    '2026-PIV-TPI-FE@ddd1bd956:src/assets/i18n/es.json (theoretical.draftReview.importHint)',
+    DRAFT_OWNER,
   ],
 };
 

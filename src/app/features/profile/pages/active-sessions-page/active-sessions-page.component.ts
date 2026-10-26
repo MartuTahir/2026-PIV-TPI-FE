@@ -26,10 +26,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ActiveSession } from '../../data-access/active-sessions.models';
 import { ActiveSessionsService } from '../../data-access/active-sessions.service';
-import { formatRelative } from '../../data-access/relative-time';
+import { formatRelativeTime } from '../../../../core/format/relative-time';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /** Back to the profile where the user came from: the security tab, scrolled to the sessions card. */
@@ -118,14 +119,14 @@ export class ActiveSessionsPageComponent {
   });
 
   protected readonly rows = computed<GenericTableRow[]>(() => {
-    const locale = this.i18n.lang() === 'es' ? 'es-AR' : 'en-US';
+    const locale = this.i18n.locale();
     const now = Date.now();
     return this.otherSessions().map(session => ({
       id: session.id,
       device: this.sessionLabel(session),
       location: this.locationLabel(session),
       lastUsed: session.lastUsedAt,
-      lastUsedRelative: formatRelative(new Date(session.lastUsedAt), locale, now),
+      lastUsedRelative: formatRelativeTime(new Date(session.lastUsedAt), { locale, now }),
       lastUsedExact: this.formatDateTime(session.lastUsedAt),
       startedAt: session.startedAt,
       startedAtExact: this.formatDateTime(session.startedAt),
@@ -150,7 +151,7 @@ export class ActiveSessionsPageComponent {
     if (date.getTime() <= 0 || Number.isNaN(date.getTime())) {
       return this.i18n.t('profile.sessions.noData');
     }
-    return date.toLocaleString(this.i18n.lang() === 'es' ? 'es-AR' : 'en-US', {
+    return date.toLocaleString(this.i18n.locale(), {
       dateStyle: 'medium',
       timeStyle: 'short',
     });
@@ -223,13 +224,18 @@ export class ActiveSessionsPageComponent {
             : this.i18n.t('profile.sessions.closedAllDescription'),
         );
       },
-      error: () => {
+      error: (error: unknown) => {
         this.selectedSession.set(null);
         this.closeAllRequested.set(false);
         this.closing.set(false);
+        // A 404 means the session was already closed (from another device or by expiring).
+        const gone = error instanceof ApiError && error.problem.status === 404;
+        if (gone) this.sessionsResource.reload();
         this.toast.error(
           this.i18n.t('profile.sessions.closeErrorTitle'),
-          this.i18n.t('profile.sessions.closeErrorDescription'),
+          this.i18n.t(
+            gone ? 'profile.sessions.closeErrorGone' : 'profile.sessions.closeErrorDescription',
+          ),
         );
       },
     });

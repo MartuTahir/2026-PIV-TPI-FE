@@ -25,7 +25,7 @@ import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { FormLeave } from '../../data-access/form-leave';
-import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
@@ -41,6 +41,8 @@ import {
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
 } from '../../data-access/catalog-manage.models';
+
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /**
  * Container for publishing a new catalog offer.
@@ -70,6 +72,8 @@ import {
         <app-offer-editor-head
           [title]="'marketplace.manage.publishTitle' | t"
           [subtitle]="subtitle()"
+          [backLink]="link(courseId())"
+          [backLabel]="'marketplace.professor.store.backToSection' | t"
         />
 
         @if (errorDetail(); as message) {
@@ -143,7 +147,7 @@ import {
   styleUrl: './publish-offer-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PublishOfferPageComponent implements FormLeaveConfirmable {
+export class PublishOfferPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
@@ -151,6 +155,8 @@ export class PublishOfferPageComponent implements FormLeaveConfirmable {
   private readonly toast = inject(ToastService);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
 
   private readonly context = inject(CourseMarketContextService);
@@ -236,7 +242,7 @@ export class PublishOfferPageComponent implements FormLeaveConfirmable {
   }
 
   goBack(): void {
-    void this.router.navigate(['/marketplace/manage', this.courseId()]);
+    void this.router.navigate(this.link(this.courseId()));
   }
 
   /** Last request payload, kept so the error callout can retry it. */
@@ -282,7 +288,7 @@ export class PublishOfferPageComponent implements FormLeaveConfirmable {
           ),
         );
         this.form()?.markSaved();
-        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId()]);
+        this.leave.leaveAfterSave(this.link(this.courseId()));
       },
       error: (error: unknown) => {
         if (isCourseClosedError(error)) {

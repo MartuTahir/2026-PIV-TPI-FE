@@ -26,6 +26,17 @@ describe('CeilingUsageComponent', () => {
   }
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  it('offers no way to edit the ceiling, which llm-service does not expose yet', () => {
+    // GIVEN a month with usage
+    // WHEN the strip renders
+    render('25.00');
+
+    // THEN it only reports the usage: there is no edition control and no promise of one
+    expect(element().querySelector('generic-button')).toBeNull();
+    expect(element().textContent).not.toContain('Editar límite');
+  });
+
   const progress = (): GenericProgress =>
     fixture.debugElement.query(By.directive(GenericProgress)).componentInstance as GenericProgress;
   // The icon of the level, not the "i" of the help beside the heading.
@@ -44,6 +55,21 @@ describe('CeilingUsageComponent', () => {
     expect(progress().max()).toBe(100);
   });
 
+  it('writes the cost of the month as its largest figure, in US dollars with two decimals', () => {
+    // GIVEN a tiny cost and a big one
+    // WHEN
+    render('0.00', '0.1702');
+    const tiny = element().querySelector('.cost-figure')?.textContent?.trim();
+    fixture.componentRef.setInput('costUsd', '1234567.8900');
+    fixture.detectChanges();
+    const big = element().querySelector('.cost-figure')?.textContent?.trim();
+
+    // THEN the cost is rounded to two decimals, and the thousands are grouped
+    expect(tiny).toBe('US$ 0,17');
+    expect(big).toBe('US$ 1.234.567,89');
+    expect(element().querySelector('.cost-label')?.textContent).toContain('Costo del mes');
+  });
+
   const LEVELS: readonly (readonly [string, string, string, string])[] = [
     ['0.00', 'success', 'success', 'Uso normal'],
     ['69.99', 'success', 'success', 'Uso normal'],
@@ -51,7 +77,7 @@ describe('CeilingUsageComponent', () => {
     ['89.99', 'gold', 'warning', 'Atención'],
     ['90.00', 'danger', 'danger', 'Crítico'],
     ['99.99', 'danger', 'danger', 'Crítico'],
-    ['100.00', 'danger', 'danger', 'Techo alcanzado o superado'],
+    ['100.00', 'danger', 'danger', 'Límite alcanzado o superado'],
   ];
 
   for (const [usedPct, barTone, iconTone, text] of LEVELS) {
@@ -74,7 +100,7 @@ describe('CeilingUsageComponent', () => {
 
     // THEN
     expect(element().textContent).toContain('25,5 %');
-    expect(element().textContent).toContain('del techo');
+    expect(element().textContent).toContain('del límite');
   });
 
   it('writes the amounts exactly as the service sends them', () => {
@@ -94,8 +120,8 @@ describe('CeilingUsageComponent', () => {
     // THEN the words say the ceiling was passed and the name of the bar carries the amounts
     expect(progress().value()).toBe(100);
     expect(element().textContent).toContain('135,4 %');
-    expect(levelText()).toContain('Techo alcanzado o superado');
-    expect(progress().label()).toBe('Uso del techo mensual: US$ 67,70 de US$ 50,00');
+    expect(levelText()).toContain('Límite alcanzado o superado');
+    expect(progress().label()).toBe('Uso del límite mensual: US$ 67,70 de US$ 50,00');
   });
 
   it('says there is no data when the service sends no percentage', () => {
@@ -105,7 +131,7 @@ describe('CeilingUsageComponent', () => {
 
     // THEN there is no bar: an empty one would announce a usage of 0 %
     expect(fixture.debugElement.query(By.directive(GenericProgress))).toBeNull();
-    expect(levelText()).toContain('Sin dato del techo');
+    expect(levelText()).toContain('Sin dato del límite');
     expect(element().textContent).toContain('—');
   });
 
@@ -116,7 +142,7 @@ describe('CeilingUsageComponent', () => {
 
     // THEN
     expect(fixture.debugElement.query(By.directive(GenericProgress))).toBeNull();
-    expect(levelText()).toContain('Sin dato del techo');
+    expect(levelText()).toContain('Sin dato del límite');
     expect(element().textContent).not.toContain('Uso normal');
   });
 
@@ -127,9 +153,9 @@ describe('CeilingUsageComponent', () => {
 
     // THEN a screen reader on the bar hears the measure before the numbers
     expect(element().querySelector('generic-title')?.textContent).toContain(
-      'Uso del techo mensual',
+      'Uso del límite mensual',
     );
-    expect(progress().label()).toBe('Uso del techo mensual: US$ 12,75 de US$ 50,00');
+    expect(progress().label()).toBe('Uso del límite mensual: US$ 12,75 de US$ 50,00');
     expect(element().querySelectorAll('.detail').length).toBe(0);
   });
 
@@ -140,7 +166,7 @@ describe('CeilingUsageComponent', () => {
 
     // THEN
     const heading = element().querySelector('[role="heading"]');
-    expect(heading?.textContent).toContain('Uso del techo mensual');
+    expect(heading?.textContent).toContain('Uso del límite mensual');
     expect(heading?.getAttribute('aria-level')).toBe('2');
   });
 
@@ -161,7 +187,7 @@ describe('CeilingUsageComponent', () => {
     const button = element().querySelector<HTMLButtonElement>(
       'app-help-hint button[aria-haspopup]',
     );
-    expect(button?.getAttribute('aria-label')).toBe('Ayuda: Uso del techo mensual');
+    expect(button?.getAttribute('aria-label')).toBe('Ayuda: Uso del límite mensual');
     expect(button?.closest("h1, h2, h3, [role='heading']")).toBeNull();
   });
 });

@@ -83,19 +83,18 @@ describe('RankingCoursePickerComponent', () => {
     expect(titles(el)).toEqual(['Compiladores', 'Bases de datos', 'Algoritmos']);
   });
 
-  it('labels the commission and shows the period, stronger when two courses share a name', () => {
+  it('labels the commission and shows the period of every course', () => {
     const { el } = open([
       course('a', 'Programación IV', '2026-03-01', { settings: { classroom: '809' } }),
       course('b', 'Programación IV', '2026-08-01', { settings: { classroom: '810' } }),
       course('c', 'Redes', '2026-03-01'),
     ]);
-    const cards = [...el.querySelectorAll('a.course')];
+    const cards = [...el.querySelectorAll('.course')];
 
     expect(cards[0].textContent).toContain('Com. 810');
     expect(cards[1].textContent).toContain('Com. 809');
     expect(cards[0].querySelector('.course-period')?.textContent).toMatch(/2026 – .*2026/);
-    expect(cards[0].querySelector('.course-period.repeated')).not.toBeNull();
-    expect(cards[2].querySelector('.course-period.repeated')).toBeNull();
+    expect(cards[2].querySelector('.course-period')?.textContent).toMatch(/2026/);
   });
 
   it('orders the courses of each year by name, both ways, from the URL', () => {
@@ -155,14 +154,15 @@ describe('RankingCoursePickerComponent', () => {
     });
 
     expect(el.textContent).toContain('Sin resultados');
-    const clear = [...el.querySelectorAll('button')].find(b =>
-      b.textContent?.includes('Limpiar filtros'),
-    )!;
+    // The button lives in the bar, next to the search.
+    const clear = el.querySelector<HTMLButtonElement>('.toolbar .clear-filters button')!;
+    expect(clear.disabled).toBe(false);
     clear.click();
     fixture.detectChanges();
 
     expect(url()).toEqual({});
     expect(titles(el)).toEqual(['Algoritmos']);
+    expect(clear.disabled).toBe(true);
   });
 
   it('hides the archived courses until the switch shows them; a student never sees them', () => {
@@ -197,13 +197,14 @@ describe('RankingCoursePickerComponent', () => {
     expect(cards.querySelector('generic-pagination')).toBeNull();
   });
 
-  it('makes the whole card the link to the ranking of the course', () => {
+  it('opens the ranking from the whole card, not from a nested button', () => {
     const { el, opened } = open([course('a', 'Algoritmos', '2026-03-01')]);
     const link = el.querySelector<HTMLAnchorElement>('a.course')!;
 
     expect(link.getAttribute('href')).toBe('/ranking/a');
-    expect(link.querySelector('.course-title')).not.toBeNull();
-    expect(link.querySelector('.course-cta')?.textContent).toContain('Ver ranking');
+    expect(link.textContent).toContain('Algoritmos');
+    expect(link.textContent).toContain('Ver ranking de Algoritmos');
+    expect(link.querySelector('a, button')).toBeNull();
 
     // A plain click asks the page to open it; Ctrl+click is left to the browser (new tab).
     link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));

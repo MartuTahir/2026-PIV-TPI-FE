@@ -21,6 +21,7 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
+import { catalogPage } from '../../data-access/catalog-page.testing';
 import { EditOfferPageComponent } from './edit-offer-page.component';
 
 /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
@@ -114,6 +115,16 @@ describe('EditOfferPageComponent', () => {
   function text(): string {
     return textOf(fixture);
   }
+
+  it('says the offer does not exist without printing the id the URL carried', () => {
+    const offerId = '3f2a9c1e-7b4d-4e8a-9d21-5c6b8a0f1e34';
+    fixture.componentRef.setInput('offerId', offerId);
+    fixture.detectChanges();
+
+    expect(text()).toContain('No encontramos la oferta');
+    expect(text()).toContain('La oferta solicitada no existe');
+    expect(text()).not.toContain(offerId);
+  });
 
   it('replaces the form with the closed notice when Courses archived the course', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).not.toBeNull();
@@ -219,13 +230,11 @@ describe('EditOfferPageComponent', () => {
       const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       makeDirty();
 
-      expect(fixture.componentInstance.canLeave('/marketplace/manage/COURSE_PROG4_2026')).toBe(
-        false,
-      );
+      expect(fixture.componentInstance.canLeave('/courses/COURSE_PROG4_2026/market')).toBe(false);
       fixture.componentInstance.leave.confirm();
       await Promise.resolve();
 
-      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/COURSE_PROG4_2026', {
+      expect(navigate).toHaveBeenCalledWith('/courses/COURSE_PROG4_2026/market', {
         replaceUrl: false,
       });
     });
@@ -237,24 +246,24 @@ describe('EditOfferPageComponent', () => {
       });
       const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       makeDirty();
-      fixture.componentInstance.canLeave('/marketplace/manage/COURSE_PROG4_2026');
+      fixture.componentInstance.canLeave('/courses/COURSE_PROG4_2026/market');
       fixture.componentInstance.leave.stay();
 
       Object.defineProperty(router, 'currentNavigation', {
         value: () => ({ trigger: 'imperative' }),
       });
-      fixture.componentInstance.canLeave('/marketplace/manage/COURSE_PROG4_2026');
+      fixture.componentInstance.canLeave('/courses/COURSE_PROG4_2026/market');
       fixture.componentInstance.leave.confirm();
       await Promise.resolve();
 
-      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/COURSE_PROG4_2026', {
+      expect(navigate).toHaveBeenCalledWith('/courses/COURSE_PROG4_2026/market', {
         replaceUrl: false,
       });
     });
   });
 
   describe('unsaved changes (US-11556)', () => {
-    const COURSE_URL = '/marketplace/manage/COURSE_PROG4_2026';
+    const COURSE_URL = '/courses/COURSE_PROG4_2026/market';
 
     function makeDirty(): void {
       const form = fixture.debugElement.query(By.directive(OfferFormComponent));
@@ -316,7 +325,7 @@ describe('EditOfferPageComponent', () => {
 
       fixture.debugElement.query(By.directive(OfferFormComponent)).triggerEventHandler('cancelled');
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'COURSE_PROG4_2026', 'market']);
     });
 
     it('leaves without asking after a successful save, even if the form still holds its values', async () => {
@@ -330,7 +339,7 @@ describe('EditOfferPageComponent', () => {
       submit();
       await Promise.resolve();
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'COURSE_PROG4_2026', 'market']);
       expect(modal()).toBeNull();
     });
   });
@@ -386,7 +395,7 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
     await renderAs('PROFESSOR');
 
     http
-      .expectOne(CATALOG_URL)
+      .expectOne(`${CATALOG_URL}?page=0&size=100`)
       .flush(
         { status: 403, detail: 'No estás asignado a esta cohorte.' },
         { status: 403, statusText: 'Forbidden' },
@@ -401,7 +410,8 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
   it('loads the catalog for a GESTOR', async () => {
     await renderAs('GESTOR');
 
-    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(catalogPage([RAW_OFFER]));
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
@@ -410,7 +420,8 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
   it('shows the forbidden state when the update submission answers 403', async () => {
     await renderAs('PROFESSOR');
 
-    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(catalogPage([RAW_OFFER]));
+    await fixture.whenStable();
     fixture.detectChanges();
 
     fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
@@ -429,7 +440,8 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
   it('resets the forbidden state when the route navigates to a different offer', async () => {
     await renderAs('PROFESSOR');
 
-    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(catalogPage([RAW_OFFER]));
+    await fixture.whenStable();
     fixture.detectChanges();
 
     fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
@@ -454,7 +466,8 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
   it('resets the forbidden state when the route navigates to a different course', async () => {
     await renderAs('PROFESSOR');
 
-    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(catalogPage([RAW_OFFER]));
+    await fixture.whenStable();
     fixture.detectChanges();
 
     fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
@@ -470,7 +483,9 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
 
     fixture.componentRef.setInput('courseId', 'c-2');
     fixture.detectChanges();
-    http.expectOne('/api/market/courses/c-2/catalog/manage').flush([RAW_OFFER]);
+    http
+      .expectOne('/api/market/courses/c-2/catalog/manage?page=0&size=100')
+      .flush(catalogPage([RAW_OFFER]));
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -528,8 +543,8 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
     fixture.detectChanges();
   });
 
-  it('heads the page with the title and the subtitle, and no back link: the breadcrumb is the way up', () => {
-    expect(host().querySelector('a.back')).toBeNull();
+  it('heads the page with a way back to Tienda, the title and the subtitle', () => {
+    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver a Tienda');
     expect(host().querySelector('h1')?.textContent).toBe('Editar oferta');
     expect(text()).toContain('Los cambios se ven en la tienda de Cohorte 2026 apenas guardás.');
   });
@@ -546,7 +561,7 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
     fixture.detectChanges();
 
     expect(toast.success).toHaveBeenCalledWith('Guardaste los cambios de "Escudo Rúnico".');
-    expect(router.navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+    expect(router.navigate).toHaveBeenCalledWith(['/courses', 'COURSE_PROG4_2026', 'market']);
     expect(text()).not.toContain('Oferta actualizada');
   });
 

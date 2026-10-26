@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Provider, Signal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -11,7 +11,8 @@ import {
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
@@ -19,8 +20,17 @@ import {
   CourseAttempt,
   StudentInfo,
 } from '../../data-access/student-attempts.models';
-import { StudentAttemptsService } from '../../data-access/student-attempts.service';
+import {
+  CourseAttemptsPage,
+  CourseStudentsResult,
+  StudentAttemptsService,
+} from '../../data-access/student-attempts.service';
 import { ChallengeStudentAttemptsPageComponent } from './challenge-student-attempts-page.component';
+
+/** Directory result of a fully successful load. */
+function loaded(directory: Map<string, StudentInfo>): CourseStudentsResult {
+  return { directory, enrollmentsFailed: false, rosterFailed: false };
+}
 
 describe('ChallengeStudentAttemptsPageComponent', () => {
   let fixture: ComponentFixture<ChallengeStudentAttemptsPageComponent>;
@@ -46,7 +56,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   ]);
 
   let assignedCourses$: Observable<ChallengeCourseAssignment[]>;
-  let studentsDirectory$: Observable<Map<string, StudentInfo>>;
+  let studentsDirectory$: Observable<CourseStudentsResult>;
   let cohortResponse$: Observable<{
     id: string;
     courseBaseName: string;
@@ -55,19 +65,23 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
   const mockStudentAttemptsService = {
     getAttemptsResource: (): {
-      value: typeof mockAttempts;
+      value: Signal<CourseAttemptsPage | undefined>;
       error: typeof mockAttemptsError;
       isLoading: typeof mockAttemptsLoading;
       reload: () => void;
     } => ({
-      value: mockAttempts,
+      // An unpaged answer (no total), so the page filters and slices in memory.
+      value: computed(() => {
+        const items = mockAttempts();
+        return items === undefined ? undefined : { items, totalElements: null };
+      }),
       error: mockAttemptsError,
       isLoading: mockAttemptsLoading,
       reload: (): void => {
         void 0;
       },
     }),
-    getCourseStudents: (): Observable<Map<string, StudentInfo>> => studentsDirectory$,
+    getCourseStudents: (): Observable<CourseStudentsResult> => studentsDirectory$,
     getChallengeAssignedCourses: (): Observable<ChallengeCourseAssignment[]> => assignedCourses$,
   };
 
@@ -77,15 +91,18 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   const mockVersionsError = signal<unknown>(undefined);
   const mockVersionsLoading = signal(false);
 
+  const reloadVersions = vi.fn();
   const mockChallengesService = {
     getChallengeVersionsResource: (): {
       value: typeof mockVersions;
       error: typeof mockVersionsError;
       isLoading: typeof mockVersionsLoading;
+      reload: typeof reloadVersions;
     } => ({
       value: mockVersions,
       error: mockVersionsError,
       isLoading: mockVersionsLoading,
+      reload: reloadVersions,
     }),
   };
 
@@ -105,6 +122,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     mockVersions.set([{ id: 'v1', versionNumber: 1, title: 'Desafío Algoritmos' }]);
     mockVersionsLoading.set(false);
     mockVersionsError.set(undefined);
+    reloadVersions.mockClear();
     assignedCourses$ = of([
       { courseId: 'course-1', courseName: 'Algoritmos y Estructuras de Datos' },
     ]);
@@ -115,16 +133,24 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       }),
     );
     queryParamMap$ = new BehaviorSubject<ParamMap>(convertToParamMap({}));
-    studentsDirectory$ = of(mockStudentsMap);
+    studentsDirectory$ = of(loaded(mockStudentsMap));
     cohortResponse$ = of({
       id: 'course-1',
       courseBaseName: 'Algoritmos y Estructuras de Datos',
     });
 
+    await configureTestBed(provideSpanishI18n());
+
+    fixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  async function configureTestBed(i18nProvider: Provider): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ChallengeStudentAttemptsPageComponent],
       providers: [
-        provideSpanishI18n(),
+        i18nProvider,
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -146,16 +172,32 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
         { provide: CoursesService, useValue: mockCoursesService },
       ],
     }).compileComponents();
-
-    fixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
+  }
 
   it('renders challenge title and course identifier', () => {
     expect(component.challengeTitle()).toBe('Desafío Algoritmos');
     expect(component.courseId()).toBe('course-1');
     expect(component.challengeId()).toBe('challenge-1');
+  });
+
+  it('falls back to page title "Intentos por alumno" when challenge versions have no title and never displays a raw UUID', () => {
+    mockVersions.set([]);
+    fixture.detectChanges();
+    expect(component.challengeTitle()).toBe('Intentos por alumno');
+    expect(component.challengeTitle()).not.toContain('challenge-1');
+  });
+
+  it('falls back to the page title when the challenge title is blank, not only when it is absent', () => {
+    mockVersions.set([{ id: 'v1', versionNumber: 1, title: '   ' }]);
+    fixture.detectChanges();
+    expect(component.challengeTitle()).toBe('Intentos por alumno');
+    expect(component.challengeTitle().trim()).not.toBe('');
+  });
+
+  it('trims the spaces around a real challenge title', () => {
+    mockVersions.set([{ id: 'v1', versionNumber: 1, title: '  Desafío Algoritmos  ' }]);
+    fixture.detectChanges();
+    expect(component.challengeTitle()).toBe('Desafío Algoritmos');
   });
 
   it('resolves the student name from the directory', () => {
@@ -192,7 +234,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     );
   });
 
-  it('falls back to the shortened identifier for unknown students', () => {
+  it('falls back to "Alumno desconocido" without UUID for unknown students', () => {
     mockAttempts.set([
       {
         attemptId: 'att-2',
@@ -216,11 +258,11 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
     const rows = component.enrichedAttempts();
     expect(rows.length).toBe(1);
-    expect(rows[0].studentName).toBe('Alumno desconocido (dafa123c)');
+    expect(rows[0].studentName).toBe('Alumno desconocido');
   });
 
   it('shows an informational callout without hiding attempts when names are unavailable', () => {
-    studentsDirectory$ = of(new Map<string, StudentInfo>());
+    studentsDirectory$ = of(loaded(new Map<string, StudentInfo>()));
     mockAttempts.set([
       {
         attemptId: 'att-3',
@@ -246,7 +288,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const failed = failureFixture.componentInstance;
     expect(failed.namesUnavailable()).toBe(true);
     expect(failed.enrichedAttempts().length).toBe(1);
-    expect(failed.enrichedAttempts()[0].studentName).toBe('Alumno desconocido (dafa123c)');
+    expect(failed.enrichedAttempts()[0].studentName).toBe('Alumno desconocido');
     const text = (failureFixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Nombres no disponibles');
     // Informative callout: never announced as an assertive error.
@@ -260,17 +302,63 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const failureFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     failureFixture.detectChanges();
 
-    expect(failureFixture.componentInstance.namesUnavailable()).toBe(true);
+    expect(failureFixture.componentInstance.enrollmentsFailed()).toBe(true);
+    expect(failureFixture.componentInstance.rosterFailed()).toBe(true);
     expect(failureFixture.componentInstance.studentsMap().size).toBe(0);
   });
 
-  it('falls back to the shortened course id when the cohort lookup fails', () => {
+  it('warns about a failed enrollments query instead of showing an empty list silently', () => {
+    studentsDirectory$ = of({
+      directory: new Map<string, StudentInfo>(),
+      enrollmentsFailed: true,
+      rosterFailed: false,
+    });
+    const failureFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    failureFixture.detectChanges();
+
+    expect(failureFixture.componentInstance.enrollmentsFailed()).toBe(true);
+    expect(failureFixture.componentInstance.namesUnavailable()).toBe(false);
+    const text = (failureFixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('No pudimos consultar los alumnos inscriptos');
+  });
+
+  it('warns about a failed roster query instead of swallowing it', () => {
+    studentsDirectory$ = of({
+      directory: new Map<string, StudentInfo>(),
+      enrollmentsFailed: false,
+      rosterFailed: true,
+    });
+    const failureFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    failureFixture.detectChanges();
+
+    expect(failureFixture.componentInstance.rosterFailed()).toBe(true);
+    const text = (failureFixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('No pudimos obtener el padrón de alumnos');
+  });
+
+  it('falls back to unnamed course when the cohort lookup fails and no assigned name exists', () => {
     cohortResponse$ = throwError(() => new Error('Courses down'));
     assignedCourses$ = of([{ courseId: 'course-1' }]);
     const failureFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     failureFixture.detectChanges();
 
-    expect(failureFixture.componentInstance.courseName()).toBe('course-1'.slice(0, 8));
+    expect(failureFixture.componentInstance.courseName()).toBe('Curso sin nombre');
+  });
+
+  it('does not fetch the cohort again when the language changes', async () => {
+    // Without an assigned name the effect translates the unnamed-course fallback.
+    assignedCourses$ = of([{ courseId: 'course-1' }]);
+    const getCohortSpy = vi.spyOn(mockCoursesService, 'getCohortById');
+    const unnamedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    unnamedFixture.detectChanges();
+    expect(getCohortSpy).toHaveBeenCalledTimes(1);
+
+    await unnamedFixture.componentInstance.i18n.setLang('en');
+    unnamedFixture.detectChanges();
+
+    expect(getCohortSpy).toHaveBeenCalledTimes(1);
+    getCohortSpy.mockRestore();
+    unnamedFixture.destroy();
   });
 
   it('uses the cohort display name when the base name is missing', () => {
@@ -374,15 +462,90 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   it('handles 403, 404 and 503 HTTP errors appropriately', () => {
     mockAttemptsError.set(new HttpErrorResponse({ status: 403 }));
     fixture.detectChanges();
-    expect(component.errorMessage()).toContain('No tienes permisos');
+    expect(component.errorMessage()).toContain('No tenés permisos');
+    expect(component.errorMessage()).toContain('Pedí acceso al titular del curso');
 
     mockAttemptsError.set(new HttpErrorResponse({ status: 404 }));
     fixture.detectChanges();
-    expect(component.errorMessage()).toContain('no fue encontrado');
+    expect(component.errorMessage()).toContain('No encontramos');
 
     mockAttemptsError.set(new HttpErrorResponse({ status: 503 }));
     fixture.detectChanges();
-    expect(component.errorMessage()).toContain('no está disponible');
+    expect(component.errorMessage()).toContain('Volvé a intentarlo en unos momentos');
+  });
+
+  it('shows the English texts for 403 and 503 when the language is English', async () => {
+    TestBed.resetTestingModule();
+    await configureTestBed(provideEnglishI18n());
+    const englishFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    englishFixture.detectChanges();
+
+    mockAttemptsError.set(new HttpErrorResponse({ status: 403 }));
+    englishFixture.detectChanges();
+    expect(englishFixture.componentInstance.errorMessage()).toBe(
+      'You do not have permission to view the attempts of this course. Ask the course owner or an administrator for access.',
+    );
+
+    mockAttemptsError.set(new HttpErrorResponse({ status: 503 }));
+    englishFixture.detectChanges();
+    expect(englishFixture.componentInstance.errorMessage()).toBe(
+      "We could not load the students' attempts right now. Try again in a few moments.",
+    );
+    englishFixture.destroy();
+  });
+
+  it('recognizes wrapped API failures without exposing technical details', () => {
+    mockAttemptsError.set(
+      new ApiError(
+        { status: 403, detail: 'private backend detail' } as ProblemDetails,
+        'access-denied',
+      ),
+    );
+    fixture.detectChanges();
+    expect(component.errorMessage()).toBe(
+      'No tenés permisos para consultar los intentos de este curso. Pedí acceso al titular del curso o a un administrador.',
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'private backend detail',
+    );
+  });
+
+  it('retries the failed attempts from the visible button and preserves filters', () => {
+    const reload = vi.spyOn(component.attemptsResource, 'reload');
+    component.searchQuery.set('Carlos');
+    component.statusFilter.set('PASSED');
+    mockAttemptsError.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.error-container button',
+    );
+    expect(button?.textContent).toContain('Reintentar');
+    button!.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(component.searchQuery()).toBe('Carlos');
+    expect(component.statusFilter()).toBe('PASSED');
+  });
+
+  it('retries the challenge details when that source failed', () => {
+    mockVersionsError.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    component.retryLoad();
+    expect(reloadVersions).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a failed course assignment lookup instead of leaving an empty course list', () => {
+    assignedCourses$ = throwError(() => new HttpErrorResponse({ status: 503 }));
+    const failedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    failedFixture.detectChanges();
+    expect(failedFixture.componentInstance.errorMessage()).toContain(
+      'Volvé a intentarlo en unos momentos',
+    );
+    assignedCourses$ = of([{ courseId: 'course-1', courseName: 'Algorithms' }]);
+    failedFixture.componentInstance.retryLoad();
+    failedFixture.detectChanges();
+    expect(failedFixture.componentInstance.assignmentError()).toBeNull();
+    expect(failedFixture.componentInstance.selectedCourseId()).toBe('course-1');
+    failedFixture.destroy();
   });
 
   it('does NOT display the challenge ID in the header meta', () => {
@@ -592,7 +755,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     mockVersions.set(undefined);
     fixture.detectChanges();
 
-    expect(component.errorMessage()).toContain('no fue encontrado');
+    expect(component.errorMessage()).toContain('No encontramos');
     expect(component.isInitialLoading()).toBe(false);
     expect((fixture.nativeElement as HTMLElement).querySelector('.error-container')).not.toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('.title-skeleton')).toBeNull();
@@ -604,7 +767,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const notFoundFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     notFoundFixture.detectChanges();
 
-    expect(notFoundFixture.componentInstance.errorMessage()).toContain('no fue encontrado');
+    expect(notFoundFixture.componentInstance.errorMessage()).toContain('No encontramos');
     expect(notFoundFixture.componentInstance.isInitialLoading()).toBe(false);
     expect(
       (notFoundFixture.nativeElement as HTMLElement).querySelector('.error-container'),
@@ -639,7 +802,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     ).toBeNull();
   });
 
-  it('labels the course combobox with the enriched course names and short-id fallback', () => {
+  it('labels the course combobox with the enriched course names and unnamed course fallback', () => {
     assignedCourses$ = of([
       { courseId: 'course-1', courseName: 'Algoritmos A' },
       { courseId: 'dafa123c-89f5-4721-922b-ac286923a11c' },
@@ -649,7 +812,31 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
     expect(labeledFixture.componentInstance.courseOptions()).toEqual([
       { value: 'course-1', label: 'Algoritmos A' },
-      { value: 'dafa123c-89f5-4721-922b-ac286923a11c', label: 'dafa123c' },
+      { value: 'dafa123c-89f5-4721-922b-ac286923a11c', label: 'Curso sin nombre' },
+    ]);
+  });
+
+  it('labels a blank course name as unnamed too, so no option is ever empty', () => {
+    assignedCourses$ = of([
+      { courseId: 'course-1', courseName: '   ' },
+      { courseId: 'course-2', courseName: '' },
+    ]);
+    const blankFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    blankFixture.detectChanges();
+
+    expect(blankFixture.componentInstance.courseOptions()).toEqual([
+      { value: 'course-1', label: 'Curso sin nombre' },
+      { value: 'course-2', label: 'Curso sin nombre' },
+    ]);
+  });
+
+  it('trims the spaces around a real course name', () => {
+    assignedCourses$ = of([{ courseId: 'course-1', courseName: '  Algoritmos A  ' }]);
+    const trimmedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    trimmedFixture.detectChanges();
+
+    expect(trimmedFixture.componentInstance.courseOptions()).toEqual([
+      { value: 'course-1', label: 'Algoritmos A' },
     ]);
   });
 
@@ -742,7 +929,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   });
 
   it('ignores the previous student directory after switching courses', () => {
-    const oldDirectory = new Subject<Map<string, StudentInfo>>();
+    const oldDirectory = new Subject<CourseStudentsResult>();
     studentsDirectory$ = oldDirectory;
     const switchingFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     switchingFixture.detectChanges();
@@ -750,11 +937,11 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const currentDirectory = new Map<string, StudentInfo>([
       ['student-2', { studentId: 'student-2', fullName: 'Ana', studentNumber: null, email: null }],
     ]);
-    studentsDirectory$ = of(currentDirectory);
+    studentsDirectory$ = of(loaded(currentDirectory));
     switchingFixture.componentInstance.onCourseChange('course-2');
     switchingFixture.detectChanges();
 
-    oldDirectory.next(mockStudentsMap);
+    oldDirectory.next(loaded(mockStudentsMap));
     expect(switchingFixture.componentInstance.studentsMap()).toBe(currentDirectory);
   });
 

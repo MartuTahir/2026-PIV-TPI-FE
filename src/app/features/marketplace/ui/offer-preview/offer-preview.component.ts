@@ -6,6 +6,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCard,
+  GenericEmptyState,
   GenericIcon,
   GenericItemIcon,
   GenericOfferCard,
@@ -14,7 +15,6 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
-import { ItemVariantSpriteComponent } from '../item-icon-picker/item-variant-sprite.component';
 
 /**
  * What the student will see of an offer being edited: the same kit card the
@@ -31,10 +31,10 @@ import { ItemVariantSpriteComponent } from '../item-icon-picker/item-variant-spr
     GenericButton,
     GenericButtonStyle,
     GenericCard,
+    GenericEmptyState,
     GenericIcon,
     GenericItemIcon,
     GenericOfferCard,
-    ItemVariantSpriteComponent,
     TPipe,
   ],
   template: `
@@ -46,16 +46,12 @@ import { ItemVariantSpriteComponent } from '../item-icon-picker/item-variant-spr
       <div class="preview-content">
         @if (offer(); as view) {
           <ng-template #art>
-            @if (iconVariant()) {
-              <app-item-variant-sprite
-                [kind]="view.kind"
-                [variant]="iconVariant()"
-                [tier]="view.tier"
-                [size]="44"
-              />
-            } @else {
-              <generic-item-icon [kind]="view.kind" [tier]="view.tier" [size]="44" />
-            }
+            <generic-item-icon
+              [kind]="view.kind"
+              [tier]="view.tier"
+              [variant]="view.variant"
+              [size]="44"
+            />
           </ng-template>
           <ng-template #coin>
             <generic-item-icon kind="coin" [size]="18" />
@@ -63,6 +59,9 @@ import { ItemVariantSpriteComponent } from '../item-icon-picker/item-variant-spr
 
           @if (view.price !== null) {
             <generic-offer-card
+              [dealLabel]="'kit.offer.deal' | t"
+              [wasTerm]="'kit.offer.was' | t"
+              [discountTerm]="'kit.offer.discount' | t"
               [name]="view.name"
               [typeLabel]="view.typeLabel"
               [effect]="view.effect"
@@ -152,10 +151,9 @@ import { ItemVariantSpriteComponent } from '../item-icon-picker/item-variant-spr
             }
           }
         } @else {
-          <div class="tpi-empty">
-            <generic-icon name="bag" [size]="28" />
-            <p>{{ 'marketplace.shop.previewEmpty' | t }}</p>
-          </div>
+          <generic-empty-state [description]="'marketplace.shop.previewEmpty' | t">
+            <generic-icon icon name="bag" [size]="28" />
+          </generic-empty-state>
         }
         <ng-content />
       </div>
@@ -177,8 +175,6 @@ export class OfferPreviewComponent {
   });
   /** Not going live: the card is drawn dimmed, as a paused offer is. */
   readonly paused = input(false);
-  /** Colour variant picked for the item icon; empty draws the kit sprite. */
-  readonly iconVariant = input('');
 
   protected factText(fact: GenericOfferFact): string {
     return typeof fact === 'string' ? fact : fact.text;

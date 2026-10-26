@@ -1,0 +1,477 @@
+<header class="page-head">
+  <app-back-link [to]="returnUrl()" [label]="backLabel()" />
+  <generic-title [level]="1" class="page-title">{{ heading() }}</generic-title>
+  <p class="subtitle">{{ subtitle() }}</p>
+</header>
+
+@if (store.roadmapStatus() === 'loading') {
+  <generic-page-loading [title]="'requirementsPicker.loading' | t" [level]="2" />
+} @else if (store.roadmapStatus() === 'error' || store.roadmapStatus() === 'missing') {
+  <app-error-state
+    [title]="'requirementsPicker.loadErrorTitle' | t"
+    [description]="'requirementsPicker.loadErrorBody' | t"
+    [retryLabel]="'requirementsPicker.retry' | t"
+    (retry)="store.reload()"
+  >
+    <a stateAction genericButton variant="quiet" size="sm" [routerLink]="returnUrl()">
+      {{ 'requirementsPicker.back' | t }}
+    </a>
+  </app-error-state>
+} @else if (!canvas()) {
+  <app-error-state
+    [title]="'requirementsPicker.notFoundTitle' | t"
+    [description]="'requirementsPicker.notFoundBody' | t"
+  >
+    <a stateAction genericButton variant="quiet" size="sm" [routerLink]="returnUrl()">
+      {{ 'requirementsPicker.back' | t }}
+    </a>
+  </app-error-state>
+} @else {
+  <div class="workspace">
+    <!-- Left: select (the row) and explore (the chevron) are separate actions. -->
+    <section class="candidates" aria-labelledby="requirements-candidates-title">
+      <h2 id="requirements-candidates-title" class="section-label">
+        {{
+          (owner() === 'section'
+            ? 'requirementsPicker.candidatesUnits'
+            : 'requirementsPicker.candidatesNodes'
+          ) | t
+        }}
+      </h2>
+
+      <generic-search-field
+        class="candidate-search"
+        [label]="
+          (owner() === 'section'
+            ? 'requirementsPicker.searchUnit'
+            : 'requirementsPicker.searchNode'
+          ) | t
+        "
+        [placeholder]="
+          (owner() === 'section'
+            ? 'requirementsPicker.searchUnitPlaceholder'
+            : 'requirementsPicker.searchNodePlaceholder'
+          ) | t
+        "
+        [value]="search()"
+        (valueChange)="search.set($event)"
+      />
+      <div class="candidate-filters">
+        <generic-segmented
+          size="sm"
+          [label]="'requirementsPicker.filter.label' | t"
+          [options]="filterOptions()"
+          [value]="listFilter()"
+          (valueChange)="setListFilter($event)"
+        />
+        @if (owner() === 'node') {
+          <generic-select
+            variant="native"
+            [inline]="true"
+            [label]="'graphEditor.unlock.unit' | t"
+            [options]="unitOptions()"
+            [value]="unitFilter()"
+            (valueChange)="unitFilter.set($event)"
+          />
+        }
+      </div>
+
+      @if (!hasCandidates()) {
+        <p class="empty">{{ 'requirementsPicker.noneBody' | t }}</p>
+      }
+
+      <ul class="rows">
+        @for (item of candidates(); track item.id) {
+          <li
+            class="row"
+            [attr.data-accent]="item.accent"
+            [class.is-picked]="item.picked"
+            [class.is-refused]="!item.eligible && !item.picked"
+            [class.is-open]="expandedId() === item.id"
+          >
+            <button
+              type="button"
+              genericButton
+              variant="quiet"
+              class="row-main"
+              [attr.aria-pressed]="item.picked"
+              [disabled]="!item.eligible && !item.picked"
+              (click)="toggleCandidate(item.id)"
+            >
+              <span class="row-check" aria-hidden="true">
+                @if (item.picked) {
+                  ✓
+                } @else if (!item.eligible) {
+                  ⊘
+                }
+              </span>
+              <span class="row-icon" aria-hidden="true">{{ item.icon }}</span>
+              <span class="row-text">
+                <span class="row-name">{{ item.name }}</span>
+                @if (!item.eligible && !item.picked) {
+                  <span class="row-sub is-refused">{{ item.short }}</span>
+                } @else if (owner() === 'node') {
+                  <span class="row-sub">{{ item.meta }}</span>
+                }
+              </span>
+              @if (owner() === 'section') {
+                <span class="row-count">{{ item.meta }}</span>
+              }
+            </button>
+            <span class="row-side">
+              @if (!item.eligible && item.full) {
+                <generic-tooltip [text]="item.full">
+                  <button
+                    type="button"
+                    genericIconButton
+                    size="sm"
+                    [attr.aria-label]="'requirementsPicker.card.why' | t: { name: item.name }"
+                  >
+                    ⓘ
+                  </button>
+                </generic-tooltip>
+              }
+              @if (item.contents.length > 0) {
+                <button
+                  type="button"
+                  genericIconButton
+                  size="sm"
+                  class="row-chevron"
+                  [attr.aria-expanded]="expandedId() === item.id"
+                  [attr.aria-controls]="'contents-' + item.id"
+                  [attr.aria-label]="
+                    (expandedId() === item.id
+                      ? 'requirementsPicker.card.hideAria'
+                      : 'requirementsPicker.card.viewAria'
+                    ) | t: { name: item.name }
+                  "
+                  (click)="toggleExpanded(item.id)"
+                >
+                  {{ expandedId() === item.id ? '⌃' : '⌄' }}
+                </button>
+              }
+            </span>
+
+            @if (expandedId() === item.id) {
+              <ul class="contents" [id]="'contents-' + item.id">
+                @for (node of item.contents; track node.id) {
+                  <li class="content-row">
+                    <span class="content-name" [attr.title]="node.name">{{ node.name }}</span>
+                    <span class="content-type">{{ node.type }}</span>
+                    @if (node.requires > 0) {
+                      <span
+                        class="content-lock"
+                        [attr.title]="'requirementsPicker.card.requires' | t: { n: node.requires }"
+                      >
+                        🔒 {{ node.requires }}
+                      </span>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </li>
+        } @empty {
+          @if (hasCandidates()) {
+            <li class="empty">{{ 'requirementsPicker.noMatches' | t }}</li>
+          }
+        }
+      </ul>
+    </section>
+
+    <!-- Right: access settings, inferred from what is checked; the footer never scrolls away. -->
+    <aside class="access" aria-labelledby="requirements-access-title">
+      <div class="access-body">
+        <h2 id="requirements-access-title" class="section-label" tabindex="-1">
+          {{ 'requirementsPicker.access.title' | t }}
+        </h2>
+
+        <p class="picked-count">{{ pickedText() }}</p>
+
+        @if (invalidLeafIds().length > 0) {
+          <p class="note is-error">
+            {{ 'requirementsPicker.invalidBody' | t: { n: invalidLeafIds().length } }}
+          </p>
+        }
+
+        @if (showMatch() && !hasGroups()) {
+          <div class="field">
+            <span class="field-label" aria-hidden="true">
+              {{ 'requirementsPicker.access.match' | t }}
+            </span>
+            <generic-tooltip
+              [text]="
+                (owner() === 'section'
+                  ? 'requirementsPicker.unlock.matchHelpUnit'
+                  : 'requirementsPicker.unlock.matchHelpNode'
+                ) | t
+              "
+            >
+              <generic-segmented
+                size="sm"
+                [label]="'requirementsPicker.access.match' | t"
+                [options]="matchOptions()"
+                [value]="draft().op"
+                (valueChange)="setRootOp($event)"
+              />
+            </generic-tooltip>
+          </div>
+        }
+
+        @if (showXp()) {
+          <div class="field xp-field">
+            <span class="field-label" aria-hidden="true">
+              {{ 'graphEditor.unlock.xp' | t }}
+              <span class="field-optional">{{ 'graphEditor.unlock.optional' | t }}</span>
+            </span>
+            <div class="xp-row" (focusin)="xpFocused.set(true)" (focusout)="xpFocused.set(false)">
+              <generic-input
+                type="number"
+                inputmode="numeric"
+                [min]="0"
+                [labelHidden]="true"
+                [label]="'graphEditor.unlock.xpAria' | t"
+                [placeholder]="'graphEditor.unlock.xpPlaceholder' | t"
+                [hint]="xpFocused() ? ('requirementsPicker.xpHint' | t) : ''"
+                [error]="invalidXp() ? ('requirementsPicker.xpInvalid' | t) : ''"
+                [value]="draft().minXpText"
+                (valueChange)="setXp($event)"
+              />
+              <button
+                type="button"
+                genericIconButton
+                size="sm"
+                [attr.aria-label]="'requirementsPicker.access.removeXp' | t"
+                (click)="removeXp()"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        }
+
+        <div class="summary" [class.is-locked]="summary().locked" aria-live="polite">
+          <span class="summary-icon" aria-hidden="true">{{ summary().locked ? '🔒' : '🔓' }}</span>
+          <span class="summary-text">
+            <span class="summary-title">{{ summary().title }}</span>
+            @if (summary().detail) {
+              <span class="summary-detail">{{ summary().detail }}</span>
+            }
+            @if (hasGroups()) {
+              <generic-button
+                class="combine-edit"
+                variant="ghost"
+                size="sm"
+                aria-haspopup="dialog"
+                (click)="openCombine()"
+              >
+                {{ 'requirementsPicker.combine.edit' | t }}
+              </generic-button>
+            }
+          </span>
+        </div>
+
+        @if (!showXp() || (showCombine() && !hasGroups())) {
+          <div class="access-actions">
+            @if (!showXp()) {
+              <generic-button variant="ghost" size="sm" (click)="openXp()">
+                {{ 'requirementsPicker.access.addXp' | t }}
+              </generic-button>
+            }
+            @if (showCombine() && !hasGroups()) {
+              <generic-tooltip [text]="'requirementsPicker.combine.hint' | t">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  aria-haspopup="dialog"
+                  [ariaDescribedBy]="'requirements-combine-hint'"
+                  (click)="openCombine()"
+                >
+                  ⚙ {{ 'requirementsPicker.combine.title' | t }}
+                </generic-button>
+              </generic-tooltip>
+              <span id="requirements-combine-hint" class="visually-hidden">
+                {{ 'requirementsPicker.combine.hint' | t }}
+              </span>
+            }
+          </div>
+        }
+      </div>
+
+      <footer class="access-foot">
+        <p
+          class="foot-status"
+          [class.is-dirty]="dirty()"
+          [class.is-error]="!!saveError() || !!ruleProblem()"
+        >
+          @if (saveError()) {
+            {{ saveError() }}
+          } @else if (ruleProblem()) {
+            {{ ruleProblem() }}
+          } @else if (saving()) {
+            {{ 'graphEditor.footer.saving' | t }}
+          } @else if (dirty()) {
+            <span class="foot-dot" aria-hidden="true">●</span>
+            {{ 'requirementsPicker.unsaved' | t }}
+          } @else {
+            {{ 'graphEditor.footer.saved' | t }}
+          }
+        </p>
+        @if (dirty()) {
+          <generic-button variant="ghost" size="sm" [disabled]="saving()" (click)="discard()">
+            {{ 'graphEditor.footer.discard' | t }}
+          </generic-button>
+        } @else {
+          <generic-button variant="ghost" size="sm" (click)="leave()">
+            {{ 'requirementsPicker.cancelShort' | t }}
+          </generic-button>
+        }
+        <generic-button
+          variant="primary"
+          size="sm"
+          [disabled]="saving() || !!ruleProblem()"
+          (click)="save()"
+        >
+          {{ 'requirementsPicker.save' | t }}
+        </generic-button>
+      </footer>
+    </aside>
+  </div>
+
+  <!-- «Combinar condiciones»: everything happens inside the modal, on a copy of the rule. -->
+  <generic-modal
+    size="xl"
+    [title]="'requirementsPicker.combine.title' | t"
+    [subtitle]="'requirementsPicker.combine.hint' | t"
+    [closeLabel]="'requirementsPicker.combine.close' | t"
+    [open]="combo() !== null"
+    (closed)="cancelCombine()"
+  >
+    <div class="combine-body">
+      <div class="combine-edit-col">
+        <div class="field">
+          <span class="field-label" aria-hidden="true">
+            {{ 'requirementsPicker.advancedRootMatch' | t }}
+          </span>
+          <generic-segmented
+            size="sm"
+            [label]="'requirementsPicker.advancedRootMatch' | t"
+            [options]="matchOptions()"
+            [value]="comboOp()"
+            (valueChange)="setComboOp(0, $event)"
+          />
+        </div>
+
+        <section class="combine-section" aria-labelledby="combine-places-title">
+          <h3 id="combine-places-title" class="section-label">
+            {{ 'requirementsPicker.combine.places' | t }}
+          </h3>
+          @for (leaf of comboLeaves(); track leaf.id) {
+            <div class="place-row">
+              <span class="place-name">{{ leaf.name }}</span>
+              <generic-select
+                variant="native"
+                [labelHidden]="true"
+                [label]="'requirementsPicker.placeAria' | t: { name: leaf.name }"
+                [options]="comboPlaceOptions()"
+                [value]="leaf.place"
+                (valueChange)="comboMoveLeaf(leaf.id, $event)"
+              />
+            </div>
+          }
+        </section>
+
+        <section class="combine-section" aria-labelledby="combine-groups-title">
+          <h3 id="combine-groups-title" class="section-label">
+            {{ 'requirementsPicker.groups' | t }}
+          </h3>
+          @for (group of comboGroups(); track group.id) {
+            <div class="group-row">
+              <span class="group-name">
+                {{ group.title }}
+                <span class="note">
+                  {{
+                    group.members.length > 0
+                      ? group.members.join(', ')
+                      : ('requirementsPicker.combine.emptyGroup' | t)
+                  }}
+                </span>
+              </span>
+              <generic-segmented
+                size="sm"
+                [label]="group.title"
+                [options]="matchOptions()"
+                [value]="group.op"
+                (valueChange)="setComboOp(group.id, $event)"
+              />
+              <button
+                type="button"
+                genericIconButton
+                size="sm"
+                [attr.aria-label]="'requirementsPicker.removeGroupAria' | t: { n: group.id }"
+                (click)="comboRemoveGroup(group.id)"
+              >
+                ×
+              </button>
+            </div>
+          } @empty {
+            <p class="note">{{ 'requirementsPicker.combine.noGroups' | t }}</p>
+          }
+          <generic-button class="add-group" variant="ghost" size="sm" (click)="comboAddGroup()">
+            {{ 'graphEditor.unlock.createGroup' | t }}
+          </generic-button>
+        </section>
+      </div>
+
+      <section class="combine-preview" aria-labelledby="combine-preview-title">
+        <h3 id="combine-preview-title" class="section-label">
+          {{ 'requirementsPicker.combine.preview' | t }}
+        </h3>
+        <p class="preview-root">
+          {{
+            (comboOp() === 'OR'
+              ? 'requirementsPicker.combine.rootAny'
+              : 'requirementsPicker.combine.rootAll'
+            ) | t
+          }}
+        </p>
+        <ul class="preview-tree">
+          @for (row of comboTree(); track row.key) {
+            <li
+              class="preview-row"
+              [class.is-group]="row.kind === 'group'"
+              [style.--depth]="row.depth"
+            >
+              @if (row.kind === 'leaf') {
+                ✓ {{ row.text }}
+              } @else {
+                {{ row.text }}
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+    <div footer class="combine-foot">
+      <generic-button variant="ghost" size="sm" (click)="cancelCombine()">
+        {{ 'requirementsPicker.cancelShort' | t }}
+      </generic-button>
+      <generic-button variant="primary" size="sm" (click)="applyCombine()">
+        {{ 'requirementsPicker.combine.apply' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+
+  <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+}
+
+<generic-confirm-modal
+  [destructive]="true"
+  [open]="confirmLeave()"
+  [title]="'graphEditor.leave.title' | t"
+  [message]="leaveMessage()"
+  [confirmLabel]="'graphEditor.leave.discard' | t"
+  [cancelLabel]="'graphEditor.leave.stay' | t"
+  (confirmed)="resolveLeave(true)"
+  (cancelled)="resolveLeave(false)"
+/>

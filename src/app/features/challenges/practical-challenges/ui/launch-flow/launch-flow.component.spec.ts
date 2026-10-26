@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -19,6 +20,17 @@ const CODE: PairingCode = {
 };
 const RUN: RunCommandResult<string> = { ok: true, value: 'docker run tpi-desktop' };
 const PULL = 'docker pull ghcr.io/example/app@sha256:abc';
+
+/** Projects a status into the flow, as the attempt launch page does. */
+@Component({
+  imports: [LaunchFlowComponent],
+  template: `
+    <app-launch-flow state="empty">
+      <p launchStatus data-testid="projected-status">Estado de prueba</p>
+    </app-launch-flow>
+  `,
+})
+class ProjectingHost {}
 
 interface FlowOptions {
   readonly pullCommand?: string | null;
@@ -62,7 +74,9 @@ describe('LaunchFlowComponent', () => {
   }
 
   function requestButton(fixture: ComponentFixture<LaunchFlowComponent>): HTMLButtonElement | null {
-    return host(fixture).querySelector<HTMLButtonElement>('[data-testid="request-command"] button');
+    return host(fixture).querySelector<HTMLButtonElement>(
+      'button[data-testid="request-command"], [data-testid="request-command"] button',
+    );
   }
 
   it('closed: says the attempt can no longer be launched and offers no command', () => {
@@ -89,19 +103,60 @@ describe('LaunchFlowComponent', () => {
     expect(requests.length).toBe(1);
   });
 
-  it('shows prerequisites before generating a code and keeps manual pairing secondary', () => {
+  it('empty: says what to have ready and lists the three steps of the short path', () => {
     const fixture = render('empty', { canRequest: true });
-    expect(text(fixture)).toContain(i18n.t('attemptLaunch.beforeStartBody'));
-    expect(host(fixture).querySelectorAll('.flow-overview li').length).toBe(3);
-    fixture.componentRef.setInput('state', 'live');
-    fixture.componentRef.setInput('code', CODE);
-    fixture.componentRef.setInput('runCommand', RUN);
+    const steps = Array.from(host(fixture).querySelectorAll('.quick-steps li'));
+
+    expect(text(fixture)).toContain(i18n.t('attemptLaunch.generateHint'));
+    expect(steps.map(step => step.getAttribute('data-step'))).toEqual(['terminal', 'run', 'start']);
+    expect(steps[0]?.textContent).toContain(i18n.t('attemptLaunch.quickSteps.terminal.title'));
+    expect(steps[2]?.textContent).toContain(i18n.t('attemptLaunch.quickSteps.start.body'));
+  });
+
+  it('names each moment in one heading, with the eyebrow while there is a next step', () => {
+    const titles: Record<LaunchState, string> = {
+      preparing: 'attemptPreparing.commandTitle',
+      empty: 'attemptLaunch.emptyTitle',
+      live: 'attemptLaunch.liveTitle',
+      expired: 'attemptLaunch.liveTitle',
+      connected: 'attemptLaunch.connectedTitle',
+      closed: 'attemptLaunch.closedTitle',
+    };
+    for (const [state, key] of Object.entries(titles) as [LaunchState, string][]) {
+      const fixture = render(state, { code: CODE, runCommand: RUN });
+      const headings = host(fixture).querySelectorAll('h2#launch-flow-title');
+
+      expect(headings.length).toBe(1);
+      expect(headings[0]?.textContent?.trim()).toBe(i18n.t(key));
+      expect(host(fixture).querySelector('.flow-eyebrow') !== null).toBe(state !== 'closed');
+    }
+  });
+
+  it('shows the short path only while a command is coming or the short command leads', () => {
+    expect(host(render('preparing')).querySelector('.quick-steps')).not.toBeNull();
+    expect(host(render('empty')).querySelector('.quick-steps')).not.toBeNull();
+    expect(
+      host(render('live', { code: CODE, runCommand: RUN })).querySelector('.quick-steps'),
+    ).toBeNull();
+    expect(host(render('expired', { code: CODE })).querySelector('.quick-steps')).toBeNull();
+    expect(host(render('connected')).querySelector('.quick-steps')).toBeNull();
+    expect(host(render('closed')).querySelector('.quick-steps')).toBeNull();
+  });
+
+  it('projects the session status of the container beside the heading', () => {
+    const fixture = TestBed.createComponent(ProjectingHost);
     fixture.detectChanges();
-    const manualPair = host(fixture).querySelector<HTMLDetailsElement>(
-      '[data-testid="pair-code"] details',
-    );
-    expect(manualPair?.open).toBe(false);
-    expect(text(fixture)).toContain(i18n.t('attemptLaunch.runHint'));
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('.flow-head [data-testid="projected-status"]')).not.toBeNull();
+  });
+
+  it('live: the countdown of the code offers no pause', () => {
+    const fixture = render('live', { code: CODE, runCommand: RUN });
+    const timer = host(fixture).querySelector('generic-countdown-timer');
+
+    expect(timer).not.toBeNull();
+    expect(timer?.querySelector('button')).toBeNull();
   });
 
   it('updates terminal instructions without requesting another pairing code', () => {
@@ -123,13 +178,14 @@ describe('LaunchFlowComponent', () => {
     expect(requestButton(fixture)).not.toBeNull();
   });
 
-  it('live without a pull command: lists run and consent and shows the command and the code', () => {
+  it('live without a pull command: lists run and consent and shows the command', () => {
     const fixture = render('live', { code: CODE, runCommand: RUN });
     const steps = Array.from(host(fixture).querySelectorAll('li.step'));
 
     expect(steps.map(step => step.getAttribute('data-step'))).toEqual(['run', 'consent']);
     expect(host(fixture).querySelector('[data-testid="run-command"]')).not.toBeNull();
-    expect(host(fixture).querySelector('[data-testid="pair-code"]')).not.toBeNull();
+    // The code to type in an open app lives in the help, not in the flow.
+    expect(host(fixture).querySelector('[data-testid="pair-code"]')).toBeNull();
     expect(host(fixture).querySelector('[data-testid="waiting"]')).not.toBeNull();
   });
 

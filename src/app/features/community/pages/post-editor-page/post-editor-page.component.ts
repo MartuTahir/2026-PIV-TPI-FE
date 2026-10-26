@@ -1,17 +1,27 @@
+import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   computed,
   inject,
+  input,
+  output,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { I18nPort } from '../../../../core/i18n';
+import { debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+
+import { GenericCallout, GenericConfirmModal, GenericPageLoading } from '@2026-p4-fe/ui';
+
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { describeCommunityFailure } from '../../data-access/community.errors';
 import {
   classifyAttachmentUploadError,
@@ -22,6 +32,10 @@ import {
 import { AttachmentUploadItem, PostType } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { parseFeedQuery, toFeedReturnParams } from '../../data-access/feed-view';
+import { QuestionErrors, QuestionField } from '../../data-access/question-editor.models';
+import { QuestionEditorService } from '../../data-access/question-editor.service';
+import { questionServerErrors } from '../../data-access/question-editor.validation';
 import {
   ChallengeOption,
   PostEditorComponent,
@@ -32,12 +46,20 @@ import {
  * Smart container page for authoring posts (questions and challenge resolutions).
  * Reads cohort and forum context from the route/store, delegates form presentation
  * to PostEditorComponent, executes creation API calls, handles server errors,
- * toasts success and routes back to the community feed.
+ * toasts success and opens the created question or destination resolution feed.
  */
 @Component({
   selector: 'app-post-editor-page',
   standalone: true,
-  imports: [PostEditorComponent],
+  imports: [
+    BackLinkComponent,
+    PostEditorComponent,
+    GenericConfirmModal,
+    GenericPageLoading,
+    GenericCallout,
+    ErrorStateComponent,
+    TPipe,
+  ],
   templateUrl: './post-editor-page.component.html',
   styleUrl: './post-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,13 +67,30 @@ import {
 export class PostEditorPageComponent {
   private readonly communityService = inject(CommunityService);
   private readonly attemptsService = inject(MyAttemptsService);
-  private readonly store = inject(CommunityStore);
+  readonly store = inject(CommunityStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
+  private readonly editorService = inject(QuestionEditorService);
+
+  /** Hosted in the feed drawer: the drawer owns the heading, the back way and the close. */
+  readonly embedded = input(false);
+  /** Embedded only: the person asked to close (cancel). The host decides, asking with canLeave(). */
+  readonly closeRequested = output<void>();
+  /** The post was published; the page still opens it as usual. */
+  readonly published = output<void>();
+  readonly fieldErrors = signal<QuestionErrors>({});
+  readonly formDirty = signal(false);
+  readonly dirty = computed(() => this.formDirty() || this.attachmentUploads().length > 0);
+  readonly confirmLeave = signal(false);
+  readonly tagPrefix = signal('');
+  private readonly debouncedPrefix = signal<string | null>(null);
+  private leaveDecision?: Promise<boolean>;
+  private leaveResolver?: (leave: boolean) => void;
+  private publicationCompleted = false;
   readonly loading = signal(false);
   readonly serverError = signal<string | null>(null);
   readonly attachmentUploads = signal<AttachmentUploadItem[]>([]);
@@ -60,13 +99,10 @@ export class PostEditorPageComponent {
   private createdPostId: string | null = null;
   private nextAttachmentUploadId = 0;
 
-  protected readonly attemptsResource = this.attemptsService.resource(() => ({
-    page: 0,
-    size: 50,
-    search: '',
-    status: 'COMPLETED',
-    type: '',
-  }));
+  protected readonly attemptsResource = this.attemptsService.resource(
+    () => ({ page: 0, size: 48, search: '', status: 'COMPLETED', type: '' }),
+    new HttpContext().set(SKIP_ERROR_TOAST, true),
+  );
 
   readonly cohortId = computed(
     () =>
@@ -77,6 +113,14 @@ export class PostEditorPageComponent {
   );
 
   readonly forums = this.store.activeForums;
+
+  /** Forum and feed tab to return to, as they were when the editor was opened. */
+  readonly returnParams = computed(() =>
+    toFeedReturnParams(
+      this.selectedForumId(),
+      parseFeedQuery(this.route.snapshot.queryParamMap).tab,
+    ),
+  );
 
   readonly selectedForumId = computed(() => {
     const qpForum =
@@ -130,9 +174,10 @@ export class PostEditorPageComponent {
     const fromRouteTitle = this.routeChallengeTitle();
     const currentCohortId = this.cohortId();
 
-    const attempts = this.attemptsResource.hasValue()
-      ? (this.attemptsResource.value()?.data ?? [])
-      : [];
+    const attempts =
+      !this.attemptsResource.error() && this.attemptsResource.hasValue()
+        ? (this.attemptsResource.value()?.data ?? [])
+        : [];
 
     const list: ChallengeOption[] = [];
     const seen = new Set<string>();
@@ -164,8 +209,49 @@ export class PostEditorPageComponent {
     return list;
   });
 
-  onSubmit(event: SubmitPostEvent): void {
+  readonly tags = this.editorService.tags(() => {
+    const prefix = this.debouncedPrefix();
+    return this.store.canCreatePosts() &&
+      !this.store.error() &&
+      this.cohortId() &&
+      prefix !== null &&
+      [...prefix].length <= 50
+      ? { cohortId: this.cohortId(), prefix }
+      : undefined;
+  });
+  readonly tagSuggestions = computed(() =>
+    !this.tags.error() && this.tags.hasValue() && this.tagPrefix() === this.debouncedPrefix()
+      ? (this.tags.value() ?? [])
+      : [],
+  );
+
+  constructor() {
+    toObservable(this.tagPrefix)
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(prefix => this.debouncedPrefix.set(prefix));
+    this.destroyRef.onDestroy(() => this.resolveLeave(false));
+  }
+
+  clearField(field: QuestionField): void {
+    this.fieldErrors.update(errors => {
+      const next = { ...errors };
+      delete next[field];
+      return next;
+    });
     this.serverError.set(null);
+  }
+
+  onSubmit(event: SubmitPostEvent): void {
+    if (
+      this.loading() ||
+      !this.store.canCreatePosts() ||
+      this.store.error() ||
+      this.store.isLoading() ||
+      !this.forums().some(forum => forum.id === event.forumId)
+    )
+      return;
+    this.serverError.set(null);
+    this.fieldErrors.set({});
     if (this.attachmentUploads().some(item => item.status === 'invalid')) return;
 
     if (this.createdPostId) {
@@ -187,6 +273,7 @@ export class PostEditorPageComponent {
         },
         error: (err: unknown) => {
           this.loading.set(false);
+          this.fieldErrors.set(questionServerErrors(err));
           const errorKey = describeCommunityFailure(err, 'publish');
           this.serverError.set(this.i18n.t(errorKey));
         },
@@ -195,6 +282,7 @@ export class PostEditorPageComponent {
 
   /** Adds and validates user-selected files before any upload endpoint can be called. */
   onAttachmentFilesSelected(files: File[]): void {
+    if (this.loading()) return;
     const selected = files.map(file =>
       createAttachmentUploadItem(file, `attachment-${++this.nextAttachmentUploadId}`),
     );
@@ -203,6 +291,7 @@ export class PostEditorPageComponent {
 
   /** Removes one file and recalculates queue-limit errors for the remaining selections. */
   onAttachmentUploadRemoved(id: string): void {
+    if (this.loading()) return;
     this.attachmentUploads.update(items =>
       revalidateAttachmentQueue(
         items.filter(item => item.id !== id),
@@ -291,7 +380,7 @@ export class PostEditorPageComponent {
     );
   }
 
-  /** Announces successful publication and returns to the destination feed. */
+  /** Announces publication after uploads and opens its question or resolution feed. */
   private finishPostNavigation(forumId?: string, postType?: PostType): void {
     if (!forumId || !postType) return;
     const title = this.i18n.t('community.postEditor.successToastTitle');
@@ -299,22 +388,70 @@ export class PostEditorPageComponent {
       postType === 'CHALLENGE_RESOLUTION'
         ? this.i18n.t('community.postEditor.successResolutionBody')
         : this.i18n.t('community.postEditor.successQuestionBody');
+    this.publicationCompleted = true;
+    this.formDirty.set(false);
     this.toast.success(title, detail);
+    this.published.emit();
 
     const cohort = this.cohortId();
     if (cohort) {
-      void this.router.navigate(['/courses', cohort, 'community'], {
-        queryParams: { foro: forumId },
-      });
+      if (postType === 'QUESTION' && this.createdPostId) {
+        void this.router.navigate(['/courses', cohort, 'community', 'posts', this.createdPostId]);
+      } else {
+        void this.router.navigate(['/courses', cohort, 'community'], {
+          queryParams: { foro: forumId },
+        });
+      }
     } else {
       void this.router.navigate(['..'], { relativeTo: this.route });
     }
   }
 
+  retry(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId || this.store.isLoading()) return;
+    this.store.setLoading(true);
+    this.communityService
+      .loadCohortData(cohortId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.store.setLoading(false)),
+      )
+      .subscribe({
+        next: data => {
+          this.store.applyCohortData(data);
+          this.store.setError(null);
+        },
+        error: () => this.store.setError('community.errorState'),
+      });
+  }
+
+  canLeave(): boolean | Promise<boolean> {
+    if (this.publicationCompleted || (!this.dirty() && !this.loading())) return true;
+    this.confirmLeave.set(true);
+    this.leaveDecision ??= new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+    return this.leaveDecision;
+  }
+
+  resolveLeave(leave: boolean): void {
+    this.confirmLeave.set(false);
+    this.leaveResolver?.(leave);
+    this.leaveResolver = undefined;
+    this.leaveDecision = undefined;
+  }
+
   onCancel(): void {
+    if (this.embedded()) {
+      this.closeRequested.emit();
+      return;
+    }
     const cohort = this.cohortId();
     if (cohort) {
-      void this.router.navigate(['/courses', cohort, 'community']);
+      void this.router.navigate(['/courses', cohort, 'community'], {
+        queryParams: this.returnParams(),
+      });
     } else {
       void this.router.navigate(['..'], { relativeTo: this.route });
     }

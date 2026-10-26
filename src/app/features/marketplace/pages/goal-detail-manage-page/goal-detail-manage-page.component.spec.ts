@@ -109,6 +109,18 @@ describe('GoalDetailManagePageComponent', () => {
     nonContributorsAvailable: true,
   };
 
+  it('says the goal does not exist without printing the id the URL carried', async () => {
+    await renderAs('PROFESSOR');
+
+    http.expectOne(GOAL_DETAIL_URL).flush(null);
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    expect(textOf(fixture)).toContain('Meta no encontrada');
+    expect(textOf(fixture)).toContain('La meta solicitada no existe');
+    expect(textOf(fixture)).not.toContain('#10');
+  });
+
   it('renders forbidden state for a STUDENT and makes no request', async () => {
     await renderAs('STUDENT');
     expect(textOf(fixture)).toContain('No tenés permisos para gestionar esta vitrina');
@@ -127,6 +139,59 @@ describe('GoalDetailManagePageComponent', () => {
     expect(textOf(fixture)).toContain('250');
     expect(textOf(fixture)).toContain('500');
     expect(textOf(fixture)).toContain('Alice');
+  });
+
+  it('heads the benefit section one level under the page title', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(GOAL_DETAIL_URL).flush(sampleGoal);
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const benefit = Array.from(root.querySelectorAll('h2, h3, h4')).find(
+      heading => heading.textContent?.trim() === 'Beneficio',
+    );
+    expect(benefit?.tagName).toBe('H2');
+  });
+
+  it('links Editar to the goal form instead of navigating from a button', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(GOAL_DETAIL_URL).flush(sampleGoal);
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const edit = Array.from(root.querySelectorAll('.head-tools a')).find(
+      link => link.textContent?.trim() === 'Editar',
+    );
+    expect(edit?.getAttribute('href')).toBe('/courses/C1/market/goals/10/edit');
+  });
+
+  it('names the goal, not the catalog, when the goal cannot load', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(GOAL_DETAIL_URL).flush('Internal error', {
+      status: 500,
+      statusText: 'Internal Server Error',
+    });
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    expect(textOf(fixture)).toContain('No pudimos cargar la meta');
+    expect(textOf(fixture)).not.toContain('catálogo');
+  });
+
+  it('announces the contributors while they load', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(GOAL_DETAIL_URL).flush(sampleGoal);
+    // whenStable would wait for the contributors request this test keeps pending.
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const status = root.querySelector('.contributors-loading [role="status"]');
+    expect(status?.textContent?.trim()).toBe('Cargando aportes...');
+
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
   });
 
   it.each([
@@ -241,7 +306,7 @@ describe('GoalDetailManagePageComponent', () => {
     fixture.detectChanges();
 
     expect(successSpy).toHaveBeenCalledWith('Borrador descartado.');
-    expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
   });
 
   it('displays the exact cancellation modal text when opened', async () => {
@@ -435,7 +500,12 @@ describe('GoalDetailManagePageComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
           `${scope} button`,
         ),
-      ).find(b => b.textContent?.trim() === label);
+      ).find(
+        b =>
+          b.textContent?.trim() === label ||
+          (label === 'Publicar meta' &&
+            (b.textContent?.includes('Publicar') || b.textContent?.includes('Publicando'))),
+      );
       expect(found).toBeDefined();
       return found!;
     }
@@ -575,7 +645,7 @@ describe('GoalDetailManagePageComponent', () => {
       await settle();
 
       expect(document.activeElement).toBe(
-        (fixture.nativeElement as HTMLElement).querySelector('h1'),
+        (fixture.nativeElement as HTMLElement).querySelector('[role="heading"]'),
       );
     });
     it('does not touch focus nor skip the toast when the response arrives after leaving the page', async () => {
@@ -630,7 +700,7 @@ describe('GoalDetailManagePageComponent', () => {
 
       buttonIn('generic-confirm-modal', 'Publicar meta').click();
       await settle();
-      const heading = (fixture.nativeElement as HTMLElement).querySelector('h1');
+      const heading = (fixture.nativeElement as HTMLElement).querySelector('[role="heading"]');
       expect(trigger.disabled).toBe(true);
       expect(document.activeElement).toBe(heading);
 
@@ -647,7 +717,7 @@ describe('GoalDetailManagePageComponent', () => {
       fixture.detectChanges();
       buttonIn('generic-confirm-modal', 'Publicar meta').click();
       await settle();
-      const heading = (fixture.nativeElement as HTMLElement).querySelector('h1');
+      const heading = (fixture.nativeElement as HTMLElement).querySelector('[role="heading"]');
       expect(document.activeElement).toBe(heading);
 
       http.expectOne(`${GOAL_DETAIL_URL}/publish`).flush({});

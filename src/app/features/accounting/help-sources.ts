@@ -7,6 +7,10 @@ const MODEL = 'tpi-accounting@a95634c9:docs/accounting-modelo.md';
 /** The definitions were written and approved by the owner of the topic. */
 const OWNER = 'defined by Julieta Abadin Arce (Group 12, Accounting), 2026-10-16';
 
+/** How the Equipamiento screen equips and removes items (drag, chosen slot, double click). */
+const EQUIP_FLOW =
+  '2026-PIV-TPI-FE:src/app/features/accounting/ui/economy-inventory/economy-inventory.component.ts (quickEquip, quickRemove, chooseSlot, dropOnSlot)';
+
 /** Where the screen builds the lists of items, which is what the items help says about them. */
 const ITEM_LISTS =
   '2026-PIV-TPI-FE:src/app/features/accounting/data-access/accounting-http/accounting-mapper.ts (itemsByStatus)';
@@ -28,4 +32,17 @@ export const ACCOUNTING_HELP_SOURCES: Readonly<
     OWNER,
   ],
   items: [`${MODEL} (L238, L265-269, L688, L1204)`, ITEM_LISTS, OWNER],
+  available: [
+    '2026-PIV-TPI-FE:src/app/features/accounting/data-access/item-art.ts (tileScope)',
+    '2026-PIV-TPI-FE:src/app/features/accounting/data-access/equip-layout.ts (canEquipIn)',
+    'defined by Melina Abril (Equipamiento screen), 2026-10-23',
+    'step 2 names the items for all challenges "generales", as the rows say: approved by Ismael Ceballos (Accounting), 2026-10-24',
+  ],
+  equip: [EQUIP_FLOW, 'defined by Melina Abril (Equipamiento screen), 2026-10-23'],
+  itemUse: [
+    '2026-PIV-TPI-FE:src/app/features/accounting/data-access/equip-layout.ts (EQUIPPABLE_EFFECTS: the count the text shows)',
+    'tpi-engine-challenge@fee87f9a:src/main/java/ar/edu/utn/frc/tup/p4/challenges/model/SettingsValidation.java (MAX_ITEMS = 3, maxItemsPerAttempt from 0 to 3, absent means no cap)',
+    'tpi-accounting@22fd3740:src/main/java/ar/edu/utn/frc/tup/p4/services/impl/inventory/ChallengeItemSelector.java (L26-29 order, L39-52 one per effect then the cap)',
+    'approved by Ismael Ceballos (Accounting), 2026-10-24',
+  ],
 };

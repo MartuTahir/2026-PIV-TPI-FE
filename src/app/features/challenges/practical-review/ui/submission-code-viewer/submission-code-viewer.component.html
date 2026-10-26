@@ -27,6 +27,9 @@
     } @else {
       <p class="review-state muted">{{ 'practicalReview.code.review.none' | t }}</p>
     }
+    @if (gradeLine(); as line) {
+      <p class="grade-line">{{ line }}</p>
+    }
     <div class="review-action">
       @if (draftCount() === 0) {
         <p class="status">{{ 'practicalReview.code.review.publishHint' | t }}</p>
@@ -41,6 +44,14 @@
           {{ 'practicalReview.code.review.regrade.action' | t }}
         </generic-button>
       }
+      <generic-button
+        variant="secondary"
+        size="sm"
+        [disabled]="!adjustAvailable() || reviewBusy()"
+        (click)="openAdjust()"
+      >
+        {{ 'practicalReview.code.review.grade.adjustAction' | t }}
+      </generic-button>
       <generic-button
         variant="primary"
         size="sm"
@@ -426,6 +437,7 @@
 
 @if (reviewable()) {
   <generic-modal
+    [closeLabel]="'common.actions.close' | t"
     size="md"
     [title]="'practicalReview.code.review.publishTitle' | t"
     [open]="publishOpen()"
@@ -442,6 +454,13 @@
       [value]="publishSummary()"
       (valueChange)="setPublishSummary($event)"
     />
+    <app-grade-adjustment-form
+      [(quality)]="adjustQuality"
+      [(reason)]="adjustReason"
+      [currentQuality]="currentQuality()"
+      [regradeQuality]="regradeQuality()"
+      [disabled]="reviewBusy()"
+    />
     @if (publishNotice(); as key) {
       <generic-callout tone="danger" density="compact">{{ key | t }}</generic-callout>
     }
@@ -451,6 +470,36 @@
       </generic-button>
       <generic-button variant="primary" [disabled]="!canPublish()" (click)="confirmPublish()">
         {{ 'practicalReview.code.review.publish' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}
+
+@if (reviewable()) {
+  <generic-modal
+    [closeLabel]="'common.actions.close' | t"
+    size="md"
+    [title]="'practicalReview.code.review.grade.adjustTitle' | t"
+    [open]="adjustOpen()"
+    [dismissable]="!reviewBusy()"
+    (closed)="cancelAdjust()"
+  >
+    <app-grade-adjustment-form
+      [(quality)]="adjustQuality"
+      [(reason)]="adjustReason"
+      [currentQuality]="currentQuality()"
+      [regradeQuality]="regradeQuality()"
+      [disabled]="reviewBusy()"
+    />
+    @if (adjustNotice(); as key) {
+      <generic-callout tone="danger" density="compact">{{ key | t }}</generic-callout>
+    }
+    <div footer class="modal-actions">
+      <generic-button variant="ghost" [disabled]="reviewBusy()" (click)="cancelAdjust()">
+        {{ 'practicalReview.code.review.cancel' | t }}
+      </generic-button>
+      <generic-button variant="primary" [disabled]="!canAdjust()" (click)="confirmAdjust()">
+        {{ 'practicalReview.code.review.grade.confirm' | t }}
       </generic-button>
     </div>
   </generic-modal>

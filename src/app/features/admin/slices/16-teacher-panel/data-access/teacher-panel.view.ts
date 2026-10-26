@@ -15,8 +15,13 @@ import {
   CohortStatus,
   MyCohortSummary,
 } from '../../../../courses/data-access/course-cohort.models';
-import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
-import { RISK_LEVEL_LABELS } from '../../../data-access/risk-labels';
+import {
+  LivesConfig,
+  LivesConfigSource,
+  RiskLevel,
+  StudentActivitySummary,
+} from '../../../data-access/reports.models';
+import { riskLevelLabel, translatedOr } from '../../../data-access/risk-labels';
 
 import {
   RISK_LEVELS_BY_SEVERITY,
@@ -84,8 +89,10 @@ const PROGRESS_TONES: Readonly<Record<RiskLevel, ProgressTone>> = {
  * screen reader reads as it is, so it carries the words and never the semaphore emoji; the
  * semaphore only lives where the component has its own markup to hide it.
  */
-export function riskWords(level: RiskLevel | null): string {
-  return (level ? RISK_LEVEL_LABELS[level] : undefined) ?? RISK_NOT_COMPUTED_WORDS;
+export function riskWords(level: RiskLevel | null, i18n?: I18nPort): string {
+  // A level the screen does not know has no words: it is shown as not computed.
+  const words: string | undefined = level ? riskLevelLabel(level, i18n) : undefined;
+  return words ?? translatedOr(i18n, 'admin.teacherPanel.riskNotComputed', RISK_NOT_COMPUTED_WORDS);
 }
 
 /**
@@ -93,9 +100,9 @@ export function riskWords(level: RiskLevel | null): string {
  * activity; one that cannot be read is shown as it arrived, because formatDate would throw and
  * take the whole table down with it.
  */
-export function activityText(instant: string | null): string {
+export function activityText(instant: string | null, i18n?: I18nPort): string {
   if (!instant) {
-    return NO_ACTIVITY_LABEL;
+    return translatedOr(i18n, 'admin.teacherPanel.noActivity', NO_ACTIVITY_LABEL);
   }
   try {
     return formatDate(instant, INSTANT_FORMAT, 'en-US');
@@ -131,14 +138,14 @@ export interface EvolutionView {
   to: string;
 }
 
-function evolutionOf(student: StudentActivitySummary): EvolutionView {
+function evolutionOf(student: StudentActivitySummary, i18n?: I18nPort): EvolutionView {
   const trend = riskTrendOf(student);
   return {
     trend,
-    words: RISK_TREND_LABELS[trend],
+    words: translatedOr(i18n, `admin.teacherPanel.trend.${trend}`, RISK_TREND_LABELS[trend]),
     symbol: TREND_SYMBOLS[trend],
-    from: trend === 'UNKNOWN' ? null : riskWords(student.previousRiskLevel),
-    to: riskWords(student.riskLevel),
+    from: trend === 'UNKNOWN' ? null : riskWords(student.previousRiskLevel, i18n),
+    to: riskWords(student.riskLevel, i18n),
   };
 }
 
@@ -147,7 +154,6 @@ export function countedText(count: number, singular: string, plural: string): st
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-/** One student of the table, with everything the screen prints already worked out. */
 /** Visual state of one heart icon representing a student's lives pool. */
 export interface HeartLifeView {
   filled: boolean;
@@ -160,6 +166,66 @@ export function buildHeartLives(lives: number, maxLives: number): HeartLifeView[
   return Array.from({ length: total }, (_, i) => ({ filled: i < active }));
 }
 
+/**
+ * Most hearts drawn in a row. A maximum above it (PAR-12 has no upper bound on this side) is shown
+ * as one heart and the numbers, so a cell never grows into an endless row of icons.
+ */
+export const MAX_DRAWN_HEARTS = 10;
+
+/** How the lives of a student are drawn: the hearts, and what does not fit in them. */
+export interface LivesHeartsView {
+  current: number;
+  max: number;
+  /** One per life of the maximum, the first `min(current, max)` filled. Empty when compact. */
+  hearts: HeartLifeView[];
+  /** Lives above the maximum (kept when PAR-12 was lowered); 0 when there are none. */
+  extra: number;
+  /** True when the maximum is too large to draw: one heart and the numbers instead. */
+  compact: boolean;
+}
+
+/**
+ * The hearts of `current` lives out of `max`: `current` filled and the rest empty. Lives above the
+ * maximum are never cut: the maximum is drawn full and the rest is counted apart, as `extra`.
+ */
+export function livesHeartsView(current: number, max: number): LivesHeartsView {
+  const lives = Math.max(0, current);
+  const pool = Math.max(1, max);
+  const compact = pool > MAX_DRAWN_HEARTS;
+  return {
+    current: lives,
+    max: pool,
+    hearts: compact ? [] : buildHeartLives(lives, pool),
+    extra: Math.max(0, lives - pool),
+    compact,
+  };
+}
+
+/** Notes that say where the maximum of lives comes from when the cohort has no PAR-12 of its own. */
+const LIVES_SOURCE_NOTES: Readonly<Partial<Record<LivesConfigSource, string>>> = {
+  GLOBAL: 'admin.teacherPanel.lives.sourceGlobal',
+  FACTORY_DEFAULT: 'admin.teacherPanel.lives.sourceFactoryDefault',
+};
+
+/**
+ * i18n key of the note that says the hearts follow a maximum that is not the cohort's own (the
+ * global PAR-12, or the factory default). Null for the cohort's own configuration or none at all.
+ */
+export function livesSourceNoteKey(source: LivesConfigSource | null | undefined): string | null {
+  return (source ? LIVES_SOURCE_NOTES[source] : undefined) ?? null;
+}
+
+/** A count of lives the panel can draw: a whole number, 0 or more. */
+const asLives = (value: number | null | undefined): number | null =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+
+/** A maximum of lives the panel can draw: a whole number, 1 or more. */
+const asMaxLives = (value: number | null | undefined): number | null => {
+  const lives = asLives(value);
+  return lives !== null && lives > 0 ? lives : null;
+};
+
+/** One student of the table, with everything the screen prints already worked out. */
 export interface StudentRowView {
   studentId: string;
   /** Name of the account, or a notice that the account is unknown. */
@@ -194,9 +260,15 @@ export interface StudentRowView {
   level: number | null;
   currentXp: number | null;
   levelXp: number | null;
+  /**
+   * Lives the student has now (T08), or null without a balance. Hearts are drawn only when both
+   * this and `maxLives` are known; otherwise the panel keeps showing the times they ran out.
+   */
   lives: number | null;
+  /** Effective PAR-12 maximum of the cohort, or null when the panel did not report it. */
   maxLives: number | null;
-  livesHearts: HeartLifeView[];
+  /** Where `maxLives` was resolved from; null when it did not come from the cohort config. */
+  livesSource: LivesConfigSource | null;
   coins: number | null;
   actions: StudentActionItem[];
 }
@@ -300,7 +372,7 @@ export function buildStudentActions(
       action: actionText,
       category: 'session',
       badgeTone: 'neutral',
-      timestamp: activityText(student.lastActivityAt),
+      timestamp: activityText(student.lastActivityAt, i18n),
       detail: detailText,
     });
   }
@@ -308,27 +380,43 @@ export function buildStudentActions(
   return actions;
 }
 
+/**
+ * @param livesConfig effective PAR-12 of the cohort, as the panel reports it (HU24); without it no
+ *   hearts are drawn and the panel keeps showing the times the lives ran out
+ */
 export function toStudentRows(
   students: readonly StudentActivitySummary[],
   identities: ReadonlyMap<string, StudentIdentity>,
   i18n?: I18nPort,
+  livesConfig?: LivesConfig | null,
 ): StudentRowView[] {
+  const configMaxLives = asMaxLives(livesConfig?.maxLives);
   return students.map(student => {
     const identity = identities.get(student.studentId);
     const name = identity?.name ?? '';
-    const factorList = describeRiskFactors(student.riskFactors);
+    const factorList = describeRiskFactors(student.riskFactors, i18n);
+    const unknownName = translatedOr(
+      i18n,
+      'admin.teacherPanel.unknownStudent',
+      UNKNOWN_STUDENT_NAME,
+    );
     // Gamification fields: only use verified contract values provided by the backend.
     // Never fabricate arbitrary balances or fallback curves when omitted by the backend.
-    const lives = student.lives ?? null;
-    const maxLives = student.maxLives ?? null;
-    const livesHearts = lives !== null && maxLives !== null ? buildHeartLives(lives, maxLives) : [];
+    // Lives: the balance of T08 and the maximum of the cohort PAR-12 (HU24); the older per-student
+    // fields only stand in when the new ones are missing.
+    // A null balance is T08 saying it has none: only an absent field falls back to the older one.
+    const lives = asLives(
+      student.currentLives !== undefined ? student.currentLives : student.lives,
+    );
+    const maxLives = configMaxLives ?? asMaxLives(student.maxLives);
+    const livesSource = configMaxLives !== null ? (livesConfig?.source ?? null) : null;
 
     const level: number | null = student.level ?? null;
     const currentXp: number | null = student.currentXp ?? null;
     const levelXp: number | null = student.levelXp ?? null;
 
     const coins = student.coins ?? null;
-    const actions = buildStudentActions(student, name === '' ? UNKNOWN_STUDENT_NAME : name, i18n);
+    const actions = buildStudentActions(student, name === '' ? unknownName : name, i18n);
     const passedText = i18n?.has('admin.teacherPanel.passedPlural')
       ? student.passed === 1
         ? i18n.t('admin.teacherPanel.passedSingle')
@@ -346,19 +434,19 @@ export function toStudentRows(
       : countedText(student.livesExhausted, 'vez', 'veces');
     return {
       studentId: student.studentId,
-      name: name === '' ? UNKNOWN_STUDENT_NAME : name,
+      name: name === '' ? unknownName : name,
       email: identity?.email ?? '',
       hasAccount: identity !== undefined,
       legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
-      riskWords: riskWords(student.riskLevel),
+      riskWords: riskWords(student.riskLevel, i18n),
       riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
       progressTone: student.riskLevel
         ? (PROGRESS_TONES[student.riskLevel] ?? 'primary')
         : 'primary',
       factorList,
-      evolution: evolutionOf(student),
-      computedAt: activityText(student.riskComputedAt),
-      lastActivity: activityText(student.lastActivityAt),
+      evolution: evolutionOf(student, i18n),
+      computedAt: activityText(student.riskComputedAt, i18n),
+      lastActivity: activityText(student.lastActivityAt, i18n),
       attempts: student.attempts,
       passed: student.passed,
       passedText,
@@ -372,7 +460,7 @@ export function toStudentRows(
       levelXp,
       lives,
       maxLives,
-      livesHearts,
+      livesSource,
       coins,
       actions,
     };
@@ -384,11 +472,14 @@ export function toStudentRows(
  * with how many of the given students it holds. Pass the students the other filter lets through,
  * so the numbers match what the table would show if the item were picked.
  */
-export function riskFilterItems(students: readonly StudentActivitySummary[]): GenericMenuItem[] {
-  const all: GenericMenuItem = { id: 'ALL', label: `Todos (${students.length})` };
+export function riskFilterItems(
+  students: readonly StudentActivitySummary[],
+  i18n?: I18nPort,
+): GenericMenuItem[] {
+  const all: GenericMenuItem = { id: 'ALL', label: allItemLabel(students.length, i18n) };
   const levels = RISK_LEVELS_BY_SEVERITY.map(level => ({
     id: level,
-    label: `${riskWords(level)} (${students.filter(student => student.riskLevel === level).length})`,
+    label: `${riskWords(level, i18n)} (${students.filter(student => student.riskLevel === level).length})`,
   }));
   return [all, ...levels];
 }
@@ -397,14 +488,22 @@ export function riskFilterItems(students: readonly StudentActivitySummary[]): Ge
  * Items of the evolution filter menu: everyone first, then each way a risk can move, every one with
  * how many of the given students moved that way (the ones the risk filter lets through).
  */
-export function trendFilterItems(students: readonly StudentActivitySummary[]): GenericMenuItem[] {
+export function trendFilterItems(
+  students: readonly StudentActivitySummary[],
+  i18n?: I18nPort,
+): GenericMenuItem[] {
   const counts = countTrends(students);
-  const all: GenericMenuItem = { id: 'ALL', label: `Todos (${students.length})` };
+  const all: GenericMenuItem = { id: 'ALL', label: allItemLabel(students.length, i18n) };
   const groups = RISK_TRENDS.map(trend => ({
     id: trend,
-    label: `${TREND_GROUP_LABELS[trend]} (${counts[trend]})`,
+    label: `${translatedOr(i18n, `admin.teacherPanel.trendGroup.${trend}`, TREND_GROUP_LABELS[trend])} (${counts[trend]})`,
   }));
   return [all, ...groups];
+}
+
+/** "Todos (12)": the first item of both filter menus. */
+function allItemLabel(count: number, i18n?: I18nPort): string {
+  return translatedOr(i18n, 'admin.teacherPanel.filterAll', `Todos (${count})`, { count });
 }
 
 /** Reads the id of a menu item back as an evolution filter; anything unknown means everyone. */
@@ -471,6 +570,16 @@ export const DETAIL_ACTION = 'detail';
 export const STUDENT_TABLE_ACTIONS: GenericTableAction[] = [
   { id: DETAIL_ACTION, label: 'Detalle' },
 ];
+
+/** Row actions of the student table in the active language. */
+export function buildStudentTableActions(i18n?: I18nPort): GenericTableAction[] {
+  return [
+    {
+      id: DETAIL_ACTION,
+      label: translatedOr(i18n, 'admin.teacherPanel.detailAction', STUDENT_TABLE_ACTIONS[0].label),
+    },
+  ];
+}
 
 /**
  * Rows of the kit table, in the order given. The id travels in the row so the Detail action can say
@@ -552,9 +661,15 @@ export function cohortName(cohort: CohortNameSource): string {
 }
 
 /** Status and dates of a cohort, e.g. "En curso · 03/08/2026 – 27/11/2026". */
-export function cohortStatusAndDates(cohort: CohortNameSource, locale: string): string {
+export function cohortStatusAndDates(
+  cohort: CohortNameSource,
+  locale: string,
+  i18n?: I18nPort,
+): string {
+  const spanish: string = COHORT_STATUS_LABELS[cohort.status] ?? cohort.status;
+  const status = translatedOr(i18n, `admin.teacherPanel.cohortStatus.${cohort.status}`, spanish);
   return (
-    `${COHORT_STATUS_LABELS[cohort.status] ?? cohort.status} · ` +
+    `${status} · ` +
     `${courseDateText(cohort.startDate, locale)} – ${courseDateText(cohort.endDate, locale)}`
   );
 }
@@ -582,15 +697,21 @@ export interface CourseHeadingView {
  * @param cohort that cohort as T02 answered it, from the course catalog or read by its id;
  *   undefined when it could not be read
  * @param locale the app `LOCALE_ID` the dates are formatted with
+ * @param i18n translation port, when the caller has one
  */
 export function toCourseHeading(
   cohort: CohortNameSource | undefined,
   locale: string,
+  i18n?: I18nPort,
 ): CourseHeadingView {
   const name = cohort ? cohortName(cohort) : '';
-  return cohort && name !== ''
-    ? { name, detail: cohortStatusAndDates(cohort, locale) }
-    : { name: UNNAMED_COURSE, detail: COURSE_NAME_UNAVAILABLE };
+  if (cohort && name !== '') {
+    return { name, detail: cohortStatusAndDates(cohort, locale, i18n) };
+  }
+  return {
+    name: translatedOr(i18n, 'admin.courseCatalog.unnamed', UNNAMED_COURSE),
+    detail: translatedOr(i18n, 'admin.teacherPanel.courseNameUnavailable', COURSE_NAME_UNAVAILABLE),
+  };
 }
 
 /** What the screen says when the panel cannot be shown. */
@@ -609,7 +730,30 @@ const HTTP_NOT_FOUND = 404;
  * Turns a failed panel request into the message of the screen. A 403 never carries data and says
  * so plainly; the backend text is not shown because it can name the rule that denied access.
  */
-export function describePanelFailure(error: unknown): PanelFailure {
+export function describePanelFailure(error: unknown, i18n?: I18nPort): PanelFailure {
+  const failure = panelFailureOf(error);
+  const kind = failureKind(error);
+  return {
+    title: translatedOr(i18n, `admin.teacherPanel.failure.${kind}Title`, failure.title),
+    message: translatedOr(i18n, `admin.teacherPanel.failure.${kind}Message`, failure.message),
+    retryable: failure.retryable,
+  };
+}
+
+/** Which of the four messages a failed panel request gets. */
+function failureKind(error: unknown): 'forbidden' | 'notFound' | 'badRequest' | 'generic' {
+  const status = error instanceof HttpErrorResponse ? error.status : null;
+  if (status === HTTP_FORBIDDEN) {
+    return 'forbidden';
+  }
+  if (status === HTTP_NOT_FOUND) {
+    return 'notFound';
+  }
+  return status === HTTP_BAD_REQUEST ? 'badRequest' : 'generic';
+}
+
+/** The Spanish message of a failed panel request, for callers without the port. */
+function panelFailureOf(error: unknown): PanelFailure {
   const status = error instanceof HttpErrorResponse ? error.status : null;
   switch (status) {
     case HTTP_FORBIDDEN:

@@ -33,12 +33,12 @@ describe('WalletInventoryPanelComponent', () => {
     expect(host.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('puts Mercado first and Ver inventario last', () => {
+  it('puts Mercado first and Ver equipamiento last', () => {
     const labels = Array.from(host.querySelectorAll('footer generic-button')).map(b =>
       b.textContent?.trim(),
     );
 
-    expect(labels).toEqual(['Mercado', 'Ver inventario']);
+    expect(labels).toEqual(['Mercado', 'Ver equipamiento']);
   });
 
   it('asks the page to open the market and the inventory instead of linking by itself', () => {
@@ -52,7 +52,7 @@ describe('WalletInventoryPanelComponent', () => {
         ?.click();
 
     press('Mercado');
-    press('Ver inventario');
+    press('Ver equipamiento');
 
     expect(market).toHaveBeenCalledTimes(1);
     expect(manage).toHaveBeenCalledTimes(1);
@@ -66,15 +66,63 @@ describe('WalletInventoryPanelComponent', () => {
 
     expect(badges).toEqual(['Prácticos', 'Teóricos', 'Accesorios']);
     // Angular Avanzado: 3 equipped units fill 3 of the 9 slots.
-    expect(host.querySelectorAll('.compartment app-accounting-item-slot').length).toBe(3);
-    expect(host.querySelectorAll('.compartment generic-item-slot').length).toBe(6);
+    expect(host.querySelectorAll('.compartment .tpi-slot.tpi-filled').length).toBe(3);
+    expect(host.querySelectorAll('.compartment .tpi-slot:not(.tpi-filled)').length).toBe(6);
     expect(host.querySelector('.reserved')?.textContent).toContain('1 en uso en un desafío');
   });
 
   it('shows only the equipped items, without the available ones nor a detail line', () => {
     expect(host.textContent).not.toContain('Disponibles');
     expect(host.textContent).not.toContain('Tocá un ítem');
-    expect(host.querySelectorAll('generic-item-tile').length).toBe(3);
+    expect(host.querySelectorAll('.compartment generic-item-icon').length).toBe(3);
+  });
+
+  it('only shows the backpack: no slot is a button, has a "+" or a hover tile', () => {
+    const slots = Array.from(host.querySelectorAll<HTMLElement>('.compartment .tpi-slot'));
+
+    expect(slots.length).toBe(9);
+    expect(host.querySelector('.compartments button, .compartments svg.plus')).toBeNull();
+    expect(host.querySelector('.compartments generic-item-tile')).toBeNull();
+    expect(slots.every(slot => slot.getAttribute('role') === 'img')).toBe(true);
+    expect(slots.every(slot => slot.getAttribute('aria-label'))).toBe(true);
+  });
+
+  it('makes every equipped unit glow in the colour of its scope', () => {
+    const filled = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot.tpi-filled'));
+    const free = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot:not(.tpi-filled)'));
+
+    expect(filled.length).toBeGreaterThan(0);
+    expect(filled.every(slot => slot.classList.contains('glow'))).toBe(true);
+    expect(
+      filled.every(slot => ['general', 'practice', 'theory'].includes(slot.dataset['glow'] ?? '')),
+    ).toBe(true);
+    expect(free.some(slot => slot.classList.contains('glow'))).toBe(false);
+  });
+
+  it('marks no unit as a spare, even with two of the same effect', () => {
+    showCourse({
+      ...first,
+      reservedItems: [],
+      equippedItems: [
+        {
+          id: 'shields',
+          name: 'Escudo',
+          art: { kind: 'shield', tier: 1 },
+          scope: 'PRACTICAL_ONLY',
+          effect: 'ABSORB_FAILURE',
+          quantity: 2,
+          remainingUses: 1,
+          instanceIds: ['new', 'old'],
+          instanceCreated: { new: '2026-10-20T10:00:00Z', old: '2026-10-19T10:00:00Z' },
+        },
+      ],
+    });
+    const filled = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot.tpi-filled'));
+
+    expect(filled.map(slot => slot.getAttribute('aria-label'))).toEqual(['Escudo', 'Escudo']);
+    expect(filled.some(slot => slot.classList.contains('spare'))).toBe(false);
+    expect(filled.some(slot => slot.hasAttribute('title'))).toBe(false);
+    expect(filled.map(slot => slot.dataset['glow'])).toEqual(['practice', 'practice']);
   });
 
   it('counts every owned unit, in any state', () => {

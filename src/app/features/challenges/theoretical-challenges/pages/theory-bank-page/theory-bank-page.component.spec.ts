@@ -14,6 +14,8 @@ import {
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { GenericDropdown } from '@2026-p4-fe/ui';
+
 import {
   BankPage,
   BankSort,
@@ -25,6 +27,7 @@ import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { TheoryBankTableComponent } from '../../ui/theory-bank-table/theory-bank-table.component';
 
 import {
@@ -144,6 +147,12 @@ describe('TheoryBankPageComponent', () => {
 
   let fixture: ComponentFixture<TheoryBankPageComponent>;
 
+  /** HU120: the course the layout loaded; the generator is offered only with its AI on. */
+  const courseCohort = signal<{ id: string; aiEnabled?: boolean } | null>({
+    id: 'course-1',
+    aiEnabled: true,
+  });
+
   const render = (query: Record<string, string> = {}): TheoryBankPageComponent => {
     fixture = TestBed.createComponent(TheoryBankPageComponent);
     for (const [name, value] of Object.entries(query)) {
@@ -162,6 +171,8 @@ describe('TheoryBankPageComponent', () => {
     (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
 
   beforeEach(() => {
+    // HU120: every test starts in a course with AI unless it says otherwise.
+    courseCohort.set({ id: 'course-1', aiEnabled: true });
     selectedType.set(undefined);
     currentPage.set(0);
     value.set(bankPage([]));
@@ -199,7 +210,83 @@ describe('TheoryBankPageComponent', () => {
         { provide: ToastService, useValue: toastStub },
         // HU111: the bank is opened from the tab of a course.
         { provide: ActivatedRoute, useValue: courseRoute('course-1') },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: courseCohort,
+            isLoading: (): boolean => false,
+            error: (): null => null,
+          },
+        },
       ],
+    });
+  });
+
+  describe('the new question of a course with or without AI (HU120)', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const menu = (): GenericDropdown | null =>
+      (fixture.debugElement.query(By.directive(GenericDropdown))?.componentInstance as
+        GenericDropdown | undefined) ?? null;
+    const newQuestionLink = (): HTMLAnchorElement | null =>
+      [...host().querySelectorAll('a')].find(link =>
+        link.textContent?.includes('Nueva pregunta'),
+      ) ?? null;
+
+    it('asks how to make it in a course with AI: by hand or with the generator', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: true });
+      render();
+
+      expect(menu()?.label()).toBe('Nueva pregunta');
+      expect(menu()?.menuLabel()).toBe('Cómo crear la pregunta');
+      expect(
+        menu()
+          ?.items()
+          .map(item => item.label),
+      ).toEqual(['Escribirla a mano', 'Generar con IA']);
+      expect(newQuestionLink()).toBeNull();
+    });
+
+    it('opens the editor or the generator of this course from the menu', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: true });
+      render();
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const [byHand, withAi] = menu()?.items() ?? [];
+
+      menu()?.itemSelect.emit(withAi);
+      expect(navigateByUrl).toHaveBeenCalledWith(
+        '/challenges/theoretical/generator?course=course-1',
+      );
+
+      menu()?.itemSelect.emit(byHand);
+      expect(navigate).toHaveBeenCalledWith([
+        '/courses',
+        'course-1',
+        'question-bank',
+        'questions',
+        'new',
+      ]);
+    });
+
+    it('only offers writing it by hand in a course without AI', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: false });
+      render();
+
+      expect(menu()).toBeNull();
+      expect(newQuestionLink()).not.toBeNull();
+      expect(host().textContent).not.toContain('Generar con IA');
+    });
+
+    it('does not offer the AI while the course is not known yet, or when the loaded one is another course', () => {
+      courseCohort.set(null);
+      render();
+      expect(menu()).toBeNull();
+      expect(newQuestionLink()).not.toBeNull();
+
+      courseCohort.set({ id: 'course-9', aiEnabled: true });
+      fixture.detectChanges();
+      expect(menu()).toBeNull();
     });
   });
 
@@ -472,6 +559,21 @@ describe('TheoryBankPageComponent', () => {
     expect(page.rowActions().find(action => action.id === 'duplicate')?.hidden).toBeFalsy();
   });
 
+  it('HU108 - inside a course it offers importing questions from a file into that bank', () => {
+    const page = render();
+
+    expect(pageText()).toContain('Importar desde archivo');
+    expect(page.importQuestionsLink()).toEqual(['/courses', 'course-1', 'question-bank', 'import']);
+  });
+
+  it('HU108 - outside a course it offers no import, like it offers no creation', () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: courseRoute(null) });
+    const page = render();
+
+    expect(pageText()).not.toContain('Importar desde archivo');
+    expect(page.importQuestionsLink()).toEqual(['/courses']);
+  });
+
   it('keeps the header to the title, the count and the actions', () => {
     fixture = TestBed.createComponent(TheoryBankPageComponent);
     fixture.detectChanges();
@@ -577,6 +679,16 @@ describe('TheoryBankPageComponent', () => {
       ]);
     });
 
+    it('titles the preview panel without the internal number of the question', () => {
+      value.set(bankPage([question(4)]));
+      const page = render();
+
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      expect(pageText()).not.toContain('Pregunta #4');
+    });
+
     it('a click on a row opens the panel instead of the editor', () => {
       value.set(bankPage([question(4)]));
       const page = render();
@@ -608,17 +720,19 @@ describe('TheoryBankPageComponent', () => {
       expect(deleteItem).toHaveBeenCalledWith(4);
       expect(page.previewing()).toBeNull();
       expect(categoryStub.reload).toHaveBeenCalled();
-      expect(toastStub.success).toHaveBeenCalledWith('Pregunta #4 dada de baja');
+      expect(toastStub.success).toHaveBeenCalledWith('Pregunta dada de baja');
     });
 
-    it('says why a question could not be retired', () => {
+    it('says a generic localized message when the retirement fails, not the raw text (UUID-013)', () => {
       deleteItem.mockReturnValue(throwError(() => new Error('El servicio no respondió')));
       const page = render();
 
       page.askDiscard(question(4));
       page.confirmDiscard();
 
-      expect(toastStub.error).toHaveBeenCalledWith('El servicio no respondió');
+      expect(toastStub.error).toHaveBeenCalledWith(
+        'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
+      );
       expect(toastStub.success).not.toHaveBeenCalled();
       expect(page.discardBusy()).toBe(false);
     });
@@ -790,7 +904,7 @@ describe('TheoryBankPageComponent', () => {
       render();
       const button = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.bank-header-actions button',
+          '.tab-header-actions button',
         ),
       ).find(candidate => candidate.textContent?.trim() === 'Categorías');
 
@@ -928,6 +1042,96 @@ describe('TheoryBankPageComponent', () => {
       expect(categoryStub.assign).toHaveBeenCalledWith(4, [7, 8]);
       expect(page.assigning()).toBeNull();
       expect(reload).toHaveBeenCalled();
+    });
+
+    it('titles the categories dialog without the internal number of the question', () => {
+      categories.set([signals, subjects]);
+      const item = question(4);
+      value.set(bankPage([item]));
+      const page = render();
+
+      page.onRowAction({ id: 'categories', item });
+      fixture.detectChanges();
+
+      expect(pageText()).toContain('Categorías de la pregunta');
+      expect(pageText()).not.toContain('pregunta #4');
+    });
+
+    it('ERR-059 - a failed deletion is announced with our own copy, not the server text', () => {
+      categoryStub.delete.mockReturnValue(
+        throwError(() => conflict('id: item.category.still_in_use')),
+      );
+      const page = render();
+      page.deleting.set(subjects);
+
+      page.deleteCategory();
+
+      expect(page.categoryStatus()).toBe(
+        'No se pudo eliminar la categoría. Verificá que no esté siendo utilizada o probá de nuevo.',
+      );
+      expect(page.categoryStatus()).not.toContain('item.category.still_in_use');
+    });
+
+    it('ERR-060 - a rejected assignment that names no category field falls back to our copy', () => {
+      categories.set([signals, subjects]);
+      const item = { ...question(4), categories: [{ id: 7, name: signals.name }] };
+      value.set(bankPage([item]));
+      // The refusal names a field the drawer has no input for, so no specific text applies.
+      categoryStub.assign.mockReturnValue(
+        throwError(() => conflict('name: item.category.name_taken')),
+      );
+      const page = render();
+
+      page.onRowAction({ id: 'categories', item });
+      page.saveAssignment();
+
+      expect(page.assignError()).toBe(
+        'No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo.',
+      );
+    });
+
+    it('ERR-060 - a rejected assignment of a cataloged code shows its own text, not the raw one', () => {
+      categories.set([signals, subjects]);
+      const item = { ...question(4), categories: [{ id: 7, name: signals.name }] };
+      value.set(bankPage([item]));
+      categoryStub.assign.mockReturnValue(
+        throwError(() => conflict('category_ids: item.category.too_many')),
+      );
+      const page = render();
+
+      page.onRowAction({ id: 'categories', item });
+      page.saveAssignment();
+
+      expect(page.assignError()).toBe('Una pregunta puede estar en hasta 20 categorías');
+      expect(page.assignError()).not.toContain('item.category.too_many');
+    });
+
+    it('ERR-061 - a name refusal the catalog covers shows its own text, never the server one', () => {
+      categoryStub.create.mockReturnValue(
+        throwError(() => conflict('name: item.category.name_taken')),
+      );
+      const page = render();
+      page.managerOpen.set(true);
+
+      page.createCategory('signals');
+
+      expect(page.createError()).toBe('Ya tenés una categoría con ese nombre');
+      expect(page.createError()).not.toContain('item.category.name_taken');
+    });
+
+    it('ERR-061 - a name failure the catalog does not cover falls back to our copy', () => {
+      // The refusal names another field, so there is no specific text for the name to show.
+      categoryStub.create.mockReturnValue(
+        throwError(() => conflict('statement: item.statement.required')),
+      );
+      const page = render();
+      page.managerOpen.set(true);
+
+      page.createCategory('signals');
+
+      expect(page.createError()).toBe(
+        'El nombre ingresado no es válido o ya existe en este curso.',
+      );
     });
   });
 });

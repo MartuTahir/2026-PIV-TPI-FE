@@ -9,6 +9,7 @@ import { ApplicationRef, signal } from '@angular/core';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { CourseGradeBreakdown, GradebookSnapshot } from './cohort-grades.models';
@@ -56,6 +57,7 @@ describe('CohortGradesService', () => {
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        provideFakeI18n(),
       ],
     });
     service = TestBed.inject(CohortGradesService);
@@ -249,5 +251,46 @@ describe('CohortGradesService', () => {
     });
 
     expect(result).toMatchObject({ studentId: 'u1', finalScore: 80, approvalThreshold: 60 });
+  });
+
+  it('reads the roadmap and then the breakdown of one student for the staff view', async () => {
+    const target = signal<{ cohortId: string; studentId: string } | undefined>(undefined);
+    const resource = TestBed.runInInjectionContext(() => service.studentBreakdown(target));
+    TestBed.tick();
+    http.expectNone(roadmapUrl);
+
+    target.set({ cohortId: 'cohort-1', studentId: 'u1' });
+    TestBed.tick();
+    http.expectOne(roadmapUrl).flush(roadmap);
+    const request = http.expectOne(
+      req => req.url === '/api/engine-challenge/courses/cohort-1/students/u1/grade/breakdown',
+    );
+    expect(request.request.params.getAll('challenge_ids')).toEqual(['c1', 'c2']);
+    expect(request.request.params.getAll('mandatory_challenge_ids')).toEqual(['c1']);
+    request.flush({
+      student_id: 'u1',
+      final_score: 80,
+      status: 'APPROVED',
+      rule: 'AVERAGE_ALL',
+      approval_threshold: 60,
+      calculated_at: null,
+      challenges: [],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()).toMatchObject({ studentId: 'u1', finalScore: 80 });
+  });
+
+  it('does not ask Motor for the breakdown of a cohort that has no roadmap', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.studentBreakdown(() => ({ cohortId: 'cohort-1', studentId: 'u1' })),
+    );
+    TestBed.tick();
+    http.expectOne(roadmapUrl).flush({}, { status: 404, statusText: 'Not Found' });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    http.expectNone(req => req.url.includes('/grade/breakdown'));
+    expect(resource.value()).toBeUndefined();
+    expect(resource.error()).toBeUndefined();
   });
 });

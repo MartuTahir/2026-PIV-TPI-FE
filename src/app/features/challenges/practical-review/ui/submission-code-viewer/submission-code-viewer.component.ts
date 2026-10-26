@@ -1,4 +1,4 @@
-import { NgTemplateOutlet, formatNumber } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,12 +33,16 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
   CodeCommentDraft,
   CodeReviewView,
+  GradeAdjustments,
+  GradeChange,
   PublishedCodeComment,
+  PublishRequest,
   Regrade,
   ReviewError,
 } from '../../data-access/code-review.models';
@@ -48,6 +52,8 @@ import {
   SubmissionFile,
 } from '../../data-access/attempt-feedback.models';
 import { ReadFailure, toNumber } from '../../data-access/attempt-feedback.rules';
+import { readGradeDraft } from '../../data-access/grade-adjustment.rules';
+import { GradeAdjustmentFormComponent } from '../grade-adjustment-form/grade-adjustment-form.component';
 import {
   HunkRange,
   PatchRow,
@@ -198,6 +204,7 @@ function linesOf(content: string): PatchRow[] {
     GenericSearchField,
     GenericSegmented,
     GenericTextarea,
+    GradeAdjustmentFormComponent,
     NgTemplateOutlet,
     OverlayFocusDirective,
     TPipe,
@@ -209,6 +216,7 @@ function linesOf(content: string): PatchRow[] {
 export class SubmissionCodeViewerComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly viewerId = `submission-code-${nextViewerId++}`;
   private readonly loadTokenizer = inject(CODE_TOKENIZER);
 
@@ -238,6 +246,10 @@ export class SubmissionCodeViewerComponent {
   readonly regradeNeedsSuggestion = input(true);
   /** The re-corrections are being read; a second request waits for that read. */
   readonly regradeBusy = input(false);
+  /** The grade in force and its confirmed revisions (teacher only). */
+  readonly gradeAdjustments = input<GradeAdjustments | null>(null);
+  /** There is a published round to attach a grade to. */
+  readonly adjustAvailable = input(false);
   /** A review request is in flight; the composer and the modal wait for it. */
   readonly reviewBusy = input(false);
   /** Failure of the last review request, if any; the page clears it when a request starts. */
@@ -252,7 +264,9 @@ export class SubmissionCodeViewerComponent {
   readonly commentSave = output<CodeCommentDraft>();
   readonly commentDelete = output<string>();
   /** Publication of the draft with its optional summary. */
-  readonly reviewPublish = output<string | null>();
+  readonly reviewPublish = output<PublishRequest>();
+  /** The teacher confirms a grade for an already published review. */
+  readonly gradeAdjust = output<GradeChange>();
   /** The teacher asks to re-grade the delivery with the suggestions of the last published round. */
   readonly regradeRequest = output<void>();
 
@@ -263,13 +277,40 @@ export class SubmissionCodeViewerComponent {
   private readonly rangeAnchor = signal<LineRef | null>(null);
   readonly publishOpen = signal(false);
   readonly publishSummary = signal('');
+  /** The optional grade section, shared by the publish modal and the "adjust the grade" modal. */
+  readonly adjustOpen = signal(false);
+  readonly adjustQuality = signal('');
+  readonly adjustReason = signal('');
   /** Draft comment waiting for the confirmation before it is deleted. */
   readonly pendingDelete = signal<ReviewCommentView | null>(null);
   /** Action whose request is in flight, so the outcome closes the right surface. */
-  private pending: 'save' | 'publish' | null = null;
+  private pending: 'save' | 'publish' | 'adjust' | null = null;
 
   readonly draftCount = computed(() => this.review()?.draft?.comments.length ?? 0);
-  readonly canPublish = computed(() => this.draftCount() > 0 && !this.reviewBusy());
+  readonly gradeDraft = computed(() => readGradeDraft(this.adjustQuality(), this.adjustReason()));
+  /** A grade that was started but is not valid yet: publishing waits for it or for it to be cleared. */
+  private readonly gradeBlocked = computed(
+    () => this.gradeDraft().touched && this.gradeDraft().change === null,
+  );
+  readonly canPublish = computed(
+    () => this.draftCount() > 0 && !this.reviewBusy() && !this.gradeBlocked(),
+  );
+  readonly canAdjust = computed(() => this.gradeDraft().change !== null && !this.reviewBusy());
+  readonly currentQuality = computed(() => toNumber(this.gradeAdjustments()?.currentQuality));
+  readonly regradeQuality = computed(() => {
+    const regrade = this.regrade();
+    return regrade?.status === 'COMPLETED' ? toNumber(regrade.quality) : null;
+  });
+  /** "Grade in force: 80 (revision 2)" once a teacher confirmed one; nothing before. */
+  readonly gradeLine = computed<string | null>(() => {
+    const info = this.gradeAdjustments();
+    const quality = this.currentQuality();
+    if (!info || info.currentRevision < 2 || quality === null) return null;
+    return this.i18n.t('practicalReview.code.review.grade.line', {
+      quality,
+      revision: info.currentRevision,
+    });
+  });
   readonly regradePending = computed(() => this.regrade()?.status === 'PENDING');
   readonly canRegrade = computed(
     () =>
@@ -309,6 +350,10 @@ export class SubmissionCodeViewerComponent {
     const error = this.reviewError();
     return error?.action === 'publish' ? this.errorKey(error) : null;
   });
+  readonly adjustNotice = computed<string | null>(() => {
+    const error = this.reviewError();
+    return error?.action === 'adjust' && this.adjustOpen() ? this.errorKey(error) : null;
+  });
   /** Callout of the review bar: deletions, and any save or publish whose surface is closed. */
   readonly barNotice = computed<string | null>(() => {
     const error = this.reviewError();
@@ -316,7 +361,8 @@ export class SubmissionCodeViewerComponent {
     const surfaceClosed =
       (error.action === 'save' && this.composer() === null) ||
       (error.action === 'publish' && !this.publishOpen());
-    return error.action === 'delete' || error.action === 'regrade' || surfaceClosed
+    const adjustClosed = error.action === 'adjust' && !this.adjustOpen();
+    return error.action === 'delete' || error.action === 'regrade' || surfaceClosed || adjustClosed
       ? this.errorKey(error)
       : null;
   });
@@ -340,7 +386,11 @@ export class SubmissionCodeViewerComponent {
       const action = this.pending;
       if (busy || action === null) return;
       this.pending = null;
-      if (error === null) this.finishPending(action);
+      // The grade is asked after the review is published: if only that part failed, the review is
+      // out and its modal closes, while the grade stays typed for a retry from "Ajustar nota".
+      if (error === null || (action === 'publish' && error.action === 'adjust')) {
+        this.finishPending(action, error === null);
+      }
     });
   });
 
@@ -817,7 +867,26 @@ export class SubmissionCodeViewerComponent {
     if (!this.canPublish()) return;
     this.pending = 'publish';
     const summary = this.publishSummary().trim();
-    this.reviewPublish.emit(summary === '' ? null : summary);
+    this.reviewPublish.emit({
+      summary: summary === '' ? null : summary,
+      adjustment: this.gradeDraft().change,
+    });
+  }
+
+  openAdjust(): void {
+    if (this.adjustAvailable() && !this.reviewBusy()) this.adjustOpen.set(true);
+  }
+
+  /** Cancel of the modal: what was typed is kept. */
+  cancelAdjust(): void {
+    this.adjustOpen.set(false);
+  }
+
+  confirmAdjust(): void {
+    const change = this.gradeDraft().change;
+    if (!change || this.reviewBusy()) return;
+    this.pending = 'adjust';
+    this.gradeAdjust.emit(change);
   }
 
   setPublishSummary(summary: string): void {
@@ -851,10 +920,8 @@ export class SubmissionCodeViewerComponent {
   }
 
   publishedLabel(publishedAt: string | null): string {
-    if (publishedAt === null) return '';
-    const date = new Intl.DateTimeFormat(this.i18n.locale(), { dateStyle: 'medium' }).format(
-      new Date(publishedAt),
-    );
+    if (!publishedAt || Number.isNaN(new Date(publishedAt).getTime())) return '';
+    const date = this.regional.date(publishedAt);
     return this.i18n.t('practicalReview.code.review.publishedOn', { date });
   }
 
@@ -882,7 +949,7 @@ export class SubmissionCodeViewerComponent {
           ? 'notPassed'
           : null;
     const base = this.i18n.t('practicalReview.code.review.regrade.completed', {
-      quality: quality === null ? '—' : formatNumber(quality, this.i18n.locale(), '1.0-2'),
+      quality: quality === null ? '—' : this.regional.number(quality, '1.0-2'),
     });
     return verdict === null
       ? base
@@ -909,6 +976,12 @@ export class SubmissionCodeViewerComponent {
   /** Translation of a failed review request, by its kind and, for a conflict, its action. */
   private errorKey(error: ReviewError): string {
     if (
+      error.action === 'adjust' &&
+      ['validation', 'conflict', 'manualGrading', 'serviceDown', 'failed'].includes(error.kind)
+    ) {
+      return `practicalReview.code.review.errors.adjust.${error.kind}`;
+    }
+    if (
       error.action === 'regrade' &&
       ['conflict', 'notFound', 'validation', 'serviceDown'].includes(error.kind)
     ) {
@@ -922,13 +995,21 @@ export class SubmissionCodeViewerComponent {
     return `practicalReview.code.review.errors.${error.kind}`;
   }
 
-  /** Runs when a save or publish request ends: closes its surface, or keeps it open on error. */
-  private finishPending(action: 'save' | 'publish'): void {
+  /** Runs when a request ends: closes its surface, or keeps it open on error. */
+  private finishPending(action: 'save' | 'publish' | 'adjust', clearGrade: boolean): void {
     if (action === 'save') {
       this.closeComposer();
-    } else {
+      return;
+    }
+    if (action === 'publish') {
       this.publishOpen.set(false);
       this.publishSummary.set('');
+    } else {
+      this.adjustOpen.set(false);
+    }
+    if (clearGrade) {
+      this.adjustQuality.set('');
+      this.adjustReason.set('');
     }
   }
 

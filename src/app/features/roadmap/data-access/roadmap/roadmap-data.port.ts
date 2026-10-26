@@ -1,10 +1,13 @@
 import { Observable } from 'rxjs';
 import {
   Activity,
+  CatalogRelationType,
   Student,
   Connection,
   CourseMaterials,
   CourseSummary,
+  ItemEffect,
+  MaterialSection,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -13,11 +16,33 @@ import {
   PrerequisiteMode,
   Progress,
   Roadmap,
+  RoadmapRelation,
   Section,
   SectionMaterials,
   SectionReadingProgress,
   StudentLevel,
 } from './roadmap.models';
+
+/**
+ * A typed relation to create (HU-65): two pieces of the roadmap and one of the five catalog
+ * types. `requires` is not created from here — it lives in the node or unit rules.
+ */
+export interface NewTypedRelation {
+  sourceId: string;
+  targetId: string;
+  relationType: CatalogRelationType;
+  /** Own name of the edge; the type name is used when absent. */
+  label?: string;
+}
+
+/** What the map can change of an existing typed relation; absent fields keep their value. */
+export interface RelationPatch {
+  relationType?: CatalogRelationType;
+  /** Own name of the edge; null removes it and falls back to the translated type. */
+  label?: string | null;
+  /** Whether the student sees the edge. */
+  visible?: boolean;
+}
 
 /**
  * Single data gateway of the front (01-arquitectura-y-stack.md §4). No component
@@ -66,6 +91,12 @@ export abstract class RoadmapDataPort {
     sectionId: string,
     dto: NewSection,
   ): Observable<Section>;
+  /** Changes student visibility of an OWN roadmap unit; COURSE units are controlled by Courses. */
+  abstract updateSectionVisibility(
+    courseCohortId: string,
+    sectionId: string,
+    isVisible: boolean,
+  ): Observable<Section>;
   abstract removeSection(courseCohortId: string, sectionId: string): Observable<void>;
   /** Moves a section one position up/down (same pattern as moveActivity). */
   abstract moveSection(
@@ -73,6 +104,8 @@ export abstract class RoadmapDataPort {
     sectionId: string,
     direction: 'up' | 'down',
   ): Observable<void>;
+  /** Reorders all sections of the roadmap in one sequence (T-62.5). */
+  abstract reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void>;
 
   // Activities within a section (Phase 2 — Moodle-style editor).
   abstract addActivity(
@@ -115,6 +148,29 @@ export abstract class RoadmapDataPort {
   ): Observable<void>;
 
   /**
+   * Exchanges the order of two nodes of the same unit, keeping every other sibling where it is —
+   * mirrors two PATCH /nodes/{id} with the `sort_order` of the other one. A node dropped on a
+   * sibling of its unit takes its place and its rules.
+   */
+  abstract swapActivityOrder(
+    courseCohortId: string,
+    sectionId: string,
+    firstActivityId: string,
+    secondActivityId: string,
+  ): Observable<void>;
+
+  /**
+   * Moves a node to another unit of the same roadmap, as the drag and drop of the map does —
+   * mirrors PATCH /nodes/{id}/section with `section_id`. The node is appended at the end of the
+   * destination unit. The backend may not expose it yet: the caller must be able to say so.
+   */
+  abstract moveActivityToSection(
+    courseCohortId: string,
+    activityId: string,
+    sectionId: string,
+  ): Observable<void>;
+
+  /**
    * Marks a node available or not (T-41.3) — mirrors PATCH /nodes/{nodeId}/availability.
    * Visible but not startable while false.
    */
@@ -125,13 +181,31 @@ export abstract class RoadmapDataPort {
   ): Observable<Activity>;
 
   /**
-   * Materials of Courses each unit can link to its content nodes (HU-04, T-04.3), keyed by the
-   * roadmap section id. Courses owns the material: Roadmap only reads it. A unit that is not
-   * synced with a Courses section comes back with `matched: false`.
+   * Turns the platform AI on or off for one node — mirrors PATCH /nodes/{nodeId}/ai with
+   * `{ uses_ai }`. The backend may not offer the endpoint yet (404/405); the caller decides how to
+   * report that, the port does not hide it.
+   */
+  abstract updateAiUsage(
+    courseCohortId: string,
+    nodeId: string,
+    usesAi: boolean,
+  ): Observable<Activity>;
+
+  /** Effects of the items the challenge allows; empty means none. */
+  abstract updateItemEffects(
+    courseCohortId: string,
+    nodeId: string,
+    effects: readonly ItemEffect[],
+  ): Observable<Activity>;
+
+  /**
+   * All linkable materials of Courses can be attached to a roadmap unit's content nodes (HU-04,
+   * T-04.3), keyed by roadmap section id. Courses owns these materials; every unit in every
+   * roadmap for the course sees the same course-wide collection.
    */
   abstract listSectionMaterials(
     courseCohortId: string,
-    sections: Pick<Section, 'id' | 'name'>[],
+    sections: MaterialSection[],
   ): Observable<Record<string, SectionMaterials>>;
 
   /** Relocates a node in the graphic editor (posicion_x/posicion_y, 05 §5/§6). */
@@ -150,6 +224,35 @@ export abstract class RoadmapDataPort {
     nodeDestinationId: string,
   ): Observable<Connection>;
   abstract removeConnection(courseCohortId: string, connectionId: string): Observable<void>;
+
+  /**
+   * Creates an informative relation between two nodes or two units (HU-65) — mirrors
+   * POST /roadmaps/{roadmapId}/relations. Only the four informative types are accepted: `requires`
+   * is saved by the node or unit rules ({@link addConnection}) and the backend answers 400
+   * `relation.requires-uses-rules`. Fails with 400 for a type outside the catalog, a self loop or
+   * endpoints of another roadmap, and with 409 for a duplicate or an archived course.
+   */
+  abstract addRelation(
+    courseCohortId: string,
+    relation: NewTypedRelation,
+  ): Observable<RoadmapRelation>;
+
+  /**
+   * Changes the type, the own label or the visibility of a typed relation — mirrors
+   * PATCH /roadmaps/{roadmapId}/relations/{relationId}. `requires` is not edited here: it is a
+   * node rule, so the backend refuses it and the front never offers it.
+   */
+  abstract updateRelation(
+    courseCohortId: string,
+    relationId: string,
+    patch: RelationPatch,
+  ): Observable<RoadmapRelation>;
+
+  /**
+   * Removes a typed relation — mirrors DELETE /roadmaps/{roadmapId}/relations/{relationId}. The
+   * backend deletes it logically; `requires` is removed through the rules, not here.
+   */
+  abstract removeRelation(courseCohortId: string, relationId: string): Observable<void>;
 
   /**
    * Replaces the rules of a unit — mirrors PATCH /sections/{sectionId}/rules: saves the mode and

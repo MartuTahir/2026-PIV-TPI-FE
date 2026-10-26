@@ -8,7 +8,7 @@ import type { StudentLevel } from '../../data-access/roadmap/roadmap.models';
 /**
  * Student's level HUD (HU-38): level, XP within the current level and a compact progress bar.
  * A popover explains how much XP is missing for the next level. Purely
- * presentational and panel-less, so it sits inside the host page's own HUD bar â€” the level is
+ * presentational and panel-less, so it sits inside the host page's own HUD bar — the level is
  * resolved by the backend and arrives ready; nothing is computed from nodes or XP here.
  * While `level` is empty it still shows the total XP when the host provides it, so the student
  * never loses all XP feedback if the level endpoint is unavailable.
@@ -76,7 +76,10 @@ export class LevelHudComponent {
 
   private readonly i18n = inject(I18nPort);
   private readonly xpFormat = computed(
-    () => new Intl.NumberFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-AR'),
+    () =>
+      new Intl.NumberFormat(
+        this.i18n.lang() === 'en' ? 'en-US' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'es-AR',
+      ),
   );
 
   protected readonly fallbackXp = computed(() => {

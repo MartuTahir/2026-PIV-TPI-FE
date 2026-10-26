@@ -1,7 +1,11 @@
 <section class="teacher-panel-page">
   <header class="page-header">
     <div>
-      <generic-title [level]="1">{{ 'admin.teacherPanel.page.title' | t }}</generic-title>
+      <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+      <div class="title-row">
+        <generic-title [level]="1">{{ 'admin.teacherPanel.page.title' | t }}</generic-title>
+        <app-help-hint [topic]="help.teacherPanel" />
+      </div>
       <p class="context">{{ 'admin.teacherPanel.page.context' | t }}</p>
     </div>
     @if (panel()) {
@@ -24,6 +28,7 @@
     <app-teacher-panel-course-form
       class="course-picker-control"
       [courseId]="course()"
+      [extraCourseIds]="knownCourseIds()"
       (courseSelected)="onCourseSelected($event)"
     />
 
@@ -143,6 +148,11 @@
         <p class="search-note">{{ 'admin.teacherPanel.page.searchTooShort' | t }}</p>
       }
 
+      @if (livesSourceNote(); as note) {
+        <!-- Once per course: every heart of the table follows the same maximum. -->
+        <p class="lives-note">{{ note | t }}</p>
+      }
+
       @if (rows().length === 0) {
         @if (searching()) {
           <generic-empty-state
@@ -164,7 +174,7 @@
         <generic-table
           [columns]="columns()"
           [rows]="tableRows()"
-          [actions]="actions"
+          [actions]="actions()"
           [pageSize]="pageSize"
           [searchable]="false"
           [caption]="'admin.teacherPanel.tableCaption' | t"
@@ -207,19 +217,11 @@
                   <generic-level-badge [level]="student.level!" size="sm" />
                 }
                 @if (student.lives !== null && student.maxLives !== null) {
-                  <div
-                    class="table-lives"
-                    [attr.aria-label]="student.lives + ' de ' + student.maxLives + ' vidas'"
-                  >
-                    @for (heart of student.livesHearts; track $index) {
-                      <generic-icon
-                        [name]="heart.filled ? 'heart' : 'heart-empty'"
-                        [size]="14"
-                        class="table-heart"
-                        [class.empty]="!heart.filled"
-                      />
-                    }
-                  </div>
+                  <app-teacher-panel-lives-hearts
+                    [current]="student.lives"
+                    [max]="student.maxLives"
+                    size="sm"
+                  />
                 }
                 @if (student.coins !== null) {
                   <generic-coin-counter [count]="student.coins!" size="sm" />
@@ -243,9 +245,11 @@
 
   <app-teacher-panel-student-detail
     [row]="selectedRow()"
+    [canOpenProgress]="selectedProgressLink() !== null"
     [sendingNotice]="remindSending()"
     [noticeSent]="inlineNoticeSent()"
     (closed)="closeDetail()"
+    (openProgress)="openSelectedProgress()"
     (remind)="openRemindModal($event)"
     (sendNotice)="onInlineSendNotice($event)"
   />

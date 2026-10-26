@@ -1,121 +1,45 @@
 :host {
   display: block;
-  box-sizing: border-box;
   min-width: 0;
 }
 
-.catalog {
+.page {
   display: grid;
-
-  /* minmax(0, 1fr): a wide header or card never widens the page past the viewport. */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--page-gap);
 }
 
-.head-block {
-  /* The mock keeps the back link 10px above the heading. */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.count {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
+  font-weight: 700;
   white-space: nowrap;
-  border: 0;
 }
 
-.page-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.head-text {
-  min-width: 0;
-}
-
-.head-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-h1 {
-  margin: 0;
-  color: var(--text-primary);
-  font-family: var(--font-retro);
-  font-size: var(--fs-h1-px);
-  line-height: 1.55;
-  letter-spacing: 0.02em;
-}
-
-:host-context([data-appearance='sober']) h1 {
-  font-size: var(--fs-h1);
-  line-height: 1.15;
-}
-
-.subtitle {
-  max-width: 64ch;
-  margin: var(--space-1) 0 0;
-  color: var(--text-muted);
-}
-
-.loading-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.75rem), 1fr));
-  gap: var(--space-4);
-}
-
-/* The kit's .tpi-stat-strip draws the frame and dividers; reset the <dl> defaults. */
-.stats {
-  margin: 0;
-}
-
-.stats dd {
-  margin: 0;
-}
-
-.tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.search {
-  flex: 1 1 16rem;
-  max-width: 24rem;
-}
-
+/* The view switch is a separate control from the order. */
 .view-toggle {
-  margin-left: auto;
+  padding-left: var(--space-3);
+  border-left: var(--border-width) solid var(--tpi-border);
 }
 
 .offers {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.75rem), 1fr));
-
-  /* Every row as tall as the tallest card, so offers with less content keep the same size. */
-  grid-auto-rows: 1fr;
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: var(--space-3);
 }
 
 .offers[data-view='list'] {
   grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: auto;
-  gap: var(--space-2);
 }
 
-.offers > generic-empty-state {
-  grid-column: 1 / -1;
+.pager {
+  padding-block: var(--space-2);
+}
+
+/* The kit pager is an inline-size container with no intrinsic width: it needs the full row, or it
+   collapses into its narrow layout and stacks the page buttons. */
+.pager generic-pagination {
+  display: block;
+  width: 100%;
 }

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
@@ -36,11 +36,12 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
-  errorDetail,
+  courseCodeMessage,
   errorStatus,
-  NameConflict,
   nameConflictOf,
+  userErrorMessage,
 } from '../../data-access/http-error.utils';
+import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { toStudentCourse } from '../../data-access/student-courses.models';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
@@ -50,17 +51,13 @@ import {
   ProfessorOption,
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 import { StudentCoursesComponent } from '../../ui/student-courses/student-courses.component';
-import { PendingSurvey } from '../../data-access/survey.models';
+import { AnswerSubmission, PendingSurvey } from '../../data-access/survey.models';
+import { surveyErrorMessage } from '../../data-access/survey-error-message';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyModalComponent } from '../../ui/survey-modal/survey-modal.component';
+import { compareText } from '../../../../core/format';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
-
-/** i18n key of the message for a taken Course Base name or short name. */
-const SUBJECT_NAME_CONFLICT_KEYS: Partial<Record<NameConflict, string>> = {
-  COURSE_BASE_NAME_TAKEN: 'courses.list.errors.duplicateSubjectName',
-  COURSE_BASE_SHORT_NAME_TAKEN: 'courses.list.errors.duplicateSubjectShortName',
-};
 
 /** Upper bound of cohorts a student loads at once for the "Mis Cursos" list. */
 const STUDENT_COHORTS_PAGE_SIZE = 100;
@@ -136,7 +133,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             <p>{{ 'courses.list.student.errorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -154,7 +151,12 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       <app-survey-modal
         [(open)]="isSurveyModalOpen"
         [survey]="pendingSurvey()"
-        (submitted)="onSurveyCompleted()"
+        [form]="surveyForm.hasValue() ? surveyForm.value() : null"
+        [loading]="surveyForm.isLoading()"
+        [loadError]="surveyFormError()"
+        [submitting]="surveySubmitting()"
+        (retry)="surveyForm.reload()"
+        (submitAnswers)="submitSurvey($event)"
       />
     } @else {
       <section class="course-page">
@@ -272,7 +274,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               <p>{{ 'courses.list.boardErrorBody' | t }}</p>
               <div class="retry-action">
                 <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                  {{ 'courses.common.retry' | t }}
+                  {{ 'common.actions.retry' | t }}
                 </generic-button>
               </div>
             </generic-callout>
@@ -319,11 +321,39 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               [pageSizeOptions]="[]"
               [total]="totalElements()"
               [noun]="'courses.list.paginationNoun' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
             />
           }
         </main>
       </section>
 
+      @if (isCreateCohortModalOpen()) {
+        <app-course-cohort-form-modal
+          [courseBases]="availableCourseBases()"
+          [initialCourseBaseId]="newCourseBaseId()"
+          [canCreateCourseBase]="canCreateSubjectFromCohortForm()"
+          [professors]="availableProfessors()"
+          [existingCohorts]="cohorts()"
+          [cloneOriginCohort]="selectedCohortToClone()"
+          [submitting]="isSubmittingCohort()"
+          [requestError]="cohortRequestError()"
+          [loadError]="professorsLoadError()"
+          [nameConflict]="cohortNameConflict()"
+          (createCourseBaseRequested)="openCreateModal()"
+          (loadRetried)="reloadProfessors()"
+          (submitted)="createCourseCohort($event)"
+          (cloneSubmitted)="cloneCourseCohort($event)"
+          (cancelled)="closeCreateCohortModal()"
+        />
+      }
+
+      <!-- After the cohort form so it stacks on top when opened from its subject picker. -->
       @if (isCreateModalOpen()) {
         <app-course-base-form-modal
           [institutionId]="institutionId()!"
@@ -331,21 +361,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           [requestError]="requestError()"
           (submitted)="createCourseBase($event)"
           (cancelled)="closeCreateModal()"
-        />
-      }
-
-      @if (isCreateCohortModalOpen()) {
-        <app-course-cohort-form-modal
-          [courseBases]="availableCourseBases()"
-          [professors]="availableProfessors()"
-          [existingCohorts]="cohorts()"
-          [cloneOriginCohort]="selectedCohortToClone()"
-          [submitting]="isSubmittingCohort()"
-          [requestError]="cohortRequestError()"
-          [nameConflict]="cohortNameConflict()"
-          (submitted)="createCourseCohort($event)"
-          (cloneSubmitted)="cloneCourseCohort($event)"
-          (cancelled)="closeCreateCohortModal()"
         />
       }
     }
@@ -519,6 +534,18 @@ export class CourseListPageComponent {
   readonly pendingSurvey = signal<PendingSurvey | null>(null);
   readonly isSurveyModalOpen = signal(false);
   readonly surveyLoadError = signal(false);
+  readonly surveySubmitting = signal(false);
+
+  /** Form of the pending survey, loaded only while its modal is open. */
+  readonly surveyForm = this.surveysService.surveyForm(() =>
+    this.isSurveyModalOpen() ? this.pendingSurvey()?.cohortId : undefined,
+  );
+
+  readonly surveyFormError = computed<string | null>(() => {
+    this.i18n.lang();
+    const error = this.surveyForm.error();
+    return error ? surveyErrorMessage(error, this.i18n, 'surveys.respond.loadError') : null;
+  });
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -562,7 +589,14 @@ export class CourseListPageComponent {
             isTutorCurrentUser(tutor, currentUser) ? { ...tutor, isCurrentUser: true } : tutor,
           )
         : undefined;
-      return toStudentCourse(cohort, combinedStats, professors, undefined, currentUser);
+      return toStudentCourse(
+        cohort,
+        combinedStats,
+        professors,
+        undefined,
+        currentUser,
+        this.i18n.locale(),
+      );
     });
   });
 
@@ -613,9 +647,30 @@ export class CourseListPageComponent {
     });
   }
 
-  onSurveyCompleted(): void {
-    this.isSurveyModalOpen.set(false);
-    this.checkPendingSurveys();
+  submitSurvey(answers: AnswerSubmission[]): void {
+    const cohortId = this.pendingSurvey()?.cohortId;
+    if (!cohortId || this.surveySubmitting()) return;
+
+    this.surveySubmitting.set(true);
+    this.surveysService
+      .submitResponses(cohortId, { answers })
+      .pipe(finalize(() => this.surveySubmitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.toast.success(
+            this.i18n.t('surveys.respond.successToastTitle'),
+            this.i18n.t('surveys.respond.successToastBody'),
+          );
+          this.isSurveyModalOpen.set(false);
+          this.checkPendingSurveys();
+        },
+        error: (err: unknown) => {
+          this.toast.error(
+            this.i18n.t('surveys.respond.errorToastTitle'),
+            surveyErrorMessage(err, this.i18n, 'surveys.respond.errorToastBody'),
+          );
+        },
+      });
   }
 
   readonly selectedTab = this.facade.selectedTab;
@@ -631,6 +686,19 @@ export class CourseListPageComponent {
   readonly isAdmin = this.facade.isAdmin;
   readonly canCreateSubject = this.facade.isGestor;
   readonly canCreateCohort = computed(() => !this.isAdmin());
+  /**
+   * Professors may also create a subject, but only from inside the cohort form; the page header
+   * action stays for managers. The backend has the last word on the permission.
+   */
+  readonly canCreateSubjectFromCohortForm = this.canCreateCohort;
+
+  /** Whether the subject form may open or submit right now. */
+  private mayCreateSubject(): boolean {
+    return (
+      this.canCreateSubject() ||
+      (this.isCreateCohortModalOpen() && this.canCreateSubjectFromCohortForm())
+    );
+  }
 
   // Toolbar state
   readonly search = signal('');
@@ -664,7 +732,7 @@ export class CourseListPageComponent {
       return [...list].sort((a, b) => {
         const nameA = cohortDisplayName(a);
         const nameB = cohortDisplayName(b);
-        return nameA.localeCompare(nameB);
+        return compareText(nameA, nameB, this.i18n.locale());
       });
     }
     if (this.sort() === 'recent') {
@@ -701,18 +769,28 @@ export class CourseListPageComponent {
   readonly isSubmittingCohort = signal(false);
   readonly selectedCohortToClone = signal<CourseCohortItem | null>(null);
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
+  /** Subject created from inside the cohort form, preselected there once it exists. */
+  readonly newCourseBaseId = signal('');
   readonly availableProfessors = signal<ProfessorOption[]>([]);
+  /** Shown in the cohort form when the professor list failed; the form still opens without it. */
+  readonly professorsLoadError = signal('');
   readonly cohortRequestError = signal('');
   readonly cohortNameConflict = signal(false);
   readonly createdCohort = signal<CourseCohortResponse | null>(null);
   readonly deletedCohortMessage = signal('');
 
-  /** Toasts a failed lookup: a 403 explains the role limit, anything else shows the backend text. */
-  private notifyError(error: unknown, fallbackKey: string, forbiddenKey: string): void {
+  /**
+   * Toasts a failed lookup: the specific reason of the backend code first, then a 403 explains the
+   * role limit, anything else a translated message.
+   */
+  private notifyError(error: unknown, fallbackKey: string, forbiddenKey?: string): void {
     this.toast.error(
-      errorStatus(error) === 403
-        ? this.i18n.t(forbiddenKey)
-        : errorDetail(error, this.i18n.t(fallbackKey)),
+      courseCodeMessage(error, this.i18n) ??
+        (errorStatus(error) === 403
+          ? forbiddenKey
+            ? this.i18n.t(forbiddenKey)
+            : userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey))
+          : userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey))),
     );
   }
 
@@ -791,7 +869,7 @@ export class CourseListPageComponent {
   }
 
   openCreateModal(): void {
-    if (!this.isGestor()) {
+    if (!this.mayCreateSubject()) {
       return;
     }
     this.requestError.set('');
@@ -803,7 +881,7 @@ export class CourseListPageComponent {
 
     this.isLoadingInstitution.set(true);
     this.service
-      .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+      .getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true })
       .pipe(finalize(() => this.isLoadingInstitution.set(false)))
       .subscribe({
         next: institution => {
@@ -825,7 +903,7 @@ export class CourseListPageComponent {
   }
 
   createCourseBase(payload: CreateCourseBaseRequest): void {
-    if (!this.isGestor()) {
+    if (!this.mayCreateSubject()) {
       return;
     }
     this.isSubmitting.set(true);
@@ -837,14 +915,23 @@ export class CourseListPageComponent {
         next: courseBase => {
           this.createdCourseName.set(courseBase.name);
           this.isCreateModalOpen.set(false);
+          // Opened from the cohort form: offer the new subject there, already picked.
+          if (this.isCreateCohortModalOpen()) {
+            this.availableCourseBases.update(bases => [...bases, courseBase]);
+            this.newCourseBaseId.set(courseBase.id);
+          }
         },
         error: (error: unknown) => {
+          // The taken name is also told by the `type` slug of services that send no code yet.
           const conflict = nameConflictOf(error);
-          const conflictKey = conflict ? SUBJECT_NAME_CONFLICT_KEYS[conflict] : undefined;
           this.requestError.set(
-            conflictKey
-              ? this.i18n.t(conflictKey)
-              : errorDetail(error, this.i18n.t('courses.list.errors.createSubject')),
+            conflict
+              ? this.i18n.t(errorCodeMessageKey(conflict))
+              : userErrorMessage(
+                  error,
+                  this.i18n,
+                  this.i18n.t('courses.list.errors.createSubject'),
+                ),
           );
         },
       });
@@ -855,6 +942,7 @@ export class CourseListPageComponent {
       return;
     }
     this.selectedCohortToClone.set(originCohort ?? null);
+    this.newCourseBaseId.set('');
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
     this.createdCohort.set(null);
@@ -864,15 +952,16 @@ export class CourseListPageComponent {
     const institution$ = this.institutionId()
       ? of({ id: this.institutionId()!, name: DEFAULT_INSTITUTION_NAME })
       : this.service
-          .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+          .getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true })
           .pipe(tap(institution => this.institutionId.set(institution.id)));
 
     const bases$ = institution$.pipe(
-      switchMap(institution => this.service.getCourseBasesByInstitution(institution.id)),
+      switchMap(institution =>
+        this.service.getCourseBasesByInstitution(institution.id, { quiet: true }),
+      ),
     );
-    const profs$ = this.service.getProfessors().pipe(catchError(() => of([])));
 
-    forkJoin({ bases: bases$, professors: profs$ })
+    forkJoin({ bases: bases$, professors: this.assignableProfessors() })
       .pipe(finalize(() => this.isLoadingCohortData.set(false)))
       .subscribe({
         next: ({ bases, professors }) => {
@@ -881,13 +970,28 @@ export class CourseListPageComponent {
           this.isCreateCohortModalOpen.set(true);
         },
         error: (error: unknown) => {
-          this.notifyError(
-            error,
-            'courses.list.errors.loadSubjects',
-            'courses.list.errors.createCourseForbidden',
-          );
+          this.notifyError(error, 'courses.list.errors.loadCohortOptions');
         },
       });
+  }
+
+  /** Asks for the professor list again from the cohort form, which stays open. */
+  reloadProfessors(): void {
+    this.assignableProfessors().subscribe(professors => this.availableProfessors.set(professors));
+  }
+
+  /**
+   * Professors for the cohort form. A failure does not block the form: the list stays empty
+   * and `professorsLoadError` says why, so it is not mistaken for "no professors".
+   */
+  private assignableProfessors(): Observable<ProfessorOption[]> {
+    this.professorsLoadError.set('');
+    return this.service.getAssignableProfessors().pipe(
+      catchError(() => {
+        this.professorsLoadError.set(this.i18n.t('courses.cohortForm.professorsLoadError'));
+        return of<ProfessorOption[]>([]);
+      }),
+    );
   }
 
   closeCreateCohortModal(): void {
@@ -945,6 +1049,6 @@ export class CourseListPageComponent {
       this.cohortNameConflict.set(true);
       return;
     }
-    this.cohortRequestError.set(errorDetail(error, this.i18n.t(fallbackKey)));
+    this.cohortRequestError.set(userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey)));
   }
 }

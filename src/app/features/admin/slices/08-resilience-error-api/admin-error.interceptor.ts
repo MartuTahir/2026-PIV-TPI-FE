@@ -3,6 +3,8 @@ import { inject } from '@angular/core';
 
 import { catchError, throwError } from 'rxjs';
 
+import { I18nPort } from '../../../../core/i18n';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { isAdminApiRequest } from './data-access/admin-api-url';
 import { toErrorApi } from './data-access/error-api.adapter';
@@ -35,8 +37,14 @@ const NOTIFIED_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', '
  * All other HTTP traffic — reads, and the other 11 teams' endpoints — is forwarded untouched.
  *
  * Error Contract:
- * The original error (usually an `HttpErrorResponse`) is always rethrown unchanged, so callers keep
- * Angular's standard error type. Callers that need the normalized shape call `toErrorApi(error)`.
+ * The original error (usually an `ApiError` from the auth interceptor) is always rethrown
+ * unchanged. Callers that need the normalized shape call `toErrorApi(error, i18n)`.
+ *
+ * One Message Per Failure:
+ * While the Backoffice banner is on screen, it is what reports a failed mutation, in the user's
+ * language. The request then goes on with `SKIP_ERROR_TOAST`, so the auth interceptor does not add
+ * a global toast with the server's own text on top of it. A page outside the Backoffice layout
+ * (e.g. the AI keys of a course) has no banner, so it keeps the global toast.
  */
 export const adminErrorInterceptor: HttpInterceptorFn = (req, next) => {
   if (!NOTIFIED_METHODS.has(req.method) || !isAdminApiRequest(req.url)) {
@@ -44,10 +52,14 @@ export const adminErrorInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   const notificationService = inject(AdminErrorNotificationService);
+  const i18n = inject(I18nPort);
+  const reported = notificationService.hasOutlet()
+    ? req.clone({ context: req.context.set(SKIP_ERROR_TOAST, true) })
+    : req;
 
-  return next(req).pipe(
+  return next(reported).pipe(
     catchError((error: unknown) => {
-      notificationService.showError(toErrorApi(error));
+      notificationService.showError(toErrorApi(error, i18n));
       return throwError(() => error);
     }),
   );

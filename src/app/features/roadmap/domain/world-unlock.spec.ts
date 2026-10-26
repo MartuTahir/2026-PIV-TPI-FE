@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Connection, NodeProgress } from '../data-access/roadmap/roadmap.models';
-import { worldUnlockOf, worldUnlockWithProgress, type WorldUnlockInput } from './world-unlock';
+import {
+  prerequisiteRuleMetOf,
+  worldUnlockOf,
+  worldUnlockWithProgress,
+  type WorldUnlockInput,
+  type WorldUnlock,
+} from './world-unlock';
 
 function edge(from: string, to: string): Connection {
   return { id: `${from}->${to}`, nodeOriginId: from, nodeDestinationId: to };
@@ -16,36 +22,16 @@ function world(overrides: Partial<WorldUnlockInput> = {}): WorldUnlockInput {
     towerIds,
     connections: [],
     completed: new Set<string>(),
-    stretchOf: (nodeId: string): string | undefined =>
-      towerIds.includes(nodeId) ? nodeId : nodeId.replace('-content', ''),
-    isStretchComplete: () => false,
     modeOf: () => 'AND',
     ...overrides,
   };
 }
 
 describe('worldUnlockOf', () => {
-  describe('linear fallback (in-memory/mock worlds with no rule)', () => {
-    it('reveals only the first stretch and anchors the frontier on the second', () => {
-      const unlock = worldUnlockOf(world());
-
-      expect([...unlock.open]).toEqual(['t1']);
-      expect(unlock.frontier).toBe('t2');
-    });
-
-    it('opens the next stretch when the previous one is complete', () => {
-      const unlock = worldUnlockOf(world({ isStretchComplete: (id: string) => id === 't1' }));
-
-      expect([...unlock.open]).toEqual(['t1', 't2']);
-      expect(unlock.frontier).toBe('t3');
-    });
-
-    it('opens every stretch and leaves no frontier when they are all complete', () => {
-      const unlock = worldUnlockOf(world({ isStretchComplete: () => true }));
-
-      expect([...unlock.open]).toEqual(['t1', 't2', 't3']);
-      expect(unlock.frontier).toBeNull();
-    });
+  it('opens every node without prerequisites regardless of draw order', () => {
+    const unlock = worldUnlockOf(world());
+    expect([...unlock.open]).toEqual(['t1', 't2', 't3']);
+    expect(unlock.frontier).toBeNull();
   });
 
   describe('prerequisites (AND/OR)', () => {
@@ -83,14 +69,16 @@ describe('worldUnlockOf', () => {
       expect(unlock.frontier).toBe('t2');
     });
 
-    it('ignores a rule whose origin lives in the tower own stretch (its own chests)', () => {
+    it('keeps a tower fogged until its own chest prerequisite is completed', () => {
       const connections = [edge('t1-content', 't1')];
 
       const unlock = worldUnlockOf(world({ connections }));
 
-      // t1's content chest is revealed with t1, so requiring it never deadlocks the fog.
-      expect(unlock.open.has('t1')).toBe(true);
-      expect(unlock.frontier).toBe('t2');
+      expect(unlock.open.has('t1')).toBe(false);
+      expect(unlock.frontier).toBe('t1');
+      expect(
+        worldUnlockOf(world({ connections, completed: new Set(['t1-content']) })).open.has('t1'),
+      ).toBe(true);
     });
 
     it('counts a prerequisite from an earlier stretch as completed', () => {
@@ -106,7 +94,7 @@ describe('worldUnlockOf', () => {
       const connections = [edge('t1', 't2')];
       const unlock = worldUnlockOf(world({ connections }));
 
-      expect([...unlock.open]).toEqual(['t1']);
+      expect([...unlock.open]).toEqual(['t1', 't3']);
       expect(unlock.frontier).toBe('t2');
     });
 
@@ -137,44 +125,50 @@ describe('worldUnlockOf', () => {
 describe('worldUnlockWithProgress (fog once the backend reported the nodes)', () => {
   const rows = (...list: NodeProgress[]): ReadonlyMap<string, NodeProgress> =>
     new Map(list.map(row => [row.nodeId, row]));
+  const derived = (...openIds: string[]): WorldUnlock => ({
+    open: new Set(openIds),
+    frontier: null,
+  });
   const locked = (nodeId: string, blockReason: NodeProgress['blockReason']): NodeProgress => ({
     nodeId,
     status: 'locked',
     blockReason,
   });
 
-  it('keeps a tower reachable when it is locked only for lives (the reported unit 2)', () => {
-    // Unit 2: one challenge tower whose content chest feeds it; the student has 0 lives.
-    const derived = { open: new Set(['t']), frontier: null };
-    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'no_lives')), derived);
+  it('keeps a tower visible when only the attempt is blocked by lives', () => {
+    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'no_lives')), derived('t'));
 
     expect(fog.open.has('t')).toBe(true);
     expect(fog.frontier).toBeNull();
   });
 
-  it('keeps a tower reachable when it only waits for the mandatory reading', () => {
-    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'content_not_read')), {
-      open: new Set(),
-      frontier: 't',
-    });
+  it('keeps a tower visible for a legacy reading lock when its prerequisites are met', () => {
+    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'content_not_read')), derived('t'));
 
     expect(fog.open.has('t')).toBe(true);
   });
 
-  it('opens a tower that waits for a chest of its own stretch, as the derivation says', () => {
-    // With lives, the same tower comes locked by its own chest: the chest must stay reachable.
-    const derived = { open: new Set(['t']), frontier: null };
-    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'prerequisite_pending')), derived);
+  it('keeps an attempt-only lock fogged when its prerequisites are still pending', () => {
+    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'no_lives')), derived());
 
-    expect(fog.open.has('t')).toBe(true);
+    expect(fog.open.has('t')).toBe(false);
+  });
+
+  it('waits for backend confirmation even when the local graph considers prerequisites met', () => {
+    const fog = worldUnlockWithProgress(
+      ['t'],
+      rows(locked('t', 'prerequisite_pending')),
+      derived('t'),
+    );
+
+    expect(fog.open.has('t')).toBe(false);
   });
 
   it('keeps the wall at a tower that waits for a node of another stretch', () => {
-    const derived = { open: new Set(['t1']), frontier: 't2' };
     const fog = worldUnlockWithProgress(
       ['t1', 't2'],
       rows({ nodeId: 't1', status: 'enabled' }, locked('t2', 'prerequisite_pending')),
-      derived,
+      derived('t1'),
     );
 
     expect([...fog.open]).toEqual(['t1']);
@@ -182,14 +176,78 @@ describe('worldUnlockWithProgress (fog once the backend reported the nodes)', ()
   });
 
   it('keeps the wall for reasons that do close the place (switched off, not enrolled)', () => {
-    const derived = { open: new Set(['t1', 't2']), frontier: null };
     const fog = worldUnlockWithProgress(
       ['t1', 't2'],
       rows(locked('t1', 'node_unavailable'), locked('t2', 'not_enrolled')),
-      derived,
+      derived('t1', 't2'),
     );
 
     expect(fog.open.size).toBe(0);
     expect(fog.frontier).toBe('t1');
+  });
+});
+
+describe('previously reached unlocks', () => {
+  it('keeps a completed node open even when its rule is no longer met', () => {
+    const rows = new Map<string, NodeProgress>([['t2', { nodeId: 't2', status: 'completed' }]]);
+    const result = worldUnlockWithProgress(['t2'], rows, {
+      open: new Set<string>(),
+      frontier: 't2',
+    });
+    expect([...result.open]).toEqual(['t2']);
+  });
+
+  it('keeps a failed node open even when its rule is no longer met', () => {
+    const rows = new Map<string, NodeProgress>([['t1', { nodeId: 't1', status: 'failed' }]]);
+    const result = worldUnlockWithProgress(['t1'], rows, {
+      open: new Set<string>(),
+      frontier: 't1',
+    });
+    expect([...result.open]).toEqual(['t1']);
+  });
+
+  it('keeps an enabled node open while its saved rule is met', () => {
+    const rows = new Map<string, NodeProgress>([['t1', { nodeId: 't1', status: 'enabled' }]]);
+    const result = worldUnlockWithProgress(['t1'], rows, {
+      open: new Set<string>(['t1']),
+      frontier: null,
+    });
+    expect([...result.open]).toEqual(['t1']);
+  });
+
+  it('fogs an enabled node whose saved rule is not met, like the General page does', () => {
+    const rows = new Map<string, NodeProgress>([['t1', { nodeId: 't1', status: 'enabled' }]]);
+    const result = worldUnlockWithProgress(['t1'], rows, {
+      open: new Set<string>(),
+      frontier: 't1',
+    });
+    expect(result.open.has('t1')).toBe(false);
+    expect(result.frontier).toBe('t1');
+  });
+});
+
+describe('node rules shared by towers and chests', () => {
+  it('keeps the chest visible while its dependent tower is fogged', () => {
+    const input = world({ connections: [edge('t1-content', 't1')] });
+    expect(prerequisiteRuleMetOf('t1-content', input)).toBe(true);
+    expect(prerequisiteRuleMetOf('t1', input)).toBe(false);
+  });
+
+  it('respects nested alternatives and minimum XP', () => {
+    const input = world({
+      ruleOf: () => ({
+        op: 'AND',
+        minXp: 100,
+        operands: [
+          { elementId: 'a' },
+          { op: 'OR', operands: [{ elementId: 'b' }, { elementId: 'c' }] },
+        ],
+      }),
+      completed: new Set(['a', 'c']),
+      xpTotal: 100,
+    });
+    expect(prerequisiteRuleMetOf('t1', input)).toBe(true);
+    expect(prerequisiteRuleMetOf('t1', { ...input, xpTotal: 99 })).toBe(false);
+    expect(prerequisiteRuleMetOf('t1', { ...input, completed: new Set(['a']) })).toBe(false);
   });
 });

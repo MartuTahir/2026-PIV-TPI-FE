@@ -16,6 +16,7 @@ import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { GoalProfessorView } from '../../data-access/course-goals-manage.models';
 import { GoalFormComponent } from '../../ui/goal-form/goal-form.component';
+import { catalogPage } from '../../data-access/catalog-page.testing';
 import { EditGoalPageComponent } from './edit-goal-page.component';
 
 describe('EditGoalPageComponent', () => {
@@ -108,7 +109,7 @@ describe('EditGoalPageComponent', () => {
     await renderAs('PROFESSOR');
 
     http.expectOne('/api/market/courses/C1/goals/10').flush(sampleGoal);
-    http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+    http.expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100').flush(catalogPage([]));
     http.expectOne('/api/market/templates').flush([]);
     await settle();
 
@@ -121,7 +122,7 @@ describe('EditGoalPageComponent', () => {
     await renderAs('PROFESSOR');
 
     http.expectOne('/api/market/courses/C1/goals/10').flush(sampleGoal);
-    http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+    http.expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100').flush(catalogPage([]));
     http.expectOne('/api/market/templates').flush([]);
     await settle();
 
@@ -148,7 +149,7 @@ describe('EditGoalPageComponent', () => {
     await settle();
 
     expect(successSpy).toHaveBeenCalledWith('Cambios guardados.');
-    expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
   });
 
   describe('save and publish a draft goal (Task-11816)', () => {
@@ -166,7 +167,9 @@ describe('EditGoalPageComponent', () => {
     async function renderDraft(goal: GoalProfessorView = draftGoal): Promise<void> {
       await renderAs('PROFESSOR');
       http.expectOne(goalUrl).flush(goal);
-      http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+      http
+        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .flush(catalogPage([]));
       http.expectOne('/api/market/templates').flush([]);
       await settle();
     }
@@ -201,7 +204,7 @@ describe('EditGoalPageComponent', () => {
 
       http.expectNone(`${goalUrl}/publish`);
       expect(success).toHaveBeenCalledWith('Meta publicada.');
-      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
     });
 
     it('does not publish when saving fails', async () => {
@@ -241,7 +244,7 @@ describe('EditGoalPageComponent', () => {
 
       http.expectNone(`${goalUrl}/publish`);
       expect(success).toHaveBeenCalledWith('Meta publicada.');
-      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
     });
 
     it('sends nothing twice while a save and publish is in flight', async () => {
@@ -281,7 +284,7 @@ describe('EditGoalPageComponent', () => {
       fixture.componentInstance.onSaveAndPublish({ request: changes });
       const patch = http.expectOne(goalUrl);
       expect(patch.request.body).toEqual({ ...changes, publish: true });
-      expect(fixture.componentInstance.canLeave('/marketplace/manage/C1/goals/11/edit')).toBe(true);
+      expect(fixture.componentInstance.canLeave('/courses/C1/market/goals/11/edit')).toBe(true);
 
       fixture.componentRef.setInput('goalId', '11');
       fixture.detectChanges();
@@ -334,7 +337,9 @@ describe('EditGoalPageComponent', () => {
       };
       await renderAs('PROFESSOR');
       http.expectOne(goalUrl).flush(goal);
-      http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+      http
+        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .flush(catalogPage([]));
       http.expectOne('/api/market/templates').flush([
         {
           templateId: 'tpl-shield',
@@ -376,6 +381,43 @@ describe('EditGoalPageComponent', () => {
     });
   });
 
+  it('explains in the closing time field why tpi-market rejected it', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne('/api/market/courses/C1/goals/10')
+      .flush({ ...sampleGoal, hasContributions: false });
+    http.expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100').flush(catalogPage([]));
+    http.expectOne('/api/market/templates').flush([]);
+    await settle();
+
+    fixture.componentInstance.onSubmit({
+      request: { closesAt: '2026-10-19T18:03:00' },
+      asDraft: false,
+    });
+    fixture.detectChanges();
+
+    http.expectOne('/api/market/courses/C1/goals/10').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/validation-error',
+        status: 400,
+        detail: 'La solicitud contiene campos inválidos.',
+        errors: [
+          {
+            field: 'closesAt',
+            message: 'debe ser una fecha futura',
+            code: 'VALIDATION_INVALID_VALUE',
+          },
+        ],
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await settle();
+
+    expect(fixture.componentInstance.fieldErrors()['closesAt']).toBe(
+      'La fecha de cierre debe ser posterior a la fecha actual.',
+    );
+  });
+
   describe('load failures', () => {
     function clickRetry(): void {
       Array.from(elementOf(fixture).querySelectorAll('button'))
@@ -390,7 +432,9 @@ describe('EditGoalPageComponent', () => {
       contextFailed.set(true);
       await renderAs('PROFESSOR');
       http.expectOne('/api/market/courses/C1/goals/10').flush(sampleGoal);
-      http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+      http
+        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .flush(catalogPage([]));
       http.expectOne('/api/market/templates').flush([]);
       await settle();
 
@@ -402,12 +446,28 @@ describe('EditGoalPageComponent', () => {
       expect(contextRetries).toBe(1);
     });
 
+    it('says the goal does not exist without printing the id the URL carried', async () => {
+      await renderAs('PROFESSOR');
+      http.expectOne('/api/market/courses/C1/goals/10').flush(null);
+      http
+        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .flush(catalogPage([]));
+      http.expectOne('/api/market/templates').flush([]);
+      await settle();
+
+      expect(textOf(fixture)).toContain('Meta no encontrada');
+      expect(textOf(fixture)).toContain('La meta solicitada no existe');
+      expect(textOf(fixture)).not.toContain('#10');
+    });
+
     it('shows why the goal failed to load and reloads it', async () => {
       await renderAs('PROFESSOR');
       http
         .expectOne('/api/market/courses/C1/goals/10')
         .flush(null, { status: 500, statusText: 'Server Error' });
-      http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+      http
+        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .flush(catalogPage([]));
       http.expectOne('/api/market/templates').flush([]);
       await settle();
 
@@ -425,7 +485,7 @@ describe('EditGoalPageComponent', () => {
       await renderAs('PROFESSOR');
       http.expectOne('/api/market/courses/C1/goals/10').flush(sampleGoal);
       http
-        .expectOne('/api/market/courses/C1/catalog/manage')
+        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
         .flush(null, { status: 503, statusText: 'Service Unavailable' });
       http.expectOne('/api/market/templates').flush([]);
       await settle();
@@ -434,7 +494,9 @@ describe('EditGoalPageComponent', () => {
       expect(elementOf(fixture).querySelector('app-goal-form')).toBeNull();
 
       clickRetry();
-      http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+      http
+        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .flush(catalogPage([]));
       await settle();
 
       expect(elementOf(fixture).querySelector('app-goal-form')).not.toBeNull();
@@ -443,7 +505,9 @@ describe('EditGoalPageComponent', () => {
     it('shows why the templates failed to load, without the form, and reloads them', async () => {
       await renderAs('PROFESSOR');
       http.expectOne('/api/market/courses/C1/goals/10').flush(sampleGoal);
-      http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+      http
+        .expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100')
+        .flush(catalogPage([]));
       http
         .expectOne('/api/market/templates')
         .flush(null, { status: 504, statusText: 'Gateway Timeout' });

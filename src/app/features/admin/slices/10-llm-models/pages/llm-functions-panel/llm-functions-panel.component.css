@@ -1,16 +1,23 @@
 :host {
   display: block;
+  width: 100%;
 }
 
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--page-gap);
+  gap: var(--space-5);
 }
 
 .intro {
-  display: grid;
-  gap: var(--space-1);
+  display: flex;
+  align-items: center;
+}
+
+.title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .title {
@@ -18,15 +25,40 @@
   font-size: var(--fs-h2);
 }
 
-.lede {
-  margin: 0;
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
   color: var(--tpi-text-secondary);
+}
+
+.glyph:hover {
+  color: var(--tpi-text);
+}
+
+.hint-popover-content {
+  padding: var(--space-2) var(--space-3);
+}
+
+.hint-text {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--tpi-text);
 }
 
 .grid {
   display: grid;
 
   /* Columns follow the width available to the grid, not the viewport. */
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-4);
+}
+
+/* A candidate holding a slot, listed in the "no free slot" banner so it can be dropped. */
+.slot-holder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 }

@@ -21,8 +21,8 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 /**
  * Purchase confirmation modal of the student shop: what is being bought, what it
  * costs and what is left, on a card the mascot peeks over (as on the login). The offer's
- * full detail lives on its page. The page closes it once the order is accepted and follows the
- * order in its tracking bar; a confirmed order reopens it on its success step (`success`), which
+ * full detail lives on its page. It stays open while the order processes, then changes
+ * to its success step (`success`) when the purchase is confirmed, which
  * has no footer and is announced politely because the page closes it by itself once its check has
  * drawn itself (`successAnimationDone`). Purely
  * presentational: the purchase itself lives in the projected `[footer]` content.
@@ -40,7 +40,12 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     TPipe,
   ],
   template: `
-    <generic-modal [(open)]="open" [title]="title()" size="md">
+    <generic-modal
+      [closeLabel]="'common.actions.close' | t"
+      [(open)]="open"
+      [title]="title()"
+      size="md"
+    >
       @if (shop(); as current) {
         <div class="detail">
           <!-- Same staging as the login: the mascot peeks over the top edge of the card. -->
@@ -66,12 +71,18 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
                   <h3 class="tpi-offer-name">{{ done.name }}</h3>
                   <p>{{ 'marketplace.shop.purchaseSuccessDetail' | t: { name: done.name } }}</p>
                 </div>
+              } @else if (processing()) {
+                <div class="result" role="status" aria-live="polite" aria-atomic="true">
+                  <h3 class="tpi-offer-name">{{ current.offer.name }}</h3>
+                  <p>{{ 'marketplace.shop.processing' | t }}</p>
+                </div>
               } @else {
                 <div class="item" [class]="'tone-' + current.view.tone">
                   <div class="art">
                     <generic-item-icon
                       [kind]="current.view.kind"
                       [tier]="current.view.tier"
+                      [variant]="current.view.variant"
                       [size]="44"
                     />
                   </div>
@@ -83,6 +94,16 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
                     <p>
                       {{ current.offer.description || ('marketplace.shop.noDescription' | t) }}
                     </p>
+                    @if (partialLives(); as count) {
+                      <p class="partial-lives-notice">
+                        {{
+                          (count === 1
+                            ? 'marketplace.shop.partialLivesNoticeOne'
+                            : 'marketplace.shop.partialLivesNoticeMany'
+                          ) | t: { count }
+                        }}
+                      </p>
+                    }
                   </div>
                 </div>
               }
@@ -91,7 +112,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 
           <!-- The effect and the stock are on the card and the detail page. The compact card shows
                the validity only for an unlimited offer, so the confirmation keeps it. -->
-          @if (!success()) {
+          @if (!success() && !processing()) {
             @if (current.view.publicationExpiry; as expiry) {
               <dl class="facts">
                 <div>
@@ -139,6 +160,12 @@ export class PurchaseConfirmModalComponent {
   /** True while the last purchase request failed (the mascot reacts to it). */
   readonly failed = input(false);
 
+  /** Waiting for the request or the final order confirmation. */
+  readonly processing = input(false);
+
+  /** When buying a LIFE offer that exceeds the cap, partial credit notice. */
+  readonly partialLives = input<number | null>(null);
+
   /** Item of the confirmed purchase; turns the dialog into its success step (no footer). */
   readonly success = input<{ readonly name: string } | null>(null);
 
@@ -165,6 +192,7 @@ export class PurchaseConfirmModalComponent {
     if (this.success()) {
       return 'happy';
     }
+    if (this.processing()) return 'thinking';
     return this.failed() ? 'oops' : 'idle';
   });
 

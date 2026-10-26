@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { Observable, filter, map, of, switchMap, take, timeout } from 'rxjs';
+import { Observable, filter, last, map, of, switchMap, take, throwError, timeout } from 'rxjs';
 
 import {
   GenericButton,
@@ -26,6 +26,11 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../../../../core/services/export.service';
+import { ReportExportJob } from '../../../07-admin-dashboard-shell/services/report-export.models';
+import {
+  ExportFollowTimeoutError,
+  ReportExportService,
+} from '../../../07-admin-dashboard-shell/services/report-export.service';
 import {
   AuditExport,
   AuditExportFormat,
@@ -34,7 +39,7 @@ import {
   EMPTY_AUDIT_FILTERS,
   MAX_EXPORT_ROWS,
 } from '../../data-access/admin-audit.models';
-import { AdminAuditService } from '../../data-access/admin-audit.service';
+import { AdminAuditService, toExportFilters } from '../../data-access/admin-audit.service';
 import {
   AUDIT_CSV_COLUMNS,
   MISSING_VALUE,
@@ -52,7 +57,6 @@ import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-c
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
-export const TRUNCATED_EXPORT_NOTICE = `Se exportaron los primeros ${MAX_EXPORT_ROWS} registros. Acotá los filtros para exportar el resto.`;
 
 /** How long a CSV export waits for the names of its accounts before going on with the ones it has. */
 export const EXPORT_NAMES_TIMEOUT_MS = 10_000;
@@ -62,6 +66,14 @@ export function auditExportFileName(today: Date = new Date()): string {
   const month = `${today.getMonth() + 1}`.padStart(2, '0');
   const day = `${today.getDate()}`.padStart(2, '0');
   return `auditoria-administrativa-${today.getFullYear()}-${month}-${day}`;
+}
+
+/** A PDF export job that ended without a file: FAILED or EXPIRED. */
+export class AuditPdfJobError extends Error {
+  constructor(readonly job: ReportExportJob) {
+    super(`Audit PDF export ended as ${job.status}`);
+    this.name = 'AuditPdfJobError';
+  }
 }
 
 /**
@@ -99,6 +111,7 @@ export function auditExportFileName(today: Date = new Date()): string {
 export class AdminAuditPageComponent {
   private readonly service = inject(AdminAuditService);
   private readonly exportService = inject(ExportService);
+  private readonly reportExports = inject(ReportExportService);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
@@ -117,14 +130,23 @@ export class AdminAuditPageComponent {
     'admin.backoffice.audit.table.columns.event',
     'admin.backoffice.audit.table.columns.resource',
   ];
-  readonly appliedFilters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
+  /**
+   * Filters of the query, as the filter bar emits them. Null until its first emission, which
+   * carries the period it shows: the page asks nothing before, so it never queries twice on start.
+   */
+  readonly appliedFilters = signal<AuditFilters | null>(null);
   readonly offset = signal(0);
   readonly pageSize = AUDIT_PAGE_SIZE;
 
-  readonly auditResource = this.service.auditResource(() => ({
-    filters: this.appliedFilters(),
-    offset: this.offset(),
-  }));
+  readonly auditResource = this.service.auditResource(() => {
+    const filters = this.appliedFilters();
+    return filters ? { filters, offset: this.offset() } : undefined;
+  });
+
+  /** Loading: the filters are not known yet, or the page is on its way. */
+  readonly loading = computed(
+    () => this.appliedFilters() === null || this.auditResource.isLoading(),
+  );
 
   readonly entries = computed(() => this.auditResource.value()?.items ?? []);
   readonly total = computed(() => this.auditResource.value()?.total ?? null);
@@ -148,7 +170,8 @@ export class AdminAuditPageComponent {
 
   readonly failure = computed<AuditErrorView | null>(() => {
     const error: unknown = this.auditResource.error();
-    return error ? describeAuditError(error) : null;
+    this.i18n.lang();
+    return error ? describeAuditError(error, this.i18n) : null;
   });
 
   /** `eventId` of the entry whose before/after comparison is open in the drawer (S3-15). */
@@ -227,19 +250,38 @@ export class AdminAuditPageComponent {
     const first = this.offset() + 1;
     const last = this.offset() + count;
     const total = this.total();
-    return total === null ? `Mostrando ${first}–${last}` : `Mostrando ${first}–${last} de ${total}`;
+    this.i18n.lang();
+    return total === null
+      ? this.i18n.t('admin.backoffice.audit.table.rangeOpen', { from: first, to: last })
+      : this.i18n.t('admin.backoffice.audit.table.range', { from: first, to: last, total });
   });
 
   /** True while the history is being read for an export (FX-02). */
   readonly exporting = signal(false);
-  /** Notice of the last export, e.g. that the cap cut it short. */
-  readonly exportNotice = signal<string | null>(null);
-  /** Why the last export failed, if it did. */
-  readonly exportFailure = signal<AuditErrorView | null>(null);
+  /** Whether the last export was cut short by the cap. */
+  private readonly exportTruncated = signal(false);
+  /** The error the last export failed with, if it did; the words are made when they are read. */
+  private readonly exportError = signal<{ error: unknown; pdf: boolean } | null>(null);
+  /** Notice of the last export, e.g. that the cap cut it short, in the active language. */
+  readonly exportNotice = computed<string | null>(() => {
+    this.i18n.lang();
+    return this.exportTruncated()
+      ? this.i18n.t('admin.backoffice.audit.export.truncated', { max: MAX_EXPORT_ROWS })
+      : null;
+  });
+  /** Why the last export failed, if it did, in the active language. */
+  readonly exportFailure = computed<AuditErrorView | null>(() => {
+    this.i18n.lang();
+    const failed = this.exportError();
+    if (!failed) return null;
+    return failed.pdf
+      ? this.describePdfError(failed.error)
+      : describeAuditError(failed.error, this.i18n);
+  });
 
   /** Nothing to export while the page loads, after a failure or without records. */
   readonly exportDisabled = computed(
-    () => this.auditResource.isLoading() || this.failure() !== null || this.entries().length === 0,
+    () => this.loading() || this.failure() !== null || this.entries().length === 0,
   );
 
   /**
@@ -247,8 +289,8 @@ export class AdminAuditPageComponent {
    * the last export, which no longer describe what is on screen.
    */
   applyFilters(filters: AuditFilters): void {
-    this.exportNotice.set(null);
-    this.exportFailure.set(null);
+    this.exportTruncated.set(false);
+    this.exportError.set(null);
     this.closeChange();
     this.appliedFilters.set(filters);
     this.offset.set(0);
@@ -279,10 +321,14 @@ export class AdminAuditPageComponent {
       return;
     }
     this.exporting.set(true);
-    this.exportNotice.set(null);
-    this.exportFailure.set(null);
+    this.exportTruncated.set(false);
+    this.exportError.set(null);
+    if (format === 'pdf') {
+      this.exportPdf();
+      return;
+    }
     this.service
-      .fetchForExport(this.appliedFilters())
+      .fetchForExport(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS)
       .pipe(
         // The CSV names every actor of the export, not only the ones of the page on screen.
         switchMap(result => (format === 'csv' ? this.withNames(result) : of(result))),
@@ -291,14 +337,61 @@ export class AdminAuditPageComponent {
       .subscribe({
         next: result => {
           this.saveExport(result, format);
-          this.exportNotice.set(result.truncated ? TRUNCATED_EXPORT_NOTICE : null);
+          this.exportTruncated.set(result.truncated);
           this.exporting.set(false);
         },
         error: (error: unknown) => {
-          this.exportFailure.set(describeAuditError(error));
+          this.exportError.set({ error, pdf: false });
           this.exporting.set(false);
         },
       });
+  }
+
+  /**
+   * The PDF is generated by the Backoffice (#11866): it asks for the PARAMETERS_AUDIT export with
+   * the filters applied on screen, follows the job until it ends and saves the file. The backend
+   * reads every record that matches, so the PDF has no {@link MAX_EXPORT_ROWS} cap.
+   */
+  private exportPdf(): void {
+    const filters = toExportFilters(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS);
+    this.reportExports
+      .request({ exportType: 'PARAMETERS_AUDIT', format: 'PDF', filters })
+      .pipe(
+        switchMap(job => this.reportExports.track(job.jobId).pipe(last())),
+        switchMap(job =>
+          job.status === 'COMPLETED'
+            ? this.reportExports.download(job.jobId)
+            : throwError(() => new AuditPdfJobError(job)),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: blob => {
+          this.exportService.saveBlob(blob, `${auditExportFileName()}.pdf`);
+          this.exporting.set(false);
+        },
+        error: (error: unknown) => {
+          this.exportError.set({ error, pdf: true });
+          this.exporting.set(false);
+        },
+      });
+  }
+
+  /** What went wrong with the PDF: the job, its follow-up, or the request, as the others say it. */
+  private describePdfError(error: unknown): AuditErrorView {
+    if (error instanceof AuditPdfJobError) {
+      return {
+        message: this.i18n.t('admin.backoffice.audit.export.pdfFailed'),
+        retryable: false,
+      };
+    }
+    if (error instanceof ExportFollowTimeoutError) {
+      return {
+        message: this.i18n.t('admin.backoffice.audit.export.pdfTimeout'),
+        retryable: false,
+      };
+    }
+    return describeAuditError(error, this.i18n);
   }
 
   /**

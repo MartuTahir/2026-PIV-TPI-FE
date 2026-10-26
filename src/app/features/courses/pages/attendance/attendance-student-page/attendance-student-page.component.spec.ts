@@ -112,6 +112,13 @@ describe('AttendanceStudentPageComponent', () => {
     expect(host().textContent).toContain('Mis faltas');
   });
 
+  it('explains the attendance statuses and absence alert next to the class history heading', () => {
+    const hintButton = host().querySelector('.title-row app-help-hint button');
+
+    expect(hintButton?.getAttribute('aria-label')).toBe('Ayuda: Estados y alerta de faltas');
+    expect(host().querySelector('generic-title app-help-hint')).toBeNull();
+  });
+
   it('shows the date, the type, the status and the note of each class', () => {
     const headers = Array.from(host().querySelectorAll('thead th')).map(th =>
       th.textContent?.trim(),

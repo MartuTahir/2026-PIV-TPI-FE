@@ -9,47 +9,57 @@
     </div>
 
     <generic-title [level]="1" class="account-pending-title">
-      @if (isPendingEmail()) {
-        Verificá tu email
-      } @else {
-        Cuenta en validación
-      }
+      {{
+        (isPendingEmail()
+          ? 'auth.accountPending.emailTitle'
+          : 'auth.accountPending.validatingTitle'
+        ) | t
+      }}
     </generic-title>
 
     <p class="account-pending-subtitle">
-      @if (isPendingEmail()) {
-        Tu cuenta ya fue registrada
-      } @else {
-        Ya activaste tu cuenta, pero falta un paso más
-      }
+      {{
+        (isPendingEmail()
+          ? 'auth.accountPending.emailSubtitle'
+          : 'auth.accountPending.validatingSubtitle'
+        ) | t
+      }}
     </p>
 
     <p class="account-pending-copy">
-      @if (isPendingEmail()) {
-        Abrí el enlace que enviamos a tu email y presioná el botón de activación. Si sos docente y
-        tu email está en la lista habilitada, después de verificarlo tu cuenta quedará activa sin
-        pasar por el padrón.
-      } @else {
-        El sistema de Cursos todavía tiene que validar tu padrón. Esto pasa de forma automática y no
-        hay nada que puedas hacer para acelerarlo — pero podés volver a chequear en cualquier
-        momento.
-      }
+      {{
+        (isPendingEmail() ? 'auth.accountPending.emailCopy' : 'auth.accountPending.validatingCopy')
+          | t
+      }}
     </p>
 
     @switch (checkState()) {
       @case ('still-pending') {
         <div class="account-pending-alert account-pending-alert-warning">
-          @if (isPendingEmail()) {
-            Tu email todavía no fue verificado.
-          } @else {
-            Todavía sigue pendiente. Probá de nuevo más tarde.
-          }
+          {{
+            (isPendingEmail()
+              ? 'auth.accountPending.stillPendingEmail'
+              : 'auth.accountPending.stillPending'
+            ) | t
+          }}
         </div>
       }
       @case ('now-active') {
         <div class="account-pending-alert account-pending-alert-success">
-          ¡Tu cuenta ya está activa! Iniciá sesión de nuevo para que se actualice.
+          {{ 'auth.accountPending.nowActive' | t }}
         </div>
+      }
+      @case ('error') {
+        <generic-callout
+          density="compact"
+          tone="danger"
+          [title]="'auth.accountPending.checkErrorTitle' | t"
+        >
+          <p>{{ 'auth.accountPending.checkErrorDescription' | t }}</p>
+          <generic-button action variant="secondary" size="sm" (click)="statusResource.reload()">
+            {{ 'auth.accountPending.retry' | t }}
+          </generic-button>
+        </generic-callout>
       }
     }
 
@@ -60,7 +70,7 @@
         class="account-pending-action"
         (click)="reLogin()"
       >
-        Iniciar sesión de nuevo
+        {{ 'auth.accountPending.reLogin' | t }}
       </generic-button>
     } @else {
       <generic-button
@@ -70,11 +80,12 @@
         [disabled]="checkState() === 'checking'"
         (click)="checkStatus()"
       >
-        @if (checkState() === 'checking') {
-          Verificando…
-        } @else {
-          Verificar estado
-        }
+        {{
+          (checkState() === 'checking'
+            ? 'auth.accountPending.checking'
+            : 'auth.accountPending.check'
+          ) | t
+        }}
       </generic-button>
       <generic-button
         variant="ghost"
@@ -82,7 +93,7 @@
         class="account-pending-action"
         (click)="requestLogout()"
       >
-        Cerrar sesión
+        {{ 'auth.accountPending.logout' | t }}
       </generic-button>
     }
   </div>

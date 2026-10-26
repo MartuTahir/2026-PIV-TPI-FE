@@ -30,9 +30,10 @@ describe('language registry', () => {
     expect(javascript.scaffolding.map(file => file.path)).toEqual([
       'package.json',
       'README.md',
+      'vitest.config.js',
       'src/index.js',
       'visible/index.test.js',
-      'tests/hidden/index.test.js',
+      'tests/hidden/index.spec.js',
     ]);
     expect(
       (JSON.parse(javascript.setupContent('pom')) as { scripts: { test: string } }).scripts.test,
@@ -41,10 +42,44 @@ describe('language registry', () => {
     expect(javascript.setupPath('test-private', 'sum.spec.js')).toBe('tests/hidden/sum.spec.js');
     expect(javascript.setupContent('test-private')).toContain("'../../src/index.js'");
     expect(authoringTemplatePaths(javascript)['public-test']).toBe('visible/index.test.js');
+    expect(authoringTemplatePaths(javascript)['private-test']).toBe('tests/hidden/index.spec.js');
     for (const extension of ['js', 'mjs', 'cjs'])
       expect(monacoLanguageForPath(`src/index.${extension}`)).toBe('javascript');
     expect(monacoLanguageForPath('pom.xml')).toBe('xml');
     expect(monacoLanguageForPath('Main.java')).toBe('java');
+  });
+
+  it('resolves frontend paths to their Monaco language identifiers', () => {
+    const frontendLanguages = [
+      ['frontend/src/Main.java', 'java'],
+      ['frontend/package.json', 'json'],
+      ['frontend/angular.json', 'json'],
+      ['frontend/src/main.ts', 'typescript'],
+      ['frontend/src/app/app.component.ts', 'typescript'],
+      ['frontend/src/main.js', 'javascript'],
+      ['frontend/src/index.html', 'html'],
+      ['frontend/src/styles.css', 'css'],
+      ['frontend/src/styles.scss', 'scss'],
+      ['frontend/README.md', 'markdown'],
+      ['frontend/config.yml', 'yaml'],
+      ['frontend/config.yaml', 'yaml'],
+      ['frontend/src/assets/logo.xml', 'xml'],
+      ['frontend/src/generated.asset', 'plaintext'],
+    ] as const;
+
+    for (const [path, language] of frontendLanguages) {
+      expect(monacoLanguageForPath(path)).toBe(language);
+    }
+  });
+
+  it('lays out an SQL challenge as a statement, a starter and no project', () => {
+    const sql = languageDefinition('SQL');
+    expect(sql.label).toBe('SQL');
+    expect(sql.monacoId).toBe('sql');
+    expect(sql.scaffolding.map(file => file.path)).toEqual(['README.md', 'starter.sql']);
+    expect(sql.gradingProfile).toBeNull();
+    expect(monacoLanguageForPath('starter.sql')).toBe('sql');
+    expect(validLanguageTestPath('tests/answer-key.yml', sql)).toBe(true);
   });
 
   it('rejects misplaced JavaScript tests and non-test files in test folders', () => {

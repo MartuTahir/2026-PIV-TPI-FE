@@ -1,7 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -22,6 +24,7 @@ import {
   COMMUNITY_ATTACHMENT_EXTENSIONS,
   COMMUNITY_ATTACHMENT_MAX_BYTES,
   COMMUNITY_ATTACHMENT_MAX_COUNT,
+  isImageFile,
 } from '../../data-access/community-attachments';
 import { AttachmentUploadItem } from '../../data-access/community.models';
 
@@ -44,6 +47,7 @@ import { AttachmentUploadItem } from '../../data-access/community.models';
 })
 export class PostAttachmentUploadComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly objectUrls = new Map<string, string>();
 
   /** Current selected upload queue, including per-file validation and transfer state. */
   readonly items = input<readonly AttachmentUploadItem[]>([]);
@@ -72,6 +76,9 @@ export class PostAttachmentUploadComponent {
   /** Emits a failed queue item's id for a retry in an existing thread. */
   readonly retryRequested = output<string>();
 
+  /** Local thumbnails of the queued image files, by queue item id, drawn before they are uploaded. */
+  readonly previews = signal<ReadonlyMap<string, string>>(new Map());
+
   readonly pickerOpen = signal(false);
   readonly pickerFiles = signal<File[]>([]);
   readonly acceptedExtensions = COMMUNITY_ATTACHMENT_EXTENSIONS.join(',');
@@ -86,6 +93,13 @@ export class PostAttachmentUploadComponent {
   );
   readonly maxSizeHint = (maxSizeMb: number): string =>
     this.i18n.t('community.attachments.maxSizeHint', { maxSizeMb });
+  readonly rejectionMessage = (name: string, maxSizeMb: number): string =>
+    this.i18n.t('community.attachments.rejectionMessage', { name, maxSizeMb });
+
+  constructor() {
+    effect(() => this.syncPreviews(this.items()));
+    inject(DestroyRef).onDestroy(() => this.revokeAll());
+  }
 
   /** Emits the confirmed picker selection and resets modal state for the next use. */
   confirmSelection(): void {
@@ -118,5 +132,37 @@ export class PostAttachmentUploadComponent {
   /** Converts the queue status into its translated textual representation. */
   statusKey(item: AttachmentUploadItem): string {
     return `community.attachments.status.${item.status}`;
+  }
+
+  /** Creates an object URL for each new image file and revokes the ones whose item left the queue. */
+  private syncPreviews(items: readonly AttachmentUploadItem[]): void {
+    if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+      return;
+    }
+    const live = new Set(items.map(item => item.id));
+    let changed = false;
+    for (const [id, url] of this.objectUrls) {
+      if (!live.has(id)) {
+        URL.revokeObjectURL(url);
+        this.objectUrls.delete(id);
+        changed = true;
+      }
+    }
+    for (const item of items) {
+      if (!this.objectUrls.has(item.id) && isImageFile(item.file)) {
+        this.objectUrls.set(item.id, URL.createObjectURL(item.file));
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.previews.set(new Map(this.objectUrls));
+    }
+  }
+
+  private revokeAll(): void {
+    for (const url of this.objectUrls.values()) {
+      URL.revokeObjectURL(url);
+    }
+    this.objectUrls.clear();
   }
 }

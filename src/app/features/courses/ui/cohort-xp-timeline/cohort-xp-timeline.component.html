@@ -1,0 +1,54 @@
+@if (state() === 'error') {
+  @if (forbidden()) {
+    <app-error-state
+      [title]="'dashboards.course.summary.xp.forbidden.title' | t"
+      [description]="'dashboards.course.summary.xp.forbidden.description' | t"
+    />
+  } @else {
+    <app-error-state
+      [title]="'dashboards.course.summary.xp.error.title' | t"
+      [description]="'dashboards.course.summary.xp.error.description' | t"
+      [retryLabel]="'common.actions.retry' | t"
+      (retry)="retry.emit()"
+    />
+  }
+} @else {
+  <app-cohort-summary-section
+    [attr.aria-busy]="state() === 'loading'"
+    icon="star"
+    [title]="'dashboards.course.summary.xp.title' | t"
+    [summary]="summary()"
+    [(open)]="open"
+  >
+    @if (periodParams(); as period) {
+      <p class="note">{{ 'dashboards.course.summary.xp.period' | t: period }}</p>
+      @if (hasBeenOpened()) {
+        <app-dashboard-accessible-chart
+          chartType="line"
+          [caption]="caption()"
+          [chartData]="chartData()"
+          [tableData]="tableData()"
+          [valueFormat]="valueFormat()"
+          [height]="chartHeight"
+        />
+      }
+    } @else if (emptyKey(); as reason) {
+      <generic-empty-state
+        [title]="'dashboards.course.summary.xp.' + reason + '.title' | t"
+        [description]="'dashboards.course.summary.xp.' + reason + '.description' | t"
+      />
+    } @else {
+      <generic-skeleton />
+    }
+    @if (generatedAt(); as updated) {
+      <p class="note updated">
+        {{ 'dashboards.course.summary.xp.updatedAt' | t: { date: updated } }}
+      </p>
+    }
+  </app-cohort-summary-section>
+  @if (state() === 'loading') {
+    <span class="tpi-sr-only" role="status">
+      {{ 'dashboards.course.summary.xp.loading' | t }}
+    </span>
+  }
+}

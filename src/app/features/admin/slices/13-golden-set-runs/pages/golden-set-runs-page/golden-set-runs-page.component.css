@@ -12,37 +12,23 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
 }
 
-.intro {
-  display: grid;
+/* The title may wrap at narrow widths, so the help never falls off the screen. */
+.title-row {
+  display: flex;
+  align-items: center;
   gap: var(--space-1);
   min-width: 0;
 }
 
-.lede,
 .hint {
   max-width: 70ch;
   margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
-.hint {
   font-size: var(--fs-small);
-}
-
-.help {
-  display: grid;
-  gap: var(--space-1);
-  padding-left: var(--space-4);
-  margin: 0;
   color: var(--tpi-text-secondary);
-}
-
-.retry-action {
-  margin-top: var(--space-2);
 }
 
 .detail,
@@ -55,4 +41,56 @@
 .verdict {
   justify-items: start;
   gap: var(--space-2);
+}
+
+.candidates {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* The evaluator in use and the chosen candidate, side by side when there is room. */
+.models {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.models div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.models dt {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.models dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.model-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.chat,
+.chat-actions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.chat-actions {
+  justify-items: end;
+}
+
+.answer {
+  margin: 0;
+  white-space: pre-wrap;
 }

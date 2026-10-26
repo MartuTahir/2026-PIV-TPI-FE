@@ -69,6 +69,19 @@ describe('PurchaseButtonComponent', () => {
     expect(host.querySelector('button')?.textContent).toContain('Comprar');
   });
 
+  it('shows a spinner next to the same label while processing and removes it afterwards', () => {
+    const button = (): HTMLButtonElement | null => host.querySelector('button');
+    expect(button()?.querySelector('generic-spinner')).toBeNull();
+
+    setInput('processing', true);
+    expect(button()?.querySelector('generic-spinner')).not.toBeNull();
+    expect(button()?.textContent).toContain('Comprar');
+
+    setInput('processing', false);
+    expect(button()?.querySelector('generic-spinner')).toBeNull();
+    expect(button()?.textContent).toContain('Comprar');
+  });
+
   it('re-enables the button once the order leaves PROCESSING', () => {
     setInput('processing', true);
     setInput('processing', false);

@@ -88,8 +88,11 @@ export interface UpdateCohortConfigurationRequest {
   startDate?: string;
   endDate?: string;
   aiEnabled?: boolean;
-  organization?: string;
-  gitOrganization?: string;
+  /**
+   * Persisted practical-authoring preference. Omit it to keep the stored value; the backend
+   * authorizes authoring only when this and `aiEnabled` are both explicitly true.
+   */
+  authoringEnabled?: boolean;
   settings?: CohortSettingsChanges;
 }
 

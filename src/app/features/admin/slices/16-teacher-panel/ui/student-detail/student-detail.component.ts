@@ -21,9 +21,10 @@ import {
   GenericXpBar,
 } from '@2026-p4-fe/ui';
 
-import { StudentRowView } from '../../data-access/teacher-panel.view';
+import { StudentRowView, livesSourceNoteKey } from '../../data-access/teacher-panel.view';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../../core/i18n';
+import { TeacherPanelLivesHeartsComponent } from '../lives-hearts/lives-hearts.component';
 
 /**
  * Everything the panel knows about one student (HU12), in a dialog: who they are, their challenges
@@ -45,6 +46,7 @@ import { TPipe } from '../../../../../../core/i18n';
     GenericProgress,
     GenericTextarea,
     GenericXpBar,
+    TeacherPanelLivesHeartsComponent,
     TPipe,
   ],
   templateUrl: './student-detail.component.html',
@@ -54,6 +56,12 @@ import { TPipe } from '../../../../../../core/i18n';
 export class TeacherPanelStudentDetailComponent {
   /** Student to show; the dialog is open while there is one. */
   readonly row = input<StudentRowView | null>(null);
+
+  /** Whether the full progress of the student can be opened (it needs the course to be known). */
+  readonly canOpenProgress = input<boolean>(false);
+
+  /** Emitted when the teacher asks to open the full progress of the student. */
+  readonly openProgress = output<void>();
 
   /** Emits when the user closes the dialog. */
   readonly closed = output<void>();
@@ -90,6 +98,9 @@ export class TeacherPanelStudentDetailComponent {
 
   /** Remaining characters for the reason input. */
   readonly remainingChars = computed(() => 500 - this.noticeReason().length);
+
+  /** i18n key of the note that says the hearts follow a maximum that is not the course's own. */
+  readonly livesSourceNote = computed(() => livesSourceNoteKey(this.row()?.livesSource));
 
   constructor() {
     effect(() => {

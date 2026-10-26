@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, type ParamMap, Router, convertToParamMap } from '@angular/router';
@@ -5,7 +6,7 @@ import { ActivatedRoute, type ParamMap, Router, convertToParamMap } from '@angul
 import { BehaviorSubject, type Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { GenericPagination, GenericViewToggle } from '@2026-p4-fe/ui';
+import { GenericPagination, GenericTabs } from '@2026-p4-fe/ui';
 
 import {
   HttpGenericService,
@@ -13,8 +14,8 @@ import {
 } from '../../../../core/http/http-generic.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
-import { HISTORY_VIEW_KEY } from '../../data-access/history-view-preference';
 import type {
   NotificationCategoriesResponse,
   UserNotification,
@@ -25,6 +26,9 @@ import {
   NOTIFICATION_EVENT_SOURCE_FACTORY,
   NotificationsService,
 } from '../../data-access/services/notifications.service';
+import type { ExternalInvitation } from '../../data-access/models/external-invitations.model';
+import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
+import { PersonalPreferencesService } from '../../data-access/services/personal-preferences.service';
 import { HISTORY_PAGE_SIZE, NotificationsPageComponent } from './notifications-page.component';
 
 class FakeEventSource {
@@ -66,6 +70,17 @@ class HttpStub {
     return of(body as T);
   }
 
+  /** Idle resource for the queries the page pulls in (system settings, managed cohorts). */
+  resource(): unknown {
+    return {
+      value: signal(undefined),
+      hasValue: () => false,
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: vi.fn(),
+    };
+  }
+
   patch<T>(): Observable<T> {
     return of(undefined as T);
   }
@@ -95,6 +110,16 @@ describe('NotificationsPageComponent', () => {
   let queryParams: BehaviorSubject<ParamMap>;
   let router: { navigate: ReturnType<typeof vi.fn>; navigateByUrl: ReturnType<typeof vi.fn> };
 
+  let roles: string[];
+  let pendingInvitations: ExternalInvitation[];
+  let invitationsApi: {
+    pending: () => unknown;
+    managedCourses: () => unknown;
+    accept: ReturnType<typeof vi.fn>;
+    decline: ReturnType<typeof vi.fn>;
+    reloads: number;
+  };
+
   function create(params: Record<string, string> = {}): void {
     queryParams = new BehaviorSubject(convertToParamMap(params));
     TestBed.configureTestingModule({
@@ -114,8 +139,21 @@ describe('NotificationsPageComponent', () => {
             snapshot: { queryParamMap: queryParams.value },
           },
         },
-        { provide: ToastService, useValue: { info: (): string => '' } },
+        { provide: ToastService, useValue: { info: (): string => '', warning: (): string => '' } },
+        {
+          provide: PersonalPreferencesService,
+          useValue: {
+            createPreferencesResource: (): Record<string, () => unknown> => ({
+              value: (): undefined => undefined,
+              isLoading: (): boolean => true,
+              error: (): undefined => undefined,
+              reload: (): void => undefined,
+            }),
+          },
+        },
         provideSpanishI18n(),
+        { provide: TokenStoreService, useValue: { roles: (): string[] => roles } },
+        { provide: ExternalInvitationsService, useValue: invitationsApi },
       ],
     });
     fixture = TestBed.createComponent(NotificationsPageComponent);
@@ -132,11 +170,31 @@ describe('NotificationsPageComponent', () => {
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
     };
-    try {
-      localStorage.removeItem(HISTORY_VIEW_KEY);
-    } catch {
-      // Storage may be unavailable in the test runner.
-    }
+    roles = [];
+    pendingInvitations = [];
+    invitationsApi = {
+      pending: (): Record<string, () => unknown> => ({
+        value: (): ExternalInvitation[] => pendingInvitations,
+        isLoading: (): boolean => false,
+        error: (): undefined => undefined,
+        reload: (): void => {
+          invitationsApi.reloads++;
+        },
+      }),
+      managedCourses: (): Record<string, () => unknown> => ({
+        value: signal([]),
+        isLoading: (): boolean => false,
+        error: (): undefined => undefined,
+        reload: (): void => undefined,
+      }),
+      accept: vi.fn().mockReturnValue(of({ invite_url: 'https://t.me/+curso' })),
+      decline: vi.fn().mockReturnValue(of(undefined)),
+      reloads: 0,
+    };
+  });
+
+  it('pages by ten', () => {
+    expect(HISTORY_PAGE_SIZE).toBe(10);
   });
 
   it('loads the page and filters written in the URL', () => {
@@ -210,50 +268,67 @@ describe('NotificationsPageComponent', () => {
     expect(fixture.debugElement.query(By.directive(GenericPagination))).toBeNull();
   });
 
-  it('switches between list and cards and remembers the choice', () => {
+  it('groups the notices of a page by day, with the unread count of each day', () => {
+    const today = new Date();
+    http.items = [
+      notification('a', { createdAt: today.toISOString() }),
+      notification('b', { createdAt: today.toISOString(), isRead: true }),
+    ];
+    create();
+
+    const days = host().querySelectorAll('.history-day');
+    expect(days.length).toBe(1);
+    expect(days[0].querySelector('.history-day-label')?.textContent).toContain('hoy');
+    expect(days[0].querySelector('.history-day-unread')?.textContent).toContain('1 sin leer');
+    expect(days[0].querySelectorAll('app-notification-card').length).toBe(2);
+  });
+
+  it('has no cards/list switch and no scroll of its own', () => {
     http.items = [notification('a')];
     create();
-    expect(host().querySelector('.history-list.history-cards')).toBeNull();
 
-    fixture.debugElement
-      .query(By.directive(GenericViewToggle))
-      .triggerEventHandler('modeChange', 'cards');
+    expect(host().querySelector('generic-view-toggle')).toBeNull();
+    expect(host().querySelector('.history-list.history-cards')).toBeNull();
+  });
+
+  it('shows the history tab with the unread count and opens the channel tab from the URL', () => {
+    create();
+    const tabs = fixture.debugElement.query(By.directive(GenericTabs))
+      .componentInstance as GenericTabs;
+    expect(tabs.tabs().map(tab => tab.id)).toEqual(['history', 'channels']);
+    expect(tabs.activeId()).toBe('history');
+
+    queryParams.next(convertToParamMap({ tab: 'channels' }));
     fixture.detectChanges();
 
-    expect(host().querySelector('.history-list.history-cards')).not.toBeNull();
-    let saved: string | null = 'cards';
-    try {
-      saved = localStorage.getItem(HISTORY_VIEW_KEY);
-    } catch {
-      // Storage may be unavailable in the test runner.
-    }
-    expect(saved).toBe('cards');
+    expect(host().querySelector('app-notification-channels')).not.toBeNull();
+    expect(host().querySelector('app-notification-filters')).toBeNull();
   });
 
-  it('says nothing matches the filters and offers to clear them', () => {
-    create({ unread: '1' });
-
-    expect(host().textContent).toContain('Ninguna notificación coincide');
-    fixture.componentInstance.clearFilters();
-    const [, extras] = router.navigate.mock.calls.at(-1) as [unknown[], Record<string, unknown>];
-    expect((extras['queryParams'] as Record<string, unknown>)['unread']).toBeNull();
-  });
-
-  it('offers one clear button with the number of active filters, in the results bar', () => {
-    http.items = [notification('a')];
-    create({ unread: '1' });
-
-    const clear = host().querySelector('app-list-filter-bar .clear');
-    expect(clear?.textContent).toContain('(1)');
-    // The filters panel no longer carries its own clear button.
-    expect(host().querySelector('app-notification-filters .filters-clear')).toBeNull();
-  });
-
-  it('groups the filters in one panel', () => {
-    http.items = [notification('a')];
+  it('keeps the tab in the URL when another one is picked', () => {
     create();
 
-    expect(host().querySelector('.history-filters-panel app-notification-filters')).not.toBeNull();
+    fixture.debugElement
+      .query(By.directive(GenericTabs))
+      .triggerEventHandler('tabChange', { id: 'channels', label: 'Configuración de canales' });
+
+    const [, extras] = router.navigate.mock.calls.at(-1) as [unknown[], Record<string, unknown>];
+    expect(extras['queryParams']).toEqual({ tab: 'channels' });
+    expect(extras['queryParamsHandling']).toBe('merge');
+  });
+
+  it('says there are no unread notifications and nothing else', () => {
+    create({ unread: '1' });
+
+    expect(host().textContent).toContain('No tienen notificaciones sin leer');
+    expect(host().textContent).not.toContain('Limpiar filtros');
+  });
+
+  it('does not offer a clear button next to the filters', () => {
+    http.items = [notification('a')];
+    create({ unread: '1' });
+
+    expect(host().querySelector('app-notification-filters .filters-clear')).toBeNull();
   });
 
   it('shows the plain empty state when there are no filters', () => {
@@ -283,15 +358,89 @@ describe('NotificationsPageComponent', () => {
     create();
 
     expect(host().querySelector('.category-badge')?.textContent).toContain('Mensajes');
-    // The count is a chip next to the title, not a line under the filters.
-    expect(host().querySelector('.history-header .history-count')?.textContent).toContain(
-      '1 resultado',
-    );
-    expect(host().querySelector('app-list-filter-bar .results-count')?.textContent).toBe('');
-    // The filters and the view toggle sit inside the shared filter bar, in its search region.
-    const bar = host().querySelector('app-list-filter-bar [role="search"]');
-    expect(bar?.querySelector('app-notification-filters')).not.toBeNull();
-    expect(bar?.querySelector('generic-view-toggle')).not.toBeNull();
+    expect(host().querySelector('[role="status"]')?.textContent).toContain('1 resultado');
+  });
+
+  describe('invitations tab', () => {
+    const telegram: ExternalInvitation = {
+      course_id: 'course-1',
+      course_name: 'Programación II',
+      channel: 'TELEGRAM',
+      invite_url: 'https://t.me/+curso',
+      invited_at: new Date().toISOString(),
+    };
+    const discord: ExternalInvitation = {
+      ...telegram,
+      channel: 'DISCORD',
+      invite_url: 'https://discord.gg/curso',
+    };
+
+    function tabIds(): string[] {
+      const tabs = fixture.debugElement.query(By.directive(GenericTabs))
+        .componentInstance as GenericTabs;
+      return tabs.tabs().map(tab => tab.id);
+    }
+
+    it('is offered to students with the count of pending invitations, one per group', () => {
+      roles = ['STUDENT'];
+      pendingInvitations = [telegram, discord];
+      create({ tab: 'invitations' });
+
+      const tabs = fixture.debugElement.query(By.directive(GenericTabs))
+        .componentInstance as GenericTabs;
+      expect(tabIds()).toEqual(['history', 'channels', 'invitations']);
+      expect(tabs.tabs()[2].count).toBe(2);
+      expect(host().querySelectorAll('app-invitation-list article').length).toBe(2);
+      expect(host().textContent).toContain('Grupo de Telegram de Programación II');
+      expect(host().textContent).toContain('Servidor de Discord de Programación II');
+    });
+
+    it('opens the group, records the acceptance and hides that invitation only', () => {
+      roles = ['STUDENT'];
+      pendingInvitations = [telegram, discord];
+      create({ tab: 'invitations' });
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+
+      fixture.componentInstance.acceptInvitation(telegram);
+      fixture.detectChanges();
+
+      expect(open).toHaveBeenCalledWith('https://t.me/+curso', '_blank', 'noopener,noreferrer');
+      expect(invitationsApi.accept).toHaveBeenCalledWith('course-1', 'TELEGRAM');
+      expect(host().querySelectorAll('app-invitation-list article').length).toBe(1);
+      expect(invitationsApi.reloads).toBe(1);
+      open.mockRestore();
+    });
+
+    it('declines without opening anything', () => {
+      roles = ['STUDENT'];
+      pendingInvitations = [discord];
+      create({ tab: 'invitations' });
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+
+      fixture.componentInstance.declineInvitation(discord);
+      fixture.detectChanges();
+
+      expect(open).not.toHaveBeenCalled();
+      expect(invitationsApi.decline).toHaveBeenCalledWith('course-1', 'DISCORD');
+      expect(host().textContent).toContain('No tenés invitaciones pendientes');
+      open.mockRestore();
+    });
+
+    it('shows the invitation manager to professors', () => {
+      roles = ['PROFESSOR'];
+      create({ tab: 'invitations' });
+
+      expect(host().querySelector('app-invitation-manager')).not.toBeNull();
+      expect(host().querySelector('app-invitation-list')).toBeNull();
+    });
+
+    it('is not offered to other roles, and its URL falls back to the history', () => {
+      roles = ['ADMIN'];
+      create({ tab: 'invitations' });
+
+      expect(tabIds()).toEqual(['history', 'channels']);
+      expect(host().querySelector('app-notification-filters')).not.toBeNull();
+    });
   });
 
   describe('onNotificationSelected (single owner of navigation)', () => {
@@ -333,6 +482,20 @@ describe('NotificationsPageComponent', () => {
         courseId: '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30',
         messageId: 'aa0e8400-e29b-41d4-a716-446655440000',
       });
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('opens the chat panel on its list for a message request', () => {
+      create();
+      const chatPanel = TestBed.inject(ChatPanelStateService);
+      chatPanel.setAvailable(true);
+
+      fixture.componentInstance.onNotificationSelected(
+        notification('request', { targetUrl: '/chat/requests' }),
+      );
+
+      expect(chatPanel.isOpen()).toBe(true);
+      expect(chatPanel.pendingTarget()).toBeNull();
       expect(router.navigateByUrl).not.toHaveBeenCalled();
     });
 

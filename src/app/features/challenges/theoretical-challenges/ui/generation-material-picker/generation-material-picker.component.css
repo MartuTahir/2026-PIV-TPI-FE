@@ -1,0 +1,57 @@
+:host {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.hint:empty {
+  display: none;
+}
+
+.documents {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One line per document: the checkbox and, once chosen, its page range beside it. */
+.document {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2) var(--space-4);
+}
+
+.document-check {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.pages {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--space-2);
+}
+
+.pages generic-input {
+  inline-size: 7rem;
+}
+
+/* A long catalog scrolls inside its own box instead of pushing the rest of the form. */
+.catalog {
+  max-block-size: 22rem;
+  overflow-y: auto;
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+}
+
+.catalog:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}

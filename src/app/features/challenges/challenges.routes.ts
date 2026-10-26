@@ -5,6 +5,7 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
 import { ChallengeListPageComponent } from './pages/challenge-list-page/challenge-list-page.component';
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
+import { theoreticalTrackingGuard } from './theoretical-challenges/data-access/theoretical-tracking.guard';
 import { unsavedChangesGuard } from './data-access/unsaved-changes.guard';
 
 /**
@@ -57,6 +58,16 @@ export const CHALLENGES_ROUTES: Routes = [
           ),
       },
       {
+        // Read-only staff preview (#302): no attempt, no lives, no items.
+        path: ':challengeId/preview',
+        canMatch: [permissionGuard('previewChallenges')],
+        title: () => inject(I18nPort).t('challengePreview.title'),
+        loadComponent: () =>
+          import('./pages/challenge-preview-page/challenge-preview-page.component').then(
+            m => m.ChallengePreviewPageComponent,
+          ),
+      },
+      {
         path: ':challengeId/edit',
         canMatch: [permissionGuard('authorChallenges')],
         canDeactivate: [unsavedChangesGuard],
@@ -90,6 +101,15 @@ export const CHALLENGES_ROUTES: Routes = [
         loadChildren: () =>
           import('./theoretical-challenges/theoretical-challenges.routes').then(
             m => m.THEORETICAL_CHALLENGES_ROUTES,
+          ),
+      },
+      {
+        path: ':challengeId/tracking',
+        canMatch: [permissionGuard('authorChallenges'), theoreticalTrackingGuard],
+        title: () => inject(I18nPort).t('submissionTracking.title'),
+        loadComponent: () =>
+          import('./theoretical-challenges/pages/submission-tracking-page/submission-tracking-page.component').then(
+            m => m.TheoreticalSubmissionTrackingPageComponent,
           ),
       },
       {

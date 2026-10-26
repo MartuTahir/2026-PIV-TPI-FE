@@ -1,41 +1,41 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { JsonPipe } from '@angular/common';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import { SurveysService } from '../../data-access/surveys.service';
 
 @Component({
   selector: 'app-survey-list-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [GenericEmptyState, GenericCallout, GenericButton, GenericSpinner, TPipe],
   template: `
     <section class="placeholder-page">
       <header>
-        <h2>Encuestas pendientes</h2>
-        <p>Datos de ejemplo. Reemplazar cuando exista el contrato real de la API.</p>
+        <h2>{{ 'surveys.list.title' | t }}</h2>
+        <p>{{ 'surveys.list.subtitle' | t }}</p>
       </header>
 
       @if (itemsResource.isLoading()) {
-        <generic-spinner label="Cargando datos…" />
+        <generic-spinner [label]="'surveys.list.loading' | t" />
       } @else if (itemsResource.error()) {
-        <generic-callout tone="danger" title="Error">
-          <p>No pudimos cargar los datos de esta sección.</p>
+        <generic-callout tone="danger" [title]="'surveys.list.errorTitle' | t">
+          <p>{{ 'surveys.list.loadError' | t }}</p>
           <generic-button action variant="ghost" size="sm" (click)="itemsResource.reload()">
-            Reintentar
+            {{ 'surveys.list.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else if ((itemsResource.value()?.length ?? 0) === 0) {
         <generic-empty-state
-          title="No hay elementos para mostrar"
-          description="Esta pantalla es un andamiaje de ejemplo hasta que exista el endpoint real."
+          [title]="'surveys.list.emptyTitle' | t"
+          [description]="'surveys.list.emptyDescription' | t"
         />
       } @else {
         <!-- Placeholder rendering until the real models for this feature are defined. -->
         <ul class="items-list">
           @for (item of itemsResource.value() ?? []; track $index) {
             <li>
-              <pre class="item-card">{{ item | json }}</pre>
+              <p class="item-card">{{ label(item) }}</p>
             </li>
           }
         </ul>
@@ -80,4 +80,11 @@ import { SurveysService } from '../../data-access/surveys.service';
 export class SurveyListPageComponent {
   private readonly service = inject(SurveysService);
   readonly itemsResource = this.service.items;
+
+  // ponytail: placeholder until the API contract exists; shows only a readable name, never raw ids.
+  label(item: unknown): string {
+    const { title, titulo, name, nombre } = (item ?? {}) as Record<string, unknown>;
+    const text = [title, titulo, name, nombre].find(v => typeof v === 'string' && v.trim());
+    return (text as string | undefined) ?? 'Elemento sin nombre';
+  }
 }

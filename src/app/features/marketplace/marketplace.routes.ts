@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanMatchFn, Routes } from '@angular/router';
+import { CanMatchFn, Router, Routes, UrlMatcher, UrlSegment, UrlTree } from '@angular/router';
 import { I18nPort } from '../../core/i18n';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
@@ -22,13 +22,17 @@ import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
 import { SalesSummaryPageComponent } from './pages/sales-summary-page/sales-summary-page.component';
-import { unsavedFormGuard } from './data-access/unsaved-form.guard';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page/course-goals-manage-page.component';
 import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
 import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
 import { EditGoalPageComponent } from './pages/edit-goal-page/edit-goal-page.component';
 import { CourseGoalsStudentPageComponent } from './pages/course-goals-student-page/course-goals-student-page.component';
 import { GoalDetailStudentPageComponent } from './pages/goal-detail-student-page/goal-detail-student-page.component';
+import { CourseAuctionsStudentPageComponent } from './pages/course-auctions-student-page/course-auctions-student-page.component';
+import { AuctionsManagePageComponent } from './pages/auctions-manage-page/auctions-manage-page.component';
+import { AuctionDetailManagePageComponent } from './pages/auction-detail-manage-page/auction-detail-manage-page.component';
+import { AuctionFormPageComponent } from './pages/auction-form-page/auction-form-page.component';
 
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
@@ -38,6 +42,95 @@ import { GoalDetailStudentPageComponent } from './pages/goal-detail-student-page
  */
 const canPickCatalogCohort: CanMatchFn = () =>
   inject(PermissionsService).can('manageCourseCatalog');
+
+/**
+ * The routes of one course's market management, embedded in the course shell
+ * (`/courses/:cohortId/market`), which supplies `courseId` as route data.
+ */
+export const MANAGE_COURSE_ROUTES: Routes = [
+  { path: '', pathMatch: 'full', component: CatalogManagePageComponent },
+  {
+    path: 'publish',
+    canDeactivate: [unsavedChangesGuard],
+    title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
+    component: PublishOfferPageComponent,
+  },
+  {
+    path: 'edit/:offerId',
+    canDeactivate: [unsavedChangesGuard],
+    title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
+    component: EditOfferPageComponent,
+  },
+  {
+    path: 'sales',
+    title: () => inject(I18nPort).t('marketplace.professor.nav.analysis'),
+    component: SalesSummaryPageComponent,
+  },
+  {
+    path: 'auctions',
+    title: () => inject(I18nPort).t('marketplace.professor.nav.auctions'),
+    children: [
+      { path: '', pathMatch: 'full', component: AuctionsManagePageComponent },
+      {
+        path: 'new',
+        title: () => inject(I18nPort).t('marketplace.professor.auctions.form.createTitle'),
+        canDeactivate: [unsavedChangesGuard],
+        component: AuctionFormPageComponent,
+      },
+      {
+        path: ':auctionId',
+        title: () => inject(I18nPort).t('marketplace.professor.auctions.detail.titleFallback'),
+        children: [
+          { path: '', pathMatch: 'full', component: AuctionDetailManagePageComponent },
+          {
+            path: 'edit',
+            title: () => inject(I18nPort).t('marketplace.professor.auctions.form.editTitle'),
+            canDeactivate: [unsavedChangesGuard],
+            component: AuctionFormPageComponent,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    path: 'goals',
+    title: () => inject(I18nPort).t('marketplace.goals.manage.title'),
+    children: [
+      { path: '', pathMatch: 'full', component: CourseGoalsManagePageComponent },
+      {
+        path: 'publish',
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('marketplace.goals.manage.createTitle'),
+        component: PublishGoalPageComponent,
+      },
+      {
+        path: ':goalId',
+        title: () => inject(I18nPort).t('marketplace.goals.manage.detail.titleFallback'),
+        children: [
+          { path: '', pathMatch: 'full', component: GoalDetailManagePageComponent },
+          {
+            path: 'edit',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('marketplace.goals.manage.editTitle'),
+            component: EditGoalPageComponent,
+          },
+        ],
+      },
+    ],
+  },
+];
+
+/**
+ * Matches any course management sub-path under `manage/` (`manage/:courseId` and its children)
+ * to redirect to the embedded course market at `/courses/:courseId/market/**`.
+ */
+export const manageCourseRedirectMatcher: UrlMatcher = (segments: UrlSegment[]) => {
+  if (segments.length === 0) return null;
+  return {
+    consumed: segments,
+    posParams: { courseId: segments[0] },
+  };
+};
 
 export const MARKETPLACE_ROUTES: Routes = [
   {
@@ -72,12 +165,8 @@ export const MARKETPLACE_ROUTES: Routes = [
   { path: 'course/:courseId/inventory', component: CourseInventoryPageComponent },
   {
     path: 'course/:courseId/auctions',
-    component: CourseMarketComingSoonPageComponent,
-    data: {
-      title: 'marketplace.misc.comingSoon.auctionsTitle',
-      description: 'marketplace.misc.comingSoon.auctionsDescription',
-      icon: 'clock',
-    },
+    title: () => inject(I18nPort).t('marketplace.studentAuctions.title'),
+    component: CourseAuctionsStudentPageComponent,
   },
   { path: 'course/:courseId/goals', component: CourseGoalsStudentPageComponent },
   {
@@ -115,54 +204,15 @@ export const MARKETPLACE_ROUTES: Routes = [
         data: { heading: DEFAULT_HEADING, subtitle: DEFAULT_SUBTITLE },
       },
       {
-        path: ':courseId',
-        title: () => inject(I18nPort).t('marketplace.manage.heading'),
-        children: [
-          { path: '', pathMatch: 'full', component: CatalogManagePageComponent },
-          {
-            path: 'publish',
-            canDeactivate: [unsavedFormGuard],
-            title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
-            component: PublishOfferPageComponent,
-          },
-          {
-            path: 'edit/:offerId',
-            canDeactivate: [unsavedFormGuard],
-            title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
-            component: EditOfferPageComponent,
-          },
-          {
-            path: 'sales',
-            title: () => inject(I18nPort).t('salesSummary.title'),
-            component: SalesSummaryPageComponent,
-          },
-          {
-            path: 'goals',
-            title: () => inject(I18nPort).t('marketplace.goals.manage.title'),
-            children: [
-              { path: '', pathMatch: 'full', component: CourseGoalsManagePageComponent },
-              {
-                path: 'publish',
-                canDeactivate: [unsavedFormGuard],
-                title: () => inject(I18nPort).t('marketplace.goals.manage.createTitle'),
-                component: PublishGoalPageComponent,
-              },
-              {
-                path: ':goalId',
-                title: () => inject(I18nPort).t('marketplace.goals.manage.detail.titleFallback'),
-                children: [
-                  { path: '', pathMatch: 'full', component: GoalDetailManagePageComponent },
-                  {
-                    path: 'edit',
-                    canDeactivate: [unsavedFormGuard],
-                    title: () => inject(I18nPort).t('marketplace.goals.manage.editTitle'),
-                    component: EditGoalPageComponent,
-                  },
-                ],
-              },
-            ],
-          },
-        ],
+        matcher: manageCourseRedirectMatcher,
+        redirectTo: ({ url, queryParams, fragment }): UrlTree => {
+          const courseId = url[0]?.path;
+          const rest = url.slice(1).map(s => s.path);
+          return inject(Router).createUrlTree(['/courses', courseId, 'market', ...rest], {
+            queryParams,
+            fragment: fragment ?? undefined,
+          });
+        },
       },
     ],
   },

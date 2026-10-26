@@ -1,17 +1,74 @@
-<div class="page-container">
-  <app-post-editor
-    [forums]="forums()"
-    [selectedForumId]="selectedForumId()"
-    [initialType]="initialType()"
-    [challenges]="challengesList()"
-    [initialChallengeId]="routeChallengeId()"
-    [loading]="loading()"
-    [attachmentUploads]="attachmentUploads()"
-    [postAlreadyCreated]="postAlreadyCreated()"
-    [serverError]="serverError()"
-    (submitted)="onSubmit($event)"
-    (attachmentFilesSelected)="onAttachmentFilesSelected($event)"
-    (attachmentUploadRemoved)="onAttachmentUploadRemoved($event)"
-    (cancelled)="onCancel()"
+<div class="page-container" [class.embedded]="embedded()">
+  @if (cohortId() && !embedded()) {
+    <div class="editor-top-nav">
+      <app-back-link
+        [to]="['/courses', cohortId(), 'community']"
+        [queryParams]="returnParams()"
+        [label]="'community.questionEditor.back' | t"
+      />
+    </div>
+  }
+
+  <generic-page-loading
+    [loading]="store.isLoading()"
+    [title]="'community.questionEditor.loading' | t"
   />
+  @if (!store.isLoading()) {
+    @if (store.error()) {
+      <app-error-state
+        [title]="'community.errorState.title' | t"
+        [description]="'community.errorState.description' | t"
+        [retryLabel]="'community.questionEditor.retry' | t"
+        (retry)="retry()"
+      />
+    } @else if (!store.canCreatePosts() || !forums().length) {
+      <generic-callout tone="warning">
+        {{
+          (store.isReadOnly()
+            ? 'community.questionEditor.readOnly'
+            : 'community.questionEditor.forbidden'
+          ) | t
+        }}
+      </generic-callout>
+    } @else {
+      <app-post-editor
+        [forums]="forums()"
+        [selectedForumId]="selectedForumId()"
+        [showHeader]="!embedded()"
+        [initialType]="initialType()"
+        [challenges]="challengesList()"
+        [attemptsLoading]="attemptsResource.isLoading()"
+        [attemptsFailed]="!!attemptsResource.error()"
+        (retryAttempts)="attemptsResource.reload()"
+        [initialChallengeId]="routeChallengeId()"
+        [loading]="loading()"
+        [attachmentUploads]="attachmentUploads()"
+        [postAlreadyCreated]="postAlreadyCreated()"
+        [serverError]="serverError()"
+        [fieldErrors]="fieldErrors()"
+        [tagSuggestions]="tagSuggestions()"
+        [suggestionsLoading]="tags.isLoading()"
+        [suggestionsFailed]="!!tags.error()"
+        (tagsQueryChanged)="tagPrefix.set($event)"
+        (dirtyChanged)="formDirty.set($event)"
+        (fieldChanged)="clearField($event)"
+        (retrySuggestions)="tags.reload()"
+        (submitted)="onSubmit($event)"
+        (attachmentFilesSelected)="onAttachmentFilesSelected($event)"
+        (attachmentUploadRemoved)="onAttachmentUploadRemoved($event)"
+        (cancelled)="onCancel()"
+      />
+    }
+  }
 </div>
+
+<generic-confirm-modal
+  [open]="confirmLeave()"
+  [title]="'community.questionEditor.leaveTitle' | t"
+  [message]="'community.questionEditor.leaveMessage' | t"
+  [confirmLabel]="'community.questionEditor.leaveConfirm' | t"
+  [cancelLabel]="'community.questionEditor.leaveCancel' | t"
+  [destructive]="true"
+  (confirmed)="resolveLeave(true)"
+  (cancelled)="resolveLeave(false)"
+/>

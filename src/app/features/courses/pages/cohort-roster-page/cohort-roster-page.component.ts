@@ -19,11 +19,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
+import { userErrorMessage } from '../../data-access/http-error.utils';
 import { RosterFacade } from '../../data-access/roster.facade';
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { RosterTableComponent } from '../../ui/roster-table/roster-table.component';
@@ -88,13 +88,13 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
             <generic-spinner [label]="'courses.roster.loading' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" [title]="'courses.roster.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.roster.errorTitle' | t">
             <p>
               {{ errorMessage() }}
             </p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadRoster()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -117,10 +117,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
                 [disabled]="isExporting()"
                 (click)="exportRoster()"
               >
-                {{
-                  (isExporting() ? 'courses.participants.exporting' : 'courses.participants.export')
-                    | t
-                }}
+                {{ (isExporting() ? 'courses.roster.exporting' : 'courses.roster.export') | t }}
               </generic-button>
             </div>
           }
@@ -146,19 +143,14 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
                   [disabled]="isExporting()"
                   (click)="exportRoster()"
                 >
-                  {{
-                    (isExporting()
-                      ? 'courses.participants.exporting'
-                      : 'courses.participants.export'
-                    ) | t
-                  }}
+                  {{ (isExporting() ? 'courses.roster.exporting' : 'courses.roster.export') | t }}
                 </generic-button>
               }
             </div>
           </div>
 
           @if (exportError()) {
-            <generic-callout tone="red" [title]="'courses.roster.exportErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'courses.roster.exportErrorTitle' | t">
               <p>{{ exportError() }}</p>
             </generic-callout>
           }
@@ -175,6 +167,13 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
               [pageSizeOptions]="[]"
               [total]="totalElements()"
               [noun]="'courses.roster.paginationNoun' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
             />
           }
         }
@@ -298,7 +297,8 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 export class CohortRosterPageComponent {
   readonly facade = inject(RosterFacade);
   private readonly coursesService = inject(CoursesService);
-  private readonly persistBlob = inject(BLOB_SAVER);
+  /** Saves the generated files: the shared download of core (audit #1314, B-02). */
+  private readonly exportService = inject(ExportService);
   private readonly cohortFacade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -351,15 +351,10 @@ export class CohortRosterPageComponent {
   readonly isEmpty = this.facade.isEmpty;
   readonly hasActiveSearch = this.facade.hasActiveSearch;
 
+  /** Never the backend `detail` or `title`: the code text, the agreed type text, or the screen's. */
   readonly errorMessage = computed<string>(() => {
     this.i18n.lang();
-    const err = this.error();
-    if (err instanceof ApiError) {
-      return (
-        err.problem.detail || err.problem.title || this.i18n.t('courses.roster.loadErrorFallback')
-      );
-    }
-    return this.i18n.t('courses.roster.loadError');
+    return userErrorMessage(this.error(), this.i18n, this.i18n.t('courses.roster.loadError'));
   });
 
   readonly emptyStateDescription = computed(() => {
@@ -397,16 +392,12 @@ export class CohortRosterPageComponent {
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: blob => {
-          this.persistBlob(blob, `padron-${cohortId}.csv`);
+          this.exportService.saveBlob(blob, `padron-${cohortId}.csv`);
         },
         error: (err: unknown) => {
-          if (err instanceof ApiError) {
-            this.exportError.set(
-              err.problem.detail || err.problem.title || this.i18n.t('courses.roster.exportError'),
-            );
-          } else {
-            this.exportError.set(this.i18n.t('courses.roster.exportError'));
-          }
+          this.exportError.set(
+            userErrorMessage(err, this.i18n, this.i18n.t('courses.roster.exportError')),
+          );
         },
       });
   }

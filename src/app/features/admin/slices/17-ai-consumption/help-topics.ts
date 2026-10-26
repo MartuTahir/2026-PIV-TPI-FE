@@ -7,21 +7,78 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
  * travel in the bundle.
  *
  * `monthSummary`, `monthMetrics`, `ceilingUsage` and `providersBalance` are the ones of the month
- * summary: the page heading and the three blocks under it. `estimatedAmounts` is the one of the
- * providers screen.
+ * summary: the page heading and the three blocks under it. `balanceByProvider` is the one of the
+ * providers screen and `domainUsage` the one of the domains screen; each closes with the note that
+ * the amounts are estimated, which had a help of its own before. `courseUsage` is the one of the
+ * courses and professors screen: what it shows and that its amounts are estimated. `systems` is the
+ * one of the "Systems" tab: what it gathers, how the tokens add up and what p50 / p95 mean.
  */
 export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
   Record<
-    'estimatedAmounts' | 'monthSummary' | 'monthMetrics' | 'ceilingUsage' | 'providersBalance',
+    | 'balanceByProvider'
+    | 'courseUsage'
+    | 'creditsBalance'
+    | 'creditsCourse'
+    | 'creditsUsage'
+    | 'domainUsage'
+    | 'monthSummary'
+    | 'monthMetrics'
+    | 'ceilingUsage'
+    | 'providersBalance'
+    | 'systems',
     HelpTopic
   >
 > = {
-  estimatedAmounts: {
-    id: 'estimatedAmounts',
-    titleKey: 'admin.aiConsumption.help.estimatedAmounts.title',
+  balanceByProvider: {
+    id: 'balanceByProvider',
+    titleKey: 'admin.aiConsumption.help.balanceByProvider.title',
     stepKeys: [
-      'admin.aiConsumption.help.estimatedAmounts.step1',
-      'admin.aiConsumption.help.estimatedAmounts.step2',
+      'admin.aiConsumption.help.balanceByProvider.step1',
+      'admin.aiConsumption.help.balanceByProvider.step2',
+      'admin.aiConsumption.help.balanceByProvider.step3',
+    ],
+  },
+  courseUsage: {
+    id: 'courseUsage',
+    titleKey: 'admin.aiConsumption.help.courseUsage.title',
+    stepKeys: [
+      'admin.aiConsumption.help.courseUsage.step1',
+      'admin.aiConsumption.help.courseUsage.step2',
+    ],
+  },
+  creditsBalance: {
+    id: 'creditsBalance',
+    titleKey: 'admin.aiConsumption.help.creditsBalance.title',
+    stepKeys: [
+      'admin.aiConsumption.help.creditsBalance.step1',
+      'admin.aiConsumption.help.creditsBalance.step2',
+      'admin.aiConsumption.help.creditsBalance.step3',
+    ],
+  },
+  creditsCourse: {
+    id: 'creditsCourse',
+    titleKey: 'admin.aiConsumption.help.creditsCourse.title',
+    stepKeys: [
+      'admin.aiConsumption.help.creditsCourse.step1',
+      'admin.aiConsumption.help.creditsCourse.step2',
+    ],
+  },
+  creditsUsage: {
+    id: 'creditsUsage',
+    titleKey: 'admin.aiConsumption.help.creditsUsage.title',
+    stepKeys: [
+      'admin.aiConsumption.help.creditsUsage.step1',
+      'admin.aiConsumption.help.creditsUsage.step2',
+      'admin.aiConsumption.help.creditsUsage.step3',
+    ],
+  },
+  domainUsage: {
+    id: 'domainUsage',
+    titleKey: 'admin.aiConsumption.help.domainUsage.title',
+    stepKeys: [
+      'admin.aiConsumption.help.domainUsage.step1',
+      'admin.aiConsumption.help.domainUsage.step2',
+      'admin.aiConsumption.help.domainUsage.step3',
     ],
   },
   monthSummary: {
@@ -58,6 +115,15 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.providersBalance.step1',
       'admin.aiConsumption.help.providersBalance.step2',
       'admin.aiConsumption.help.providersBalance.step3',
+    ],
+  },
+  systems: {
+    id: 'systems',
+    titleKey: 'admin.aiConsumption.help.systems.title',
+    stepKeys: [
+      'admin.aiConsumption.help.systems.step1',
+      'admin.aiConsumption.help.systems.step2',
+      'admin.aiConsumption.help.systems.step3',
     ],
   },
 };

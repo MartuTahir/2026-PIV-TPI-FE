@@ -1,8 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { ReportExportFormat } from '../../07-admin-dashboard-shell/services/report-export.models';
 
 import { CsatKpi } from './csat-kpi.models';
@@ -68,24 +69,33 @@ export function kpiExportFileName(
 export class KpiDashboardService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Platform KPIs: consolidated first, then one entry per course. */
+  /**
+   * Platform KPIs: consolidated first, then one entry per course. Both screens that read them (the
+   * KPI dashboard and the overview) tell a failure themselves, so no global toast repeats it.
+   */
   readonly platformKpis: HttpResourceRef<CsatKpi[] | undefined> = this.httpService.resource<
     CsatKpi[]
-  >(() => KPI_ENDPOINT);
+  >(() => ({ url: KPI_ENDPOINT, context: new HttpContext().set(SKIP_ERROR_TOAST, true) }));
 
   /** The KPIs of each course: the platform view without its consolidated entry. */
-  readonly courseKpis = computed<CsatKpi[]>(() =>
-    (this.platformKpis.value() ?? []).filter(
+  readonly courseKpis = computed<CsatKpi[]>(() => {
+    if (!this.platformKpis.hasValue()) {
+      return [];
+    }
+    return (this.platformKpis.value() ?? []).filter(
       (entry): entry is CsatKpi & { courseId: string } =>
         entry.courseId !== null && entry.courseId !== 'ALL',
-    ),
-  );
+    );
+  });
 
   /**
    * Consolidated CSAT KPIs of the whole platform: the first entry of the
    * platform view, whose course id "ALL" is the platform marker.
    */
   readonly kpi = computed<CsatKpi | null>(() => {
+    if (!this.platformKpis.hasValue()) {
+      return null;
+    }
     const list = this.platformKpis.value() ?? [];
     const consolidated =
       list.find(entry => entry.courseId === null || entry.courseId === 'ALL') ?? list[0] ?? null;

@@ -2,7 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { CourseAttempt, ChallengeCourseAssignment, StudentInfo } from './student-attempts.models';
+import { ChallengeCourseAssignment, StudentInfo } from './student-attempts.models';
 import { StudentAttemptsService, buildStudentDirectory } from './student-attempts.service';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { RosterStudent } from '../../courses/data-access/roster.models';
@@ -25,45 +25,6 @@ describe('StudentAttemptsService', () => {
   });
 
   afterEach(() => http.verify());
-
-  it('fetches attempts with snake_case conversion and parameters', () => {
-    let result: CourseAttempt[] | undefined;
-    service.getAttempts('course-1', 'challenge-1', 'COMPLETED').subscribe(attempts => {
-      result = attempts;
-    });
-
-    const req = http.expectOne(
-      '/api/engine-challenge/courses/course-1/challenges/challenge-1/attempts?status=COMPLETED',
-    );
-    expect(req.request.method).toBe('GET');
-
-    req.flush([
-      {
-        attempt_id: 'att-1',
-        student_id: 'stud-1',
-        course_id: 'course-1',
-        challenge_id: 'challenge-1',
-        attempt_number: 1,
-        status: 'COMPLETED',
-        started_at: '2026-10-10T10:00:00Z',
-        submitted_at: '2026-10-10T10:30:00Z',
-        completed_at: '2026-10-10T10:35:00Z',
-        duration_minutes: 35,
-        score: 90,
-        effective_score: 85,
-        verdict: 'PASSED',
-        late: false,
-        closure_reason: null,
-      },
-    ]);
-
-    expect(result).toBeDefined();
-    expect(result?.length).toBe(1);
-    expect(result?.[0].attemptId).toBe('att-1');
-    expect(result?.[0].durationMinutes).toBe(35);
-    expect(result?.[0].effectiveScore).toBe(85);
-    expect(result?.[0].verdict).toBe('PASSED');
-  });
 
   it('resolves the assigned courses from the roadmap endpoint and enriches their names', () => {
     let result: ChallengeCourseAssignment[] | undefined;
@@ -119,11 +80,11 @@ describe('StudentAttemptsService', () => {
 
     expect(result).toEqual([
       { courseId: 'course-2', courseName: 'Programación III' },
-      { courseId: 'course-3', courseName: 'course-3' },
+      { courseId: 'course-3' },
     ]);
   });
 
-  it('falls back to the shortened course id when the cohort is not in the user Cohorts', () => {
+  it('leaves courseName undefined when the cohort is not in the user Cohorts', () => {
     let result: ChallengeCourseAssignment[] | undefined;
     service.getChallengeAssignedCourses('challenge-1').subscribe(courses => (result = courses));
 
@@ -135,12 +96,10 @@ describe('StudentAttemptsService', () => {
       .expectOne('/api/course/course-cohorts/me?page=0&size=100')
       .flush(cohortPage([{ id: 'other-course', courseBaseName: 'Otro curso' }]));
 
-    expect(result).toEqual([
-      { courseId: 'dafa123c-89f5-4721-922b-ac286923a11c', courseName: 'dafa123c' },
-    ]);
+    expect(result).toEqual([{ courseId: 'dafa123c-89f5-4721-922b-ac286923a11c' }]);
   });
 
-  it('keeps the assignments with a shortened id when the Cohorts lookup fails', () => {
+  it('keeps the assignments without courseName when the Cohorts lookup fails', () => {
     let result: ChallengeCourseAssignment[] | undefined;
     let failed = false;
     service.getChallengeAssignedCourses('challenge-1').subscribe({
@@ -156,9 +115,7 @@ describe('StudentAttemptsService', () => {
       .flush({}, { status: 500, statusText: 'Server Error' });
 
     expect(failed).toBe(false);
-    expect(result).toEqual([
-      { courseId: '11111111-2222-3333-4444-555555555555', courseName: '11111111' },
-    ]);
+    expect(result).toEqual([{ courseId: '11111111-2222-3333-4444-555555555555' }]);
   });
 
   it('reports a roadmap failure instead of treating it as no assignments', () => {
@@ -384,7 +341,7 @@ describe('StudentAttemptsService', () => {
 
   it('resolves the directory from the enrollments and roster endpoints', () => {
     let result: Map<string, StudentInfo> | undefined;
-    service.getCourseStudents('course-1').subscribe(directory => (result = directory));
+    service.getCourseStudents('course-1').subscribe(res => (result = res.directory));
 
     http.expectOne('/api/course/course-cohorts/course-1/enrollments?page=0&size=100').flush({
       content: [
@@ -437,7 +394,7 @@ describe('StudentAttemptsService', () => {
     let result: Map<string, StudentInfo> | undefined;
     let failed = false;
     service.getCourseStudents('course-1').subscribe({
-      next: directory => (result = directory),
+      next: res => (result = res.directory),
       error: () => (failed = true),
     });
 
@@ -474,11 +431,15 @@ describe('StudentAttemptsService', () => {
     });
   });
 
-  it('falls back to the demo directory when both sources fail, without throwing', () => {
+  it('reports both sources as failed without throwing when both fail', () => {
     let result: Map<string, StudentInfo> | undefined;
     let failed = false;
+    let flags: { enrollmentsFailed: boolean; rosterFailed: boolean } | undefined;
     service.getCourseStudents('course-1').subscribe({
-      next: directory => (result = directory),
+      next: res => {
+        result = res.directory;
+        flags = { enrollmentsFailed: res.enrollmentsFailed, rosterFailed: res.rosterFailed };
+      },
       error: () => (failed = true),
     });
 
@@ -491,6 +452,7 @@ describe('StudentAttemptsService', () => {
 
     expect(failed).toBe(false);
     expect(result?.size).toBe(0);
+    expect(flags).toEqual({ enrollmentsFailed: true, rosterFailed: true });
   });
 
   function cohortPage(cohorts: { id: string; courseBaseName?: string }[]): Record<string, unknown> {

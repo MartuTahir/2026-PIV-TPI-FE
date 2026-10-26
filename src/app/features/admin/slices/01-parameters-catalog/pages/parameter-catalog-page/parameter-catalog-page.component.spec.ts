@@ -9,6 +9,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -25,6 +26,7 @@ import { ParametersService } from '../../data-access/parameters.service';
 import { ParameterHistoryEntry } from '../../../04-parameter-history/data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
 import {
+  MicroserviceCapabilitiesResponse,
   ParameterDefinitionRequest,
   ParameterDefinitionResponse,
 } from '../../data-access/parameter-definition-creation.models';
@@ -33,10 +35,13 @@ import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog
 interface FakeResource<T> {
   value: () => T | undefined;
   isLoading: () => boolean;
+  status: () => string;
   error: () => unknown;
   reload: () => boolean;
   reloadCalls: number;
   hasValue: () => boolean;
+  setValue: (value: T) => void;
+  setError: (error: unknown) => void;
 }
 
 function stubResource<T>(state: {
@@ -44,17 +49,34 @@ function stubResource<T>(state: {
   isLoading?: boolean;
   error?: unknown;
 }): FakeResource<T> {
+  const resourceValue = signal<T | undefined>(state.value);
+  const resourceLoading = signal(state.isLoading ?? false);
+  const resourceError = signal<unknown>(state.error);
   const fake: FakeResource<T> = {
-    value: (): T | undefined => state.value,
-    isLoading: (): boolean => state.isLoading ?? false,
-    error: (): unknown => state.error,
+    value: (): T | undefined => resourceValue(),
+    isLoading: (): boolean => resourceLoading(),
+    status: (): string =>
+      resourceError()
+        ? 'error'
+        : resourceLoading()
+          ? 'loading'
+          : resourceValue() === undefined
+            ? 'idle'
+            : 'resolved',
+    error: (): unknown => resourceError(),
     reload: (): boolean => {
       fake.reloadCalls++;
       return true;
     },
     reloadCalls: 0,
     // As a real resource: no value to read while it is in error.
-    hasValue: (): boolean => state.value !== undefined && !fake.error(),
+    hasValue: (): boolean => resourceValue() !== undefined && !fake.error(),
+    setValue: (value: T): void => {
+      resourceValue.set(value);
+    },
+    setError: (error: unknown): void => {
+      resourceError.set(error);
+    },
   };
   return fake;
 }
@@ -115,6 +137,8 @@ describe('ParameterCatalogPageComponent', () => {
   let createCalls: ParameterDefinitionRequest[];
   let createResult: Observable<ParameterDefinitionResponse>;
   let historyResource: FakeResource<ParameterHistoryEntry[]>;
+  let capabilitiesResource: FakeResource<MicroserviceCapabilitiesResponse>;
+  let capabilityOwnerQuery: (() => string | undefined) | undefined;
   let historyKeyAsked: () => string;
   let http: HttpTestingController;
   let exportService: {
@@ -129,6 +153,9 @@ describe('ParameterCatalogPageComponent', () => {
   ): Promise<void> {
     resource = stubResource(state);
     historyResource = stubResource<ParameterHistoryEntry[]>({ value: historyEntries });
+    capabilitiesResource = stubResource<MicroserviceCapabilitiesResponse>({
+      value: { owner_microservice: 'T12_BACKOFFICE', catalog_version: null, parameters: [] },
+    });
     await TestBed.configureTestingModule({
       imports: [ParameterCatalogPageComponent],
       providers: [
@@ -142,6 +169,14 @@ describe('ParameterCatalogPageComponent', () => {
           useValue: {
             parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> =>
               resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>,
+            capabilitiesResource: (
+              ownerMicroservice: () => string | undefined,
+            ): HttpResourceRef<MicroserviceCapabilitiesResponse | undefined> => {
+              capabilityOwnerQuery = ownerMicroservice;
+              return capabilitiesResource as unknown as HttpResourceRef<
+                MicroserviceCapabilitiesResponse | undefined
+              >;
+            },
             createParameter: (
               payload: ParameterDefinitionRequest,
             ): Observable<ParameterDefinitionResponse> => {
@@ -273,6 +308,131 @@ describe('ParameterCatalogPageComponent', () => {
     expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
   });
 
+  it('loads capabilities from the page container only while the create drawer is open', async () => {
+    await createFixture();
+
+    expect(capabilityOwnerQuery?.()).toBeUndefined();
+    fixture.componentInstance.openCreateDrawer();
+    fixture.detectChanges();
+
+    expect(capabilityOwnerQuery?.()).toBe('T12_BACKOFFICE');
+    const previousReloads = capabilitiesResource.reloadCalls;
+    fixture.componentInstance.retryCapabilities();
+    expect(capabilitiesResource.reloadCalls).toBe(previousReloads + 1);
+  });
+
+  it('waits for the selected owner instead of reporting a stale response as a transport failure', async () => {
+    await createFixture();
+    capabilitiesResource.setValue({
+      owner_microservice: 'T12_BACKOFFICE',
+      catalog_version: 1,
+      parameters: [
+        {
+          param_key: 'backoffice.legacy',
+          name: 'Legacy setting',
+          parameter_type: 'COURSE',
+          value_type: 'STRING',
+          default_value: '',
+          readiness: 'READY',
+          status: 'OFFERED',
+          drift: false,
+        },
+      ],
+    });
+    const page = fixture.componentInstance;
+    page.openCreateDrawer();
+
+    expect(page.capabilities()).toHaveLength(1);
+
+    page.capabilityOwner.set('T02_COURSES');
+
+    expect(page.capabilities()).toEqual([]);
+    expect(page.capabilitiesLoading()).toBe(true);
+    expect(page.capabilitiesFailed()).toBe(false);
+  });
+
+  it('offers only current capabilities and preserves the snapshot state', async () => {
+    await createFixture();
+    const page = fixture.componentInstance;
+    page.openCreateDrawer();
+    capabilitiesResource.setValue({
+      owner_microservice: 'T12_BACKOFFICE',
+      catalog_version: 2,
+      parameters: [
+        {
+          param_key: 't12.current',
+          name: 'Current',
+          parameter_type: 'COURSE',
+          value_type: 'INTEGER',
+          default_value: 1,
+          readiness: 'READY',
+          status: 'OFFERED',
+          drift: false,
+        },
+        {
+          param_key: 't12.old',
+          name: 'Old',
+          parameter_type: 'COURSE',
+          value_type: 'INTEGER',
+          default_value: 1,
+          readiness: 'READY',
+          status: 'DEPRECATED',
+          drift: false,
+        },
+      ],
+    });
+
+    expect(page.capabilities().map(capability => capability.param_key)).toEqual(['t12.current']);
+    expect(page.capabilityCatalogVersion()).toBe(2);
+
+    capabilitiesResource.setValue({
+      owner_microservice: 'T12_BACKOFFICE',
+      catalog_version: null,
+      parameters: [],
+    });
+    expect(page.capabilityCatalogVersion()).toBeNull();
+  });
+
+  it('leaves out the system capabilities: the catalog is for course parameters', async () => {
+    await createFixture();
+    const page = fixture.componentInstance;
+    page.openCreateDrawer();
+    const capability = (param_key: string, parameter_type: 'COURSE' | 'SYSTEM'): object => ({
+      param_key,
+      name: param_key,
+      parameter_type,
+      value_type: 'INTEGER',
+      default_value: 1,
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    });
+    capabilitiesResource.setValue({
+      owner_microservice: 'T12_BACKOFFICE',
+      catalog_version: 1,
+      parameters: [
+        capability('t12.course.limit', 'COURSE'),
+        capability('t12.system.flag', 'SYSTEM'),
+      ],
+    } as never);
+
+    expect(page.capabilities().map(item => item.param_key)).toEqual(['t12.course.limit']);
+  });
+
+  it('reports a capabilities lookup failure when the transport fails', async () => {
+    await createFixture();
+    const page = fixture.componentInstance;
+    page.openCreateDrawer();
+    capabilitiesResource.setError(new Error('network unavailable'));
+    fixture.detectChanges();
+
+    expect(page.capabilitiesLoading()).toBe(false);
+    expect(page.capabilitiesFailed()).toBe(true);
+    const pageText = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(pageText).toContain('No se pudieron cargar las capacidades');
+    expect(pageText).not.toContain('network unavailable');
+  });
+
   it('should merge the registry with the 5 external parameters sorted by key', async () => {
     await createFixture();
 
@@ -308,6 +468,34 @@ describe('ParameterCatalogPageComponent', () => {
     ]);
   });
 
+  it('should keep PAR-26 out of the table and CSV/JSON exports while retaining other parameters', async () => {
+    await createFixture({
+      value: [
+        ...apiParameters,
+        {
+          key: 'PAR-26',
+          name: 'Institutional email domains',
+          value: ['utn.edu.ar'],
+          version: 1,
+          status: 'CONFIRMED',
+        },
+      ],
+    });
+
+    expect(rowKeys()).not.toContain('PAR-26');
+    expect(rowKeys()).toEqual(expect.arrayContaining(['PAR-01', 'PAR-19']));
+
+    fixture.componentInstance.exportCatalog('json');
+    fixture.componentInstance.exportCatalog('csv');
+
+    const jsonRows = exportService.exportToJson.mock.calls[0]?.[0] as { key: string }[];
+    const csvRows = exportService.exportToCsv.mock.calls[0]?.[0] as { key: string }[];
+    expect(jsonRows.map(row => row.key)).not.toContain('PAR-26');
+    expect(jsonRows.map(row => row.key)).toEqual(expect.arrayContaining(['PAR-01', 'PAR-19']));
+    expect(csvRows.map(row => row.key)).not.toContain('PAR-26');
+    expect(csvRows.map(row => row.key)).toEqual(expect.arrayContaining(['PAR-01', 'PAR-19']));
+  });
+
   it('should show the key as title when the backend sends no name', async () => {
     await createFixture();
 
@@ -316,6 +504,32 @@ describe('ParameterCatalogPageComponent', () => {
     );
     expect(row?.querySelector('.param-title span')?.textContent?.trim()).toBe('PAR-19');
     expect(row?.querySelector('.param-desc')).toBeNull();
+  });
+
+  it('rows_customParameterKey_rendersDynamicBadge', async () => {
+    // GIVEN
+    await createFixture({
+      value: [
+        ...apiParameters,
+        {
+          key: 't10.unit.characters_limit',
+          name: 'Límite de personajes',
+          value: 6,
+          version: 1,
+          status: 'CONFIRMED',
+        },
+        { key: 'SYS-01', value: true, version: 1, status: 'CONFIRMED' },
+      ],
+    });
+
+    // WHEN
+    const chipOf = (key: string): string | undefined =>
+      rowOf(key)?.querySelector('.param-title generic-badge')?.textContent?.trim();
+
+    // THEN
+    expect(chipOf('t10.unit.characters_limit')).toBe('Dinámico');
+    expect(chipOf('PAR-01')).toBeUndefined();
+    expect(chipOf('SYS-01')).toBeUndefined();
   });
 
   it('should filter by search query without crashing on rows without metadata', async () => {
@@ -461,7 +675,10 @@ describe('ParameterCatalogPageComponent', () => {
   it('should show the error and reload on retry', async () => {
     await createFixture({ error: new Error('boom') });
 
-    expect(element().textContent).toContain('No se pudieron cargar los parámetros.');
+    expect(element().textContent).toContain(
+      'Ocurrió un error inesperado. Recargá la página e intentá de nuevo.',
+    );
+    expect(element().textContent).not.toContain('boom');
     element().querySelector<HTMLElement>('.error-state generic-button')?.click();
 
     expect(resource.reloadCalls).toBe(1);
@@ -529,10 +746,41 @@ describe('ParameterCatalogPageComponent', () => {
     pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
 
-    expect(modal()?.parameter()).toEqual({ key: 'PAR-01', value: 10, version: 1 });
+    expect(modal()?.parameter()).toEqual({
+      key: 'PAR-01',
+      value: 10,
+      version: 1,
+      name: 'Intentos diarios',
+      isDynamic: false,
+      valueType: 'INTEGER',
+    });
     expect(
       element().querySelector<HTMLInputElement>('input[aria-label="Nuevo valor numérico"]')?.value,
     ).toBe('10');
+  });
+
+  it('should keep the name, dynamic flag and value type of a dynamic parameter when editing it', async () => {
+    await createFixture();
+
+    fixture.componentInstance.openEditModal({
+      key: 't10.rules.enabled',
+      name: 'Rules enabled',
+      value: true,
+      version: 3,
+      status: 'CONFIRMED',
+      valueType: 'BOOLEAN',
+      dynamic: true,
+    } as never);
+    fixture.detectChanges();
+
+    expect(modal()?.parameter()).toEqual({
+      key: 't10.rules.enabled',
+      name: 'Rules enabled',
+      value: true,
+      version: 3,
+      isDynamic: true,
+      valueType: 'BOOLEAN',
+    });
   });
 
   it('should open the modal for an enabled parameter that was previously external', async () => {
@@ -603,7 +851,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(pending.observed).toBe(false);
   });
 
-  it('should keep the modal open with the backend message when the save fails', async () => {
+  it('should keep the modal open and explain the failure without the backend message (ERR-076)', async () => {
     await createFixture();
     pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
@@ -612,12 +860,45 @@ describe('ParameterCatalogPageComponent', () => {
 
     modal()?.confirmed.emit({ value: -1, reason: 'Ajuste por calibración' });
     failure.error(
-      new HttpErrorResponse({ status: 422, error: { message: 'El valor debe ser positivo' } }),
+      new HttpErrorResponse({ status: 422, error: { message: 'value must be positive' } }),
     );
     fixture.detectChanges();
 
-    expect(modal()?.requestError()).toBe('El valor debe ser positivo');
+    expect(modal()?.requestError()).toBe(
+      'Hay datos que no son válidos. Revisalos e intentá de nuevo.',
+    );
     expect(fixture.componentInstance.saving()).toBe(false);
+  });
+
+  it('should say the limits of a value out of range, as the Backoffice reports them', async () => {
+    // GIVEN: the answer as the auth interceptor hands it to the page
+    await createFixture();
+    pickAction('PAR-01', 'Editar');
+    fixture.detectChanges();
+    const failure = new Subject<ParameterToEdit>();
+    updateResult = failure;
+
+    // WHEN
+    modal()?.confirmed.emit({ value: 0, reason: 'Ajuste por calibración' });
+    failure.error(
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Bad Request',
+          status: 400,
+          detail: 'Value for PAR-01 must be between 1 and 10',
+          instance: '/api/backoffice/parameters/PAR-01',
+          requestId: '',
+          code: 'BACKOFFICE_PARAMETER_VALUE_OUT_OF_RANGE',
+          params: { key: 'PAR-01', min: 1, max: 10, field: 'value' },
+        },
+        null,
+      ),
+    );
+    fixture.detectChanges();
+
+    // THEN
+    expect(modal()?.requestError()).toBe('El valor tiene que estar entre 1 y 10.');
   });
 
   it('should explain a 403 when saving', async () => {
@@ -631,7 +912,9 @@ describe('ParameterCatalogPageComponent', () => {
     failure.error(new HttpErrorResponse({ status: 403 }));
     fixture.detectChanges();
 
-    expect(modal()?.requestError()).toBe('No tenés permisos para modificar parámetros.');
+    expect(modal()?.requestError()).toBe(
+      'No tenés permisos para modificar parámetros. Si necesitás cambiar uno, pedíselo a un administrador.',
+    );
   });
 
   describe('focus when a drawer closes', () => {
@@ -949,7 +1232,7 @@ describe('ParameterCatalogPageComponent', () => {
         );
 
         expect(fixture.componentInstance.historyError()).toBe(
-          'No se pudo cargar el historial del parámetro.',
+          'No se pudo cargar el historial del parámetro. Tocá Reintentar; si sigue pasando, recargá la página.',
         );
 
         english = true;

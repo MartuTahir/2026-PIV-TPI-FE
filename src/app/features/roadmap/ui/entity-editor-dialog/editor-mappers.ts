@@ -1,7 +1,7 @@
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import type { Biome as RoadmapBiome } from '../../data-access/roadmap/biomes';
 import type {
-  Activity,
+  EditableActivity,
   IconKey,
   LivesPolicy,
   NewActivity,
@@ -40,8 +40,108 @@ export function toRoadmapBiome(biome: EditorBiome): RoadmapBiome {
 }
 
 /** Challenge-type nodes (theoretical/practical): the backend requires a challengeId. */
-function isChallengeType(type: NodeType): boolean {
+export function isChallengeType(type: NodeType): boolean {
   return type === 'theoretical-challenge' || type === 'practical-challenge';
+}
+
+/** Field value of a date and time (`'yyyy-mm-ddTHH:mm'`, local time) as an ISO-8601 instant. */
+export function localDateTimeToIso(value: string): string | undefined {
+  if (!value.trim()) return undefined;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+}
+
+/** ISO-8601 instant as the value of a date and time field (`'yyyy-mm-ddTHH:mm'`, local time). */
+export function isoToLocalDateTime(value: string | undefined): string {
+  if (!value) return '';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return (
+    `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}` +
+    `T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`
+  );
+}
+
+/**
+ * A local date and time for a `datetime-local` field, with the current time and an optional
+ * number of days added. New nodes open now and close a week later by default.
+ */
+export function dateTimeFieldValue(now: Date = new Date(), addDays = 0): string {
+  const date = new Date(now.getTime() + addDays * 24 * 60 * 60 * 1000);
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
+/**
+ * Whether the availability window closes before it opens, as the backend refuses it. Both ends
+ * are ISO-8601 instants; a missing end means no bound, so it never conflicts.
+ */
+export function windowClosesBeforeItOpens(
+  availableFrom: string | undefined,
+  availableUntil: string | undefined,
+): boolean {
+  if (!availableFrom || !availableUntil) return false;
+  const from = new Date(availableFrom).getTime();
+  const until = new Date(availableUntil).getTime();
+  if (Number.isNaN(from) || Number.isNaN(until)) return false;
+  return until <= from;
+}
+
+/** Attempts or time limit typed in a field: blank means clear the saved value. */
+export function countOf(value: string): number | null {
+  const trimmed = value.trim();
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : null;
+}
+
+/** Whether a count field holds something the backend rejects (not a whole number of 0 or more). */
+export function countIsInvalid(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed !== '' && !/^\d+$/.test(trimmed);
+}
+
+/** Whether two availability bounds say the same: both missing, or the same instant. */
+function sameBound(left: string | undefined, right: string | undefined): boolean {
+  const a = left?.trim();
+  const b = right?.trim();
+  if (!a || !b) return !a && !b;
+  const timeA = new Date(a).getTime();
+  const timeB = new Date(b).getTime();
+  if (Number.isNaN(timeA) || Number.isNaN(timeB)) return a === b;
+  return timeA === timeB;
+}
+
+/** Whether two counters say the same; `null` and `undefined` both mean "no override". */
+function sameCount(left: number | null | undefined, right: number | null | undefined): boolean {
+  return (left ?? null) === (right ?? null);
+}
+
+/**
+ * Whether saving this edit has to replace the node as a whole instead of patching it.
+ *
+ * A PATCH only writes the fields it carries, so it can neither empty the availability window nor
+ * the challenge limits, and it cannot drop the challenge or the icon of a node that stops being a
+ * challenge. Those edits go through the full PUT, where an omitted side means «sin límite».
+ */
+export function nodeEditNeedsFullReplace(r: EditorResult, current: EditableActivity): boolean {
+  if (!sameBound(r.availableFrom, current.availableFrom)) return true;
+  if (!sameBound(r.availableUntil, current.availableUntil)) return true;
+  const type = r.nodeType ?? current.type;
+  if (!isChallengeType(type)) {
+    // Leaving the challenge type drops the limits and the challenge: only the PUT can clear them.
+    if (current.allowedRetries !== undefined) return true;
+    if ((current.timeLimitMinutes ?? null) !== null) return true;
+    if (current.challengeId !== undefined) return true;
+    if (current.iconKey !== undefined) return true;
+    return false;
+  }
+  if (!sameCount(r.allowedRetries, current.allowedRetries)) return true;
+  if (!sameCount(r.timeLimitMinutes, current.timeLimitMinutes)) return true;
+  // An icon only exists on a challenge, so it never goes away while the node stays one.
+  return false;
 }
 
 /** Trims a dialog field and normalizes a blank input to `undefined`. */
@@ -52,8 +152,45 @@ function trimmedOrUndefined(value: string | undefined): string | undefined {
 }
 
 /** Types whose "mandatory" the dialog edits: a reading (HU-11) and a challenge. */
-function hasMandatoryChoice(type: NodeType): boolean {
+export function hasMandatoryChoice(type: NodeType): boolean {
   return type === 'theory' || isChallengeType(type);
+}
+
+/**
+ * Availability window of the node, as the dialog holds it. Absent means no bound: the POST omits
+ * it and the full PUT clears it, which is what emptying the fields means.
+ */
+function windowOf(r: EditorResult): Pick<NewActivity, 'availableFrom' | 'availableUntil'> {
+  const window: Pick<NewActivity, 'availableFrom' | 'availableUntil'> = {};
+  const from = r.availableFrom?.trim();
+  if (from) window.availableFrom = from;
+  const until = r.availableUntil?.trim();
+  if (until) window.availableUntil = until;
+  return window;
+}
+
+/**
+ * Attempts override and time limit: only a challenge node carries them. Absent leaves the Motor
+ * deciding the attempts (P-23) and the challenge without a time limit, so neither is defaulted.
+ */
+function limitsOf(
+  type: NodeType,
+  r: EditorResult,
+  clearBlank = false,
+): Pick<NewActivity, 'allowedRetries' | 'timeLimitMinutes'> {
+  const limits: Pick<NewActivity, 'allowedRetries' | 'timeLimitMinutes'> = {};
+  if (!isChallengeType(type)) return limits;
+  if (typeof r.allowedRetries === 'number' && r.allowedRetries >= 0) {
+    limits.allowedRetries = Math.floor(r.allowedRetries);
+  } else if (clearBlank) {
+    limits.allowedRetries = null;
+  }
+  if (typeof r.timeLimitMinutes === 'number' && r.timeLimitMinutes >= 0) {
+    limits.timeLimitMinutes = Math.floor(r.timeLimitMinutes);
+  } else if (clearBlank) {
+    limits.timeLimitMinutes = null;
+  }
+  return limits;
 }
 
 /**
@@ -68,7 +205,6 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     name: r.title.trim(),
     type: nodeType,
     isMandatory: hasMandatoryChoice(nodeType) ? (r.isMandatory ?? true) : true,
-    allowedRetries: 1,
     description: r.description,
     difficulty: isChallengeType(nodeType) ? r.difficulty : undefined,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
@@ -77,14 +213,26 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     available: r.available ?? true,
     iconKey: isChallengeType(nodeType) ? r.iconKey : undefined,
     contentId: nodeType === 'theory' ? r.contentId : undefined,
+    ...windowOf(r),
+    ...limitsOf(nodeType, r),
+    // The AI flag is not part of the node body: the store saves it on its own endpoint.
+    usesAi: r.usesAi ?? false,
+    ...(isChallengeType(nodeType) && r.allowedItemEffects !== undefined
+      ? { allowedItemEffects: [...r.allowedItemEffects] }
+      : {}),
   };
 }
 
 /**
- * Edited node: the dialog changes name, type, description, link, mandatory and, for a challenge,
- * its difficulty; the rest is kept.
+ * Edited node: the dialog changes name, type, description, link, mandatory, the availability
+ * window and, for a challenge, its attempts, time limit and difficulty; the rest is kept.
+ * Only an {@link EditableActivity} can be edited — a start/end boundary (HU-64) is owned by the
+ * system and the dialog never opens on one.
+ *
+ * `replaceBoundaries` tells the port whether the window and the limits were touched: those are
+ * only writable as a whole, so that edit goes through the full PUT and the rest through a PATCH.
  */
-export function editedNodeFromEditor(r: EditorResult, current: Activity): NewActivity {
+export function editedNodeFromEditor(r: EditorResult, current: EditableActivity): NewActivity {
   const nodeType = r.nodeType ?? current.type;
   const livesPolicy: LivesPolicy = isChallengeType(nodeType)
     ? (r.livesPolicy ?? current.livesPolicy ?? 'STANDARD')
@@ -98,7 +246,6 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
     isMandatory: hasMandatoryChoice(nodeType)
       ? (r.isMandatory ?? current.isMandatory)
       : current.isMandatory,
-    allowedRetries: current.allowedRetries,
     description: r.description,
     difficulty: isChallengeType(nodeType)
       ? (r.difficulty ?? current.difficulty)
@@ -113,5 +260,38 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
     iconKey,
     // Only reading nodes link a Courses material (HU-04); absent keeps the current one.
     contentId: nodeType === 'theory' ? r.contentId : undefined,
+    ...windowOf(r),
+    ...limitsOf(nodeType, r, true),
+    replaceBoundaries: nodeEditNeedsFullReplace(r, current),
   };
+}
+
+/**
+ * Edited node with only its name and mandatory flag changed: the rest of the node is sent as it
+ * is saved, seeded the same way the entity editor seeds itself, so the full PUT clears nothing.
+ */
+export function editedNodeWith(
+  current: EditableActivity,
+  change: { readonly name: string; readonly isMandatory: boolean },
+): NewActivity {
+  return editedNodeFromEditor(
+    {
+      title: change.name,
+      description: current.description ?? '',
+      nodeType: current.type,
+      url: current.resourceUrl ?? '',
+      challengeId: current.challengeId,
+      iconKey: current.iconKey,
+      contentId: current.contentId,
+      isMandatory: change.isMandatory,
+      difficulty: current.difficulty,
+      availableFrom: current.availableFrom,
+      availableUntil: current.availableUntil,
+      allowedRetries: current.allowedRetries,
+      timeLimitMinutes: current.timeLimitMinutes,
+      livesPolicy: current.livesPolicy,
+      available: current.available,
+    },
+    current,
+  );
 }

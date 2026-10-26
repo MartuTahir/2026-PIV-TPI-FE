@@ -26,33 +26,12 @@ import { SourceHealthStatus, SourceIngestionStats } from '../../data-access/inge
 import { DEFAULT_THRESHOLD_MINUTES } from '../freshness-header-badge/freshness-header-badge.component';
 import {
   attentionRank,
+  describeHealth,
   formatErrorRatio,
   SourceHealthBadgeComponent,
   sourceHealth,
 } from '../source-health-badge/source-health-badge.component';
 import { sourceLabel } from '../../data-access/ingestion-labels';
-
-/** Human-readable event health status label for the "Ver eventos" action (Taiga #11108). */
-export function sourceStatusLabel(health: SourceHealthStatus, i18n?: I18nPort): string {
-  if (i18n) {
-    switch (health) {
-      case 'HEALTHY':
-        return i18n.t('admin.backoffice.ingestion.statusHealthy');
-      case 'DEGRADED':
-        return i18n.t('admin.backoffice.ingestion.statusDegraded');
-      case 'STALE':
-        return i18n.t('admin.backoffice.ingestion.statusStale');
-    }
-  }
-  switch (health) {
-    case 'HEALTHY':
-      return 'Saludable';
-    case 'DEGRADED':
-      return 'Con errores';
-    case 'STALE':
-      return 'Sin actividad';
-  }
-}
 
 /** Stats of a single source enriched with its health, age and rates. */
 export interface SourceSummaryCard {
@@ -160,14 +139,16 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
         <generic-view-toggle
           [mode]="viewMode()"
           (modeChange)="viewMode.set($event)"
+          [groupLabel]="'admin.backoffice.ingestion.viewMode' | t"
+          [cardsLabel]="'admin.backoffice.ingestion.viewCardsLabel' | t"
           [cardsTitle]="'admin.backoffice.ingestion.viewCards' | t"
+          [listLabel]="'admin.backoffice.ingestion.viewListLabel' | t"
           [listTitle]="'admin.backoffice.ingestion.viewList' | t"
         />
       </div>
 
       @if (viewMode() === 'cards') {
-        <!-- The card opens through its button, stretched over the whole card; the health light
-             stays above it as its own control, since a tooltip trigger cannot sit inside a button. -->
+        <!-- The source button is stretched over each card; the health light remains its own control. -->
         <ul class="source-grid">
           @for (card of cards(); track card.stats.sourceTeam) {
             <li
@@ -238,9 +219,6 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
                   {{ 'admin.backoffice.ingestion.withError' | t }}
                 </span>
               </span>
-              <span class="open-hint" aria-hidden="true">
-                {{ 'admin.backoffice.ingestion.viewEvents' | t }} ({{ card.statusLabel }}) →
-              </span>
             </li>
           }
         </ul>
@@ -249,6 +227,9 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
           [columns]="tableColumns"
           [rows]="tableRows()"
           [actions]="tableActions"
+          [actionsMode]="'menu'"
+          [actionsHeader]="'admin.backoffice.ingestion.actionsHeader' | t"
+          [actionsLabelKey]="'name'"
           [pageSize]="10"
           [searchable]="false"
           [caption]="'admin.backoffice.ingestion.summaryCaption' | t"
@@ -387,9 +368,10 @@ export class IngestionSummaryPanelComponent {
         const health = sourceHealth(stats);
         return {
           stats,
-          name: sourceLabel(stats.sourceTeam),
+          name: sourceLabel(stats.sourceTeam, this.i18n),
           health,
-          statusLabel: sourceStatusLabel(health, this.i18n),
+          // The same words as the light of the card, so one state reads the same everywhere.
+          statusLabel: describeHealth(stats, this.i18n).label,
           age: describeAge(stats.minutesSinceLastEvent, this.i18n),
           eventsLastHour:
             published(stats) && typeof stats.eventsLastHour === 'number'
@@ -397,7 +379,7 @@ export class IngestionSummaryPanelComponent {
               : null,
           errorRatio:
             published(stats) && typeof stats.errorRatio === 'number'
-              ? formatErrorRatio(stats.errorRatio)
+              ? formatErrorRatio(stats.errorRatio, this.i18n.locale())
               : null,
         };
       })

@@ -19,6 +19,7 @@ import { TPipe } from '../../../../core/i18n';
   imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal, TPipe],
   template: `
     <generic-modal
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="'courses.sectionDelete.title' | t"
       [subtitle]="section().title"
@@ -27,7 +28,7 @@ import { TPipe } from '../../../../core/i18n';
       (closed)="cancelled.emit()"
     >
       @if (error()) {
-        <generic-callout tone="red" [title]="'courses.sectionDelete.errorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.sectionDelete.errorTitle' | t">
           <p>{{ error() }}</p>
         </generic-callout>
       }

@@ -1,0 +1,123 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.heading h2 {
+  margin: 0 0 0.25rem;
+}
+
+.heading p {
+  margin: 0 0 0.5rem;
+  color: var(--tpi-text-secondary);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.muted,
+.position {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.block {
+  margin-top: 1rem;
+}
+
+h3,
+h4 {
+  margin: 0 0 0.4rem;
+}
+
+.preserve {
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+.criteria {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.criteria dt {
+  font-weight: 600;
+}
+
+.criteria dd {
+  margin: 0.15rem 0 0;
+}
+
+.comments {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comments li {
+  padding: 0.75rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-sm);
+  background: var(--tpi-surface-alt);
+}
+
+.editor {
+  display: grid;
+  gap: 1rem;
+  padding-top: 0.5rem;
+}
+
+.comment-editor {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-sm);
+}
+
+.comment-editor.removed {
+  opacity: 0.75;
+  border-style: dashed;
+}
+
+.composer {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-sm);
+}
+
+.composer legend {
+  padding: 0 0.35rem;
+  font-weight: 600;
+}
+
+.composer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(5rem, 1fr) minmax(5rem, 1fr);
+  gap: 0.65rem;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+@media (width <= 48rem) {
+  .composer-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

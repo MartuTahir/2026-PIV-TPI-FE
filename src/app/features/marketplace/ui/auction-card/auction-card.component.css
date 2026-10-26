@@ -1,0 +1,188 @@
+:host {
+  display: block;
+  height: 100%;
+  min-width: 0;
+}
+
+/* generic-card draws the only frame; as a grid it stretches to the cell, so a row ends level. */
+generic-card {
+  display: grid;
+  height: 100%;
+  border-radius: var(--radius-card);
+  transition: box-shadow var(--duration-fast) ease;
+}
+
+:host(:hover) generic-card,
+:host(:focus-within) generic-card {
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 3px var(--focus-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  generic-card {
+    transition: none;
+  }
+}
+
+.auction-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  min-width: 0;
+}
+
+/* Lot first: a small tinted tile for the object, then its name and kind. */
+.lot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.lot-art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  background: color-mix(in srgb, var(--accent-primary-fill) 14%, var(--bg-surface-alt));
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+/* Ended or cancelled: the lot loses its colour, like a paused offer (ui/catalog-offer). */
+.is-inactive .lot generic-item-icon {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.lot-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lot-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Two lines at most: a long lot name does not push the figures down the card. */
+.lot-name {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--tpi-text);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.lot-link:hover .lot-name {
+  color: var(--tpi-primary);
+}
+
+.lot-meta {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.figure {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface-alt);
+  border-radius: var(--radius-control);
+}
+
+.figure dt {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.figure dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+}
+
+.bid-value,
+.rules-value {
+  font-size: var(--fs-lead);
+}
+
+.rules-increment {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0 var(--space-1);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.when-row {
+  display: flex;
+  align-items: center;
+  min-height: 1.5rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.when-row:empty {
+  display: none;
+}
+
+.when {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--tpi-border);
+}

@@ -142,7 +142,14 @@ describe('KpiDashboardPageComponent · S3-25 Cursos tab (cross-testing Joaquin)'
       },
       {
         name: 'values the backend hides',
-        kpi: { satisfiedPct: null, detractorPct: null, responses: 0, abstentions: null },
+        // A hidden sample always raises a flag; without a flag and without answers it would be "no data".
+        kpi: {
+          satisfiedPct: null,
+          detractorPct: null,
+          responses: 0,
+          abstentions: null,
+          insufficientSample: true,
+        },
         expected: [HIDDEN, HIDDEN, '0', HIDDEN],
       },
       {
@@ -196,7 +203,7 @@ describe('KpiDashboardPageComponent · S3-25 Cursos tab (cross-testing Joaquin)'
 
     // The cards are level 3 titles right under the level 1 of the page: the accessibility skill of the
     // repository asks for a logical heading order with no skipped level.
-    it.skip(
+    it(
       'Cursos has no skipped heading level ' +
         '(finding: the course cards are level 3 titles with no level 2 above them, see #1063)',
       async () => {

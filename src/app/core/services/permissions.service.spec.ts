@@ -37,6 +37,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'requestWhitelist',
     'managePersonalAiKeys',
     'authorChallenges',
+    'previewChallenges',
     'correctAttempts',
     'manageCourseCatalog',
     'editCourseCatalog',
@@ -51,6 +52,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   ],
   GESTOR: [
     'managePersonalAiKeys',
+    'previewChallenges',
     'manageUsers',
     'manageWhitelist',
     'editCourseCatalog',
@@ -60,6 +62,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   ],
   ADMIN: [
     'manageUsers',
+    'previewChallenges',
     'createUsers',
     'manageWhitelist',
     'editGlobalConfig',

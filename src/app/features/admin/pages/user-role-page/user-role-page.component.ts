@@ -10,32 +10,43 @@ import {
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { TPipe } from '../../../../core/i18n';
-import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { Role } from '../../../../core/models/auth.model';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ErrorCopy, userFacingErrorMessage } from '../../data-access/user-facing-error';
 import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericDrawer,
   GenericRadioGroup,
   GenericRadioOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+
+const ROLE_ERROR_COPY: ErrorCopy = {
+  bySlug: {
+    'last-admin': 'admin.userRole.errors.lastAdmin',
+    'invalid-transition': 'admin.userRole.errors.invalidTransition',
+    'user-not-found': 'admin.userRole.errors.userNotFound',
+  },
+  fallback: 'admin.userRole.errors.generic',
+};
 
 @Component({
   selector: 'app-user-role-page',
   standalone: true,
   imports: [
     NgTemplateOutlet,
-    SidePanelComponent,
+    OverlayFocusDirective,
     GenericCard,
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericRadioGroup,
     GenericTitle,
     TPipe,
@@ -49,12 +60,13 @@ import {
 export class UserRolePageComponent {
   private readonly adminService = inject(AdminUsersService);
   private readonly permissions = inject(PermissionsService);
+  private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly roleLabel = inject(RoleLabelPipe);
 
   readonly id = input.required<string>();
-  /** Renders as a side panel next to a table and emits `saved` instead of navigating. */
+  /** Renders as a drawer over a table and emits `saved` instead of navigating. */
   readonly embedded = input(false);
   /** Preselected; saving it again is blocked because nothing would change. */
   readonly currentRole = input<Role>();
@@ -72,7 +84,9 @@ export class UserRolePageComponent {
     () => this.selectedRole() === null || this.selectedRole() === this.currentRole(),
   );
   protected readonly loading = signal(false);
-  protected readonly errorMessage = signal<string | null>(null);
+  /** Builds the banner text; read inside `errorMessage` so it follows the language. */
+  private readonly errorSource = signal<(() => string) | null>(null);
+  protected readonly errorMessage = computed(() => this.errorSource()?.() ?? null);
 
   selectRole(role: Role): void {
     this.selectedRole.set(role);
@@ -88,12 +102,12 @@ export class UserRolePageComponent {
     const role = this.selectedRole();
     if (role === null || this.loading()) return;
     this.loading.set(true);
-    this.errorMessage.set(null);
+    this.errorSource.set(null);
 
     this.adminService.changeRole(this.id(), { role }).subscribe({
       next: () => {
         this.loading.set(false);
-        this.toast.success('Rol actualizado');
+        this.toast.success(this.i18n.t('admin.userRole.updated'));
         if (this.embedded()) {
           this.saved.emit(role);
         } else {
@@ -102,15 +116,7 @@ export class UserRolePageComponent {
       },
       error: (error: unknown) => {
         this.loading.set(false);
-        if (error instanceof ApiError && error.slug === 'last-admin') {
-          this.errorMessage.set('No se puede quitar el rol ADMIN al último administrador.');
-        } else if (error instanceof ApiError && error.slug === 'invalid-transition') {
-          this.errorMessage.set('Ese cambio de rol no está permitido.');
-        } else if (error instanceof ApiError) {
-          this.errorMessage.set(error.message);
-        } else {
-          this.errorMessage.set('No pudimos cambiar el rol. Probá de nuevo.');
-        }
+        this.errorSource.set(() => userFacingErrorMessage(error, ROLE_ERROR_COPY, this.i18n));
       },
     });
   }

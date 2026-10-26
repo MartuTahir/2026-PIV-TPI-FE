@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -29,10 +30,12 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { challengeErrorStatus, inlineErrors } from '../../data-access/challenge-error-message';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import {
@@ -47,11 +50,15 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 export type AttemptFilterOption =
   'ALL' | 'PASSED' | 'NOT_PASSED' | 'AWAITING_CORRECTION' | 'STARTED' | 'CLOSED';
 
+/** Attempts per page, the same as the challenge catalog table. */
+export const ATTEMPTS_PAGE_SIZE = 5;
+
 @Component({
   selector: 'app-challenge-student-attempts-page',
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
+    ErrorStateComponent,
     GenericTitle,
     GenericBadge,
     GenericCallout,
@@ -101,15 +108,36 @@ export class ChallengeStudentAttemptsPageComponent {
   readonly isLoadingStudents = signal(true);
   readonly isLoadingCourse = signal(true);
   readonly namesUnavailable = signal(false);
+  readonly enrollmentsFailed = signal(false);
+  readonly rosterFailed = signal(false);
   readonly courseName = signal<string>('');
+
+  private readonly retryAssignments = signal(0);
+  private readonly retryCourse = signal(0);
 
   readonly courseError = signal<unknown>(null);
   readonly assignmentError = signal<unknown>(null);
 
+  readonly page = signal(0);
+  readonly pageSize = signal(ATTEMPTS_PAGE_SIZE);
+
   readonly attemptsResource = this.attemptsService.getAttemptsResource(
     this.courseId,
     this.challengeId,
+    {
+      page: this.page,
+      size: this.pageSize,
+      filter: this.statusFilter,
+      search: this.searchQuery,
+    },
+    inlineErrors(),
   );
+
+  /**
+   * True when the backend answered with a page, an empty one (`totalElements: 0`) included. A
+   * backend that still returns the whole list keeps the in-memory filter and slice as a fallback.
+   */
+  readonly isServerPaged = computed(() => this.attemptsResource.value()?.totalElements != null);
 
   readonly isLoadingTable = computed(
     () =>
@@ -117,7 +145,10 @@ export class ChallengeStudentAttemptsPageComponent {
       (this.attemptsResource.isLoading() || this.isLoadingStudents()),
   );
 
-  readonly versionsResource = this.challengesService.getChallengeVersionsResource(this.challengeId);
+  readonly versionsResource = this.challengesService.getChallengeVersionsResource(
+    this.challengeId,
+    inlineErrors(),
+  );
 
   readonly errorMessage = computed<string | null>(() => {
     const err =
@@ -127,17 +158,13 @@ export class ChallengeStudentAttemptsPageComponent {
       this.courseError();
     if (!err) return null;
 
-    if (err instanceof HttpErrorResponse) {
-      if (err.status === 403) {
-        return this.i18n.t('studentAttempts.errors.forbidden');
-      }
-      if (err.status === 404) {
-        return this.i18n.t('studentAttempts.errors.notFound');
-      }
-      if (err.status === 503) {
-        return this.i18n.t('studentAttempts.errors.serviceUnavailable');
-      }
-    }
+    const status = challengeErrorStatus(err);
+    if (status === 401) return this.i18n.t('studentAttempts.errors.sessionExpired');
+    if (status === 403) return this.i18n.t('studentAttempts.errors.forbidden');
+    if (status === 404) return this.i18n.t('studentAttempts.errors.notFound');
+    if (status >= 500) return this.i18n.t('studentAttempts.errors.serviceUnavailable');
+    if (err instanceof HttpErrorResponse && status === 0)
+      return this.i18n.t('studentAttempts.errors.network');
     return this.i18n.t('studentAttempts.errors.generic');
   });
 
@@ -191,8 +218,13 @@ export class ChallengeStudentAttemptsPageComponent {
   });
 
   readonly challengeTitle = computed(() => {
+    this.i18n.lang();
     const versions = this.versionsResource.value();
-    return versions?.[0]?.title ?? this.challengeId();
+    // A blank title falls back too, so the heading never comes out empty. Written as an
+    // `if` because `??` only catches null/undefined and `||` is not allowed here.
+    const title = versions?.[0]?.title?.trim();
+    if (title) return title;
+    return this.i18n.t('studentAttempts.title');
   });
 
   readonly challengeVersion = computed<number | null>(() => {
@@ -201,10 +233,16 @@ export class ChallengeStudentAttemptsPageComponent {
   });
 
   readonly courseOptions = computed<GenericSelectOption[]>(() => {
-    return this.assignedCourses().map(c => ({
-      value: c.courseId,
-      label: c.courseName ?? c.courseId.slice(0, 8),
-    }));
+    this.i18n.lang();
+    const unnamed = this.i18n.t('studentAttempts.unnamedCourse');
+    return this.assignedCourses().map(c => {
+      // A blank name falls back too, so the option is never empty. `??` only catches
+      // null/undefined, and `||`/ternaries are rejected here, so the blank case is
+      // decided with an explicit `if`.
+      const name = c.courseName?.trim();
+      if (!name) return { value: c.courseId, label: unnamed };
+      return { value: c.courseId, label: name };
+    });
   });
 
   readonly statusOptions = computed<GenericSelectOption[]>(() => {
@@ -246,10 +284,11 @@ export class ChallengeStudentAttemptsPageComponent {
 
   readonly enrichedAttempts = computed<EnrichedCourseAttempt[]>(() => {
     this.i18n.lang();
-    const attempts = this.attemptsResource.value() ?? [];
+    const attempts = this.attemptsResource.value()?.items ?? [];
     const map = this.studentsMap();
-    const query = this.searchQuery().trim().toLowerCase();
-    const filter = this.statusFilter();
+    const serverPaged = this.isServerPaged();
+    const query = serverPaged ? '' : this.searchQuery().trim().toLowerCase();
+    const filter = serverPaged ? 'ALL' : this.statusFilter();
 
     return attempts
       .map(attempt => {
@@ -260,7 +299,7 @@ export class ChallengeStudentAttemptsPageComponent {
         const studentName =
           fullName !== ''
             ? fullName
-            : (studentEmail ?? studentNumber ?? this.formatUnknownStudent(attempt.studentId));
+            : (studentEmail ?? studentNumber ?? this.formatUnknownStudent());
 
         return {
           ...attempt,
@@ -297,9 +336,9 @@ export class ChallengeStudentAttemptsPageComponent {
     ];
   });
 
-  readonly page = signal(0);
-  readonly pageSize = signal(5);
-  readonly totalAttempts = computed(() => this.enrichedAttempts().length);
+  readonly totalAttempts = computed(
+    () => this.attemptsResource.value()?.totalElements ?? this.enrichedAttempts().length,
+  );
   readonly filterResultAnnouncement = computed(() => {
     this.i18n.lang();
     const isFiltered = this.searchQuery().trim() !== '' || this.statusFilter() !== 'ALL';
@@ -313,6 +352,9 @@ export class ChallengeStudentAttemptsPageComponent {
 
   readonly paginatedAttempts = computed<EnrichedCourseAttempt[]>(() => {
     const all = this.enrichedAttempts();
+    if (this.isServerPaged()) {
+      return all;
+    }
     const size = this.pageSize();
     let currentPage = this.page();
     if (currentPage * size >= all.length && all.length > 0) {
@@ -334,6 +376,7 @@ export class ChallengeStudentAttemptsPageComponent {
 
   constructor() {
     effect(onCleanup => {
+      this.retryAssignments();
       const chId = this.challengeId();
       if (!chId) {
         this.assignedCourses.set([]);
@@ -361,17 +404,18 @@ export class ChallengeStudentAttemptsPageComponent {
             this.selectedCourseId.set('');
           }
         },
-        error: () => {
+        error: (error: unknown) => {
           this.assignedCourses.set([]);
           this.isLoadingAssignedCourses.set(false);
           this.selectedCourseId.set('');
-          this.assignmentError.set(new Error('Challenge course assignments unavailable'));
+          this.assignmentError.set(error);
         },
       });
       onCleanup(() => subscription.unsubscribe());
     });
 
     effect(onCleanup => {
+      this.retryCourse();
       const cId = this.courseId();
       if (!cId) {
         this.courseName.set('');
@@ -383,22 +427,25 @@ export class ChallengeStudentAttemptsPageComponent {
       this.isLoadingCourse.set(true);
       this.courseError.set(null);
       const assigned = this.assignedCourses().find(c => c.courseId === cId);
-      if (assigned?.courseName) {
-        this.courseName.set(assigned.courseName);
+      const fallbackCourseName =
+        assigned?.courseName?.trim() ??
+        untracked(() => this.i18n.t('studentAttempts.unnamedCourse'));
+
+      if (assigned?.courseName?.trim()) {
+        this.courseName.set(assigned.courseName.trim());
       }
-      const shortId = cId.slice(0, 8);
       const subscription = this.coursesService.getCohortById(cId).subscribe({
         next: detail => {
           // The base name can be null while settings carry the display name.
-          this.courseName.set(cohortDisplayName(detail).trim() || shortId);
+          this.courseName.set(cohortDisplayName(detail).trim() || fallbackCourseName);
           this.courseError.set(null);
           this.isLoadingCourse.set(false);
         },
         error: (err: unknown) => {
-          if (err instanceof HttpErrorResponse && (err.status === 404 || err.status === 403)) {
+          if ([401, 403, 404].includes(challengeErrorStatus(err))) {
             this.courseError.set(err);
-          } else if (!assigned?.courseName) {
-            this.courseName.set(shortId);
+          } else if (!this.courseName()) {
+            this.courseName.set(fallbackCourseName);
           }
           this.isLoadingCourse.set(false);
         },
@@ -411,29 +458,45 @@ export class ChallengeStudentAttemptsPageComponent {
       if (!cId) {
         this.studentsMap.set(new Map());
         this.namesUnavailable.set(false);
+        this.enrollmentsFailed.set(false);
+        this.rosterFailed.set(false);
         this.isLoadingStudents.set(false);
         return;
       }
 
       this.isLoadingStudents.set(true);
       this.namesUnavailable.set(false);
+      this.enrollmentsFailed.set(false);
+      this.rosterFailed.set(false);
       const subscription = this.attemptsService.getCourseStudents(cId).subscribe({
-        next: directory => {
+        next: ({ directory, enrollmentsFailed, rosterFailed }) => {
           this.studentsMap.set(directory);
-          // An empty directory means the roster added no names: either both
-          // sources failed or the course has no students yet. Either way the
+          this.enrollmentsFailed.set(enrollmentsFailed);
+          this.rosterFailed.set(rosterFailed);
+          // A failed source gets its own warning; an empty directory without a
+          // failure means the course has no students yet. Either way the
           // attempts stay visible and the fallback identifiers apply.
-          this.namesUnavailable.set(directory.size === 0);
+          this.namesUnavailable.set(directory.size === 0 && !enrollmentsFailed && !rosterFailed);
           this.isLoadingStudents.set(false);
         },
         error: () => {
           this.studentsMap.set(new Map());
-          this.namesUnavailable.set(true);
+          this.namesUnavailable.set(false);
+          this.enrollmentsFailed.set(true);
+          this.rosterFailed.set(true);
           this.isLoadingStudents.set(false);
         },
       });
       onCleanup(() => subscription.unsubscribe());
     });
+  }
+
+  /** Retries the failed source while preserving the current search and status filters. */
+  retryLoad(): void {
+    if (this.attemptsResource.error()) this.attemptsResource.reload();
+    if (this.versionsResource.error()) this.versionsResource.reload();
+    if (this.assignmentError()) this.retryAssignments.update(value => value + 1);
+    if (this.courseError()) this.retryCourse.update(value => value + 1);
   }
 
   rowFor(row: GenericTableRow): EnrichedCourseAttempt {
@@ -476,8 +539,8 @@ export class ChallengeStudentAttemptsPageComponent {
     this.tableRegion()?.nativeElement.focus();
   }
 
-  formatUnknownStudent(studentId: string): string {
-    return this.i18n.t('studentAttempts.unknownStudent', { id: studentId.slice(0, 8) });
+  formatUnknownStudent(): string {
+    return this.i18n.t('studentAttempts.unknownStudent');
   }
 
   isExtraordinaryClosure(attempt: CourseAttempt): boolean {
@@ -570,9 +633,12 @@ export class ChallengeStudentAttemptsPageComponent {
     const parsed = new Date(isoDate);
     if (Number.isNaN(parsed.getTime())) return '—';
 
-    return new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en', {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    }).format(parsed);
+    return new Intl.DateTimeFormat(
+      this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en',
+      {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      },
+    ).format(parsed);
   }
 }

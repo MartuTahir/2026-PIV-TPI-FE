@@ -1,21 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
-import {
-  GenericButton,
-  GenericButtonStyle,
-  GenericCallout,
-  GenericCard,
-  GenericInput,
-  GenericSubtitle,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 
 @Component({
   selector: 'app-forgot-password-page',
@@ -26,11 +20,9 @@ import { ToastService } from '../../../../core/services/toast.service';
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
     GenericInput,
-    GenericSubtitle,
-    GenericTitle,
     TPipe,
+    AuthCardHead,
   ],
   templateUrl: './forgot-password-page.component.html',
   styleUrl: './forgot-password-page.component.css',
@@ -41,6 +33,8 @@ export class ForgotPasswordPageComponent {
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly stage = inject(AuthStageController, { optional: true });
 
   readonly form = this.formBuilder.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -70,13 +64,17 @@ export class ForgotPasswordPageComponent {
           const seconds = error.problem.retryAfterSeconds ?? 900;
           const minutes = Math.ceil(seconds / 60);
           this.errorMessage.set(
-            `Ya pediste varios reintentos. Probá de nuevo en ${minutes} minutos.`,
+            this.i18n.t('auth.passwordReset.errors.tooManyAttempts', { minutes }),
           );
         } else {
-          this.errorMessage.set('No pudimos procesar el pedido. Probá de nuevo en un momento.');
+          this.errorMessage.set(this.i18n.t('auth.passwordReset.errors.generic'));
         }
       },
     });
+  }
+
+  protected backToLogin(event: MouseEvent): void {
+    this.stage?.turnLink(event, () => void this.router.navigateByUrl('/login'));
   }
 
   protected sendSecondary(): void {

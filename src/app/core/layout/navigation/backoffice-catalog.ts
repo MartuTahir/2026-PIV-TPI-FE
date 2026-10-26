@@ -102,7 +102,7 @@ export const GROUPS: readonly BackofficeGroup[] = [
     ],
   },
   {
-    // AI usage and cost (T07 llm-service). Its own group so its five screens are the tabs, not a
+    // AI usage and cost (T07 llm-service). Its own group so its seven screens are the tabs, not a
     // second row of tabs nested inside "IA".
     id: 'ai-usage',
     labelKey: 'admin.backoffice.groups.aiUsage',
@@ -136,6 +136,18 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'ai-users',
         labelKey: `${NAV}.aiUsers`,
         route: '/admin/ai-consumption/users',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'ai-credits',
+        labelKey: `${NAV}.aiCredits`,
+        route: '/admin/ai-consumption/credits',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'ai-systems',
+        labelKey: `${NAV}.aiSystems`,
+        route: '/admin/ai-consumption/systems',
         capability: 'editGlobalConfig',
       },
     ],
@@ -197,6 +209,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         route: '/admin/audit',
         capability: 'editGlobalConfig',
       },
+      {
+        id: 'dashboards',
+        labelKey: `${NAV}.dashboards`,
+        route: '/admin/dashboards',
+        capability: 'editGlobalConfig',
+      },
     ],
   },
 ];
@@ -236,6 +254,16 @@ export const SUB_SCREENS: readonly {
     labelKey: 'admin.backoffice.screens.goldenSetCases',
   },
   {
+    segments: ['admin', 'llm', 'golden-set', 'cases', ':versionId'],
+    sectionId: 'calibration',
+    labelKey: 'admin.goldenSetCases.version.title',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'cases', ':versionId', 'cases', ':caseId'],
+    sectionId: 'calibration',
+    labelKey: 'admin.goldenSetCases.case.title',
+  },
+  {
     segments: ['admin', 'llm', 'golden-set', 'rubric-templates'],
     sectionId: 'calibration',
     labelKey: 'admin.rubricTemplates.title',
@@ -244,11 +272,6 @@ export const SUB_SCREENS: readonly {
     segments: ['admin', 'llm', 'golden-set', 'rubric-templates', ':id'],
     sectionId: 'calibration',
     labelKey: 'admin.rubricTemplates.editor.title',
-  },
-  {
-    segments: ['admin', 'llm', 'golden-set', 'governance'],
-    sectionId: 'calibration',
-    labelKey: 'admin.backoffice.screens.goldenSetGovernance',
   },
   {
     segments: ['admin', 'ai-consumption', 'domains', ':domain'],

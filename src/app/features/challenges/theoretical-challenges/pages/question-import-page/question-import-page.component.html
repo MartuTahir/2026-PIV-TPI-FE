@@ -1,0 +1,240 @@
+<section class="import-page" aria-labelledby="import-title">
+  <header class="import-header">
+    <h1 id="import-title" class="page-title">{{ 'theoryBankUi.import.title' | t }}</h1>
+    <p class="intro">{{ 'theoryBankUi.import.intro' | t }}</p>
+  </header>
+
+  <generic-card padding="md">
+    <ol class="steps">
+      <li class="step">
+        <h2 id="import-template-title" class="step-title">
+          {{ 'theoryBankUi.import.template.title' | t }}
+        </h2>
+        <p class="hint">{{ 'theoryBankUi.import.template.body' | t }}</p>
+        <div class="template-actions">
+          @for (format of templateFormats; track format; let first = $first) {
+            <generic-button
+              [variant]="first ? 'secondary' : 'ghost'"
+              [attr.data-format]="format"
+              [disabled]="downloading() !== undefined"
+              aria-describedby="import-template-excel"
+              (click)="downloadTemplate(format)"
+            >
+              {{
+                (downloading() === format
+                  ? 'theoryBankUi.import.template.downloading'
+                  : 'theoryBankUi.import.template.download.' + format
+                ) | t
+              }}
+            </generic-button>
+          }
+        </div>
+        <p id="import-template-excel" class="hint">
+          {{ 'theoryBankUi.import.template.excel' | t }}
+        </p>
+        <p class="hint">{{ 'theoryBankUi.import.template.moodle' | t }}</p>
+      </li>
+
+      <li class="step">
+        <!-- Takes the focus back when the button that had it leaves the page. -->
+        <h2 #fileHeading id="import-file-title" class="step-title" tabindex="-1">
+          {{ 'theoryBankUi.import.file.title' | t }}
+        </h2>
+        <div class="file-actions">
+          <generic-import-button
+            variant="secondary"
+            size="md"
+            [accept]="accept"
+            [multiple]="false"
+            [label]="'theoryBankUi.import.file.choose' | t"
+            [disabled]="submitting() || exporting()"
+            (filesSelected)="onFilesSelected($event)"
+          />
+          <generic-button
+            #exportTrigger
+            variant="secondary"
+            size="md"
+            [disabled]="submitting() || exporting()"
+            [ariaExpanded]="exportOpen()"
+            [ariaControls]="exportOpen() ? 'question-export-options' : null"
+            (click)="toggleExport()"
+            (keydown.escape)="closeExport($event)"
+          >
+            <generic-icon name="upload" [size]="16" />
+            {{ 'theoryBankUi.export.open' | t }}
+          </generic-button>
+        </div>
+        <p class="hint">{{ 'theoryBankUi.import.file.hint' | t: limits }}</p>
+
+        @if (exportOpen()) {
+          <section
+            id="question-export-options"
+            class="export-options"
+            [attr.aria-busy]="exporting()"
+            [attr.aria-label]="'theoryBankUi.export.open' | t"
+          >
+            <generic-select
+              [label]="'theoryBankUi.export.format' | t"
+              [options]="exportFormats()"
+              [value]="exportFormat()"
+              [disabled]="exporting()"
+              (valueChange)="selectExportFormat($event)"
+              (keydown.escape)="closeExport($event)"
+            />
+            <div class="file-actions">
+              <generic-button
+                variant="primary"
+                [disabled]="exporting()"
+                (click)="downloadBank()"
+                (keydown.escape)="closeExport($event)"
+              >
+                {{
+                  (exporting() ? 'theoryBankUi.export.downloading' : 'theoryBankUi.export.download')
+                    | t
+                }}
+              </generic-button>
+              <generic-button
+                variant="ghost"
+                [disabled]="exporting()"
+                (click)="closeExport()"
+                (keydown.escape)="closeExport($event)"
+              >
+                {{ 'theoryBankUi.export.cancel' | t }}
+              </generic-button>
+            </div>
+          </section>
+        }
+
+        @if (selectedFile(); as file) {
+          <div class="staged">
+            <p class="staged-name">
+              {{ 'theoryBankUi.import.file.selected' | t }}
+              <strong>{{ file.name }}</strong>
+            </p>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="submitting()"
+              (click)="clearSelection()"
+            >
+              {{ 'theoryBankUi.import.file.remove' | t }}
+            </generic-button>
+            <generic-button
+              variant="primary"
+              [disabled]="submitting() || exporting()"
+              (click)="submit()"
+            >
+              {{
+                (submitting()
+                  ? 'theoryBankUi.import.file.sending'
+                  : 'theoryBankUi.import.file.send'
+                ) | t
+              }}
+            </generic-button>
+          </div>
+        }
+      </li>
+    </ol>
+  </generic-card>
+
+  <!-- The kit's alert announces export failures; do not repeat them in the polite live region. -->
+  @if (exportFailureMessage(); as message) {
+    <generic-callout tone="danger" [title]="'theoryBankUi.export.failedTitle' | t">
+      <p>{{ message }}</p>
+    </generic-callout>
+  }
+
+  <div class="status" aria-live="polite">
+    @if (templateFailed()) {
+      <generic-callout tone="danger" [title]="'theoryBankUi.import.template.failedTitle' | t">
+        <p>{{ 'theoryBankUi.import.template.failed' | t }}</p>
+      </generic-callout>
+    }
+
+    @if (fileProblem(); as problem) {
+      <generic-callout tone="danger" [title]="'theoryBankUi.import.invalidFile.title' | t">
+        <p>{{ 'theoryBankUi.import.invalidFile.' + problem | t: limits }}</p>
+      </generic-callout>
+    }
+
+    @if (failure(); as rejected) {
+      <generic-callout tone="danger" [title]="'theoryBankUi.import.failure.title' | t">
+        <p>{{ rejected.key | t: rejected.params }}</p>
+      </generic-callout>
+    }
+
+    @if (result(); as done) {
+      <generic-callout
+        [tone]="done.rejectedCount > 0 ? 'warning' : 'success'"
+        [title]="summaryTitle()"
+      >
+        <p>{{ summaryText() }}</p>
+      </generic-callout>
+    }
+  </div>
+
+  @if (result(); as done) {
+    <section class="result" aria-labelledby="import-result-title">
+      <!-- The import button leaves the page with the result: the focus lands here. -->
+      <h2 #resultHeading id="import-result-title" class="step-title" tabindex="-1">
+        {{ 'theoryBankUi.import.result.title' | t }}
+      </h2>
+
+      <div class="stats">
+        <generic-stat
+          [label]="'theoryBankUi.import.result.processed' | t"
+          [value]="done.processedCount"
+        />
+        <generic-stat
+          tone="success"
+          [label]="'theoryBankUi.import.result.added' | t"
+          [value]="done.addedCount"
+        />
+        <generic-stat
+          [label]="'theoryBankUi.import.result.duplicates' | t"
+          [value]="done.duplicateCount"
+        />
+        <generic-stat
+          [tone]="done.rejectedCount > 0 ? 'gold' : 'neutral'"
+          [label]="'theoryBankUi.import.result.rejected' | t"
+          [value]="done.rejectedCount"
+        />
+      </div>
+
+      @if (done.duplicates.length > 0) {
+        <h3 class="table-title">{{ 'theoryBankUi.import.result.duplicatesTitle' | t }}</h3>
+        <p class="hint">{{ resultTexts().duplicatesBody | t }}</p>
+        <generic-table
+          rowKey="key"
+          actionsMode="buttons"
+          [caption]="resultTexts().duplicatesCaption | t"
+          [columns]="duplicateColumns()"
+          [rows]="duplicateRows()"
+          [actions]="duplicateActions()"
+          [actionsHeader]="'theoryBankUi.import.result.actions' | t"
+          (actionClick)="openExisting($event)"
+        />
+      }
+
+      @if (done.errors.length > 0) {
+        <h3 class="table-title">{{ 'theoryBankUi.import.result.errorsTitle' | t }}</h3>
+        <p class="hint">{{ resultTexts().errorsBody | t }}</p>
+        <generic-table
+          rowKey="key"
+          [caption]="resultTexts().errorsCaption | t"
+          [columns]="errorColumns()"
+          [rows]="errorRows()"
+        />
+      }
+
+      <div class="result-actions">
+        <generic-button variant="secondary" (click)="importAnother()">
+          {{ 'theoryBankUi.import.result.another' | t }}
+        </generic-button>
+        <generic-button variant="primary" (click)="backToBank()">
+          {{ 'theoryBankUi.import.result.backToBank' | t }}
+        </generic-button>
+      </div>
+    </section>
+  }
+</section>

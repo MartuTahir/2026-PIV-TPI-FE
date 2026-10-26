@@ -30,23 +30,25 @@ describe('AttemptFeedbackService', () => {
     http.verify({ ignoreCancelled: true });
   });
 
-  it('reuses a corrected result, expires it after 30 seconds and supports explicit refresh', async () => {
+  const REVIEW = (id: string): string => `/api/engine-challenge/attempts/${id}/review`;
+  const CORRECTION = (attemptId: string, correctionId: string): string =>
+    `/api/practical-challenge/attempts/${attemptId}/corrections/${correctionId}`;
+  const LATEST_CORRECTION = (attemptId: string): string =>
+    `/api/practical-challenge/attempts/${attemptId}/correction`;
+  const COUNTED = (course: string, node: string): string =>
+    `/api/engine-challenge/courses/${course}/students/me/nodes/${node}/challenges/c1/counted-attempt`;
+
+  it('reuses a review with feedback, expires it after 30 seconds and supports explicit refresh', async () => {
     const attempt = signal('a1');
     const now = Date.now();
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
-    const resource = TestBed.runInInjectionContext(() =>
-      service.result(() => ({ attemptId: attempt(), challengeId: 'c1' })),
-    );
+    const resource = TestBed.runInInjectionContext(() => service.review(attempt));
     TestBed.tick();
-    http
-      .expectOne('/api/engine-challenge/challenges/c1/intentos/a1')
-      .flush({ attempt_id: 'a1', status: 'COMPLETED' });
+    http.expectOne(REVIEW('a1')).flush({ attempt_id: 'a1', feedback_state: 'AVAILABLE' });
     await TestBed.inject(ApplicationRef).whenStable();
     attempt.set('a2');
     TestBed.tick();
-    http
-      .expectOne('/api/engine-challenge/challenges/c1/intentos/a2')
-      .flush({ attempt_id: 'a2', status: 'COMPLETED' });
+    http.expectOne(REVIEW('a2')).flush({ attempt_id: 'a2', feedback_state: 'AVAILABLE' });
     await TestBed.inject(ApplicationRef).whenStable();
     attempt.set('a1');
     TestBed.tick();
@@ -57,78 +59,144 @@ describe('AttemptFeedbackService', () => {
     clock.mockReturnValue(now + 30_001);
     attempt.set('a2');
     TestBed.tick();
-    http
-      .expectOne('/api/engine-challenge/challenges/c1/intentos/a2')
-      .flush({ attempt_id: 'a2', status: 'COMPLETED' });
+    http.expectOne(REVIEW('a2')).flush({ attempt_id: 'a2', feedback_state: 'AVAILABLE' });
     await TestBed.inject(ApplicationRef).whenStable();
     service.clearCache();
     resource.reload();
     TestBed.tick();
-    http
-      .expectOne('/api/engine-challenge/challenges/c1/intentos/a2')
-      .flush({ attempt_id: 'a2', status: 'COMPLETED' });
+    http.expectOne(REVIEW('a2')).flush({ attempt_id: 'a2', feedback_state: 'AVAILABLE' });
   });
 
-  it('does not cache a pending result or an HTTP failure', async () => {
-    const attempt = signal('pending');
-    TestBed.runInInjectionContext(() =>
-      service.result(() => ({ attemptId: attempt(), challengeId: 'c1' })),
-    );
+  for (const state of [
+    'NOT_CORRECTED',
+    'WITHHELD_BY_POLICY',
+    'TEMPORARILY_UNAVAILABLE',
+    'NO_HISTORICAL_REFERENCE',
+  ]) {
+    it(`does not cache a review in state ${state}, which may still change`, async () => {
+      const attempt = signal('a1');
+      TestBed.runInInjectionContext(() => service.review(attempt));
+      TestBed.tick();
+      http.expectOne(REVIEW('a1')).flush({ attempt_id: 'a1', feedback_state: state });
+      await TestBed.inject(ApplicationRef).whenStable();
+      attempt.set('a2');
+      TestBed.tick();
+      http.expectOne(REVIEW('a2')).flush({ attempt_id: 'a2', feedback_state: 'AVAILABLE' });
+      await TestBed.inject(ApplicationRef).whenStable();
+      attempt.set('a1');
+      TestBed.tick();
+      http.expectOne(REVIEW('a1')).flush({ attempt_id: 'a1', feedback_state: 'AVAILABLE' });
+    });
+  }
+
+  it('does not cache a failed review read', async () => {
+    const attempt = signal('failed');
+    TestBed.runInInjectionContext(() => service.review(attempt));
     TestBed.tick();
-    http
-      .expectOne('/api/engine-challenge/challenges/c1/intentos/pending')
-      .flush({ status: 'EVALUATING' });
+    http.expectOne(REVIEW('failed')).flush({}, { status: 503, statusText: 'Unavailable' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    attempt.set('other');
+    TestBed.tick();
+    http.expectOne(REVIEW('other')).flush({ attempt_id: 'other', feedback_state: 'AVAILABLE' });
     await TestBed.inject(ApplicationRef).whenStable();
     attempt.set('failed');
     TestBed.tick();
-    http
-      .expectOne('/api/engine-challenge/challenges/c1/intentos/failed')
-      .flush({}, { status: 503, statusText: 'Unavailable' });
-    await TestBed.inject(ApplicationRef).whenStable();
-    attempt.set('pending');
-    TestBed.tick();
-    http
-      .expectOne('/api/engine-challenge/challenges/c1/intentos/pending')
-      .flush({ status: 'COMPLETED' });
-    await TestBed.inject(ApplicationRef).whenStable();
-    attempt.set('failed');
-    TestBed.tick();
-    http
-      .expectOne('/api/engine-challenge/challenges/c1/intentos/failed')
-      .flush({ status: 'COMPLETED' });
+    http.expectOne(REVIEW('failed')).flush({ attempt_id: 'failed', feedback_state: 'AVAILABLE' });
   });
 
-  it('reads the Motor result through its challenge', () => {
-    TestBed.runInInjectionContext(() =>
-      service.result(() => ({ attemptId: 'a/1', challengeId: 'c1' })),
-    );
+  it('reads the review by attempt id alone, without the challenge', () => {
+    TestBed.runInInjectionContext(() => service.review(() => 'a/1'));
     TestBed.tick();
-    http.expectOne('/api/engine-challenge/challenges/c1/intentos/a%2F1').flush({});
+    const request = http.expectOne(REVIEW('a%2F1'));
+    expect(request.request.url).not.toContain('/challenges/');
+    request.flush({});
   });
 
-  it('sends the UI language as Accept-Language on the correction only', () => {
+  it('sends the UI language as Accept-Language on the review and not on the submission', () => {
     const attemptId = signal<string | undefined>('a1');
     TestBed.runInInjectionContext(() => {
-      service.correction(attemptId);
+      service.review(attemptId);
       service.submission(attemptId);
     });
     TestBed.tick();
-    const correction = http.expectOne('/api/practical-challenge/attempts/a1/correction');
-    expect(correction.request.headers.get('Accept-Language')).toBe('es-AR');
-    correction.flush({});
+    const review = http.expectOne(REVIEW('a1'));
+    expect(review.request.headers.get('Accept-Language')).toBe('es-AR');
+    review.flush({});
     const submission = http.expectOne('/api/practical-challenge/attempts/a1/submission');
     expect(submission.request.headers.has('Accept-Language')).toBe(false);
     submission.flush({});
   });
 
+  it('no longer reads the latest correction from Practical', () => {
+    TestBed.runInInjectionContext(() => service.review(() => 'a1'));
+    TestBed.tick();
+    http.expectOne(REVIEW('a1')).flush({});
+    http.expectNone('/api/practical-challenge/attempts/a1/correction');
+  });
+
   it('does not request anything while there is no attempt', () => {
     TestBed.runInInjectionContext(() => {
-      service.correction(() => undefined);
+      service.review(() => undefined);
+      service.countedAttempt(() => undefined);
       service.files(() => undefined);
       service.aiEvaluation(() => undefined);
     });
     TestBed.tick();
     http.expectNone(() => true);
+  });
+
+  it('reads the counted attempt of the node for the signed-in student', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.countedAttempt(() => ({ courseId: 'k 1', nodeId: 'n/1', challengeId: 'c1' })),
+    );
+    TestBed.tick();
+    const request = http.expectOne(COUNTED('k%201', 'n%2F1'));
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      state: 'COUNTED',
+      counted_attempt_id: 'a2',
+      counted_attempt_rule: 'BEST',
+      attempts_used: 2,
+      attempts_left: 1,
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()?.countedAttemptId).toBe('a2');
+    expect(resource.value()?.countedAttemptRule).toBe('BEST');
+    expect(resource.value()?.attemptsLeft).toBe(1);
+  });
+
+  it('reuses the counted attempt of the same node within 30 seconds', async () => {
+    const node = signal('n1');
+    TestBed.runInInjectionContext(() =>
+      service.countedAttempt(() => ({ courseId: 'k1', nodeId: node(), challengeId: 'c1' })),
+    );
+    TestBed.tick();
+    http.expectOne(COUNTED('k1', 'n1')).flush({ state: 'COUNTED', attempts_left: 3 });
+    await TestBed.inject(ApplicationRef).whenStable();
+    node.set('n2');
+    TestBed.tick();
+    http.expectOne(COUNTED('k1', 'n2')).flush({ state: 'COUNTED', attempts_left: 3 });
+    await TestBed.inject(ApplicationRef).whenStable();
+    node.set('n1');
+    TestBed.tick();
+    http.expectNone(COUNTED('k1', 'n1'));
+  });
+
+  it('reads the counted attempt again when it was not counted yet', async () => {
+    const node = signal('n1');
+    TestBed.runInInjectionContext(() =>
+      service.countedAttempt(() => ({ courseId: 'k1', nodeId: node(), challengeId: 'c1' })),
+    );
+    TestBed.tick();
+    http.expectOne(COUNTED('k1', 'n1')).flush({ state: 'PENDING_CORRECTION', attempts_left: 2 });
+    await TestBed.inject(ApplicationRef).whenStable();
+    node.set('n2');
+    TestBed.tick();
+    http.expectOne(COUNTED('k1', 'n2')).flush({ state: 'COUNTED', attempts_left: 2 });
+    await TestBed.inject(ApplicationRef).whenStable();
+    node.set('n1');
+    TestBed.tick();
+    http.expectOne(COUNTED('k1', 'n1')).flush({ state: 'COUNTED', attempts_left: 2 });
   });
 
   it('reads the submission diff on demand through Practical and maps its fields', async () => {
@@ -294,5 +362,67 @@ describe('AttemptFeedbackService', () => {
       });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(resource.value()).toEqual({ attemptsUsed: 2, attemptsLeft: 1, countedScore: 7 });
+  });
+
+  it('reads one correction by id with the UI language for the refactoring block', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.correction(() => ({ attemptId: 'a1', correctionId: 'c1' })),
+    );
+    TestBed.tick();
+    const request = http.expectOne(CORRECTION('a1', 'c1'));
+    expect(request.request.headers.get('Accept-Language')).toBe('es-AR');
+    request.flush({
+      attempt_id: 'a1',
+      status: 'COMPLETED',
+      refactoring: { behavior: { preserved: true } },
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()?.refactoring?.behavior?.preserved).toBe(true);
+  });
+
+  it('reads the latest correction with the UI language for the refactoring fallback', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.latestCorrection(() => 'a1'));
+    TestBed.tick();
+    const request = http.expectOne(LATEST_CORRECTION('a1'));
+    expect(request.request.headers.get('Accept-Language')).toBe('es-AR');
+    request.flush({
+      attempt_id: 'a1',
+      status: 'COMPLETED',
+      refactoring: { behavior: { preserved: false } },
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.refactoring?.behavior?.preserved).toBe(false);
+  });
+
+  it('does not request the latest correction without an attempt id', () => {
+    TestBed.runInInjectionContext(() => service.latestCorrection(() => undefined));
+    TestBed.tick();
+    http.expectNone(() => true);
+  });
+
+  it('does not request a correction without both ids', () => {
+    TestBed.runInInjectionContext(() => service.correction(() => undefined));
+    TestBed.tick();
+    http.expectNone(() => true);
+  });
+
+  it('caches a completed correction and reads a pending one again', async () => {
+    const target = signal({ attemptId: 'a1', correctionId: 'c1' });
+    const resource = TestBed.runInInjectionContext(() => service.correction(target));
+    TestBed.tick();
+    http.expectOne(CORRECTION('a1', 'c1')).flush({ attempt_id: 'a1', status: 'COMPLETED' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    resource.reload();
+    TestBed.tick();
+    http.expectNone(() => true);
+
+    target.set({ attemptId: 'a2', correctionId: 'c2' });
+    TestBed.tick();
+    http.expectOne(CORRECTION('a2', 'c2')).flush({ attempt_id: 'a2', status: 'PARTIAL_PENDING' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    resource.reload();
+    TestBed.tick();
+    http.expectOne(CORRECTION('a2', 'c2')).flush({ attempt_id: 'a2', status: 'COMPLETED' });
   });
 });

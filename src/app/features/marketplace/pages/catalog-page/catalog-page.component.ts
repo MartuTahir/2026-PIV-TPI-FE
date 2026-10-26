@@ -44,14 +44,16 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
+import { livesCapOf } from '../../data-access/lives-cap';
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
+  MARKETPLACE_ITEM_TYPES,
   MarketplaceOffer,
   isMarketplaceOfferAvailable,
-  isMarketplaceOfferPublished,
 } from '../../data-access/marketplace.models';
-import { MarketplaceService } from '../../data-access/marketplace.service';
+import { MarketplaceService, StorefrontSort } from '../../data-access/marketplace.service';
+import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
 import {
   cancelOrderErrorMessage,
   purchaseErrorMessage,
@@ -65,7 +67,6 @@ import {
   isFinalOrderStatus,
   OrderStatus,
 } from '../../data-access/order-status.models';
-import { normalizeCatalogSearch } from '../../data-access/catalog-search';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
@@ -78,7 +79,6 @@ import { OfferPurchaseComponent } from '../../ui/offer-purchase/offer-purchase.c
 import { CancelOrderComponent } from '../../ui/cancel-order/cancel-order.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /**
@@ -125,9 +125,8 @@ export const PURCHASE_SUCCESS_AUTO_CLOSE_MS = 3000;
  * short height.
  */
 const CARD_MIN = { width: 340, height: 224 };
-// A list row can have a two-line name plus its effect and action. Reserve enough
-// height for that real content so the page ends above the visible pager.
-const ROW_MIN_HEIGHT = 108;
+// Compact list rows keep one-line identity and grouped states above the pager.
+const ROW_MIN_HEIGHT = 94;
 const GAP = 12;
 /** Height kept for the pager and its top margin under the last row. */
 const PAGER_SPACE = 56;
@@ -142,7 +141,8 @@ const SHOWCASE_CARD_WIDTH = 352;
 
 /**
  * Showcase on a fixed screen: as many offers as fit its measured area at full size (at least one
- * row, at most 3 x 2), so the text never shrinks; the link to the full catalog covers the rest.
+ * row, at most 3 x 2), so the text never shrinks. The offers that do not fit are left out: the
+ * Tienda tab lists them all.
  */
 function showcaseLayout(width: number, height: number): { cols: number; rows: number } {
   const fit = (size: number, min: number): number => Math.floor((size + GAP) / (min + GAP));
@@ -154,6 +154,14 @@ function showcaseLayout(width: number, height: number): { cols: number; rows: nu
 
 /** Type filter of the shop; the values are the item types, `ALL` shows everything. */
 const TYPE_VALUES = [ALL_TYPES, 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
+
+/** The order the server applies for each sort of the menu; `featured` is its own order. */
+const SORT_PARAM: Record<string, StorefrontSort | undefined> = {
+  featured: undefined,
+  priceAsc: 'price_asc',
+  priceDesc: 'price_desc',
+  name: 'name',
+};
 
 /**
  * Message for storefront failures that are not about enrollment (those are
@@ -175,6 +183,11 @@ export function catalogErrorMessage(i18n: I18nPort, error: unknown): string {
   return i18n.t('marketplace.catalog.error.generic');
 }
 
+/** The item type a type filter value names; `undefined` for `ALL`. */
+function itemTypeOf(value: string): MarketplaceOffer['itemType'] | undefined {
+  return MARKETPLACE_ITEM_TYPES.find(type => type === value);
+}
+
 /** UI state scoped to one course: it goes back to `initial` whenever the course changes. */
 function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): WritableSignal<T> {
   return linkedSignal({ source: courseId, computation: () => initial });
@@ -193,9 +206,9 @@ function forShopCard(shop: ShopOffer): ShopOffer {
 /**
  * Student storefront of one course: the head with the wallet, a toolbar with
  * search, sidebar filters and the view toggle, and the offers as compact cards or rows,
- * as many per page as the viewport fits. Filtering runs on the client over the whole catalog: the
- * result count, the pager and the type counts all need every offer, not one
- * server page of a filtered request. Each offer's name leads to its detail page. Buying opens the
+ * as many per page as the viewport fits. The server filters, orders and pages (type, search,
+ * "Me alcanza" as a price ceiling, sort, page); the result count and the pager read its totals,
+ * and each type count is a page-of-one request. Each offer's name leads to its detail page. Buying opens the
  * purchase confirmation, which closes once the order is accepted: the tracking bar follows the
  * order and keeps any ending other than a success. A success reopens the confirmation on its
  * success step, which closes by itself when its check animation ends (with
@@ -232,7 +245,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
     CancelOrderComponent,
     MarketHeaderComponent,
     CourseClosedNoticeComponent,
-    DevGodModePanelComponent,
   ],
   providers: [OrderTrackingService],
   template: `
@@ -366,14 +378,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                     </generic-button>
                   </div>
                 }
-                <a
-                  genericButton
-                  variant="link"
-                  size="sm"
-                  [routerLink]="['/marketplace/course', courseId(), 'catalog']"
-                >
-                  {{ 'marketplace.catalog.fullCatalog' | t }}
-                </a>
               </header>
             } @else {
               <generic-card class="toolbar-card" padding="sm">
@@ -387,8 +391,8 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                     [(value)]="searchQuery"
                   />
                   <p class="count" role="status">
-                    @if (!catalog.isLoading() && !catalog.error()) {
-                      {{ 'marketplace.catalog.store.results' | t: { n: shownOffers().length } }}
+                    @if (!firstLoading() && !catalog.error()) {
+                      {{ 'marketplace.catalog.store.results' | t: { n: total() } }}
                     }
                   </p>
                   <generic-dropdown
@@ -415,7 +419,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
               tabindex="-1"
               [attr.aria-label]="'marketplace.catalog.store.resultsLabel' | t"
             >
-              @if (catalog.isLoading()) {
+              @if (firstLoading()) {
                 <div aria-busy="true">
                   <div class="offers" aria-hidden="true">
                     @for (placeholder of loadingPlaceholders; track placeholder) {
@@ -443,7 +447,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                     </generic-button>
                   </generic-empty-state>
                 }
-              } @else if (offers().length === 0) {
+              } @else if (catalogEmpty()) {
                 <generic-empty-state
                   [title]="'marketplace.catalog.emptyTitle' | t: { name: displayName() }"
                   [description]="'marketplace.catalog.emptyDescription' | t"
@@ -477,6 +481,8 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                         [unavailable]="shopOffer.unavailable"
                         [lack]="shopOffer.lack"
                         [courseClosed]="courseClosed()"
+                        [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
+                        [partialLives]="partialLivesOf(shopOffer.offer)"
                         [detailLink]="[
                           '/marketplace/course',
                           shopOffer.offer.courseId,
@@ -490,11 +496,11 @@ function forShopCard(shop: ShopOffer): ShopOffer {
 
                   @if (showcase()) {
                     <!-- A selection of the offers, no pager: the Tienda tab lists them all. -->
-                  } @else if (shownOffers().length > pageSize()) {
+                  } @else if (total() > pageSize()) {
                     <generic-pagination
                       appAnnouncePagination
                       [noun]="'marketplace.catalog.noun' | t"
-                      [total]="shownOffers().length"
+                      [total]="total()"
                       [pageSize]="pageSize()"
                       [pageSizeOptions]="noPageSizeChoices"
                       [page]="page()"
@@ -524,6 +530,8 @@ function forShopCard(shop: ShopOffer): ShopOffer {
       [balance]="balance()"
       [failed]="!!selectedPurchase()?.view.errorMessage"
       [success]="purchaseSuccess()"
+      [partialLives]="selectedOffer() ? partialLivesOf(selectedOffer()!) : null"
+      [processing]="!!selectedPurchase()?.view.processing"
       [(open)]="isConfirmOpen"
       (openChange)="onConfirmOpenChange($event)"
       (successAnimationDone)="closePurchaseSuccess()"
@@ -541,10 +549,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
         </div>
       }
     </app-purchase-confirm-modal>
-
-    @if (!showcase()) {
-      <app-dev-god-mode-panel [courseId]="courseId()" />
-    }
   `,
   styleUrl: './catalog-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -593,15 +597,24 @@ export class CatalogPageComponent {
     return wallet ? wallet.available : wallet;
   });
 
+  /**
+   * Published offers of each type (all of them for `ALL`), whatever the other filters say: one
+   * page-of-one request per option, whose `total_elements` is the count. The showcase has no
+   * filters, so it asks for none.
+   */
+  private readonly typeTotals = TYPE_VALUES.map(value =>
+    this.marketplace.catalogTotal(
+      () => (this.showcase() ? undefined : this.courseId()),
+      itemTypeOf(value),
+    ),
+  );
+
   /** Each type with how many published offers it has, whatever the other filters say. */
   readonly typeOptions = computed((): GenericRadioOption[] => {
     this.i18n.lang();
-    const published = this.publishedOffers();
-    return TYPE_VALUES.map(value => {
-      const count =
-        value === ALL_TYPES
-          ? published.length
-          : published.filter(offer => offer.itemType === value).length;
+    return TYPE_VALUES.map((value, index) => {
+      const total = this.typeTotals[index];
+      const count = total.hasValue() ? total.value().page.totalElements : 0;
       return {
         value,
         label: `${this.i18n.t(`marketplace.catalog.types.${value}`)} (${count})`,
@@ -625,7 +638,7 @@ export class CatalogPageComponent {
     if (this.narrow()) return { cols: 1, rows: 8 };
     const height = areaHeight - PAGER_SPACE;
     if (this.view() === 'list') {
-      return { cols: 1, rows: Math.max(1, Math.floor((height + GAP) / (ROW_MIN_HEIGHT + GAP))) };
+      return { cols: 1, rows: Math.max(1, Math.floor((height + 8) / (ROW_MIN_HEIGHT + 8))) };
     }
     return {
       cols: Math.max(1, Math.floor((width + GAP) / (CARD_MIN.width + GAP))),
@@ -668,42 +681,8 @@ export class CatalogPageComponent {
   readonly searchQuery = perCourseState(this.courseId, '');
   readonly view = signal<ViewMode>('cards');
 
-  readonly catalog = this.marketplace.catalog(this.courseId);
-  readonly offers = computed(() => (this.catalog.error() ? [] : (this.catalog.value() ?? [])));
-
-  /** What the student's storefront sells: unpublished offers never show. */
-  private readonly publishedOffers = computed(() =>
-    this.offers().filter(isMarketplaceOfferPublished),
-  );
-
-  /** Offers left by the type filter and the search (name, description and effect). */
-  readonly shownOffers = computed(() => {
-    const type = this.typeFilter();
-    const query = normalizeCatalogSearch(this.searchQuery());
-    const filtered = this.publishedOffers().filter(
-      offer =>
-        (type === ALL_TYPES || offer.itemType === type) &&
-        (!query ||
-          [offer.name, offer.description, offer.configuration?.effectSummary].some(field =>
-            normalizeCatalogSearch(field ?? '').includes(query),
-          )),
-    );
-    const balance = this.balance();
-    const result =
-      this.affordableOnly() && typeof balance === 'number'
-        ? filtered.filter(offer => offer.coinPrice <= balance && isMarketplaceOfferAvailable(offer))
-        : filtered;
-    switch (this.sort()) {
-      case 'priceAsc':
-        return result.sort((a, b) => a.coinPrice - b.coinPrice);
-      case 'priceDesc':
-        return result.sort((a, b) => b.coinPrice - a.coinPrice);
-      case 'name':
-        return result.sort((a, b) => a.name.localeCompare(b.name));
-      default:
-        return result;
-    }
-  });
+  /** The search term the server was asked for: the typed one, once the person stops typing. */
+  private readonly appliedSearch = debouncedTerm(() => this.searchQuery());
 
   /** Any search, type or balance filter is on: "Limpiar filtros" has something to clear. */
   readonly hasFilters = computed(
@@ -713,24 +692,46 @@ export class CatalogPageComponent {
   /** Page the user asked for; the first one again whenever the course, filters, order or view change. */
   readonly requestedPage = linkedSignal({
     source: () =>
-      `${this.courseId()}|${this.typeFilter()}|${this.searchQuery()}|${this.affordableOnly()}|${this.sort()}|${this.view()}`,
+      `${this.courseId()}|${this.typeFilter()}|${this.appliedSearch()}|${this.affordableOnly()}|${this.sort()}|${this.view()}`,
     computation: () => 0,
   });
 
-  /** The page shown: the requested one, pulled back when the list shrinks below it. */
-  readonly page = computed(() => {
-    const lastPage = Math.max(0, Math.ceil(this.shownOffers().length / this.pageSize()) - 1);
-    return Math.min(this.requestedPage(), lastPage);
+  /** The page shown; it is pulled back to the last one when the server reports fewer offers. */
+  readonly page = computed(() => this.requestedPage());
+
+  /** One server page: it filters, orders and pages; "Me alcanza" is a ceiling on the price. */
+  readonly catalog = this.marketplace.catalog({
+    courseId: this.courseId,
+    itemType: () => itemTypeOf(this.typeFilter()),
+    q: this.appliedSearch,
+    sort: () => SORT_PARAM[this.sort()],
+    affordableUpTo: () => {
+      const balance = this.balance();
+      return this.affordableOnly() && typeof balance === 'number' ? balance : undefined;
+    },
+    page: this.requestedPage,
+    size: this.pageSize,
   });
 
+  /** The last page that arrived, kept while the next one loads so the list does not flicker. */
+  private readonly loaded = lastLoaded(this.catalog, this.courseId);
+
+  /** Offers of the page shown, empty while nothing arrived or the request failed. */
+  readonly offers = computed(() => this.loaded()?.content ?? []);
+
+  /** Offers the filters leave across all pages, as the server counts them. */
+  readonly total = computed(() => this.loaded()?.page.totalElements ?? 0);
+
+  /** Skeletons only before the first answer: a new page or a reload keeps the list in place. */
+  protected readonly firstLoading = computed(() => this.catalog.isLoading() && !this.loaded());
+
+  /** The course sells nothing at all: no offers and no filter to blame. */
+  protected readonly catalogEmpty = computed(() => this.total() === 0 && !this.hasFilters());
+
   readonly pageOffers = computed(() => {
-    const size = this.pageSize();
-    const start = this.page() * size;
     const balance = this.balance();
     this.i18n.lang();
-    return this.shownOffers()
-      .slice(start, start + size)
-      .map(offer => forShopCard(toShopOffer(this.i18n, offer, balance)));
+    return this.offers().map(offer => forShopCard(toShopOffer(this.i18n, offer, balance)));
   });
 
   readonly errorMessage = computed(() => {
@@ -752,6 +753,19 @@ export class CatalogPageComponent {
     this.i18n.lang();
     return parseEnrollmentError(this.i18n, this.actionError());
   });
+
+  /** Account state (lives and limits) of this course from Accounting. */
+  readonly accountState = computed(() => this.header.accountOf(this.courseId()));
+
+  /** Whether a LIFE offer is blocked because student has reached maximum lives. */
+  isMaxLivesOffer(offer: MarketplaceOffer): boolean {
+    return livesCapOf(offer, this.accountState()).maxReached;
+  }
+
+  /** Lives actually credited when this LIFE offer would exceed the cap, else `null`. */
+  partialLivesOf(offer: MarketplaceOffer): number | null {
+    return livesCapOf(offer, this.accountState()).partial;
+  }
 
   readonly selectedOffer = perCourseState<MarketplaceOffer | null>(this.courseId, null);
   readonly isConfirmOpen = perCourseState(this.courseId, false);
@@ -793,6 +807,11 @@ export class CatalogPageComponent {
   protected readonly isCancellableOrderStatus = isCancellableOrderStatus;
 
   constructor() {
+    clampToLastPage(
+      this.requestedPage,
+      () => (this.catalog.hasValue() ? this.catalog.value().page.totalElements : undefined),
+      this.pageSize,
+    );
     const canMeasure = (): boolean =>
       typeof ResizeObserver !== 'undefined' && typeof globalThis.matchMedia !== 'undefined';
     afterNextRender(() => {
@@ -836,11 +855,12 @@ export class CatalogPageComponent {
         event.courseId === this.courseId() &&
         isFinalOrderStatus(event.status)
       ) {
-        // The confirmation closed when the order was accepted. A success reopens it on its
-        // success step; any other ending stays in the tracking bar, whose live region announces it.
+        // Processing stays in the confirmation; other endings use the tracking bar.
         this.purchaseState.set({ status: 'idle' });
         if (event.status === 'CONFIRMED') {
           untracked(() => this.showPurchaseSuccess(state.offer));
+        } else if (this.selectedOffer()?.id === state.offerId) {
+          this.isConfirmOpen.set(false);
         }
         this.catalog.reload();
         this.resourcesChanged.emit();
@@ -863,6 +883,9 @@ export class CatalogPageComponent {
   }
 
   openPurchaseDialog(offer: MarketplaceOffer): void {
+    if (this.isMaxLivesOffer(offer)) {
+      return;
+    }
     this.endPurchaseSuccess();
     this.dismissFailedPurchase(offer);
     this.selectedOffer.set(offer);
@@ -877,7 +900,10 @@ export class CatalogPageComponent {
     return {
       processing: running && isThisOffer,
       disabled:
-        this.courseClosed() || !isMarketplaceOfferAvailable(offer) || (running && !isThisOffer),
+        this.courseClosed() ||
+        !isMarketplaceOfferAvailable(offer) ||
+        this.isMaxLivesOffer(offer) ||
+        (running && !isThisOffer),
       errorMessage: state.status === 'failed' && isThisOffer ? state.message : null,
     };
   }
@@ -888,6 +914,7 @@ export class CatalogPageComponent {
       this.isPurchaseRunning() ||
       this.courseClosed() ||
       !isMarketplaceOfferAvailable(offer) ||
+      this.isMaxLivesOffer(offer) ||
       offer.courseId !== this.courseId()
     ) {
       return;
@@ -911,11 +938,6 @@ export class CatalogPageComponent {
             offer,
             order,
           });
-          // The confirmation is done once the order is accepted; the tracking bar follows it.
-          // A confirmation of another offer, opened meanwhile, stays open.
-          if (this.selectedOffer()?.id === offer.id) {
-            this.isConfirmOpen.set(false);
-          }
           this.tracking.start({
             orderId: String(order.orderId),
             courseId: offer.courseId,
@@ -926,7 +948,9 @@ export class CatalogPageComponent {
         },
         error: (error: unknown) => {
           if (this.courseId() !== intentCourseId || this.activeRequest !== requestToken) return;
-          this.logger.error('Marketplace purchase request failed', {
+          // A warning, not an error: the screen already explains the refusal, and production
+          // only emits errors, so the backend text and ids below stay out of the user's console.
+          this.logger.warn('Marketplace purchase request failed', {
             offerId: offer.id,
             courseId: offer.courseId,
             idempotencyKey,

@@ -19,6 +19,7 @@ try {
 }
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   ChannelMuteState,
@@ -33,6 +34,7 @@ import { ChatService } from './chat.service';
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
   getEndpoint = '';
+  getOptions: RequestOptions | undefined;
   getResult: unknown = { total: 0, channels: [] };
   postEndpoint = '';
   postBody: unknown;
@@ -54,8 +56,9 @@ class HttpGenericServiceStub {
     return {} as HttpResourceRef<T | undefined>;
   }
 
-  get<T>(endpoint: string): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.getEndpoint = endpoint;
+    this.getOptions = options;
     return of(this.getResult as T);
   }
 
@@ -70,6 +73,13 @@ class HttpGenericServiceStub {
     this.putEndpoint = endpoint;
     this.putBody = body;
     return of(this.putResult as unknown as T);
+  }
+
+  deleteEndpoint = '';
+
+  delete<T>(endpoint: string): Observable<T> {
+    this.deleteEndpoint = endpoint;
+    return of(undefined as T);
   }
 }
 
@@ -144,6 +154,7 @@ describe('ChatService', () => {
     });
 
     expect(httpStub.getEndpoint).toBe('/notifications/chat/unread');
+    expect(httpStub.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual({ total: 3, channels: [{ channelId: 'channel-1', count: 3 }] });
   });
 
@@ -154,6 +165,8 @@ describe('ChatService', () => {
 
     expect(httpStub.postEndpoint).toBe('/notifications/chat/channels/channel-7/read');
     expect(httpStub.postBody).toEqual({});
+    // The panel marks channels on its own: a failure must not toast.
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(completed).toBe(true);
   });
 
@@ -176,6 +189,62 @@ describe('ChatService', () => {
 
     expect(httpStub.putEndpoint).toBe('/notifications/chat/channels/channel-7/mute');
     expect(httpStub.putBody).toEqual({ muted: false });
+  });
+
+  it('reads one folder of message requests quietly, in one page', () => {
+    service.messageRequests('SPAM').subscribe();
+
+    expect(httpStub.getEndpoint).toBe('/notifications/chat/requests?folder=spam&size=50');
+    expect(httpStub.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('accepts and declines a message request with POST and an empty body', () => {
+    service.acceptMessageRequest('req-1').subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/requests/req-1/accept');
+    expect(httpStub.postBody).toEqual({});
+
+    service.declineMessageRequest('req-1').subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/requests/req-1/decline');
+  });
+
+  it('creates a friend group with its name and the people to invite', () => {
+    service.createFriendGroup({ title: 'Estudio', memberIds: ['ana', 'bruno'] }).subscribe();
+
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/groups');
+    expect(httpStub.postBody).toEqual({ title: 'Estudio', memberIds: ['ana', 'bruno'] });
+  });
+
+  it('invites more people to a friend group and leaves it', () => {
+    service.inviteToFriendGroup('group-1', ['carla']).subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/groups/group-1/members');
+    expect(httpStub.postBody).toEqual({ memberIds: ['carla'] });
+
+    service.leaveFriendGroup('group-1').subscribe();
+    expect(httpStub.deleteEndpoint).toBe('/notifications/chat/groups/group-1/members/me');
+  });
+
+  it('reads the pending group invitations quietly with GET /chat/groups/invitations', () => {
+    service.groupInvitations().subscribe();
+
+    expect(httpStub.getEndpoint).toBe('/notifications/chat/groups/invitations');
+    expect(httpStub.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('accepts and declines a group invitation with POST and an empty body', () => {
+    service.acceptGroupInvitation('inv-1').subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/groups/invitations/inv-1/accept');
+    expect(httpStub.postBody).toEqual({});
+
+    service.declineGroupInvitation('inv-1').subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/groups/invitations/inv-1/decline');
+    expect(httpStub.postBody).toEqual({});
+  });
+
+  it('clears a room for the caller with POST /chat/rooms/{roomId}/clear and an empty body', () => {
+    service.clearRoom('room-7').subscribe();
+
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/rooms/room-7/clear');
+    expect(httpStub.postBody).toEqual({});
   });
 
   it('queries GET /chat/courses/{courseId}/channel for the group room', () => {
@@ -237,12 +306,32 @@ describe('ChatService', () => {
     service.directory(directoryRequest).subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/directory');
     expect(httpStub.postBody).toEqual(directoryRequest);
-    expect(httpStub.postOptions).toBeUndefined();
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.openConversation(openRequest).subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/conversations');
     expect(httpStub.postBody).toEqual(openRequest);
     expect(httpStub.postOptions).toBeUndefined();
+  });
+
+  it('reads one page of the read state with page and size', () => {
+    service.readState('channel-7', 1).subscribe();
+
+    expect(httpStub.getEndpoint).toBe('/notifications/chat/channels/channel-7/read-state');
+    expect(httpStub.getOptions?.params).toEqual({ page: 1, size: 50 });
+    expect(httpStub.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('sends the Idempotency-Key header of campaign mutations when given', () => {
+    service
+      .createBroadcast({ name: 'Aviso', body: 'Hola', recipients: [] }, 'create-key')
+      .subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/broadcasts');
+    expect(httpStub.postOptions?.headers).toEqual({ 'Idempotency-Key': 'create-key' });
+
+    service.appendBroadcastMessage('b-1', 'Otro', 'append-key').subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/broadcasts/b-1/messages');
+    expect(httpStub.postOptions?.headers).toEqual({ 'Idempotency-Key': 'append-key' });
   });
 
   it('sends POST /chat/messages as camelCase and returns the backend payload', () => {

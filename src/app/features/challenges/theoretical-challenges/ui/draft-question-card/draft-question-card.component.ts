@@ -5,6 +5,7 @@ import {
   inject,
   input,
   linkedSignal,
+  model,
   output,
   signal,
 } from '@angular/core';
@@ -13,11 +14,12 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericConfirmModal,
-  GenericDisclosure,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
+  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -25,6 +27,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
+  DraftQuestionForm,
   MULTIPLE_CHOICE_OPTIONS,
   canApproveQuestion,
   canRegenerate,
@@ -39,6 +42,9 @@ import {
   GENERATED_QUESTION_DIFFICULTY_LABELS,
   GENERATED_QUESTION_TYPE_LABELS,
 } from '../../data-access/question-generator.models';
+
+import { DraftAnswerEditorComponent } from './draft-answer-editor.component';
+import { DraftAnswerViewComponent } from './draft-answer-view.component';
 
 /** Translation key of each review state; always shown as text, never by color alone. */
 export const REVIEW_STATUS_LABELS: Record<DraftQuestionReviewStatus, string> = {
@@ -74,13 +80,16 @@ export type DraftQuestionAction =
   selector: 'app-draft-question-card',
   imports: [
     TPipe,
+    DraftAnswerEditorComponent,
+    DraftAnswerViewComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericConfirmModal,
-    GenericDisclosure,
     GenericInput,
     GenericRadioGroup,
+    GenericSwitch,
     GenericTextarea,
   ],
   template: `
@@ -103,6 +112,16 @@ export type DraftQuestionAction =
         </generic-badge>
         @if (highlighted()) {
           <span class="flag">{{ 'theoretical.draftQuestion.highlight' | t }}</span>
+        }
+        @if (selectable()) {
+          <!-- HU120: picked for an action on several questions at once. -->
+          <generic-checkbox
+            class="select"
+            [label]="'theoretical.draftQuestion.select' | t: { number: q.position }"
+            [disabled]="busy()"
+            [checked]="selected()"
+            (checkedChange)="selected.set($event)"
+          />
         }
       </header>
 
@@ -160,12 +179,20 @@ export type DraftQuestionAction =
                 (valueChange)="patch({ expectedAnswer: $event })"
               />
             }
-            @default {
+            @case ('OPEN_ANSWER') {
               <generic-textarea
                 [label]="'theoretical.draftQuestion.guide' | t"
                 [rows]="4"
                 [value]="draft().expectedAnswer ?? ''"
                 (valueChange)="patch({ expectedAnswer: $event })"
+              />
+            }
+            @default {
+              <app-draft-answer-editor
+                [type]="q.type"
+                [form]="draft()"
+                [questionId]="q.id"
+                (formChange)="patch($event)"
               />
             }
           }
@@ -222,30 +249,57 @@ export type DraftQuestionAction =
                 <strong>{{ q.expectedAnswer }}</strong>
               </p>
             }
-            @default {
+            @case ('OPEN_ANSWER') {
               <p class="guide">
                 {{ 'theoretical.draftQuestion.guideLabel' | t }} {{ q.expectedAnswer }}
               </p>
             }
+            @default {
+              <app-draft-answer-view [question]="q" />
+            }
           }
         </div>
+        @if (asksAiCorrection()) {
+          <!-- Still choosable on an approved version: the import is what carries it to the bank. -->
+          <generic-switch
+            [label]="'theoryForm.aiCorrectionLabel' | t"
+            [hint]="'theoryForm.aiCorrectionHint' | t"
+            [disabled]="busy()"
+            [checked]="aiCorrection()"
+            (checkedChange)="aiCorrectionChange.emit($event)"
+          />
+        }
       }
 
       @if (q.source; as source) {
-        <generic-disclosure
-          [title]="'theoretical.draftQuestion.sourceTitle' | t"
-          [summary]="
-            'theoretical.draftQuestion.sourceSummary'
-              | t: { name: source.documentName, page: source.pageNumber }
-          "
-        >
+        <!-- HU120: a quiet line, not a card; the warning stays in sight without opening it. -->
+        <div class="source-block">
           @if (source.instructionSuspect) {
-            <generic-callout tone="warning" [title]="'theoretical.draftQuestion.suspicious' | t">
-              <p>{{ 'theoretical.draftQuestion.suspiciousHint' | t }}</p>
-            </generic-callout>
+            <generic-badge
+              tone="gold"
+              size="sm"
+              [explanation]="'theoretical.draftQuestion.suspiciousHint' | t"
+            >
+              {{ 'theoretical.draftQuestion.suspicious' | t }}
+            </generic-badge>
           }
-          <blockquote class="source">{{ source.text }}</blockquote>
-        </generic-disclosure>
+          <!-- A small link, not a disclosure: the kit draws a disclosure title too loud for a footnote. -->
+          <generic-button
+            variant="link"
+            size="sm"
+            [ariaExpanded]="sourceOpen()"
+            [ariaControls]="'source-' + q.id"
+            (click)="sourceOpen.set(!sourceOpen())"
+          >
+            {{
+              'theoretical.draftQuestion.sourceLine'
+                | t: { name: source.documentName, page: source.pageNumber }
+            }}
+          </generic-button>
+          @if (sourceOpen()) {
+            <blockquote class="source" [id]="'source-' + q.id">{{ source.text }}</blockquote>
+          }
+        </div>
       }
 
       @if (editable() && !editing()) {
@@ -345,9 +399,13 @@ export type DraftQuestionAction =
         gap: 0.5rem 0.75rem;
       }
 
+      .select {
+        margin-inline-start: auto;
+      }
+
       .title {
         margin: 0;
-        font-size: 1rem;
+        font-size: var(--fs-body);
         color: var(--tpi-text);
       }
 
@@ -378,11 +436,19 @@ export type DraftQuestionAction =
         font-weight: 600;
       }
 
+      .source-block {
+        display: grid;
+        justify-items: start;
+        gap: var(--space-1);
+      }
+
+      /* The fragment reads as a quiet quote, smaller than the question it backs. */
       .source {
         margin: 0;
-        padding-inline-start: 0.75rem;
-        border-inline-start: 3px solid var(--tpi-border);
+        padding-inline-start: var(--space-3);
+        border-inline-start: 2px solid var(--tpi-border);
         white-space: pre-wrap;
+        font-size: var(--fs-micro);
         color: var(--tpi-text-secondary);
       }
 
@@ -421,8 +487,21 @@ export class DraftQuestionCardComponent {
   readonly busy = input(false);
   /** Whether the page asks the professor to look at it (pending or from retired material). */
   readonly highlighted = input(false);
+  /** Whether the fragment of the material is shown; folded by default, so it stays a footnote. */
+  protected readonly sourceOpen = signal(false);
+
+  /** Whether the question can be picked for an action on several at once. */
+  readonly selectable = input(false);
+  /** Whether the question is picked. */
+  readonly selected = model(false);
   /** The professor asked to review, edit or regenerate the question. */
   readonly action = output<DraftQuestionAction>();
+  /** Whether the course has AI; without it the switch is not offered. */
+  readonly courseHasAi = input(false);
+  /** Whether an open question is imported asking the AI correction. */
+  readonly aiCorrection = input(true);
+  /** The professor turned the AI correction of the question on or off. */
+  readonly aiCorrectionChange = output<boolean>();
 
   protected readonly typeLabels = GENERATED_QUESTION_TYPE_LABELS;
   protected readonly difficultyLabels = GENERATED_QUESTION_DIFFICULTY_LABELS;
@@ -438,7 +517,7 @@ export class DraftQuestionCardComponent {
   protected readonly confirmingDiscard = signal(false);
 
   /** The edition in progress; it restarts from the question each time it changes. */
-  protected readonly draft = linkedSignal<DraftQuestion, DraftQuestionEdit>({
+  protected readonly draft = linkedSignal<DraftQuestion, DraftQuestionForm>({
     source: this.question,
     computation: question => editOf(question),
   });
@@ -448,6 +527,17 @@ export class DraftQuestionCardComponent {
   protected readonly editErrors = computed(() =>
     this.triedToSave() ? validateQuestionEdit(this.question().type, this.draft(), this.t) : [],
   );
+
+  /** Only an open question of a course with AI can be imported asking the AI correction, and a discarded one is not imported. */
+  protected readonly asksAiCorrection = computed(() => {
+    const q = this.question();
+    return (
+      this.courseHasAi() &&
+      q.type === 'OPEN_ANSWER' &&
+      q.reviewStatus !== 'DISCARDED' &&
+      !q.generationFailed
+    );
+  });
 
   protected readonly approvable = computed(() => canApproveQuestion(this.question()));
 
@@ -478,7 +568,7 @@ export class DraftQuestionCardComponent {
     return value === undefined ? undefined : Number(value);
   }
 
-  protected patch(change: Partial<DraftQuestionEdit>): void {
+  protected patch(change: Partial<DraftQuestionForm>): void {
     this.draft.update(current => ({ ...current, ...change }));
   }
 

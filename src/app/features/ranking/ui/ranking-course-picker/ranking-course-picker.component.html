@@ -30,6 +30,15 @@
         [label]="'ranking.picker.showArchived' | t"
       />
     }
+    <generic-button
+      class="clear-filters"
+      variant="ghost"
+      size="sm"
+      [disabled]="!hasFilters()"
+      (click)="clearFilters()"
+    >
+      {{ 'ranking.picker.clearFilters' | t }}
+    </generic-button>
     <!-- Same toggle, icons and order as the course list. -->
     <generic-view-toggle
       class="view"
@@ -37,9 +46,9 @@
       (modeChange)="onView($event)"
       [groupLabel]="'ranking.page.view.label' | t"
       [cardsLabel]="'ranking.page.view.cards' | t"
-      [cardsTitle]="'ranking.page.view.cards' | t"
+      [cardsTitle]="''"
       [listLabel]="'ranking.page.view.list' | t"
-      [listTitle]="'ranking.page.view.list' | t"
+      [listTitle]="''"
     />
   </div>
 
@@ -47,13 +56,7 @@
     <generic-empty-state
       [title]="'ranking.picker.emptySearchTitle' | t"
       [description]="'ranking.picker.emptySearchBody' | t"
-    >
-      @if (hasFilters()) {
-        <generic-button action variant="secondary" size="sm" (click)="clearFilters()">
-          {{ 'ranking.picker.clearFilters' | t }}
-        </generic-button>
-      }
-    </generic-empty-state>
+    />
   } @else {
     <div class="groups">
       @for (group of groups(); track group.year) {
@@ -71,7 +74,8 @@
           <ul [class]="view() === 'cards' ? 'grid' : 'rows'" role="list">
             @for (course of group.courses; track course.id) {
               <li>
-                <!-- The whole card (or row) is the link to the ranking of the course. -->
+                <!-- The whole card is the link: one tab stop and one click target, like the
+                     market course cards. -->
                 <a
                   class="course"
                   [class.row]="view() === 'list'"
@@ -96,15 +100,28 @@
                             </generic-badge>
                           }
                         </div>
-                        @if (course.period) {
-                          <span class="course-period" [class.repeated]="isRepeated(course)">
-                            {{ course.period }}
-                          </span>
+                        @if (!student() && standings().get(course.id); as counts) {
+                          <div class="course-standings">
+                            <generic-badge tone="success" size="sm">
+                              {{ counts.promo }} {{ 'ranking.picker.standings.promo' | t }}
+                            </generic-badge>
+                            <generic-badge tone="neutral" size="sm">
+                              {{ counts.regular }} {{ 'ranking.picker.standings.regular' | t }}
+                            </generic-badge>
+                            <generic-badge tone="danger" size="sm">
+                              {{ counts.risk }} {{ 'ranking.picker.standings.risk' | t }}
+                            </generic-badge>
+                          </div>
                         }
                       </div>
-                      <span class="course-cta" aria-hidden="true">
-                        {{ 'ranking.picker.viewRanking' | t }} →
-                      </span>
+                      <div class="course-foot">
+                        @if (course.period) {
+                          <span class="course-period">{{ course.period }}</span>
+                        }
+                        <span class="visually-hidden">
+                          {{ 'ranking.picker.viewRankingOf' | t: { name: course.name } }}
+                        </span>
+                      </div>
                     </div>
                   </generic-card>
                 </a>

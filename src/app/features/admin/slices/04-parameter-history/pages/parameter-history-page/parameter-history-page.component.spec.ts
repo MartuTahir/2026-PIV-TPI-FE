@@ -15,6 +15,7 @@ import { ParameterHistoryEntry } from '../../data-access/parameter-history.model
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
 import { AdminUser } from '../../../../data-access/admin-users.model';
 import { ParameterHistoryPageComponent } from './parameter-history-page.component';
+import { tooltipOf } from '../../../../../../testing/tooltip.testing';
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -205,12 +206,21 @@ describe('ParameterHistoryPageComponent', () => {
     expect(items[0].textContent).not.toContain('Valor inicial');
   });
 
-  it('should show the backend message and reload on retry', async () => {
+  it('should explain a missing parameter without the backend message, and reload on retry (ERR-078)', async () => {
     await createFixture({
-      error: new HttpErrorResponse({ status: 404, error: { message: 'Parámetro inexistente' } }),
+      error: new HttpErrorResponse({
+        status: 404,
+        error: {
+          code: 'BACKOFFICE_PARAMETER_NOT_FOUND',
+          params: {},
+          message: 'Parameter not found',
+        },
+      }),
     });
 
-    expect(element().textContent).toContain('Parámetro inexistente');
+    expect(element().textContent).toContain('No se pudo cargar el historial');
+    expect(element().textContent).toContain('El parámetro ya no existe.');
+    expect(element().textContent).not.toContain('Parameter not found');
     element().querySelector<HTMLElement>('generic-callout generic-button')?.click();
 
     expect(resource.reloadCalls).toBe(1);
@@ -363,7 +373,7 @@ describe('ParameterHistoryPageComponent', () => {
       fixture.detectChanges();
 
       expect(element().querySelector('generic-tooltip')).toBeNull();
-      expect(element().querySelector('[role="tooltip"]')).toBeNull();
+      expect(document.querySelector('[role="tooltip"]')).toBeNull();
       expect(name?.hasAttribute('tabindex')).toBe(false);
       expect(element().textContent).not.toContain('usr-admin-1');
     });
@@ -377,7 +387,7 @@ describe('ParameterHistoryPageComponent', () => {
     it('should keep the job hidden until the author is hovered or focused', async () => {
       await createFixture({ value: [systemEntry] });
 
-      expect(element().querySelector('[role="tooltip"]')).toBeNull();
+      expect(document.querySelector('[role="tooltip"]')).toBeNull();
       expect(authorName()?.hasAttribute('aria-describedby')).toBe(false);
     });
 
@@ -388,7 +398,7 @@ describe('ParameterHistoryPageComponent', () => {
       name?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
 
-      const tooltip = element().querySelector('[role="tooltip"]');
+      const tooltip = tooltipOf(name);
       expect(name?.getAttribute('tabindex')).toBe('0');
       expect(tooltip?.textContent?.trim()).toBe('SYSTEM_SEED');
       expect(name?.getAttribute('aria-describedby')).toBe(tooltip?.id);
@@ -402,7 +412,9 @@ describe('ParameterHistoryPageComponent', () => {
         ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       fixture.detectChanges();
 
-      expect(element().querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('SYSTEM_SEED');
+      expect(tooltipOf(element().querySelector('generic-tooltip'))?.textContent?.trim()).toBe(
+        'SYSTEM_SEED',
+      );
     });
 
     it('should hide the job again when the focus leaves the author name', async () => {
@@ -414,7 +426,7 @@ describe('ParameterHistoryPageComponent', () => {
       name?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
       fixture.detectChanges();
 
-      expect(element().querySelector('[role="tooltip"]')).toBeNull();
+      expect(document.querySelector('[role="tooltip"]')).toBeNull();
       expect(name?.hasAttribute('aria-describedby')).toBe(false);
     });
 
@@ -425,7 +437,7 @@ describe('ParameterHistoryPageComponent', () => {
       fixture.detectChanges();
 
       expect(authorName()?.textContent?.trim()).toBe('Sistema');
-      expect(element().querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('SYSTEM_SEED');
+      expect(tooltipOf(authorName())?.textContent?.trim()).toBe('SYSTEM_SEED');
     });
   });
 

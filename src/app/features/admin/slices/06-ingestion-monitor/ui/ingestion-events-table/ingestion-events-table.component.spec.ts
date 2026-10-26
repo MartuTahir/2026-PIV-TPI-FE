@@ -56,6 +56,8 @@ describe('IngestionEventsTableComponent', () => {
         eventId: 'evt-1',
         errorMessage: null,
         entityId: null,
+        scope: '',
+        scopeKind: '',
       },
     ]);
   });
@@ -74,6 +76,12 @@ describe('IngestionEventsTableComponent', () => {
   });
 
   it('columns_oneSourcePerTable_doNotRepeatTheSourceOrItsProducer', () => {
+    // GIVEN
+    fixture.componentRef.setInput('events', [event]);
+
+    // WHEN
+    fixture.detectChanges();
+
     // THEN
     const keys = component.columns().map(column => column.key);
     expect(keys).not.toContain('sourceTeam');
@@ -82,6 +90,12 @@ describe('IngestionEventsTableComponent', () => {
   });
 
   it('columns_orderAndKeys_placesEventTypeAndReceivedAt', () => {
+    // GIVEN
+    fixture.componentRef.setInput('events', [event]);
+
+    // WHEN
+    fixture.detectChanges();
+
     // THEN
     const columns = component.columns();
     expect(columns.map(column => column.key)).toEqual(['eventType', 'receivedAt']);
@@ -181,7 +195,7 @@ describe('IngestionEventsTableComponent', () => {
     // THEN
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('generic-tooltip')).toBeNull();
-    expect(element.querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
   });
 
   it('render_emptyEvents_showsEmptyStateAndNoRows', () => {
@@ -196,6 +210,161 @@ describe('IngestionEventsTableComponent', () => {
     expect(component.rows()).toEqual([]);
     expect(element.querySelector('generic-empty-state')).not.toBeNull();
     expect(element.querySelector('generic-table')).toBeNull();
+  });
+
+  describe('scope column (HU21)', () => {
+    const courseId = '7f3c2a10-1b2c-4d5e-8f90-a1b2c3d4e5f6';
+    const platformEvent: IngestedEvent = {
+      ...event,
+      eventId: 'evt-p',
+      scope: 'PLATFORM',
+      courseId: null,
+    };
+    const courseEvent: IngestedEvent = { ...event, eventId: 'evt-c', scope: 'COURSE', courseId };
+
+    function render(events: IngestedEvent[], names = new Map<string, string>()): HTMLElement {
+      fixture.componentRef.setInput('events', events);
+      fixture.componentRef.setInput('courseNames', names);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    /** Text of the scope cell of each body row, in order. */
+    function scopeCells(element: HTMLElement): string[] {
+      const headers = Array.from(element.querySelectorAll('thead th')).map(
+        th => th.textContent?.trim() ?? '',
+      );
+      const index = headers.findIndex(text => text.includes('Alcance'));
+      return Array.from(element.querySelectorAll('tbody tr')).map(
+        tr => tr.querySelectorAll('td')[index]?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+    }
+
+    it('columns_eventsWithoutScope_keepTheTableAsItWas', () => {
+      // GIVEN / WHEN
+      const element = render([event]);
+
+      // THEN
+      expect(component.columns().map(column => column.key)).toEqual(['eventType', 'receivedAt']);
+      expect(element.querySelector('thead')?.textContent).not.toContain('Alcance');
+    });
+
+    it('columns_someEventWithScope_addsASortableScopeColumnLast', () => {
+      // GIVEN / WHEN
+      render([platformEvent]);
+
+      // THEN
+      const columns = component.columns();
+      expect(columns.map(column => column.key)).toEqual(['eventType', 'receivedAt', 'scope']);
+      expect(columns[2]).toEqual({
+        key: 'scope',
+        header: 'Alcance',
+        sortable: true,
+        priority: 'secondary',
+      });
+      expect(columns.every(column => column.sortable)).toBe(true);
+    });
+
+    it('render_platformScope_showsPlatformGlobalAsANeutralBadge', () => {
+      // GIVEN / WHEN
+      const element = render([platformEvent]);
+
+      // THEN
+      expect(scopeCells(element)).toEqual(['Plataforma / Global']);
+      const badge = element.querySelector('tbody generic-badge .tpi-badge');
+      expect(badge?.textContent?.trim()).toBe('Plataforma / Global');
+      expect(badge?.className).not.toMatch(/tpi-badge-(primary|secondary|gold|success|danger)/);
+      expect(element.querySelector('generic-tooltip')).toBeNull();
+    });
+
+    it('render_courseScopeWithKnownName_showsTheNameAsPlainTextWithoutTheId', () => {
+      // GIVEN / WHEN
+      const element = render([courseEvent], new Map([[courseId, 'Programación IV - 2026']]));
+
+      // THEN
+      expect(scopeCells(element)).toEqual(['Programación IV - 2026']);
+      const [row] = component.rows();
+      expect(row['scopeKind']).toBe('COURSE');
+      expect(element.querySelector('tbody .cell-course')?.textContent?.trim()).toBe(
+        'Programación IV - 2026',
+      );
+      expect(element.querySelector('tbody generic-badge')).toBeNull();
+      expect(element.querySelector('table')?.textContent).not.toContain(courseId);
+      expect(element.querySelector('generic-tooltip')).toBeNull();
+    });
+
+    it('render_courseScopeWithoutName_showsUnnamedCourseAndNeverTheId', () => {
+      // GIVEN / WHEN
+      const element = render([courseEvent]);
+
+      // THEN
+      expect(scopeCells(element)).toEqual(['Curso sin nombre']);
+      expect(element.querySelector('tbody .cell-course')?.textContent?.trim()).toBe(
+        'Curso sin nombre',
+      );
+      expect(element.textContent).not.toContain(courseId);
+      expect(element.querySelector('generic-tooltip')).toBeNull();
+      expect(element.querySelector('tbody generic-badge')).toBeNull();
+    });
+
+    it('rows_courseNameArrivesLater_replacesTheUnnamedLabel', () => {
+      // GIVEN
+      render([courseEvent]);
+
+      // WHEN
+      const element = render([courseEvent], new Map([[courseId, 'Programación IV - 2026']]));
+
+      // THEN
+      expect(scopeCells(element)).toEqual(['Programación IV - 2026']);
+      expect(element.querySelector('generic-tooltip')).toBeNull();
+    });
+
+    it('rows_courseScopeWithoutCourseId_isAnUnnamedCourseWithoutTooltip', () => {
+      // GIVEN / WHEN
+      const element = render([{ ...courseEvent, courseId: null }]);
+
+      // THEN
+      const [row] = component.rows();
+      expect(row['scope']).toBe('Curso sin nombre');
+      expect(row['scopeKind']).toBe('COURSE');
+      expect(element.querySelector('generic-tooltip')).toBeNull();
+    });
+
+    it('rows_unknownScope_isTreatedAsMissing', () => {
+      // GIVEN
+      const odd = { ...event, scope: 'TENANT', courseId } as unknown as IngestedEvent;
+
+      // WHEN
+      render([odd]);
+
+      // THEN
+      expect(component.columns().map(column => column.key)).not.toContain('scope');
+      const [row] = component.rows();
+      expect(row['scope']).toBe('');
+      expect(row['scopeKind']).toBe('');
+    });
+
+    it('render_mixedEvents_marksTheMissingScopeAsNoData', () => {
+      // GIVEN / WHEN
+      const element = render([platformEvent, { ...event, eventId: 'evt-old' }]);
+
+      // THEN
+      const cells = scopeCells(element);
+      expect(cells).toContain('Plataforma / Global');
+      expect(cells.some(cell => cell.includes('Sin dato'))).toBe(true);
+      expect(element.querySelector('tbody .tpi-sr-only')?.textContent?.trim()).toBe('Sin dato');
+    });
+
+    it('rows_scopeValue_isTheShownTextSoTheColumnSortsByIt', () => {
+      // GIVEN / WHEN
+      render([courseEvent, platformEvent], new Map([[courseId, 'Algoritmos']]));
+
+      // THEN
+      expect(component.rows().map(row => row['scope'])).toEqual([
+        'Algoritmos',
+        'Plataforma / Global',
+      ]);
+    });
   });
 
   describe('language switch', () => {
@@ -232,6 +401,34 @@ describe('IngestionEventsTableComponent', () => {
       await TestBed.inject(I18nPort).setLang('es');
       fixture.detectChanges();
       expect(component.columns()[0].header).toBe('Evento');
+    });
+
+    it('scope_languageChanged_translatesTheScopeHeaderAndCells', async () => {
+      // GIVEN: a platform event and an unnamed course, rendered in Spanish
+      fixture.componentRef.setInput('events', [
+        { ...event, eventId: 'evt-p', scope: 'PLATFORM', courseId: null },
+        { ...event, eventId: 'evt-c', scope: 'COURSE', courseId: 'C-404' },
+      ]);
+      fixture.detectChanges();
+      expect(component.rows().map(row => row['scope'])).toEqual([
+        'Plataforma / Global',
+        'Curso sin nombre',
+      ]);
+
+      // WHEN: the language changes and the inputs stay the same
+      await TestBed.inject(I18nPort).setLang('en');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.columns()[2].header).toBe('Scope');
+      expect(component.rows().map(row => row['scope'])).toEqual([
+        'Platform / Global',
+        'Unnamed course',
+      ]);
+      const table = (fixture.nativeElement as HTMLElement).querySelector('table');
+      expect(table?.textContent).not.toContain('C-404');
+      expect(table?.textContent).toContain('Platform / Global');
+      expect(table?.textContent).not.toContain('Plataforma / Global');
     });
   });
 });

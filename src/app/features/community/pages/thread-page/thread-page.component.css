@@ -7,29 +7,6 @@
   flex-direction: column;
   gap: var(--space-5);
   padding: var(--space-4) var(--space-5);
-  max-width: 72rem;
-  margin: 0 auto;
-}
-
-.thread-top-nav {
-  display: flex;
-  align-items: center;
-}
-
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--tpi-primary);
-  text-decoration: none;
-  font-size: var(--fs-small);
-  font-weight: 500;
-  transition: opacity 0.15s ease-in-out;
-}
-
-.back-link:hover {
-  text-decoration: underline;
-  opacity: 0.85;
 }
 
 /* Skeleton Loading */
@@ -70,6 +47,26 @@
   box-sizing: border-box;
 }
 
+/* The vote column stays at the top of the post body: centred, it floated mid-air on long posts. */
+.post-layout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.post-vote-col {
+  display: flex;
+  justify-content: center;
+}
+
+.post-content-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 .thread-header {
   display: flex;
   justify-content: space-between;
@@ -101,6 +98,7 @@
 
 .thread-title {
   margin: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-display, inherit);
   font-size: var(--fs-h2);
   font-weight: 700;
@@ -118,12 +116,8 @@
 }
 
 .author-info {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.author-name {
+  min-width: 0;
+  max-width: 100%;
   font-weight: 600;
   color: var(--tpi-text);
 }
@@ -147,7 +141,8 @@
 }
 
 .markdown-content {
-  white-space: pre-wrap;
+  display: block;
+  max-inline-size: 90ch;
   overflow-wrap: break-word;
 }
 
@@ -156,6 +151,19 @@
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
+}
+
+.tag-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  border-radius: var(--radius-control);
+  text-decoration: none;
+}
+
+.tag-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .thread-actions-bar {
@@ -171,6 +179,7 @@
 .actions-left {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-4);
 }
 
@@ -214,17 +223,6 @@
   color: var(--tpi-text);
 }
 
-.empty-answers-card {
-  padding: var(--space-6);
-  text-align: center;
-}
-
-.empty-text {
-  margin: 0;
-  font-size: var(--fs-body);
-  color: var(--tpi-text-secondary);
-}
-
 .answers-list {
   display: flex;
   flex-direction: column;
@@ -240,18 +238,24 @@
   transition: border-color 0.15s ease-in-out;
 }
 
-.answer-card.is-accepted {
-  border: var(--border-width, 1px) solid var(--accent-success);
-  box-shadow: 0 0 0 1px var(--accent-success);
-}
-
 .answer-layout {
   display: flex;
+  align-items: flex-start;
   gap: var(--space-4);
 }
 
 .answer-vote-col {
   flex-shrink: 0;
+}
+
+.answer-extras {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.answer-extras:not(:empty) {
+  margin-block-start: var(--space-3);
 }
 
 .answer-content-col {
@@ -278,13 +282,6 @@
   min-width: 0;
 }
 
-.answer-header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex-shrink: 0;
-}
-
 .answer-badges {
   display: flex;
   align-items: center;
@@ -302,6 +299,12 @@
   padding: var(--space-3) 0;
   color: var(--tpi-text-secondary);
   font-style: italic;
+}
+
+/* Hidden content only reaches staff, student moderators and its author: they read it, but it
+   must not pass for a live answer. */
+.answer-card.is-hidden .markdown-content {
+  opacity: 0.7;
 }
 
 .inline-edit-form {
@@ -376,6 +379,13 @@
 .form-actions {
   display: flex;
   justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+@media (width <= 40rem) {
+  .form-actions {
+    flex-direction: column;
+  }
 }
 
 .thread-agent-note,
@@ -397,4 +407,28 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Phones: the cards give their padding back to the content, and the vote column stays slim. */
+@media (width <= 40rem) {
+  .thread-page-container {
+    padding-inline: var(--space-3);
+  }
+
+  .thread-main-card {
+    padding: var(--space-3);
+  }
+
+  .answer-card {
+    padding: var(--space-3);
+  }
+
+  .post-layout,
+  .answer-layout {
+    gap: var(--space-2);
+  }
+
+  .thread-header {
+    flex-wrap: wrap;
+  }
 }

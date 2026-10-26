@@ -1,17 +1,19 @@
 <generic-card padding="md" class="editor-card">
-  <div class="form-header">
-    <generic-title [level]="1">
-      {{
-        (isResolution()
-          ? 'community.postEditor.titleResolution'
-          : 'community.postEditor.titleQuestion'
-        ) | t
-      }}
-    </generic-title>
-    <p class="form-subtitle">{{ 'community.postEditor.subtitle' | t }}</p>
-  </div>
+  @if (showHeader()) {
+    <div class="form-header">
+      <generic-title [level]="1">
+        {{
+          (isResolution()
+            ? 'community.postEditor.titleResolution'
+            : 'community.postEditor.titleQuestion'
+          ) | t
+        }}
+      </generic-title>
+      <p class="form-subtitle">{{ 'community.postEditor.subtitle' | t }}</p>
+    </div>
+  }
 
-  @if (hasAttemptedSubmit() && errorsList().length > 0) {
+  @if (errorsList().length > 0) {
     <div
       #errorSummaryRef
       tabindex="-1"
@@ -41,9 +43,14 @@
     </generic-callout>
   }
 
-  <form (submit)="$event.preventDefault(); onSubmit()" class="editor-form" novalidate>
+  <form
+    (submit)="$event.preventDefault(); onSubmit()"
+    class="editor-form"
+    novalidate
+    [attr.aria-busy]="loading()"
+  >
     <!-- Post Type Selector (generic-segmented) -->
-    <div class="field-group">
+    <div class="field-group type-selector">
       <generic-segmented
         [label]="'community.postEditor.typeLabel' | t"
         [options]="typeOptions()"
@@ -55,13 +62,32 @@
     <!-- Conditional Challenge Selector (HU-C7.1-T3) -->
     @if (isResolution()) {
       <div class="field-group">
+        @if (attemptsLoading()) {
+          <p class="suggestions-hint" role="status">
+            {{ 'community.postEditor.challengesLoading' | t }}
+          </p>
+        } @else if (attemptsFailed()) {
+          <generic-callout tone="warning">
+            {{ 'community.postEditor.challengesFailure' | t }}
+            <button
+              genericButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              [disabled]="isFormDisabled()"
+              (click)="retryAttempts.emit()"
+            >
+              {{ 'community.questionEditor.retry' | t }}
+            </button>
+          </generic-callout>
+        }
         @if (hasChallengeOptions() && !manualChallengeInput()) {
           <generic-select
             [label]="'community.postEditor.challengeSelectLabel' | t"
             [placeholder]="'community.postEditor.challengeSelectPlaceholder' | t"
             [options]="challengeOptions()"
             [value]="challengeId()"
-            (valueChange)="challengeId.set($event)"
+            (valueChange)="onChallengeChange($event)"
             [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
             [required]="true"
             [disabled]="isFormDisabled()"
@@ -84,7 +110,7 @@
             [placeholder]="'community.postEditor.challengePlaceholder' | t"
             [hint]="'community.postEditor.challengeHint' | t"
             [value]="challengeId()"
-            (valueChange)="challengeId.set($event)"
+            (valueChange)="onChallengeChange($event)"
             [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
             [required]="true"
             [disabled]="isFormDisabled()"
@@ -114,7 +140,7 @@
         [placeholder]="'community.postEditor.forumPlaceholder' | t"
         [options]="forumOptions()"
         [value]="forumId()"
-        (valueChange)="forumId.set($event)"
+        (valueChange)="onForumChange($event)"
         [error]="hasAttemptedSubmit() ? (forumError() ?? '') : ''"
         [required]="true"
         [disabled]="isFormDisabled()"
@@ -124,12 +150,18 @@
     <!-- Title Input -->
     <div class="field-group">
       <generic-input
+        #titleInput
         [label]="'community.postEditor.titleInputLabel' | t"
         [placeholder]="'community.postEditor.titleInputPlaceholder' | t"
-        [hint]="'community.postEditor.titleHint' | t"
+        [hint]="
+          ('community.postEditor.titleHint' | t) +
+          ' · ' +
+          ('community.postEditor.titleCount' | t: { count: title().length, max: titleMaxLength })
+        "
+        [maxlength]="titleMaxLength"
         [value]="title()"
-        (valueChange)="title.set($event)"
-        [error]="hasAttemptedSubmit() ? (titleError() ?? '') : ''"
+        (valueChange)="edit('title', $event)"
+        [error]="fieldError('title')"
         [required]="true"
         [disabled]="isFormDisabled()"
       />
@@ -157,9 +189,9 @@
             [label]="'community.postEditor.contentLabel' | t"
             [placeholder]="'community.postEditor.contentPlaceholder' | t"
             [value]="content()"
-            (valueChange)="content.set($event)"
-            [error]="hasAttemptedSubmit() ? (contentError() ?? '') : ''"
-            [maxLength]="30000"
+            (valueChange)="edit('contentMarkdown', $event)"
+            [error]="fieldError('contentMarkdown')"
+            [maxLength]="contentMaxLength"
             [showCount]="true"
             [required]="true"
             [disabled]="isFormDisabled()"
@@ -172,6 +204,7 @@
                 variant="ghost"
                 size="sm"
                 type="button"
+                [disabled]="isFormDisabled()"
                 (click)="insertAgentMention()"
               >
                 {{ 'community.agentNote.mention' | t }}
@@ -198,25 +231,24 @@
       (removeRequested)="attachmentUploadRemoved.emit($event)"
     />
 
-    <!-- Tags Input with Badges -->
+    <!-- Interactive chip-based tag input with autocomplete (F-19) -->
     <div class="field-group tags-field-wrapper">
-      <generic-input
+      <app-community-tag-input
+        #tagsField
         [label]="'community.postEditor.tagsLabel' | t"
         [placeholder]="'community.postEditor.tagsPlaceholder' | t"
         [hint]="'community.postEditor.tagsHint' | t"
-        [value]="tagsInput()"
-        (valueChange)="tagsInput.set($event)"
-        [error]="hasAttemptedSubmit() ? (tagsError() ?? '') : ''"
         [required]="true"
         [disabled]="isFormDisabled()"
+        [error]="fieldError('tags')"
+        [tags]="tags()"
+        (tagsChange)="onTagsChange($event)"
+        [suggestions]="tagSuggestions()"
+        [suggestionsLoading]="suggestionsLoading()"
+        [suggestionsFailed]="suggestionsFailed()"
+        (queryChange)="onTagQueryChange($event)"
+        (retrySuggestions)="retrySuggestions.emit()"
       />
-      @if (parsedTags().length > 0) {
-        <div class="tag-badges" aria-live="polite">
-          @for (tag of parsedTags(); track tag) {
-            <generic-badge tone="neutral">{{ tag }}</generic-badge>
-          }
-        </div>
-      }
     </div>
 
     <!-- Form Actions -->

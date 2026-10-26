@@ -86,7 +86,7 @@
 }
 
 .grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(19.5rem, 100%), 1fr));
   gap: var(--space-4);
 }
 
@@ -95,18 +95,13 @@
  * the kit, without reaching into it); the keyboard focus draws the kit ring.
  */
 .course {
+  position: relative;
   display: block;
   height: 100%;
   border-radius: var(--radius-card);
   color: inherit;
   text-decoration: none;
   transition: box-shadow var(--duration-fast) ease;
-}
-
-.course:hover {
-  box-shadow:
-    0 0 0 1px var(--tpi-primary),
-    var(--shadow-card);
 }
 
 .course:focus-visible {
@@ -116,6 +111,25 @@
 
 .course-card {
   display: block;
+  height: 100%;
+}
+
+.course:hover .course-card,
+.course:focus-within .course-card {
+  border-radius: var(--radius-card);
+  box-shadow:
+    0 0 0 1px var(--tpi-primary),
+    var(--shadow-card);
+}
+
+/*
+ * The kit card draws its border and background on an inner box, so the host height does not reach
+ * it and every card keeps its content height. Stretch the drawn box so the cards of a row end on
+ * the same line.
+ * TODO(ui-kit#179): swap for `<generic-card fill>` once the kit release that ships a71e2e6 is
+ * installed.
+ */
+.course-card ::ng-deep .tpi-card {
   height: 100%;
 }
 
@@ -150,7 +164,7 @@
   overflow: hidden;
   color: var(--tpi-text);
   font-family: var(--font-ui);
-  font-size: var(--fs-body);
+  font-size: var(--fs-h2);
   font-weight: 700;
   line-height: 1.3;
   overflow-wrap: break-word;
@@ -168,22 +182,33 @@
   font-size: var(--fs-small);
 }
 
-/* Two courses with the same name: the period is what tells them apart, so it reads stronger. */
-.course-period.repeated {
-  color: var(--tpi-text);
-  font-weight: 600;
+.course-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.course-cta {
+.course-standings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.course.row .course-foot {
   flex-shrink: 0;
-  align-self: flex-end;
-  color: var(--tpi-primary);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
-.course.row .course-cta {
-  align-self: center;
+  gap: var(--space-3);
 }
 
 /*
@@ -203,4 +228,23 @@
   .view {
     margin-left: 0;
   }
+}
+
+/*
+ * Every card of the grid has the same height, so the rows line up and the hover matches the
+ * border: the name takes two lines at most and the tag line is kept even when there is no tag.
+ */
+.grid .course .course-body {
+  height: 7.5rem;
+}
+
+.grid .course .course-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: calc(2 * 1.3em);
+}
+
+.grid .course .course-tags {
+  min-height: 1.5rem;
 }

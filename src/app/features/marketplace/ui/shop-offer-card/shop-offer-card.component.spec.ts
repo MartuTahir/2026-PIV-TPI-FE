@@ -44,7 +44,9 @@ describe('ShopOfferCardComponent', () => {
   }
 
   function notes(root: HTMLElement): string {
-    return root.querySelector('.notes')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    return Array.from(root.querySelectorAll('.card-notes .info'))
+      .map(note => note.textContent?.replace(/\s+/g, ' ').trim())
+      .join(' ');
   }
 
   beforeEach(() =>
@@ -54,37 +56,53 @@ describe('ShopOfferCardComponent', () => {
     }).compileComponents(),
   );
 
-  describe('detail link', () => {
+  describe('offer name', () => {
     const DETAIL = ['/marketplace/course', 'COURSE_PROG4_2026', 'offers', 1];
 
     function detailLink(root: HTMLElement): HTMLAnchorElement | null {
       return root.querySelector<HTMLAnchorElement>('.tpi-offer-name a');
     }
 
-    it('links the offer name to its detail page, named by the offer name itself', () => {
-      const root = render({ compact: true, detailLink: DETAIL });
-      const link = detailLink(root);
+    function openBuy(root: HTMLElement): HTMLButtonElement | null {
+      return root.querySelector<HTMLButtonElement>('.tpi-offer-name button.open-buy');
+    }
 
-      expect(link?.getAttribute('href')).toBe('/marketplace/course/COURSE_PROG4_2026/offers/1');
-      expect(link?.textContent?.trim()).toBe('Escudo protector');
-      // No aria-label: the heading and the link keep the visible offer name as their name.
-      expect(link?.hasAttribute('aria-label')).toBe(false);
-      expect(root.querySelector('.tpi-offer-name')?.textContent?.trim()).toBe('Escudo protector');
-      expect(link?.classList).toContain('tpi-linkbtn');
+    it('opens the purchase from the name of an offer that can be bought', () => {
+      const root = render({ compact: true, detailLink: DETAIL });
+      const bought = vi.fn();
+      fixture.componentInstance.buy.subscribe(bought);
+
+      const name = openBuy(root);
+      expect(name?.textContent?.trim()).toBe('Escudo protector');
+      // The name of the control starts with what it does and keeps the visible offer name.
+      expect(name?.getAttribute('aria-label')).toContain('Escudo protector');
+      expect(detailLink(root)).toBeNull();
+      name?.click();
+      expect(bought).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the link in the list view and on an offer that cannot be bought', () => {
+    it('links the name to the detail page when the offer cannot be bought', () => {
       const root = render({ view: 'list', soldOut: true, detailLink: DETAIL });
 
+      expect(openBuy(root)).toBeNull();
       expect(detailLink(root)?.getAttribute('href')).toBe(
         '/marketplace/course/COURSE_PROG4_2026/offers/1',
       );
+      expect(detailLink(root)?.classList).toContain('tpi-linkbtn');
     });
 
-    it('shows the name as plain text when there is no detail page to go to', () => {
-      const root = render({ compact: true });
+    it('links the name to the detail page while the coins do not reach', () => {
+      const root = render({ compact: true, lack: 50, detailLink: DETAIL });
+
+      expect(openBuy(root)).toBeNull();
+      expect(detailLink(root)).not.toBeNull();
+    });
+
+    it('shows the name as plain text when it can neither be bought nor opened', () => {
+      const root = render({ compact: true, soldOut: true });
 
       expect(detailLink(root)).toBeNull();
+      expect(openBuy(root)).toBeNull();
       expect(root.querySelector('.tpi-offer-name')?.textContent?.trim()).toBe('Escudo protector');
     });
   });
@@ -136,6 +154,7 @@ describe('ShopOfferCardComponent', () => {
       ['soldOut', 'Agotada'],
       ['unavailable', 'No disponible'],
       ['courseClosed', 'Curso cerrado'],
+      ['maxLivesReached', 'Máximo de vidas'],
     ])('is a disabled "%s" label that never buys, whatever the coins say', (input, label) => {
       const bought = vi.fn();
       const root = render({ compact: true, lack: 50, [input]: true });
@@ -151,6 +170,16 @@ describe('ShopOfferCardComponent', () => {
   });
 
   describe('notes', () => {
+    it('shows max lives notice when maxLivesReached is true', () => {
+      const root = render({ compact: true, maxLivesReached: true });
+      expect(notes(root)).toBe('Ya tenés el máximo de vidas de este curso');
+    });
+
+    it('shows partial lives notice when partialLives is set', () => {
+      expect(notes(render({ compact: true, partialLives: 1 }))).toBe('Solo vas a recibir 1 vida');
+      expect(notes(render({ compact: true, partialLives: 2 }))).toBe('Solo vas a recibir 2 vidas');
+    });
+
     it('shows the stock when it is limited', () => {
       expect(notes(render({ compact: true }))).toBe('4 disponibles');
     });
@@ -158,22 +187,25 @@ describe('ShopOfferCardComponent', () => {
     it('hides the stock line when its text is empty (unlimited)', () => {
       const root = render({ compact: true }, UNLIMITED);
 
-      expect(root.querySelector('.notes .info')).toBeNull();
-      expect(root.querySelector('.notes')).not.toBeNull();
+      expect(root.querySelector('.card-notes .info')).toBeNull();
+      expect(root.querySelector('.card-notes')).toBeNull();
     });
 
-    it('falls back to the publication expiry when the stock says nothing', () => {
+    it('keeps the publication expiry in the footer when the stock says nothing', () => {
       const root = render(
         { compact: true },
         { ...UNLIMITED, publicationExpiry: 'Disponible hasta 30/11/2026' },
       );
 
-      expect(notes(root)).toBe('Disponible hasta 30/11/2026');
+      expect(notes(root)).toBe('');
+      expect(root.querySelector('.bottom .expiry')?.textContent?.trim()).toBe(
+        'Disponible hasta 30/11/2026',
+      );
     });
 
-    it('shows the deal deadline only within 24 hours, in place of the stock', () => {
+    it('shows the deal deadline alongside stock only within 24 hours', () => {
       const soon = render({ compact: true, discount: { was: 500, endsInHours: 24 } });
-      expect(notes(soon)).toBe('Termina en 24 h');
+      expect(notes(soon)).toBe('4 disponibles Termina en 24 h');
 
       const later = render({ compact: true, discount: { was: 500, endsInHours: 25 } });
       expect(notes(later)).toBe('4 disponibles');
@@ -182,7 +214,7 @@ describe('ShopOfferCardComponent', () => {
     it('shows the deadline and the coins missing together', () => {
       const root = render({ compact: true, lack: 50, discount: { was: 500, endsInHours: 3 } });
 
-      expect(notes(root)).toBe('Termina en 3 h Te faltan 50 monedas');
+      expect(notes(root)).toBe('4 disponibles Termina en 3 h Te faltan 50 monedas');
     });
   });
 
@@ -194,19 +226,55 @@ describe('ShopOfferCardComponent', () => {
       expect(root.querySelector('del')).toBeNull();
     });
 
-    it('labels the art corner and strikes the old price', () => {
+    it('labels the optional information and strikes the old price', () => {
       const root = render({ compact: true, discount: { was: 700, endsInHours: 48 } });
 
-      expect(root.querySelector('.art-deal')?.textContent?.trim()).toBe('-50%');
+      expect(root.querySelector('.card-deal')?.textContent?.trim()).toBe('-50%');
       expect(root.querySelector('del')?.textContent?.trim()).toBe('700');
     });
   });
 
+  describe('list states', () => {
+    it.each([
+      [{}, 'Disponible', false],
+      [{ soldOut: true, lack: 50 }, 'Agotada', true],
+      [{ discount: { was: 700, endsInHours: 48 } }, '50% OFF', false],
+      [{ lack: 913240 }, 'Te faltan 913.240 monedas', true],
+      [{ lack: 26, discount: { was: 700, endsInHours: 3 } }, 'Te faltan 26 monedas', true],
+    ])(
+      'groups optional states and preserves purchase restrictions: %j',
+      (inputs, text, disabled) => {
+        const root = render({ view: 'list', ...inputs });
+        const state = root.querySelector('.row-status')?.textContent?.replace(/\s+/g, ' ').trim();
+        expect(root.textContent?.replace(/\s+/g, ' ')).toContain(text);
+        if (!('soldOut' in inputs)) expect(state).toContain(text);
+        expect(state).toContain('4 disponibles');
+        expect(buyButton(root).disabled).toBe(disabled);
+        expect(root.querySelector('.bottom .lack')).toBeNull();
+        if ('discount' in inputs) {
+          expect(state).toContain('50% OFF');
+          expect(root.querySelector('del')?.textContent?.trim()).toBe('700');
+        }
+      },
+    );
+
+    it('keeps the full long name accessible and the expiry beside the price', () => {
+      const name = 'Escudo protector con un nombre extraordinariamente largo '.repeat(2);
+      const root = render(
+        { view: 'list' },
+        { ...VIEW, name, publicationExpiry: 'Disponible hasta 30/11/2026' },
+      );
+      expect(root.querySelector('.tpi-offer-name')?.getAttribute('title')).toBe(name);
+      expect(root.querySelector('.bottom .expiry')?.textContent).toContain('30/11/2026');
+      expect(root.querySelector('.expiry generic-icon')).not.toBeNull();
+    });
+  });
+
   describe('views', () => {
-    it('reads the type as screen-reader text in the compact card, with no chip', () => {
+    it('shows the type as a small chip above the name in the compact card', () => {
       const root = render({ compact: true });
 
-      expect(root.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('Escudo');
+      expect(root.querySelector('generic-badge.type')?.textContent?.trim()).toBe('Escudo');
       expect(root.querySelector('.tpi-offer-meta')).toBeNull();
       expect(root.querySelector('.is-compact')).not.toBeNull();
     });

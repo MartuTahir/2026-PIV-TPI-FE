@@ -5,202 +5,190 @@ import {
   inject,
   input,
   linkedSignal,
-  output,
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { JAVA_LANGUAGE, LanguageDescriptor } from '../../data-access/language-registry';
+import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
 import {
-  EvaluationRubricRequest,
-  EvaluationRubricResponse,
-  RUBRIC_DIMENSIONS,
-  RubricDimension,
-  RubricMode,
-  RubricStyleCheck,
-  RubricWeights,
-} from '../../data-access/rubric-authoring.models';
+  CriteriaCatalog,
+  CriteriaPreset,
+  IDLE_VALIDATION,
+  RUBRIC_AREAS,
+  RubricArea,
+  RubricAreaWeights,
+  RubricDocument,
+  RubricValidationState,
+} from '../../data-access/rubric-document.models';
 import {
-  normalizeRubricWeights,
-  rescaleRubricWeightsForDisplay,
-} from '../../data-access/rubric-weights';
-import { RubricStyleDialogComponent } from '../rubric-style-dialog/rubric-style-dialog.component';
-import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weight-slider.component';
+  RubricDraft,
+  applicableAreas,
+  catalogCriteria,
+  countDraftChanges,
+  documentFromDraft,
+  draftFromDocument,
+  locateIssue,
+  sameRubric,
+} from '../../data-access/rubric-draft';
+import { systemPlanItems } from '../../data-access/plan-items';
+import { normalizeAreaWeights } from '../../data-access/rubric-weights';
+import { CriterionChange } from '../rubric-criteria-panel/rubric-criteria-panel.component';
+import { PlanAreaPanelComponent } from '../plan-area-panel/plan-area-panel.component';
+import { PlanNavComponent } from '../plan-nav/plan-nav.component';
+import { PlanTotalComponent } from '../plan-total/plan-total.component';
+import { CriterionIssueText } from '../rubric-criterion-row/rubric-criterion-row.component';
 
-/** Value of the profile select that unlocks the weights; no catalog preset uses it. */
-const CUSTOM_PROFILE_KEY = 'custom';
+/** Value of the starting-point select that means "none of the ready-made levels". */
+const CUSTOM_PRESET_KEY = 'custom';
 
-/** What the professor is editing: the base preset, the mode and the slider positions. */
-interface RubricDraft {
-  readonly presetKey: string;
-  readonly mode: RubricMode;
-  /** Relative slider positions, not yet normalized. */
-  readonly weights: RubricWeights;
-  /** Sliders the professor left in custom mode, kept while a preset is previewed. */
-  readonly customWeights: RubricWeights | null;
-  /** Style criteria chosen for custom mode. In preset mode the preset decides them. */
-  readonly styleChecks: readonly RubricStyleCheck[];
-  /** Criteria of custom mode, kept with the weights while a preset is previewed. */
-  readonly customStyleChecks: readonly RubricStyleCheck[] | null;
+/** A problem of the rubric written for the summary at the top of the editor. */
+interface SummaryIssue {
+  readonly where: string;
+  readonly text: string;
 }
 
-const presetKeyOf = (
-  preset: Pick<EvaluationRubricResponse, 'presetName' | 'presetVersion'>,
-): string => `${preset.presetName}@${preset.presetVersion}`;
-
-/** The draft that mirrors the stored rubric: where editing starts and what cancel goes back to. */
-const initialDraft = (rubric: EvaluationRubricResponse): RubricDraft => ({
-  presetKey: presetKeyOf(rubric),
-  mode: rubric.mode,
-  weights: rescaleRubricWeightsForDisplay(rubric.weights),
-  customWeights: null,
-  styleChecks: rubric.styleChecks,
-  customStyleChecks: null,
-});
-
-const sameChecks = (
-  left: readonly RubricStyleCheck[],
-  right: readonly RubricStyleCheck[],
-): boolean => left.length === right.length && left.every(check => right.includes(check));
-
 /**
- * Presentational editor of the evaluation rubric of a challenge. It receives
- * the preset catalog and the current rubric, and emits the request to save.
+ * Presentational editor of the whole evaluation rubric of a challenge: the document the professor
+ * can change down to each criterion. It has two levels so the screen stays short:
  *
- * The sliders hold RELATIVE weights: the professor sets the importance of each
- * dimension and the editor normalizes them to integers that add up to 100 just
- * before emitting. Stored weights are rescaled for display only (the biggest
- * one reads 100), so reopening keeps the proportion, not the absolute values.
+ * 1. The AREAS (Correctness, Performance, Complexity, Style and Custom criteria), each with a
+ *    relative weight on a slider and the percent of the grade it ends up as.
+ * 2. Inside "Custom criteria", the criteria of the catalog by category, each a compact row that
+ *    unfolds its settings on demand.
  *
- * The Style row carries a summary and a button that open a popup with the
- * style criteria. Like the weights, the criteria can only be changed in custom
- * mode; with a preset the popup shows the criteria that preset uses and starts
- * custom mode from them. A custom rubric whose Style weighs something but has no
- * active criterion cannot be saved, and one whose Style weighs nothing sends an
- * empty list. A preset never sends criteria: the backend rejects them.
+ * The sliders hold RELATIVE weights: the editor normalizes them to integers that add up to 100
+ * when it builds the document. Stored weights are rescaled for display only (the biggest one
+ * reads 100), so reopening keeps the proportion, not the absolute values. A ready-made level only
+ * loads a starting point; the moment the professor changes anything the select reads "Custom".
+ * The container reads {@link builtDocument} to check it against the backend and to save it.
  */
 @Component({
   selector: 'app-rubric-editor',
   imports: [
-    GenericButton,
     GenericCallout,
     GenericSelect,
-    RubricStyleDialogComponent,
-    RubricWeightSliderComponent,
+    HelpHintComponent,
+    PlanAreaPanelComponent,
+    PlanNavComponent,
+    PlanTotalComponent,
     TPipe,
   ],
   template: `
-    <form class="rubric-editor" novalidate (submit)="submit($event)">
-      <header class="rubric-heading">
-        <h2>{{ 'rubricAuthoring.title' | t }}</h2>
-        <p>{{ 'rubricAuthoring.intro' | t }}</p>
-      </header>
+    <form
+      class="rubric-editor"
+      [class.rubric-editor-rail]="navCollapsed()"
+      novalidate
+      (submit)="submit($event)"
+    >
+      <app-plan-nav
+        [items]="planItems()"
+        [selected]="selectedKey()"
+        [groupLabel]="'rubricAuthoring.plan.groupSystem' | t"
+        [(collapsed)]="navCollapsed"
+        (selectItem)="selectedKey.set($event)"
+      >
+        <app-plan-total planNavTop [total]="assignedTotal()" />
+      </app-plan-nav>
 
-      <div class="rubric-top">
-        <generic-select
-          [label]="'rubricAuthoring.preset.label' | t"
-          [hint]="profileHint()"
-          [placeholder]="'rubricAuthoring.preset.placeholder' | t"
-          [options]="profileOptions()"
-          [value]="profileKey()"
-          [disabled]="saving()"
-          [required]="true"
-          (valueChange)="chooseProfile($event)"
-        />
-        <p class="threshold">
-          {{ 'rubricAuthoring.threshold.label' | t }}:
-          <strong>{{ rubric().correctnessThreshold }}</strong>
-        </p>
-      </div>
+      <div class="plan-main">
+        <header class="rubric-heading">
+          <h2>{{ 'rubricAuthoring.title' | t }}</h2>
+          <app-help-hint
+            [title]="'rubricAuthoring.title' | t"
+            [steps]="['rubricAuthoring.intro' | t]"
+          />
+          <div class="preset">
+            <generic-select
+              [label]="'rubricAuthoring.preset.label' | t"
+              [placeholder]="'rubricAuthoring.preset.placeholder' | t"
+              [options]="presetOptions()"
+              [value]="presetKey()"
+              [disabled]="saving()"
+              [inline]="true"
+              (valueChange)="choosePreset($event)"
+            />
+            <app-help-hint
+              [title]="'rubricAuthoring.preset.label' | t"
+              [steps]="['rubricAuthoring.preset.hint' | t]"
+            />
+          </div>
+        </header>
 
-      <fieldset class="rubric-weights" [disabled]="saving()">
-        <legend>{{ 'rubricAuthoring.weights.legend' | t }}</legend>
-        <div class="weights-grid">
-          @for (dimension of dimensions; track dimension) {
-            <app-rubric-weight-slider
-              [label]="'rubricAuthoring.dimensions.' + dimension | t"
-              [description]="
-                (applicableDimensions().includes(dimension)
-                  ? 'rubricAuthoring.dimensionHints.' + dimension
-                  : 'rubricAuthoring.notApplicable'
-                ) | t
-              "
-              [value]="displayedWeights()[dimension]"
-              [disabled]="draft().mode !== 'custom' || !applicableDimensions().includes(dimension)"
-              (valueChange)="changeWeight(dimension, $event)"
-            >
-              @if (dimension === 'style') {
-                <span class="style-summary" [class.style-summary-off]="styleWeightless()">
-                  @if (styleWeightless()) {
-                    {{ 'rubricAuthoring.style.weightless' | t }}
-                  } @else {
-                    {{
-                      'rubricAuthoring.style.summary'
-                        | t: { active: activeStyleChecks().length, total: allStyleChecks().length }
-                    }}
-                  }
-                </span>
-                <generic-button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  [disabled]="styleWeightless()"
-                  (click)="styleDialogOpen.set(true)"
-                >
-                  {{ 'rubricAuthoring.style.open' | t }}
-                </generic-button>
-              }
-            </app-rubric-weight-slider>
-          }
-        </div>
-      </fieldset>
-
-      @if (styleBlocked()) {
-        <generic-callout tone="warning" [title]="'rubricAuthoring.style.blockedTitle' | t">
-          <p class="style-blocked">
-            {{ 'rubricAuthoring.style.blocked' | t: { weight: styleWeightPercent() } }}
-          </p>
-        </generic-callout>
-      }
-
-      <div class="rubric-footer">
-        <generic-callout
-          [tone]="normalized() ? 'info' : 'warning'"
-          [live]="false"
-          [title]="'rubricAuthoring.split.title' | t"
-        >
-          @if (normalized(); as split) {
-            <ul class="split">
-              @for (dimension of applicableDimensions(); track dimension) {
+        @if (summaryIssues().length > 0) {
+          <generic-callout tone="danger" [title]="'rubricAuthoring.validation.summaryTitle' | t">
+            <ul class="issue-list">
+              @for (issue of summaryIssues(); track $index) {
                 <li>
-                  {{ 'rubricAuthoring.dimensions.' + dimension | t }}
-                  <strong>{{ split[dimension] }}%</strong>
+                  @if (issue.where) {
+                    <strong>{{ issue.where }}:</strong>
+                  }
+                  {{ issue.text }}
                 </li>
               }
             </ul>
-          } @else {
-            <p>{{ 'rubricAuthoring.split.allZero' | t }}</p>
-          }
-        </generic-callout>
-        <generic-button type="submit" variant="primary" size="md" [disabled]="!canSave()">
-          {{ (saving() ? 'rubricAuthoring.saving' : 'rubricAuthoring.save') | t }}
-        </generic-button>
+          </generic-callout>
+        }
+
+        <p class="rubric-status" aria-live="polite">{{ statusText() }}</p>
+
+        <!-- Every area stays mounted and the others are hidden, so switching never loses state. -->
+        @for (area of areas; track area) {
+          <app-plan-area-panel
+            [hidden]="selectedKey() !== 'area:' + area"
+            [area]="area"
+            [applicable]="applicable().includes(area)"
+            [position]="displayedAreas()[area]"
+            [share]="split()?.[area] ?? 0"
+            [saving]="saving()"
+            [threshold]="threshold()"
+            [styleWeightless]="styleWeightless()"
+            [styleSelected]="activeStyleChecks()"
+            [styleAvailable]="allStyleChecks()"
+            [styleDefaults]="defaultStyleChecks()"
+            [activeCriteriaCount]="activeCriteriaCount()"
+            [applicableCriteriaCount]="applicableCriteriaCount()"
+            [showCriteria]="draft().hadCriteriaBlock || catalogHasCriteria()"
+            [catalog]="catalog()"
+            [language]="document().language"
+            [criteria]="draft().criteria"
+            [pendingPolicy]="draft().pendingPolicy"
+            [issuesByCriterion]="criterionIssues()"
+            [policyError]="policyError()"
+            [weightsOfTotal]="weightsOfTotal()"
+            (weightChange)="changeArea(area, $event)"
+            (styleChange)="applyStyleChecks($event)"
+            (criterionChange)="changeCriterion($event)"
+            (policyChange)="changePolicy($event)"
+          />
+        }
+
+        @if (areaIssues().length > 0) {
+          <generic-callout tone="danger" density="compact" [live]="false">
+            @for (issue of areaIssues(); track $index) {
+              <p class="issue-line">{{ issue }}</p>
+            }
+          </generic-callout>
+        }
+
+        @if (warningTexts().length > 0) {
+          <generic-callout
+            tone="info"
+            density="compact"
+            [live]="false"
+            [title]="'rubricAuthoring.validation.warningsTitle' | t"
+          >
+            @for (warning of warningTexts(); track $index) {
+              <p class="issue-line">{{ warning }}</p>
+            }
+          </generic-callout>
+        }
       </div>
     </form>
-
-    <app-rubric-style-dialog
-      [open]="styleDialogOpen()"
-      [selected]="activeStyleChecks()"
-      [available]="allStyleChecks()"
-      [defaults]="defaultStyleChecks()"
-      [readOnly]="styleReadOnly()"
-      [styleWeight]="styleWeightPercent()"
-      (applied)="applyStyleChecks($event)"
-      (closed)="styleDialogOpen.set(false)"
-    />
   `,
   styleUrl: './rubric-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -208,271 +196,320 @@ const sameChecks = (
 export class RubricEditorComponent {
   private readonly i18n = inject(I18nPort);
 
-  /** Catalog of presets the professor can pick from. */
-  readonly profiles = input.required<readonly EvaluationRubricResponse[]>();
-  /** Rubric currently stored for the challenge. */
-  readonly rubric = input.required<EvaluationRubricResponse>();
+  /** Rubric document currently stored for the challenge. */
+  readonly document = input.required<RubricDocument>();
+  /** The closed catalog of criteria. */
+  readonly catalog = input.required<CriteriaCatalog>();
+  /** Ready-made levels the professor can start from. */
+  readonly presets = input<readonly CriteriaPreset[]>([]);
+  /** What the language of the challenge offers. */
+  readonly languageDescriptor = input<LanguageDescriptor | undefined>();
+  /** Outcome of the last dry run, to show the problems and the weights the backend computed. */
+  readonly validation = input<RubricValidationState>(IDLE_VALIDATION);
   /** Whether a save is in flight; locks the form. */
   readonly saving = input(false);
-  /** Emits the request to store, with weights already normalized to a sum of 100. */
-  readonly saved = output<EvaluationRubricRequest>();
 
-  readonly dimensions = RUBRIC_DIMENSIONS;
-  readonly languageDescriptor = input<LanguageDescriptor | undefined>();
-  readonly applicableDimensions = computed(
+  readonly areas = RUBRIC_AREAS;
+  /** Key of the plan item whose panel is open. */
+  readonly selectedKey = signal('area:correctness');
+  /** The plan is folded into its rail: the main panel gets the width back. */
+  readonly navCollapsed = signal(false);
+
+  private readonly dimensions = computed(
     () =>
       this.languageDescriptor()?.applicableDimensions ??
-      this.rubric().applicableDimensions ??
-      (this.rubric().language.toUpperCase() === 'JAVA'
+      (this.document().language.toUpperCase() === 'JAVA'
         ? JAVA_LANGUAGE.applicableDimensions
         : (['correctness'] as const)),
   );
-  readonly allStyleChecks = computed(
+  readonly allStyleChecks = computed<readonly RubricStyleCheck[]>(
     () =>
       this.languageDescriptor()?.availableStyleChecks ??
-      this.rubric().availableStyleChecks ??
-      (this.rubric().language.toUpperCase() === 'JAVA' ? JAVA_LANGUAGE.availableStyleChecks : []),
+      (this.document().language.toUpperCase() === 'JAVA' ? JAVA_LANGUAGE.availableStyleChecks : []),
   );
-  readonly defaultStyleChecks = computed(
+  readonly defaultStyleChecks = computed<readonly RubricStyleCheck[]>(
     () =>
       this.languageDescriptor()?.defaultStyleChecks ??
-      this.rubric().defaultStyleChecks ??
-      (this.rubric().language.toUpperCase() === 'JAVA' ? JAVA_LANGUAGE.defaultStyleChecks : []),
+      (this.document().language.toUpperCase() === 'JAVA' ? JAVA_LANGUAGE.defaultStyleChecks : []),
+  );
+  /** Areas the language can weigh. */
+  readonly applicable = computed(() =>
+    applicableAreas(this.dimensions(), this.catalog(), this.document().language),
   );
 
-  /** Whether the popup with the style criteria is open. */
-  readonly styleDialogOpen = signal(false);
-
-  /** Presets of the catalog, plus the stored one when the catalog no longer lists it. */
-  private readonly presets = computed<readonly EvaluationRubricResponse[]>(() => {
-    const catalog = this.profiles().filter(
-      profile => profile.language.toUpperCase() === this.rubric().language.toUpperCase(),
-    );
-    const stored = this.rubric();
-    return catalog.some(preset => presetKeyOf(preset) === presetKeyOf(stored))
-      ? catalog
-      : [stored, ...catalog];
-  });
+  /** The draft that mirrors the stored rubric: where editing starts and what cancel goes back to. */
+  private readonly storedDraft = computed(() =>
+    draftFromDocument(this.document(), this.catalog(), this.defaultStyleChecks()),
+  );
 
   /** Draft that starts over every time the stored rubric changes (save, conflict reload). */
-  readonly draft = linkedSignal<EvaluationRubricResponse, RubricDraft>({
-    source: this.rubric,
-    computation: initialDraft,
+  readonly draft = linkedSignal<RubricDraft, RubricDraft>({
+    source: this.storedDraft,
+    computation: stored => stored,
   });
 
-  /**
-   * How many things differ from the stored rubric: the scheme (preset or custom) counts as one,
-   * each slider that moved counts one and the style criteria count one. Zero means nothing to save.
-   */
-  readonly pendingChanges = computed(() => {
-    const stored = this.rubric();
-    const draft = this.draft();
-    // The base preset travels in the request in custom mode too, so it counts whatever the mode.
-    const profileChanged = draft.mode !== stored.mode || draft.presetKey !== presetKeyOf(stored);
-    if (draft.mode !== 'custom') return profileChanged ? 1 : 0;
-    const storedWeights = rescaleRubricWeightsForDisplay(stored.weights);
-    const moved = RUBRIC_DIMENSIONS.filter(
-      dimension => draft.weights[dimension] !== storedWeights[dimension],
-    ).length;
-    const styleChanged = sameChecks(draft.styleChecks, stored.styleChecks) ? 0 : 1;
-    return (profileChanged ? 1 : 0) + moved + styleChanged;
-  });
+  /** How many things differ from the stored rubric. Zero means nothing to save. */
+  readonly pendingChanges = computed(() => countDraftChanges(this.draft(), this.storedDraft()));
 
-  /** Whether the draft differs from the stored rubric. */
-  readonly isDirty = computed(() => this.pendingChanges() > 0);
-
-  /** The criteria follow the weights: they can only be changed in custom mode. */
-  readonly styleReadOnly = computed(() => this.draft().mode !== 'custom');
-
-  /** Criteria in force: the chosen ones in custom mode, the preset's own otherwise. */
-  readonly activeStyleChecks = computed<readonly RubricStyleCheck[]>(() =>
-    (this.draft().mode === 'custom'
-      ? this.draft().styleChecks
-      : (this.selectedPreset()?.styleChecks ?? this.draft().styleChecks)
-    ).filter(check => this.allStyleChecks().includes(check)),
-  );
-
-  /** Share of the final split that Style takes, in percent. */
-  readonly styleWeightPercent = computed(() => this.normalized()?.style ?? 0);
-
-  /** Style weighs nothing: there is nothing to choose and an empty list is sent. */
-  readonly styleWeightless = computed(() => this.styleWeightPercent() === 0);
-
-  /**
-   * A custom rubric where Style weighs something but no criterion is left to evaluate it. It is
-   * judged on the normalized split, the same value the backend checks before it accepts the rubric.
-   */
-  readonly styleBlocked = computed(
-    () =>
-      this.draft().mode === 'custom' &&
-      this.activeStyleChecks().length === 0 &&
-      this.styleWeightPercent() > 0,
-  );
-
-  /** Catalog presets plus a last "custom" entry that unlocks the weights. */
-  readonly profileOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    const presets = this.presets().map(preset => ({
-      value: presetKeyOf(preset),
-      label: this.i18n.t('rubricAuthoring.preset.option', {
-        name: preset.profileName || preset.presetName,
-        version: preset.presetVersion,
-      }),
-    }));
-    return [
-      ...presets,
-      { value: CUSTOM_PROFILE_KEY, label: this.i18n.t('rubricAuthoring.preset.custom') },
-    ];
-  });
-
-  readonly profileKey = computed(() =>
-    this.draft().mode === 'custom' ? CUSTOM_PROFILE_KEY : this.draft().presetKey,
-  );
-
-  private readonly selectedPreset = computed(() =>
-    this.presets().find(preset => presetKeyOf(preset) === this.draft().presetKey),
-  );
-
-  /** Slider positions on screen: the preset ones, rescaled, when read-only. */
-  readonly displayedWeights = computed<RubricWeights>(() => {
-    const preset = this.selectedPreset();
-    const weights =
-      this.draft().mode === 'custom' || !preset
-        ? this.draft().weights
-        : rescaleRubricWeightsForDisplay(preset.weights);
+  /** Slider positions on screen: an area the language cannot weigh always reads 0. */
+  readonly displayedAreas = computed<RubricAreaWeights>(() => {
+    const areas = this.draft().areas;
+    const allowed = this.applicable();
     return {
-      correctness: this.applicableDimensions().includes('correctness') ? weights.correctness : 0,
-      performance: this.applicableDimensions().includes('performance') ? weights.performance : 0,
-      complexity: this.applicableDimensions().includes('complexity') ? weights.complexity : 0,
-      style: this.applicableDimensions().includes('style') ? weights.style : 0,
+      correctness: allowed.includes('correctness') ? areas.correctness : 0,
+      performance: allowed.includes('performance') ? areas.performance : 0,
+      complexity: allowed.includes('complexity') ? areas.complexity : 0,
+      style: allowed.includes('style') ? areas.style : 0,
+      customCriteria: allowed.includes('customCriteria') ? areas.customCriteria : 0,
     };
   });
 
-  /** Split the engine will receive, or null while every slider is at 0. */
-  readonly normalized = computed(() =>
-    normalizeRubricWeights(this.displayedWeights(), this.applicableDimensions()),
+  /** Split the backend will receive, or null while every slider is at 0. */
+  readonly split = computed(() => normalizeAreaWeights(this.displayedAreas(), this.applicable()));
+
+  /** Rows of the sidebar, with the share each area ends up as. */
+  readonly planItems = computed(() =>
+    systemPlanItems(
+      this.draft(),
+      this.applicable(),
+      this.locatedIssues().map(({ location }) => location),
+    ),
+  );
+
+  /** Weight assigned in the plan: always 100 unless every slider is at 0. */
+  readonly assignedTotal = computed(() =>
+    this.planItems().reduce((total, item) => total + (item.share ?? 0), 0),
+  );
+
+  /** The document the backend validates and publishes, or null while every slider is at 0. */
+  readonly builtDocument = computed(() =>
+    documentFromDraft(this.draft(), this.document().language, this.applicable()),
+  );
+
+  /** Share of the final split that Style takes, in percent. */
+  readonly styleWeightPercent = computed(() => this.split()?.style ?? 0);
+  /** Style weighs nothing: there is nothing to choose and an empty list is sent. */
+  readonly styleWeightless = computed(() => this.styleWeightPercent() === 0);
+
+  /** Style criteria in force, in catalog order. */
+  readonly activeStyleChecks = computed<readonly RubricStyleCheck[]>(() =>
+    this.allStyleChecks().filter(check => this.draft().styleChecks.includes(check)),
+  );
+
+  /** Style weighs something but no criterion is left to evaluate it. */
+  readonly styleBlocked = computed(
+    () => this.activeStyleChecks().length === 0 && this.styleWeightPercent() > 0,
+  );
+
+  private readonly criteriaList = computed(() => catalogCriteria(this.catalog()));
+  readonly catalogHasCriteria = computed(() => this.criteriaList().length > 0);
+  readonly applicableCriteriaCount = computed(
+    () => this.criteriaList().filter(criterion => this.supports(criterion.id)).length,
+  );
+  readonly activeCriteriaCount = computed(
+    () =>
+      this.criteriaList().filter(
+        criterion => this.supports(criterion.id) && this.draft().criteria[criterion.id]?.enabled,
+      ).length,
   );
 
   readonly canSave = computed(
     () =>
       !this.saving() &&
       !this.styleBlocked() &&
-      this.selectedPreset() !== undefined &&
-      (this.draft().mode === 'preset' || this.normalized() !== null),
+      this.builtDocument() !== null &&
+      this.validation().status !== 'invalid',
   );
 
-  readonly profileHint = computed(() => {
+  /** Ready-made levels plus a last "custom" entry. */
+  readonly presetOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const base = this.selectedPreset();
-    if (this.draft().mode !== 'custom' || !base) return '';
-    return this.i18n.t('rubricAuthoring.preset.customBase', {
-      name: base.profileName || base.presetName,
-    });
+    return [
+      ...this.presets().map(preset => ({ value: preset.id, label: preset.name })),
+      { value: CUSTOM_PRESET_KEY, label: this.i18n.t('rubricAuthoring.preset.custom') },
+    ];
   });
 
-  chooseProfile(key: string): void {
-    this.draft.update(draft => {
-      if (key !== CUSTOM_PROFILE_KEY) {
-        // Leaving custom keeps the sliders and the criteria together, so coming back neither loses
-        // the edits nor mixes the weights of one scheme with the criteria of another.
-        const isCustom = draft.mode === 'custom';
-        return {
-          ...draft,
-          mode: 'preset',
-          presetKey: key,
-          customWeights: isCustom ? draft.weights : draft.customWeights,
-          customStyleChecks: isCustom ? draft.styleChecks : draft.customStyleChecks,
-        };
-      }
-      if (draft.mode === 'custom') return draft;
-      // Back in custom: what the professor edited, or the last real preset (the base the backend
-      // asks for): its weights and the criteria it brings are the starting point.
-      return {
-        ...draft,
-        mode: 'custom',
-        weights: draft.customWeights ?? this.seedWeights(draft.presetKey),
-        styleChecks: draft.customStyleChecks ?? this.seedStyleChecks(draft.presetKey),
-      };
-    });
+  private readonly presetDrafts = computed(() =>
+    this.presets().map(preset => ({
+      id: preset.id,
+      draft: draftFromDocument(preset.rubric.rubric, this.catalog(), this.defaultStyleChecks()),
+    })),
+  );
+
+  /** The ready-made level the draft still matches, or "custom" once the professor changed it. */
+  readonly presetKey = computed(
+    () =>
+      this.presetDrafts().find(preset => sameRubric(preset.draft, this.draft(), this.applicable()))
+        ?.id ?? CUSTOM_PRESET_KEY,
+  );
+
+  /** Correctness threshold: owned by the base of the rubric and read-only. */
+  readonly threshold = computed(() => {
+    const checked = this.validation();
+    const result = checked.status === 'valid' ? checked.result : null;
+    return (
+      result?.rubric.base.correctnessThreshold ??
+      this.draft().correctnessThreshold ??
+      this.document().base.correctnessThreshold ??
+      '-'
+    );
+  });
+
+  /** The dry run is only trusted for the document that is on screen right now. */
+  private readonly validationIsFresh = computed(
+    () =>
+      this.validation().status === 'valid' &&
+      JSON.stringify(this.validation().document) === JSON.stringify(this.builtDocument()),
+  );
+
+  /** Share of the final grade of each enabled criterion, as the backend computed it. */
+  readonly weightsOfTotal = computed<Readonly<Record<string, number>>>(() => {
+    const result = this.validation().result;
+    if (!this.validationIsFresh() || !result) return {};
+    return Object.fromEntries(
+      result.effectiveWeights.items
+        .filter(item => item.enabled && item.applicability !== 'NOT_APPLICABLE')
+        .map(item => [item.criterionId, item.weightOfTotal]),
+    );
+  });
+
+  readonly statusText = computed(() => {
+    this.i18n.lang();
+    const status = this.validation().status;
+    if (status === 'checking') return this.i18n.t('rubricAuthoring.validation.checking');
+    if (status === 'failed') return this.i18n.t('rubricAuthoring.validation.failed');
+    return '';
+  });
+
+  private readonly locatedIssues = computed(() =>
+    this.validation().issues.map(issue => ({
+      issue,
+      location: locateIssue(issue.field, this.validation().document),
+    })),
+  );
+
+  /** Problems of the weights, shown next to the sliders. */
+  readonly areaIssues = computed(() => {
+    this.i18n.lang();
+    return this.locatedIssues()
+      .filter(({ location }) => location.scope === 'areas' || location.scope === 'style')
+      .map(({ issue }) => this.issueText(issue));
+  });
+
+  readonly policyError = computed(() => {
+    this.i18n.lang();
+    const found = this.locatedIssues().find(({ location }) => location.scope === 'policy');
+    return found ? this.issueText(found.issue) : '';
+  });
+
+  /** Problems of each criterion, shown on its row. */
+  readonly criterionIssues = computed<ReadonlyMap<string, readonly CriterionIssueText[]>>(() => {
+    this.i18n.lang();
+    const grouped = new Map<string, CriterionIssueText[]>();
+    for (const { issue, location } of this.locatedIssues()) {
+      if (location.scope !== 'criterion' || !location.criterionId) continue;
+      grouped.set(location.criterionId, [
+        ...(grouped.get(location.criterionId) ?? []),
+        { text: this.issueText(issue), paramId: location.paramId },
+      ]);
+    }
+    return grouped;
+  });
+
+  /** Every problem in one place, so none is missed when its section is closed. */
+  readonly summaryIssues = computed<readonly SummaryIssue[]>(() => {
+    this.i18n.lang();
+    return this.locatedIssues().map(({ issue, location }) => ({
+      where: this.whereLabel(location.scope, location.criterionId),
+      text: this.issueText(issue),
+    }));
+  });
+
+  /** Warnings of a valid rubric. The one about inert criteria is already said on the panel. */
+  readonly warningTexts = computed(() => {
+    this.i18n.lang();
+    const result = this.validation().result;
+    if (!this.validationIsFresh() || !result) return [];
+    return result.warnings
+      .filter(warning => warning.code !== 'RUBRIC_INERT_CRITERIA')
+      .map(warning => this.issueText(warning));
+  });
+
+  choosePreset(key: string): void {
+    const preset = this.presetDrafts().find(candidate => candidate.id === key);
+    if (preset) this.draft.set(preset.draft);
   }
 
-  changeWeight(dimension: RubricDimension, value: number): void {
-    if (this.draft().mode !== 'custom' || !this.applicableDimensions().includes(dimension)) return;
+  changeArea(area: RubricArea, value: number): void {
+    if (!this.applicable().includes(area)) return;
     this.draft.update(draft => {
       // A rubric saved with Style at 0 has no criteria: turning Style on brings the usual ones back.
       const reviveStyle =
-        dimension === 'style' &&
-        draft.weights.style === 0 &&
-        value > 0 &&
-        draft.styleChecks.length === 0;
+        area === 'style' && draft.areas.style === 0 && value > 0 && draft.styleChecks.length === 0;
       return {
         ...draft,
-        weights: { ...draft.weights, [dimension]: value },
+        areas: { ...draft.areas, [area]: value },
         styleChecks: reviveStyle ? this.defaultStyleChecks() : draft.styleChecks,
       };
     });
   }
 
   /**
-   * Takes the criteria the popup applied. Ignored outside custom mode, like the weights.
+   * Takes the style criteria the popup applied.
    * @param styleChecks the chosen criteria, in catalog order
    */
   applyStyleChecks(styleChecks: readonly RubricStyleCheck[]): void {
-    if (this.styleReadOnly()) return;
     this.draft.update(draft => ({
       ...draft,
       styleChecks: styleChecks.filter(check => this.allStyleChecks().includes(check)),
     }));
   }
 
+  changeCriterion(change: CriterionChange): void {
+    this.draft.update(draft => ({
+      ...draft,
+      criteria: {
+        ...draft.criteria,
+        [change.criterionId]: { ...draft.criteria[change.criterionId], ...change.patch },
+      },
+    }));
+  }
+
+  changePolicy(pendingPolicy: RubricDraft['pendingPolicy']): void {
+    this.draft.update(draft => ({ ...draft, pendingPolicy }));
+  }
+
   submit(event: Event): void {
     event.preventDefault();
-    this.save();
   }
 
   /** Goes back to the stored rubric, dropping every unsaved edit. */
   reset(): void {
-    this.draft.set(initialDraft(this.rubric()));
+    this.draft.set(this.storedDraft());
   }
 
-  /** Emits the rubric to save, the same way the form's own button does. */
-  save(): void {
-    const preset = this.selectedPreset();
-    if (!this.canSave() || !preset) return;
-    const { mode, styleChecks } = this.draft();
-    const weights = this.normalized();
-    this.saved.emit({
-      mode,
-      presetName: preset.presetName,
-      presetVersion: preset.presetVersion,
-      ...(mode === 'custom' && weights ? { weights } : {}),
-      // Only a custom rubric sends the criteria; with no weight on Style there is nothing to choose.
-      ...(mode === 'custom'
-        ? {
-            styleChecks: this.styleWeightless()
-              ? []
-              : styleChecks.filter(check => this.allStyleChecks().includes(check)),
-          }
-        : {}),
-    });
+  private supports(criterionId: string): boolean {
+    const criterion = this.criteriaList().find(candidate => candidate.id === criterionId);
+    const support = criterion?.support?.find(entry => entry.language === this.document().language);
+    return (
+      (support?.applicability ?? criterion?.applicability ?? 'APPLICABLE') !== 'NOT_APPLICABLE'
+    );
   }
 
-  private seedWeights(presetKey: string): RubricWeights {
-    const stored = this.rubric();
-    const source =
-      stored.mode === 'custom' && presetKeyOf(stored) === presetKey
-        ? stored
-        : this.presets().find(preset => presetKeyOf(preset) === presetKey);
-    return rescaleRubricWeightsForDisplay((source ?? stored).weights);
+  private issueText(issue: { readonly code: string; readonly message?: string }): string {
+    const key = `rubricAuthoring.issues.${issue.code.replace(/^RUBRIC_/, '')}`;
+    if (this.i18n.has(key)) return this.i18n.t(key);
+    if (issue.message && issue.message.length > 0) return issue.message;
+    return this.i18n.t('rubricAuthoring.issues.generic');
   }
 
-  /** Criteria a custom rubric starts from: the ones the stored rubric or the chosen preset has. */
-  private seedStyleChecks(presetKey: string): readonly RubricStyleCheck[] {
-    const stored = this.rubric();
-    const source =
-      stored.mode === 'custom' && presetKeyOf(stored) === presetKey
-        ? stored
-        : this.presets().find(preset => presetKeyOf(preset) === presetKey);
-    return (source ?? stored).styleChecks;
+  private whereLabel(scope: string, criterionId: string | undefined): string {
+    if (scope === 'criterion') {
+      return this.criteriaList().find(criterion => criterion.id === criterionId)?.name ?? '';
+    }
+    return ['areas', 'style', 'policy', 'criteria'].includes(scope)
+      ? this.i18n.t(`rubricAuthoring.validation.where.${scope}`)
+      : '';
   }
 }

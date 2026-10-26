@@ -1,11 +1,15 @@
 .npc-dialogue {
+  /* The host page may reserve a strip on the left (an open side panel): the box centres in
+     what is left, so it never lands on top of that panel. */
+  --npc-dialogue-free: calc(100% - var(--npc-dialogue-inset-start, 0px));
+
   position: absolute;
-  left: 50%;
+  left: calc(var(--npc-dialogue-inset-start, 0px) + var(--npc-dialogue-free) / 2);
   bottom: 1.5rem;
   transform: translateX(-50%);
 
   /* Grows sideways, never upwards: wide lines keep the box low so the characters stay visible. */
-  width: min(48rem, calc(100% - 2rem));
+  width: min(48rem, calc(var(--npc-dialogue-free) - 2rem));
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
   z-index: 30;
@@ -40,7 +44,7 @@
   }
 
   .npc-dialogue-head {
-    padding-left: calc(var(--space-7) + var(--space-5));
+    padding-left: calc(var(--space-6) + var(--space-1) + var(--space-5));
   }
 }
 
@@ -50,7 +54,7 @@
   gap: var(--space-2);
   margin-bottom: var(--space-3);
   padding-bottom: var(--space-2);
-  padding-left: calc(var(--space-7) + var(--space-2));
+  padding-left: calc(var(--space-6) + var(--space-1) + var(--space-2));
   border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
 }
 

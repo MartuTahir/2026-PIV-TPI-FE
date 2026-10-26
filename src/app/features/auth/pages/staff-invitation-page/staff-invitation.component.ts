@@ -14,6 +14,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
@@ -32,6 +33,15 @@ function passwordsMatch(group: {
   return group.value.password.trim() === group.value.passwordConfirmation.trim()
     ? null
     : { mismatch: true };
+}
+
+/**
+ * No connection, too many requests or a server failure: the invitation itself may still be
+ * fine, so the person can retry the same step instead of being told the link is invalid.
+ */
+function isTransientFailure(error: unknown): boolean {
+  const status = httpStatusOf(error);
+  return status === 0 || status === 429 || (status !== null && status >= 500);
 }
 
 @Component({
@@ -73,6 +83,8 @@ export class StaffInvitationComponent {
   protected readonly message = signal('');
   protected readonly invitation = signal<StaffInvitationPeek | null>(null);
   protected readonly busy = signal(false);
+  /** A lost verification response may arrive after the account was already activated. */
+  protected readonly verificationUncertain = signal(false);
   protected readonly form = this.fb.nonNullable.group(
     {
       firstNames: ['', Validators.required],
@@ -125,6 +137,7 @@ export class StaffInvitationComponent {
   protected continueFromLink(): void {
     if (!this.token || this.busy()) return;
     this.busy.set(true);
+    this.message.set('');
     this.state.set('loading');
     this.invitationService.peek(this.token).subscribe({
       next: response => {
@@ -134,9 +147,9 @@ export class StaffInvitationComponent {
         else if (response.nextStep === 'sign_in') this.state.set('signIn');
         else this.showInvalid();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.busy.set(false);
-        this.showInvalid();
+        this.showFailure(error, 'confirm');
       },
     });
   }
@@ -156,6 +169,7 @@ export class StaffInvitationComponent {
       return;
     }
     this.busy.set(true);
+    this.message.set('');
     const { firstNames, lastNames, password, passwordConfirmation } = this.form.getRawValue();
     this.invitationService
       .register({
@@ -177,7 +191,7 @@ export class StaffInvitationComponent {
             this.message.set(this.i18n.t('auth.staffInvitation.errors.validation'));
             return;
           }
-          this.showInvalid();
+          this.showFailure(error, 'register');
         },
       });
   }
@@ -188,6 +202,7 @@ export class StaffInvitationComponent {
       return;
     }
     this.busy.set(true);
+    this.message.set('');
     this.invitationService.verifyOtp(this.token, this.otpForm.controls.code.value).subscribe({
       next: step => {
         if (step.nextStep === 'portal' && step.expiresIn != null) {
@@ -198,7 +213,8 @@ export class StaffInvitationComponent {
             },
             error: () => {
               this.busy.set(false);
-              this.showInvalid();
+              // Verification succeeded; only adopting its session failed. The account can sign in.
+              this.state.set('signIn');
             },
           });
           return;
@@ -211,9 +227,9 @@ export class StaffInvitationComponent {
         this.busy.set(false);
         this.showInvalid();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.busy.set(false);
-        this.showInvalid();
+        this.showFailure(error, 'otp');
       },
     });
   }
@@ -244,12 +260,39 @@ export class StaffInvitationComponent {
   }
 
   protected expiryText(value: string): string {
-    const locale = this.i18n.lang() === 'es' ? 'es-AR' : 'en-US';
+    const locale =
+      this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en-US';
     return new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  /** A transient failure keeps the person on `step` to retry; anything else ends the flow. */
+  private showFailure(error: unknown, step: InvitationState): void {
+    const status = httpStatusOf(error);
+    if (step === 'otp' && (status === 0 || (status !== null && status >= 500))) {
+      this.verificationUncertain.set(true);
+    }
+    if (!isTransientFailure(error)) {
+      this.showInvalid();
+      return;
+    }
+    this.state.set(step);
+    this.message.set(
+      this.i18n.t(
+        this.verificationUncertain()
+          ? 'auth.staffInvitation.errors.verificationUncertain'
+          : 'auth.staffInvitation.errors.unavailable',
+      ),
+    );
   }
 
   private showInvalid(): void {
     this.state.set('error');
-    this.message.set(this.i18n.t('auth.staffInvitation.errors.invalid'));
+    this.message.set(
+      this.i18n.t(
+        this.verificationUncertain()
+          ? 'auth.staffInvitation.errors.verificationUncertain'
+          : 'auth.staffInvitation.errors.invalid',
+      ),
+    );
   }
 }

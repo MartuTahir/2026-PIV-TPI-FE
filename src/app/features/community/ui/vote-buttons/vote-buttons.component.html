@@ -1,4 +1,4 @@
-<div class="community-vote-pill">
+<div class="community-vote-pill" [class.is-vertical]="orientation() === 'vertical'">
   <button
     type="button"
     genericButton
@@ -9,7 +9,7 @@
     [class.is-active-up]="myVote() === 1"
     [attr.aria-pressed]="myVote() === 1"
     [attr.aria-label]="'community.votes.upvote' | t"
-    [disabled]="disabled() || isVoting()"
+    [disabled]="isBlocked()"
     (click)="onUpvote()"
   >
     <generic-icon name="arrow-up" [size]="16" />
@@ -36,9 +36,12 @@
     [class.is-active-down]="myVote() === -1"
     [attr.aria-pressed]="myVote() === -1"
     [attr.aria-label]="'community.votes.downvote' | t"
-    [disabled]="disabled() || isVoting()"
+    [disabled]="isBlocked()"
     (click)="onDownvote()"
   >
     <generic-icon name="arrow-down" [size]="16" />
   </button>
+  @if (ownContent()) {
+    <span class="community-vote-own tpi-sr-only">{{ 'community.votes.ownContent' | t }}</span>
+  }
 </div>

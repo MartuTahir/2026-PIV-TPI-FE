@@ -3,10 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { EMPTY, Observable, of, throwError } from 'rxjs';
 
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   anchorsComplete,
   calibrationErrorCode,
+  caseDimensionKeys,
+  DIMENSIONS,
   GoldenSetCaseInput,
   isFinalRun,
   RubricAnchor,
@@ -101,6 +104,20 @@ describe('course calibration rules', () => {
     expect(scoresComplete(CASE.reference_scores)).toBe(true);
     expect(scoresComplete({ ...CASE.reference_scores, CLARITY: 101 })).toBe(false);
     expect(scoresComplete({ AUTONOMY: 80 })).toBe(false);
+  });
+
+  it('a case of a Golden Set derived for a pack needs a score for each pack key', () => {
+    expect(scoresComplete({ AUTONOMY: 80, TESTING: 70 }, ['AUTONOMY', 'TESTING'])).toBe(true);
+    expect(scoresComplete(CASE.reference_scores, ['AUTONOMY', 'TESTING'])).toBe(false);
+  });
+
+  it('the dimensions of a case are the prepared pack keys, else the five institutional ones', () => {
+    expect(
+      caseDimensionKeys({ prepared_dimension_keys: ['TESTING', ' ', 'TESTING', 'NAMING'] }),
+    ).toEqual(['TESTING', 'NAMING']);
+    expect(caseDimensionKeys({ prepared_dimension_keys: [] })).toEqual(DIMENSIONS);
+    expect(caseDimensionKeys({ prepared_dimension_keys: null })).toEqual(DIMENSIONS);
+    expect(caseDimensionKeys(undefined)).toEqual(DIMENSIONS);
   });
 
   it('decides by the stable code and ignores unknown ones', () => {
@@ -202,6 +219,30 @@ describe('course calibration services (wire contract)', () => {
     expect(activate.request.body).toEqual({ preview_token: 'token', challenge_ids: ['d-1'] });
     starts.forEach(request => request.flush({}));
     activate.flush({});
+  });
+
+  it('starts a calibration without the global toast: the tab explains its own failures', () => {
+    TestBed.inject(CourseCalibrationRunsService).start(COURSE, 'r1', 'g1').subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/calibrations');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({});
+  });
+
+  it('activates a calibration without the global toast: the tab explains its own failures', () => {
+    TestBed.inject(CourseCalibrationRunsService).activate(COURSE, 'run-1', 'token', []).subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/calibrations/run-1/activate');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({});
+  });
+
+  it('asks for the activation preview without the global toast: the tab explains its failures', () => {
+    TestBed.inject(CourseCalibrationRunsService).preview(COURSE, 'run-1').subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/calibrations/run-1/activate-preview');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({});
   });
 
   it('drives a challenge calibration on its own resource', () => {

@@ -51,6 +51,7 @@ function upperAscii(value: string): string {
   ],
   template: `
     <generic-modal
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="'courses.header.codeModalTitle' | t"
       [subtitle]="'courses.header.codeModalSubtitle' | t"
@@ -60,7 +61,7 @@ function upperAscii(value: string): string {
     >
       <form class="code-form" novalidate (submit)="submit($event)">
         @if (visibleRequestError()) {
-          <generic-callout tone="red" [title]="'courses.header.codeSaveErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.header.codeSaveErrorTitle' | t">
             <p>{{ visibleRequestError() }}</p>
           </generic-callout>
         }

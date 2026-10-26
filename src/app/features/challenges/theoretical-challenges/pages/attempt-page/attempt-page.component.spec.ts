@@ -20,8 +20,8 @@ import {
 } from '../../data-access/engine-closure';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
+import { StudentPetService } from '../../data-access/student-pet';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
-import { AttemptLinesComponent } from '../../ui/attempt-lines/attempt-lines.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
@@ -139,6 +139,24 @@ describe('AttemptPageComponent', () => {
             wasCopied: vi.fn(),
           },
         },
+        // Roadmap answers at once, so the arcade draws as soon as the attempt loads: the specs
+        // that are about the wait replace these answers.
+        {
+          provide: ChallengeWorldService,
+          useFactory: (): ChallengeWorldService => {
+            const worlds = new ChallengeWorldService();
+            vi.spyOn(worlds, 'resolve').mockReturnValue(of(null));
+            return worlds;
+          },
+        },
+        {
+          provide: StudentPetService,
+          useFactory: (): StudentPetService => {
+            const pets = new StudentPetService();
+            vi.spyOn(pets, 'load').mockReturnValue(of(undefined));
+            return pets;
+          },
+        },
         provideFakeI18n(spanishSubset('attemptResult')),
         provideRouter([]),
       ],
@@ -164,15 +182,133 @@ describe('AttemptPageComponent', () => {
       expect(page.arcade()).toBe(false);
     });
 
-    it('asks in the page itself, not in a modal opened on load', () => {
+    const modal = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('generic-modal.mode-modal');
+    /** The page that stays behind the picker. */
+    const behind = (): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector('.attempt-page')!;
+    /** Marks one of the picker's two options, as a click on its card does. */
+    const mark = (mode: 'CLASSIC' | 'ARCADE'): void => {
+      const radios = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        '.mode-modal input[type="radio"]',
+      );
+      radios[mode === 'CLASSIC' ? 0 : 1].click();
+      fixture.detectChanges();
+    };
+
+    it('asks in a translucent modal over the page, with the page itself inert behind it (HU97)', () => {
       render(false);
       const host = fixture.nativeElement as HTMLElement;
 
-      expect(host.querySelector('section.mode-choice app-presentation-mode-picker')).not.toBeNull();
-      expect(host.querySelector('generic-modal, [role="dialog"], [aria-modal="true"]')).toBeNull();
-      expect(host.querySelector('#mode-choice-title')?.textContent).toContain(
-        'theoretical.attempt.modeChoice.title',
+      expect(modal()?.querySelector('[role="dialog"][aria-modal="true"]')).not.toBeNull();
+      expect(modal()?.querySelector('app-presentation-mode-picker')).not.toBeNull();
+      expect(modal()?.textContent).toContain('theoretical.attempt.modeChoice.title');
+      // The kit's blurred backdrop, with the veil at 45% set by the page.
+      expect(modal()?.querySelector('.backdrop')).not.toBeNull();
+      const styles = Array.from(document.querySelectorAll('style'))
+        .map(style => style.textContent ?? '')
+        .join('');
+      expect(styles).toMatch(/\.mode-modal[^{]*\{[^}]*--tpi-overlay:[^;]*45%/);
+      // The previews of the picker do not inherit the size of the arcade scene behind it.
+      expect(styles).toMatch(/\.mode-modal[^{]*\{[^}]*--walk-height:\s*initial/);
+      // Behind it, the page as it will be, but nothing in it can be reached.
+      expect(behind().hasAttribute('inert')).toBe(true);
+      expect(behind().getAttribute('aria-hidden')).toBe('true');
+      expect(behind().querySelector('.attempt-header')).not.toBeNull();
+      expect(behind().querySelector('.stage app-attempt-stepper')).not.toBeNull();
+      expect(modal()?.closest('.attempt-page')).toBeNull();
+      expect(host.querySelector('section.mode-choice')).toBeNull();
+    });
+
+    it('does not close with Escape, nor with a click on the backdrop, nor has a close button', () => {
+      const page = render(false);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      modal()?.querySelector<HTMLElement>('.backdrop')?.click();
+      fixture.detectChanges();
+
+      expect(page.needsModeChoice()).toBe(true);
+      expect(page.chosenMode()).toBeNull();
+      expect(modal()?.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(modal()?.querySelector('.tpi-modal-head button')).toBeNull();
+      expect(behind().hasAttribute('inert')).toBe(true);
+    });
+
+    it('changes the page behind as the marked option changes, before anything is chosen', () => {
+      const page = render(false);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(page.shownArcade()).toBe(false);
+
+      mark('ARCADE');
+      expect(page.pendingMode()).toBe('ARCADE');
+      expect(page.chosenMode()).toBeNull();
+      expect(page.shownArcade()).toBe(true);
+      expect(host.classList.contains('arcade')).toBe(true);
+      expect(behind().querySelector('app-arcade-walkway')).not.toBeNull();
+      expect(behind().querySelector('.attempt-header')).toBeNull();
+      expect(behind().querySelector('app-attempt-stepper')).toBeNull();
+
+      mark('CLASSIC');
+      expect(page.shownArcade()).toBe(false);
+      expect(host.classList.contains('arcade')).toBe(false);
+      expect(behind().querySelector('app-arcade-walkway')).toBeNull();
+      expect(behind().querySelector('.stage app-attempt-stepper')).not.toBeNull();
+    });
+
+    it('the arcade behind the picker is a still picture: it takes no key and answers nothing', () => {
+      render(false);
+      mark('ARCADE');
+
+      const walkway = fixture.debugElement.query(By.css('.attempt-page app-arcade-walkway'))
+        .componentInstance as ArcadeWalkwayComponent;
+      expect(walkway.interactive()).toBe(false);
+      expect(walkway.disabled()).toBe(true);
+
+      mark('CLASSIC');
+      const stepper = fixture.debugElement.query(By.css('.attempt-page app-attempt-stepper'))
+        .componentInstance as { disabled: () => boolean };
+      expect(stepper.disabled()).toBe(true);
+    });
+
+    it('asks nothing of the server while the picker is up, and starts the capture when it is picked', () => {
+      const integrity = TestBed.inject(IntegrityTelemetryService);
+      const page = render(false);
+      mark('ARCADE');
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS * 3);
+
+      expect(integrity.start).not.toHaveBeenCalled();
+      expect(service.saveDraft).not.toHaveBeenCalled();
+      expect(service.submit).not.toHaveBeenCalled();
+
+      page.chooseMode(page.pendingMode());
+      fixture.detectChanges();
+
+      expect(integrity.start).toHaveBeenCalledTimes(1);
+    });
+
+    it('puts the focus on the marked option when it opens', async () => {
+      localStorage.setItem('tc.preferred-mode', 'ARCADE');
+      render(false);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(0);
+
+      const marked = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        '.mode-modal input[type="radio"]:checked',
       );
+      expect(marked?.value).toBe('ARCADE');
+      expect(document.activeElement).toBe(marked);
+    });
+
+    it('leaves the picker for the page once "Empezar" is pressed', () => {
+      const page = render(false);
+
+      page.chooseMode('CLASSIC');
+      fixture.detectChanges();
+
+      expect(modal()).toBeNull();
+      expect(behind().hasAttribute('inert')).toBe(false);
+      expect(behind().hasAttribute('aria-hidden')).toBe(false);
     });
 
     it('starts with "Empezar" on the card the student picked', () => {
@@ -182,7 +318,7 @@ describe('AttemptPageComponent', () => {
 
       const start = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.mode-choice-actions button',
+          '.mode-modal button',
         ),
       ).find(button => button.textContent?.includes('theoretical.attempt.modeChoice.start'));
       start?.click();
@@ -287,7 +423,7 @@ describe('AttemptPageComponent', () => {
       const leaveButton = (): HTMLButtonElement | undefined =>
         Array.from(
           (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-            'generic-button button',
+            '.mode-modal generic-button button',
           ),
         ).find(button => button.textContent?.includes('theoretical.attempt.header.backToRoadmap'));
 
@@ -304,6 +440,28 @@ describe('AttemptPageComponent', () => {
 
         expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c1', 's1']);
         expect(page.needsModeChoice()).toBe(true);
+      });
+
+      it('leaves a delivered attempt to its unit, or to the home when the unit is unknown', () => {
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const page = render(false);
+
+        page.leaveDelivered();
+        expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+      });
+
+      it('leaves a delivered attempt to the unit it came from', () => {
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1', sectionId: 's1' }) },
+          },
+        });
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const page = render(false);
+
+        page.leaveDelivered();
+
+        expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c1', 's1']);
       });
 
       it('has none when the attempt does not know its unit', () => {
@@ -587,7 +745,7 @@ describe('AttemptPageComponent', () => {
     expect(page.saveError()).toBe('theoretical.attempt.errors.forwardOnly');
   });
 
-  it('keeps the message of any other save error (HU74)', () => {
+  it('answers a save failure with the localized fallback, never the backend message (UUID-011)', () => {
     service.saveDraft.mockReturnValue(
       throwError(
         () =>
@@ -599,7 +757,8 @@ describe('AttemptPageComponent', () => {
     page.answer(7, { value: true });
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
-    expect(page.saveError()).toBe('El intento ya se entregó');
+    // The fake i18n answers with the key: the raw text of the backend is not shown.
+    expect(page.saveError()).toBe('theoretical.attempt.errors.save');
   });
 
   describe('problem responses wrapped by the HTTP interceptor', () => {
@@ -629,7 +788,7 @@ describe('AttemptPageComponent', () => {
       expect(page.saveError()).toBe('theoretical.attempt.errors.forwardOnly');
     });
 
-    it('keeps the detail of any other save error', () => {
+    it('shows its own text, not the backend detail, for any other save error', () => {
       service.saveDraft.mockReturnValue(throwError(() => problem(409, 'El intento ya se entregó')));
       const page = render();
 
@@ -637,7 +796,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
       expect(page.saveState()).toBe('error');
-      expect(page.saveError()).toBe('El intento ya se entregó');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
     });
 
     it('never shows the generic engine placeholder as the save error', () => {
@@ -649,6 +808,70 @@ describe('AttemptPageComponent', () => {
 
       expect(page.saveError()).not.toBe('The request is invalid.');
       expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+    });
+
+    /** A problem with a `code` the shared dictionary has no text for, as the interceptor throws it. */
+    const uncataloged = (status: number): ApiError => {
+      const body: ProblemDetails = {
+        type: 'about:blank',
+        title: 'Internal Server Error',
+        status,
+        detail: 'NullPointerException at AttemptService.save',
+        instance: '/attempts/a1/draft',
+        requestId: 'r1',
+        code: 'THEORY_ATTEMPT_UNCATALOGED',
+      };
+      return new ApiError(body, problemTypeSlug(body));
+    };
+
+    /** The 403 of the agreed `access-denied` type, as the interceptor throws it. */
+    const accessDenied = (): ApiError => {
+      const body: ProblemDetails = {
+        type: 'https://tpi.utn.frc/errors/access-denied',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'Access denied for user 42',
+        instance: '/attempts/a1/draft',
+        requestId: 'r1',
+      };
+      return new ApiError(body, problemTypeSlug(body));
+    };
+
+    it('shows the screen text when the save fails with a code the dictionary does not know', () => {
+      service.saveDraft.mockReturnValue(throwError(() => uncataloged(500)));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(page.saveError()).not.toContain('NullPointerException');
+    });
+
+    it('shows the screen text when the submit fails with a code the dictionary does not know', () => {
+      service.submit.mockReturnValue(throwError(() => uncataloged(500)));
+      const page = render();
+
+      page.submit();
+
+      expect(page.submitError()).toBe('theoretical.attempt.errors.submit');
+    });
+
+    it('shows the screen text when the load fails with a code the dictionary does not know', () => {
+      service.view.mockReturnValue(throwError(() => uncataloged(500)));
+
+      expect(render().loadError()).toBe('theoretical.attempt.errors.generic');
+    });
+
+    it('shows the agreed text of an access-denied save, never its detail', () => {
+      service.saveDraft.mockReturnValue(throwError(() => accessDenied()));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveError()).toBe('No tenés permisos para realizar esta acción.');
+      expect(page.saveError()).not.toContain('user 42');
     });
 
     it('explains a 404 and a 403 on load, not the raw problem', () => {
@@ -1200,6 +1423,8 @@ describe('AttemptPageComponent', () => {
     expect(pageText()).not.toContain('Incorrecta');
     expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     expect(page.canAnswer()).toBe(false);
+    // The walkway still gets what was corrected and the open answer waiting, to end with its sign.
+    expect(page.outcomes()).toEqual({ 7: 'correct', 8: 'pending' });
   });
 
   it('autosaves multipleAnswers question answers with selectedIndexes in the draft (HU70 #3473)', () => {
@@ -1389,6 +1614,28 @@ describe('AttemptPageComponent', () => {
       expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     });
 
+    it('does not show the student the monitoring notice', () => {
+      render();
+
+      expect(pageText()).not.toContain('theoretical.attempt.monitoring');
+      expect(host().querySelector('[role="status"] generic-callout')).toBeNull();
+    });
+
+    it("waits for roadmap's world and pet before drawing the walkway, but never longer than the wait", () => {
+      const pending = new Subject<string | null>();
+      vi.spyOn(TestBed.inject(ChallengeWorldService), 'resolve').mockReturnValue(pending);
+      const page = render();
+
+      expect(page.sceneReady()).toBe(false);
+      expect(host().querySelector('app-arcade-walkway')).toBeNull();
+
+      vi.advanceTimersByTime(3000);
+      fixture.detectChanges();
+
+      expect(page.sceneReady()).toBe(true);
+      expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
+    });
+
     it('saves what the student answers in a dialog', () => {
       render();
       const walkway = fixture.debugElement.query(By.css('app-arcade-walkway'));
@@ -1568,9 +1815,12 @@ describe('AttemptPageComponent', () => {
     const BACK = 'theoretical.attempt.stepper.back';
     const SUBMIT = 'theoretical.attempt.stepper.submit';
     const button = (label: string): HTMLElement | undefined =>
-      Array.from(host().querySelectorAll<HTMLElement>('generic-button')).find(
-        element => element.textContent?.trim() === label,
+      Array.from(host().querySelectorAll<HTMLElement>('generic-button')).find(element =>
+        element.textContent?.includes(label),
       );
+    /** Whether a button of the bar is disabled (it stays in its place instead of going away). */
+    const disabledButton = (label: string): boolean =>
+      button(label)?.querySelector('button')?.disabled ?? false;
     const press = (label: string): void => {
       button(label)?.click();
       fixture.detectChanges();
@@ -1614,20 +1864,30 @@ describe('AttemptPageComponent', () => {
       expect(shown()[0]).toContain('Pregunta 9');
     });
 
-    it('offers "Volver" only in the free navigation, and not on the first question', () => {
+    it('keeps "Anterior" in its place, disabled on the first question', () => {
       const page = render();
-      expect(button(BACK)).toBeUndefined();
+      expect(button(BACK)).toBeDefined();
+      expect(disabledButton(BACK)).toBe(true);
 
       press(NEXT);
       expect(page.canGoBack()).toBe(true);
-      expect(button(BACK)).toBeDefined();
+      expect(disabledButton(BACK)).toBe(false);
 
       press(BACK);
       expect(page.currentIndex()).toBe(0);
-      expect(button(BACK)).toBeUndefined();
+      expect(button(BACK)).toBeDefined();
+      expect(disabledButton(BACK)).toBe(true);
     });
 
-    it('never offers "Volver" in FORWARD_ONLY, however far the student goes', () => {
+    it('does not go back on the first question even if the click reaches the button', () => {
+      const page = render();
+
+      press(BACK);
+
+      expect(page.currentIndex()).toBe(0);
+    });
+
+    it('keeps "Anterior" disabled in FORWARD_ONLY, however far the student goes', () => {
       service.view.mockReturnValue(of({ ...freeView, navigation: 'FORWARD_ONLY' as const }));
       const page = render();
 
@@ -1636,7 +1896,8 @@ describe('AttemptPageComponent', () => {
 
       expect(page.currentIndex()).toBe(2);
       expect(page.canGoBack()).toBe(false);
-      expect(button(BACK)).toBeUndefined();
+      expect(button(BACK)).toBeDefined();
+      expect(disabledButton(BACK)).toBe(true);
     });
 
     it('keeps the answers when the student goes back and forth', () => {
@@ -1649,15 +1910,42 @@ describe('AttemptPageComponent', () => {
       expect(page.answers()[7]).toEqual({ value: true });
     });
 
-    it('shows "Entregar" only on the last question, in place of "Continuar"', () => {
+    it('keeps "Siguiente" and "Entregar" on every question; "Siguiente" is disabled on the last one', () => {
       render();
-      expect(button(SUBMIT)).toBeUndefined();
-
-      press(NEXT);
-      press(NEXT);
-
-      expect(button(NEXT)).toBeUndefined();
       expect(button(SUBMIT)).toBeDefined();
+      expect(disabledButton(NEXT)).toBe(false);
+      expect(disabledButton(SUBMIT)).toBe(false);
+
+      press(NEXT);
+      press(NEXT);
+
+      expect(button(NEXT)).toBeDefined();
+      expect(disabledButton(NEXT)).toBe(true);
+      expect(disabledButton(SUBMIT)).toBe(false);
+    });
+
+    it('asks to deliver from any question, not only from the last one', () => {
+      const page = render();
+
+      press(SUBMIT);
+
+      expect(page.delivery()).toBe('confirm');
+    });
+
+    it('keeps the bar in the same three places on every question and in both navigations', () => {
+      for (const navigation of ['FREE', 'FORWARD_ONLY'] as const) {
+        service.view.mockReturnValue(of({ ...freeView, navigation }));
+        const page = render();
+        for (let step = 0; step < 3; step++) {
+          const labels = Array.from(host().querySelectorAll('.bar generic-button'), element =>
+            Array.from(element.classList).find(name => name.startsWith('slot-')),
+          );
+          expect(labels).toEqual(['slot-back', 'slot-next', 'slot-submit']);
+          if (step < 2) press(NEXT);
+        }
+        expect(page.currentIndex()).toBe(2);
+        fixture.destroy();
+      }
     });
 
     it('asks before delivering and counts the questions left unanswered', () => {
@@ -1945,7 +2233,7 @@ describe('AttemptPageComponent', () => {
         expect(page.submitted()).toBe(false);
       });
 
-      it('shares the same delivery with the arcade: the result comes up for a review', () => {
+      it('shares the same delivery with the arcade: a review waits for the walkway, which takes the student to the detail', () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
         );
@@ -1956,6 +2244,13 @@ describe('AttemptPageComponent', () => {
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
         vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        // Like a grade, the tick stays longer: the tour back and the sign come next, and the
+        // page does not scroll to the detail by itself before them.
+        expect(page.delivery()).toBe('sent');
+
+        vi.advanceTimersByTime(ARCADE_ANIMATION_MS - ANIMATION_MS);
         fixture.detectChanges();
 
         expect(page.delivery()).toBe('idle');
@@ -2001,7 +2296,7 @@ describe('AttemptPageComponent', () => {
     });
   });
 
-  describe('the classic view in cards or in lines, picked by the student (HU101)', () => {
+  describe('the classic view has one layout: a rail, the question and a bar that do not move', () => {
     const three = [7, 8, 9].map(itemVersionId => ({
       itemVersionId,
       statement: `Pregunta ${itemVersionId}`,
@@ -2011,161 +2306,89 @@ describe('AttemptPageComponent', () => {
     }));
     const freeView = { ...view, navigation: 'FREE' as const, questions: three };
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
-    const toggle = (): HTMLElement | null => host().querySelector('generic-view-toggle');
-    /** Presses an option of the kit's toggle: the first one is the card, the second the lines. */
-    const pick = (layout: 'cards' | 'list'): void => {
-      toggle()?.querySelectorAll<HTMLButtonElement>('button')[layout === 'cards' ? 0 : 1].click();
-      fixture.detectChanges();
-    };
-    const lines = (): AttemptLinesComponent | undefined =>
-      fixture.debugElement.query(By.directive(AttemptLinesComponent))?.componentInstance as
-        AttemptLinesComponent | undefined;
-    const questionsShown = (): number =>
-      host().querySelectorAll('app-theory-question-answer').length;
 
     beforeEach(() => service.view.mockReturnValue(of(freeView)));
 
-    it('starts one question at a time and lets the student switch to lines and back (CA1)', () => {
-      const page = render();
-      expect(toggle()).not.toBeNull();
-      expect(page.layout()).toBe('cards');
-      expect(host().querySelector('.stage app-attempt-stepper')).not.toBeNull();
-      expect(questionsShown()).toBe(1);
-
-      pick('list');
-      expect(page.lines()).toBe(true);
-      expect(host().querySelector('.stage app-attempt-stepper')).toBeNull();
-      expect(host().querySelector('.stage app-attempt-lines')).not.toBeNull();
-      expect(questionsShown()).toBe(3);
-
-      pick('cards');
-      expect(host().querySelector('.stage app-attempt-stepper')).not.toBeNull();
-      expect(questionsShown()).toBe(1);
-    });
-
-    it('keeps the answers when the student changes the view (CA2, escenario 1)', () => {
-      const page = render();
-      page.answer(7, { value: true });
-
-      pick('list');
-      expect(page.answers()).toEqual({ 7: { value: true } });
-      expect(lines()?.answers()).toEqual({ 7: { value: true } });
-
-      lines()?.responseChange.emit({ itemVersionId: 9, response: { value: false } });
-      pick('cards');
-      expect(page.answers()).toEqual({ 7: { value: true }, 9: { value: false } });
-    });
-
-    it('autosaves the answers given in lines the same way (CA3, escenario 3)', () => {
-      render();
-      pick('list');
-
-      lines()?.responseChange.emit({ itemVersionId: 8, response: { value: true } });
-      expect(service.saveDraft).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
-
-      expect(service.saveDraft).toHaveBeenCalledTimes(1);
-      expect(service.saveDraft).toHaveBeenCalledWith(ATTEMPT, [
-        { itemVersionId: 8, response: { value: true } },
-      ]);
-    });
-
-    it('switching the view does not drop the autosave that was on its way (CA3)', () => {
-      const page = render();
-      page.answer(7, { value: true });
-
-      pick('list');
-      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
-
-      expect(service.saveDraft).toHaveBeenCalledWith(ATTEMPT, [
-        { itemVersionId: 7, response: { value: true } },
-      ]);
-    });
-
-    it('remembers the pick after a reload and offers it first in the next attempt (CA4, escenario 2)', () => {
-      render();
-      pick('list');
-      expect(sessionStorage.getItem(`tc.attempt-layout.${ATTEMPT}`)).toBe('list');
-      expect(localStorage.getItem('tc.preferred-layout')).toBe('list');
-
-      fixture.destroy();
-      expect(render().lines()).toBe(true);
-
-      // Another attempt: nothing of its own yet, so it starts on the last pick.
-      sessionStorage.removeItem(`tc.attempt-layout.${ATTEMPT}`);
-      fixture.destroy();
-      expect(render().lines()).toBe(true);
-    });
-
-    it('starts one question at a time when the browser keeps nothing', () => {
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new Error('blocked');
-      });
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw new Error('blocked');
-      });
-      const page = render(false);
-      page.chooseMode('CLASSIC');
-      fixture.detectChanges();
-
-      expect(page.layout()).toBe('cards');
-      pick('list');
-      expect(page.lines()).toBe(true);
-    });
-
-    it('stays one question at a time, with no choice, in FORWARD_ONLY', () => {
+    it('offers no choice of layout: no toggle, no lines, nothing kept in the browser', () => {
       localStorage.setItem('tc.preferred-layout', 'list');
-      service.view.mockReturnValue(of({ ...freeView, navigation: 'FORWARD_ONLY' as const }));
+      sessionStorage.setItem(`tc.attempt-layout.${ATTEMPT}`, 'list');
       const page = render();
 
-      expect(toggle()).toBeNull();
-      expect(page.lines()).toBe(false);
+      expect(host().querySelector('generic-view-toggle')).toBeNull();
+      expect(host().querySelector('app-attempt-lines')).toBeNull();
+      expect(host().querySelectorAll('app-theory-question-answer').length).toBe(1);
       expect(host().querySelector('.stage app-attempt-stepper')).not.toBeNull();
+      const members = page as unknown as Record<string, unknown>;
+      expect(members['layout']).toBeUndefined();
+      expect(members['lines']).toBeUndefined();
+      expect(members['setLayout']).toBeUndefined();
+      expect(members['canChooseLayout']).toBeUndefined();
     });
 
-    it('offers no choice in the arcade nor once the attempt was submitted', () => {
-      service.view.mockReturnValue(of({ ...freeView, presentationMode: 'ARCADE' as const }));
-      render();
-      expect(toggle()).toBeNull();
-
-      fixture.destroy();
-      service.view.mockReturnValue(of(freeView));
-      service.result.mockReturnValue(
-        of({ ...open, status: 'GRADED', submitted: true, grade: 100 } satisfies AttemptResult),
-      );
-      render();
-      expect(toggle()).toBeNull();
-    });
-
-    it('takes the student to the question of the side grid in lines', () => {
+    it('has the rail always open: no button to fold it, no folded state', () => {
       const page = render();
-      pick('list');
-      const reveal = vi.spyOn(lines()!, 'reveal').mockImplementation(() => undefined);
 
-      page.goTo(2);
-
-      expect(reveal).toHaveBeenCalledWith(2);
-      expect(page.currentIndex()).toBe(2);
+      expect(host().querySelector('.stage app-attempt-question-nav.stage-nav')).not.toBeNull();
+      expect(host().querySelector('.stage-nav button[aria-expanded]')).toBeNull();
+      expect(host().querySelector('.side-toggle')).toBeNull();
+      expect(host().classList.contains('side-folded')).toBe(false);
+      expect(host().classList.contains('with-side')).toBe(false);
+      const members = page as unknown as Record<string, unknown>;
+      expect(members['sideOpen']).toBeUndefined();
+      expect(members['toggleSide']).toBeUndefined();
     });
 
-    it('puts the layout in the side column and the mode under the time, in the header', () => {
-      render();
-
-      expect(host().querySelector('.stage-nav generic-view-toggle')).not.toBeNull();
-      expect(host().querySelector('.stage-nav .mode-switch')).toBeNull();
-      const side = host().querySelector('.attempt-header .header-side');
-      expect(side?.firstElementChild?.querySelector('app-attempt-timer')).not.toBeNull();
-      expect(side?.querySelector('generic-segmented.mode-switch')).not.toBeNull();
-    });
-
-    it('asks before delivering from the end of the list', () => {
+    it('lists every question in the rail with the same box, and counts the answered ones', () => {
       const page = render();
-      pick('list');
-
-      lines()?.deliver.emit();
+      page.answer(7, { value: true });
       fixture.detectChanges();
 
-      expect(page.delivery()).toBe('confirm');
+      const cells = host().querySelectorAll('.stage-nav .cell');
+      expect(cells.length).toBe(3);
+      expect(host().querySelector('.stage-nav .nav-count')?.textContent).toContain(
+        'theoretical.attempt.nav.progress',
+      );
+      expect(cells[0].classList.contains('is-answered')).toBe(true);
+      expect(cells[1].classList.contains('is-answered')).toBe(false);
+    });
+
+    it('takes the student to the question of the rail, and not in a sequential navigation', () => {
+      const page = render();
+      host().querySelectorAll<HTMLElement>('.stage-nav button.cell')[2].click();
+      fixture.detectChanges();
+      expect(page.currentIndex()).toBe(2);
+
+      fixture.destroy();
+      service.view.mockReturnValue(of({ ...freeView, navigation: 'FORWARD_ONLY' as const }));
+      const sequential = render();
+      expect(host().querySelectorAll('.stage-nav button.cell').length).toBe(0);
+      sequential.goTo(2);
+      expect(sequential.currentIndex()).toBe(0);
+      expect(host().querySelector('.stage-nav .nav-hint')).not.toBeNull();
+    });
+
+    it('puts the mode control and the time slots in the header, each in a fixed slot', () => {
+      render();
+
+      const side = host().querySelector('.attempt-header .header-side');
+      expect(side?.querySelector('.header-status .slot-time app-attempt-timer')).not.toBeNull();
+      expect(side?.querySelector('.header-status .slot-save')).not.toBeNull();
+      expect(side?.querySelector('generic-segmented.mode-switch')).not.toBeNull();
+      expect(host().querySelector('.attempt-header .header-back')).not.toBeNull();
+    });
+
+    it('shows a failed save or delivery in the bar of the question, not in a block that pushes it', () => {
+      service.saveDraft.mockReturnValue(throwError(() => new Error('boom')));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      fixture.detectChanges();
+
+      const notice = host().querySelector('.bar .notice');
+      expect(notice?.getAttribute('role')).toBe('alert');
+      expect(notice?.textContent).toContain('theoretical.attempt.errors.save');
+      expect(host().querySelector('.attempt-footer')).toBeNull();
     });
   });
 
@@ -2211,19 +2434,19 @@ describe('AttemptPageComponent', () => {
     it('does not show the "Sin cambios" status in production, but shows a real one', () => {
       vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
       const page = render();
-      expect(host().querySelector('.header-status > generic-badge')).toBeNull();
+      expect(host().querySelector('.header-status .slot-save generic-badge')).toBeNull();
 
       page.answer(7, { value: true });
       fixture.detectChanges();
 
-      expect(host().querySelector('.header-status > generic-badge')).not.toBeNull();
+      expect(host().querySelector('.header-status .slot-save generic-badge')).not.toBeNull();
     });
 
     it('never shows the "Sin cambios" status, not even while developing', () => {
       vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(true);
       render();
 
-      expect(host().querySelector('.header-status > generic-badge')).toBeNull();
+      expect(host().querySelector('.header-status .slot-save generic-badge')).toBeNull();
       expect(pageText()).not.toContain('Sin cambios');
     });
 
@@ -2236,7 +2459,7 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('.attempt-header')).toBeNull();
       expect(host().querySelector('.scene-corner.end app-attempt-timer')).not.toBeNull();
       expect(
-        host().querySelector('.scene-corner.end .header-status > generic-badge'),
+        host().querySelector('.scene-corner.end .header-status .slot-save generic-badge'),
       ).not.toBeNull();
     });
 
@@ -2269,11 +2492,11 @@ describe('AttemptPageComponent', () => {
       expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     });
 
-    it('frames the question list and the question in a single panel', () => {
+    it('lays the rail and the question side by side in one stage', () => {
       render();
 
-      expect(host().querySelector('.stage .stage-nav app-attempt-question-nav')).not.toBeNull();
-      expect(host().querySelector('.stage .stage-question')).not.toBeNull();
+      expect(host().querySelector('.stage app-attempt-question-nav.stage-nav')).not.toBeNull();
+      expect(host().querySelector('.stage app-attempt-stepper.stage-question')).not.toBeNull();
     });
 
     it("titles the page with the challenge's real title, and keeps the generic one without it", () => {
@@ -2300,27 +2523,28 @@ describe('AttemptPageComponent', () => {
       eye().click();
       fixture.detectChanges();
       expect(eye().getAttribute('aria-pressed')).toBe('false');
-      expect(timer()?.classList.contains('visually-hidden')).toBe(true);
+      // In the classic header it only fades: it keeps its place and its text for readers.
+      expect(timer()?.classList.contains('timer-off')).toBe(true);
+      expect(timer()?.classList.contains('visually-hidden')).toBe(false);
 
       eye().click();
       fixture.detectChanges();
-      expect(timer()?.classList.contains('visually-hidden')).toBe(false);
+      expect(timer()?.classList.contains('timer-off')).toBe(false);
     });
 
-    it('folds the questions sidebar to its tab and unfolds it again', () => {
+    it('over the arcade scene the hidden time folds away, as before', () => {
+      vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
+      service.view.mockReturnValue(
+        of({ ...arcadeView, closesAt: '2026-10-15T13:00:00Z', serverTime: '2026-10-15T12:00:00Z' }),
+      );
       render();
-      const tab = (): HTMLButtonElement => host().querySelector('.side-toggle')!;
-      expect(tab().getAttribute('aria-expanded')).toBe('true');
 
-      tab().click();
+      host().querySelector<HTMLButtonElement>('.eye-toggle')!.click();
       fixture.detectChanges();
-      expect(tab().getAttribute('aria-expanded')).toBe('false');
-      expect(host().querySelector('.stage-nav app-attempt-question-nav')).toBeNull();
-      expect((fixture.nativeElement as HTMLElement).classList.contains('side-folded')).toBe(true);
 
-      tab().click();
-      fixture.detectChanges();
-      expect(host().querySelector('.stage-nav app-attempt-question-nav')).not.toBeNull();
+      expect(host().querySelector('app-attempt-timer')?.classList.contains('visually-hidden')).toBe(
+        true,
+      );
     });
 
     it('frees the scene from the page padding and gives it the whole width (4.1)', () => {
@@ -2345,9 +2569,11 @@ describe('AttemptPageComponent', () => {
     const forwardView = { ...view, navigation: 'FORWARD_ONLY' as const, questions: twoQuestions };
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const button = (label: string): HTMLElement | undefined =>
-      Array.from(host().querySelectorAll<HTMLElement>('generic-button')).find(
-        element => element.textContent?.trim() === label,
+      Array.from(host().querySelectorAll<HTMLElement>('generic-button')).find(element =>
+        element.textContent?.includes(label),
       );
+    const disabledButton = (label: string): boolean =>
+      button(label)?.querySelector('button')?.disabled ?? false;
     const press = (label: string): void => {
       button(label)?.click();
       fixture.detectChanges();
@@ -2511,7 +2737,7 @@ describe('AttemptPageComponent', () => {
       service.view.mockReturnValue(of(forwardView));
       const page = render();
       expect(countQuestions()).toBe(1);
-      expect(button(BACK)).toBeUndefined();
+      expect(disabledButton(BACK)).toBe(true);
       expect(page.canGoBack()).toBe(false);
 
       press(NEXT);
@@ -2519,10 +2745,10 @@ describe('AttemptPageComponent', () => {
       expect(countQuestions()).toBe(1);
       expect(page.currentIndex()).toBe(1);
       expect(page.canGoBack()).toBe(false);
-      expect(button(BACK)).toBeUndefined();
-      expect(button(NEXT)).toBeUndefined();
-      expect(button(SUBMIT)).toBeDefined();
-      expect(pageText()).toContain('theoretical.attempt.header.forwardOnly');
+      expect(disabledButton(BACK)).toBe(true);
+      expect(disabledButton(NEXT)).toBe(true);
+      expect(disabledButton(SUBMIT)).toBe(false);
+      expect(pageText()).toContain('theoretical.attempt.nav.sequentialHint');
     });
 
     it('in FORWARD_ONLY starts on the first question not fixed, from the saved draft', () => {
@@ -2540,7 +2766,7 @@ describe('AttemptPageComponent', () => {
       expect(page.isFixed(7)).toBe(true);
       expect(countQuestions()).toBe(1);
       expect(page.currentIndex()).toBe(1);
-      expect(button(NEXT)).toBeUndefined();
+      expect(disabledButton(NEXT)).toBe(true);
     });
 
     it('in FORWARD_ONLY submits every answer, fixing them before the last save', () => {
@@ -2564,7 +2790,7 @@ describe('AttemptPageComponent', () => {
       expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     });
 
-    it('in FORWARD_ONLY shows the error the back gives when it refuses a save', () => {
+    it('in FORWARD_ONLY answers with the localized fallback, not the message the back gives (UUID-011)', () => {
       service.view.mockReturnValue(of(forwardView));
       service.saveDraft.mockReturnValue(
         throwError(
@@ -2582,8 +2808,8 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
       fixture.detectChanges();
 
-      expect(page.saveError()).toBe('La respuesta ya estaba fijada.');
-      expect(pageText()).toContain('La respuesta ya estaba fijada.');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(pageText()).toContain('theoretical.attempt.errors.save');
     });
 
     it('gives the walkway the fixed questions when the student comes back to it (HU74)', () => {

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -6,6 +7,7 @@ import { GenericBadge, GenericEmptyState } from '@2026-p4-fe/ui';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortParticipant } from '../../data-access/cohort-participant.models';
+import { ParticipantRowActionsComponent } from '../participant-row-actions/participant-row-actions.component';
 import { CohortParticipantsTableComponent } from './cohort-participants-table.component';
 
 describe('CohortParticipantsTableComponent', () => {
@@ -67,6 +69,19 @@ describe('CohortParticipantsTableComponent', () => {
     element = fixture.nativeElement as HTMLElement;
   });
 
+  /** Row menus (⋮) of the table, one per rendered row with actions, in row order. */
+  function rowActions(): ParticipantRowActionsComponent[] {
+    return fixture.debugElement
+      .queryAll(By.directive(ParticipantRowActionsComponent))
+      .map(debug => debug.componentInstance as ParticipantRowActionsComponent);
+  }
+
+  /** Picks "Editar participante" in the row menu of the given row, as a user would. */
+  function editRow(index: number): void {
+    rowActions()[index].onSelect({ id: 'edit', label: '' });
+    fixture.detectChanges();
+  }
+
   it('renders generic-empty-state when participants array is empty', () => {
     fixture.componentRef.setInput('participants', []);
     fixture.detectChanges();
@@ -96,14 +111,17 @@ describe('CohortParticipantsTableComponent', () => {
       th => th.textContent?.trim() ?? '',
     );
     expect(headers).toEqual([
-      'Nombre Completo',
-      'Email',
+      'Participante',
       'Rol',
       'Grupo',
       'Estado',
-      'Última Conexión',
+      'Última actividad',
       'Acciones',
     ]);
+    // The actions header is only for screen readers.
+    expect(element.querySelector('thead th.actions-col .tpi-sr-only')?.textContent?.trim()).toBe(
+      'Acciones',
+    );
 
     const tableText = element.querySelector('table')?.textContent ?? '';
     expect(tableText).not.toContain('Legajo');
@@ -115,6 +133,13 @@ describe('CohortParticipantsTableComponent', () => {
   it('renders participant names, emails and connection times', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.detectChanges();
+
+    // The email sits under the name, in the same column.
+    const firstNameCell = element.querySelector('.participant-row .name-cell');
+    expect(firstNameCell?.textContent).toContain('Martín Palermo');
+    expect(firstNameCell?.querySelector('.email-text')?.textContent).toContain(
+      'palermo@utn.edu.ar',
+    );
 
     const text = element.textContent ?? '';
     expect(text).toContain('Martín Palermo');
@@ -140,36 +165,34 @@ describe('CohortParticipantsTableComponent', () => {
     expect(text).toContain('Pendiente');
   });
 
-  it('renders a single edit pencil button per row in the actions column when canEdit is true', () => {
+  it('renders a single row menu per row in the actions column when canEdit is true', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
 
-    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
-      '.actions-cell .edit-action-btn',
-    );
-    expect(editRowButtons.length).toBe(3);
+    const rowMenus = element.querySelectorAll('.actions-cell app-participant-row-actions');
+    expect(rowMenus.length).toBe(3);
+    expect(element.querySelectorAll('.actions-cell generic-dropdown').length).toBe(3);
+    expect(
+      rowActions()[0]
+        .items()
+        .map(item => item.id),
+    ).toEqual(['edit', 'withdraw']);
+    expect(rowActions()[0].items()[0].label).toBe('Editar participante');
 
-    // Ensure no pencil buttons exist in the role or group cells
-    const rolePencils = element.querySelectorAll('.role-cell .edit-action-btn');
-    const groupPencils = element.querySelectorAll('.group-cell .edit-action-btn');
-    expect(rolePencils.length).toBe(0);
-    expect(groupPencils.length).toBe(0);
+    // Ensure no row menus exist in the role or group cells
+    expect(element.querySelectorAll('.role-cell app-participant-row-actions').length).toBe(0);
+    expect(element.querySelectorAll('.group-cell app-participant-row-actions').length).toBe(0);
   });
 
-  it('clicking the row pencil enters edit mode and enables role trigger for all, but group trigger ONLY for students', () => {
+  it('picking "Editar participante" enters edit mode and enables role trigger for all, but group trigger ONLY for students', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('availableGroups', mockGroups);
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
 
-    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
-      '.actions-cell .edit-action-btn',
-    );
-
     // 1. Row 0: Martín Palermo (PROFESSOR)
-    editRowButtons[0].click();
-    fixture.detectChanges();
+    editRow(0);
 
     expect(component.activeEditId()).toBe(mockParticipants[0].id);
     const roleTriggerProf = element.querySelector<HTMLButtonElement>(
@@ -182,9 +205,11 @@ describe('CohortParticipantsTableComponent', () => {
     // Professors must NOT be assigned to groups
     expect(groupTriggerProf).toBeNull();
 
+    // The open row offers to close the edit
+    expect(rowActions()[0].items()[0].label).toBe('Cerrar edición');
+
     // 2. Row 1: Juan Riquelme (STUDENT)
-    editRowButtons[1].click();
-    fixture.detectChanges();
+    editRow(1);
 
     expect(component.activeEditId()).toBe(mockParticipants[1].id);
     const roleTriggerStudent = element.querySelector<HTMLButtonElement>(
@@ -206,12 +231,8 @@ describe('CohortParticipantsTableComponent', () => {
     let emittedRoleChange: { participant: CohortParticipant; newRole: string } | undefined;
     component.changeRole.subscribe(e => (emittedRoleChange = e));
 
-    // 1. Click pencil on row 0
-    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
-      '.actions-cell .edit-action-btn',
-    );
-    editRowButtons[0].click();
-    fixture.detectChanges();
+    // 1. Edit row 0 from its menu
+    editRow(0);
 
     // 2. Click role trigger
     const roleTrigger = element.querySelector<HTMLButtonElement>(
@@ -247,12 +268,8 @@ describe('CohortParticipantsTableComponent', () => {
       { participant: CohortParticipant; group: CohortGroup; selected: boolean } | undefined;
     component.toggleGroup.subscribe(e => (emittedToggle = e));
 
-    // 1. Click pencil on row 1 (Student Riquelme, currently has Comisión 2K1)
-    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
-      '.actions-cell .edit-action-btn',
-    );
-    editRowButtons[1].click();
-    fixture.detectChanges();
+    // 1. Edit row 1 (Student Riquelme, currently has Comisión 2K1) from its menu
+    editRow(1);
 
     // 2. Click group trigger
     const groupTrigger = element.querySelector<HTMLButtonElement>(
@@ -283,13 +300,13 @@ describe('CohortParticipantsTableComponent', () => {
     });
   });
 
-  it('hides edit buttons and actions column when canEdit is false', () => {
+  it('hides row menus and actions column when canEdit is false', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('canEdit', false);
     fixture.detectChanges();
 
-    const editButtons = element.querySelectorAll('.edit-action-btn');
-    expect(editButtons.length).toBe(0);
+    expect(rowActions().length).toBe(0);
+    expect(element.querySelector('generic-dropdown')).toBeNull();
     expect(element.querySelector('.actions-col')).toBeNull();
   });
 
@@ -316,7 +333,7 @@ describe('CohortParticipantsTableComponent', () => {
     expect(emittedPage).toBe(1);
   });
 
-  it('renders trash button in edit mode and emits deactivate output', () => {
+  it('offers "Dar de baja" in the row menu and emits deactivate output', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('currentUserRole', 'PROFESSOR');
     fixture.componentRef.setInput('currentUserId', 'different-user');
@@ -326,24 +343,21 @@ describe('CohortParticipantsTableComponent', () => {
     let emittedParticipant: CohortParticipant | undefined;
     component.deactivate.subscribe(p => (emittedParticipant = p));
 
-    // Edit row 1 (Student Riquelme)
-    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
-      '.actions-cell .edit-action-btn',
-    );
-    editRowButtons[1].click();
-    fixture.detectChanges();
+    // Row 1 (Student Riquelme)
+    const withdrawItem = rowActions()[1]
+      .items()
+      .find(item => item.id === 'withdraw');
+    expect(withdrawItem).toBeDefined();
+    expect(withdrawItem?.label).toBe('Dar de baja');
+    expect(withdrawItem?.disabled).toBe(false);
 
-    const deleteBtn = element.querySelector<HTMLButtonElement>('.delete-action-btn');
-    expect(deleteBtn).not.toBeNull();
-    expect(deleteBtn?.disabled).toBe(false);
-
-    deleteBtn?.click();
+    rowActions()[1].onSelect({ id: 'withdraw', label: 'Dar de baja' });
     fixture.detectChanges();
 
     expect(emittedParticipant).toEqual(mockParticipants[1]);
   });
 
-  it('disables trash button if current user does not outrank participant hierarchically', () => {
+  it('disables "Dar de baja" if current user does not outrank participant hierarchically', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     // Professor attempting to edit another Professor
     fixture.componentRef.setInput('currentUserRole', 'PROFESSOR');
@@ -351,15 +365,12 @@ describe('CohortParticipantsTableComponent', () => {
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
 
-    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
-      '.actions-cell .edit-action-btn',
-    );
-    editRowButtons[0].click(); // Martín Palermo (PROFESSOR)
-    fixture.detectChanges();
-
-    const deleteBtn = element.querySelector<HTMLButtonElement>('.delete-action-btn');
-    expect(deleteBtn).not.toBeNull();
-    expect(deleteBtn?.disabled).toBe(true);
+    // Martín Palermo (PROFESSOR)
+    const withdrawItem = rowActions()[0]
+      .items()
+      .find(item => item.id === 'withdraw');
+    expect(withdrawItem).toBeDefined();
+    expect(withdrawItem?.disabled).toBe(true);
   });
 
   it('renders inactive-row class and disables modifications for inactive participant', () => {
@@ -381,12 +392,18 @@ describe('CohortParticipantsTableComponent', () => {
     const row = element.querySelector('.participant-row');
     expect(row?.classList.contains('inactive-row')).toBe(true);
 
-    // Edit button must NOT be rendered for inactive participant
-    const editBtn = element.querySelector('.actions-cell .edit-action-btn');
-    expect(editBtn).toBeNull();
-    // Inactive participant shows reactivate button when user can manage them
-    const reactivateBtn = element.querySelector('.actions-cell .reactivate-action-btn');
-    expect(reactivateBtn).not.toBeNull();
+    // The row menu offers no edit for an inactive participant, only reactivation when the
+    // user can manage them
+    expect(
+      rowActions()[0]
+        .items()
+        .map(item => item.id),
+    ).toEqual(['reactivate']);
+
+    let reactivated: CohortParticipant | undefined;
+    component.reactivate.subscribe(p => (reactivated = p));
+    rowActions()[0].onSelect({ id: 'reactivate', label: '' });
+    expect(reactivated).toEqual(inactiveParticipant);
 
     // Calling toggleEditRow directly is also prevented
     component.toggleEditRow(inactiveParticipant);
@@ -398,11 +415,7 @@ describe('CohortParticipantsTableComponent', () => {
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
 
-    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
-      '.actions-cell .edit-action-btn',
-    );
-    editRowButtons[0].click();
-    fixture.detectChanges();
+    editRow(0);
 
     const roleTrigger = element.querySelector<HTMLButtonElement>(
       '.role-cell .editable-trigger-btn',
@@ -427,10 +440,11 @@ describe('CohortParticipantsTableComponent', () => {
 
     const nameTh = element.querySelector('th[aria-sort="ascending"]');
     expect(nameTh).not.toBeNull();
-    expect(nameTh?.textContent).toContain('Nombre Completo');
+    expect(nameTh?.textContent).toContain('Participante');
 
-    const emailTh = element.querySelector('thead th:nth-child(2)');
-    expect(emailTh?.getAttribute('aria-sort')).toBeNull();
+    const roleTh = element.querySelector('thead th:nth-child(2)');
+    expect(roleTh?.textContent).toContain('Rol');
+    expect(roleTh?.getAttribute('aria-sort')).toBeNull();
   });
 
   it('emits sortChange when clicking on a sortable column header', () => {
@@ -449,11 +463,77 @@ describe('CohortParticipantsTableComponent', () => {
     nameBtn?.click();
     expect(sortEvents).toEqual([{ key: 'name', dir: 'desc' }]);
 
-    // Clicking email should switch to email asc
-    const emailBtn = element.querySelector<HTMLButtonElement>(
+    // Clicking role should switch to role asc
+    const roleBtn = element.querySelector<HTMLButtonElement>(
       'th:nth-child(2) button.tpi-th-content',
     );
-    emailBtn?.click();
-    expect(sortEvents[1]).toEqual({ key: 'email', dir: 'asc' });
+    roleBtn?.click();
+    expect(sortEvents[1]).toEqual({ key: 'role', dir: 'asc' });
+  });
+
+  describe('progress of a student', () => {
+    const offersProgress = (): boolean[] => rowActions().map(row => row.canViewProgress());
+
+    it('offers nothing until the page enables it', () => {
+      fixture.componentRef.setInput('participants', mockParticipants);
+      fixture.componentRef.setInput('canEdit', true);
+      fixture.detectChanges();
+
+      expect(offersProgress()).toEqual([false, false, false]);
+    });
+
+    it('offers it on the student rows only, not on professors or managers', () => {
+      fixture.componentRef.setInput('participants', mockParticipants);
+      fixture.componentRef.setInput('canEdit', true);
+      fixture.componentRef.setInput('showProgress', true);
+      fixture.detectChanges();
+
+      // mockParticipants: professor, student, manager.
+      expect(offersProgress()).toEqual([false, true, false]);
+    });
+
+    it('does not offer it for a student without a user id', () => {
+      fixture.componentRef.setInput('participants', [{ ...mockParticipants[1], userId: '' }]);
+      fixture.componentRef.setInput('showProgress', true);
+      fixture.detectChanges();
+
+      expect(offersProgress()).toEqual([false]);
+    });
+
+    it('keeps the actions column for someone who may read but not edit', () => {
+      fixture.componentRef.setInput('participants', mockParticipants);
+      fixture.componentRef.setInput('canEdit', false);
+      fixture.componentRef.setInput('showProgress', true);
+      fixture.detectChanges();
+
+      expect(element.querySelector('th.actions-col')).not.toBeNull();
+      expect(
+        rowActions()[1]
+          .items()
+          .map(item => item.id),
+      ).toEqual(['progress']);
+      expect(rowActions()[0].items()).toEqual([]);
+    });
+
+    it('still hides the actions column when there is nothing to edit or read', () => {
+      fixture.componentRef.setInput('participants', mockParticipants);
+      fixture.componentRef.setInput('canEdit', false);
+      fixture.detectChanges();
+
+      expect(element.querySelector('th.actions-col')).toBeNull();
+      expect(rowActions().length).toBe(0);
+    });
+
+    it('tells the page which student was picked', () => {
+      fixture.componentRef.setInput('participants', mockParticipants);
+      fixture.componentRef.setInput('showProgress', true);
+      fixture.detectChanges();
+      const opened: CohortParticipant[] = [];
+      component.viewProgress.subscribe(participant => opened.push(participant));
+
+      rowActions()[1].onSelect({ id: 'progress', label: '' });
+
+      expect(opened).toEqual([mockParticipants[1]]);
+    });
   });
 });

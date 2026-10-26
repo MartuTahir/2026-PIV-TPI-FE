@@ -47,13 +47,7 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   levelXp: 500,
   lives: 4,
   maxLives: 5,
-  livesHearts: [
-    { filled: true },
-    { filled: true },
-    { filled: true },
-    { filled: true },
-    { filled: false },
-  ],
+  livesSource: 'COHORT',
   coins: 125,
   actions: [
     {
@@ -202,6 +196,66 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
     expect(text()).toContain('Primera medición');
     expect(text()).not.toContain('pasó a');
+  });
+
+  it('should show Sin cambios on a neutral badge without repeating risk levels when there is no change', () => {
+    show(
+      student({
+        evolution: {
+          trend: 'SAME',
+          words: 'Sin cambios',
+          symbol: '=',
+          from: 'Riesgo bajo',
+          to: 'Riesgo bajo',
+        },
+      }),
+    );
+
+    const trend = dialog()?.querySelector('.trend');
+    expect(trend?.getAttribute('data-trend')).toBe('SAME');
+    expect(trend?.querySelector('generic-badge')?.textContent?.trim()).toBe('Sin cambios');
+    expect(trend?.textContent).not.toContain('pasó a');
+  });
+
+  describe('lives indicator', () => {
+    const partialLives: readonly [string, Partial<StudentRowView>][] = [
+      ['no balance and no maximum', { lives: null, maxLives: null }],
+      ['a balance but no maximum', { lives: 2, maxLives: null }],
+      ['a maximum but no balance', { lives: null, maxLives: 3 }],
+    ];
+
+    for (const [label, lives] of partialLives) {
+      it(`should say the balance was not reported, never that there is no policy, with ${label}`, () => {
+        show(student({ ...lives, livesSource: null, livesExhausted: 0 }));
+
+        expect(text()).toContain('Saldo de vidas no informado');
+        expect(text()).not.toContain('política');
+        expect(dialog()?.querySelector('.lives-unavailable')).not.toBeNull();
+        expect(dialog()?.querySelector('.lives-loss-indicator')).toBeNull();
+      });
+
+      it(`should keep the times the lives ran out as a danger badge with ${label}`, () => {
+        show(
+          student({
+            ...lives,
+            livesSource: null,
+            livesExhausted: 2,
+            livesExhaustedText: '2 veces',
+          }),
+        );
+
+        const badge = dialog()?.querySelector('.lives-loss-indicator generic-badge');
+        expect(badge?.textContent).toContain('Se quedó sin vidas 2 veces.');
+        expect(text()).not.toContain('Saldo de vidas no informado');
+      });
+    }
+
+    it('should draw a badge with the heart when the balance and the maximum are known', () => {
+      show(student({ lives: 3, maxLives: 3, livesExhausted: 0, livesExhaustedText: '0 veces' }));
+
+      expect(dialog()?.querySelector('.lives-loss-indicator generic-badge')).not.toBeNull();
+      expect(dialog()?.querySelector('.lives-unavailable')).toBeNull();
+    });
   });
 
   it('should list the reasons of the status one by one', () => {
@@ -440,13 +494,6 @@ describe('TeacherPanelStudentDetailComponent', () => {
         levelXp: 500,
         lives: 3,
         maxLives: 5,
-        livesHearts: [
-          { filled: true },
-          { filled: true },
-          { filled: true },
-          { filled: false },
-          { filled: false },
-        ],
         coins: 200,
       }),
     );
@@ -455,7 +502,10 @@ describe('TeacherPanelStudentDetailComponent', () => {
     const levelBadge = fixture.debugElement.query(By.directive(GenericLevelBadge));
     const coinCounter = fixture.debugElement.query(By.directive(GenericCoinCounter));
     const xpBar = fixture.debugElement.query(By.directive(GenericXpBar));
-    const icons = fixture.debugElement.queryAll(By.directive(GenericIcon));
+    // Only the hearts row: the lives badge above it carries its own heart icon.
+    const icons = fixture.debugElement
+      .query(By.css('app-teacher-panel-lives-hearts'))
+      .queryAll(By.directive(GenericIcon));
 
     // THEN
     expect(levelBadge).toBeTruthy();
@@ -479,6 +529,11 @@ describe('TeacherPanelStudentDetailComponent', () => {
       icon => (icon.componentInstance as GenericIcon).name() === 'heart',
     );
     expect(filledHearts.length).toBe(3);
+
+    // The lives badge above the row keeps its own heart, asserted apart from the hearts row.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.lives-loss-indicator generic-icon'),
+    ).not.toBeNull();
   });
 
   it('inlineNotice_whenOpenClicked_showsTextareaAndControls', () => {
@@ -548,7 +603,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
         levelXp: null,
         lives: null,
         maxLives: null,
-        livesHearts: [],
+        livesSource: null,
         coins: null,
       }),
     );
@@ -566,7 +621,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
         levelXp: null,
         lives: 3,
         maxLives: null,
-        livesHearts: [],
+        livesSource: null,
         coins: null,
       }),
     );
@@ -578,20 +633,52 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
   it('gamification_whenNonDefaultMaxLivesProvided_rendersExactPoolFromBackend', () => {
     // GIVEN: PAR-12 configured with maxLives = 3
-    show(
-      student({
-        lives: 2,
-        maxLives: 3,
-        livesHearts: [{ filled: true }, { filled: true }, { filled: false }],
-      }),
-    );
+    show(student({ lives: 2, maxLives: 3 }));
 
     // THEN
     const badge = dialog()?.querySelector('.lives-badge-container');
     expect(badge).not.toBeNull();
-    expect(badge?.getAttribute('aria-label')).toBe('2 de 3 vidas');
-    expect(badge?.textContent).toContain('2/3');
-    expect(badge?.querySelectorAll('.detail-heart').length).toBe(3);
+    expect(badge?.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('2 de 3 vidas');
+    expect(badge?.querySelector('.value')?.textContent?.trim()).toBe('2/3 vidas');
+    expect(badge?.querySelectorAll('generic-icon').length).toBe(3);
+  });
+
+  it('lives_whenCohortHasNoOwnConfig_saysTheHeartsFollowTheGlobalSetting', () => {
+    // GIVEN
+    show(student({ lives: 2, maxLives: 3, livesSource: 'GLOBAL' }));
+
+    // THEN
+    expect(dialog()?.querySelector('.lives-source')?.textContent?.trim()).toBe(
+      'Las vidas siguen la configuración general de la plataforma: este curso no tiene una propia.',
+    );
+  });
+
+  it('lives_whenOnlyTheFactoryDefaultApplies_saysSo', () => {
+    // GIVEN
+    show(student({ lives: 2, maxLives: 3, livesSource: 'FACTORY_DEFAULT' }));
+
+    // THEN
+    expect(dialog()?.querySelector('.lives-source')?.textContent).toContain(
+      'valor predeterminado del sistema',
+    );
+  });
+
+  it('lives_whenTheCohortHasItsOwnConfig_addsNoNote', () => {
+    // GIVEN
+    show(student({ lives: 2, maxLives: 3, livesSource: 'COHORT' }));
+
+    // THEN
+    expect(dialog()?.querySelector('.lives-source')).toBeNull();
+  });
+
+  it('lives_withoutABalance_keepsTheTimesTheyRanOutAndDrawsNoHearts', () => {
+    // GIVEN: T08 sent no balance for the student, even though the cohort says it is GLOBAL
+    show(student({ lives: null, maxLives: 5, livesSource: 'GLOBAL' }));
+
+    // THEN
+    expect(dialog()?.querySelector('app-teacher-panel-lives-hearts')).toBeNull();
+    expect(dialog()?.querySelector('.lives-source')).toBeNull();
+    expect(text()).toContain('Se quedó sin vidas 3 veces.');
   });
 
   it('inlineNotice_whenCancelClicked_resetsFormAndHides', () => {
@@ -628,5 +715,34 @@ describe('TeacherPanelStudentDetailComponent', () => {
     // THEN
     expect(dialog()?.querySelectorAll('.action-item').length).toBe(0);
     expect(text()).toContain('Sin acciones recientes registradas.');
+  });
+
+  describe('full progress of the student', () => {
+    const openButton = (): HTMLElement | null =>
+      element().querySelector<HTMLElement>('.progress-link button');
+
+    it('does not offer it until the page says it can be opened', () => {
+      show(student());
+
+      expect(openButton()).toBeNull();
+    });
+
+    it('offers it, in words, when the page can open it', () => {
+      fixture.componentRef.setInput('canOpenProgress', true);
+      show(student());
+
+      expect(openButton()?.textContent?.trim()).toBe('Ver el progreso completo');
+    });
+
+    it('asks the page to open it when it is picked', () => {
+      let requested = 0;
+      fixture.componentInstance.openProgress.subscribe(() => (requested += 1));
+      fixture.componentRef.setInput('canOpenProgress', true);
+      show(student());
+
+      openButton()?.click();
+
+      expect(requested).toBe(1);
+    });
   });
 });

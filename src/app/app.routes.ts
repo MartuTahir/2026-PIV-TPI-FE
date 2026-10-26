@@ -1,9 +1,20 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { ResolveFn, Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
 import { gatesGuard } from './core/guards/gates.guard';
 import { permissionGuard } from './core/guards/permission.guard';
+import { I18nPort } from './core/i18n';
 import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
 import { onboardingGuard } from './features/onboarding/onboarding.guard';
+
+/**
+ * Tab title of a section whose pages have none of their own, named like its sidebar entry. It is
+ * read again when the language changes (see `LocalizedTitleStrategy`).
+ */
+const sectionTitle =
+  (item: 'dashboard' | 'courses' | 'ranking' | 'wallet' | 'marketplace'): ResolveFn<string> =>
+  () =>
+    inject(I18nPort).t(`navbar.items.${item}`);
 
 /**
  * Root application routes.
@@ -84,6 +95,7 @@ export const routes: Routes = [
           // ── G02: Courses & Enrollment ──────────────────────────────
           {
             path: 'courses',
+            title: sectionTitle('courses'),
             loadChildren: () =>
               import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
           },
@@ -103,16 +115,10 @@ export const routes: Routes = [
               import('./features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
           },
 
-          // ── G07: AI Tutor & Evaluation ─────────────────────────────
-          {
-            path: 'ai-tutor',
-            loadChildren: () =>
-              import('./features/ai-tutor/ai-tutor.routes').then(m => m.AI_TUTOR_ROUTES),
-          },
-
           // ── G08: Accounting (Gamification Ledger) ──────────────────
           {
             path: 'accounting',
+            title: sectionTitle('wallet'),
             loadChildren: () =>
               import('./features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
           },
@@ -120,6 +126,7 @@ export const routes: Routes = [
           // ── G09: Marketplace & Auctions ─────────────────────────────
           {
             path: 'marketplace',
+            title: sectionTitle('marketplace'),
             loadChildren: () =>
               import('./features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
           },
@@ -134,6 +141,7 @@ export const routes: Routes = [
           // ── G10: Ranking ────────────────────────────────────────────
           {
             path: 'ranking',
+            title: sectionTitle('ranking'),
             loadChildren: () =>
               import('./features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
           },
@@ -193,6 +201,7 @@ export const routes: Routes = [
           // ── Dashboard ─────────────────────────────────────────────────
           {
             path: 'dashboard',
+            title: sectionTitle('dashboard'),
             loadChildren: () =>
               import('./features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
           },
@@ -204,6 +213,9 @@ export const routes: Routes = [
   // ── Fallback ───────────────────────────────────────────────────
   {
     path: '**',
-    redirectTo: 'login',
+    loadComponent: () =>
+      import('./core/ui/not-found-page/not-found-page.component').then(
+        m => m.NotFoundPageComponent,
+      ),
   },
 ];

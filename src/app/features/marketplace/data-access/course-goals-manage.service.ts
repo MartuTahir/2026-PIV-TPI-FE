@@ -1,13 +1,21 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 
 import { Observable } from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n';
 import { HttpGenericService } from '../../../core/http';
 import { snakeToCamel } from '../../../core/utils/case-converter.util';
-import { extractMarketSlug, marketErrorMessage, marketProblemOf } from './market-api-error';
 import {
+  MarketFieldError,
+  extractMarketSlug,
+  marketErrorMessage,
+  marketProblemOf,
+} from './market-api-error';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { CLOSES_AT_DURATION_EXCEEDED_KEY } from './course-goals-manage-rules';
+import {
+  GoalBenefitType,
   GoalContributors,
   GoalCreateRequest,
   GoalMutationResponse,
@@ -16,6 +24,12 @@ import {
   GoalStatus,
   GoalUpdateRequest,
 } from './course-goals-manage.models';
+
+/** Optional server-side filters; totals and pagination use the same predicates. */
+export interface GoalListFilters {
+  benefitType?: GoalBenefitType;
+  search?: string;
+}
 
 /** Field-level errors keyed by field name. */
 export type GoalApiFieldErrors = Record<string, string>;
@@ -147,18 +161,46 @@ export function normalizeGoalErrorField(rawField: string): string[] {
 }
 
 /**
+ * Texts for the closing time rejections whose backend message does not say what
+ * happened (`@Future` answers a raw "debe ser una fecha futura"), keyed by code.
+ */
+const CLOSES_AT_MESSAGES: Readonly<Record<string, string>> = {
+  VALIDATION_INVALID_VALUE: 'marketplace.goals.validation.closesAtMustBeFuture',
+  MARKET_GOAL_DURATION_EXCEEDED: CLOSES_AT_DURATION_EXCEEDED_KEY,
+};
+
+/**
+ * The text shown for one field error: a translated one for known closing time codes.
+ * The 2-month rejection stays as its key: its text names the max date, which only the
+ * goal form knows, so the form translates it (see `GoalFormComponent.fieldError`).
+ */
+function fieldErrorText(
+  fieldError: MarketFieldError,
+  aliases: readonly string[],
+  i18n: I18nPort | undefined,
+): string {
+  const key = fieldError.code ? CLOSES_AT_MESSAGES[fieldError.code] : undefined;
+  if (!i18n || !key || !aliases.includes('closes_at')) return fieldError.message;
+  return key === CLOSES_AT_DURATION_EXCEEDED_KEY ? key : i18n.t(key);
+}
+
+/**
  * Maps a tpi-market error with a problem+json body into a normalized error shape
  * keyed by both raw field paths and normalized form field IDs.
+ *
+ * @param i18n when given, the closing time rejections are explained in the active
+ *   language instead of with the backend's validation message
  */
-export function mapGoalApiError(error: unknown): GoalApiErrorDetails {
+export function mapGoalApiError(error: unknown, i18n?: I18nPort): GoalApiErrorDetails {
   const problem = marketProblemOf(error);
   const fieldErrors: GoalApiFieldErrors = {};
   for (const fieldError of problem?.errors ?? []) {
     const rawField = fieldError.field;
-    fieldErrors[rawField] = fieldError.message;
     const aliases = normalizeGoalErrorField(rawField);
+    const text = fieldErrorText(fieldError, aliases, i18n);
+    fieldErrors[rawField] = text;
     for (const key of aliases) {
-      fieldErrors[key] = fieldError.message;
+      fieldErrors[key] = text;
     }
   }
   return {
@@ -200,6 +242,7 @@ export class CourseGoalsManageService {
     status: () => GoalStatus | undefined = () => undefined,
     page: () => number = () => 0,
     size: () => number = () => 20,
+    filters: () => GoalListFilters = () => ({}),
   ): HttpResourceRef<GoalPageResponse | undefined> {
     return this.httpService.resource<GoalPageResponse>(() => {
       const id = courseId();
@@ -212,7 +255,14 @@ export class CourseGoalsManageService {
       if (currentStatus) {
         params['status'] = currentStatus;
       }
-      return { url: this.goalsBasePath(id), params };
+      const currentFilters = filters();
+      if (currentFilters.benefitType) params['benefit_type'] = currentFilters.benefitType;
+      if (currentFilters.search?.trim()) params['q'] = currentFilters.search.trim();
+      return {
+        url: this.goalsBasePath(id),
+        params,
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      };
     });
   }
 
@@ -226,7 +276,12 @@ export class CourseGoalsManageService {
     return this.httpService.resource<GoalProfessorView>(() => {
       const id = courseId();
       const gid = goalId();
-      return id && gid ? `${this.goalsBasePath(id)}/${gid}` : undefined;
+      return id && gid
+        ? {
+            url: `${this.goalsBasePath(id)}/${gid}`,
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
     });
   }
 
@@ -240,7 +295,12 @@ export class CourseGoalsManageService {
     return this.httpService.resource<GoalContributors>(() => {
       const id = courseId();
       const gid = goalId();
-      return id && gid ? `${this.goalsBasePath(id)}/${gid}/contributors` : undefined;
+      return id && gid
+        ? {
+            url: `${this.goalsBasePath(id)}/${gid}/contributors`,
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
     });
   }
 

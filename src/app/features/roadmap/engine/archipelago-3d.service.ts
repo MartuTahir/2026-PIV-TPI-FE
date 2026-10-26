@@ -1,161 +1,61 @@
 import { inject, Injectable, NgZone } from '@angular/core';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { I18nPort } from '../../../core/i18n';
 import { LoggerService } from '../../../core/logger/logger.service';
+import {
+  ATMOSPHERE_PALETTES,
+  type ArchipelagoAtmosphere,
+  type ArchipelagoCallbacks,
+  type ArchipelagoSection,
+  type CemeteryGhost,
+  type CyberpunkShip,
+  type Dolphin,
+  type Island3dNode,
+  type IslandCollider,
+  type LavaBomb,
+  type VolcanoEruption,
+  type Whale,
+  type ZombieNpc,
+} from './archipelago-3d.models';
 import type { Biome } from '../domain/world-gen/world-gen';
-import { AssetCacheService } from './asset-cache.service';
+import { fogPuffsOf } from '../domain/world-gen/fog-spots';
+import {
+  atmosphereBlendAt,
+  type AtmosphereBlend,
+} from '../../../core/time-of-day/atmosphere-cycle';
 import { TabletopBuilder } from './tabletop-props';
+import {
+  SELECTION_RING_COLOR,
+  UNLOCK_PULSE_SECONDS,
+  UNLOCK_TRAVEL_SECONDS,
+  advanceUnlockRing,
+  createUnlockRing,
+  disposeUnlockRing,
+  projectToCanvas,
+  type UnlockRing,
+} from './unlock-ring';
+import { ZONE_ISLAND_RADIUS, buildZoneIsland, zoneDock, zoneIslandSpots } from './zone-island';
+import { seaRoute } from './sea-route';
+import { gerstnerWave, waveHeight } from './archipelago-3d.waves';
+import { ArchipelagoWildlife } from './archipelago-3d.wildlife';
 
-/** Seconds without getting closer to the pier before the autopilot skips a waypoint. */
 const AUTOPILOT_STALL_SECONDS = 1.2;
-/** Longest trip to an island: past it the boat docks right away so the island always opens. */
-const AUTOPILOT_MAX_SECONDS = 12;
+/**
+ * Longest trip to an island: past it the boat docks right away so the island always opens. A
+ * route around the islands is longer than the straight line, so it has room for it.
+ */
+const AUTOPILOT_MAX_SECONDS = 18;
+/** Water the autopilot keeps from the land: the boat's collider (1.25) plus a margin. */
+const AUTOPILOT_CLEARANCE = 1.9;
+const UNLOCK_UNIT_RING_RADIUS = 5.4;
 
-export type ArchipelagoAtmosphere = 'day' | 'sunset' | 'night';
-
-export interface ArchipelagoSection {
-  id: string;
-  title: string;
-  biome?: Biome;
-  attachments: number;
-  visited: number;
-  complete: boolean;
-  locked?: boolean;
-}
-
-export interface Island3dNode {
-  id: string;
-  title: string;
-  biome: Biome;
-  x: number;
-  z: number;
-  radius: number;
-  dockX: number;
-  dockZ: number;
-  dockHeading: number;
-  group: THREE.Group;
-  complete: boolean;
-  locked?: boolean;
-  selectionGroup?: THREE.Group;
-}
-
-export interface ArchipelagoCallbacks {
-  onSelect: (sectionId: string) => void;
-  onDock: (sectionId: string) => void;
-  onHover?: (sectionId: string | null, screenX: number, screenY: number) => void;
-  /** A click that hits no island (the sea, the sky): the page closes the unit's card. */
-  onDeselect?: () => void;
-}
-
-interface IslandCollider {
-  x: number;
-  z: number;
-  r: number;
-}
-
-interface Seagull {
-  group: THREE.Group;
-  wingL: THREE.Group;
-  wingR: THREE.Group;
-  orbitCenter: THREE.Vector2;
-  orbitRadius: number;
-  speed: number;
-  altitude: number;
-  angle: number;
-  phase: number;
-}
-
-interface Dolphin {
-  group: THREE.Group;
-  curve: THREE.CatmullRomCurve3;
-  progress: number;
-  speed: number;
-  timer: number;
-  cycleDuration: number;
-  jumpDuration: number;
-  submergedDuration: number;
-  isLead: boolean;
-  mixer?: THREE.AnimationMixer;
-}
-
-interface SplashRing {
-  mesh: THREE.Mesh;
-  life: number;
-  maxLife: number;
-  maxScale: number;
-}
-
-interface Whale {
-  group: THREE.Group;
-  spoutGroup: THREE.Group;
-  spoutParticles: THREE.Mesh[];
-  baseX: number;
-  baseZ: number;
-  heading: number;
-  cycleTimer: number;
-  mixer?: THREE.AnimationMixer;
-}
-
-interface LavaBomb {
-  mesh: THREE.Mesh;
-  active: boolean;
-  vx: number;
-  vy: number;
-  vz: number;
-  rotX: number;
-  rotY: number;
-}
-
-interface VolcanoEruption {
-  center: THREE.Vector3;
-  topY: number;
-  timer: number;
-  nextBurst: number;
-  light: THREE.PointLight;
-  bombs: LavaBomb[];
-}
-
-interface CemeteryGhost {
-  group: THREE.Group;
-  light?: THREE.PointLight;
-  baseX: number;
-  baseZ: number;
-  baseY: number;
-  radiusX: number;
-  radiusZ: number;
-  speed: number;
-  angle: number;
-  phase: number;
-}
-
-interface ZombieNpc {
-  group: THREE.Group;
-  baseX: number;
-  baseZ: number;
-  topY: number;
-  rX: number;
-  rZ: number;
-  speed: number;
-  angle: number;
-  phase: number;
-  leftLeg: THREE.Mesh;
-  rightLeg: THREE.Mesh;
-  arms: THREE.Group;
-}
-
-interface CyberpunkShip {
-  group: THREE.Group;
-  baseX: number;
-  baseZ: number;
-  topY: number;
-  rX: number;
-  rZ: number;
-  altitude: number;
-  speed: number;
-  angle: number;
-}
+export type {
+  ArchipelagoAtmosphere,
+  ArchipelagoCallbacks,
+  ArchipelagoSection,
+  Island3dNode,
+} from './archipelago-3d.models';
 
 @Injectable({ providedIn: 'root' })
 export class Archipelago3dService {
@@ -188,46 +88,26 @@ export class Archipelago3dService {
     baseScale: number;
   }[] = [];
 
+  // Route of the units: the number of each island over the path and the fog of the locked ones.
+  // The fog reuses the same puffs the hex world draws over its blocked nodes (`getFogTexture`), so
+  // a locked island reads exactly like a blocked node, and it leaves as soon as the unit unlocks.
+  private orderBadges: THREE.Sprite[] = [];
+  private islandFogPuffs: {
+    sprite: THREE.Sprite;
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    phase: number;
+    rotSpeed: number;
+    baseScale: number;
+  }[] = [];
+
   // Cached textures and shapes
   private static parchmentTex: THREE.CanvasTexture | null = null;
   private static cachedFogTex: THREE.Texture | null = null;
-
-  // Wide ocean circuits for dolphins patrolling the 4 corners of the map
-  private static dolphinCurve1 = new THREE.CatmullRomCurve3(
-    [
-      new THREE.Vector3(0, 0, -28), // North pass
-      new THREE.Vector3(26, 0, -28), // Toward the northeast
-      new THREE.Vector3(42, 0, -25), // Corner 1: Northeast (top right)
-      new THREE.Vector3(44, 0, 0), // East coast
-      new THREE.Vector3(42, 0, 25), // Corner 2: Southeast (bottom right)
-      new THREE.Vector3(24, 0, 28), // Southeast bay
-      new THREE.Vector3(0, 0, 28), // South pass
-      new THREE.Vector3(0, 0, 6), // Entrance to the central south trench
-      new THREE.Vector3(-3, 0, -8), // Central north trench
-    ],
-    true,
-    'centripetal',
-  );
-
-  private static dolphinCurve2 = new THREE.CatmullRomCurve3(
-    [
-      new THREE.Vector3(0, 0, 28), // South pass
-      new THREE.Vector3(-26, 0, 28), // Toward the southwest
-      new THREE.Vector3(-42, 0, 25), // Corner 3: Southwest (bottom left)
-      new THREE.Vector3(-44, 0, 0), // West coast
-      new THREE.Vector3(-42, 0, -25), // Corner 4: Northwest (top left)
-      new THREE.Vector3(-24, 0, -28), // Northwest bay
-      new THREE.Vector3(0, 0, -28), // North pass
-      new THREE.Vector3(3, 0, -8), // Central north trench
-      new THREE.Vector3(0, 0, 6), // Central south trench
-    ],
-    true,
-    'centripetal',
-  );
-
-  // Volcanoes (volcano.glb asset from the hexagonal map)
-  private volcanoTemplate: THREE.Group | null = null;
-  private volcanoHolders: { holder: THREE.Group; placeholder: THREE.Object3D }[] = [];
+  private static cachedColormapTex: THREE.Texture | null = null;
+  private static cachedShipScene: THREE.Group | null = null;
+  private static orderBadgeTex = new Map<number, THREE.Texture>();
 
   // Islands (Hexagon mini-archipelagos)
   private islands: Island3dNode[] = [];
@@ -237,14 +117,12 @@ export class Archipelago3dService {
 
   // Physical island colliders (prevent the boat from crossing land)
   private islandColliders: IslandCollider[] = [];
+  private selectedSectionId: string | null = null;
+  /** Swirling cores of the zones' portals (HU-58), turned every frame. */
+  private zonePortalCores: THREE.Mesh[] = [];
 
-  // Marine and Aerial Fauna (Seagulls, Dolphins and a Whale with a water spout)
-  private wildlifeGroup!: THREE.Group;
-  private seagulls: Seagull[] = [];
-  private dolphins: Dolphin[] = [];
-  private splashRings: SplashRing[] = [];
-  private whale: Whale | null = null;
-  private wildlifeMixers: THREE.AnimationMixer[] = [];
+  /** Seagulls, dolphins and the whale: their meshes and animation state live in their own class. */
+  private wildlife: ArchipelagoWildlife | null = null;
   private gltfLoader = new GLTFLoader();
 
   // Navigable 3D boat and Docking State
@@ -285,13 +163,18 @@ export class Archipelago3dService {
 
   private readonly ngZone = inject(NgZone);
   private readonly logger = inject(LoggerService);
-  private readonly assetCache = inject(AssetCacheService);
   private readonly i18n = inject(I18nPort);
 
   // Generation counters to discard stale async asset loads after updateSections() or destroy()
   private sceneGen = 0;
   private buildGen = 0;
   private reducedMotion = false;
+  private readonly atmosphereClock = new Date();
+  private readonly atmosphereBlend: AtmosphereBlend = {
+    from: 'day',
+    to: 'day',
+    progress: 0,
+  };
 
   // Atmosphere and Lighting
   public currentAtmosphere: ArchipelagoAtmosphere = 'day';
@@ -315,6 +198,28 @@ export class Archipelago3dService {
 
   // Quest Beacon
   private questBeaconLight?: THREE.PointLight;
+
+  /**
+   * Unlock animation playing now: camera trip to the island, green ring around its base and the sign
+   * the page draws when the camera arrives. Null when nothing is celebrating.
+   */
+  private unlockCelebration: {
+    island: Island3dNode;
+    ring: UnlockRing | null;
+    arrived: boolean;
+    readonly onArrive: () => void;
+    readonly onDone: () => void;
+  } | null = null;
+  /** Trip of that celebration: from where it started to the framing of the island. */
+  private unlockCamera: {
+    readonly from: THREE.Vector3;
+    readonly fromLook: THREE.Vector3;
+    readonly to: THREE.Vector3;
+    readonly toLook: THREE.Vector3;
+    t: number;
+    stage: 'travel' | 'hold';
+    hold: number;
+  } | null = null;
 
   // Biome Micro-VFX & Dynamic Creatures
   private spaceOrbiters: {
@@ -357,13 +262,12 @@ export class Archipelago3dService {
     this.islandColliders = [];
     this.windmills = [];
     this.volcanoLights = [];
-    this.volcanoHolders = [];
     this.fogPuffs = [];
+    this.orderBadges = [];
+    this.islandFogPuffs = [];
     this.wakeParticles = [];
-    this.seagulls = [];
-    this.dolphins = [];
-    this.splashRings = [];
-    this.whale = null;
+    this.wildlife?.dispose();
+    this.wildlife = null;
     this.lanternBuoys = [];
     this.krakenTentacles = [];
     this.coastalFoamRings = [];
@@ -379,11 +283,6 @@ export class Archipelago3dService {
     this.snowPoints = undefined;
     this.lavaPoints = undefined;
     this.compassGroup = undefined;
-    for (const mixer of this.wildlifeMixers) {
-      mixer.stopAllAction();
-      mixer.uncacheRoot(mixer.getRoot());
-    }
-    this.wildlifeMixers = [];
     this.autoPilotTarget = null;
     this.autoPilotPath = [];
     this.mouseTarget = null;
@@ -392,6 +291,8 @@ export class Archipelago3dService {
     this.isSailing = false;
     this.onDockCallback = null;
     this.lastFrameTime = null;
+    this.unlockCelebration = null;
+    this.unlockCamera = null;
 
     // Scene with a warm tavern tone
     this.scene = new THREE.Scene();
@@ -450,14 +351,17 @@ export class Archipelago3dService {
     this.scene.add(this.routesGroup);
     this.setupTreasureRoutes();
 
+    // 8.1 Route of the units: where it starts and ends, the number of each island and the fog of
+    // the ones whose unit is still locked.
+    this.setupRouteEnds();
+    this.buildIslandOrderBadges(sections);
+    this.buildIslandFog(sections);
+
     // 9. Navigable 3D boat (ship-large.glb)
     this.setupBoat();
 
-    // 10. Marine and aerial fauna (Seagulls, Dolphins and a Whale with a water spout)
+    // 10. Procedural marine and aerial fauna
     this.setupWildlife();
-
-    // 11. Load the hexagon map's volcano.glb asset for volcanic islands
-    void this.loadVolcanoModel();
 
     // Listeners
     this.setupEvents();
@@ -490,6 +394,121 @@ export class Archipelago3dService {
   }
 
   /**
+   * Unlock animation of a unit of the archipelago: the camera moves to its island, a green ring
+   * pulses around its base for a couple of seconds and the page shows the sign. The page decides
+   * when, from the progress diff and the active roadmap/commission; a unit that is not drawn (the
+   * roadmap changed under it) returns false and is simply skipped.
+   *
+   * `prefers-reduced-motion` keeps the ring and the sign and skips the camera trip.
+   */
+  celebrateUnlockUnit(
+    sectionId: string,
+    callbacks: { onArrive: () => void; onDone: () => void },
+  ): boolean {
+    const island = this.islands.find(candidate => candidate.id === sectionId);
+    if (!island) return false;
+    this.cancelUnlockCelebration();
+    this.unlockCelebration = {
+      island,
+      ring: null,
+      arrived: false,
+      onArrive: callbacks.onArrive,
+      onDone: callbacks.onDone,
+    };
+    if (this.reducedMotion || this.isSailing) {
+      this.arriveUnlockCelebration();
+      return true;
+    }
+    const toLook = new THREE.Vector3(island.x, 0.6, island.z);
+    const to = new THREE.Vector3(island.x, 24, island.z + 19);
+    // Where the gaze was: the point of the board the camera was looking at (not 40 units into the
+    // air), so the tilt during the trip follows the map instead of jumping on the first frame.
+    const direction = new THREE.Vector3();
+    this.camera.getWorldDirection(direction);
+    const reach = direction.y < -0.001 ? this.camera.position.y / -direction.y : 40;
+    const fromLook = this.camera.position.clone().addScaledVector(direction, Math.min(reach, 120));
+    this.unlockCamera = {
+      from: this.camera.position.clone(),
+      fromLook,
+      to,
+      toLook,
+      t: 0,
+      stage: 'travel',
+      hold: UNLOCK_PULSE_SECONDS,
+    };
+    return true;
+  }
+
+  /**
+   * Screen point (canvas pixels) to anchor the unlock sign over its island; null when no
+   * celebration is on screen or the island is outside the camera.
+   */
+  unlockBannerAnchor(): { x: number; y: number } | null {
+    const celebration = this.unlockCelebration;
+    if (!celebration || !this.camera || !this.canvas) return null;
+    const above = new THREE.Vector3(celebration.island.x, 5, celebration.island.z);
+    return projectToCanvas(this.camera, above, this.canvas.clientWidth, this.canvas.clientHeight);
+  }
+
+  /** Stops the unlock animation (Escape, another roadmap or commission) and takes the sign down. */
+  cancelUnlockCelebration(): void {
+    if (!this.unlockCelebration) return;
+    this.finishUnlockCelebration();
+  }
+
+  /** The camera got there (or there was no trip): the ring starts and the page shows the sign. */
+  private arriveUnlockCelebration(): void {
+    const celebration = this.unlockCelebration;
+    if (!celebration || celebration.arrived) return;
+    celebration.arrived = true;
+    celebration.ring = createUnlockRing(
+      new THREE.Vector3(celebration.island.x, 0.4, celebration.island.z),
+      UNLOCK_UNIT_RING_RADIUS,
+    );
+    this.scene.add(celebration.ring.mesh);
+    celebration.onArrive();
+  }
+
+  /** Ends the celebration once: camera back to the boat, ring out and the page told to close. */
+  private finishUnlockCelebration(): void {
+    const celebration = this.unlockCelebration;
+    if (!celebration) return;
+    this.unlockCelebration = null;
+    this.unlockCamera = null;
+    if (celebration.ring) disposeUnlockRing(celebration.ring);
+    celebration.onDone();
+  }
+
+  /** One frame of the trip: travel to the island, report arrival, hold, then go back to the boat. */
+  private applyUnlockCamera(dt: number): void {
+    const trip = this.unlockCamera;
+    if (!trip) return;
+    if (trip.stage === 'travel') {
+      trip.t = Math.min(1, trip.t + dt / UNLOCK_TRAVEL_SECONDS);
+      const k = trip.t * trip.t * (3 - 2 * trip.t); // smoothstep
+      this.camera.position.lerpVectors(trip.from, trip.to, k);
+      const look = trip.fromLook.clone().lerp(trip.toLook, k);
+      this.camera.lookAt(look);
+      if (trip.t >= 1) {
+        trip.stage = 'hold';
+        this.arriveUnlockCelebration();
+      }
+      return;
+    }
+    this.camera.position.copy(trip.to);
+    this.camera.lookAt(trip.toLook);
+    trip.hold -= dt;
+    if (trip.hold <= 0) this.finishUnlockCelebration();
+  }
+
+  /** Pulse of the ring; when its time is over, the celebration ends. */
+  private updateUnlockCelebration(dt: number): void {
+    const celebration = this.unlockCelebration;
+    if (!celebration?.ring) return;
+    if (advanceUnlockRing(celebration.ring, dt)) this.finishUnlockCelebration();
+  }
+
+  /**
    * Releases all geometries, materials, textures (including CanvasTextures on banners),
    * and PointLights inside `root`.
    */
@@ -509,7 +528,14 @@ export class Archipelago3dService {
             : [];
         for (const m of mats) {
           const withMap = m as THREE.Material & { map?: THREE.Texture | null };
-          withMap.map?.dispose();
+          if (
+            withMap.map &&
+            withMap.map !== Archipelago3dService.parchmentTex &&
+            withMap.map !== Archipelago3dService.cachedFogTex &&
+            withMap.map !== Archipelago3dService.cachedColormapTex
+          ) {
+            withMap.map.dispose();
+          }
           m.dispose();
         }
       }
@@ -533,9 +559,9 @@ export class Archipelago3dService {
     this.islandGroups = [];
     this.islands = [];
     this.islandColliders = [];
+    this.zonePortalCores = [];
     this.windmills = [];
     this.volcanoLights = [];
-    this.volcanoHolders = [];
     this.coastalFoamRings = [];
     this.spaceOrbiters = [];
     this.survivorCampfires = [];
@@ -587,6 +613,20 @@ export class Archipelago3dService {
         this.routesGroup.remove(child);
       }
     }
+
+    // The number badges and the island fog share cached textures (one per number, one puff for the
+    // whole world): dispose only their materials, so the cache stays valid for the next rebuild.
+    for (const badge of this.orderBadges) {
+      badge.material.dispose();
+      this.scene?.remove(badge);
+    }
+    this.orderBadges = [];
+    for (const puff of this.islandFogPuffs) {
+      puff.sprite.material.dispose();
+      this.scene?.remove(puff.sprite);
+    }
+    this.islandFogPuffs = [];
+
     this.lanternBuoys = [];
     if (this.questBeaconLight) {
       this.scene?.remove(this.questBeaconLight);
@@ -606,12 +646,29 @@ export class Archipelago3dService {
 
     // 3. Rebuild the mini-islands with the new list of sections
     this.buildHexClusterIslands(newSections);
+    this.updateQuestBeaconPosition();
+
+    // A running unlock celebration follows its island; if the unit is gone, the celebration ends
+    // (the page takes its sign down and moves on to the next one).
+    if (this.unlockCelebration) {
+      const island = this.islands.find(
+        candidate => candidate.id === this.unlockCelebration?.island.id,
+      );
+      if (island) this.unlockCelebration.island = island;
+      else this.finishUnlockCelebration();
+    }
 
     // 4. Update the crystalline coastal gradient of the sea basin
     this.updateOceanBaseCoastalColors();
 
     // 5. Rebuild nautical routes between islands
     this.setupTreasureRoutes();
+
+    // 5.1 Rebuild the route of the units: ends, island numbers and the fog of the locked ones, so
+    // the fog leaves the island the moment its unit unlocks.
+    this.setupRouteEnds();
+    this.buildIslandOrderBadges(newSections);
+    this.buildIslandFog(newSections);
 
     // 6. If the boat was docked at an island that still exists, keep it there;
     // if it was removed while docked, smoothly transfer it to the first available one.
@@ -643,36 +700,8 @@ export class Archipelago3dService {
   // -------------------------------------------------------------
   // Realistic and Crystalline Sea Wave Dynamics
   // -------------------------------------------------------------
-  private getWaveCoastalFactor(x: number, z: number): number {
-    if (!this.islands || this.islands.length === 0) return 1.0;
-    let minIslandDist = 999;
-    for (const isl of this.islands) {
-      const d = Math.hypot(x - isl.x, z - isl.z);
-      if (d < minIslandDist) minIslandDist = d;
-    }
-    // Near islands and piers (d < 4.8), completely calm waters (factor 0.08)
-    // In open sea (d > 9.0), full natural undulation
-    const tDist = Math.max(0, Math.min(1, (minIslandDist - 4.8) / 4.2));
-    return 0.08 + 0.92 * (tDist * tDist * (3 - 2 * tDist));
-  }
-
   private getWaveHeight(x: number, z: number, t: number): number {
-    const coastalFactor = this.getWaveCoastalFactor(x, z);
-
-    // 4 crossed multidirectional wave trains (organic and fluid surface)
-    const psi1 = (-0.7 * x - 0.7 * z) * 0.72 - t * 1.25;
-    const w1 = Math.sin(psi1);
-
-    const psi2 = (0.8 * x - 0.6 * z) * 1.15 - t * 1.65;
-    const w2 = Math.sin(psi2);
-
-    const psi3 = (-0.3 * x + 0.95 * z) * 1.85 - t * 2.4;
-    const w3 = Math.sin(psi3);
-
-    const psi4 = (0.6 * x + 0.8 * z) * 2.9 - t * 3.2;
-    const w4 = Math.sin(psi4);
-
-    return (0.045 * w1 + 0.03 * w2 + 0.018 * w3 + 0.01 * w4) * coastalFactor;
+    return waveHeight(x, z, t, this.islands);
   }
 
   private getGerstnerWave(
@@ -680,60 +709,7 @@ export class Archipelago3dService {
     origZ: number,
     t: number,
   ): { x: number; y: number; z: number; normHeight: number } {
-    const coastalFactor = this.getWaveCoastalFactor(origX, origZ);
-
-    // Fine and natural swell components without monstrous crests
-    const d1x = -0.7,
-      d1z = -0.7,
-      k1 = 0.72,
-      w1 = 1.25,
-      a1 = 0.045 * coastalFactor;
-    const d2x = 0.8,
-      d2z = -0.6,
-      k2 = 1.15,
-      w2 = 1.65,
-      a2 = 0.03 * coastalFactor;
-    const d3x = -0.3,
-      d3z = 0.95,
-      k3 = 1.85,
-      w3 = 2.4,
-      a3 = 0.018 * coastalFactor;
-    const d4x = 0.6,
-      d4z = 0.8,
-      k4 = 2.9,
-      w4 = 3.2,
-      a4 = 0.01 * coastalFactor;
-
-    const psi1 = (d1x * origX + d1z * origZ) * k1 - t * w1;
-    const psi2 = (d2x * origX + d2z * origZ) * k2 - t * w2;
-    const psi3 = (d3x * origX + d3z * origZ) * k3 - t * w3;
-    const psi4 = (d4x * origX + d4z * origZ) * k4 - t * w4;
-
-    const without1 = Math.sin(psi1),
-      cos1 = Math.cos(psi1);
-    const without2 = Math.sin(psi2),
-      cos2 = Math.cos(psi2);
-    const without3 = Math.sin(psi3),
-      cos3 = Math.cos(psi3);
-    const without4 = Math.sin(psi4),
-      cos4 = Math.cos(psi4);
-
-    // Subtle horizontal displacement that avoids abrupt folds
-    const q = 0.12;
-    const dispX = -q * (d1x * a1 * cos1 + d2x * a2 * cos2 + d3x * a3 * cos3 + d4x * a4 * cos4);
-    const dispZ = -q * (d1z * a1 * cos1 + d2z * a2 * cos2 + d3z * a3 * cos3 + d4z * a4 * cos4);
-
-    const height = a1 * without1 + a2 * without2 + a3 * without3 + a4 * without4;
-
-    // Normalized height (0 in deep troughs, 1 at crests)
-    const normHeight = Math.max(0, Math.min(1, (height + 0.08) / 0.16));
-
-    return {
-      x: origX + dispX,
-      y: height,
-      z: origZ + dispZ,
-      normHeight,
-    };
+    return gerstnerWave(origX, origZ, t, this.islands);
   }
 
   // -------------------------------------------------------------
@@ -766,51 +742,44 @@ export class Archipelago3dService {
     this.scene.add(this.dirFillLight);
   }
 
-  setAtmosphere(mode: ArchipelagoAtmosphere): void {
-    this.currentAtmosphere = mode;
-    if (!this.scene || !this.dirKeyLight) return;
+  private updateAtmosphereForLocalTime(): void {
+    if (!this.scene || !this.ambientLight || !this.renderer) return;
 
-    if (mode === 'day') {
-      this.scene.background = new THREE.Color(0x1a120b);
-      if (this.scene.fog) (this.scene.fog as THREE.FogExp2).color.setHex(0x1a120b);
-      this.ambientLight.color.setHex(0xfff1e6);
-      this.ambientLight.intensity = 0.82;
-      this.hemiLight.color.setHex(0xffedd5);
-      this.hemiLight.groundColor.setHex(0x0c4a6e);
-      this.hemiLight.intensity = 0.55;
-      this.dirKeyLight.color.setHex(0xfffaed);
-      this.dirKeyLight.intensity = 1.8;
-      this.dirFillLight.color.setHex(0xbae6fd);
-      this.dirFillLight.intensity = 0.5;
-      if (this.renderer) this.renderer.toneMappingExposure = 1.25;
-    } else if (mode === 'sunset') {
-      this.scene.background = new THREE.Color(0x2a1215);
-      if (this.scene.fog) (this.scene.fog as THREE.FogExp2).color.setHex(0x2a1215);
-      this.ambientLight.color.setHex(0xfde68a);
-      this.ambientLight.intensity = 0.65;
-      this.hemiLight.color.setHex(0xfb923c);
-      this.hemiLight.groundColor.setHex(0x31102f);
-      this.hemiLight.intensity = 0.6;
-      this.dirKeyLight.color.setHex(0xf97316);
-      this.dirKeyLight.intensity = 2.4;
-      this.dirFillLight.color.setHex(0xdb2777);
-      this.dirFillLight.intensity = 0.7;
-      if (this.renderer) this.renderer.toneMappingExposure = 1.35;
-    } else {
-      // Night: moonlit tavern with glowing candles, lamps and neon
-      this.scene.background = new THREE.Color(0x090d16);
-      if (this.scene.fog) (this.scene.fog as THREE.FogExp2).color.setHex(0x090d16);
-      this.ambientLight.color.setHex(0x1e293b);
-      this.ambientLight.intensity = 0.35;
-      this.hemiLight.color.setHex(0x38bdf8);
-      this.hemiLight.groundColor.setHex(0x020617);
-      this.hemiLight.intensity = 0.3;
-      this.dirKeyLight.color.setHex(0x93c5fd);
-      this.dirKeyLight.intensity = 0.75;
-      this.dirFillLight.color.setHex(0x3b82f6);
-      this.dirFillLight.intensity = 0.35;
-      if (this.renderer) this.renderer.toneMappingExposure = 1.45;
+    this.atmosphereClock.setTime(Date.now());
+    const blend = atmosphereBlendAt(this.atmosphereClock, this.reducedMotion, this.atmosphereBlend);
+    const from = ATMOSPHERE_PALETTES[blend.from];
+    const to = ATMOSPHERE_PALETTES[blend.to];
+    const progress = blend.progress;
+    this.currentAtmosphere = blend.to;
+
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.lerpColors(from.background, to.background, progress);
     }
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.lerpColors(from.fog, to.fog, progress);
+    }
+    this.ambientLight.color.lerpColors(from.ambient, to.ambient, progress);
+    this.ambientLight.intensity = THREE.MathUtils.lerp(
+      from.ambientIntensity,
+      to.ambientIntensity,
+      progress,
+    );
+    this.hemiLight.color.lerpColors(from.hemisphere, to.hemisphere, progress);
+    this.hemiLight.groundColor.lerpColors(from.ground, to.ground, progress);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(
+      from.hemisphereIntensity,
+      to.hemisphereIntensity,
+      progress,
+    );
+    this.dirKeyLight.color.lerpColors(from.key, to.key, progress);
+    this.dirKeyLight.intensity = THREE.MathUtils.lerp(from.keyIntensity, to.keyIntensity, progress);
+    this.dirFillLight.color.lerpColors(from.fill, to.fill, progress);
+    this.dirFillLight.intensity = THREE.MathUtils.lerp(
+      from.fillIntensity,
+      to.fillIntensity,
+      progress,
+    );
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(from.exposure, to.exposure, progress);
   }
 
   // -------------------------------------------------------------
@@ -1193,7 +1162,9 @@ export class Archipelago3dService {
   // -------------------------------------------------------------
   // Construction of Mini-Islands formed by clusters of HEXAGONS
   // -------------------------------------------------------------
-  private buildHexClusterIslands(sections: ArchipelagoSection[]): void {
+  private buildHexClusterIslands(allSections: ArchipelagoSection[]): void {
+    // The units take the archipelago's places; their zones float next to them (HU-58)
+    const sections = allSections.filter(section => !section.parentId);
     const n = Math.max(1, sections.length);
     const defaultPositions: THREE.Vector3[] = [];
 
@@ -1303,8 +1274,50 @@ export class Archipelago3dService {
       });
     });
 
+    this.buildZoneIslands(allSections.filter(section => section.parentId));
+
     // Setup active quest beacon over docked island
     this.setupQuestBeacon();
+  }
+
+  /**
+   * The zones of each unit (HU-58): a small island per zone next to its unit's, with a portal that
+   * opens, locks or shines complete with the student's progress. They are selected and docked at
+   * like any island.
+   */
+  private buildZoneIslands(zones: ArchipelagoSection[]): void {
+    const units = [...this.islands];
+    for (const unit of units) {
+      const own = zones.filter(zone => zone.parentId === unit.id);
+      const spots = zoneIslandSpots(unit.x, unit.z, unit.radius, own.length);
+      own.forEach((zone, index) => {
+        const spot = spots[index];
+        const state = zone.complete ? 'complete' : zone.locked ? 'locked' : 'open';
+        const built = buildZoneIsland(spot, unit, zone.biome ?? unit.biome, state);
+        built.group.userData = { sectionId: zone.id, index: this.islands.length };
+        this.scene.add(built.group);
+        this.islandGroups.push(built.group);
+        this.zonePortalCores.push(built.core);
+        this.islandColliders.push({ x: spot.x, z: spot.z, r: ZONE_ISLAND_RADIUS * 0.9 });
+        const dock = zoneDock(spot);
+        this.islands.push({
+          id: zone.id,
+          title: zone.title,
+          biome: zone.biome ?? unit.biome,
+          x: spot.x,
+          z: spot.z,
+          radius: ZONE_ISLAND_RADIUS,
+          dockX: dock.x,
+          dockZ: dock.z,
+          dockHeading: dock.heading,
+          group: built.group,
+          complete: zone.complete,
+          locked: zone.locked,
+          selectionGroup: built.selection,
+          parentId: unit.id,
+        });
+      });
+    }
   }
 
   // -------------------------------------------------------------
@@ -1713,7 +1726,11 @@ export class Archipelago3dService {
     const peakHolder = new THREE.Group();
     peakHolder.position.set(0, topY, 0);
     group.add(peakHolder);
-    void this.loadHeroLandmark(biome, peakHolder);
+    this.buildProceduralHeroLandmark(
+      biome,
+      peakHolder,
+      peakHolder.getWorldPosition(new THREE.Vector3()),
+    );
 
     // Populate thematic nature & props
     this.populateOrganicIslandProps(group, biome, topY);
@@ -1788,7 +1805,7 @@ export class Archipelago3dService {
       index,
     );
     const ribbonMat = new THREE.MeshBasicMaterial({
-      color: 0xf59e0b,
+      color: SELECTION_RING_COLOR,
       transparent: true,
       opacity: 0.95,
       side: THREE.DoubleSide,
@@ -1806,7 +1823,7 @@ export class Archipelago3dService {
       index,
     );
     const glowMat = new THREE.MeshBasicMaterial({
-      color: 0xfde047,
+      color: SELECTION_RING_COLOR,
       transparent: true,
       opacity: 0.42,
       side: THREE.DoubleSide,
@@ -2248,7 +2265,7 @@ export class Archipelago3dService {
 
   // -------------------------------------------------------------
   // -------------------------------------------------------------
-  // Golden Selection Aura Halo Encircling Active Island
+  // Sky-blue Selection Aura Halo Encircling Active Island
   // -------------------------------------------------------------
   private setupQuestBeacon(): void {
     if (this.questBeaconLight) {
@@ -2256,8 +2273,8 @@ export class Archipelago3dService {
       this.questBeaconLight = undefined;
     }
 
-    // Subtle warm golden beacon light at water level
-    const auraLight = new THREE.PointLight(0xf59e0b, 1.2, 12, 1.8);
+    // Subtle sky-blue beacon light at water level
+    const auraLight = new THREE.PointLight(SELECTION_RING_COLOR, 1.2, 12, 1.8);
     auraLight.position.set(0, 0.6, 0);
     this.scene.add(auraLight);
     this.questBeaconLight = auraLight;
@@ -2265,8 +2282,14 @@ export class Archipelago3dService {
     this.updateQuestBeaconPosition();
   }
 
+  /** Selection follows the UI independently of docking and unlock celebrations. */
+  setSelectedSection(sectionId: string | null): void {
+    this.selectedSectionId = sectionId;
+    this.updateQuestBeaconPosition();
+  }
+
   private updateQuestBeaconPosition(): void {
-    const active = this.islands.find(isl => isl.id === this.currentDockedId) ?? this.islands[0];
+    const active = this.islands.find(isl => isl.id === this.selectedSectionId);
     for (const isl of this.islands) {
       if (isl.selectionGroup) {
         isl.selectionGroup.visible = isl.id === active?.id;
@@ -2360,25 +2383,6 @@ export class Archipelago3dService {
     const points = new THREE.Points(geo, mat);
     this.scene.add(points);
     this.lavaPoints = { points, origY };
-  }
-
-  private clearHolderPlaceholders(holder: THREE.Group): void {
-    const toRemove = holder.children.filter(c => c.name === 'placeholder');
-    for (const c of toRemove) {
-      holder.remove(c);
-      if ((c as THREE.Mesh).isMesh) {
-        (c as THREE.Mesh).geometry?.dispose();
-      }
-    }
-  }
-
-  private applyShadows(root: THREE.Object3D): void {
-    root.traverse(c => {
-      if ((c as THREE.Mesh).isMesh) {
-        c.castShadow = true;
-        c.receiveShadow = true;
-      }
-    });
   }
 
   private spawnCemeteryGhosts(center: THREE.Vector3, topY: number): void {
@@ -2500,218 +2504,127 @@ export class Archipelago3dService {
     return group;
   }
 
-  private async loadHeroLandmark(biome: Biome, holder: THREE.Group): Promise<void> {
-    const gen = this.buildGen;
-    const isAlive = (): boolean =>
-      gen === this.buildGen && this.running && !!this.scene && !!holder.parent;
-    const worldPos = holder.getWorldPosition(new THREE.Vector3());
+  private buildProceduralHeroLandmark(
+    biome: Biome,
+    holder: THREE.Group,
+    worldPos: THREE.Vector3,
+  ): void {
+    const stone = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      roughness: 0.8,
+      flatShading: true,
+    });
+    const accent = new THREE.MeshStandardMaterial({
+      color:
+        biome === 'japan'
+          ? 0xdc2626
+          : biome === 'space'
+            ? 0x38bdf8
+            : biome === 'cemetery'
+              ? 0x334155
+              : biome === 'cyberpunk'
+                ? 0xc026d3
+                : biome === 'zombie'
+                  ? 0x65a30d
+                  : biome === 'snow'
+                    ? 0xe0f2fe
+                    : biome === 'desert'
+                      ? 0x16a34a
+                      : biome === 'pirate'
+                        ? 0x854d0e
+                        : 0xf59e0b,
+      roughness: 0.65,
+      flatShading: true,
+    });
+
+    if (biome === 'japan') this.createSakuraParticles(worldPos);
+    if (biome === 'cemetery') this.spawnCemeteryGhosts(worldPos, 1.4);
+    if (biome === 'snow') this.createSnowParticles(worldPos);
+    if (biome === 'lava') this.createLavaParticles(worldPos);
+    if (biome === 'zombie') holder.add(this.createCampfire());
+
+    const platform = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.05, 0.22, 8), stone);
+    platform.position.y = 0.11;
+    platform.castShadow = true;
+    platform.receiveShadow = true;
+    holder.add(platform);
+
+    if (biome === 'space') {
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.62, 8, 6), accent);
+      dome.scale.y = 0.72;
+      dome.position.y = 0.62;
+      holder.add(dome);
+      const planetMaterial = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.7 });
+      for (const [radius, speed, angle, y] of [
+        [1.75, 0.8, 0, 1.25],
+        [2.15, -0.6, Math.PI, 1.6],
+      ]) {
+        const planet = new THREE.Group();
+        const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), planetMaterial);
+        planet.add(sphere);
+        holder.add(planet);
+        this.spaceOrbiters.push({ group: planet, radius, speed, angle, y });
+      }
+      return;
+    }
 
     if (biome === 'japan') {
-      this.createSakuraParticles(worldPos);
-      try {
-        const pagoda = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/japan/pagoda.glb',
+      for (let level = 0; level < 3; level++) {
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(0.72 - level * 0.16, 0.24, 4),
+          level === 1 ? stone : accent,
         );
-        if (!isAlive()) return;
-        // pagoda.glb has raw vertices with origin offset (-20245, 5772) and vertex extent >4000
-        for (const c of pagoda.children) {
-          c.position.x += 20245;
-          c.position.z += -5772;
-        }
-        pagoda.scale.setScalar(0.00034);
-        pagoda.position.set(0, 0, -0.4);
-        this.applyShadows(pagoda);
-        this.clearHolderPlaceholders(holder);
-        holder.add(pagoda);
+        roof.position.y = 0.42 + level * 0.48;
+        roof.rotation.y = Math.PI / 4;
+        holder.add(roof);
+      }
+      return;
+    }
 
-        const torii = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/japan/torii_gate.glb',
-        );
-        if (!isAlive()) return;
-        torii.scale.setScalar(0.42);
-        torii.position.set(0, 0, 1.6);
-        this.applyShadows(torii);
-        holder.add(torii);
+    if (biome === 'cemetery' || biome === 'zombie' || biome === 'meadow') {
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.15, 0.72), accent);
+      tower.position.y = 0.78;
+      tower.castShadow = true;
+      holder.add(tower);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.72, 0.58, 4), stone);
+      roof.position.y = 1.62;
+      roof.rotation.y = Math.PI / 4;
+      holder.add(roof);
+      return;
+    }
 
-        // Cute authentic panda resting under the sakura
-        const panda = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/japan/panda.glb',
-        );
-        if (!isAlive()) return;
-        panda.scale.setScalar(0.0042);
-        panda.position.set(-1.3, 0, -0.7);
-        panda.rotation.y = 0.8;
-        this.applyShadows(panda);
-        holder.add(panda);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Japan hero landmark:', e);
-      }
-    } else if (biome === 'meadow') {
-      try {
-        const castle = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/buildings/blue/building_castle_blue.gltf',
-        );
-        if (!isAlive()) return;
-        castle.scale.setScalar(1.0);
-        castle.position.set(0, 0, 0);
-        this.applyShadows(castle);
-        this.clearHolderPlaceholders(holder);
-        holder.add(castle);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Meadow hero landmark:', e);
-      }
-    } else if (biome === 'space') {
-      try {
-        const dome = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/space/geodesic_dome_1.glb',
-        );
-        if (!isAlive()) return;
-        dome.scale.setScalar(0.95);
-        dome.position.set(0, 0, 0);
-        this.applyShadows(dome);
-        this.clearHolderPlaceholders(holder);
-        holder.add(dome);
+    if (biome === 'cyberpunk') {
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.55, 0.7), accent);
+      tower.position.y = 0.88;
+      tower.castShadow = true;
+      holder.add(tower);
+      return;
+    }
 
-        const rover = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/space/rover_1.glb',
-        );
-        if (!isAlive()) return;
-        rover.scale.setScalar(0.5);
-        rover.position.set(1.1, 0, 0.8);
-        this.applyShadows(rover);
-        holder.add(rover);
+    if (biome === 'desert') {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 1.05, 6), accent);
+      trunk.position.y = 0.65;
+      holder.add(trunk);
+      for (const side of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.48, 5), accent);
+        arm.position.set(side * 0.25, 0.58, 0);
+        arm.rotation.z = side * -0.9;
+        holder.add(arm);
+      }
+      return;
+    }
 
-        const p1 = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/space/planet_2.glb',
-        );
-        if (!isAlive()) return;
-        p1.scale.setScalar(0.3);
-        holder.add(p1);
-        this.spaceOrbiters.push({ group: p1, radius: 2.1, speed: 0.8, angle: 0, y: 3.2 });
+    if (biome === 'snow') {
+      const pine = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.35, 6), accent);
+      pine.position.y = 0.86;
+      holder.add(pine);
+      return;
+    }
 
-        const p2 = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/space/planet_8.glb',
-        );
-        if (!isAlive()) return;
-        p2.scale.setScalar(0.24);
-        holder.add(p2);
-        this.spaceOrbiters.push({ group: p2, radius: 2.8, speed: -0.6, angle: Math.PI, y: 3.8 });
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Space hero landmark:', e);
-      }
-    } else if (biome === 'cemetery') {
-      this.spawnCemeteryGhosts(worldPos, 1.4);
-      try {
-        const crypt = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/cemetery/crypt.glb',
-        );
-        if (!isAlive()) return;
-        crypt.scale.setScalar(1.05);
-        crypt.position.set(0, 0, 0);
-        this.applyShadows(crypt);
-        this.clearHolderPlaceholders(holder);
-        holder.add(crypt);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Cemetery hero landmark:', e);
-      }
-    } else if (biome === 'cyberpunk') {
-      try {
-        const plat = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/cyberpunk/platform-a.glb',
-        );
-        if (!isAlive()) return;
-        plat.scale.setScalar(0.95);
-        plat.position.set(0, 0, 0);
-        this.applyShadows(plat);
-        this.clearHolderPlaceholders(holder);
-        holder.add(plat);
-
-        const turret = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/cyberpunk/turret-cannon.glb',
-        );
-        if (!isAlive()) return;
-        turret.scale.setScalar(0.85);
-        turret.position.set(0, 0.8, 0);
-        this.applyShadows(turret);
-        holder.add(turret);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Cyberpunk hero landmark:', e);
-      }
-    } else if (biome === 'zombie') {
-      const fire = this.createCampfire();
-      fire.position.set(1.1, 0, 0.9);
-      holder.add(fire);
-      try {
-        const skyscraper = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/zombie/city/building-skyscraper-a.glb',
-        );
-        if (!isAlive()) return;
-        skyscraper.scale.setScalar(0.72);
-        skyscraper.position.set(0, 0, 0);
-        this.applyShadows(skyscraper);
-        this.clearHolderPlaceholders(holder);
-        holder.add(skyscraper);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Zombie hero landmark:', e);
-      }
-    } else if (biome === 'snow') {
-      this.createSnowParticles(worldPos);
-      try {
-        const pine = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/pine_snow.glb',
-        );
-        if (!isAlive()) return;
-        pine.scale.setScalar(1.2);
-        pine.position.set(-0.5, 0, -0.4);
-        this.applyShadows(pine);
-        holder.add(pine);
-
-        const snowman = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.glb',
-        );
-        if (!isAlive()) return;
-        snowman.scale.setScalar(0.7);
-        snowman.position.set(0.6, 0, 0.5);
-        this.applyShadows(snowman);
-        holder.add(snowman);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Snow hero landmark:', e);
-      }
-    } else if (biome === 'desert') {
-      try {
-        const cactus = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_1.glb',
-        );
-        if (!isAlive()) return;
-        cactus.scale.setScalar(0.2);
-        cactus.position.set(0.65, 0, 0.65);
-        this.applyShadows(cactus);
-        holder.add(cactus);
-
-        const cactus2 = SkeletonUtils.clone(cactus) as THREE.Group;
-        cactus2.scale.setScalar(0.14);
-        cactus2.position.set(-0.55, 0, 0.35);
-        cactus2.rotation.y = 1.35;
-        this.applyShadows(cactus2);
-        holder.add(cactus2);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Desert hero landmark:', e);
-      }
-    } else if (biome === 'pirate') {
-      try {
-        const chest = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/chest_closed.glb',
-        );
-        if (!isAlive()) return;
-        chest.scale.setScalar(0.48);
-        chest.position.set(0.4, 0, 0.4);
-        this.applyShadows(chest);
-        holder.add(chest);
-      } catch (e) {
-        this.logger.warn('[Archipelago3D] Error loading Pirate hero landmark:', e);
-      }
-    } else if (biome === 'lava') {
-      this.createLavaParticles(worldPos);
+    if (biome === 'pirate') {
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.48, 0.52), accent);
+      chest.position.y = 0.44;
+      holder.add(chest);
     }
   }
 
@@ -2915,7 +2828,9 @@ export class Archipelago3dService {
   // 3D Glowing Nautical Treasure Routes with Lantern Buoys & Kraken
   // -------------------------------------------------------------
   private setupTreasureRoutes(): void {
-    if (this.islands.length < 2) return;
+    // The route joins the units in order; a zone is reached from its unit, not from the route
+    const units = this.islands.filter(island => !island.parentId);
+    if (units.length < 2) return;
 
     const dashMat = new THREE.MeshStandardMaterial({
       color: 0xf59e0b,
@@ -2925,9 +2840,9 @@ export class Archipelago3dService {
       metalness: 0.5,
     });
 
-    for (let i = 0; i < this.islands.length - 1; i++) {
-      const a = this.islands[i];
-      const b = this.islands[i + 1];
+    for (let i = 0; i < units.length - 1; i++) {
+      const a = units[i];
+      const b = units[i + 1];
 
       const start = new THREE.Vector3(a.dockX, 0.35, a.dockZ);
       const end = new THREE.Vector3(b.dockX, 0.35, b.dockZ);
@@ -2993,78 +2908,246 @@ export class Archipelago3dService {
       });
     }
 
-    // 3. Kraken Tentacles emerging from the water surrounding Pirate Island
+    // 3. Procedural Kraken tentacles emerging from the water near Pirate Island
     const pirateIsland =
       this.islands.find(isl => isl.biome === 'pirate') ?? this.islands[this.islands.length - 1];
     if (pirateIsland) {
-      void this.spawnKrakenTentacles(pirateIsland.x, pirateIsland.z);
+      this.spawnKrakenTentacles(pirateIsland.x, pirateIsland.z);
     }
   }
 
-  private async spawnKrakenTentacles(islandX: number, islandZ: number): Promise<void> {
-    const gen = this.buildGen;
+  // -------------------------------------------------------------
+  // Route of the units: start and goal, the order over the path and the fog of the locked ones
+  // -------------------------------------------------------------
+
+  /**
+   * Marks where the route begins and ends: a pole with a flag and a lit lantern, green at the
+   * start and gold at the goal, plus a label so the ends never depend on the colour alone.
+   */
+  private setupRouteEnds(): void {
+    const first = this.islands[0];
+    const last = this.islands[this.islands.length - 1];
+    if (!first || !last) return;
+    this.routesGroup.add(this.buildRouteEndMarker(first, 'start', 0));
+    // A course with one unit starts and ends on the same island: the goal moves aside so both
+    // markers stay visible.
+    this.routesGroup.add(this.buildRouteEndMarker(last, 'goal', first === last ? 2.6 : 0));
+  }
+
+  private buildRouteEndMarker(
+    island: Island3dNode,
+    kind: 'start' | 'goal',
+    offsetX: number,
+  ): THREE.Group {
+    const group = new THREE.Group();
+    const color = kind === 'start' ? 0x22c55e : 0xfbbf24;
+    group.position.set(island.dockX + offsetX, 0, island.dockZ);
+
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8),
+      new THREE.MeshStandardMaterial({ color: 0x3f2a16, roughness: 0.8 }),
+    );
+    pole.position.y = 1.7;
+    group.add(pole);
+
+    const flag = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 0.9, 1, 1),
+      new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.45,
+        side: THREE.DoubleSide,
+        roughness: 0.5,
+      }),
+    );
+    flag.position.set(0.78, 2.9, 0);
+    group.add(flag);
+
+    const lantern = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 12, 10),
+      new THREE.MeshBasicMaterial({ color }),
+    );
+    lantern.position.y = 3.6;
+    group.add(lantern);
+
+    const label = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: Archipelago3dService.getRouteLabelTexture(
+          this.i18n.t(kind === 'start' ? 'worldsPage.routeStart' : 'worldsPage.routeGoal'),
+          kind === 'start' ? '#bbf7d0' : '#fde68a',
+        ),
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    // Above the fog and the island props: the ends of the route are always readable.
+    label.renderOrder = 1001;
+    label.scale.set(4.2, 1.4, 1);
+    label.position.set(0, 4.6, 0);
+    group.add(label);
+
+    return group;
+  }
+
+  /**
+   * Number of each island over the route. `Section.order` is the position the course list edits,
+   * so the number matches the unit the student sees in the course, not the array index.
+   */
+  private buildIslandOrderBadges(sections: ArchipelagoSection[]): void {
+    sections.forEach((section, index) => {
+      // Zones are small islands reached through a portal: the route numbers the units only.
+      if (section.parentId) return;
+      const island = this.islands[index];
+      if (!island) return;
+      const order = section.order ?? index + 1;
+      const badge = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: Archipelago3dService.getOrderBadgeTexture(order),
+          transparent: true,
+          depthTest: false,
+          depthWrite: false,
+        }),
+      );
+      // Always drawn after the fog: the number and the state of a locked unit stay readable.
+      badge.renderOrder = 1000;
+      badge.scale.set(3.4, 3.4, 1);
+      badge.position.set(island.x, 8.6, island.z);
+      this.scene.add(badge);
+      this.orderBadges.push(badge);
+    });
+  }
+
+  /**
+   * Fog over the islands whose unit is still locked, with the same puffs the hex world draws over
+   * its blocked nodes (`fogPuffsOf`): a locked island reads exactly like a blocked node.
+   * `updateSections` rebuilds it, so it leaves the moment the unit unlocks.
+   */
+  private buildIslandFog(sections: ArchipelagoSection[]): void {
+    const texture = Archipelago3dService.getFogTexture();
+    sections.forEach((section, index) => {
+      if (!section.locked) return;
+      const island = this.islands[index];
+      if (!island) return;
+      for (const cloud of fogPuffsOf({
+        x: island.x,
+        z: island.z,
+        dense: true,
+        count: 7,
+        seed: index,
+        spread: 5.5,
+        baseY: 1.8,
+        heightStep: 0.4,
+        scale: 3.2,
+        scaleStep: 0.4,
+      })) {
+        const sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: texture,
+            transparent: true,
+            depthWrite: false,
+            opacity: cloud.opacity,
+            rotation: (cloud.phase * 1.618 * Math.PI) % (Math.PI * 2),
+          }),
+        );
+        sprite.position.set(cloud.bx, cloud.by, cloud.bz);
+        sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
+        this.scene.add(sprite);
+        this.islandFogPuffs.push({
+          sprite,
+          baseX: cloud.bx,
+          baseY: cloud.by,
+          baseZ: cloud.bz,
+          phase: cloud.phase,
+          rotSpeed: cloud.rotSpeed,
+          baseScale: cloud.scale,
+        });
+      }
+    });
+  }
+
+  /** Round badge with the unit number, cached per number (one texture per island, not per frame). */
+  private static getOrderBadgeTexture(order: number): THREE.Texture {
+    const cached = Archipelago3dService.orderBadgeTex.get(order);
+    if (cached) return cached;
+
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.beginPath();
+    ctx.arc(64, 64, 54, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(26, 18, 11, 0.92)';
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#fbbf24';
+    ctx.stroke();
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 62px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(order), 64, 68);
+
+    const texture = new THREE.CanvasTexture(c);
+    Archipelago3dService.orderBadgeTex.set(order, texture);
+    return texture;
+  }
+
+  /** Label of the route's ends, on a wide canvas so the word never shrinks to unreadable. */
+  private static getRouteLabelTexture(text: string, color: string): THREE.Texture {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 160;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = 'rgba(26, 18, 11, 0.86)';
+    ctx.beginPath();
+    // Older canvases have no roundRect: a plain rectangle keeps the label readable instead of
+    // breaking the whole scene.
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(8, 24, 496, 112, 40);
+    else ctx.rect(8, 24, 496, 112);
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.font = 'bold 58px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 82);
+    return new THREE.CanvasTexture(c);
+  }
+
+  private spawnKrakenTentacles(islandX: number, islandZ: number): void {
     const tentacleConfigs = [
       { dx: 5.6, dz: 1.8, scale: 0.25, phase: 0.0, rotY: 0.6 },
       { dx: -4.8, dz: 3.6, scale: 0.23, phase: 1.8, rotY: 2.4 },
       { dx: -2.2, dz: -5.4, scale: 0.24, phase: 3.5, rotY: 4.2 },
     ];
-    try {
-      const tentacleModel = await this.assetCache.load(
-        '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/tentacle.glb',
-      );
-      if (gen !== this.buildGen || !this.running || !this.scene) return;
-      for (const cfg of tentacleConfigs) {
-        const tRoot = SkeletonUtils.clone(tentacleModel) as THREE.Group;
-        tRoot.position.set(islandX + cfg.dx, 0.12, islandZ + cfg.dz);
-        tRoot.scale.setScalar(cfg.scale);
-        tRoot.rotation.y = cfg.rotY;
-        tRoot.traverse(obj => {
-          if ((obj as THREE.Mesh).isMesh) {
-            obj.castShadow = true;
-          }
-        });
-        this.scene.add(tRoot);
-        this.krakenTentacles.push({
-          group: tRoot,
-          baseY: 0.12,
-          phase: cfg.phase,
-        });
+    const tentacleMat = new THREE.MeshStandardMaterial({
+      color: 0x7c3aed,
+      roughness: 0.4,
+      metalness: 0.1,
+    });
+    for (const cfg of tentacleConfigs) {
+      const group = new THREE.Group();
+      group.position.set(islandX + cfg.dx, 0.1, islandZ + cfg.dz);
+      group.scale.setScalar(cfg.scale);
+      group.rotation.y = cfg.rotY;
+      for (let segment = 0; segment < 5; segment++) {
+        const mesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22 - segment * 0.03, 0.25 - segment * 0.03, 0.2, 8),
+          tentacleMat,
+        );
+        mesh.position.set(Math.sin(segment * 0.4) * 0.08, 0.1 + segment * 0.18, 0);
+        mesh.rotation.z = -0.15 * segment;
+        mesh.castShadow = true;
+        group.add(mesh);
       }
-    } catch {
-      if (gen !== this.buildGen || !this.running || !this.scene) return;
-      // Procedural curved tentacle fallback
-      const tentacleMat = new THREE.MeshStandardMaterial({
-        color: 0x7c3aed,
-        roughness: 0.4,
-        metalness: 0.1,
-      });
-      for (const cfg of tentacleConfigs) {
-        const tGroup = new THREE.Group();
-        tGroup.position.set(islandX + cfg.dx, 0.1, islandZ + cfg.dz);
-        tGroup.rotation.y = cfg.rotY;
-        for (let s = 0; s < 5; s++) {
-          const seg = new THREE.Mesh(
-            new THREE.CylinderGeometry((0.18 - s * 0.03) * 0.4, (0.22 - s * 0.03) * 0.4, 0.2, 8),
-            tentacleMat,
-          );
-          seg.position.set(Math.sin(s * 0.4) * 0.08, 0.1 + s * 0.18, 0);
-          seg.rotation.z = -0.15 * s;
-          seg.castShadow = true;
-          tGroup.add(seg);
-        }
-        this.scene.add(tGroup);
-        this.krakenTentacles.push({
-          group: tGroup,
-          baseY: 0.1,
-          phase: cfg.phase,
-        });
-      }
+      this.scene.add(group);
+      this.krakenTentacles.push({ group, baseY: 0.1, phase: cfg.phase });
     }
   }
 
-  // -------------------------------------------------------------
-  // 3D Boat (ship-large.glb) and Navigation
-  // -------------------------------------------------------------
   private setupBoat(): void {
     this.boatGroup = new THREE.Group();
     this.scene.add(this.boatGroup);
@@ -3171,29 +3254,42 @@ export class Archipelago3dService {
 
   private async loadShipModel(): Promise<void> {
     try {
-      // Load the pirate fleet's specific colormap texture (Kenney pirate kit)
-      const textureLoader = new THREE.TextureLoader();
-      const colormapTex = await new Promise<THREE.Texture | null>(resolve => {
-        textureLoader.load(
-          '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
-          tex => {
-            tex.colorSpace = THREE.SRGBColorSpace;
-            tex.flipY = false;
-            resolve(tex);
-          },
-          undefined,
-          () => resolve(null),
+      // Load or reuse the pirate fleet's specific colormap texture
+      let colormapTex = Archipelago3dService.cachedColormapTex;
+      if (!colormapTex) {
+        const textureLoader = new THREE.TextureLoader();
+        colormapTex = await new Promise<THREE.Texture | null>(resolve => {
+          textureLoader.load(
+            '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
+            tex => {
+              tex.colorSpace = THREE.SRGBColorSpace;
+              tex.flipY = false;
+              resolve(tex);
+            },
+            undefined,
+            () => resolve(null),
+          );
+        });
+        if (colormapTex) {
+          Archipelago3dService.cachedColormapTex = colormapTex;
+        }
+      }
+
+      // Load or reuse the parsed 3D ship scene
+      let rawScene = Archipelago3dService.cachedShipScene;
+      if (!rawScene) {
+        const gltf = await this.loadGltfSafe(
+          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
+          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
         );
-      });
+        if (gltf.scene) {
+          Archipelago3dService.cachedShipScene = gltf.scene;
+          rawScene = gltf.scene;
+        }
+      }
+      if (!this.running || !this.scene || !rawScene) return;
 
-      const gltf = await this.loadGltfSafe(
-        '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-        '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-      );
-      if (!this.running || !this.scene) return;
-
-      const shipScene = gltf.scene;
-      if (!shipScene) return;
+      const shipScene = this.cloneShipScene(rawScene);
 
       // Scale and position to align the waterline with the ocean
       shipScene.scale.setScalar(0.28);
@@ -3265,6 +3361,9 @@ export class Archipelago3dService {
     const dt = Math.max(0, rawDt);
     const animDt = this.reducedMotion ? 0 : dt;
 
+    // The zones' portals swirl (HU-58); still with reduced motion
+    for (const core of this.zonePortalCores) core.rotation.z += animDt * 1.4;
+
     // 1. Crystalline Sea Wave Dynamics (Fluid physical movement and sun glints on crests)
     const pos = this.oceanGeom.attributes['position'] as THREE.BufferAttribute;
     const colAttr = this.oceanGeom.attributes['color'] as THREE.BufferAttribute;
@@ -3310,6 +3409,17 @@ export class Archipelago3dService {
         f.sprite.material.rotation += f.rotSpeed * animDt;
       }
 
+      // 2.1 Fog over the islands of the locked units: the same drift as the node fog, so a locked
+      // island breathes like a blocked node. Reduced motion keeps it still, never hides it.
+      for (const f of this.islandFogPuffs) {
+        f.sprite.position.x = f.baseX + Math.sin(t * 0.3 + f.phase) * 0.55;
+        f.sprite.position.y = f.baseY + Math.cos(t * 0.45 + f.phase) * 0.18;
+        f.sprite.position.z = f.baseZ + Math.sin(t * 0.25 + f.phase) * 0.35;
+        const s = f.baseScale * (1 + Math.sin(t * 0.5 + f.phase) * 0.05);
+        f.sprite.scale.set(s * 1.35, s * 0.85, 1);
+        f.sprite.material.rotation += f.rotSpeed * animDt;
+      }
+
       // 3. Windmill blades
       for (const wm of this.windmills) {
         wm.blades.rotation.z += 0.42 * animDt;
@@ -3347,14 +3457,6 @@ export class Archipelago3dService {
         foam.mesh.scale.set(s, 1, s);
         (foam.mesh.material as THREE.MeshBasicMaterial).opacity =
           0.4 + Math.sin(t * 1.8 + foam.phase) * 0.15;
-      }
-
-      // 4.6 Warm golden organic aura pulse on active island
-      for (const isl of this.islands) {
-        if (isl.selectionGroup?.visible) {
-          const pulse = 1.0 + Math.sin(t * 2.2) * 0.035;
-          isl.selectionGroup.scale.set(pulse, 1.0, pulse);
-        }
       }
 
       // 4.8 Space Orbiting mini planets
@@ -3528,6 +3630,11 @@ export class Archipelago3dService {
     // 9. V-shaped water wake
     this.updateWake(t);
 
+    // 10. Unlock celebration ring (gold pulse around a just-unlocked island)
+    this.updateUnlockCelebration(dt);
+
+    // Keep the scene aligned with the local clock without allocating new Three.js colors per frame.
+    this.updateAtmosphereForLocalTime();
     this.renderer.render(this.scene, this.camera);
     this.animId = requestAnimationFrame(this.loop);
   };
@@ -3674,6 +3781,10 @@ export class Archipelago3dService {
     this.camera.position.y += (baseCamY - this.camera.position.y) * 0.08;
     this.camera.position.z += (baseCamZ + camTargetZ - this.camera.position.z) * 0.05;
     this.camera.lookAt(camTargetX, 0, camTargetZ);
+
+    // An unlock celebration owns the framing while it lasts; the follow above takes over again
+    // (smoothly, it is the same easing) the moment it ends.
+    this.applyUnlockCamera(dt);
   }
 
   // -------------------------------------------------------------
@@ -3759,85 +3870,6 @@ export class Archipelago3dService {
     }
   }
 
-  // -------------------------------------------------------------
-  // Creation of Low-Poly Fauna Models (Seagulls, Dolphins and Whale)
-  // -------------------------------------------------------------
-  private createSeagullMesh(): { group: THREE.Group; wingL: THREE.Group; wingR: THREE.Group } {
-    const group = new THREE.Group();
-
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
-      roughness: 0.7,
-      flatShading: true,
-    });
-    const beakMat = new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      roughness: 0.6,
-      flatShading: true,
-    });
-    const wingTipMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      roughness: 0.8,
-      flatShading: true,
-    });
-
-    // Fuselage
-    const bodyGeom = new THREE.ConeGeometry(0.18, 0.95, 4);
-    bodyGeom.rotateX(-Math.PI / 2);
-    const body = new THREE.Mesh(bodyGeom, bodyMat);
-    body.castShadow = true;
-    group.add(body);
-
-    // Yellow beak
-    const beakGeom = new THREE.ConeGeometry(0.07, 0.32, 4);
-    beakGeom.rotateX(-Math.PI / 2);
-    const beak = new THREE.Mesh(beakGeom, beakMat);
-    beak.position.set(0, 0.02, 0.58);
-    group.add(beak);
-
-    // Tail
-    const tailGeom = new THREE.BoxGeometry(0.25, 0.02, 0.35);
-    const tail = new THREE.Mesh(tailGeom, wingTipMat);
-    tail.position.set(0, 0.03, -0.48);
-    group.add(tail);
-
-    // Left wing with pivot at the root
-    const wingL = new THREE.Group();
-    wingL.position.set(-0.12, 0.06, 0.05);
-
-    const wingBladeGeomL = new THREE.BoxGeometry(0.85, 0.025, 0.3);
-    const wingBladeL = new THREE.Mesh(wingBladeGeomL, bodyMat);
-    wingBladeL.position.set(-0.42, 0, 0);
-    wingBladeL.castShadow = true;
-    wingL.add(wingBladeL);
-
-    const tipGeomL = new THREE.BoxGeometry(0.24, 0.026, 0.22);
-    const tipL = new THREE.Mesh(tipGeomL, wingTipMat);
-    tipL.position.set(-0.84, 0, -0.04);
-    wingL.add(tipL);
-
-    group.add(wingL);
-
-    // Right wing with pivot at the root
-    const wingR = new THREE.Group();
-    wingR.position.set(0.12, 0.06, 0.05);
-
-    const wingBladeGeomR = new THREE.BoxGeometry(0.85, 0.025, 0.3);
-    const wingBladeR = new THREE.Mesh(wingBladeGeomR, bodyMat);
-    wingBladeR.position.set(0.42, 0, 0);
-    wingBladeR.castShadow = true;
-    wingR.add(wingBladeR);
-
-    const tipGeomR = new THREE.BoxGeometry(0.24, 0.026, 0.22);
-    const tipR = new THREE.Mesh(tipGeomR, wingTipMat);
-    tipR.position.set(0.84, 0, -0.04);
-    wingR.add(tipR);
-
-    group.add(wingR);
-
-    return { group, wingL, wingR };
-  }
-
   /** Frees the geometries and materials of every mesh under `root`. */
   private disposeMeshes(root: THREE.Object3D): void {
     root.traverse(obj => {
@@ -3852,6 +3884,20 @@ export class Archipelago3dService {
     });
   }
 
+  /** Clones GPU-owned ship resources so disposing one scene cannot invalidate the static GLTF cache. */
+  private cloneShipScene(source: THREE.Group): THREE.Group {
+    const clone = source.clone(true);
+    clone.traverse(obj => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mesh = obj as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+      mesh.geometry = mesh.geometry.clone();
+      mesh.material = Array.isArray(mesh.material)
+        ? mesh.material.map(material => material.clone())
+        : mesh.material.clone();
+    });
+    return clone;
+  }
+
   private async loadGltfSafe(primaryUrl: string, fallbackUrl?: string): Promise<GLTF> {
     try {
       return await this.gltfLoader.loadAsync(primaryUrl);
@@ -3863,386 +3909,26 @@ export class Archipelago3dService {
     }
   }
 
-  private async loadWildlifeModels(): Promise<void> {
-    // 1. Load Dolphins (Dolphin.glb)
-    try {
-      const dolphinGltf = await this.loadGltfSafe(
-        '/assets/roadmap/world-3d/Dolphin.glb',
-        '/assets/roadmap/world-3d/dolphin.glb',
-      );
-      const dolphinClip =
-        THREE.AnimationClip.findByName(dolphinGltf.animations, 'Armature|Swim') ??
-        dolphinGltf.animations[0];
-
-      // Lead Dolphin
-      const d1Root = SkeletonUtils.clone(dolphinGltf.scene) as THREE.Group;
-      d1Root.scale.setScalar(0.26);
-      d1Root.traverse(obj => {
-        if ((obj as THREE.Mesh).isMesh) {
-          obj.castShadow = true;
-          (obj as THREE.Mesh).frustumCulled = false;
-        }
-      });
-      const d1Mixer = new THREE.AnimationMixer(d1Root);
-      if (dolphinClip) {
-        const action = d1Mixer.clipAction(dolphinClip);
-        action.play();
-      }
-      this.wildlifeMixers.push(d1Mixer);
-      this.wildlifeGroup.add(d1Root);
-
-      // Companion Dolphin
-      const d2Root = SkeletonUtils.clone(dolphinGltf.scene) as THREE.Group;
-      d2Root.scale.setScalar(0.24);
-      d2Root.traverse(obj => {
-        if ((obj as THREE.Mesh).isMesh) {
-          obj.castShadow = true;
-          (obj as THREE.Mesh).frustumCulled = false;
-        }
-      });
-      const d2Mixer = new THREE.AnimationMixer(d2Root);
-      if (dolphinClip) {
-        const action = d2Mixer.clipAction(dolphinClip);
-        action.time = 0.5; // Natural rhythmic offset between the pair of dolphins
-        action.play();
-      }
-      this.wildlifeMixers.push(d2Mixer);
-      this.wildlifeGroup.add(d2Root);
-
-      this.dolphins = [
-        {
-          group: d1Root,
-          curve: Archipelago3dService.dolphinCurve1,
-          progress: 0.05,
-          speed: 6.8 / 197.0,
-          timer: 2.0,
-          cycleDuration: 11.5,
-          jumpDuration: 2.2,
-          submergedDuration: 9.3,
-          isLead: true,
-          mixer: d1Mixer,
-        },
-        {
-          group: d2Root,
-          curve: Archipelago3dService.dolphinCurve2,
-          progress: 0.55,
-          speed: 6.4 / 197.0,
-          timer: 8.5,
-          cycleDuration: 13.8,
-          jumpDuration: 2.2,
-          submergedDuration: 11.6,
-          isLead: false,
-          mixer: d2Mixer,
-        },
-      ];
-    } catch (err) {
-      this.logger.warn('[Archipelago3D] Could not load Dolphin.glb:', err);
-    }
-
-    // 2. Load Whale (Whale.glb)
-    try {
-      const whaleGltf = await this.loadGltfSafe(
-        '/assets/roadmap/world-3d/Whale.glb',
-        '/assets/roadmap/world-3d/whale.glb',
-      );
-      const whaleClip =
-        THREE.AnimationClip.findByName(whaleGltf.animations, 'Armature|Swim') ??
-        whaleGltf.animations[0];
-
-      const whaleRoot = SkeletonUtils.clone(whaleGltf.scene) as THREE.Group;
-      whaleRoot.scale.setScalar(0.68);
-      whaleRoot.traverse(obj => {
-        if ((obj as THREE.Mesh).isMesh) {
-          obj.castShadow = true;
-          (obj as THREE.Mesh).frustumCulled = false;
-        }
-      });
-
-      const whaleMixer = new THREE.AnimationMixer(whaleRoot);
-      if (whaleClip) {
-        const action = whaleMixer.clipAction(whaleClip);
-        action.play();
-      }
-      this.wildlifeMixers.push(whaleMixer);
-
-      // Blowhole steam spout integrated into the whale's back
-      const spoutGroup = new THREE.Group();
-      spoutGroup.position.set(0, 0.92, 0.85);
-      spoutGroup.visible = false;
-
-      const spoutParticles: THREE.Mesh[] = [];
-      const spoutPartGeom = new THREE.TetrahedronGeometry(0.18);
-      const spoutPartMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.88,
-      });
-
-      for (let i = 0; i < 20; i++) {
-        const pMesh = new THREE.Mesh(spoutPartGeom, spoutPartMat.clone());
-        spoutGroup.add(pMesh);
-        spoutParticles.push(pMesh);
-      }
-      whaleRoot.add(spoutGroup);
-
-      this.wildlifeGroup.add(whaleRoot);
-
-      this.whale = {
-        group: whaleRoot,
-        spoutGroup,
-        spoutParticles,
-        baseX: 0,
-        baseZ: -2,
-        heading: 0,
-        cycleTimer: 0,
-        mixer: whaleMixer,
-      };
-    } catch (err) {
-      this.logger.warn('[Archipelago3D] Could not load Whale.glb:', err);
-    }
-  }
-
-  private async loadVolcanoModel(): Promise<void> {
-    try {
-      const gltf = await this.loadGltfSafe(
-        '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/volcano.glb',
-      );
-      this.volcanoTemplate = gltf.scene;
-      if (!this.volcanoTemplate) return;
-
-      // Update all volcanoes on the islands that were waiting with a placeholder
-      for (const item of this.volcanoHolders) {
-        item.holder.remove(item.placeholder);
-        if ((item.placeholder as THREE.Mesh).geometry) {
-          (item.placeholder as THREE.Mesh).geometry.dispose();
-        }
-        const vol = SkeletonUtils.clone(this.volcanoTemplate) as THREE.Group;
-        vol.position.set(0, 0.614, 0);
-        vol.scale.setScalar(2.0);
-        vol.traverse(c => {
-          if ((c as THREE.Mesh).isMesh) {
-            c.castShadow = true;
-            c.receiveShadow = true;
-          }
-        });
-        item.holder.add(vol);
-      }
-      this.volcanoHolders = [];
-    } catch (err) {
-      this.logger.warn('[Archipelago3D] Could not load volcano.glb:', err);
-    }
-  }
-
-  private spawnSplashRing(x: number, z: number, maxScale = 2.0): void {
-    const ringGeom = new THREE.RingGeometry(0.25, 0.45, 16);
-    ringGeom.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.82,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(ringGeom, ringMat);
-    mesh.position.set(x, 0.28, z);
-    this.wildlifeGroup.add(mesh);
-    this.splashRings.push({ mesh, life: 0, maxLife: 0.95, maxScale });
-  }
-
+  // -------------------------------------------------------------
+  // Wildlife (seagulls, dolphins and whale)
+  // -------------------------------------------------------------
   private setupWildlife(): void {
-    this.wildlifeGroup = new THREE.Group();
-    this.wildlifeGroup.name = 'wildlife';
-    this.scene.add(this.wildlifeGroup);
-
-    // 1. Seagulls (4 birds in slow, serene and majestic orbital flight)
-    const seagullConfigs = [
-      { cx: -10, cz: -8, r: 14, alt: 11.2, speed: 0.18, angle: 0.0, phase: 0.0 },
-      { cx: -6, cz: -14, r: 17, alt: 12.5, speed: 0.16, angle: 2.2, phase: 1.3 },
-      { cx: 8, cz: 10, r: 15, alt: 11.8, speed: 0.19, angle: 1.1, phase: 2.5 },
-      { cx: 12, cz: 6, r: 18, alt: 13.2, speed: 0.15, angle: 4.0, phase: 3.8 },
-    ];
-
-    this.seagulls = seagullConfigs.map(cfg => {
-      const g = this.createSeagullMesh();
-      this.wildlifeGroup.add(g.group);
-      return {
-        group: g.group,
-        wingL: g.wingL,
-        wingR: g.wingR,
-        orbitCenter: new THREE.Vector2(cfg.cx, cfg.cz),
-        orbitRadius: cfg.r,
-        speed: cfg.speed,
-        altitude: cfg.alt,
-        angle: cfg.angle,
-        phase: cfg.phase,
-      };
-    });
-
-    // 2. Dolphins and Whale with 3D models and skeletal animations (Dolphin.glb and Whale.glb)
-    void this.loadWildlifeModels();
+    this.wildlife?.dispose();
+    this.wildlife = new ArchipelagoWildlife(this.scene, (x, z, t) => this.getWaveHeight(x, z, t));
+    this.wildlife.setup();
   }
 
   private updateWildlife(t: number, dt: number): void {
-    // 0. Update skeletal animation mixers (Dolphin and whale Swim)
-    for (const mixer of this.wildlifeMixers) {
-      mixer.update(dt);
-    }
+    this.wildlife?.update(t, dt);
+  }
 
-    // A. Seagulls: Slow and serene flight with 75% smooth gliding
-    for (const g of this.seagulls) {
-      g.angle += g.speed * dt;
-      const x = g.orbitCenter.x + Math.cos(g.angle) * g.orbitRadius;
-      const z = g.orbitCenter.y + Math.sin(g.angle) * g.orbitRadius;
-      const y = g.altitude + Math.sin(t * 0.6 + g.phase) * 0.35;
+  /** Read-only view for the specs that inspect the procedural fauna. */
+  private get dolphins(): readonly Dolphin[] {
+    return this.wildlife?.dolphins ?? [];
+  }
 
-      g.group.position.set(x, y, z);
-      const tangentX = -Math.sin(g.angle);
-      const tangentZ = Math.cos(g.angle);
-      g.group.rotation.y = Math.atan2(tangentX, tangentZ);
-      g.group.rotation.z = -0.12;
-
-      // Glide most of the time, soft and slow flapping
-      const glideSignal = Math.sin(t * 0.6 + g.phase);
-      if (glideSignal > 0.05) {
-        g.wingL.rotation.z = 0.08;
-        g.wingR.rotation.z = -0.08;
-      } else {
-        const flap = Math.sin(t * 2.8 + g.phase) * 0.32;
-        g.wingL.rotation.z = flap;
-        g.wingR.rotation.z = -flap;
-      }
-    }
-
-    // B. Dolphins: Wide navigation across the 4 corners and desynchronized fluid arc jumps
-    for (const d of this.dolphins) {
-      d.progress = (d.progress + d.speed * dt) % 1.0;
-      const pt = d.curve.getPointAt(d.progress);
-      const tangent = d.curve.getTangentAt(d.progress);
-      const heading = Math.atan2(tangent.x, tangent.z);
-
-      const waveH = this.getWaveHeight(pt.x, pt.z, t);
-
-      d.timer = (d.timer + dt) % d.cycleDuration;
-
-      if (d.timer >= d.submergedDuration) {
-        // In the air: majestic arched parabolic jump with a long range
-        const p = (d.timer - d.submergedDuration) / d.jumpDuration;
-        const jumpH = Math.sin(p * Math.PI) * 2.85;
-        const y = 0.2 + waveH + jumpH;
-
-        d.group.position.set(pt.x, y, pt.z);
-        d.group.rotation.y = heading;
-
-        // Arched pitch that faithfully follows the parabolic trajectory:
-        // - Takeoff: rises with the head tilted toward the sky (~ -41°)
-        // - Zenith (p = 0.5): body perfectly horizontal
-        // - Re-entry (p = 1.0): enters cleanly head-first in a dive (~ +41°)
-        const pitch = -Math.cos(p * Math.PI) * 0.72;
-        d.group.rotation.x = pitch;
-
-        if (p > 0.03 && p < 0.07) {
-          this.spawnSplashRing(pt.x, pt.z, 2.2);
-        } else if (p > 0.93 && p < 0.97) {
-          this.spawnSplashRing(pt.x, pt.z, 2.2);
-        }
-      } else {
-        // Fluid submerged navigation under the water
-        d.group.position.set(pt.x, -0.65 + waveH * 0.4, pt.z);
-        d.group.rotation.y = heading;
-        d.group.rotation.x = 0;
-      }
-    }
-
-    // C. Whale: Majestic dive, double spout and giant tail fin toward the sky
-    if (this.whale) {
-      this.whale.cycleTimer = (this.whale.cycleTimer + dt) % 24;
-      const c = this.whale.cycleTimer;
-
-      const wx = this.whale.baseX + Math.sin(t * 0.12) * 3.5;
-      const wz = this.whale.baseZ + Math.cos(t * 0.12) * 6.5;
-      this.whale.group.position.x = wx;
-      this.whale.group.position.z = wz;
-
-      const velX = Math.cos(t * 0.12) * 3.5;
-      const velZ = -Math.sin(t * 0.12) * 6.5;
-      this.whale.group.rotation.y = Math.atan2(velX, velZ);
-
-      const waveH = this.getWaveHeight(wx, wz, t);
-
-      if (c < 9.0) {
-        // Submerged in the abyss
-        this.whale.group.position.y = -2.8;
-        this.whale.group.rotation.x = 0;
-        this.whale.spoutGroup.visible = false;
-      } else if (c < 12.0) {
-        // Gentle emergence cutting through the waves
-        const progress = (c - 9.0) / 3.0;
-        this.whale.group.position.y = -2.8 + progress * (0.36 + waveH - -2.8);
-        this.whale.group.rotation.x = -(1 - progress) * 0.16;
-        this.whale.spoutGroup.visible = false;
-      } else if (c < 15.5) {
-        // Blowhole steam jet
-        const spoutProg = (c - 12.0) / 3.5;
-        this.whale.group.position.y = 0.36 + waveH;
-        this.whale.group.rotation.x = 0.0;
-
-        this.whale.spoutGroup.visible = true;
-        for (let i = 0; i < this.whale.spoutParticles.length; i++) {
-          const p = this.whale.spoutParticles[i];
-          const partOffset = i / this.whale.spoutParticles.length;
-          const pLife = (spoutProg * 4.0 + partOffset) % 1.0;
-          const py = pLife * 4.6;
-          // Double V-shaped spout
-          const side = i % 2 === 0 ? -1 : 1;
-          const spreadX = side * (0.12 + pLife * 0.6) + Math.sin(i * 1.4) * 0.12;
-          const spreadZ = pLife * 0.3 * Math.cos(i);
-          p.position.set(spreadX, py, spreadZ);
-          const s = (1.0 - pLife * 0.35) * (0.9 + 0.4 * Math.sin(i));
-          p.scale.set(s, s * 1.4, s);
-          (p.material as THREE.MeshBasicMaterial).opacity = Math.max(
-            0,
-            0.88 * (1.0 - pLife * pLife),
-          );
-        }
-
-        if (spoutProg < 0.05) {
-          this.spawnSplashRing(wx, wz, 3.8);
-        }
-      } else if (c < 19.5) {
-        // Dive: head down and tail rises when submerging
-        this.whale.spoutGroup.visible = false;
-        const diveProg = (c - 15.5) / 4.0;
-        this.whale.group.position.y = 0.36 + waveH - diveProg * 3.2;
-        // Head points downward
-        this.whale.group.rotation.x = 0.32 * Math.sin(diveProg * Math.PI);
-
-        if (diveProg > 0.48 && diveProg < 0.54) {
-          this.spawnSplashRing(wx, wz - 1.8, 3.2);
-        }
-      } else {
-        this.whale.group.position.y = -2.8;
-        this.whale.group.rotation.x = 0;
-        this.whale.spoutGroup.visible = false;
-      }
-    }
-
-    // D. Foam rings
-    for (let i = this.splashRings.length - 1; i >= 0; i--) {
-      const ring = this.splashRings[i];
-      ring.life += dt;
-      const prog = ring.life / ring.maxLife;
-
-      if (prog >= 1.0) {
-        this.wildlifeGroup.remove(ring.mesh);
-        ring.mesh.geometry.dispose();
-        (ring.mesh.material as THREE.Material).dispose();
-        this.splashRings.splice(i, 1);
-      } else {
-        const scale = 1.0 + prog * ring.maxScale;
-        ring.mesh.scale.set(scale, scale, scale);
-        (ring.mesh.material as THREE.MeshBasicMaterial).opacity = (1.0 - prog) * 0.82;
-      }
-    }
+  private get whale(): Whale | null {
+    return this.wildlife?.whale ?? null;
   }
 
   // -------------------------------------------------------------
@@ -4300,17 +3986,31 @@ export class Archipelago3dService {
       end.z + Math.cos(target.dockHeading - Math.PI) * 4.2,
     );
 
-    // Central sea channel clear of islands (X around the center)
-    const midZ = (startExit.z + endApproach.z) * 0.5;
-    const canalWaypoint = new THREE.Vector3((startExit.x + endApproach.x) * 0.18, 0.44, midZ);
-
-    const waypoints = [start, startExit, canalWaypoint, endApproach, end];
-    const curve = new THREE.CatmullRomCurve3(waypoints, false, 'catmullrom', 0.25);
-    // Keep every point inside the sea the boat can reach (updateBoatNavigation clamps it there):
-    // a pier near the edge used to put the exit point out of reach.
-    this.autoPilotPath = curve
-      .getPoints(32)
-      .map(p => p.set(Math.max(-47, Math.min(47, p.x)), p.y, Math.max(-32, Math.min(32, p.z))));
+    // Between leaving the origin pier and approaching the target one, a route that goes around
+    // the islands (HU-58): a zone's islet sits behind its unit, so the straight line, or a fixed
+    // channel through the middle, ran the boat into land. The search keeps it inside the sea the
+    // boat can reach (updateBoatNavigation clamps it there).
+    const clampToSea = (p: THREE.Vector3): THREE.Vector3 =>
+      p.set(Math.max(-47, Math.min(47, p.x)), p.y, Math.max(-32, Math.min(32, p.z)));
+    clampToSea(startExit);
+    clampToSea(endApproach);
+    const route = seaRoute(
+      { x: startExit.x, z: startExit.z },
+      { x: endApproach.x, z: endApproach.z },
+      this.islandColliders,
+      { clearance: AUTOPILOT_CLEARANCE, halfX: 47, halfZ: 32 },
+    );
+    const waypoints = [start, ...route.map(p => new THREE.Vector3(p.x, 0.44, p.z)), end];
+    // Straight stretches split every couple of units: the boat eases its heading toward the next
+    // point, so the corners round off by themselves without a curve that could cut into land.
+    this.autoPilotPath = waypoints.flatMap((point, i) => {
+      if (i === 0) return [point];
+      const previous = waypoints[i - 1];
+      const pieces = Math.max(1, Math.ceil(previous.distanceTo(point) / 2));
+      return Array.from({ length: pieces }, (_, k) =>
+        previous.clone().lerp(point, (k + 1) / pieces),
+      );
+    });
     this.autoPilotIndex = 1;
   }
 
@@ -4481,8 +4181,13 @@ export class Archipelago3dService {
 
   destroy(): void {
     this.running = false;
+    this.selectedSectionId = null;
     this.sceneGen++;
     cancelAnimationFrame(this.animId);
+
+    // The ring goes with the scene; its callbacks never run after a teardown.
+    this.unlockCelebration = null;
+    this.unlockCamera = null;
 
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
@@ -4501,23 +4206,9 @@ export class Archipelago3dService {
     }
     this.compassGroup = undefined;
 
-    if (this.wildlifeGroup) {
-      this.disposeMeshes(this.wildlifeGroup);
-      this.wildlifeGroup.clear();
-      this.scene?.remove(this.wildlifeGroup);
-    }
-
-    for (const mixer of this.wildlifeMixers) {
-      mixer.stopAllAction();
-      mixer.uncacheRoot(mixer.getRoot());
-    }
-    this.wildlifeMixers = [];
-    this.seagulls = [];
-    this.dolphins = [];
-    this.whale = null;
-    this.volcanoHolders = [];
+    this.wildlife?.dispose();
+    this.wildlife = null;
     this.volcanoLights = [];
-    this.splashRings = [];
     this.islandColliders = [];
     this.oceanOrigPositions = null;
     this.oceanBaseColors = null;

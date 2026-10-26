@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -21,6 +21,9 @@ const ERROR_KEYS: Record<string, string> = {
 /**
  * Owns the backup-email requests. The profile page is not assembled here;
  * this panel is what gets mounted later, and it keeps the card free of HTTP.
+ * It does not read the profile on creation: the profile page seeds the shared
+ * state with the `/me` it already loaded, and this panel reloads it only after
+ * its own changes.
  */
 @Component({
   selector: 'app-secondary-email-panel',
@@ -33,11 +36,9 @@ const ERROR_KEYS: Record<string, string> = {
       [verified]="state.secondaryVerified()"
       [busy]="busy()"
       [outcome]="outcome()"
-      [googleLinked]="state.googleLinked()"
+      [googleLinked]="googleAsBackup()"
       [googleEmail]="state.googleEmail()"
       [unlinkRequired]="unlinkRequired()"
-      [sentNotice]="sentNotice()"
-      (noticeClosed)="sentNotice.set(null)"
       (opened)="outcome.set(null)"
       (emailSubmit)="request($event)"
       (unlinkAccepted)="request($event, true)"
@@ -53,16 +54,14 @@ export class SecondaryEmailPanelComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
+  /** Google is linked and its address is the backup address; not so when it is the main e-mail. */
+  protected readonly googleAsBackup = computed(
+    () => this.state.googleLinked() && !this.state.googleOnMainEmail(),
+  );
   protected readonly busy = signal(false);
   protected readonly unlinkRequired = signal(false);
   protected readonly outcome = signal<SecondaryEmailResult | null>(null);
-  protected readonly sentNotice = signal<{ email: string; id: number } | null>(null);
   private pendingEmail = '';
-  private noticeSeq = 0;
-
-  constructor() {
-    this.reload();
-  }
 
   request(email: string, acceptGoogleUnlink = false): void {
     this.pendingEmail = email;
@@ -145,13 +144,16 @@ export class SecondaryEmailPanelComponent {
   /** Google already proved this mailbox, so confirm stores it verified and sends no link. */
   private provedByGoogle(email: string): boolean {
     const google = this.state.googleEmail()?.trim().toLowerCase();
-    return this.state.googleLinked() && !!google && email.trim().toLowerCase() === google;
+    return this.googleAsBackup() && !!google && email.trim().toLowerCase() === google;
   }
 
+  /** The link went out: say so in a toast, so the card keeps its size at every step. */
   private showSentNotice(email: string): void {
     if (!email) return;
-    this.noticeSeq += 1;
-    this.sentNotice.set({ email, id: this.noticeSeq });
+    this.toast.success(
+      this.i18n.t('profile.secondaryEmail.sentNoticeTitle'),
+      this.i18n.t('profile.secondaryEmail.sentNoticeText', { email }),
+    );
   }
 
   private reload(): void {

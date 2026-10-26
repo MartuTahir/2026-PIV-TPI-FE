@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { I18nPort } from '../../../../../../core/i18n';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SourceHealthStatus, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import {
   describeHealth,
@@ -7,6 +9,7 @@ import {
   SourceHealthBadgeComponent,
   sourceHealth,
 } from './source-health-badge.component';
+import { tooltipOf } from '../../../../../../testing/tooltip.testing';
 
 /** Stats as an older backend sends them: no health fields. */
 function buildStats(overrides: Partial<SourceIngestionStats> = {}): SourceIngestionStats {
@@ -30,6 +33,81 @@ function buildHealthStats(
 ): SourceIngestionStats {
   return buildStats({ eventsLastHour: 8, errorRatio: 0.01, healthStatus, ...overrides });
 }
+
+describe('describeHealth with the i18n port', () => {
+  function english(): I18nPort {
+    TestBed.configureTestingModule({ providers: [provideEnglishI18n()] });
+    return TestBed.inject(I18nPort);
+  }
+
+  it('describeHealth_english_namesEveryLightInEnglish', () => {
+    // GIVEN
+    const i18n = english();
+    const base: SourceIngestionStats = {
+      sourceTeam: 'T03',
+      lastEventAt: '2026-09-26T10:00:00Z',
+      eventsProcessed: 10,
+      duplicatesDiscarded: 0,
+      deadLettered: 0,
+      stale: false,
+      minutesSinceLastEvent: 3,
+      thresholdMinutes: 15,
+      errorRatio: 0,
+      healthStatus: 'HEALTHY',
+    };
+
+    // WHEN
+    const upToDate = describeHealth(base, i18n);
+    const delayed = describeHealth(
+      { ...base, stale: true, minutesSinceLastEvent: 40, healthStatus: 'STALE' },
+      i18n,
+    );
+    const noEvents = describeHealth(
+      { ...base, lastEventAt: null, minutesSinceLastEvent: null, healthStatus: 'STALE' },
+      i18n,
+    );
+    const withErrors = describeHealth({ ...base, errorRatio: 0.2, healthStatus: 'DEGRADED' }, i18n);
+
+    // THEN
+    expect(upToDate).toEqual({
+      tone: 'success',
+      label: 'Up to date',
+      detail:
+        'Up to date: it received events in the last 15 min and no more than 5% of its events failed.',
+    });
+    expect(delayed.label).toBe('Delayed');
+    expect(delayed.detail).toBe('Delayed: more than 15 min without receiving events.');
+    expect(noEvents.label).toBe('No events');
+    expect(withErrors).toEqual({
+      tone: 'danger',
+      label: 'With errors',
+      detail: 'With errors: more than 5% of the received events failed (historical).',
+    });
+  });
+
+  it('describeHealth_englishWithoutErrorRatio_explainsOnlyTheFreshness', () => {
+    // GIVEN an older backend that sends no error ratio
+    const i18n = english();
+
+    // WHEN
+    const badge = describeHealth(
+      {
+        sourceTeam: 'T03',
+        lastEventAt: '2026-09-26T10:00:00Z',
+        eventsProcessed: 10,
+        duplicatesDiscarded: 0,
+        deadLettered: 0,
+        stale: false,
+        minutesSinceLastEvent: 3,
+        thresholdMinutes: 15,
+      },
+      i18n,
+    );
+
+    // THEN
+    expect(badge.detail).toBe('Up to date: it received events in the last 15 min.');
+  });
+});
 
 describe('describeHealth', () => {
   it('describeHealth_healthy_returnsUpToDateLightWithTheRule', () => {
@@ -153,6 +231,7 @@ describe('SourceHealthBadgeComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [SourceHealthBadgeComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(SourceHealthBadgeComponent);
   });
@@ -170,7 +249,7 @@ describe('SourceHealthBadgeComponent', () => {
     // THEN: the kit links the open tooltip to the button, once
     expect(trigger?.getAttribute('type')).toBe('button');
     expect(trigger?.textContent).toContain('Con errores');
-    const tooltip = element().querySelector('[role="tooltip"]');
+    const tooltip = tooltipOf(trigger);
     expect(tooltip?.textContent).toBe(
       'Con errores: más del 5 % de los eventos recibidos fallaron (histórico).',
     );
@@ -181,7 +260,7 @@ describe('SourceHealthBadgeComponent', () => {
     // GIVEN
     fixture.componentRef.setInput('stats', buildHealthStats('STALE', { stale: true }));
     fixture.detectChanges();
-    expect(element().querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
     const trigger = element().querySelector('button.trigger');
 
     // WHEN
@@ -189,16 +268,14 @@ describe('SourceHealthBadgeComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(element().querySelector('[role="tooltip"]')?.textContent).toBe(
-      'Atrasado: más de 15 min sin recibir eventos.',
-    );
+    expect(tooltipOf(trigger)?.textContent).toBe('Atrasado: más de 15 min sin recibir eventos.');
 
     // WHEN
     trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
 
     // THEN
-    expect(element().querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
   });
 
   it('tooltip_triggerTapped_focusesItSoTheRuleOpensOnTouch', () => {
@@ -213,6 +290,6 @@ describe('SourceHealthBadgeComponent', () => {
 
     // THEN
     expect(document.activeElement).toBe(trigger);
-    expect(element().querySelector('[role="tooltip"]')?.textContent).toContain('Al día');
+    expect(tooltipOf(trigger)?.textContent).toContain('Al día');
   });
 });

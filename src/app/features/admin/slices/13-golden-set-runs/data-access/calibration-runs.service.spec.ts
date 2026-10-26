@@ -1,11 +1,16 @@
 import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { EMPTY, Observable, of } from 'rxjs';
+import { EMPTY, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { CALIBRATION_RUNS_ENDPOINT, CalibrationRunsService } from './calibration-runs.service';
+import {
+  CALIBRATION_RUNS_ENDPOINT,
+  CalibrationRunsService,
+  EVALUATOR_MODELS_ENDPOINT,
+} from './calibration-runs.service';
 
 interface PostCall {
   url: string;
@@ -20,14 +25,17 @@ interface GetCall {
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
+  readonly capturedOptions: ({ parse?: (raw: unknown) => unknown } | undefined)[] = [];
   readonly postCalls: PostCall[] = [];
   readonly getCalls: GetCall[] = [];
   getAnswer: Observable<unknown> = EMPTY;
 
   resource<T>(
     urlOrRequestFn: () => string | HttpResourceRequest | undefined,
+    options?: { parse?: (raw: unknown) => unknown },
   ): HttpResourceRef<T | undefined> {
     this.capturedRequestFns.push(urlOrRequestFn);
+    this.capturedOptions.push(options);
     return {} as HttpResourceRef<T | undefined>;
   }
 
@@ -66,6 +74,19 @@ describe('CalibrationRunsService', () => {
     expect(request.url).toBe(CALIBRATION_RUNS_ENDPOINT);
     expect(CALIBRATION_RUNS_ENDPOINT).toBe('/llm/admin/institutional-calibration/runs');
     expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('createsAFreshContextForEachRunsQuery', () => {
+    service.runsResource();
+    service.runsResource();
+
+    const first = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    const second = httpService.capturedRequestFns[1]() as HttpResourceRequest;
+
+    expect(first.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(second.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(first.context).not.toBe(second.context);
   });
 
   it('starts a run with POST, no body, no case conversion and a fresh Idempotency-Key', () => {
@@ -75,33 +96,47 @@ describe('CalibrationRunsService', () => {
     expect(httpService.postCalls[0].url).toBe(CALIBRATION_RUNS_ENDPOINT);
     expect(httpService.postCalls[0].body).toBeUndefined();
     expect(httpService.postCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(httpService.postCalls[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpService.postCalls[1].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(httpService.postCalls[0].options?.context).not.toBe(
+      httpService.postCalls[1].options?.context,
+    );
     const first = httpService.postCalls[0].options?.headers?.['Idempotency-Key'];
     expect(first).toMatch(/^[0-9a-f-]{36}$/);
     expect(httpService.postCalls[1].options?.headers?.['Idempotency-Key']).not.toBe(first);
   });
 
-  it('loads one run detail by id, skipping the case converter', () => {
-    service.getRun('run-9').subscribe();
+  it('queries one run detail by id, skipping the case converter', () => {
+    service.runResource(() => 'run-9');
 
-    expect(httpService.getCalls[0].url).toBe('/llm/admin/institutional-calibration/runs/run-9');
-    expect(httpService.getCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+
+    expect(request.url).toBe('/llm/admin/institutional-calibration/runs/run-9');
+    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('encodes the run id in the detail URL', () => {
-    service.getRun('run 9/x').subscribe();
+    service.runResource(() => 'run 9/x');
 
-    expect(httpService.getCalls[0].url).toBe(
-      '/llm/admin/institutional-calibration/runs/run%209%2Fx',
-    );
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+
+    expect(request.url).toBe('/llm/admin/institutional-calibration/runs/run%209%2Fx');
+  });
+
+  it('sends no detail request while no run is selected', () => {
+    service.runResource(() => null);
+
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 
   it('flattens the detail of llm-service into one run with its errors by dimension', () => {
-    httpService.getAnswer = of({
+    service.runResource(() => 'run-9');
+
+    const detail = httpService.capturedOptions[0]?.parse?.({
       run: { id: 'run-9', state: 'PASSED', mae_final: 0.4 },
       dimension_errors: { CORRECTNESS: 0.5 },
     });
-    let detail: unknown;
-    service.getRun('run-9').subscribe(value => (detail = value));
 
     expect(detail).toEqual({
       id: 'run-9',
@@ -109,5 +144,34 @@ describe('CalibrationRunsService', () => {
       mae_final: 0.4,
       errors_by_dimension: { CORRECTNESS: 0.5 },
     });
+  });
+
+  it('queries the candidates, the evaluator in use and the calibration target of T07', () => {
+    service.candidatesResource();
+    service.activeEvaluatorResource();
+    service.calibrationTargetResource();
+
+    const urls = httpService.capturedRequestFns.map(fn => (fn() as HttpResourceRequest).url);
+
+    expect(EVALUATOR_MODELS_ENDPOINT).toBe('/llm/admin/evaluator-models');
+    expect(urls).toEqual([
+      '/llm/admin/evaluator-models',
+      '/llm/admin/evaluator-models/active',
+      '/llm/admin/evaluator-models/calibration-target',
+    ]);
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('selects a candidate for calibration and tests its chat, keeping the wire casing', () => {
+    service.selectForCalibration('d 1').subscribe();
+    service.chat('d 1', 'Hola').subscribe();
+
+    expect(httpService.postCalls.map(call => [call.url, call.body])).toEqual([
+      ['/llm/admin/evaluator-models/d%201/select-for-calibration', undefined],
+      ['/llm/admin/evaluator-models/d%201/chat', { message: 'Hola' }],
+    ]);
+    expect(httpService.postCalls[1].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 });

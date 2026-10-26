@@ -26,6 +26,7 @@ import {
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { userErrorMessage } from '../../data-access/http-error.utils';
 import {
   CreateSectionRequest,
   SectionResponse,
@@ -33,6 +34,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
+import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import {
@@ -61,6 +63,7 @@ import {
     GenericPageLoading,
     RichContentComponent,
     SectionFormModalComponent,
+    SectionMarkdownComponent,
     SectionResourcesContainerComponent,
     TPipe,
   ],
@@ -92,11 +95,11 @@ import {
         @if (isLoading()) {
           <!-- The page loading above keeps its live region mounted and shows the state. -->
         } @else if (error()) {
-          <generic-callout tone="red" [title]="'courses.sectionDetail.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.sectionDetail.errorTitle' | t">
             <p>{{ 'courses.sectionDetail.errorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -121,14 +124,22 @@ import {
               }
             </header>
 
-            <app-rich-content
-              class="section-description"
-              [html]="
-                current.description ||
-                current.settings.content.html ||
-                ('courses.sectionCard.noDescription' | t)
-              "
-            />
+            @if (markdownBody(); as markdown) {
+              <app-section-markdown
+                class="section-description"
+                [markdown]="markdown"
+                [topHeadingLevel]="2"
+              />
+            } @else {
+              <app-rich-content
+                class="section-description"
+                [html]="
+                  current.description ||
+                  current.settings.content.html ||
+                  ('courses.sectionCard.noDescription' | t)
+                "
+              />
+            }
             @if (canWrite() || current.accessState !== 'LOCKED') {
               <app-section-resources-container
                 [courseCohortId]="current.courseCohortId"
@@ -344,6 +355,17 @@ export class CohortSectionDetailPageComponent {
       item => item.id === this.sectionId(),
     );
   });
+  /**
+   * The section text when it is shown from `settings.content` and was written in Markdown, so it is
+   * rendered as Markdown here too and not as literal `#` and `**`. A section with a summary keeps
+   * showing the summary first, as before.
+   */
+  readonly markdownBody = computed(() => {
+    const current = this.section();
+    if (!current || current.description) return '';
+    const { format, html } = current.settings.content;
+    return format?.toUpperCase() === 'MARKDOWN' ? html : '';
+  });
   readonly isLoading = computed(() =>
     this.facade.canWrite() ? this.resource.isLoading() : this.sectionsResource.isLoading(),
   );
@@ -422,6 +444,10 @@ export class CohortSectionDetailPageComponent {
       this.openResourceUpload(section);
       return;
     }
+    if (item.id === 'add-repository') {
+      this.openRepositoryBoard(section);
+      return;
+    }
     if (item.id === 'add-subsection' && this.currentDepth() < 5) {
       this.openCreateSubsection();
     }
@@ -456,9 +482,13 @@ export class CohortSectionDetailPageComponent {
           this.isCreateSubsectionOpen.set(false);
           this.sectionsResource.reload();
         },
-        error: () =>
+        error: (error: unknown) =>
           this.subsectionCreateError.set(
-            this.i18n.t('courses.sectionDetail.createSubsectionError'),
+            userErrorMessage(
+              error,
+              this.i18n,
+              this.i18n.t('courses.sectionDetail.createSubsectionError'),
+            ),
           ),
       });
   }
@@ -470,11 +500,22 @@ export class CohortSectionDetailPageComponent {
     );
   }
 
+  /** «Repositorio de GitHub»: chooses what students see of a repository, then back here. */
+  openRepositoryBoard(section: SectionResponse): void {
+    void this.router.navigate(
+      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'repository'],
+      { queryParams: { returnUrl: this.router.url } },
+    );
+  }
+
   openInRoadmap(): void {
     const sec = this.section();
     const cohortId = this.facade.cohort()?.id ?? sec?.courseCohortId;
     if (cohortId && sec) {
-      void this.router.navigate(['/roadmap/play', cohortId, sec.id]);
+      const rawRoadmap: unknown = this.router.parseUrl(this.router.url).queryParams['roadmap'];
+      const roadmapId = typeof rawRoadmap === 'string' && rawRoadmap ? rawRoadmap : undefined;
+      const queryParams = roadmapId ? { roadmap: roadmapId } : undefined;
+      void this.router.navigate(['/roadmap/play', cohortId, sec.id], { queryParams });
     }
   }
 

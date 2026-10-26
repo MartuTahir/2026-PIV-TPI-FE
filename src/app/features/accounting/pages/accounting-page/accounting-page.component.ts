@@ -2,10 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -16,10 +19,11 @@ import {
   GenericButtonStyle,
   GenericCoinDelta,
   GenericEmptyState,
+  GenericIcon,
   GenericItemIcon,
   GenericSectionCard,
+  GenericPageLoading,
   GenericSkeleton,
-  GenericSpinner,
   GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -49,8 +53,13 @@ import {
   equipmentSaveErrorKey,
   toAccountingLoadError,
 } from '../../data-access/accounting-error';
+import type {
+  AccountingLoadError,
+  AccountingLoadErrorKind,
+} from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
+import { courseSwitcherNames } from './course-switcher-names';
 import {
   MovementItemService,
   matchPurchaseOrders,
@@ -65,6 +74,7 @@ import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/w
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import {
   CourseSwitcherComponent,
   SwitchableCourse,
@@ -72,14 +82,42 @@ import {
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
- * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
- * is a 400). The list filters, groups and pages them locally, so it pages only these: when a
- * ledger holds more, `truncatedAt` tells the list to say that the totals and pages are partial.
+ * Movements requested per page, the maximum both history endpoints accept (a larger size is a
+ * 400). The API service reads every page of the period up to `MAX_PAGES_PER_READ`, and the list
+ * filters, groups and pages them locally: only when a ledger holds more than the cap does
+ * `truncatedAt` tell the list to say that the totals and pages are partial.
  */
 const MOVEMENTS_PAGE_SIZE = 100;
 
 /** Movements and auctions the wallet shows before "Ver más" leads to the full list. */
 const RECENT_COUNT = 5;
+
+/** Load failures logged as errors: the service failed or the front sent a bad request. */
+const LOGGED_AS_ERROR: ReadonlySet<AccountingLoadErrorKind> = new Set([
+  'unknown',
+  'unavailable',
+  'client-error',
+]);
+
+/** Set in this browser once the hint to the second row of the wallet was shown. */
+const MORE_BELOW_SEEN_KEY = 'tpi-accounting-more-below-seen';
+
+/** Whether this browser already showed the hint to the second row of the wallet. */
+function moreBelowSeen(): boolean {
+  try {
+    return localStorage.getItem(MORE_BELOW_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markMoreBelowSeen(): void {
+  try {
+    localStorage.setItem(MORE_BELOW_SEEN_KEY, '1');
+  } catch {
+    /* storage blocked: the hint may show again on the next visit */
+  }
+}
 
 /** Section of Economía a route of this page shows. */
 type AccountingView = 'wallet' | 'movements' | 'inventory';
@@ -106,12 +144,13 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericButtonStyle,
     GenericCoinDelta,
     GenericEmptyState,
+    GenericIcon,
     GenericItemIcon,
     GenericSectionCard,
     AccountingLoadErrorComponent,
     CourseSwitcherComponent,
+    GenericPageLoading,
     GenericSkeleton,
-    GenericSpinner,
     GenericSubtitle,
     GenericTitle,
     EconomyInventoryComponent,
@@ -132,14 +171,18 @@ export class AccountingPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly logger = inject(LoggerService);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
 
-  /** Section of the route: the wallet, the full list of movements or the inventory. */
+  /**
+   * Section of the route: the wallet, the full list of movements or the inventory. One route
+   * matches all three (`accountingViewMatcher`), so switching tabs keeps this page and its data.
+   */
   protected readonly view = toSignal(
-    this.route.data.pipe(
-      map((data): AccountingView => (data['view'] as AccountingView | undefined) ?? 'wallet'),
+    this.route.paramMap.pipe(
+      map((params): AccountingView => (params.get('view') as AccountingView | null) ?? 'wallet'),
     ),
     { initialValue: 'wallet' },
   );
@@ -184,14 +227,100 @@ export class AccountingPageComponent {
   });
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
-      const course = this.selected()?.courseName;
+      // The picker's name, so two cohorts of the same subject also read apart in the crumb.
+      const course = this.switcherName();
       return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
     });
+    // The screen never shows the request id: it goes to the logs, where support finds the case.
+    // The effects run after construction, once the errors below are defined.
+    effect(() => this.logLoadError('courses', this.coursesError()));
+    effect(() => this.logLoadError('course', this.courseError()));
+
+    // One page draws the three views, so the window keeps the scroll of the view left behind
+    // (e.g. "Ver más" at the bottom of the wallet): each new view starts at its top.
+    let shownView: AccountingView | null = null;
+    effect(() => {
+      const view = this.view();
+      if (shownView !== null && shownView !== view && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0 });
+      }
+      shownView = view;
+    });
+
+    // The second row of the wallet is still below the screen until the top of its first card
+    // comes in (a little over the bottom edge, where the hint sits). Once the student reaches it,
+    // the hint is done for good.
+    effect(onCleanup => {
+      const row = this.lowerRow()?.nativeElement;
+      if (!row || typeof IntersectionObserver === 'undefined') {
+        this.lowerRowBelow.set(false);
+        // Leaving the wallet after the hint was shown: it does not come back on the way back.
+        this.moreBelowPending.set(!moreBelowSeen());
+        return;
+      }
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          this.lowerRowBelow.set(!entry.isIntersecting && entry.boundingClientRect.top > 0);
+          if (entry.isIntersecting) this.moreBelowPending.set(false);
+        },
+        { rootMargin: '0px 0px -64px 0px' },
+      );
+      observer.observe(row);
+      onCleanup(() => observer.disconnect());
+    });
+    effect(() => {
+      if (this.showMoreBelow()) markMoreBelowSeen();
+    });
   }
-  protected readonly period = signal<MovementPeriod>('3');
+
+  /** First card of the second row of the wallet (the latest movements). */
+  private readonly lowerRow = viewChild<string, ElementRef<HTMLElement>>('lowerRow', {
+    read: ElementRef,
+  });
+  /** True while the second row of the wallet is below the screen. */
+  private readonly lowerRowBelow = signal(false);
+  /** False once the hint has done its job: shown in an earlier visit, or the row was reached. */
+  private readonly moreBelowPending = signal(!moreBelowSeen());
+  /** The hint to the second row: only on the first visit, until the student gets there. */
+  protected readonly showMoreBelow = computed(
+    () => this.moreBelowPending() && this.lowerRowBelow(),
+  );
+
+  /**
+   * Ends the hint once the focus goes into the cards: whoever tabs through them reaches the second
+   * row on their own, and the hint held at the bottom could cover what has the focus.
+   */
+  protected endMoreBelow(): void {
+    this.moreBelowPending.set(false);
+  }
+
+  /** Scrolls to the second row of the wallet and moves the focus there, as the hint goes away. */
+  protected showLowerRow(): void {
+    const row = this.lowerRow()?.nativeElement;
+    if (!row) return;
+    const reduce =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    row.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    row.focus({ preventScroll: true });
+  }
+  /**
+   * Period of the full list. The wallet reads its latest movements and auctions from the same
+   * query, so it goes back to three months whenever the tab changes; the page is kept across
+   * tabs, and the period picked in Movimientos would otherwise narrow the wallet too.
+   */
+  protected readonly period = linkedSignal<AccountingView, MovementPeriod>({
+    source: this.view,
+    computation: () => '3',
+  });
   /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
-  protected readonly rangeFrom = signal('');
-  protected readonly rangeTo = signal('');
+  protected readonly rangeFrom = linkedSignal<AccountingView, string>({
+    source: this.view,
+    computation: () => '',
+  });
+  protected readonly rangeTo = linkedSignal<AccountingView, string>({
+    source: this.view,
+    computation: () => '',
+  });
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('course'))),
@@ -213,9 +342,12 @@ export class AccountingPageComponent {
 
   /** True while the last equipment selection is being saved. */
   protected readonly savingEquipment = signal(false);
-  /** Message key of the last save that did not go through; cleared when the course changes. */
-  protected readonly equipmentError = linkedSignal<string | undefined, string | null>({
-    source: this.courseId,
+  /** Message key of the last save that did not go through; cleared when the course or tab changes. */
+  protected readonly equipmentError = linkedSignal<
+    { courseId: string | undefined; view: AccountingView },
+    string | null
+  >({
+    source: () => ({ courseId: this.courseId(), view: this.view() }),
     computation: () => null,
   });
 
@@ -242,10 +374,17 @@ export class AccountingPageComponent {
     computation: ({ resource }) => resource,
   });
 
-  /** Courses of the picker, in the shape the shared course switcher takes. */
-  protected readonly switchableCourses = computed((): SwitchableCourse[] =>
-    this.data.courses().map(c => ({ id: c.courseId, name: c.courseName })),
-  );
+  /** Courses of the picker, with the dates of the cohorts that share a subject name. */
+  protected readonly switchableCourses = computed((): SwitchableCourse[] => {
+    this.i18n.lang();
+    return courseSwitcherNames(this.i18n, this.data.courses());
+  });
+
+  /** Name of the picked course in the picker: the same one its menu entry shows. */
+  protected readonly switcherName = computed(() => {
+    const id = this.selected()?.courseId;
+    return this.switchableCourses().find(course => course.id === id)?.name ?? '';
+  });
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
   private readonly customRange = computed(() => {
@@ -321,6 +460,17 @@ export class AccountingPageComponent {
     () => !!this.coinsResource.error() || !!this.livesResource.error(),
   );
 
+  /**
+   * Logs a failed read with what support needs to find it in the Accounting logs. Only the
+   * failures nobody expects are errors, the level production emits; the states the page explains
+   * to the student (no account yet, expired session...) are warnings, so they do not flood it.
+   */
+  private logLoadError(read: 'courses' | 'course', error: AccountingLoadError | undefined): void {
+    if (error) {
+      const level = LOGGED_AS_ERROR.has(error.kind) ? 'error' : 'warn';
+      this.logger[level](`[Accounting] The ${read} could not be loaded`, error);
+    }
+  }
   /** Movement whose detail is open in the full list. */
   private readonly openMovement = signal<WalletMovement | null>(null);
   /** True once a purchase was opened: the Mercado orders are only read from then on. */

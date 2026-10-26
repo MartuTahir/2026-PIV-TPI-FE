@@ -27,6 +27,7 @@ import {
   FormQuestion,
   FormSection,
 } from '../../data-access/survey.models';
+import { surveyErrorMessage } from '../../data-access/survey-error-message';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyFrequencyMatrixComponent } from '../../ui/survey-frequency-matrix/survey-frequency-matrix.component';
 import { SurveyHeaderComponent } from '../../ui/survey-header/survey-header.component';
@@ -236,11 +237,12 @@ export class SurveyRespondPageComponent implements OnInit {
   readonly answers = signal<Record<string, AnswerSubmission>>({});
 
   readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
     const f = this.form();
     if (!f?.sections) return [];
     return f.sections.map((s, idx) => ({
       id: s.sectionId,
-      label: s.title || `Sección ${idx + 1}`,
+      label: s.title || this.i18n.t('surveys.respond.sectionLabel', { n: idx + 1 }),
     }));
   });
 
@@ -311,7 +313,7 @@ export class SurveyRespondPageComponent implements OnInit {
   loadForm(): void {
     const id = this.cohortId();
     if (!id) {
-      this.loadError.set('Identificador de cohorte no especificado.');
+      this.loadError.set(this.i18n.t('surveys.respond.noCohort'));
       this.loading.set(false);
       return;
     }
@@ -324,8 +326,8 @@ export class SurveyRespondPageComponent implements OnInit {
         this.form.set(data);
         this.loading.set(false);
       },
-      error: () => {
-        this.loadError.set('No se pudo cargar la evaluación de la cohorte.');
+      error: (err: unknown) => {
+        this.loadError.set(surveyErrorMessage(err, this.i18n, 'surveys.respond.loadError'));
         this.loading.set(false);
       },
     });
@@ -408,16 +410,16 @@ export class SurveyRespondPageComponent implements OnInit {
     this.surveysService.submitResponses(this.cohortId(), { answers: answersList }).subscribe({
       next: () => {
         this.toast.success(
-          '¡Encuesta enviada con éxito!',
-          'Muchas gracias por tu evaluación. Has completado todas las encuestas obligatorias.',
+          this.i18n.t('surveys.respond.successToastTitle'),
+          this.i18n.t('surveys.respond.successAllToastBody'),
         );
         void this.router.navigate(['/dashboard']);
       },
-      error: () => {
+      error: (err: unknown) => {
         this.submitting.set(false);
         this.toast.error(
-          'Error al enviar la evaluación',
-          'Por favor verifica que todas las preguntas obligatorias estén respondidas e intenta nuevamente.',
+          this.i18n.t('surveys.respond.errorToastTitle'),
+          surveyErrorMessage(err, this.i18n, 'surveys.respond.errorToastBody'),
         );
       },
     });
