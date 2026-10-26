@@ -153,7 +153,7 @@ describe('DomainDetailPageComponent', () => {
 
     expect(component2).toBe(component1);
     expect(component2.targetDomain()).toBe('evaluator');
-    expect(harness.routeNativeElement?.textContent).toContain('Evaluador');
+    expect(harness.routeNativeElement?.textContent).toContain('Evaluador Tutor');
   });
 
   it('shows not-found state when the domain route parameter is invalid', async () => {

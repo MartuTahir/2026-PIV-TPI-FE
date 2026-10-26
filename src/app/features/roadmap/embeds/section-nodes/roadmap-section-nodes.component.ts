@@ -1,4 +1,4 @@
-import { DOCUMENT, Location } from '@angular/common';
+﻿import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -233,6 +233,7 @@ export type ResourceTarget = 'file' | 'html';
     GenericIcon,
     GenericModal,
     GenericTitle,
+    NgTemplateOutlet,
     TPipe,
   ],
   providers: [DragAutoScrollService],
@@ -297,6 +298,30 @@ export class RoadmapSectionNodesComponent {
   readonly openResource = output<string>();
   /** A resource was published from the inline node editor; the host refreshes its resource list. */
   readonly resourceUploaded = output<void>();
+  /**
+   * What an expandable resource shows under its row, drawn by the embedding page: the roadmap only
+   * opens and closes it. Without it, an expandable resource opens like any file.
+   */
+  readonly resourceDetail = input<TemplateRef<{ $implicit: SectionResource }> | null>(null);
+  /** Ids of the expandable resources open under their row; all start closed. */
+  readonly expandedResources = signal<ReadonlySet<string>>(new Set());
+
+  /** Whether the title of a resource opens its detail under the row instead of the resource. */
+  expands(resource: SectionResource): boolean {
+    return !!resource.expandable && !!this.resourceDetail();
+  }
+
+  /** Opens a file through Courses, or opens and closes the detail of an expandable one. */
+  pickResource(resource: SectionResource): void {
+    if (!this.expands(resource)) {
+      this.openResource.emit(resource.id);
+      return;
+    }
+    const next = new Set(this.expandedResources());
+    if (next.has(resource.id)) next.delete(resource.id);
+    else next.add(resource.id);
+    this.expandedResources.set(next);
+  }
 
   /** Files and links of a unit, read from Courses: a reading node links to one of them. */
   readonly materialsOf = (sectionId: string): ReturnType<RoadmapStore['materialChoicesOf']> =>
@@ -489,7 +514,7 @@ export class RoadmapSectionNodesComponent {
   private pressedOnActions = false;
   onRowMouseDown(event: MouseEvent): void {
     this.pressedOnActions = !!(event.target as HTMLElement | null)?.closest(
-      '.node-actions, .dependency-chip',
+      '.node-actions, .node-detail, .dependency-chip',
     );
   }
 

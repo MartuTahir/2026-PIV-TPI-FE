@@ -330,7 +330,7 @@ describe('ParameterCatalogPageComponent', () => {
         {
           param_key: 'backoffice.legacy',
           name: 'Legacy setting',
-          parameter_type: 'SYSTEM',
+          parameter_type: 'COURSE',
           value_type: 'STRING',
           default_value: '',
           readiness: 'READY',
@@ -362,7 +362,7 @@ describe('ParameterCatalogPageComponent', () => {
         {
           param_key: 't12.current',
           name: 'Current',
-          parameter_type: 'SYSTEM',
+          parameter_type: 'COURSE',
           value_type: 'INTEGER',
           default_value: 1,
           readiness: 'READY',
@@ -372,7 +372,7 @@ describe('ParameterCatalogPageComponent', () => {
         {
           param_key: 't12.old',
           name: 'Old',
-          parameter_type: 'SYSTEM',
+          parameter_type: 'COURSE',
           value_type: 'INTEGER',
           default_value: 1,
           readiness: 'READY',
@@ -391,6 +391,32 @@ describe('ParameterCatalogPageComponent', () => {
       parameters: [],
     });
     expect(page.capabilityCatalogVersion()).toBeNull();
+  });
+
+  it('leaves out the system capabilities: the catalog is for course parameters', async () => {
+    await createFixture();
+    const page = fixture.componentInstance;
+    page.openCreateDrawer();
+    const capability = (param_key: string, parameter_type: 'COURSE' | 'SYSTEM'): object => ({
+      param_key,
+      name: param_key,
+      parameter_type,
+      value_type: 'INTEGER',
+      default_value: 1,
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    });
+    capabilitiesResource.setValue({
+      owner_microservice: 'T12_BACKOFFICE',
+      catalog_version: 1,
+      parameters: [
+        capability('t12.course.limit', 'COURSE'),
+        capability('t12.system.flag', 'SYSTEM'),
+      ],
+    } as never);
+
+    expect(page.capabilities().map(item => item.param_key)).toEqual(['t12.course.limit']);
   });
 
   it('reports a capabilities lookup failure when the transport fails', async () => {
@@ -720,10 +746,41 @@ describe('ParameterCatalogPageComponent', () => {
     pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
 
-    expect(modal()?.parameter()).toEqual({ key: 'PAR-01', value: 10, version: 1 });
+    expect(modal()?.parameter()).toEqual({
+      key: 'PAR-01',
+      value: 10,
+      version: 1,
+      name: 'Intentos diarios',
+      isDynamic: false,
+      valueType: 'INTEGER',
+    });
     expect(
       element().querySelector<HTMLInputElement>('input[aria-label="Nuevo valor numérico"]')?.value,
     ).toBe('10');
+  });
+
+  it('should keep the name, dynamic flag and value type of a dynamic parameter when editing it', async () => {
+    await createFixture();
+
+    fixture.componentInstance.openEditModal({
+      key: 't10.rules.enabled',
+      name: 'Rules enabled',
+      value: true,
+      version: 3,
+      status: 'CONFIRMED',
+      valueType: 'BOOLEAN',
+      dynamic: true,
+    } as never);
+    fixture.detectChanges();
+
+    expect(modal()?.parameter()).toEqual({
+      key: 't10.rules.enabled',
+      name: 'Rules enabled',
+      value: true,
+      version: 3,
+      isDynamic: true,
+      valueType: 'BOOLEAN',
+    });
   });
 
   it('should open the modal for an enabled parameter that was previously external', async () => {
