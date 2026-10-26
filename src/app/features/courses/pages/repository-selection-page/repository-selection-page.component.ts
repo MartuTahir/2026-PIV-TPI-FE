@@ -273,18 +273,42 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     const token = (this.showsToken() ? this.token().trim() : '') || undefined;
     this.loadingPreview.set(true);
     this.previewError.set('');
+    const requestedUrl = this.url();
     this.contents
       .previewRepository(section.courseCohortId, externalUrl, token)
       .pipe(finalize(() => this.loadingPreview.set(false)))
       .subscribe({
-        next: preview => this.showPreview(preview),
+        next: preview => {
+          // An answer for a link the professor already changed is not this repository's tree.
+          if (this.url() !== requestedUrl) return;
+          this.showPreview(preview);
+        },
         error: (error: unknown) => {
+          if (this.url() !== requestedUrl) return;
           this.previewError.set(
             this.errorMessage(error, 'courses.repositorySelection.previewError'),
           );
           this.revealTokenIfPrivate(error);
         },
       });
+  }
+
+  /**
+   * Another link is another repository: the tree, what was chosen and the error of the previous
+   * one go away, so a public repository read before never stays on screen for a private one. The
+   * token goes too: it was for the other repository, and the field hides again until the new one
+   * says it is private.
+   */
+  changeUrl(value: string): void {
+    if (value === this.url()) return;
+    this.url.set(value);
+    if (this.editing()) return;
+    this.preview.set(null);
+    this.selected.set(new Set());
+    this.initialSelected.set(new Set());
+    this.previewError.set('');
+    this.requiresToken.set(false);
+    this.token.set('');
   }
 
   selectAll(): void {
@@ -308,7 +332,8 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     if (!section || !this.canSave() || this.titleError()) return;
     this.saving.set(true);
     this.saveError.set('');
-    const token = this.token().trim() || undefined;
+    // Only a repository that asked for it gets the token, as in the preview: a public one never.
+    const token = (this.showsToken() ? this.token().trim() : '') || undefined;
     const rules = this.rules();
     const contentId = this.contentId();
     const request: Observable<CourseContent> = contentId

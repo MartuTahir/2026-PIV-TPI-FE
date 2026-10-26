@@ -80,7 +80,7 @@
                 [value]="url()"
                 [error]="urlError()"
                 [disabled]="saving() || loadingPreview()"
-                (valueChange)="url.set($event)"
+                (valueChange)="changeUrl($event)"
               />
             </div>
           </div>

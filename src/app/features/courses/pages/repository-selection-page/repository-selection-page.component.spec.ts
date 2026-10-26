@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastService } from '@2026-p4-fe/ui';
@@ -174,6 +174,35 @@ describe('RepositorySelectionPageComponent', () => {
       expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/courses/c1/general');
     });
 
+    it('never sends a leftover token with a public repository', () => {
+      host();
+      page.title.set('Mock services');
+      page.changeUrl('https://github.com/utn/privado');
+      page.token.set('algo que no es un token');
+      page.changeUrl('https://github.com/tomas-rago/mock-services');
+      expect(page.token()).toBe('');
+
+      page.token.set('autocompletado del navegador');
+      page.loadPreview();
+      page.save();
+
+      expect(service.previewRepository).toHaveBeenLastCalledWith(
+        'c1',
+        'https://github.com/tomas-rago/mock-services',
+        undefined,
+      );
+      expect(service.publish).toHaveBeenCalledWith(
+        'c1',
+        {
+          type: 'GITHUB_REPO',
+          title: 'Mock services',
+          url: 'https://github.com/tomas-rago/mock-services',
+          includePaths: [],
+        },
+        's1',
+      );
+    });
+
     it('sends the token of a private repository and never publishes without a title', () => {
       host();
       page.url.set('https://github.com/utn/tp');
@@ -251,6 +280,43 @@ describe('RepositorySelectionPageComponent', () => {
         'https://github.com/utn/tp',
         TOKEN,
       );
+    });
+
+    it('drops the tree of a public repository when the link changes to a private one', () => {
+      host();
+      page.changeUrl('https://github.com/utn/publico');
+      page.loadPreview();
+      expect(host().textContent).toContain('3 de 3 archivos elegidos');
+
+      page.changeUrl('https://github.com/utn/privado');
+
+      expect(page.preview()).toBeNull();
+      expect(page.selected().size).toBe(0);
+      expect(page.canSave()).toBe(false);
+      expect(host().textContent).not.toContain('3 de 3 archivos elegidos');
+
+      service.preview = (): Observable<RepositoryPreview> =>
+        throwError(
+          () =>
+            new HttpErrorResponse({ status: 404, error: { code: 'COURSE_REPOSITORY_NOT_FOUND' } }),
+        );
+      page.loadPreview();
+      expect(page.preview()).toBeNull();
+      expect(page.requiresToken()).toBe(true);
+    });
+
+    it('ignores the tree of a link the professor already changed', () => {
+      const late = new Subject<RepositoryPreview>();
+      service.preview = (): Observable<RepositoryPreview> => late;
+      host();
+      page.changeUrl('https://github.com/utn/publico');
+      page.loadPreview();
+
+      page.changeUrl('https://github.com/utn/privado');
+      late.next(PREVIEW);
+      late.complete();
+
+      expect(page.preview()).toBeNull();
     });
 
     it('keeps the token field hidden for other failures', () => {
