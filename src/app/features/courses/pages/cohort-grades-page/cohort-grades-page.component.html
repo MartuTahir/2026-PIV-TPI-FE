@@ -56,14 +56,14 @@
         [challengeOptions]="challengeOptions()"
         [(search)]="search"
         [(groupId)]="groupId"
-        [(challengeId)]="challengeId"
+        [challengeId]="challengeFilter()"
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
         [correctionsLink]="correctionsLink()"
         [submissionItems]="submissionItems()"
+        (challengeChange)="setChallengeFilter($event)"
         (submissionsRequested)="openSubmissions($event)"
         (exportRequested)="exportCsv()"
-        (challengeChange)="challengeId.set($event)"
       />
 
       <div class="results" #results tabindex="-1">
@@ -159,7 +159,7 @@
           [breakdown]="breakdownData()"
           [columns]="columns()"
           [cohortId]="cohortId()"
-          [expandedChallengeId]="challengeId() ?? null"
+          [expandedChallengeId]="challengeFilter() || null"
           (retry)="retryBreakdown()"
         />
       </generic-drawer>

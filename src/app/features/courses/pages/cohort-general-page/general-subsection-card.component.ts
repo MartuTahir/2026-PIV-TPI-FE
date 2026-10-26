@@ -493,7 +493,9 @@ export class GeneralSubsectionCardComponent {
    */
   contentActionItems(canAddSubsection: boolean, hasUnit = true): GenericMenuItem[] {
     this.i18n.lang();
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), hasUnit);
+    const items = buildContentActionItems(canAddSubsection, key => this.i18n.t(key), hasUnit);
+    // A repository is a content of Courses: a roadmap of its own publishes none.
+    return this.roadmapOnly() ? items.filter(item => item.id !== 'add-repository') : items;
   }
 
   onContentAction(

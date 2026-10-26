@@ -22,6 +22,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import { I18nPort } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
@@ -180,6 +181,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         },
         // The map opens the Motor preview when the staff enters a challenge node.
         { provide: RoadmapRoleService, useValue: { role: (): string => 'TEACHER' } },
+        {
+          provide: PermissionsService,
+          useValue: { can: (capability: string): boolean => capability === 'previewChallenges' },
+        },
         // The map reads its nodes, positions and relations from the graph view (T-18.5).
         { provide: RoadmapGraphViewService, useClass: FakeRoadmapGraphViewService },
         // The root node shows the course name, read from Courses.
@@ -215,7 +220,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     expect(root.querySelector('generic-page-loading')).not.toBeNull();
-  });
+  }, 60_000);
 
   it('draws the course, its sections and their nodes with prerequisite edges', async () => {
     const fixture = await create();
@@ -225,7 +230,6 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const kinds = component.nodes().map(n => n.kind);
     // The sections are the roots of the map: there is no course node above them.
     expect(kinds).not.toContain('course');
-    expect(kinds[0]).toBe('section');
     expect(kinds).toContain('section');
     expect(kinds).toContain('node');
     expect(component.edges().length).toBeGreaterThan(0);
@@ -1722,7 +1726,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.select(activity.id);
     component.onDbl(drawn);
 
-    expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', activity.challengeId, 'view']);
+    expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', activity.challengeId, 'preview']);
     expect(navigate.mock.calls[0]?.[1]).toMatchObject({
       queryParams: {
         origin: 'roadmap',

@@ -35,6 +35,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   countIsInvalid,
   countOf,
+  dateTimeFieldValue,
   localDateTimeToIso,
   windowClosesBeforeItOpens,
 } from '../entity-editor-dialog/editor-mappers';
@@ -396,6 +397,10 @@ const NODE_NAME_MIN = 2;
       @if (activeStepId() === 'detail') {
         <div class="pane">
           <h3>{{ 'nodeWizard.detailIntro' | t }}</h3>
+          <!-- Scope of what is created here: the node of this course, not the Motor's challenge. -->
+          <generic-callout tone="info" [title]="'entityEditor.scopeTitle' | t">
+            {{ 'entityEditor.scopeBody' | t }}
+          </generic-callout>
           <generic-input
             [label]="'nodeWizard.name' | t"
             [placeholder]="'nodeWizard.namePlaceholder' | t"
@@ -596,7 +601,6 @@ const NODE_NAME_MIN = 2;
                 [label]="'entityEditor.availableFrom' | t"
                 [hint]="'entityEditor.windowHint' | t"
                 [dateLabel]="'entityEditor.date' | t"
-                [max]="availableUntilField()"
                 [(value)]="availableFromField"
               />
               <generic-date-time-field
@@ -613,7 +617,6 @@ const NODE_NAME_MIN = 2;
                   type="number"
                   inputmode="numeric"
                   [label]="'entityEditor.allowedRetries' | t"
-                  [hint]="'entityEditor.allowedRetriesHint' | t"
                   [error]="retriesError()"
                   [(value)]="allowedRetriesField"
                 />
@@ -621,7 +624,6 @@ const NODE_NAME_MIN = 2;
                   type="number"
                   inputmode="numeric"
                   [label]="'entityEditor.timeLimit' | t"
-                  [hint]="'entityEditor.timeLimitHint' | t"
                   [error]="timeLimitError()"
                   [(value)]="timeLimitField"
                 />
@@ -943,9 +945,12 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly livesPolicy = signal<'STANDARD' | 'RECOVERY'>('STANDARD');
   /** Whether the new node uses the platform AI; locked off while the course has the AI disabled. */
   readonly usesAi = signal(false);
-  /** Availability window and challenge limits, as the node editor asks them (T-41.2). */
-  readonly availableFromField = signal('');
-  readonly availableUntilField = signal('');
+  /**
+   * Availability window and challenge limits, as the node editor asks them (T-41.2). A new node is
+   * available from today; emptying the field leaves it without a start bound.
+   */
+  readonly availableFromField = signal(dateTimeFieldValue());
+  readonly availableUntilField = signal(dateTimeFieldValue(undefined, 7));
   readonly allowedRetriesField = signal('');
   readonly timeLimitField = signal('');
 
@@ -1609,9 +1614,10 @@ export class NodeCreationWizardComponent implements OnInit {
       usesAi: this.aiAllowed() ? this.usesAi() : false,
       availableFrom: localDateTimeToIso(this.availableFromField()),
       availableUntil: localDateTimeToIso(this.availableUntilField()),
-      // Retries and the time limit only make sense for a challenge: absent lets the Motor decide.
-      allowedRetries: theory ? undefined : countOf(this.allowedRetriesField()),
-      timeLimitMinutes: theory ? undefined : countOf(this.timeLimitField()),
+      // Retries and the time limit only make sense for a challenge: absent lets the Motor decide,
+      // and an empty field is absent, never a zero or a "no change" placeholder.
+      allowedRetries: theory ? undefined : (countOf(this.allowedRetriesField()) ?? undefined),
+      timeLimitMinutes: theory ? undefined : (countOf(this.timeLimitField()) ?? undefined),
     };
     this.completed.emit({
       sectionId: this.sectionId(),

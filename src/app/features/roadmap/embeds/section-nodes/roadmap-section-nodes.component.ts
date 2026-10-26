@@ -1,4 +1,4 @@
-import { DOCUMENT, Location } from '@angular/common';
+﻿import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -42,6 +42,11 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
+  CatalogManageService,
+  mapOffer,
+} from '../../../marketplace/data-access/catalog-manage.service';
+import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
 } from '../../../challenges/utils/challenge-authoring-context.util';
@@ -74,6 +79,11 @@ import {
   XP_BY_DIFFICULTY,
 } from '../../data-access/roadmap/roadmap.models';
 import { combinedRuleOf, describeRuleTree, isRuleGroup } from '../../domain/rule-tree';
+import {
+  NO_PREREQUISITE_OPTIONS,
+  prerequisiteOptionsOf,
+  type PrerequisiteOptions,
+} from '../../domain/prerequisite-options';
 import {
   connectionsWithoutBoundary,
   nodeRuleCandidates,
@@ -233,6 +243,7 @@ export type ResourceTarget = 'file' | 'html';
     GenericIcon,
     GenericModal,
     GenericTitle,
+    NgTemplateOutlet,
     TPipe,
   ],
   providers: [DragAutoScrollService],
@@ -258,6 +269,15 @@ export class RoadmapSectionNodesComponent {
   private readonly feedback = inject(SaveFeedbackService);
   /** Motor challenge pool (HU-47) read for the assistant. */
   readonly challengePoolStore = inject(ChallengePoolStore);
+  private readonly marketCatalog = inject(CatalogManageService);
+  private readonly marketOffers = this.marketCatalog.catalogResource(
+    () => this.store.courseCohortId() ?? undefined,
+  );
+  /** Offers of the course catalog, with the name and effect the teacher picks from. */
+  readonly itemOffers = computed<CourseCatalogManageOffer[]>(() => {
+    if (this.marketOffers.error()) return [];
+    return (this.marketOffers.value() ?? []).map(mapOffer);
+  });
   private readonly drafts = inject(NodeDraftStorage);
   private readonly toast = inject(ToastService);
 
@@ -297,6 +317,30 @@ export class RoadmapSectionNodesComponent {
   readonly openResource = output<string>();
   /** A resource was published from the inline node editor; the host refreshes its resource list. */
   readonly resourceUploaded = output<void>();
+  /**
+   * What an expandable resource shows under its row, drawn by the embedding page: the roadmap only
+   * opens and closes it. Without it, an expandable resource opens like any file.
+   */
+  readonly resourceDetail = input<TemplateRef<{ $implicit: SectionResource }> | null>(null);
+  /** Ids of the expandable resources open under their row; all start closed. */
+  readonly expandedResources = signal<ReadonlySet<string>>(new Set());
+
+  /** Whether the title of a resource opens its detail under the row instead of the resource. */
+  expands(resource: SectionResource): boolean {
+    return !!resource.expandable && !!this.resourceDetail();
+  }
+
+  /** Opens a file through Courses, or opens and closes the detail of an expandable one. */
+  pickResource(resource: SectionResource): void {
+    if (!this.expands(resource)) {
+      this.openResource.emit(resource.id);
+      return;
+    }
+    const next = new Set(this.expandedResources());
+    if (next.has(resource.id)) next.delete(resource.id);
+    else next.add(resource.id);
+    this.expandedResources.set(next);
+  }
 
   /** Files and links of a unit, read from Courses: a reading node links to one of them. */
   readonly materialsOf = (sectionId: string): ReturnType<RoadmapStore['materialChoicesOf']> =>
@@ -343,6 +387,16 @@ export class RoadmapSectionNodesComponent {
   });
 
   readonly editing = signal<Editing | null>(null);
+  /**
+   * What the rule of the node being edited can require: every mandatory node of the course, plus
+   * every unit and subsection. Recomputed only when the roadmap or the open node changes.
+   */
+  readonly editingRuleOptions = computed<PrerequisiteOptions>(() => {
+    const nodeId = this.editing()?.nodeId;
+    return nodeId
+      ? prerequisiteOptionsOf(this.store.sections(), this.store.connections(), nodeId)
+      : NO_PREREQUISITE_OPTIONS;
+  });
   readonly wizardSectionId = signal<string | null>(null);
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly wizardSaving = signal(false);
@@ -489,7 +543,7 @@ export class RoadmapSectionNodesComponent {
   private pressedOnActions = false;
   onRowMouseDown(event: MouseEvent): void {
     this.pressedOnActions = !!(event.target as HTMLElement | null)?.closest(
-      '.node-actions, .dependency-chip',
+      '.node-actions, .node-detail, .dependency-chip',
     );
   }
 
@@ -1742,7 +1796,17 @@ export class RoadmapSectionNodesComponent {
           saveEffects();
           return;
         }
-        this.store.updateRules(nodeId, r.ruleMode ?? 'AND', [...r.ruleIds], saveEffects);
+        // The same write the rules editor and the map use: the tree when the rule has groups, the
+        // flat rule otherwise, so a group built in this dialog reaches the backend as a group.
+        this.store.saveRules(
+          nodeId,
+          {
+            mode: r.ruleMode ?? 'AND',
+            prerequisiteIds: [...r.ruleIds],
+            ...(r.rule ? { rule: r.rule } : {}),
+          },
+          saveEffects,
+        );
       };
       const saveEffects = (): void => {
         const effects = r.allowedItemEffects;

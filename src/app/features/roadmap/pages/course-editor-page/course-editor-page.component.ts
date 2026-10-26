@@ -24,20 +24,29 @@ import {
 } from '../../data-access/mentor/course-mentor.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapCourseStatusComponent } from '../../embeds/course-status/roadmap-course-status.component';
+import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { MentorEditorComponent } from '../../ui/mentor-editor/mentor-editor.component';
+import { StreakComponent } from '../../ui/streak/streak.component';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /** Tabs of the course editor (T-69.2), plus the roadmaps of the course (T-57.3). */
-type EditorTab = 'nodes' | 'graph' | 'roadmaps' | 'guide';
-
-/** Tabs shown in the router outlet, as opposed to the guide, which is a query parameter. */
-type OutletTab = Exclude<EditorTab, 'guide'>;
+type EditorTab = 'nodes' | 'graph' | 'roadmaps' | 'guide' | 'badges';
 
 /** Child route of the roadmaps tab (T-57.3). */
 const ROADMAPS_PATH = 'roadmaps';
 
 /** Child route of the unified graph editor tab. */
 const GRAPH_PATH = 'graph';
+
+/** Child route of the badges tab; it reuses the existing badge catalog page. */
+const BADGES_PATH = 'badges';
+
+/** Child route of each tab that has its own page in the outlet; the nodes map is `map`. */
+const TAB_PATHS: Readonly<Record<string, string>> = {
+  roadmaps: ROADMAPS_PATH,
+  graph: GRAPH_PATH,
+  badges: BADGES_PATH,
+};
 
 /** Value of `?tab=` that opens the guide tab. */
 const GUIDE_TAB_PARAM = 'guia';
@@ -65,7 +74,9 @@ function isRoadmapTab(id: string): boolean {
     RouterLink,
     RouterOutlet,
     RoadmapCourseStatusComponent,
+    LevelHudComponent,
     MentorEditorComponent,
+    StreakComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -129,7 +140,13 @@ export class CourseEditorPageComponent {
    * Tab of the page: the nodes map (default, as «Ver mapa» always opened), the roadmaps of the
    * course (T-57.3) or the guide (T-69.2).
    */
-  readonly activeTab = computed<EditorTab>(() => (this.guideQuery() ? 'guide' : this.outletTab()));
+  readonly activeTab = computed<EditorTab>(() => {
+    if (this.guideQuery()) return 'guide';
+    if (this.childPath() === ROADMAPS_PATH) return 'roadmaps';
+    if (this.childPath() === GRAPH_PATH) return 'graph';
+    if (this.childPath() === BADGES_PATH) return 'badges';
+    return 'nodes';
+  });
 
   /**
    * A non-primary roadmap is open on a tab that edits it (nodes or graph): the page says so and
@@ -137,19 +154,15 @@ export class CourseEditorPageComponent {
    */
   readonly showOtherRoadmap = computed(() => !!this.roadmapId() && isRoadmapTab(this.activeTab()));
 
-  /** Tab whose child route fills the outlet, even while the guide covers it. */
-  readonly outletTab = computed<OutletTab>(() => {
-    const path = this.childPath();
-    if (path === ROADMAPS_PATH) return 'roadmaps';
-    if (path === GRAPH_PATH) return 'graph';
-    return 'nodes';
-  });
+  /** Tab whose route panel is in the outlet; the guide has its own panel. */
+  readonly outletTab = computed(() => (this.activeTab() === 'guide' ? 'nodes' : this.activeTab()));
 
   readonly tabs = computed(() => [
     { id: 'nodes', label: this.i18n.t('courseEditor.tabNodes') },
     { id: 'guide', label: this.i18n.t('courseEditor.tabGuide') },
     { id: 'roadmaps', label: this.i18n.t('courseEditor.tabRoadmaps') },
     { id: 'graph', label: this.i18n.t('courseEditor.tabGraph') },
+    { id: 'badges', label: this.i18n.t('courseEditor.tabBadges') },
   ]);
 
   /**
@@ -171,7 +184,7 @@ export class CourseEditorPageComponent {
     // open between them (REPO-03). The roadmaps tab drops it, and leaving that tab opens the
     // primary roadmap.
     const keepRoadmap = isRoadmapTab(id) && this.childPath() !== ROADMAPS_PATH;
-    const path = id === 'roadmaps' ? ROADMAPS_PATH : id === 'graph' ? GRAPH_PATH : 'map';
+    const path = TAB_PATHS[id] ?? 'map';
     void this.router.navigate([path], {
       relativeTo: this.route,
       queryParams: { tab: null, roadmap: keepRoadmap ? this.roadmapId() : null },

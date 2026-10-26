@@ -1,4 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -50,6 +51,32 @@ const valid = {
     xpPoints: null,
   },
 };
+
+/** Opens the drawer the way the create page does: mounted while open, removed when it closes. */
+@Component({
+  imports: [ChallengeImportExportDrawerComponent],
+  template: `
+    <button id="opener" type="button" (click)="open.set(true)">Importar / exportar</button>
+    @if (open()) {
+      <app-challenge-import-export-drawer
+        [open]="true"
+        [formValue]="formValue"
+        [catalogs]="catalogs"
+        (openChange)="onOpenChange($event)"
+      />
+    }
+  `,
+})
+class DrawerHostComponent {
+  readonly open = signal(false);
+  readonly formValue = initial;
+  readonly catalogs = catalogs;
+  readonly changes: boolean[] = [];
+  onOpenChange(open: boolean): void {
+    this.changes.push(open);
+    this.open.set(open);
+  }
+}
 
 describe('ChallengeImportExportDrawerComponent', () => {
   let fixture: ComponentFixture<ChallengeImportExportDrawerComponent>;
@@ -150,5 +177,88 @@ describe('ChallengeImportExportDrawerComponent', () => {
     fixture.detectChanges();
     expect(component.exported().filename).toBe('desafio-de-insercion.json');
     expect(root().textContent).toContain('desafio-de-insercion.json');
+  });
+  it('reports a file that cannot be read instead of failing', async () => {
+    await setup();
+    const unreadable = {
+      name: 'desafio.json',
+      text: () => Promise.reject(new DOMException('gone', 'NotReadableError')),
+    } as unknown as File;
+    await component.onFilesSelected([unreadable]);
+    fixture.detectChanges();
+    expect(component.result()?.ok).toBe(false);
+    expect(root().textContent).toContain('No se pudo leer el archivo.');
+    expect(component.fileName()).toBe('desafio.json');
+    expect(button('Aplicar al formulario')).toBeUndefined();
+  });
+
+  it('shows the selected tab panel and hides the others', async () => {
+    await setup();
+    const tabs = [...root().querySelectorAll<HTMLElement>('[role="tab"]')];
+    const panels = [...root().querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    expect(tabs.map(tab => tab.textContent.trim())).toEqual(['Importar', 'Con IA', 'Exportar']);
+    expect(panels.map(panel => panel.hidden)).toEqual([false, true, true]);
+    tabs[2].click();
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('save');
+    expect(panels.map(panel => panel.hidden)).toEqual([true, true, false]);
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+    expect(panels[2].getAttribute('aria-labelledby')).toBe(tabs[2].id);
+  });
+
+  describe('drawer contract', () => {
+    let host: ComponentFixture<DrawerHostComponent>;
+    const hostRoot = (): HTMLElement => host.nativeElement as HTMLElement;
+    const opener = (): HTMLButtonElement => hostRoot().querySelector<HTMLButtonElement>('#opener')!;
+    const dialog = (): HTMLElement | null => hostRoot().querySelector('[role="dialog"]');
+    const openDrawer = async (): Promise<void> => {
+      await TestBed.configureTestingModule({
+        imports: [DrawerHostComponent],
+        providers: [provideSpanishI18n(), provideHttpClient()],
+      }).compileComponents();
+      host = TestBed.createComponent(DrawerHostComponent);
+      host.detectChanges();
+      opener().focus();
+      opener().click();
+      host.detectChanges();
+      await host.whenStable();
+    };
+
+    it('opens without a backdrop and moves the focus into the panel', async () => {
+      await openDrawer();
+      expect(dialog()).not.toBeNull();
+      expect(dialog()?.getAttribute('aria-modal')).not.toBe('true');
+      expect(hostRoot().querySelector('.backdrop')).toBeNull();
+      expect(dialog()?.contains(document.activeElement)).toBe(true);
+    });
+
+    it.each([
+      ['the close button', (): void => dialogButton('Cerrar').click()],
+      ['Cancel', (): void => dialogButton('Cancelar').click()],
+      [
+        'Escape',
+        (): void => {
+          document.activeElement?.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+          );
+        },
+      ],
+    ])('closes once with %s and returns the focus to the opener', async (_, dismiss) => {
+      await openDrawer();
+      dismiss();
+      host.detectChanges();
+      await host.whenStable();
+      expect(host.componentInstance.changes).toEqual([false]);
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(opener());
+    });
+
+    function dialogButton(name: string): HTMLButtonElement {
+      const found = [...(dialog()?.querySelectorAll('button') ?? [])].find(
+        item => item.getAttribute('aria-label') === name || item.textContent.trim() === name,
+      );
+      if (!found) throw new Error(`No button named ${name}`);
+      return found;
+    }
   });
 });
