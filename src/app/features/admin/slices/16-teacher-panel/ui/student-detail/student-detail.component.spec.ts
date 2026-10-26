@@ -502,7 +502,10 @@ describe('TeacherPanelStudentDetailComponent', () => {
     const levelBadge = fixture.debugElement.query(By.directive(GenericLevelBadge));
     const coinCounter = fixture.debugElement.query(By.directive(GenericCoinCounter));
     const xpBar = fixture.debugElement.query(By.directive(GenericXpBar));
-    const icons = fixture.debugElement.queryAll(By.directive(GenericIcon));
+    // Only the hearts row: the lives badge above it carries its own heart icon.
+    const icons = fixture.debugElement
+      .query(By.css('app-teacher-panel-lives-hearts'))
+      .queryAll(By.directive(GenericIcon));
 
     // THEN
     expect(levelBadge).toBeTruthy();
@@ -526,6 +529,11 @@ describe('TeacherPanelStudentDetailComponent', () => {
       icon => (icon.componentInstance as GenericIcon).name() === 'heart',
     );
     expect(filledHearts.length).toBe(3);
+
+    // The lives badge above the row keeps its own heart, asserted apart from the hearts row.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.lives-loss-indicator generic-icon'),
+    ).not.toBeNull();
   });
 
   it('inlineNotice_whenOpenClicked_showsTextareaAndControls', () => {
