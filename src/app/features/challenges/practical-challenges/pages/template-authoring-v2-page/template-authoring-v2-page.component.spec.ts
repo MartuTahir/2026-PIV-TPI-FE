@@ -51,6 +51,7 @@ import {
 } from '../../data-access/sample-challenge.fixture';
 import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
+import { RubricLibraryService } from '../../data-access/rubric-library.service';
 import {
   TEST_CATALOG,
   TEST_DOCUMENT,
@@ -252,6 +253,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ),
   };
   // The rubric tab container reads its own service; the page spec only checks it mounts.
+  /** The rubric library reads nothing here: the tab only mounts its panel. */
+  const rubricLibraryApi = {
+    profiles: {
+      hasValue: (): boolean => true,
+      value: (): unknown[] => [],
+      error: (): unknown => undefined,
+    },
+    current: { hasValue: (): boolean => false, value: (): unknown => undefined, reload: vi.fn() },
+    select: vi.fn(),
+    reload: vi.fn(),
+  };
   const rubricApi = {
     document: { ...resource(), set: vi.fn() },
     catalog: resource(),
@@ -387,6 +399,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: RubricAuthoringService, useValue: rubricApi },
+        { provide: RubricLibraryService, useValue: rubricLibraryApi },
         { provide: LlmGradingRubricService, useValue: llmRubricApi },
         { provide: ChallengeCalibrationService, useValue: calibrationApi },
         { provide: CohortMembershipService, useValue: memberships },
@@ -2679,7 +2692,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       headerButtons(host)[0].click();
       fixture.detectChanges();
 
-      const dialog = host.querySelector('generic-confirm-modal');
+      // The rubric library keeps its own (closed) confirmation mounted: take the one that is open.
+      const dialog = Array.from(host.querySelectorAll('generic-confirm-modal')).find(candidate =>
+        candidate.textContent?.includes('¿Descartar los cambios sin guardar?'),
+      );
       expect(fixture.componentInstance.discardTarget()).toBe('rubric');
       expect(dialog?.textContent).toContain('¿Descartar los cambios sin guardar?');
       expect(dialog?.textContent).toContain('La rúbrica vuelve a la última versión guardada');
@@ -3014,9 +3030,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         headerButtons(host)[0].click();
         fixture.detectChanges();
         expect(fixture.componentInstance.discardTarget()).toBe('both');
-        expect(host.querySelector('generic-confirm-modal')?.textContent).toContain(
-          'Los archivos y la rúbrica vuelven',
-        );
+        expect(host.textContent).toContain('Los archivos y la rúbrica vuelven');
         expect(fixture.componentInstance.isDirty()).toBe(true);
 
         confirmButtons(host)[1].click();
