@@ -3,9 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericPageLoading, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseContent } from '../../data-access/course-content.models';
@@ -28,17 +28,15 @@ import { ContentPreviewComponent } from '../../ui/content-preview/content-previe
   selector: 'app-repository-file-page',
   standalone: true,
   imports: [
-    BackLinkComponent,
     ContentPreviewComponent,
     ErrorStateComponent,
     GenericPageLoading,
     GenericSkeleton,
+    PageComponent,
     TPipe,
   ],
   template: `
-    <section class="preview-page">
-      <app-back-link [to]="backLink()" [label]="'courses.preview.back' | t" />
-
+    <app-page [title]="pageTitle()" [subtitle]="details()" [backLink]="backLink()">
       @if (contentsResource.error()) {
         <app-error-state
           [title]="'courses.preview.loadErrorTitle' | t"
@@ -47,13 +45,6 @@ import { ContentPreviewComponent } from '../../ui/content-preview/content-previe
           (retry)="contentsResource.reload()"
         />
       } @else if (content() && filePath()) {
-        <header class="page-header">
-          <div class="page-heading">
-            <h1>{{ name() }}</h1>
-            <p class="page-details">{{ details() }}</p>
-          </div>
-        </header>
-
         @if (fileResource.error()) {
           <app-error-state
             [title]="'courses.repository.fileErrorTitle' | t"
@@ -78,7 +69,7 @@ import { ContentPreviewComponent } from '../../ui/content-preview/content-previe
           [description]="'courses.repository.notFoundBody' | t"
         />
       }
-    </section>
+    </app-page>
   `,
   styleUrl: './repository-file-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -118,6 +109,13 @@ export class RepositoryFilePageComponent {
 
   readonly filePath = computed(() => normalizeRepositoryPath(this.path()) || null);
   readonly name = computed(() => entryNameOf(this.filePath() ?? ''));
+  /** The `h1`: the name of the file, or the screen's name until the repository is found. */
+  readonly pageTitle = computed(() => {
+    this.i18n.lang();
+    return this.content() && this.name()
+      ? this.name()
+      : this.i18n.t('courses.repository.routeTitle');
+  });
 
   readonly fileResource = this.contentService.repositoryFile(
     () => this.content()?.id,
@@ -133,11 +131,10 @@ export class RepositoryFilePageComponent {
 
   readonly preview = repositoryFilePreview;
 
-  /** «owner/name · path», like the details of a material. */
+  /** «owner/name · path», like the details of a material; nothing until the repository is found. */
   readonly details = computed(() => {
     const repository = this.content()?.repository;
-    const path = this.filePath() ?? '';
-    return repository ? `${repository.owner}/${repository.name} · ${path}` : path;
+    return repository ? `${repository.owner}/${repository.name} · ${this.filePath() ?? ''}` : '';
   });
 
   readonly fileError = computed(() => {

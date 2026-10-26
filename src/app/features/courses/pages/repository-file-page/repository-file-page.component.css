@@ -1,33 +1,5 @@
-/* The same page as the viewer of the course's files, so a file of a repository reads like one. */
-.preview-page {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.page-header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: flex-end;
-  justify-content: space-between;
-}
-
-.page-heading {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-1);
-}
-
-h1 {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--tpi-text);
-}
-
-.page-details {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--tpi-text-secondary);
+:host {
+  display: block;
 }
 
 .visually-hidden {

@@ -13,9 +13,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -42,7 +42,6 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
   selector: 'app-repository-viewer-page',
   standalone: true,
   imports: [
-    BackLinkComponent,
     ErrorStateComponent,
     GenericButton,
     GenericButtonStyle,
@@ -50,13 +49,60 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
     GenericCard,
     GenericInput,
     GenericPageLoading,
+    PageComponent,
     RepositoryBrowserComponent,
     RouterLink,
     TPipe,
   ],
   template: `
-    <section class="repository-page">
-      <app-back-link [to]="backLink()" [label]="'courses.preview.back' | t" />
+    <app-page [title]="pageTitle()" [subtitle]="details()" [backLink]="backLink()">
+      @if (content(); as repository) {
+        <div actions class="page-actions">
+          @if (canWrite() && repository.courseSectionId; as sectionId) {
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              [routerLink]="[
+                '/courses',
+                repository.courseCohortId,
+                'general',
+                'sections',
+                sectionId,
+                'repository',
+              ]"
+              [queryParams]="{ contentId: repository.id, returnUrl: currentUrl() }"
+            >
+              {{ 'courses.repository.editSelection' | t }}
+            </a>
+          }
+          @if (canWrite()) {
+            <generic-button
+              variant="secondary"
+              size="sm"
+              [disabled]="refreshing()"
+              (click)="requestRefresh(repository)"
+            >
+              {{
+                (refreshing() ? 'courses.repository.refreshing' : 'courses.repository.refresh') | t
+              }}
+            </generic-button>
+          }
+          @if (repository.externalUrl; as url) {
+            <a
+              genericButton
+              variant="primary"
+              size="sm"
+              [href]="url"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ 'courses.repository.openOnGithub' | t }}
+              <span class="visually-hidden">{{ 'courses.resourceList.newTab' | t }}</span>
+            </a>
+          }
+        </div>
+      }
 
       @if (contentsResource.error()) {
         <app-error-state
@@ -66,61 +112,9 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
           (retry)="contentsResource.reload()"
         />
       } @else if (content(); as repository) {
-        <header class="page-header">
-          <div class="page-heading">
-            <h1>{{ repository.title }}</h1>
-            <p class="page-details">{{ details() }}</p>
-            @if (isPrivate()) {
-              <p class="page-details">{{ 'courses.repository.privateNote' | t }}</p>
-            }
-          </div>
-          <div class="page-actions">
-            @if (canWrite() && repository.courseSectionId; as sectionId) {
-              <a
-                genericButton
-                variant="secondary"
-                size="sm"
-                [routerLink]="[
-                  '/courses',
-                  repository.courseCohortId,
-                  'general',
-                  'sections',
-                  sectionId,
-                  'repository',
-                ]"
-                [queryParams]="{ contentId: repository.id, returnUrl: currentUrl() }"
-              >
-                {{ 'courses.repository.editSelection' | t }}
-              </a>
-            }
-            @if (canWrite()) {
-              <generic-button
-                variant="secondary"
-                size="sm"
-                [disabled]="refreshing()"
-                (click)="requestRefresh(repository)"
-              >
-                {{
-                  (refreshing() ? 'courses.repository.refreshing' : 'courses.repository.refresh')
-                    | t
-                }}
-              </generic-button>
-            }
-            @if (repository.externalUrl; as url) {
-              <a
-                genericButton
-                variant="primary"
-                size="sm"
-                [href]="url"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {{ 'courses.repository.openOnGithub' | t }}
-                <span class="visually-hidden">{{ 'courses.resourceList.newTab' | t }}</span>
-              </a>
-            }
-          </div>
-        </header>
+        @if (isPrivate()) {
+          <p class="page-details">{{ 'courses.repository.privateNote' | t }}</p>
+        }
 
         <p class="visually-hidden" role="status">{{ refreshMessage() }}</p>
         @if (refreshMessage()) {
@@ -192,7 +186,7 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
           [description]="'courses.repository.notFoundBody' | t"
         />
       }
-    </section>
+    </app-page>
   `,
   styleUrl: './repository-viewer-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -262,6 +256,12 @@ export class RepositoryViewerPageComponent {
   readonly fileError = computed(() =>
     this.messageOf(this.fileResource.error(), 'courses.repository.fileErrorBody'),
   );
+
+  /** The `h1`: the repository's title, or the screen's name until it is found. */
+  readonly pageTitle = computed(() => {
+    this.i18n.lang();
+    return this.content()?.title ?? this.i18n.t('courses.repository.routeTitle');
+  });
 
   /** `owner/name`, the root of the trail. */
   readonly rootLabel = computed(() => {

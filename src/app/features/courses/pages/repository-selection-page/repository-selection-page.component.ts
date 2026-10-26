@@ -23,15 +23,14 @@ import {
   GenericPageLoading,
   GenericTabItem,
   GenericTabs,
-  GenericTitle,
   ToastService,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
@@ -79,7 +78,6 @@ type BoardTab = 'chosen' | 'student';
   selector: 'app-repository-selection-page',
   standalone: true,
   imports: [
-    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -87,8 +85,8 @@ type BoardTab = 'chosen' | 'student';
     GenericInput,
     GenericPageLoading,
     GenericTabs,
-    GenericTitle,
     HelpHintComponent,
+    PageComponent,
     RepositoryTreePickerComponent,
     TPipe,
   ],
@@ -159,6 +157,15 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     [this.courseName(), this.section()?.title ?? ''].filter(part => !!part.trim()).join(' · '),
   );
   readonly backLink = computed(() => this.exitUrl().split(/[?#]/)[0]);
+  /** The `h1`: publishing a repository, or changing what a published one shows. */
+  readonly pageTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.editing()
+        ? 'courses.repositorySelection.editTitle'
+        : 'courses.repositorySelection.title',
+    );
+  });
 
   // ---- 1. The repository.
   readonly title = signal('');
