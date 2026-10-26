@@ -1079,12 +1079,48 @@ describe('Learning map inspector · tabs and footer', () => {
   });
 
   /*
-   * SUSPECTED BUG. The footer is about the open node (inspector doc, Footer), but `saveState` and
-   * `saveError` are shared by every owner.
-   * Given a save of E in flight, when the teacher selects F and E's save then fails,
-   * then today F's footer reads «La regla no se guardó…» although F has no changes.
+   * The footer is about the open node (inspector doc, Footer): the rule save state is kept per
+   * node (`saveStates`), so a save that fails after the teacher moved on stays with its own node.
+   * Given a save of E in flight
+   * When the teacher selects F and E's save then fails
+   * Then F's footer stays clean, and E's footer shows the failure when E is selected again
    */
-  it.todo('keeps a failed save of another node out of the selected node’s footer');
+  it('keeps a failed save of another node out of the selected node’s footer', () => {
+    const { page, saveRules } = mount();
+    page.setOp(1, 'AND');
+    page.save();
+
+    page.onSelectNode({ id: 'F' });
+    // E's save answers with a failure while F is open.
+    callbackOf(saveRules, 3)();
+
+    expect(page.footerStatus().tone).toBe('clean');
+    page.onSelectNode({ id: 'E' });
+    expect(page.footerStatus().tone).toBe('error');
+    expect(page.dirty()).toBe(true);
+  });
+
+  /*
+   * A rule the backend would refuse never leaves the screen (PR review: two nested empty groups
+   * reached `PATCH /nodes/{id}/rules` and came back 400). `draftToRule` only drops empty groups at
+   * the root, so the page validates the rule and blocks «Guardar» with the reason.
+   * Given E with «Crear grupo» pressed twice, so an empty group sits inside another empty group
+   * When the teacher looks at the footer and presses «Guardar» anyway
+   * Then «Guardar» is blocked, the footer gives the reason, and nothing is sent
+   */
+  it('blocks the save of a rule with an empty nested group and says why', () => {
+    const { page, saveRules } = mount();
+    page.addSubgroup();
+    // The new group is active, so the second one is created inside it.
+    page.addSubgroup();
+
+    expect(page.footerBlocked()).toBe(true);
+    expect(page.footerStatus().tone).toBe('error');
+    // The inner group is both empty and nested past the limit: either reason blocks the save.
+    expect(page.footerStatus().text).toMatch(/grupo vacío|anida grupos más de lo permitido/);
+    page.save();
+    expect(saveRules).not.toHaveBeenCalled();
+  });
 });
 
 /*
