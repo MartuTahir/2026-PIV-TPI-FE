@@ -150,6 +150,8 @@ interface Editing extends Pick<
   usesAi?: boolean;
   /** Coming back from creating the challenge or resource: the dialog links it once listed. */
   pendingLink?: PendingLink;
+  /** Whether to show a success announcement in the drawer when a challenge was just created and selected. */
+  challengeCreatedNotice?: boolean;
 }
 
 /**
@@ -1574,6 +1576,7 @@ export class RoadmapSectionNodesComponent {
             challengeId: challenge.id,
             difficulty: challenge.difficulty ?? wizard.difficulty,
             available: challenge.status === 'PUBLISHED' ? wizard.available : false,
+            challengeCreatedNotice: true,
           });
           this.challengePoolStore.reload();
           return;
@@ -1589,6 +1592,7 @@ export class RoadmapSectionNodesComponent {
           challengeTitle: challenge.title,
           difficulty: challenge.difficulty,
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
+          challengeCreatedNotice: true,
         });
         // The new challenge decides the retries an empty field inherits.
         this.loadRetriesFromMotor(challenge.id);

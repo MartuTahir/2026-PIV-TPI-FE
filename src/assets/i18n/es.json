@@ -19128,6 +19128,8 @@
   "entityEditor": {
     "challengeSource": "Origen del desafío",
     "challengeTabs": { "existing": "Desafío existente", "new": "Desafío nuevo" },
+    "challengeCreatedTitle": "Desafío creado correctamente",
+    "challengeCreatedBody": "El desafío fue creado con éxito y quedó seleccionado para esta actividad.",
     "newChallengeTitle": "El desafío nuevo se crea en el Motor",
     "newChallengeBody": "El formulario de autoría pertenece al Motor: desde acá te llevamos a él con lo que ya elegiste y, al guardarlo, vuelve asignado a este nodo. Este panel no edita el desafío.",
     "challengeOpening": "Abriendo el editor de desafíos…",

@@ -248,6 +248,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly initialChallengeId = input('');
   /** Title the Motor answered for a challenge that may not be in the pool yet (hand-back). */
   readonly initialChallengeTitle = input('');
+  /** Whether the challenge was just created and returned to this drawer (announcement). */
+  readonly initialChallengeCreatedNotice = input(false);
   readonly initialIsMandatory = input(true);
   readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
   readonly initialAvailable = input(true);
@@ -381,6 +383,7 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeSearch = signal('');
   readonly challengeTypeFilter = signal<ChallengeTypeFilter>('ALL');
   readonly challengeDifficultyFilter = signal<'ALL' | Difficulty>('ALL');
+  readonly challengeCreatedNotice = signal(false);
 
   /** New readings wait for the teacher to explicitly choose their content source. */
   readonly materialSource = signal<MaterialSource | undefined>(undefined);
@@ -630,6 +633,9 @@ export class EntityEditorDialogComponent implements OnInit {
       `${this.i18n.t(title)} ${this.i18n.t(body)}`;
     if (this.kind() !== 'node') return '';
     if (!this.isChallengeType()) return '';
+    if (this.challengeCreatedNotice()) {
+      return read('entityEditor.challengeCreatedTitle', 'entityEditor.challengeCreatedBody');
+    }
     if (this.challengeTab() === 'new') {
       return read('entityEditor.newChallengeTitle', 'entityEditor.newChallengeBody');
     }
@@ -793,6 +799,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
     this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
     this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
+    this.challengeCreatedNotice.set(this.initialChallengeCreatedNotice());
     this.initialized.set(true);
     const richContentFormat = this.openRichContentFormat();
     if (richContentFormat) this.openHtmlEditor(richContentFormat);
@@ -812,8 +819,12 @@ export class EntityEditorDialogComponent implements OnInit {
       const difficulty = this.initialDifficulty();
       const aiEnabled = this.aiEnabled();
       const initialUsesAi = this.initialUsesAi();
+      const challengeCreatedNotice = this.initialChallengeCreatedNotice();
       if (!this.initialized()) return;
       untracked(() => {
+        if (challengeCreatedNotice && !this.challengeCreatedNotice()) {
+          this.challengeCreatedNotice.set(true);
+        }
         if (this.challengeId() !== challengeId) this.challengeId.set(challengeId);
         if (this.nodeType() !== nodeType) this.nodeType.set(nodeType);
         if (this.available() !== available) this.available.set(available);
@@ -1171,6 +1182,9 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Picks a challenge of the list; its modality becomes the node type. */
   selectChallenge(challenge: { challengeId: string; type: ChallengePoolType }): void {
+    if (this.challengeId() !== challenge.challengeId) {
+      this.challengeCreatedNotice.set(false);
+    }
     this.nodeType.set(
       challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
     );
@@ -1529,7 +1543,10 @@ export class EntityEditorDialogComponent implements OnInit {
   );
 
   setChallengeTab(value: string): void {
-    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
+    if (value === 'existing' || value === 'new') {
+      this.challengeTab.set(value);
+      if (value === 'new') this.challengeCreatedNotice.set(false);
+    }
   }
 
   requestNewChallenge(): void {

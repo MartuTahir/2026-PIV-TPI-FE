@@ -19128,6 +19128,8 @@
   "entityEditor": {
     "challengeSource": "Challenge source",
     "challengeTabs": { "existing": "Existing challenge", "new": "New challenge" },
+    "challengeCreatedTitle": "Challenge created successfully",
+    "challengeCreatedBody": "The challenge was created successfully and has been selected for this activity.",
     "newChallengeTitle": "A new challenge is authored in the Motor",
     "newChallengeBody": "The authoring form belongs to the Motor: this button takes you there with what you already chose, and it comes back assigned to this node. This panel does not edit the challenge.",
     "challengeOpening": "Opening the challenge editor…",

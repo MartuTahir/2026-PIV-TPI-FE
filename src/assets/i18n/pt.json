@@ -18916,6 +18916,8 @@
       "existing": "Desafio existente",
       "new": "Desafio novo"
     },
+    "challengeCreatedTitle": "Desafio criado com sucesso",
+    "challengeCreatedBody": "O desafio foi criado com sucesso e foi selecionado para esta atividade.",
     "newChallengeTitle": "O desafio novo é criado no Motor",
     "newChallengeBody": "O formulário de autoria pertence ao Motor: daqui levamos você até ele com o que já escolheu e, ao salvá-lo, ele volta atribuído a este nó. Este painel não edita o desafio.",
     "challengeOpening": "Abrindo o editor de desafios…",

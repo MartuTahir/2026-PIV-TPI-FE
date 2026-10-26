@@ -287,7 +287,8 @@
   }
 }
 
-.archived-notice {
+.archived-notice,
+.created-notice {
   display: block;
   margin-bottom: var(--tpi-space-3);
 }

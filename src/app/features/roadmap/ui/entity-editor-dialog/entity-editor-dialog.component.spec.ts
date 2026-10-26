@@ -1447,3 +1447,53 @@ describe('EntityEditorDialogComponent — portal input binding', () => {
     expect(fixture.componentInstance.title()).toBe('Edición posterior');
   });
 });
+
+describe('EntityEditorDialogComponent — challenge created notice', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  async function openWithNotice(createdNotice = true): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Desafío de Bucles');
+    fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', '11111111-1111-1111-1111-111111111111');
+    fixture.componentRef.setInput('initialChallengeCreatedNotice', createdNotice);
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('renders the created notice callout and announces it when opened with initialChallengeCreatedNotice', async () => {
+    await openWithNotice(true);
+    expect(text()).toContain('Desafío creado correctamente');
+    expect(text()).toContain(
+      'El desafío fue creado con éxito y quedó seleccionado para esta actividad.',
+    );
+    expect(component.liveNotice()).toContain('Desafío creado correctamente');
+  });
+
+  it('drops the notice when selecting a different challenge or switching to new tab', async () => {
+    await openWithNotice(true);
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+    expect(component.challengeCreatedNotice()).toBe(false);
+    expect(text()).not.toContain('Desafío creado correctamente');
+
+    component.challengeCreatedNotice.set(true);
+    component.setChallengeTab('new');
+    expect(component.challengeCreatedNotice()).toBe(false);
+  });
+});

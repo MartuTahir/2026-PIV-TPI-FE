@@ -853,4 +853,38 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
       expect(emitted).toEqual({ draft, courseSectionId: 'section-1' });
     });
   });
+
+  it('shows challenge created notice when restored draft has challengeCreatedNotice flag', async () => {
+    const fixture = await create(UNITS, 'u1');
+    const component = fixture.componentInstance;
+    component.nodeType.set('theoretical-challenge');
+    fixture.componentRef.setInput('initialDraft', {
+      sectionId: 'u1',
+      nodeType: 'theoretical-challenge',
+      name: 'Desafío Nuevo',
+      description: '',
+      contentId: '',
+      challengeId: 'new-challenge',
+      challengeCreatedNotice: true,
+      difficulty: 'MEDIUM',
+      isMandatory: true,
+      livesPolicy: 'STANDARD',
+      usesAi: false,
+      available: false,
+      availableFromField: '',
+      availableUntilField: '',
+      allowedRetriesField: '',
+      timeLimitField: '',
+      ruleIds: [],
+      ruleMode: 'AND',
+    } satisfies NodeWizardDraft);
+    fixture.detectChanges();
+
+    expect(component.challengeCreatedNotice()).toBe(true);
+    expect(text(fixture)).toContain('Desafío creado correctamente');
+    expect(component.poolNotice()).toContain('Desafío creado correctamente');
+
+    component.onChallengeSelect('another-challenge');
+    expect(component.challengeCreatedNotice()).toBe(false);
+  });
 });
