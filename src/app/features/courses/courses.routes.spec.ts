@@ -29,6 +29,7 @@ import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort
 import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
 import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
+import { AppealQueuePageComponent } from '../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component';
 import { ManualCorrectionPageComponent } from '../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component';
 import { WellbeingPageComponent } from '../notifications/wellbeing/pages/wellbeing-page/wellbeing-page.component';
 
@@ -250,7 +251,7 @@ describe('COURSES_ROUTES', () => {
     expect((await corrections.loadComponent()) as Type<unknown>).toBe(
       ManualCorrectionPageComponent,
     );
-    expect(es.t(String(corrections.data?.['title']))).toBe('Corrección pendiente');
+    expect(es.t(String(corrections.data?.['title']))).toBe('Corrección de preguntas abiertas');
     expect(corrections.data?.['showTheoryNav']).toBe(false);
   });
 
@@ -268,6 +269,18 @@ describe('COURSES_ROUTES', () => {
 
     expect(result).toBeInstanceOf(UrlTree);
     expect((result as UrlTree).toString()).toBe('/dashboard');
+  });
+
+  it('mounts the professor appeals next to the correction queue, for the same roles (HU122)', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const appeals = children.find(child => child.path === 'grades/appeals');
+    if (!appeals?.loadComponent) {
+      throw new Error('grades/appeals is not lazy loaded');
+    }
+    expect(appeals.canActivate).toEqual([cohortProfessorGuard]);
+    expect(appeals.canMatch?.length).toBe(1);
+    expect((await appeals.loadComponent()) as Type<unknown>).toBe(AppealQueuePageComponent);
+    expect(es.t(String(appeals.data?.['title']))).toBe('Apelaciones');
   });
 
   it('redirects roster, import, and pending-requests to participants', () => {

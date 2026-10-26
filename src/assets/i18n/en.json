@@ -2939,6 +2939,7 @@
     "challenge": "Challenge",
     "breadcrumb": "Tracking",
     "back": "Back to challenge",
+    "backToCourse": "Back to course",
     "navigation": "Breadcrumb",
     "cohort": "Cohort",
     "missingContextTitle": "Course context is missing",
@@ -2958,6 +2959,10 @@
     "finished": "Finished",
     "finishedHint": "Includes cancelled, expired and abandoned",
     "notStarted": "Not started",
+    "appealedQuestions": "Questions with appeal",
+    "appealsTooltip": "Student appeals pending review for this questionnaire",
+    "appealsError": "Could not check appeals",
+    "appealsNoContent": "No questionnaire associated",
     "summaryNote": "The summary counts unique students by their latest attempt; the table shows one row per attempt. Includes active enrollments and former students with attempts. The score is the raw value reported by the grader, with no fixed scale.",
     "otherCount": "Other states: {{ count }}.",
     "empty": "No students or submissions",
@@ -13871,8 +13876,12 @@
         "description": "Gradebook and course assessments."
       },
       "gradesCorrections": {
-        "title": "Pending corrections",
+        "title": "Open answer grading",
         "description": "Open answers of theoretical challenges waiting for a grade."
+      },
+      "gradesAppeals": {
+        "title": "Appeals",
+        "description": "Open question grades that students asked to review."
       },
       "groups": {
         "title": "Groups",
@@ -15995,7 +16004,7 @@
         "allGroups": "All groups",
         "status": "Status",
         "allStatuses": "All statuses",
-        "corrections": "Grade pending answers",
+        "corrections": "Grade pending",
         "submissions": "View submissions",
         "section": "Section",
         "allSections": "All sections",
@@ -18326,11 +18335,12 @@
     }
   },
   "manualCorrection": {
-    "title": "Pending grading",
-    "subtitle": "The open answers of your quizzes, from the oldest to the newest. Who wrote them is not shown.",
-    "deadlineBefore": "The next grading is due {{ timeLeft }} (",
-    "deadlineAfter": "). After that the grade can no longer be settled.",
-    "settledTitle": "Grade settled",
+    "help": {
+      "title": "Open answer grading",
+      "step1": "Here are the open answers of your quizzes, grouped by challenge. Who wrote them is not shown, so the grading stays fair.",
+      "step2": "Only you see the AI suggestions: the student only sees the grade and the feedback you write."
+    },
+    "title": "Open answer grading",
     "expiredTitle": "The grading deadline passed",
     "expiredBody": "The attempt was already closed without a grade, so that answer left your queue and the grade was not saved.",
     "staleTitle": "That answer is no longer in your queue",
@@ -18343,11 +18353,9 @@
     "emptyDescription": "When a student submits a quiz with open questions, their answers appear here.",
     "dueSoon": "Due soon",
     "previousScore": "Previous grade: {{ score }}",
-    "worth": "Worth {{ max }} / {{ scale }}",
+    "worth": "Up to {{ max }} points",
     "history": "History",
     "instructions": "Prompt:",
-    "rubric": "Rubric:",
-    "answer": "Answer",
     "noAnswer": "No answer.",
     "reasonLabel": "Reason for the change",
     "reasonPlaceholder": "Explain why you are changing the settled grade (at least 10 characters)",
@@ -18375,6 +18383,76 @@
       "lessThanHour": "in less than 1 h",
       "hours": "in {{ hours }} h",
       "days": "in {{ days }} days"
+    },
+    "group": {
+      "untitled": "Challenge {{ position }}",
+      "due": "Grading due {{ timeLeft }}",
+      "dueWithDate": "Grading due {{ timeLeft }} ({{ when }})",
+      "progressLabel": "Grading progress",
+      "progress": "{{ done }} of {{ total }} graded"
+    },
+    "card": {
+      "pending": "{{ count }} to grade",
+      "period": "Taken from {{ from }} to {{ to }}",
+      "until": "Submissions until {{ to }}",
+      "since": "Open since {{ from }}",
+      "done": "All graded",
+      "start": "Grade",
+      "review": "See graded"
+    },
+    "focus": {
+      "back": "Back",
+      "answerColumn": "Student's answer",
+      "criteriaColumn": "How to grade it",
+      "rubric": "Your rubric",
+      "position": "Answer {{ position }} of {{ total }}",
+      "navLabel": "Move between the answers",
+      "previous": "Previous",
+      "next": "Next",
+      "number": "Answer {{ position }}",
+      "stateGraded": "graded",
+      "statePending": "to grade",
+      "stateCurrent": "the one you are viewing",
+      "gradedBadge": "Graded",
+      "doneTitle": "Done! You graded every answer of this challenge",
+      "doneDescription": "The grades are settled. Tap a number to see how you graded each one."
+    },
+    "row": {
+      "suspect": "Suspicious",
+      "graded": "Graded · {{ points }} / {{ scale }}",
+      "challengeGraded": "It was the last one of that submission: the challenge grade is now calculated."
+    },
+    "suggestion": {
+      "rubricSource": "The AI, with your rubric:",
+      "termsSource": "By key terms:",
+      "rubricMet": "Meets the rubric",
+      "rubricNotMet": "Does not meet the rubric",
+      "correct": "Correct",
+      "incorrect": "Incorrect",
+      "points": "suggests {{ points }} / {{ scale }}",
+      "matched": "Found:",
+      "missing": "Missing:",
+      "private": "Only you see it: the student does not see this suggestion.",
+      "requested": "The AI suggestion is still being prepared.",
+      "unavailable": "The AI could not grade this answer. Grade it by hand.",
+      "noMaterial": "No material to suggest from: grade it by hand.",
+      "review": "The AI could not decide: review it yourself.",
+      "suspectTitle": "Suspicious answer",
+      "suspectBody": "It seems to carry instructions aimed at an AI. Read it carefully before grading it.",
+      "handedToAi": "If you do not grade it, the suggestion is settled at closing"
+    },
+    "feedback": {
+      "sent": "What you wrote to the student",
+      "none": "No feedback: the student only sees the grade.",
+      "label": "Feedback for the student (optional)",
+      "hint": "It is the only part of the correction the student sees.",
+      "useAsBase": "Use the AI justification as a starting point",
+      "replaceTitle": "Replace the feedback?",
+      "replaceMessage": "What you wrote is deleted and the AI justification is put in its place for you to edit.",
+      "replaceConfirm": "Replace",
+      "replaceCancel": "Cancel",
+      "accept": "Accept suggestion",
+      "acceptLabel": "Accept the AI suggestion: {{ points }}"
     },
     "validation": {
       "reasonRequired": "Write the reason for the change.",
@@ -21035,6 +21113,43 @@
     "bank": "Question bank",
     "corrections": "Pending grading",
     "integrity": "Integrity review"
+  },
+  "teacherAppeals": {
+    "title": "Pending appeals",
+    "subtitle": "Students asked for a review of their grade. Who appealed is not shown.",
+    "countOne": "1 pending appeal",
+    "countMany": "{{ count }} pending appeals",
+    "searching": "Looking for appeals...",
+    "loadErrorTitle": "We could not load the appeals",
+    "loadErrorDescription": "Try again in a few seconds.",
+    "retry": "Retry",
+    "emptyTitle": "You have no pending appeals",
+    "emptyDescription": "When a student appeals a grade, it shows up here.",
+    "instructions": "Instructions:",
+    "answer": "Student's answer",
+    "noAnswer": "No answer.",
+    "gradeAppealed": "Appealed grade: {{ points }} of {{ max }}",
+    "reason": "Student's reason",
+    "decisionLabel": "Decision",
+    "upheld": "Keep the grade",
+    "modified": "Change the grade",
+    "pointsLabel": "New grade (0 to {{ max }})",
+    "responseLabel": "Answer for the student",
+    "responseHint": "Between {{ min }} and {{ max }} characters. The student reads it.",
+    "resolve": "Resolve appeal",
+    "resolving": "Saving...",
+    "resolvedTitle": "Appeal resolved",
+    "resolvedUpheld": "The grade was kept.",
+    "resolvedModified": "The grade was changed.",
+    "staleTitle": "That appeal is no longer pending",
+    "staleBody": "Another teacher already resolved it. We refreshed the list.",
+    "resolveFailed": "The appeal could not be resolved.",
+    "validation": {
+      "decisionRequired": "Choose whether you keep or change the grade.",
+      "responseRequired": "Write the answer for the student.",
+      "responseTooShort": "The answer must have at least {{ min }} characters.",
+      "responseTooLong": "The answer can have up to {{ max }} characters."
+    }
   },
   "desktopOnly": {
     "title": "A computer is required",
@@ -26337,6 +26452,98 @@
     "table": {
       "actions": "Actions",
       "empty": "No results"
+    }
+  },
+  "rectifyAnswers": {
+    "filters": {
+      "status": "Status",
+      "statusOptions": {
+        "none": "No appeal",
+        "appealed": "With appeal"
+      },
+      "question": "Question",
+      "allQuestions": "All questions",
+      "questionOption": "Question {{ number }}: {{ statement }} ({{ count }})",
+      "result": "Result",
+      "all": "All",
+      "results": {
+        "correct": "Correct",
+        "partial": "Partial",
+        "failed": "Failed"
+      },
+      "gradedBy": "Who assigned the grade",
+      "count": "Showing {{ shown }} of {{ total }} answers",
+      "empty": "No answers match the filters",
+      "clear": "Clear filters"
+    },
+    "title": "Revise answers",
+    "subtitle": "Review the graded open and short answers for this challenge. Answers are anonymous.",
+    "gradedBy": "Grade recorded by: {{ source }}",
+    "sources": {
+      "TEACHER": "Teacher",
+      "AI": "AI",
+      "AUTO": "Automatic"
+    },
+    "suggestion": "AI suggested grade: {{ score }}",
+    "noSuggestion": "No AI suggestion",
+    "questionTypes": {
+      "OPEN_ANSWER": "Open answer",
+      "SHORT_ANSWER": "Short answer"
+    },
+    "emptyTitle": "No answers to revise",
+    "emptyDescription": "This challenge has no graded open or short answers yet.",
+    "missingContent": "This challenge has no associated quiz.",
+    "saved": "The revised grade was recorded.",
+    "back": "Back to submissions",
+    "loadError": "Could not load the answers. Try again.",
+    "contentError": "Could not load the quiz for this challenge.",
+    "loading": "Loading graded answers...",
+    "loadErrorTitle": "Could not load the answers",
+    "expiredBody": "The deadline to revise this answer has passed. The previous grade remains and the revision was not saved.",
+    "bulk": {
+      "openButton": "Revise the {{ count }} answers",
+      "confirmButton": "Revise {{ count }} answers",
+      "modalTitle": "Bulk answer revision",
+      "selectQuestionHelp": "Choose a question to revise in bulk",
+      "questionHeading": "Question {{ number }}: {{ statement }}",
+      "worthPoints": "Worth {{ points }} points",
+      "divergentMaxTitle": "Conflicting maximum points",
+      "divergentMaxWarning": "Answers to this question have different maximum points. Assigning a custom fixed value is not allowed; choose Full score or Zero.",
+      "filterSummaryTitle": "What you will rectify",
+      "filterResult": "Only answers: {{ value }}",
+      "filterGradedBy": "Only grades set by: {{ value }}",
+      "filterCount": "Included answers: {{ count }}",
+      "modeLabel": "Choose grade to assign",
+      "modes": {
+        "FULL_SCORE": "Full score",
+        "ZERO": "Zero",
+        "POINTS": "Other value"
+      },
+      "customGradeLabel": "Grade in quiz scale (max: {{ max }})",
+      "reasonLabel": "Mandatory reason",
+      "reasonPlaceholder": "Explain the reason for this bulk revision (minimum 10 characters)",
+      "impactTitle": "What will change",
+      "impactWillChange": "Answers that change grade: {{ count }}",
+      "impactAlreadyHas": "Answers that already have this grade and are left as is: {{ count }}",
+      "impactPointsDelta": "Total point difference: {{ delta }}",
+      "impactPointsDeltaHint": "How much the answers that change go up or down, added together. If positive, they end up with more points in total than now.",
+      "progress": "Revising… {{ current }} of {{ total }}",
+      "summary": "Updated {{ updated }}, unchanged {{ unchanged }}, with error {{ failed }}",
+      "errorsTitle": "Reported errors",
+      "errors": {
+        "EXPIRED": "Correction deadline expired",
+        "NOT_FOUND": "Answer not found",
+        "INVALID_POINTS": "Invalid points for question",
+        "RECALCULATION_PENDING": "Recalculation pending",
+        "unknown": "Error processing answer"
+      },
+      "retryRemaining": "Retry remaining answers ({{ count }})",
+      "batchErrorTooLarge": "Request exceeds the maximum limit of 100 answers allowed by the server.",
+      "batchNetworkError": "Server communication error while processing batch.",
+      "batchErrorRejected": "The server rejected the request. Check the grade and the reason and try again.",
+      "confirmTitle": "Revise the answers?",
+      "confirmMessage": "The grade of {{ count }} answers will change and your reason will be saved. Undoing it means revising them one by one.",
+      "partialApplied": "{{ count }} answers applied before failure."
     }
   },
   "llmPromptApproval": {
