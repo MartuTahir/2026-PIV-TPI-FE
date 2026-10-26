@@ -438,17 +438,25 @@ export class SectionResourcesContainerComponent {
   /** The ready resources as the roadmap nodes list shows them. */
   readonly resources = computed<SectionResource[]>(() => {
     this.i18n.lang();
-    return this.contents().map(content => ({
-      id: content.id,
-      title: content.title,
-      kind: content.type === 'FILE' ? 'FILE' : content.type === 'LINK' ? 'LINK' : 'VIDEO',
-      icon: contentIconName(content),
-      detail: isHtmlPage(content)
-        ? this.i18n.t('courses.htmlPage.kind')
-        : contentDetails(this.i18n, content),
-      url: content.type === 'FILE' ? null : content.externalUrl,
-      ...(isHtmlPage(content) ? { htmlPage: true } : {}),
-    }));
+    return this.contents().map(content => {
+      const htmlPage = isHtmlPage(content);
+      const richContentFormat = htmlPage
+        ? 'html'
+        : contentPreviewKindOf(content) === 'markdown'
+          ? 'markdown'
+          : undefined;
+      return {
+        id: content.id,
+        title: content.title,
+        kind: content.type === 'FILE' ? 'FILE' : content.type === 'LINK' ? 'LINK' : 'VIDEO',
+        icon: contentIconName(content),
+        detail: htmlPage
+          ? this.i18n.t('courses.htmlPage.kind')
+          : contentDetails(this.i18n, content),
+        url: content.type === 'FILE' ? null : content.externalUrl,
+        ...(richContentFormat ? { richContentFormat } : {}),
+      };
+    });
   });
 
   private readonly nodes = viewChild(RoadmapSectionNodesComponent);
@@ -581,6 +589,7 @@ export class SectionResourcesContainerComponent {
     // A reading the server locks does not open from the list either.
     const rows = this.resourceEntries().filter(entry => entry.content.id === content.id);
     if (rows.length && rows.every(entry => entry.info?.state === 'blocked')) return;
+    // External links render as anchors that open themselves: opening them here too would double up.
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {
