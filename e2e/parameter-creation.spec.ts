@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-// Contract fixtures checked against tpi-roadmap develop 0093605556 and tpi-course develop
-// 34076d7d0. Backoffice adds status/drift when exposing a received catalog snapshot.
+// Synthetic COURSE capabilities exercise the course-parameter catalog and supplied metadata.
+// The production T10 rules are SYSTEM capabilities, created from system settings instead.
+// This fixture checks the UI flow, not the published Roadmap parameter contract.
 const roadmapCapability = {
   param_key: 't10.rules.max_depth',
   name: 'Profundidad máxima de reglas',
