@@ -11,7 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -133,6 +133,7 @@ export class CohortGradesPageComponent {
   private readonly saveBlob = inject(BLOB_SAVER);
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
@@ -163,9 +164,12 @@ export class CohortGradesPageComponent {
 
   readonly search = signal('');
   readonly groupId = signal('');
-  /** `challengeId` query param of the telemetry back link, absent on a normal visit. */
+  /** `challengeId` query param: the telemetry back link sets it and the toolbar filter keeps it. */
   readonly challengeId = input<string>();
-  /** Challenge filter of the toolbar. It starts from the query param, which expands that challenge. */
+  /**
+   * Challenge filter of the toolbar and of the student drawer, which expands that challenge. It
+   * follows the query param, and `setChallengeFilter` writes it back so both stay in step.
+   */
   readonly challengeFilter = linkedSignal(() => this.challengeId() ?? '');
   readonly viewMode = signal<ViewMode>(readGradesView());
   /** Fixed by the screen: the kit's pager no longer offers a page size select. */
@@ -483,7 +487,18 @@ export class CohortGradesPageComponent {
   clearFilters(): void {
     this.search.set(NO_GRADEBOOK_FILTERS.search);
     this.groupId.set('');
-    this.challengeFilter.set('');
+    this.setChallengeFilter('');
+  }
+
+  /** Keeps the URL in step with the filter, so a reload or a shared link lands on the same view. */
+  setChallengeFilter(challengeId: string): void {
+    this.challengeFilter.set(challengeId);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { challengeId: challengeId || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   /** A page change keeps keyboard and screen reader users at the top of the new results. */

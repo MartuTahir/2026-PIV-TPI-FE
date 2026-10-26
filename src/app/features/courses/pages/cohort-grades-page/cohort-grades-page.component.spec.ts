@@ -453,6 +453,28 @@ describe('CohortGradesPageComponent', () => {
     });
   });
 
+  it('keeps the challenge filter and the challengeId query param in step', async () => {
+    await render();
+    const page = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    page.setChallengeFilter('c1');
+    expect(page.challengeFilter()).toBe('c1');
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      relativeTo: expect.anything(),
+      queryParams: { challengeId: 'c1' },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+
+    page.clearFilters();
+    expect(page.challengeFilter()).toBe('');
+    expect(navigate).toHaveBeenLastCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { challengeId: null } }),
+    );
+  });
+
   it('hides the correction shortcuts from a course manager', async () => {
     isProfessor = false;
     await render();

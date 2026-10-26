@@ -56,11 +56,12 @@
         [challengeOptions]="challengeOptions()"
         [(search)]="search"
         [(groupId)]="groupId"
-        [(challengeId)]="challengeFilter"
+        [challengeId]="challengeFilter()"
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
         [correctionsLink]="correctionsLink()"
         [submissionItems]="submissionItems()"
+        (challengeChange)="setChallengeFilter($event)"
         (submissionsRequested)="openSubmissions($event)"
         (exportRequested)="exportCsv()"
       />

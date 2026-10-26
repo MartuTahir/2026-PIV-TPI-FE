@@ -148,7 +148,7 @@ describe('SectionResourcesContainerComponent', () => {
     expect(service.getDownloadUrl).not.toHaveBeenCalled();
   });
 
-  it('opens an http(s) link in a new tab and never a script or data URL', () => {
+  it('leaves external links to their own anchor and never opens them from script', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const link = (externalUrl: string): CourseContent => ({
       ...FILE_CONTENT,
@@ -161,11 +161,8 @@ describe('SectionResourcesContainerComponent', () => {
 
     fixture.componentInstance.openFile(link('https://example.test/guide'));
     fixture.componentInstance.openFile(link('javascript:alert(1)'));
-    fixture.componentInstance.openFile(link('data:text/html,<script>alert(1)</script>'));
 
-    expect(open.mock.calls).toEqual([
-      ['https://example.test/guide', '_blank', 'noopener,noreferrer'],
-    ]);
+    expect(open).not.toHaveBeenCalled();
     open.mockRestore();
   });
 

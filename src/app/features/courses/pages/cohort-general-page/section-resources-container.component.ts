@@ -24,7 +24,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
-import { CourseContent, validateExternalUrl } from '../../data-access/course-content.models';
+import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { isHtmlPage } from '../../data-access/html-page';
@@ -586,13 +586,8 @@ export class SectionResourcesContainerComponent {
     // A reading the server locks does not open from the list either.
     const rows = this.resourceEntries().filter(entry => entry.content.id === content.id);
     if (rows.length && rows.every(entry => entry.info?.state === 'blocked')) return;
-    if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') {
-      // Only plain http(s) addresses open: a `javascript:` or `data:` URL would run as the user.
-      const externalUrl = content.externalUrl;
-      if (!externalUrl || validateExternalUrl(externalUrl)) return;
-      window.open(externalUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
+    // External links render as anchors that open themselves: opening them here too would double up.
+    if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {
       void this.router.navigate(
