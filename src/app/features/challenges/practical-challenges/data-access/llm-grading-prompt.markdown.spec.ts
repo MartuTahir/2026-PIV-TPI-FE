@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  PromptText,
+  placeholderLabel,
+  promptMarkdown,
+  readablePolicy,
+} from './llm-grading-prompt.markdown';
+
+const BASE = 'You evaluate repository programming solutions for Practical Challenges.\nFollow it.';
+const COMMENTS = '\n\nInclude a comments array, which may be empty.';
+const REFACTORING = '\n\nThis is a refactoring challenge.';
+
+const input = JSON.stringify({
+  criteria: [
+    { criterion_id: 'function', label: 'Function', description: 'Works.', weight: 70 },
+    { criterion_id: 'quality', label: 'Quality', description: 'Clean.', weight: 30 },
+  ],
+  private_instruction_sections: [{ section_id: 's1', title: 'Tone', content: ' Be kind. ' }],
+  submission: {
+    language: '{{attempt.language}}',
+    files: [{ content: '{{attempt.file_content}}' }],
+  },
+  execution_evidence: { tests_total: '{{sandbox.tests_total}}' },
+});
+
+const prompt = (overrides: Partial<PromptText> = {}): PromptText => ({
+  promptTemplateVersion: 'practical-grading-v1',
+  systemInstructions: BASE,
+  inputJson: input,
+  outputSchemaJson: JSON.stringify({ required: ['criteria', 'summary'] }),
+  ...overrides,
+});
+
+/** Echoes the key so each test reads which piece came from where. */
+const t = (key: string, params?: Record<string, string | number>): string =>
+  params ? `${key}:${JSON.stringify(params)}` : key;
+
+describe('readablePolicy', () => {
+  it('joins the translated blocks the version promises, in order', () => {
+    expect(readablePolicy(prompt(), t)).toBe('llmPromptApproval.policy.base');
+    expect(
+      readablePolicy(
+        prompt({
+          promptTemplateVersion: 'practical-grading-v2',
+          systemInstructions: BASE + COMMENTS,
+        }),
+        t,
+      ),
+    ).toBe('llmPromptApproval.policy.base\n\nllmPromptApproval.policy.comments');
+    expect(
+      readablePolicy(
+        prompt({
+          promptTemplateVersion: 'practical-grading-v3',
+          systemInstructions: BASE + COMMENTS + REFACTORING,
+        }),
+        t,
+      ),
+    ).toBe(
+      'llmPromptApproval.policy.base\n\nllmPromptApproval.policy.comments\n\nllmPromptApproval.policy.refactoring',
+    );
+  });
+
+  it('gives no translation for an unknown version', () => {
+    expect(readablePolicy(prompt({ promptTemplateVersion: 'practical-grading-v9' }), t)).toBeNull();
+  });
+
+  it('gives no translation when the text does not have the blocks of its version', () => {
+    expect(readablePolicy(prompt({ systemInstructions: 'Something else.' }), t)).toBeNull();
+    expect(readablePolicy(prompt({ systemInstructions: BASE + COMMENTS }), t)).toBeNull();
+    expect(
+      readablePolicy(
+        prompt({ promptTemplateVersion: 'practical-grading-v2', systemInstructions: BASE }),
+        t,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('promptMarkdown', () => {
+  it('writes the rules, criteria, guidance, data and answer shape as one text', () => {
+    const markdown = promptMarkdown(prompt(), t);
+
+    expect(markdown).toContain(
+      '# llmPromptApproval.document.rules\n\nllmPromptApproval.policy.base',
+    );
+    expect(markdown).toContain(
+      '1. **Function** (llmPromptApproval.criteria.weight:{"weight":70}): Works.\n2. **Quality**',
+    );
+    expect(markdown).toContain('# llmPromptApproval.document.guidance\n\n## Tone\n\nBe kind.');
+    expect(markdown).toContain(
+      '- llmPromptApproval.placeholders.attempt_language\n- llmPromptApproval.placeholders.attempt_file_content',
+    );
+    expect(
+      markdown.endsWith(
+        '# llmPromptApproval.document.format\n\nllmPromptApproval.document.formatBody',
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the original text of the rules when there is no translation', () => {
+    const markdown = promptMarkdown(prompt({ systemInstructions: '  Own policy.  ' }), t);
+
+    expect(markdown).toContain('# llmPromptApproval.document.rules\n\nOwn policy.');
+  });
+
+  it('mentions the code comments only when the schema asks for them', () => {
+    const withComments = promptMarkdown(
+      prompt({ outputSchemaJson: JSON.stringify({ required: ['criteria', 'comments'] }) }),
+      t,
+    );
+
+    expect(withComments).toContain('llmPromptApproval.document.formatComments');
+    expect(promptMarkdown(prompt({ outputSchemaJson: 'not json' }), t)).not.toContain(
+      'llmPromptApproval.document.formatComments',
+    );
+  });
+
+  it('shows the raw input when it does not have the expected shape', () => {
+    const markdown = promptMarkdown(prompt({ inputJson: '{"a":1}' }), t);
+
+    expect(markdown).toContain('# llmPromptApproval.document.criteria\n\n{\n  "a": 1\n}');
+    expect(markdown).not.toContain('document.format');
+  });
+});
+
+describe('placeholderLabel', () => {
+  it('explains the known tokens and the refactoring ones, and nothing else', () => {
+    expect(placeholderLabel('attempt.file_path', t)).toBe(
+      'llmPromptApproval.placeholders.attempt_file_path',
+    );
+    expect(placeholderLabel('refactoring.tests_sha', t)).toBe(
+      'llmPromptApproval.placeholders.refactoring',
+    );
+    expect(placeholderLabel('something.unknown', t)).toBe('');
+  });
+});

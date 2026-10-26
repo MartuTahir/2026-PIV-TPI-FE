@@ -1,17 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericCallout,
-  GenericCodeBlock,
-  GenericDisclosure,
-  GenericSkeleton,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { PlanPromptEntry } from '../../data-access/grading-plan.models';
+import { promptMarkdown, readablePolicy } from '../../data-access/llm-grading-prompt.markdown';
 
 /**
  * Review of the prompt an AI item will send, read-only, with the action that approves exactly the
@@ -19,15 +13,7 @@ import { PlanPromptEntry } from '../../data-access/grading-plan.models';
  */
 @Component({
   selector: 'app-grading-plan-prompt',
-  imports: [
-    GenericBadge,
-    GenericButton,
-    GenericCallout,
-    GenericCodeBlock,
-    GenericDisclosure,
-    GenericSkeleton,
-    TPipe,
-  ],
+  imports: [GenericBadge, GenericButton, GenericCallout, GenericSkeleton, TPipe],
   template: `
     <section class="prompt" [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.title' | t">
       <header class="head">
@@ -53,36 +39,16 @@ import { PlanPromptEntry } from '../../data-access/grading-plan.models';
         </generic-callout>
       } @else if (entry(); as current) {
         <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.note' | t }}</p>
-        <generic-disclosure
-          flush
-          [order]="1"
-          [title]="'rubricAuthoring.gradingPlan.prompt.system' | t"
-          [open]="true"
-        >
-          <pre class="text">{{ current.prompt.systemInstructions }}</pre>
-        </generic-disclosure>
-        <generic-disclosure
-          flush
-          [order]="2"
-          [title]="'rubricAuthoring.gradingPlan.prompt.input' | t"
-        >
-          <generic-code-block
-            [code]="current.prompt.inputJson"
-            language="json"
-            [showCopyButton]="false"
-          />
-        </generic-disclosure>
-        <generic-disclosure
-          flush
-          [order]="3"
-          [title]="'rubricAuthoring.gradingPlan.prompt.schema' | t"
-        >
-          <generic-code-block
-            [code]="current.prompt.outputSchemaJson"
-            language="json"
-            [showCopyButton]="false"
-          />
-        </generic-disclosure>
+        @if (translated()) {
+          <p class="note">{{ 'llmPromptApproval.policy.note' | t }}</p>
+        }
+        <div
+          class="text document"
+          role="region"
+          tabindex="0"
+          [attr.aria-label]="'llmPromptApproval.document.label' | t"
+          [textContent]="markdown()"
+        ></div>
         <footer class="foot">
           <span class="meta">
             {{
@@ -131,4 +97,23 @@ export class GradingPlanPromptComponent {
   readonly retry = output<void>();
 
   readonly approved = computed(() => this.entry()?.prompt.approvalStatus === 'APPROVED');
+
+  private readonly i18n = inject(I18nPort);
+
+  /** The prompt as one Markdown text, in the language of the screen. */
+  readonly markdown = computed(() => {
+    this.i18n.lang();
+    const current = this.entry();
+    return current ? promptMarkdown(current.prompt, (key, params) => this.i18n.t(key, params)) : '';
+  });
+
+  /** The rules on screen are a translation of the original text the model receives. */
+  readonly translated = computed(() => {
+    this.i18n.lang();
+    const current = this.entry();
+    return (
+      !!current &&
+      readablePolicy(current.prompt, (key, params) => this.i18n.t(key, params)) !== null
+    );
+  });
 }
