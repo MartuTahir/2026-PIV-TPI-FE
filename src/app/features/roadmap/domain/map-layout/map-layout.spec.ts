@@ -700,12 +700,18 @@ describe('DagreLayoutEngine map assembly', () => {
     expect(result.nodes.size).toBe(0);
   });
 
-  // Rule: content is a rectangle the camera can frame (LayoutResult.content doc).
+  // Rule: content is a rectangle the camera can frame, never a negative one (LayoutResult.content
+  // doc; DagreLayoutEngine.calculate: «a zero-size box at the margin when there are no regions»).
   // Given a course without units
   // When the map is laid out
-  // Then content should be an empty box; today it is { x: 40, y: 40, width: -40, height: -40 }
-  // because the margin is subtracted from a zero right and bottom edge
-  it.todo('reports an empty content box, never a negative one, for a course without units');
+  // Then content is a zero-size box at the margin and the world is just the margins around it
+  it('reports an empty content box, never a negative one, for a course without units', () => {
+    const result = new DagreLayoutEngine().calculate({ regions: [], edges: [], regionLinks: [] });
+
+    expect(result.content).toEqual({ x: M.margin, y: M.margin, width: 0, height: 0 });
+    expect(result.width).toBe(2 * M.margin);
+    expect(result.height).toBe(2 * M.margin);
+  });
 });
 
 // The layout contract (map-layout.ts): the engine sits behind an injection token so the canvas

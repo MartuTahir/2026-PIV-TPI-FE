@@ -96,7 +96,7 @@
               >
                 {{ 'graphEditor.canvas.showMore' | t: { n: hiddenCount(unit) } }}
               </button>
-            } @else if (viewOf(unit) === 'expanded' && unit.nodes.length > 8) {
+            } @else if (viewOf(unit) === 'expanded' && unit.nodes.length > summaryThreshold) {
               <button
                 type="button"
                 genericButton
