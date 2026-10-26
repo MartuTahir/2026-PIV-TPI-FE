@@ -12127,7 +12127,8 @@
       "courseStatuses": {
         "ACTIVE": "Activo",
         "DRAFT": "Planificado",
-        "ARCHIVED": "Finalizado"
+        "ARCHIVED": "Finalizado",
+        "UNKNOWN": "Estado desconocido"
       },
       "users": {
         "title": "Métricas de Usuarios",

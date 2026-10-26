@@ -171,6 +171,7 @@
                 <li>
                   <a
                     class="dashboard-shortcut"
+                    aria-labelledby="dashboard-users-title"
                     routerLink="/admin/dashboards"
                     [queryParams]="{ tab: 'users' }"
                   >
@@ -181,13 +182,18 @@
                             <generic-icon name="users" [size]="22" />
                           </span>
                           <span class="dashboard-tile-title">
-                            <h4 class="dashboard-name">
+                            <h4 id="dashboard-users-title" class="dashboard-name">
                               {{ 'admin.dashboards.tabs.users' | t }}
                             </h4>
                           </span>
                         </div>
-                        <div class="dashboard-preview dashboard-preview-chart-only">
-                          @if (dashboardUserPoints().length > 0) {
+                        <div
+                          class="dashboard-preview dashboard-preview-chart-only"
+                          [attr.aria-busy]="dashboardUserPreviewState() === 'loading'"
+                        >
+                          @if (dashboardUserPreviewState() === 'loading') {
+                            <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 2 }" />
+                          } @else if (dashboardUserPoints().length > 0) {
                             <generic-chart
                               type="donut"
                               [data]="dashboardUserPoints()"
@@ -212,6 +218,7 @@
                 <li>
                   <a
                     class="dashboard-shortcut"
+                    aria-labelledby="dashboard-courses-title"
                     routerLink="/admin/dashboards"
                     [queryParams]="{ tab: 'courses' }"
                   >
@@ -222,13 +229,18 @@
                             <generic-icon name="book" [size]="22" />
                           </span>
                           <span class="dashboard-tile-title">
-                            <h4 class="dashboard-name">
+                            <h4 id="dashboard-courses-title" class="dashboard-name">
                               {{ 'admin.dashboards.tabs.courses' | t }}
                             </h4>
                           </span>
                         </div>
-                        <div class="dashboard-preview dashboard-preview-chart-only">
-                          @if (dashboardCoursePoints().length > 0) {
+                        <div
+                          class="dashboard-preview dashboard-preview-chart-only"
+                          [attr.aria-busy]="dashboardCoursePreviewState() === 'loading'"
+                        >
+                          @if (dashboardCoursePreviewState() === 'loading') {
+                            <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 2 }" />
+                          } @else if (dashboardCoursePoints().length > 0) {
                             <generic-chart
                               type="bar"
                               [data]="dashboardCoursePoints()"
@@ -254,6 +266,7 @@
                 <li>
                   <a
                     class="dashboard-shortcut"
+                    aria-labelledby="dashboard-accounting-title"
                     routerLink="/admin/dashboards"
                     [queryParams]="{ tab: 'accounting' }"
                   >
@@ -264,42 +277,10 @@
                             <generic-icon name="calculator" [size]="22" />
                           </span>
                           <span class="dashboard-tile-title">
-                            <h4 class="dashboard-name">
+                            <h4 id="dashboard-accounting-title" class="dashboard-name">
                               {{ 'admin.dashboards.tabs.accounting' | t }}
                             </h4>
                           </span>
-                        </div>
-                        <div class="dashboard-preview">
-                          @if (dashboardAccountingPoints().length > 0) {
-                            <generic-chart
-                              type="bar"
-                              [data]="dashboardAccountingPoints()"
-                              [height]="112"
-                              [showValues]="true"
-                              [caption]="'admin.dashboards.accounting.distributionChart' | t"
-                              aria-hidden="true"
-                            />
-                            <ul class="preview-facts">
-                              <li>
-                                <span>{{ 'admin.dashboards.accounting.totalCoins' | t }}</span>
-                                <strong>{{ dashboardAccounting()?.totalCoins ?? '—' }}</strong>
-                              </li>
-                              <li>
-                                <span>{{ 'admin.dashboards.accounting.totalLives' | t }}</span>
-                                <strong>{{ dashboardAccounting()?.totalLives ?? '—' }}</strong>
-                              </li>
-                              @for (point of dashboardAccountingPoints(); track point.label) {
-                                <li>
-                                  <span>{{ point.label }}</span>
-                                  <strong>{{ point.value }}</strong>
-                                </li>
-                              }
-                            </ul>
-                          } @else {
-                            <p class="preview-empty">
-                              {{ 'admin.backoffice.home.dashboards.previewUnavailable' | t }}
-                            </p>
-                          }
                         </div>
                         <span class="dashboard-action">
                           {{ 'admin.backoffice.home.dashboards.view' | t }}

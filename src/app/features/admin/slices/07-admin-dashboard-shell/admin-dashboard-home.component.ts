@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { catchError, map, of, startWith, type Observable } from 'rxjs';
 
 import {
   GenericButton,
@@ -42,9 +42,13 @@ import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.ser
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
 import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access/audit-entry.view';
 import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
+import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
+import type {
+  CourseMetricsData,
+  UserMetricsData,
+} from '../15-admin-dashboards/data-access/admin-dashboards.models';
 import { CsatKpi, csatKpiStatus } from '../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../15-kpi-dashboard/data-access/kpi-dashboard.service';
-import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
 import {
   TeacherPanel,
   countAtLevel,
@@ -66,6 +70,25 @@ const MAX_RECENT_CHANGES = 3;
 
 /** How often an ADMIN's overview reads every block again while it stays open, silently. */
 export const HOME_REFRESH_MS = DEFAULT_POLL_MS;
+
+type DashboardPreview<T> =
+  | { readonly status: 'loading' }
+  | { readonly status: 'error' }
+  | { readonly status: 'ready'; readonly value: T };
+
+const DASHBOARD_PREVIEW_LOADING = { status: 'loading' } as const;
+
+function dashboardPreviewOf<T>(source: Observable<T> | undefined): Observable<DashboardPreview<T>> {
+  if (!source) {
+    return of<DashboardPreview<T>>({ status: 'error' });
+  }
+
+  return source.pipe(
+    map((value): DashboardPreview<T> => ({ status: 'ready', value })),
+    catchError(() => of<DashboardPreview<T>>({ status: 'error' })),
+    startWith(DASHBOARD_PREVIEW_LOADING),
+  );
+}
 
 /** One bar of a block: what it measures, how much, and the color of its tone. */
 interface MeterRow {
@@ -213,40 +236,69 @@ export class AdminDashboardHomeComponent {
   private readonly satisfaction = this.kpiService?.platformKpis;
   private readonly dashboardsService = this.isAdmin ? inject(AdminDashboardsService) : undefined;
 
-  /** Live preview metrics; a failed preview leaves the shortcut available without blocking the page. */
-  readonly dashboardUsers = toSignal(
-    this.dashboardsService?.getUserMetrics().pipe(catchError(() => of(null))) ?? of(null),
-    { initialValue: null },
+  /** User preview distinguishes a pending request from missing or failed data. */
+  private readonly dashboardUserPreview = toSignal(
+    dashboardPreviewOf<UserMetricsData>(this.dashboardsService?.getUserMetrics()),
+    { initialValue: DASHBOARD_PREVIEW_LOADING },
   );
-  readonly dashboardCourses = toSignal(
-    this.dashboardsService?.getCourseMetrics().pipe(catchError(() => of(null))) ?? of(null),
-    { initialValue: null },
+  readonly dashboardUserPreviewState = computed(() => this.dashboardUserPreview().status);
+
+  /** Course metrics can emit an empty initial catalog while its source is still loading. */
+  private readonly dashboardCoursePreview = toSignal(
+    dashboardPreviewOf<CourseMetricsData>(this.dashboardsService?.getCourseMetrics()),
+    { initialValue: DASHBOARD_PREVIEW_LOADING },
   );
-  readonly dashboardAccounting = toSignal(
-    this.dashboardsService?.getAccountingMetrics().pipe(catchError(() => of(null))) ?? of(null),
-    { initialValue: null },
-  );
+  readonly dashboardCoursePreviewState = computed(() => {
+    const catalogState = this.dashboardsService?.courseCatalogState() ?? 'idle';
+    const previewState = this.dashboardCoursePreview().status;
+
+    if (catalogState === 'idle' || catalogState === 'loading' || previewState === 'loading') {
+      return 'loading';
+    }
+    return catalogState === 'error' || previewState === 'error' ? 'error' : 'ready';
+  });
 
   readonly dashboardUserPoints = computed<GenericChartPoint[]>(() => {
     this.i18n.lang();
-    return (this.dashboardUsers()?.statusDistribution ?? []).map(({ label, value }) => ({
-      label: this.i18n.t(`admin.dashboards.userStatuses.${label}`),
+    const preview = this.dashboardUserPreview();
+    if (preview.status !== 'ready') {
+      return [];
+    }
+
+    return preview.value.statusDistribution.map(({ label, value }) => ({
+      label: this.translatePreviewStatus('userStatuses', label),
       value,
     }));
   });
   readonly dashboardCoursePoints = computed<GenericChartPoint[]>(() => {
     this.i18n.lang();
-    return (this.dashboardCourses()?.statusDistribution ?? []).map(({ label, value }) => ({
-      label: this.i18n.t(`admin.dashboards.courseStatuses.${label}`),
+    const preview = this.dashboardCoursePreview();
+    if (
+      this.dashboardCoursePreviewState() !== 'ready' ||
+      preview.status !== 'ready' ||
+      preview.value.totalCourses === 0
+    ) {
+      return [];
+    }
+
+    return preview.value.statusDistribution.map(({ label, value }) => ({
+      label: this.translatePreviewStatus('courseStatuses', label),
       value,
     }));
   });
-  readonly dashboardAccountingPoints = computed<GenericChartPoint[]>(() =>
-    [...(this.dashboardAccounting()?.courseBalances ?? [])]
-      .sort((a, b) => b.coins - a.coins)
-      .slice(0, 5)
-      .map(({ courseName, courseId, coins }) => ({ label: courseName ?? courseId, value: coins })),
-  );
+
+  private translatePreviewStatus(kind: 'userStatuses' | 'courseStatuses', status: string): string {
+    const normalizedStatus = status.trim().toUpperCase();
+    const key = `admin.dashboards.${kind}.${normalizedStatus}`;
+    const translated = this.i18n.t(key);
+    if (translated !== key) {
+      return translated;
+    }
+
+    const unknownKey = `admin.dashboards.${kind}.UNKNOWN`;
+    const unknownTranslation = this.i18n.t(unknownKey);
+    return unknownTranslation !== unknownKey ? unknownTranslation : status;
+  }
 
   private readonly lastSatisfaction = lastLoaded(this.satisfaction);
   private readonly kpiList = computed<CsatKpi[]>(() => this.lastSatisfaction() ?? []);

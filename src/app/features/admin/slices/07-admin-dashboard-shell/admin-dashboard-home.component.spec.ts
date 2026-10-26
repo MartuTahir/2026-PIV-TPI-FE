@@ -1,10 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
 import { vi } from 'vitest';
 
@@ -14,6 +14,10 @@ import { Capability, PermissionsService } from '../../../../core/services/permis
 import type { StudentActivitySummary } from '../../data-access/reports.models';
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
+import type {
+  CourseMetricsData,
+  UserMetricsData,
+} from '../15-admin-dashboards/data-access/admin-dashboards.models';
 import {
   AdminDashboardHomeComponent,
   HOME_REFRESH_MS,
@@ -115,7 +119,10 @@ describe('AdminDashboardHomeComponent', () => {
   let fixture: ComponentFixture<AdminDashboardHomeComponent>;
   let http: HttpTestingController;
 
-  function create(allowed: readonly Capability[] | 'all'): void {
+  function create(
+    allowed: readonly Capability[] | 'all',
+    dashboardOverrides: Partial<AdminDashboardsService> = {},
+  ): void {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [AdminDashboardHomeComponent],
@@ -128,6 +135,7 @@ describe('AdminDashboardHomeComponent', () => {
         {
           provide: AdminDashboardsService,
           useValue: {
+            courseCatalogState: signal<'idle' | 'loading' | 'ready' | 'error'>('ready'),
             getCourseMetrics: (): ReturnType<AdminDashboardsService['getCourseMetrics']> =>
               of({
                 totalCourses: 3,
@@ -159,6 +167,7 @@ describe('AdminDashboardHomeComponent', () => {
                   { courseId: 'C-2', courseName: 'Curso 2', coins: 400, lives: 3 },
                 ],
               }),
+            ...dashboardOverrides,
           },
         },
         {
@@ -252,9 +261,11 @@ describe('AdminDashboardHomeComponent', () => {
       expect(links[0]?.textContent).toContain('Usuarios');
       expect(links[1]?.textContent).toContain('Cursos');
       expect(links[2]?.textContent).toContain('Economía');
-      expect(host().querySelectorAll('.dashboard-shortcut generic-chart').length).toBe(3);
+      expect(host().querySelectorAll('.dashboard-shortcut generic-chart').length).toBe(2);
       expect(links[0]?.querySelector('.preview-facts')).toBeNull();
       expect(links[1]?.querySelector('.preview-facts')).toBeNull();
+      expect(links[2]?.querySelector('.dashboard-preview')).toBeNull();
+      expect(links[2]?.querySelector('generic-chart')).toBeNull();
       expect(links[0]?.querySelector('generic-chart figcaption')).toBeNull();
       expect(links[1]?.querySelector('generic-chart figcaption')).toBeNull();
       expect(links[1]?.querySelector('.dashboard-icon generic-icon')?.getAttribute('name')).toBe(
@@ -271,6 +282,131 @@ describe('AdminDashboardHomeComponent', () => {
       expect(links[2]?.querySelector('.dashboard-icon generic-icon')?.getAttribute('name')).toBe(
         'calculator',
       );
+      expect(links.map(link => link.getAttribute('aria-labelledby'))).toEqual([
+        'dashboard-users-title',
+        'dashboard-courses-title',
+        'dashboard-accounting-title',
+      ]);
+      expect(
+        links.map(link =>
+          host()
+            .querySelector(`#${link.getAttribute('aria-labelledby')}`)
+            ?.textContent?.trim(),
+        ),
+      ).toEqual(['Usuarios', 'Cursos', 'Economía']);
+    });
+
+    it('shows a loading state instead of a false zero chart while the course catalog loads', async () => {
+      const courseCatalogState = signal<'idle' | 'loading' | 'ready' | 'error'>('loading');
+      const emptyCourseMetrics: CourseMetricsData = {
+        totalCourses: 0,
+        activeCourses: 0,
+        plannedCourses: 0,
+        finishedCourses: 0,
+        statusDistribution: [
+          { label: 'ACTIVE', value: 0 },
+          { label: 'DRAFT', value: 0 },
+          { label: 'ARCHIVED', value: 0 },
+        ],
+      };
+
+      create('all', {
+        courseCatalogState,
+        getCourseMetrics: () => of(emptyCourseMetrics),
+      });
+      await settle();
+
+      const coursePreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[1];
+      expect(coursePreview?.querySelector('generic-skeleton')).not.toBeNull();
+      expect(coursePreview?.querySelector('generic-chart')).toBeNull();
+      expect(coursePreview?.querySelector('.preview-empty')).toBeNull();
+    });
+
+    it('shows an unavailable state rather than a zero chart when the course catalog has no results', async () => {
+      const emptyCourseMetrics: CourseMetricsData = {
+        totalCourses: 0,
+        activeCourses: 0,
+        plannedCourses: 0,
+        finishedCourses: 0,
+        statusDistribution: [
+          { label: 'ACTIVE', value: 0 },
+          { label: 'DRAFT', value: 0 },
+          { label: 'ARCHIVED', value: 0 },
+        ],
+      };
+
+      create('all', { getCourseMetrics: () => of(emptyCourseMetrics) });
+      await settle();
+
+      const coursePreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[1];
+      expect(coursePreview?.querySelector('generic-chart')).toBeNull();
+      expect(coursePreview?.querySelector('.preview-empty')).not.toBeNull();
+    });
+
+    it('keeps user previews in a loading state until the metrics request responds', async () => {
+      const userMetrics = new Subject<UserMetricsData>();
+      create('all', { getUserMetrics: () => userMetrics });
+      await settle();
+
+      const userPreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[0];
+      expect(userPreview?.querySelector('generic-skeleton')).not.toBeNull();
+      expect(userPreview?.querySelector('.preview-empty')).toBeNull();
+      expect(userPreview?.querySelector('.dashboard-preview')?.getAttribute('aria-busy')).toBe(
+        'true',
+      );
+
+      userMetrics.next({
+        totalUsers: 1,
+        activeUsers: 1,
+        roleDistribution: [{ label: 'STUDENT', value: 1 }],
+        statusDistribution: [{ label: 'ACTIVE', value: 1 }],
+      });
+      fixture.detectChanges();
+
+      expect(userPreview?.querySelector('generic-chart')).not.toBeNull();
+      expect(userPreview?.querySelector('.dashboard-preview')?.getAttribute('aria-busy')).toBe(
+        'false',
+      );
+      userMetrics.complete();
+    });
+
+    it('keeps dashboard navigation available when preview metrics fail', async () => {
+      create('all', { getUserMetrics: () => throwError(() => new Error('Request failed')) });
+      await settle();
+
+      const userPreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[0];
+      expect(userPreview?.getAttribute('href')).toBe('/admin/dashboards?tab=users');
+      expect(userPreview?.querySelector('generic-chart')).toBeNull();
+      expect(userPreview?.querySelector('.preview-empty')?.textContent).toContain(
+        'No hay datos de vista previa disponibles',
+      );
+    });
+
+    it('uses localized fallback labels for unknown statuses', () => {
+      const users: UserMetricsData = {
+        totalUsers: 1,
+        activeUsers: 0,
+        roleDistribution: [{ label: 'STUDENT', value: 1 }],
+        statusDistribution: [{ label: 'CUSTOM_PENDING', value: 1 }],
+      };
+      const courses: CourseMetricsData = {
+        totalCourses: 1,
+        activeCourses: 0,
+        plannedCourses: 0,
+        finishedCourses: 0,
+        statusDistribution: [{ label: 'CUSTOM_COURSE_STATE', value: 1 }],
+      };
+      create('all', {
+        getUserMetrics: () => of(users),
+        getCourseMetrics: () => of(courses),
+      });
+
+      expect(fixture.componentInstance.dashboardUserPoints().map(point => point.label)).toEqual([
+        'Desconocido',
+      ]);
+      expect(fixture.componentInstance.dashboardCoursePoints().map(point => point.label)).toEqual([
+        'Estado desconocido',
+      ]);
     });
 
     it('shows the four readings of the platform, each one linking to its module', async () => {
