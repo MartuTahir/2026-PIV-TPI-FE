@@ -63,6 +63,8 @@ describe('ProfileCoursesPanelComponent', () => {
 
     const callout = host.querySelector('generic-callout');
     expect(callout?.textContent).toContain('No pudimos traer tus cursos');
+    // The kit's danger callout is its own live region, so the failure is announced.
+    expect(callout?.querySelector('[role="alert"]')).not.toBeNull();
     expect(host.querySelector('generic-table')).toBeNull();
 
     Array.from(callout?.querySelectorAll('button') ?? [])

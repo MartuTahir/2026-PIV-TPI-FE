@@ -193,8 +193,10 @@ export class ProfilePageComponent {
 
   /** Only a student has enrollments: read once `/me` says so, and not again when `/me` refreshes. */
   private readonly isStudent = computed(() => this.me()?.role === 'STUDENT');
+  /** `undefined` keeps the read idle until `/me` says the user is a student. */
+  private readonly enrollmentsParams = computed(() => this.isStudent() || undefined);
   private readonly enrollmentsResource = rxResource({
-    params: () => (this.isStudent() ? true : undefined),
+    params: this.enrollmentsParams,
     stream: () => this.profileService.myEnrollments(),
   });
   /** Student enrollments: `undefined` until loaded, `null` if the read failed (the panel retries it). */
