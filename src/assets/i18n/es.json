@@ -10671,6 +10671,13 @@
           "navLabel": "Accesos rápidos",
           "none": "Tu rol no tiene secciones del Backoffice disponibles."
         },
+        "dashboards": {
+          "title": "Dashboards",
+          "subtitle": "Acceso directo a dashboards de indicadores y reportes",
+          "all": "Ver todos",
+          "view": "Ver dashboard",
+          "previewUnavailable": "No hay datos de vista previa disponibles."
+        },
         "updatedAt": "Actualizado {{ time }}"
       },
       "audit": {
@@ -12124,7 +12131,8 @@
       "courseStatuses": {
         "ACTIVE": "Activo",
         "DRAFT": "Planificado",
-        "ARCHIVED": "Finalizado"
+        "ARCHIVED": "Finalizado",
+        "UNKNOWN": "Estado desconocido"
       },
       "users": {
         "title": "Métricas de Usuarios",

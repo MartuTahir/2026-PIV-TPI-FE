@@ -10671,6 +10671,13 @@
           "navLabel": "Acessos rápidos",
           "none": "Seu papel não tem seções do Backoffice disponíveis."
         },
+        "dashboards": {
+          "title": "Painéis",
+          "subtitle": "Acesso rápido aos painéis de indicadores e relatórios",
+          "all": "Ver todos",
+          "view": "Ver painel",
+          "previewUnavailable": "Não há dados de pré-visualização disponíveis."
+        },
         "updatedAt": "Atualizado {{ time }}"
       },
       "audit": {
@@ -12124,7 +12131,8 @@
       "courseStatuses": {
         "ACTIVE": "Ativo",
         "DRAFT": "Planejado",
-        "ARCHIVED": "Concluído"
+        "ARCHIVED": "Concluído",
+        "UNKNOWN": "Estado desconhecido"
       },
       "users": {
         "title": "Métricas de usuários",
