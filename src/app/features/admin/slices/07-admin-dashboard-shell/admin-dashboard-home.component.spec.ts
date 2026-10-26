@@ -505,13 +505,13 @@ describe('AdminDashboardHomeComponent', () => {
       expect(localStorage.getItem(RISK_VIEW_KEY)).toBe('levels');
     });
 
-    it('says which course the risk is about, how many students it counts and what it weighs', async () => {
+    it('does not render the removed risk summary in the panel header', async () => {
       create('all');
       await settle();
 
-      expect(host().querySelector('#risk-title')?.closest('section')?.textContent).toContain(
-        '120 alumnos, 120 con riesgo calculado; según sus días sin actividad y los desafíos que reprobaron',
-      );
+      const panelHead = host().querySelector('#risk-title')?.closest('.panel-head');
+      expect(panelHead?.textContent).not.toContain('con riesgo calculado');
+      expect(panelHead?.textContent).not.toContain('según sus días sin actividad');
       expect(
         host().querySelector('#risk-title')?.closest('.title-row')?.querySelector('app-help-hint'),
       ).not.toBeNull();
@@ -590,7 +590,6 @@ describe('AdminDashboardHomeComponent', () => {
         create('all');
         await settle(withStudents([student('RED', null, null), student(null, null, null)], null));
 
-        expect(riskText()).toContain('2 alumnos, 1 con riesgo calculado');
         expect(statTexts()[1]).toContain('de 2');
         expect(fixture.componentInstance.riskSlices().map(slice => slice.value)).toEqual([1, 0, 0]);
         expect(riskText()).toContain('Alumnos con riesgo calculado');
@@ -611,7 +610,6 @@ describe('AdminDashboardHomeComponent', () => {
         create('all');
         await settle(withStudents([student(null, null, null), student(null, null, null)], null));
 
-        expect(riskText()).toContain('2 alumnos, 0 con riesgo calculado');
         expect(riskText()).toContain('Sin alumnos con riesgo calculado');
         expect(statTexts()[1]).toContain('de 2');
         const section = host().querySelector('#risk-title')?.closest('section');
