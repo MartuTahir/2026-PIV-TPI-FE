@@ -10,7 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import {
+  BreadcrumbService,
+  type ParentCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
@@ -1547,7 +1550,7 @@ describe('ChallengeCreatePageComponent', () => {
     });
 
     it('binds the course as the parent breadcrumb when opened from a course', async () => {
-      let parentFactory: (() => { label: string; path: string } | null) | undefined;
+      let parentFactory: (() => ParentCrumb) | undefined;
       const bindSpy = vi
         .spyOn(BreadcrumbService.prototype, 'bindParentCrumb')
         .mockImplementation(factory => {
@@ -1562,14 +1565,15 @@ describe('ChallengeCreatePageComponent', () => {
       });
 
       expect(bindSpy).toHaveBeenCalled();
-      expect(parentFactory?.()).toEqual({
-        label: 'Programming',
-        path: COURSE_RETURN_URL,
-      });
+      expect(parentFactory?.()).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programming', path: `/courses/${COHORT_ID}/general` },
+        { label: 'Editar Curso', path: COURSE_RETURN_URL },
+      ]);
     });
 
     it('defaults the parent breadcrumb path to /courses/:id/general when returnUrl is absent', async () => {
-      let parentFactory: (() => { label: string; path: string } | null) | undefined;
+      let parentFactory: (() => ParentCrumb) | undefined;
       vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
         parentFactory = factory;
       });
@@ -1579,14 +1583,15 @@ describe('ChallengeCreatePageComponent', () => {
         courseCohortId: COHORT_ID,
       });
 
-      expect(parentFactory?.()).toEqual({
-        label: 'Programming',
-        path: `/courses/${COHORT_ID}/general`,
-      });
+      expect(parentFactory?.()).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programming', path: `/courses/${COHORT_ID}/general` },
+        { label: 'Editar Curso', path: `/courses/${COHORT_ID}/general` },
+      ]);
     });
 
     it('keeps the default breadcrumb while loading and resolves once the cohort loads', async () => {
-      let parentFactory: (() => { label: string; path: string } | null) | undefined;
+      let parentFactory: (() => ParentCrumb) | undefined;
       vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
         parentFactory = factory;
       });
@@ -1649,14 +1654,15 @@ describe('ChallengeCreatePageComponent', () => {
       }
       fixture.detectChanges();
 
-      expect(parentFactory?.()).toEqual({
-        label: 'Programming',
-        path: COURSE_RETURN_URL,
-      });
+      expect(parentFactory?.()).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programming', path: `/courses/${COHORT_ID}/general` },
+        { label: 'Editar Curso', path: COURSE_RETURN_URL },
+      ]);
     });
 
     it('falls back to the generic courses label when loading the cohort fails', async () => {
-      let parentFactory: (() => { label: string; path: string } | null) | undefined;
+      let parentFactory: (() => ParentCrumb) | undefined;
       vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
         parentFactory = factory;
       });
@@ -1708,14 +1714,15 @@ describe('ChallengeCreatePageComponent', () => {
       }
       fixture.detectChanges();
 
-      expect(parentFactory?.()).toEqual({
-        label: 'Cursos',
-        path: COURSE_RETURN_URL,
-      });
+      expect(parentFactory?.()).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Cursos', path: `/courses/${COHORT_ID}/general` },
+        { label: 'Editar Curso', path: COURSE_RETURN_URL },
+      ]);
     });
 
     it('returns null parent breadcrumb when creating a challenge standalone', async () => {
-      let parentFactory: (() => { label: string; path: string } | null) | undefined;
+      let parentFactory: (() => ParentCrumb) | undefined;
       vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
         parentFactory = factory;
       });
@@ -1726,7 +1733,7 @@ describe('ChallengeCreatePageComponent', () => {
     });
 
     it('binds course parent breadcrumb and says backToCourse on cancel button when viewing in read-only mode from a course', async () => {
-      let parentFactory: (() => { label: string; path: string } | null) | undefined;
+      let parentFactory: (() => ParentCrumb) | undefined;
       vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
         parentFactory = factory;
       });
@@ -1743,10 +1750,11 @@ describe('ChallengeCreatePageComponent', () => {
       fixture.detectChanges();
 
       expect(component.isReadOnly()).toBe(true);
-      expect(parentFactory?.()).toEqual({
-        label: 'Programming',
-        path: COURSE_RETURN_URL,
-      });
+      expect(parentFactory?.()).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programming', path: `/courses/${COHORT_ID}/general` },
+        { label: 'Editar Curso', path: COURSE_RETURN_URL },
+      ]);
       expect(component.cancelButtonKey()).toBe('challengeForm.backToCourse');
       const cancelBtn = (fixture.nativeElement as HTMLElement).querySelector('.btn-cancel');
       expect(cancelBtn?.textContent).toContain('Volver al curso');

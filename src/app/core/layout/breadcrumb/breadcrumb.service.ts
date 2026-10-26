@@ -32,6 +32,8 @@ interface CrumbSource {
  */
 export type BreadcrumbPath = string | ((route: ActivatedRouteSnapshot) => string);
 
+export type ParentCrumb = PageCrumb | readonly PageCrumb[] | null;
+
 /** A crumb a page adds for data only it knows (a course or section name). */
 export interface PageCrumb {
   readonly label: string;
@@ -66,7 +68,7 @@ export class BreadcrumbService {
   /** One source per page that adds crumbs, in the order the pages were created (outer first). */
   private readonly sources = signal<readonly CrumbSource[]>([]);
   /** Pages that name their own parent crumb; the last one that answers wins. */
-  private readonly parents = signal<readonly (() => PageCrumb | null)[]>([]);
+  private readonly parents = signal<readonly (() => ParentCrumb)[]>([]);
 
   private readonly trail = computed<PageCrumb[]>(() => {
     const url = this.url();
@@ -134,23 +136,29 @@ export class BreadcrumbService {
    * `parent` answers `null` while it is not known, and the route's own crumb stays. Removed when
    * the caller is destroyed. Call in an injection context.
    */
-  bindParentCrumb(parent: () => PageCrumb | null): void {
+  bindParentCrumb(parent: () => ParentCrumb): void {
     this.parents.update(list => [...list, parent]);
     inject(DestroyRef).onDestroy(() => this.parents.update(list => list.filter(p => p !== parent)));
+  }
+
+  private isCrumbList(crumb: NonNullable<ParentCrumb>): crumb is readonly PageCrumb[] {
+    return Array.isArray(crumb);
   }
 
   /** Puts the crumb a page named as its parent in the place of the route crumb above the page. */
   private withPageParent(routeTrail: PageCrumb[]): PageCrumb[] {
     const parent = this.parents()
       .map(answer => answer())
-      .filter((crumb): crumb is PageCrumb => crumb !== null)
+      .filter((crumb): crumb is NonNullable<ParentCrumb> => crumb !== null)
       .at(-1);
     if (!parent || routeTrail.length === 0) return routeTrail;
+    const parentList: readonly PageCrumb[] = this.isCrumbList(parent) ? parent : [parent];
+    if (parentList.length === 0) return routeTrail;
     const above = routeTrail.length - 2;
     // With a crumb above the page the parent takes its place; with none it goes ahead of the page.
     return above >= 0
-      ? routeTrail.map((crumb, index) => (index === above ? parent : crumb))
-      : [parent, ...routeTrail];
+      ? [...routeTrail.slice(0, above), ...parentList, ...routeTrail.slice(above + 1)]
+      : [...parentList, ...routeTrail];
   }
 
   /** Navigates to the ancestor behind a clicked item. */

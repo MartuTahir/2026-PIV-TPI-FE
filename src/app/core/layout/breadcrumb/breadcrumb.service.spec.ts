@@ -189,6 +189,29 @@ describe('BreadcrumbService', () => {
       await vi.waitFor(() => expect(router.url).toBe('/courses/7/general'));
     });
 
+    it('replaces the route crumb above the page with multiple crumbs when an array is provided', async () => {
+      const { service, router } = grouped();
+      await router.navigateByUrl('/area/detalle');
+      TestBed.runInInjectionContext(() =>
+        service.bindParentCrumb(() => [
+          { label: 'Cursos', path: '/courses' },
+          { label: 'Programación IV', path: '/courses/7/general' },
+          { label: 'Editar Curso', path: '/courses/7/general' },
+        ]),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual([
+        'Cursos',
+        'Programación IV',
+        'Editar Curso',
+        'Detalle',
+      ]);
+      expect(service.parent()).toEqual({ label: 'Editar Curso', path: '/courses/7/general' });
+
+      service.go(service.items()[1]);
+      await vi.waitFor(() => expect(router.url).toBe('/courses/7/general'));
+    });
+
     it('keeps the route crumb while the page does not know its parent yet', async () => {
       const { service, router } = grouped();
       await router.navigateByUrl('/area/detalle');

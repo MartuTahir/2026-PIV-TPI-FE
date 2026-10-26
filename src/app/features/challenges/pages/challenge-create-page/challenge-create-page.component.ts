@@ -771,17 +771,38 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       const courseId = this.courseCohortId();
       if (!courseId) return null;
       const course = this.aiCohortResource.hasValue() ? this.aiCohortResource.value() : undefined;
+      const returnPath = context.returnUrl ?? `/courses/${courseId}/general`;
       if (course?.id === courseId) {
-        return {
-          label: cohortDisplayName(course),
-          path: context.returnUrl ?? `/courses/${courseId}/general`,
-        };
+        return [
+          {
+            label: this.i18n.t('navbar.items.courses'),
+            path: '/courses',
+          },
+          {
+            label: cohortDisplayName(course),
+            path: `/courses/${courseId}/general`,
+          },
+          {
+            label: this.i18n.t('courses.cohortForm.titles.edit'),
+            path: returnPath,
+          },
+        ];
       }
       if (this.aiCohortResource.error()) {
-        return {
-          label: this.i18n.t('navbar.items.courses'),
-          path: context.returnUrl ?? `/courses/${courseId}/general`,
-        };
+        return [
+          {
+            label: this.i18n.t('navbar.items.courses'),
+            path: '/courses',
+          },
+          {
+            label: this.i18n.t('navbar.items.courses'),
+            path: `/courses/${courseId}/general`,
+          },
+          {
+            label: this.i18n.t('courses.cohortForm.titles.edit'),
+            path: returnPath,
+          },
+        ];
       }
       return null;
     });

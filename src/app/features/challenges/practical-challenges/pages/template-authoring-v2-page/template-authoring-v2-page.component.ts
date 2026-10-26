@@ -1736,10 +1736,21 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const courseId = this.calibrationCourseId();
       const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
       if (!courseId || course?.id !== courseId) return null;
-      return {
-        label: cohortDisplayName(course),
-        path: this.authoringContext().returnUrl ?? `/courses/${courseId}/general`,
-      };
+      const returnPath = this.authoringContext().returnUrl ?? `/courses/${courseId}/general`;
+      return [
+        {
+          label: this.i18n.t('navbar.items.courses'),
+          path: '/courses',
+        },
+        {
+          label: cohortDisplayName(course),
+          path: `/courses/${courseId}/general`,
+        },
+        {
+          label: this.i18n.t('courses.cohortForm.titles.edit'),
+          path: returnPath,
+        },
+      ];
     });
     // Follows the statement working copy: the first value of a file shows at once, later edits
     // wait for a short pause in typing so a Mermaid diagram is not redrawn on every keystroke.
