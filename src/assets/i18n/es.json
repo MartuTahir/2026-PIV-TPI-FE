@@ -25584,12 +25584,12 @@
       "news": {
         "title": "Novedades",
         "emptyTitle": "Todavía no hay novedades",
-        "emptyDescription": "Cuando alguien publique una pregunta en este foro, la vas a ver acá."
+        "emptyDescription": "Cuando alguien publique una pregunta, la vas a ver acá."
       },
       "mostRated": {
         "title": "Más valoradas",
         "emptyTitle": "Todavía no hay preguntas valoradas",
-        "emptyDescription": "Las preguntas con más votos de este foro aparecen acá."
+        "emptyDescription": "Las preguntas con más votos aparecen acá."
       }
     },
     "side": {
