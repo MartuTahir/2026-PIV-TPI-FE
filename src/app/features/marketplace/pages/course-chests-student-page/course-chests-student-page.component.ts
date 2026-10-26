@@ -23,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ItemType } from '../../data-access/catalog-manage.models';
@@ -32,6 +33,7 @@ import {
   ChestStudentView,
   OrderChestReward,
   compareRarity,
+  toChestOrderStatusEvent,
 } from '../../data-access/chest.models';
 import { isFinalOrderStatus } from '../../data-access/order-status.models';
 import { ChestStudentService } from '../../data-access/chest-student.service';
@@ -159,6 +161,21 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
                       {{ 'marketplace.chests.student.youWon' | t: { name: prize.rewardName } }}
                     </span>
                   </div>
+                } @else if (confirmedPendingPrize()) {
+                  <div class="won-banner won-banner-pending">
+                    <generic-icon name="check" [size]="20" />
+                    <span class="won-text">
+                      {{ 'marketplace.chests.student.confirmedPrizePending' | t }}
+                    </span>
+                    <generic-button
+                      variant="secondary"
+                      size="sm"
+                      [disabled]="isBusy()"
+                      (click)="retryLoadPrize()"
+                    >
+                      {{ 'marketplace.chests.student.retryLoadPrize' | t }}
+                    </generic-button>
+                  </div>
                 } @else if (spinning() || tracking() || purchasing()) {
                   <div class="spinning-state">
                     <generic-spinner size="sm" />
@@ -179,7 +196,7 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
               </div>
 
               <div class="buttons-row">
-                @if (wonPrize()) {
+                @if (wonPrize() || confirmedPendingPrize()) {
                   <generic-button
                     variant="primary"
                     size="md"
@@ -296,8 +313,10 @@ export class CourseChestsStudentPageComponent {
   readonly spinning = signal(false);
   readonly round = signal<ChestSpinRound | null>(null);
   readonly wonPrize = signal<OrderChestReward | null>(null);
+  readonly confirmedPendingPrize = signal<string | null>(null);
   readonly announcement = signal('');
 
+  private readonly purchaseKeys = new Map<number, string>();
   private currentNonce = 0;
 
   protected readonly isBusy = computed(
@@ -327,6 +346,7 @@ export class CourseChestsStudentPageComponent {
   selectChest(chest: ChestStudentView): void {
     this.selected.set(chest);
     this.wonPrize.set(null);
+    this.confirmedPendingPrize.set(null);
     this.round.set(null);
   }
 
@@ -334,16 +354,23 @@ export class CourseChestsStudentPageComponent {
     if (this.isBusy()) return;
     this.selected.set(null);
     this.wonPrize.set(null);
+    this.confirmedPendingPrize.set(null);
     this.round.set(null);
   }
 
   openChest(chest: ChestStudentView): void {
     if (!this.canOpen()) return;
 
+    if (this.wonPrize() != null || this.confirmedPendingPrize() != null) {
+      this.purchaseKeys.delete(chest.chestId);
+    }
+
     this.purchasing.set(true);
     this.wonPrize.set(null);
+    this.confirmedPendingPrize.set(null);
 
-    const idempotencyKey = crypto.randomUUID();
+    const idempotencyKey = this.purchaseKeys.get(chest.chestId) ?? generateUuidV4();
+    this.purchaseKeys.set(chest.chestId, idempotencyKey);
 
     this.chestsService.purchase(this.courseId(), chest.chestId, { idempotencyKey }).subscribe({
       next: res => {
@@ -357,10 +384,26 @@ export class CourseChestsStudentPageComponent {
           .subscribe({
             next: event => {
               if (event.status === 'CONFIRMED' && event.drawnPrize) {
+                this.purchaseKeys.delete(chest.chestId);
                 this.tracking.set(false);
                 this.currentNonce++;
                 this.round.set({ winner: event.drawnPrize, nonce: this.currentNonce });
+              } else if (event.status === 'CONFIRMED') {
+                this.purchaseKeys.delete(chest.chestId);
+                this.tracking.set(false);
+                this.spinning.set(false);
+                this.confirmedPendingPrize.set(res.orderId);
+                this.toast.success(
+                  this.i18n.t('marketplace.chests.student.confirmedTitle'),
+                  this.i18n.t('marketplace.chests.student.confirmedPrizePending'),
+                );
+                this.announcement.set(
+                  this.i18n.t('marketplace.chests.student.confirmedPrizePending'),
+                );
+                this.headerData.reloadAccount();
+                this.chestsResource.reload();
               } else if (isFinalOrderStatus(event.status)) {
+                this.purchaseKeys.delete(chest.chestId);
                 this.tracking.set(false);
                 this.spinning.set(false);
                 const msg = chestErrorMessage(
@@ -397,6 +440,37 @@ export class CourseChestsStudentPageComponent {
         this.toast.error(this.i18n.t('marketplace.chests.student.errorTitle'), msg);
         this.headerData.reloadAccount();
         this.chestsResource.reload();
+      },
+    });
+  }
+
+  retryLoadPrize(): void {
+    const orderId = this.confirmedPendingPrize();
+    const chest = this.selected();
+    if (!orderId || !chest || this.isBusy()) return;
+
+    this.tracking.set(true);
+    this.chestsService.getOrder(orderId).subscribe({
+      next: detail => {
+        this.tracking.set(false);
+        const event = toChestOrderStatusEvent(detail);
+        if (event.drawnPrize) {
+          this.confirmedPendingPrize.set(null);
+          this.currentNonce++;
+          this.round.set({ winner: event.drawnPrize, nonce: this.currentNonce });
+        } else {
+          this.toast.info(
+            this.i18n.t('marketplace.chests.student.confirmedTitle'),
+            this.i18n.t('marketplace.chests.student.confirmedPrizePending'),
+          );
+        }
+      },
+      error: () => {
+        this.tracking.set(false);
+        this.toast.info(
+          this.i18n.t('marketplace.chests.student.confirmedTitle'),
+          this.i18n.t('marketplace.chests.student.confirmedPrizePending'),
+        );
       },
     });
   }

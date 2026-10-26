@@ -6870,7 +6870,10 @@
         "errorTitle": "Error al cargar los cofres",
         "orderFailed": "No se pudo completar la apertura. Tus monedas han sido devueltas.",
         "orderCancelled": "La orden fue cancelada. No se debitaron monedas.",
-        "announcementWon": "¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}."
+        "announcementWon": "¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}.",
+        "confirmedTitle": "¡Compra confirmada!",
+        "confirmedPrizePending": "¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.",
+        "retryLoadPrize": "Reintentar cargar premio"
       }
     }
   },

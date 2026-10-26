@@ -9,9 +9,11 @@ import {
   map,
   of,
   switchMap,
+  retry,
   takeWhile,
   throwError,
   timeout,
+  timer,
 } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
@@ -30,9 +32,14 @@ import { isFinalOrderStatus } from './order-status.models';
 import { ORDER_POLL_INTERVAL_MS, ORDER_POLL_LIMIT } from './order-tracking.service';
 import { PURCHASE_REQUEST_TIMEOUT_MS } from './orders.service';
 
+export const CHEST_DETAIL_RETRY_LIMIT = 3;
+export const CHEST_DETAIL_RETRY_BACKOFF_MS = 500;
+
 export interface ChestOrderTrackingOptions {
   readonly pollIntervalMs?: number;
   readonly maxPollAttempts?: number;
+  readonly maxDetailRetries?: number;
+  readonly detailRetryBackoffMs?: number;
 }
 
 /** The screens show their own error or toast for every call, so the interceptor stays quiet. */
@@ -147,6 +154,48 @@ export class ChestStudentService {
    *    fetches the full order detail once so the drawn prize is guaranteed.
    * 3. If the SSE stream fails or is closed, falls back transparently to bounded polling.
    */
+  private resolveConfirmedPrize(
+    orderId: string,
+    fallbackEvent: ChestOrderStatusEvent,
+    options: ChestOrderTrackingOptions,
+  ): Observable<ChestOrderStatusEvent> {
+    const maxRetries = options.maxDetailRetries ?? CHEST_DETAIL_RETRY_LIMIT;
+    const backoffMs = options.detailRetryBackoffMs ?? CHEST_DETAIL_RETRY_BACKOFF_MS;
+
+    return this.getOrder(orderId).pipe(
+      map(detail => {
+        const mapped = toChestOrderStatusEvent(detail);
+        if (!mapped.drawnPrize) {
+          throw new Error(`Order ${orderId} confirmed but drawnPrize not present`);
+        }
+        return mapped;
+      }),
+      retry(
+        backoffMs > 0
+          ? {
+              count: maxRetries,
+              delay: (_err: unknown, retryCount: number) => timer(retryCount * backoffMs),
+            }
+          : { count: maxRetries },
+      ),
+      catchError(() =>
+        of({
+          ...fallbackEvent,
+          status: 'CONFIRMED' as const,
+          prizePending: true,
+        }),
+      ),
+    );
+  }
+
+  /**
+   * Follows a chest purchase order from creation to resolution:
+   * 1. Listens to the SSE order status stream via `OrderStatusStreamService.watch(orderId)`.
+   * 2. If the SSE stream completes with `CONFIRMED` but `drawnPrize` is missing,
+   *    retries fetching the order detail with bounded backoff. If it still fails,
+   *    emits a dedicated final state (`CONFIRMED` with `prizePending: true`).
+   * 3. If the SSE stream fails or is closed, falls back transparently to bounded polling.
+   */
   trackOrder(
     orderId: string | number,
     options: ChestOrderTrackingOptions = {},
@@ -155,18 +204,21 @@ export class ChestStudentService {
     const pollIntervalMs = options.pollIntervalMs ?? ORDER_POLL_INTERVAL_MS;
     const maxPollAttempts = options.maxPollAttempts ?? ORDER_POLL_LIMIT;
 
+    const ensurePrizeIfConfirmed = (
+      event: ChestOrderStatusEvent,
+    ): Observable<ChestOrderStatusEvent> => {
+      if (event.status === 'CONFIRMED' && !event.drawnPrize) {
+        return this.resolveConfirmedPrize(id, event, options);
+      }
+      return of(event);
+    };
+
     return this.orderStream.watch(id).pipe(
       map(event => event as ChestOrderStatusEvent),
-      switchMap(event => {
-        if (event.status === 'CONFIRMED' && !event.drawnPrize) {
-          return this.getOrder(id).pipe(
-            map(detail => toChestOrderStatusEvent(detail)),
-            catchError(() => of(event)),
-          );
-        }
-        return of(event);
-      }),
-      catchError(() => this.pollOrder(id, pollIntervalMs, maxPollAttempts)),
+      switchMap(ensurePrizeIfConfirmed),
+      catchError(() =>
+        this.pollOrder(id, pollIntervalMs, maxPollAttempts).pipe(switchMap(ensurePrizeIfConfirmed)),
+      ),
     );
   }
 }

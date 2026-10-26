@@ -370,5 +370,99 @@ describe('ChestStudentService', () => {
       expect(events[0].drawnPrize?.rewardName).toBe('Poción Épica');
       expect(completed).toBe(true);
     });
+
+    it('retries fetching order detail with bounded backoff when initial detail fetch fails', () => {
+      const events: ChestOrderStatusEvent[] = [];
+      let completed = false;
+
+      sub = service.trackOrder('42', { maxDetailRetries: 2, detailRetryBackoffMs: 0 }).subscribe({
+        next: ev => events.push(ev),
+        complete: () => {
+          completed = true;
+        },
+      });
+
+      // Confirmed event without drawnPrize
+      stream.next({
+        orderId: '42',
+        courseId: 'COURSE_1',
+        offerId: 0,
+        status: 'CONFIRMED',
+        createdAt: '2026-10-26T12:00:00Z',
+      });
+
+      // Initial request fails with 500
+      const req1 = http.expectOne('/api/market/orders/42');
+      req1.flush('Server error', { status: 500, statusText: 'Internal Server Error' });
+
+      // First retry succeeds with drawn prize
+      const req2 = http.expectOne('/api/market/orders/42');
+      req2.flush({
+        order_id: 42,
+        course_id: 'COURSE_1',
+        coin_price: 100,
+        status: 'CONFIRMED',
+        created_at: '2026-10-26T12:00:00Z',
+        chest_id: 10,
+        order_kind: 'CHEST',
+        drawn_prize: {
+          reward_id: 2,
+          chest_id: 10,
+          chest_name: 'Cofre',
+          reward_name: 'Espada Mágica',
+          rarity: 'EPIC',
+          item_type: 'SHIELD',
+          item_value: 200,
+        },
+      });
+
+      stream.complete();
+
+      expect(events.length).toBe(1);
+      expect(events[0].status).toBe('CONFIRMED');
+      expect(events[0].drawnPrize?.rewardName).toBe('Espada Mágica');
+      expect(completed).toBe(true);
+    });
+
+    it('emits confirmed-without-prize state when order detail fetch fails after bounded retries', () => {
+      const events: ChestOrderStatusEvent[] = [];
+      let completed = false;
+
+      sub = service.trackOrder('42', { maxDetailRetries: 2, detailRetryBackoffMs: 0 }).subscribe({
+        next: ev => events.push(ev),
+        complete: () => {
+          completed = true;
+        },
+      });
+
+      // Confirmed event without drawnPrize
+      stream.next({
+        orderId: '42',
+        courseId: 'COURSE_1',
+        offerId: 0,
+        status: 'CONFIRMED',
+        createdAt: '2026-10-26T12:00:00Z',
+      });
+
+      // Initial request fails
+      const req1 = http.expectOne('/api/market/orders/42');
+      req1.flush('Server error', { status: 500, statusText: 'Internal Server Error' });
+
+      // Retry 1 fails
+      const req2 = http.expectOne('/api/market/orders/42');
+      req2.flush('Server error', { status: 500, statusText: 'Internal Server Error' });
+
+      // Retry 2 fails
+      const req3 = http.expectOne('/api/market/orders/42');
+      req3.flush('Server error', { status: 500, statusText: 'Internal Server Error' });
+
+      stream.complete();
+
+      expect(events.length).toBe(1);
+      expect(events[0].status).toBe('CONFIRMED');
+      expect(events[0].prizePending).toBe(true);
+      expect(events[0].drawnPrize).toBeUndefined();
+      expect(completed).toBe(true);
+    });
   });
 });

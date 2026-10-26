@@ -6870,7 +6870,10 @@
         "errorTitle": "Erro ao carregar os baús",
         "orderFailed": "A abertura não pôde ser concluída. Suas moedas foram devolvidas.",
         "orderCancelled": "O pedido foi cancelado. Nenhuma moeda foi debitada.",
-        "announcementWon": "Parabéns! Você obteve {{ name }}, raridade {{ rarity }}."
+        "announcementWon": "Parabéns! Você obteve {{ name }}, raridade {{ rarity }}.",
+        "confirmedTitle": "Compra confirmada!",
+        "confirmedPrizePending": "Compra realizada com sucesso! Seu prêmio aparecerá no seu inventário ou pedidos de compra.",
+        "retryLoadPrize": "Tentar carregar prêmio novamente"
       }
     }
   },

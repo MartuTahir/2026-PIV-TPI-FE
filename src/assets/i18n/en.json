@@ -6870,7 +6870,10 @@
         "errorTitle": "Error loading chests",
         "orderFailed": "The opening could not be completed. Your coins have been refunded.",
         "orderCancelled": "The order was cancelled. No coins were debited.",
-        "announcementWon": "Congratulations! You obtained {{ name }}, rarity {{ rarity }}."
+        "announcementWon": "Congratulations! You obtained {{ name }}, rarity {{ rarity }}.",
+        "confirmedTitle": "Purchase confirmed!",
+        "confirmedPrizePending": "Purchase successful! Your prize will appear in your inventory or purchase orders.",
+        "retryLoadPrize": "Retry loading prize"
       }
     }
   },

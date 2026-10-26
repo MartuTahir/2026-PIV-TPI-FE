@@ -248,6 +248,8 @@ export interface ChestOrderStatusEvent extends OrderStatusEvent {
   readonly drawnPrize?: OrderChestReward;
   readonly code?: string;
   readonly params?: Readonly<Record<string, unknown>>;
+  /** True when order is confirmed but reading the drawn prize failed after bounded retries. */
+  readonly prizePending?: boolean;
 }
 
 /**

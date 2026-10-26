@@ -137,6 +137,13 @@
   min-height: 2rem;
 }
 
+.won-banner-pending {
+  --rarity: var(--accent-primary-fill);
+
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 .won-banner {
   display: inline-flex;
   align-items: center;
