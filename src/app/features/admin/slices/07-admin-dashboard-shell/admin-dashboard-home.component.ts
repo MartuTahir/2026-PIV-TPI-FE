@@ -236,7 +236,12 @@ export class AdminDashboardHomeComponent {
   private readonly satisfaction = this.kpiService?.platformKpis;
   private readonly dashboardsService = this.isAdmin ? inject(AdminDashboardsService) : undefined;
 
-  /** User preview distinguishes a pending request from missing or failed data. */
+  /**
+   * Shortcut metrics are an initial snapshot, not part of the five-second live-monitor poll:
+   * user metrics are derived from the full directory, and course metrics observe the catalog that
+   * is deliberately cached for the session. Re-downloading every user on each poll is too costly.
+   * User preview distinguishes a pending request from missing or failed data.
+   */
   private readonly dashboardUserPreview = toSignal(
     dashboardPreviewOf<UserMetricsData>(this.dashboardsService?.getUserMetrics()),
     { initialValue: DASHBOARD_PREVIEW_LOADING },

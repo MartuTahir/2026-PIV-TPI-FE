@@ -997,6 +997,41 @@ describe('AdminDashboardHomeComponent', () => {
       }
     });
 
+    it('keeps shortcut metrics out of the poll to avoid re-fetching cached aggregate sources', async () => {
+      const getUserMetrics = vi.fn(() =>
+        of({
+          totalUsers: 17,
+          activeUsers: 16,
+          roleDistribution: [{ label: 'STUDENT', value: 17 }],
+          statusDistribution: [{ label: 'ACTIVE', value: 16 }],
+        }),
+      );
+      const getCourseMetrics = vi.fn(() =>
+        of({
+          totalCourses: 1,
+          activeCourses: 1,
+          plannedCourses: 0,
+          finishedCourses: 0,
+          statusDistribution: [{ label: 'ACTIVE', value: 1 }],
+        }),
+      );
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        create('all', { getUserMetrics, getCourseMetrics });
+        await settle();
+
+        expect(getUserMetrics).toHaveBeenCalledTimes(1);
+        expect(getCourseMetrics).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(HOME_REFRESH_MS);
+        await settle();
+
+        expect(getUserMetrics).toHaveBeenCalledTimes(1);
+        expect(getCourseMetrics).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('keeps the last data when a reload fails, and says it is not the latest', async () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {
