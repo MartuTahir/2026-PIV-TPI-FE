@@ -4,6 +4,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -162,6 +165,8 @@ function statusValues(raw: string | undefined): string[] {
 })
 export class UsersListPageComponent {
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly perms = inject(PermissionsService);
@@ -440,8 +445,27 @@ export class UsersListPageComponent {
   }
 
   protected onRoleSaved(): void {
-    this.roleUser.set(null);
+    this.closeRole();
     this.users.reload();
+  }
+
+  /**
+   * Closes the role drawer. The menu item that opened it is gone by then, so the focus goes back
+   * to the menu button of the same row instead of falling to the page body.
+   */
+  protected closeRole(): void {
+    const id = this.roleUser()?.id;
+    this.roleUser.set(null);
+    if (!id) return;
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            `tr[data-user-id="${CSS.escape(id)}"] generic-dropdown button`,
+          )
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   private updateParams(patch: ParamsPatch): void {

@@ -310,6 +310,25 @@ describe('UsersListPageComponent', () => {
     expect(host().querySelector('generic-drawer')).toBeNull();
   });
 
+  it('returns the focus to the row menu button when the role drawer closes', async () => {
+    await load(buildUsers(5));
+    const menuButton = rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button');
+    menuButton?.click();
+    fixture.detectChanges();
+    menuItems()
+      .find(item => item.textContent?.trim() === 'Cambiar rol')
+      ?.click();
+    fixture.detectChanges();
+
+    host()
+      .querySelector<HTMLButtonElement>('generic-drawer [aria-label="Cerrar panel de rol"]')
+      ?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(menuButton);
+  });
+
   describe('sorting', () => {
     it('lists the newest accounts first by default and says so in the header', async () => {
       await load(buildUsers(25));

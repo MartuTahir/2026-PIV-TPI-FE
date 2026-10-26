@@ -4236,7 +4236,6 @@
         "removeFailed": "No pudimos quitar la foto. Probá de nuevo; si sigue fallando, revisá tu conexión."
       },
       "add": "Agregar foto",
-      "hint": "JPG, PNG o WebP · hasta 5 MB",
       "removeConfirmTitle": "¿Quitar tu foto de perfil?",
       "removeConfirmText": "Vas a volver a ver tus iniciales en lugar de la foto. Podés subir otra cuando quieras."
     },
@@ -9064,8 +9063,6 @@
       "countOne": "{{ count }} usuario",
       "countMany": "{{ count }} usuarios",
       "loadErrorTitle": "No pudimos cargar los usuarios",
-      "createPanel": "Alta de administrador",
-      "rolePanel": "Cambiar rol de usuario",
       "search": {
         "label": "Buscar usuarios",
         "placeholder": "Buscar por nombre o email…",

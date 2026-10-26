@@ -66,6 +66,7 @@
     [placeholder]="'admin.userCreate.fields.emailPlaceholder' | t"
     autocomplete="off"
     [required]="true"
+    (keydown.enter)="$event.preventDefault(); submit()"
     [value]="form.controls.email.value"
     (valueChange)="form.controls.email.setValue($event)"
     (focusout)="form.controls.email.markAsTouched()"

@@ -173,7 +173,7 @@
             <tbody>
               @for (user of pageRows(); track user.id) {
                 @let meta = statusMeta(user.accountStatus);
-                <tr [class.is-editing]="user.id === roleUser()?.id">
+                <tr [attr.data-user-id]="user.id" [class.is-editing]="user.id === roleUser()?.id">
                   <td>
                     <app-user-mini-profile
                       class="user-cell"
@@ -261,7 +261,7 @@
     [currentRole]="user.role"
     [userName]="user.firstNames + ' ' + user.lastNames"
     (saved)="onRoleSaved()"
-    (cancelled)="roleUser.set(null)"
+    (cancelled)="closeRole()"
   />
 }
 
