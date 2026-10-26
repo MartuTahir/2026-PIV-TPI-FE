@@ -9,7 +9,7 @@ import { MarketDashboardPageComponent } from './pages/market-dashboard-page/mark
 import { StudentOrdersPageComponent } from './pages/student-orders-page/student-orders-page.component';
 import { CourseInventoryPageComponent } from './pages/course-inventory-page/course-inventory-page.component';
 import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
-import { CourseMarketComingSoonPageComponent } from './pages/course-market-coming-soon-page/course-market-coming-soon-page.component';
+import { CourseChestsStudentPageComponent } from './pages/course-chests-student-page/course-chests-student-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import {
   CatalogManageListPageComponent,
@@ -176,12 +176,8 @@ export const MARKETPLACE_ROUTES: Routes = [
   },
   {
     path: 'course/:courseId/chests',
-    component: CourseMarketComingSoonPageComponent,
-    data: {
-      title: 'marketplace.dashboard.teasers.chest',
-      description: 'marketplace.dashboard.chestsDescription',
-      icon: 'clock',
-    },
+    title: () => inject(I18nPort).t('marketplace.chests.student.title'),
+    component: CourseChestsStudentPageComponent,
   },
   // Auctions belong to a course (course/:courseId/auctions); the old global
   // path leads to the course picker instead of showing auctions without a course.

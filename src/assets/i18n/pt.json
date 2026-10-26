@@ -6695,8 +6695,42 @@
         "limitReached": "Você atingiu o limite de compras para este baú neste período.",
         "versionConflict": "O baú foi modificado por outro usuário. Recarregue a página para ver as alterações.",
         "stateConflict": "O estado atual do baú não permite realizar esta ação.",
-        "notFound": "O baú não existe ou não está mais disponível.",
+        "notFound": "O baú não existe ou já não está disponível.",
         "insufficientFunds": "Você não tem moedas suficientes para comprar este baú."
+      },
+      "rarity": {
+        "COMMON": "Comum",
+        "RARE": "Raro",
+        "EPIC": "Épico",
+        "LEGENDARY": "Lendário"
+      },
+      "student": {
+        "title": "Baús de recompensa",
+        "subtitle": "Abra baús do curso para obter itens e recompensas exclusivas",
+        "noun": "baús",
+        "pick": "Escolher",
+        "pickAria": "Escolher baú {{ name }}",
+        "back": "Voltar aos baús",
+        "openFor": "Abrir por {{ price }} moedas",
+        "openAnother": "Abrir outro por {{ price }} moedas",
+        "opening": "Abrindo baú...",
+        "prizesTitle": "O que você pode ganhar",
+        "probabilitiesHidden": "Probabilidades ocultas pelo professor",
+        "probabilitiesHiddenHint": "O professor configurou este baú para não exibir chances exatas.",
+        "chance": "Chance: {{ probability }}",
+        "remainingInPeriod": "Restantes neste período: {{ remaining }} de {{ max }}",
+        "remainingSimple": "Restantes: {{ remaining }}",
+        "unlimited": "Compras ilimitadas",
+        "insufficientBalance": "Moedas insuficientes (preço: {{ price }}, disponível: {{ balance }})",
+        "limitReached": "Você atingiu o limite de compras permitido para este período.",
+        "spinning": "Sorteando recompensa...",
+        "youWon": "Você ganhou: {{ name }}!",
+        "emptyTitle": "Nenhum baú disponível",
+        "emptyDescription": "O professor ainda não publicou baús para este curso.",
+        "errorTitle": "Erro ao carregar os baús",
+        "orderFailed": "A abertura não pôde ser concluída. Suas moedas foram devolvidas.",
+        "orderCancelled": "O pedido foi cancelado. Nenhuma moeda foi debitada.",
+        "announcementWon": "Parabéns! Você obteve {{ name }}, raridade {{ rarity }}."
       }
     }
   },
