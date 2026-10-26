@@ -103,9 +103,9 @@ const CREATED_READING: Wire<BackendNodeResponse> = {
  * The adapter spec (`http-roadmap.contract.spec.ts`) pins each body; this one pins what only the
  * store decides: which route a screen choice takes (`saveRules` flat vs tree), which requests a
  * flow chains and in which order (create a node, then save its rule with the id the backend
- * gave), that every success re-reads the roadmap (the section-rules answer is ignored, audit row
- * 1), and what the teacher is told on failure. Breaking it shows a saved state that is not saved,
- * or loses the rule of a node just created.
+ * gave), that every save re-reads the roadmap (the section-rules answer is ignored, audit row 1)
+ * while an edit with nothing to write claims no save, and what the teacher is told on failure.
+ * Breaking it shows a saved state that is not saved, or loses the rule of a node just created.
  */
 describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
   let store: RoadmapStore;
@@ -583,7 +583,8 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
    * `editActivity` -> `PATCH /nodes/{nodeId}` with the changed fields, or no write when nothing
    * changed (T-41.1; the full PUT of `replaceBoundaries` is pinned in the adapter spec). Called by
    * «Guardar datos» of the graph editor with `editedNodeWith(node, { name, isMandatory })`. The
-   * adapter re-reads the roadmap before the write and the store reloads after it.
+   * adapter re-reads the roadmap before the write and the store reloads after it; with nothing
+   * written there is neither a reload nor a confirmation.
    */
   describe('editActivity («Guardar datos»)', () => {
     /*
@@ -614,24 +615,58 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
     });
 
     /*
-     * Contract (current code): an unchanged edit writes nothing, yet the store still reloads and
-     * confirms the save, since the port answers the node as it was read.
-     * Given «Guardar datos» on n-2 without changes
-     * When the store saves it
-     * Then the requests are GET (re-read) and GET (reload), and «Contenido guardado» shows.
+     * Contract: an edit with nothing to write is not a save. The port answers the node as it was
+     * read, the store sees it equals the one on screen (store `editActivity`) and neither reloads
+     * nor shows «Contenido guardado»; onOk still runs, so the inspector leaves its saving state.
+     * Given «Guardar datos» without changes on the reading n-1, the challenge n-2 and the exam n-3
+     * When the store saves each one
+     * Then only the adapter's re-read goes out, onOk runs once per save and nothing is confirmed.
      */
-    it('writes nothing for an unchanged node, then reloads and confirms', () => {
+    it('neither reloads nor confirms an unchanged node, and still calls onOk', () => {
       const onOk = vi.fn();
-      const current = editableNode('n-2');
+
+      for (const id of ['n-1', 'n-2', 'n-3']) {
+        const current = editableNode(id);
+        store.editActivity(
+          's-1',
+          id,
+          editedNodeWith(current, { name: current.name, isMandatory: current.isMandatory }),
+          onOk,
+        );
+        flushRoadmapRead();
+
+        http.expectNone(`${API_ROADMAP}/nodes/${id}`);
+        expectNoReload();
+      }
+
+      expect(onOk).toHaveBeenCalledTimes(3);
+      expect(okSpy).not.toHaveBeenCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    /*
+     * Contract: the no-op check compares the answer with the node on screen, so a write the
+     * backend answers with a different node is still a save (store `editActivity`).
+     * Given the teacher empties the description of n-2
+     * When the backend accepts the PATCH `{ description: '' }`
+     * Then the roadmap is read again and «Contenido guardado» shows.
+     */
+    it('still reloads and confirms an edit whose only change is a cleared description', () => {
+      const onOk = vi.fn();
       store.editActivity(
         's-1',
         'n-2',
-        editedNodeWith(current, { name: current.name, isMandatory: current.isMandatory }),
+        {
+          ...editedNodeWith(editableNode('n-2'), { name: 'Desafío', isMandatory: true }),
+          description: '',
+        },
         onOk,
       );
 
       flushRoadmapRead();
-      http.expectNone(`${API_ROADMAP}/nodes/n-2`);
+      const request = expectRequest('PATCH', '/nodes/n-2');
+      expect(sentJson(request)).toEqual({ description: '' });
+      request.flush(envelope({ ...WIRE_ROADMAP.sections[0].nodes[1], description: '' }));
       flushRoadmapRead();
 
       expect(onOk).toHaveBeenCalledTimes(1);

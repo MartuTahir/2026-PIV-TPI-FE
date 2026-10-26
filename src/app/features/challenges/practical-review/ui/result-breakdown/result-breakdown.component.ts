@@ -78,6 +78,7 @@ interface RowView {
   readonly scoreText: string | null;
   readonly weightText: string | null;
   readonly contributionText: string | null;
+  readonly experienceText: string | null;
   readonly lines: readonly LineView[];
   readonly facts: GenericDataItem[];
   readonly graderText: string | null;
@@ -114,6 +115,8 @@ export class ResultBreakdownComponent {
   readonly breakdown = input.required<ResultBreakdown>();
   /** Whether the grade was rectified after this correction, so the rows no longer add up to it. */
   readonly rectified = input(false);
+  /** Total XP awarded by Motor; the row amounts are an estimated proportional split. */
+  readonly experienceRows = input<readonly { rowId: string; xpAwarded: number }[] | null>(null);
   /**
    * What the rows are: the correction of the code (`result`, the default) or the evaluation of the
    * student's use of the AI tutor (`aiUse`), which has its own texts and no account of points.
@@ -126,7 +129,10 @@ export class ResultBreakdownComponent {
   /** A column nobody has a value for would only repeat "not available" on every row. */
   readonly showWeight = computed(() => this.breakdown().rows.some(row => row.weight !== null));
   readonly showContribution = computed(() =>
-    this.breakdown().rows.some(row => row.contribution !== null || row.cappedByCorrectness),
+    this.breakdown().rows.some(
+      row =>
+        row.contribution !== null || row.cappedByCorrectness || this.experienceRow(row) !== null,
+    ),
   );
 
   readonly columns = computed<ColumnView[]>(() => {
@@ -208,6 +214,7 @@ export class ResultBreakdownComponent {
     const number = (value: number | null): string | null =>
       value === null ? null : this.regional.number(value, '1.0-1');
     const graderText = row.grader ? this.t(`grader.${row.grader}`) : null;
+    const rowExperience = this.experienceRow(row)?.xpAwarded;
     return {
       id: row.id,
       name,
@@ -221,6 +228,8 @@ export class ResultBreakdownComponent {
       weightText:
         row.weight === null ? null : this.t('percent', { value: number(row.weight) ?? '' }),
       contributionText: number(row.contribution),
+      experienceText:
+        rowExperience === undefined ? null : this.regional.number(rowExperience, '1.0-1'),
       lines: this.linesOf(row),
       facts: this.factsOf(row, name),
       graderText,
@@ -230,6 +239,13 @@ export class ResultBreakdownComponent {
 
   private stateText(state: BreakdownRowState): string {
     return this.t(`state.${state}`);
+  }
+
+  /** Motor prefixes rubric criterion identifiers in the published experience rows. */
+  private experienceRow(row: BreakdownRow): { rowId: string; xpAwarded: number } | null {
+    if (row.dimension !== null) return null;
+    const rowId = `criterion-${row.id}`;
+    return this.experienceRows()?.find(item => item.rowId === rowId) ?? null;
   }
 
   private linesOf(row: BreakdownRow): LineView[] {

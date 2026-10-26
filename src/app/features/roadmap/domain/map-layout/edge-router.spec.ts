@@ -119,6 +119,29 @@ function single(cells: readonly Cell[]): LayoutResult {
   return layoutOf([{ id: 'R', x: M.margin, y: M.margin, cells }]);
 }
 
+/**
+ * `layout` plus a collapsed region at (x, y): only its header, with the entry lane the engine
+ * still reports under it (dagre-layout.engine.ts, innerLayout).
+ */
+function withCollapsed(layout: LayoutResult, id: string, x: number, y: number): LayoutResult {
+  const regions = new Map(layout.regions);
+  regions.set(id, {
+    x,
+    y,
+    width: M.minRegionWidth,
+    height: M.regionHeader,
+    columnX: [],
+    laneY: [],
+    topLaneY: y + M.regionHeader + M.topLane / 2,
+  });
+  return {
+    ...layout,
+    regions,
+    width: Math.max(layout.width, x + M.minRegionWidth + M.margin),
+    height: Math.max(layout.height, y + M.regionHeader + M.margin),
+  };
+}
+
 function edge(
   source: string,
   target: string,
@@ -162,6 +185,26 @@ function crosses([a, b]: [Point, Point], rect: MapRect): boolean {
     top < rect.y + rect.height &&
     bottomEdge > rect.y
   );
+}
+
+/** Whether two segments run on top of each other for more than one point. */
+function shareTrack(first: [Point, Point], second: [Point, Point]): boolean {
+  const overlap = (a1: number, b1: number, a2: number, b2: number): boolean =>
+    Math.min(Math.max(a1, b1), Math.max(a2, b2)) > Math.max(Math.min(a1, b1), Math.min(a2, b2));
+  const [[a1, b1], [a2, b2]] = [first, second];
+  if (isHorizontal(first) && isHorizontal(second) && a1.y === a2.y) {
+    return overlap(a1.x, b1.x, a2.x, b2.x);
+  }
+  if (isVertical(first) && isVertical(second) && a1.x === a2.x) {
+    return overlap(a1.y, b1.y, a2.y, b2.y);
+  }
+  return false;
+}
+
+/** Whether a route ends ARROW_GAP before a side of `rect` with its last run heading into it. */
+function arrivalInto(points: readonly Point[], rect: MapRect): boolean {
+  const side = arrivalSide(points[points.length - 1], rect);
+  return side !== null && pointsInto(points, side);
 }
 
 /** Whether a horizontal segment crosses the vertical line `x` at height `y`. */
@@ -432,6 +475,54 @@ describe('routeEdges inside one region', () => {
     expect(entries[0]).not.toBe(entries[1]);
   });
 
+  // Rule: parallel arrows get their own tracks inside their channel (layout doc): a crowded band
+  // lane (30 px) or row channel (24 px) packs them closer instead of pushing one into a card row.
+  // Given six backward relations into a, and two blocked skips of two kinds each in one channel
+  // When they are routed
+  // Then each lane run stays in the band lane and each channel run between rows 0 and 1, apart
+  it('keeps every band lane and row channel track inside its channel whatever the owners', () => {
+    const backward = single([
+      { id: 'a', column: 0, row: 0 },
+      ...Array.from({ length: 6 }, (_, row) => ({ id: `s${row}`, column: 2, row })),
+    ]);
+    const lanes = routeEdges(
+      backward,
+      Array.from({ length: 6 }, (_, row) => edge(`s${row}`, 'a')),
+    ).map(route => {
+      const [longest] = segments(route.points)
+        .filter(isHorizontal)
+        .sort(([p1, q1], [p2, q2]) => Math.abs(q2.x - p2.x) - Math.abs(q1.x - p1.x));
+      return longest[0].y;
+    });
+    const cardsBottom = Math.max(...[...backward.nodes.values()].map(card => card.y + card.height));
+
+    expect(new Set(lanes).size).toBe(6);
+    for (const y of lanes) {
+      expect(y).toBeGreaterThan(cardsBottom);
+      expect(y).toBeLessThan(cardsBottom + M.bandLane);
+    }
+
+    const blocked = single([
+      { id: 'p', column: 0, row: 0 },
+      { id: 'q', column: 0, row: 1 },
+      { id: 'm', column: 1, row: 0 },
+      { id: 'n', column: 1, row: 1 },
+      { id: 'c', column: 2, row: 0 },
+      { id: 'd', column: 2, row: 1 },
+    ]);
+    const rowZero = blocked.nodes.get('p')!;
+    const channels = routeEdges(
+      blocked,
+      ['requires', 'info'].flatMap(kind => [edge('p', 'd', { kind }), edge('q', 'c', { kind })]),
+    ).map(route => segments(route.points).filter(isHorizontal)[1][0].y);
+
+    expect(new Set(channels).size).toBe(4);
+    for (const y of channels) {
+      expect(y).toBeGreaterThan(rowZero.y + rowZero.height);
+      expect(y).toBeLessThan(rowZero.y + rowZero.height + M.rowGap);
+    }
+  });
+
   // Rule: cards stacked in one column relate with a short vertical between them.
   // Given a above b in the same column, related both ways
   // When the relations are routed
@@ -662,33 +753,166 @@ describe('routeEdges between regions', () => {
     ).toEqual([]);
   });
 
-  // Rule: a relation into a hidden end must end ARROW_GAP before its region's border.
-  // Given a relation into a collapsed region (header only, 52 px tall)
-  // When it is routed
-  // Then it should end beside the header; today it ends at the region's top lane, which for a
-  // collapsed region lies 11 px below the region box (topLaneY = y + 63 > y + 52)
-  it.todo('ends a relation into a collapsed region beside its header, not below it');
+  // Rule: a relation into a hidden end ends ARROW_GAP before its region's border; a collapsed
+  // region is only its 52 px header, so it is entered beside the header (edge-router.ts,
+  // entryLane), not on the top lane the engine still reports 11 px below it.
+  // Given a and b in R1 related to a collapsed region on its right, and b to one below it
+  // When the relations are routed
+  // Then each ends beside its region's header, at distinct heights, pointing into it
+  it('ends a relation into a collapsed region beside its header, not below it', () => {
+    const base = layoutOf([
+      {
+        id: 'R1',
+        x: 40,
+        y: 40,
+        cells: [
+          { id: 'a', column: 0, row: 0 },
+          { id: 'b', column: 1, row: 0 },
+        ],
+      },
+    ]);
+    const home = base.regions.get('R1')!;
+    const map = withCollapsed(
+      withCollapsed(base, 'C', home.x + home.width + M.regionGapX, home.y),
+      'D',
+      home.x,
+      home.y + home.height + M.regionGapY,
+    );
+    const into = (source: string, target: string): RouteEdgeInput =>
+      edge(source, target, { sourceRegion: 'R1', targetRegion: target });
+    const routes = routeEdges(map, [into('a', 'C'), into('b', 'C'), into('b', 'D')]);
 
-  // Rule: region headers and cards are never crossed (edge-router.ts doc comment).
-  // Given three regions stacked vertically and a relation from the bottom one to the top one
-  // When it is routed
-  // Then it should go around the middle region; today the corridor only considers the source and
-  // target regions, so the path cuts through the cards of the region in between
-  it.todo('never crosses the cards of a third region that sits between both ends');
+    expect(routes).toHaveLength(3);
+    for (const route of routes) {
+      const region = map.regions.get(route.id.split('->')[1].split(':')[0])!;
+      const last = route.points[route.points.length - 1];
 
-  // Rule: parallel arrows get their own lane offsets (layout doc) and must stay inside the lane.
-  // Given four or more distinct targets entering one region (or owners of one band lane)
+      expect(arrivalInto(route.points, region), route.id).toBe(true);
+      expect(last.y, route.id).toBeGreaterThan(region.y);
+      expect(last.y, route.id).toBeLessThan(region.y + M.regionHeader);
+    }
+    expect(routes[0].points[routes[0].points.length - 1]).not.toEqual(
+      routes[1].points[routes[1].points.length - 1],
+    );
+  });
+
+  // Rule: region headers and cards are never crossed (edge-router.ts doc comment): when the
+  // corridor between both regions runs into a third one, the route detours around it.
+  // Given three regions stacked, and three in a row, related end to end (cards and hidden ends)
+  // When the relations are routed
+  // Then none enters the region in between, and each still ends pointing into its target
+  it('never crosses the cards of a third region that sits between both ends', () => {
+    const cells = (prefix: string): Cell[] => [
+      { id: `${prefix}0`, column: 0, row: 0 },
+      { id: `${prefix}1`, column: 1, row: 0 },
+    ];
+    const stepY = 168 + M.regionGapY;
+    const stepX = 504 + M.regionGapX;
+    const stacked = layoutOf([
+      { id: 'T', x: 40, y: 40, cells: cells('t') },
+      { id: 'M', x: 40, y: 40 + stepY, cells: cells('m') },
+      { id: 'B', x: 40, y: 40 + 2 * stepY, cells: cells('b') },
+    ]);
+    const row = layoutOf([
+      { id: 'L', x: 40, y: 40, cells: cells('l') },
+      { id: 'M', x: 40 + stepX, y: 40, cells: cells('m') },
+      { id: 'G', x: 40 + 2 * stepX, y: 40, cells: cells('g') },
+    ]);
+    const cases: [LayoutResult, RouteEdgeInput[]][] = [
+      [
+        stacked,
+        [
+          edge('b1', 't0', { sourceRegion: 'B', targetRegion: 'T' }),
+          edge('t0', 'b1', { sourceRegion: 'T', targetRegion: 'B' }),
+          edge('t1', 'B', { sourceRegion: 'T', targetRegion: 'B' }),
+          edge('B', 'T', { sourceRegion: 'B', targetRegion: 'T' }),
+        ],
+      ],
+      [
+        row,
+        [
+          edge('l1', 'g0', { sourceRegion: 'L', targetRegion: 'G' }),
+          edge('g0', 'l1', { sourceRegion: 'G', targetRegion: 'L' }),
+        ],
+      ],
+    ];
+    for (const [map, relations] of cases) {
+      const middle = map.regions.get('M')!;
+      const routes = routeEdges(map, relations);
+
+      expect(routes).toHaveLength(relations.length);
+      relations.forEach((relation, index) => {
+        const { points } = routes[index];
+        const target = map.nodes.get(relation.target) ?? map.regions.get(relation.target)!;
+
+        for (const segment of segments(points)) {
+          expect(crosses(segment, middle), relation.id).toBe(false);
+        }
+        expect(arrivalInto(points, target), relation.id).toBe(true);
+      });
+    }
+  });
+
+  // Rule: parallel arrows get their own tracks and stay inside their channel (layout doc), so the
+  // spread tightens when many share the 22 px top lane instead of growing past it.
+  // Given one card in R1 related to six different cards of R2, on its right
+  // When the relations are routed
+  // Then every run entering R2 stays inside its top lane, each at its own height
+  it('keeps every entry run inside the top lane whatever the number of targets', () => {
+    const targets = Array.from({ length: 6 }, (_, index) => ({
+      id: `t${index}`,
+      column: index % 2,
+      row: Math.floor(index / 2),
+    }));
+    const map = layoutOf([
+      { id: 'R1', x: 40, y: 40, cells: [{ id: 's', column: 0, row: 0 }] },
+      { id: 'R2', x: 40 + M.minRegionWidth + M.regionGapX, y: 40, cells: targets },
+    ]);
+    const R2 = map.regions.get('R2')!;
+    const routes = routeEdges(
+      map,
+      targets.map(target => edge('s', target.id, { sourceRegion: 'R1', targetRegion: 'R2' })),
+    );
+    const entryRuns = routes.map(route =>
+      segments(route.points).find(
+        segment => isHorizontal(segment) && crossesVerticalLine(segment, R2.x, segment[0].y),
+      )!,
+    );
+
+    expect(new Set(entryRuns.map(([point]) => point.y)).size).toBe(targets.length);
+    for (const [point] of entryRuns) {
+      expect(point.y).toBeGreaterThan(R2.y + M.regionHeader);
+      expect(point.y).toBeLessThan(R2.y + M.regionHeader + M.topLane);
+    }
+  });
+
+  // Rule: parallel arrows do not share a track (layout doc): tracks are owned per source, target
+  // region and kind, so relations of different kinds only share the source port.
+  // Given relations of two kinds between the same two cards, for regions side by side, a target
+  // region below and a target region above
   // When they are routed
-  // Then every entry run should stay inside the 22 px top lane; today offsets grow by TRACK
-  // without a bound (±20 px from the fourth owner on), so runs overlap the header or the first row
-  it.todo('keeps every entry run inside the top lane whatever the number of targets');
+  // Then after leaving the source card they never run on top of each other
+  it('keeps parallel relations between two regions on separate tracks until the target', () => {
+    const pairs: [string, string, string, string][] = [
+      ['b', 'y', 'R1', 'R2'],
+      ['b', 'p', 'R1', 'R3'],
+      ['q', 'a', 'R3', 'R1'],
+    ];
+    for (const [source, target, from, to] of pairs) {
+      const [first, second] = routeEdges(
+        layout,
+        ['requires', 'info'].map(kind =>
+          edge(source, target, { kind, sourceRegion: from, targetRegion: to }),
+        ),
+      );
 
-  // Rule: parallel arrows do not share a track (layout doc).
-  // Given two relations of different kinds between the same cards of two regions
-  // When they are routed
-  // Then they should travel on separate tracks; today they share every lane and corridor (lanes
-  // are allocated per source) and only split on the final entry run
-  it.todo('keeps parallel relations between two regions on separate tracks until the target');
+      for (const mine of segments(first.points).slice(1)) {
+        for (const theirs of segments(second.points).slice(1)) {
+          expect(shareTrack(mine, theirs), `${source}->${target}`).toBe(false);
+        }
+      }
+    }
+  });
 });
 
 // Entry points (layout doc: «entries to one side are spread by 8 px»): separate relations into
@@ -733,12 +957,21 @@ describe('routeEdges entry points', () => {
   });
 
   // Rule: separate arrivals never stack their arrowheads (edge-router.ts: «so arrowheads never
-  // stack»).
-  // Given eight or more separate arrivals into one card
+  // stack»): past what fits ENTRY_STEP apart, the spread tightens instead of clamping.
+  // Given eight and then nine separate arrivals into one card
   // When they are routed
-  // Then each should keep its own height; today the clamp at ±20 px puts the outermost two
-  // pairs on the same pixel
-  it.todo('keeps eight or more separate arrivals into one card at distinct heights');
+  // Then each keeps its own height, evenly spread and still 8 px inside the card's edges
+  it('keeps eight or more separate arrivals into one card at distinct heights', () => {
+    for (const count of [8, 9]) {
+      const sorted = entriesFor(count).sort((p, q) => p - q);
+      const steps = sorted.slice(1).map((value, index) => value - sorted[index]);
+
+      expect(new Set(sorted).size).toBe(count);
+      for (const step of steps) expect(step).toBeCloseTo(steps[0], 9);
+      expect(sorted[0]).toBe(-(M.cardHeight / 2 - 8));
+      expect(sorted[count - 1]).toBe(M.cardHeight / 2 - 8);
+    }
+  });
 });
 
 // Hops (layout doc: «a crossing over a vertical segment draws a small hop»): the teacher must be
@@ -767,12 +1000,20 @@ describe('routeEdges hops', () => {
     expect(routeOf(routes, 'c->z:requires').d).not.toContain(' A ');
   });
 
-  // Rule: crossings with earlier relations get a small hop (edge-router.ts doc comment).
+  // Rule: every crossing gets a small hop on its horizontal run, whatever the drawing order
+  // (edge-router.ts doc comment), so the teacher never mistakes a crossing for a junction.
   // Given the same two relations routed in the opposite order (the straight run first)
   // When both are routed
-  // Then the crossing should still be marked; today only horizontal runs hop over earlier
-  // verticals, so a vertical crossing an earlier run is drawn without any hop
-  it.todo('marks a crossing with a hop whatever order the relations are routed in');
+  // Then a → y's path still hops over c → z's trunk, and c → z still draws none
+  it('marks a crossing with a hop whatever order the relations are routed in', () => {
+    const routes = routeEdges(layout, [edge('a', 'y'), edge('c', 'z')]);
+    const trunk = segments(routeOf(routes, 'c->z:requires').points).find(isVertical)![0].x;
+    const run = routeOf(routes, 'a->y:requires');
+    const y = run.points[0].y;
+
+    expect(run.d).toContain(`L ${trunk - HOP} ${y} A ${HOP} ${HOP} 0 0 1 ${trunk + HOP} ${y}`);
+    expect(routeOf(routes, 'c->z:requires').d).not.toContain(' A ');
+  });
 });
 
 // Labels (layout doc: «The label sits on the longest horizontal run, never on a port, and
@@ -823,12 +1064,27 @@ describe('routeEdges labels', () => {
     }
   });
 
-  // Rule: all members of a bus agree on one label place (labelAnchor doc comment).
-  // Given a fan-in where one member is straight (its source is on the target's row)
+  // Rule: all members of a bus agree on one label place (labelAnchor doc comment): the middle of
+  // the shared run from the trunk into the target, also for a member that runs straight.
+  // Given a fan-in into z where a, on z's row, runs straight and b and c turn on the trunk
   // When it is routed
-  // Then all labels should share one point; today the straight member's last run starts at the
-  // source card instead of the trunk, so its label sits a few pixels left of the others
-  it.todo('gives every member of a bus exactly the same label point');
+  // Then all three labels are the same point with the same room
+  it('gives every member of a bus exactly the same label point', () => {
+    const layout = single([
+      { id: 'a', column: 0, row: 0 },
+      { id: 'b', column: 0, row: 1 },
+      { id: 'c', column: 0, row: 2 },
+      { id: 'z', column: 1, row: 0 },
+    ]);
+    const routes = routeEdges(
+      layout,
+      ['a', 'b', 'c'].map(id => edge(id, 'z')),
+    );
+
+    expect(routeOf(routes, 'a->z:requires').points).toHaveLength(2);
+    expect(new Set(routes.map(route => `${route.label.x},${route.label.y}`)).size).toBe(1);
+    expect(new Set(routes.map(route => route.labelRoom)).size).toBe(1);
+  });
 
   // Rule: a path without a horizontal run has no room for a label (labelRoom 0), so the canvas
   // only shows it when the relation is selected.
@@ -852,19 +1108,20 @@ describe('routeEdges labels', () => {
 // arrow must be a clean orthogonal path from its source to just before its target. These are the
 // promises the canvas relies on to draw ports, arrowheads and labels.
 describe('routeEdges on engine-made maps', () => {
-  /** A seeded random course: regions with chains and stray relations, some summarised. */
+  /** A seeded random course: regions with chains and stray relations, some summarised or collapsed. */
   function randomMap(seed: number): { layout: LayoutResult; edges: RouteEdgeInput[] } {
     const next = random(seed);
     const regions: LayoutRegionInput[] = Array.from(
       { length: 2 + Math.floor(next() * 4) },
       (_, r) => {
         const ids = Array.from({ length: Math.floor(next() * 9) }, (_, i) => `r${r}n${i}`);
-        // Summaries show four cards; collapsed regions are left out (see the it.todo above).
+        // Summaries show four cards; a collapsed region shows none, only its header.
+        const view = next();
         return {
           id: `R${r}`,
           nodeIds: ids,
-          shownIds: next() < 0.3 ? ids.slice(0, 4) : ids,
-          collapsed: false,
+          shownIds: view > 0.85 ? [] : view < 0.3 ? ids.slice(0, 4) : ids,
+          collapsed: view > 0.85,
         };
       },
     );
@@ -965,15 +1222,74 @@ describe('routeEdges on engine-made maps', () => {
     }
   });
 
-  // Rule: the arrowhead points at its target (RoutedEdge doc: «from the source port to just
-  // before the target port»).
-  // Given one band where five different cards of column 2 each receive a skip from column 0
+  // Rule: the arrowhead points at its target (RoutedEdge doc): arrival tracks spread from the
+  // target inwards, between the gap's middle (or the region border) and the arrow tip.
+  // Given five cards of column 2 and three of column 0 fed by one source, five backward arrivals
+  // into column 0, and thirty seeded random courses
   // When they are routed
-  // Then each last run should head into its card; today the arrival tracks are offset 0, +10,
-  // -10, +20, -20 px from `dst.x - 14` and subtracted, so the third target's track sits at
-  // dst.x - 4 (behind the tip at dst.x - 7: the arrow points away) and the fifth runs through the
-  // card column. The same happens on engine-made maps with several arrivals into one column
-  it.todo('points every arrowhead into its target when many cards of one column receive arrivals');
+  // Then every last run heads into its target, and no track leaves the region or crosses a card
+  it('points every arrowhead into its target when many cards of one column receive arrivals', () => {
+    const rows = [0, 1, 2, 3, 4];
+    const layout = single([
+      { id: 's', column: 0, row: 5 },
+      ...rows.map(row => ({ id: `t${row}`, column: 2, row })),
+      ...rows.map(row => ({ id: `u${row}`, column: 0, row })),
+      ...[0, 1, 2].map(row => ({ id: `d${row}`, band: 1, column: 0, row })),
+    ]);
+    const region = layout.regions.get('R')!;
+    const relations = [
+      ...rows.map(row => edge('s', `t${row}`)),
+      ...[0, 1, 2].map(row => edge('s', `d${row}`)),
+      ...rows.map(row => edge(`t${row}`, `u${row}`)),
+    ];
+    const routes = routeEdges(layout, relations);
+
+    expect(routes).toHaveLength(relations.length);
+    relations.forEach((relation, index) => {
+      const { points } = routes[index];
+
+      expect(arrivalInto(points, layout.nodes.get(relation.target)!), relation.id).toBe(true);
+      for (const segment of segments(points)) {
+        expect(segment[0].x, relation.id).toBeGreaterThan(region.x);
+        expect(segment[0].x, relation.id).toBeLessThan(region.x + region.width);
+        for (const card of layout.nodes.values()) {
+          expect(crosses(segment, card), relation.id).toBe(false);
+        }
+      }
+    });
+    for (const map of maps) {
+      const engineRoutes = routeEdges(map.layout, map.edges);
+      map.edges.forEach((relation, index) => {
+        const target = endOf(map.layout, relation.target);
+
+        expect(arrivalInto(engineRoutes[index].points, target), relation.id).toBe(true);
+      });
+    }
+  });
+
+  // Rule: region headers and cards are never crossed (edge-router.ts doc comment), and a route
+  // only enters the regions it joins.
+  // Given thirty seeded random courses, some regions summarised or collapsed
+  // When their relations are routed
+  // Then no segment enters a card, a region header, or a region other than its two ends' regions
+  it('never crosses a card, a header or a region it does not join', () => {
+    for (const { layout, edges } of maps) {
+      const routes = routeEdges(layout, edges);
+      const cards = [...layout.nodes.values()];
+      edges.forEach((relation, index) => {
+        for (const segment of segments(routes[index].points)) {
+          for (const card of cards) expect(crosses(segment, card), relation.id).toBe(false);
+          for (const [id, region] of layout.regions) {
+            const header = { ...region, height: Math.min(region.height, M.regionHeader) };
+
+            expect(crosses(segment, header), relation.id).toBe(false);
+            if (id === relation.sourceRegion || id === relation.targetRegion) continue;
+            expect(crosses(segment, region), relation.id).toBe(false);
+          }
+        }
+      });
+    }
+  });
 
   // Rule: the SVG path follows the polyline: it starts at the first point and ends exactly at the
   // last one, where the canvas draws the arrowhead.

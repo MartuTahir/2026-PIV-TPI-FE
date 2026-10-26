@@ -57,7 +57,8 @@ export class DagreLayoutEngine implements MapLayoutEngine {
    * world coordinates (packed position plus {@link M.margin}).
    *
    * @returns Regions and shown cards in world px. `width` and `height` include the margin on
-   *   every side; `content` frames the regions only. Each call also replaces the remembered
+   *   every side; `content` frames the regions only, and is a zero-size box at the margin when
+   *   there are no regions (never a negative one). Each call also replaces the remembered
    *   positions, so the next call starts from this map.
    */
   calculate(input: LayoutInput): LayoutResult {
@@ -99,11 +100,12 @@ export class DagreLayoutEngine implements MapLayoutEngine {
     );
     this.previous = new Map(positions);
 
-    // Move each region and its cards to world coordinates, tracking the far edges of the map.
+    // Move each region and its cards to world coordinates, tracking the far edges of the map. They
+    // start at the margin, so a course without regions frames an empty box there.
     const regions = new Map<string, RegionLayout>();
     const nodes = new Map<string, NodeLayout>();
-    let right = 0;
-    let bottom = 0;
+    let right: number = M.margin;
+    let bottom: number = M.margin;
     for (const region of input.regions) {
       const box = inner.get(region.id)!;
       const at = positions.get(region.id) ?? { x: 0, y: 0 };

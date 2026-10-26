@@ -66,6 +66,8 @@
       "action": "Back to start"
     },
     "byCode": {
+      "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "This format cannot preserve every question or grading rule. Choose JSON for a complete backup.",
+      "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "The question bank exceeds the export limit of {{ max }} questions, so it could not be downloaded. Contact the course administrator to continue.",
       "FRONTEND_KIND_UNKNOWN": "The selected frontend is unavailable. Reload the page and choose an option from the list.",
       "FRONTEND_KIND_REQUIRES_JAVA": "The selected frontend can only be used with Java challenges. Choose Java or “No frontend”.",
       "PRACTICAL_TEST_SOURCE_MISPLACED": "Private tests can only live inside the repository tests folder, not in src/test or test. Move the file to tests/src/test/java/ar/edu/utn/hidden/ and save again.",
@@ -1220,6 +1222,7 @@
       },
       "found": "What we found",
       "noEvidence": "The correction reported no details for this evaluation.",
+      "xpExact": "XP per row before applying adjustments and the item boost.",
       "showMore": "Show {{ count }} more",
       "lines": {
         "tests": "{{ passed }} of {{ total }} test cases passed.",
@@ -1284,9 +1287,15 @@
       },
       "result": "Challenge result",
       "pending": "Pending",
-      "notCourseGrade": "It is not your course grade",
       "experience": "Experience",
       "experienceEarned": "XP earned",
+      "xpRow": "+{{ value }} XP",
+      "boostBonus": "Experience boost ({{ multiplier }}×): {{ delta }} XP",
+      "boostNoGain": "Experience boost ({{ multiplier }}×) used; it added no XP",
+      "aiAdjustment": "AI usage adjustment ({{ score }}): {{ delta }} XP",
+      "capAdjustment": "Challenge cap adjustment: {{ delta }} XP",
+      "baseExperience": "Base XP without a rubric split: {{ value }}",
+      "adjustmentsLabel": "Experience adjustments applied",
       "noExperience": "No XP",
       "thisAttempt": "in this attempt",
       "whenDone": "when it ends",
@@ -10843,6 +10852,13 @@
           "navLabel": "Quick links",
           "none": "Your role has no Backoffice sections available."
         },
+        "dashboards": {
+          "title": "Dashboards",
+          "subtitle": "Quick access to indicator and reporting dashboards",
+          "all": "View all",
+          "view": "View dashboard",
+          "previewUnavailable": "Preview data is not available."
+        },
         "updatedAt": "Updated {{ time }}"
       },
       "audit": {
@@ -12296,7 +12312,8 @@
       "courseStatuses": {
         "ACTIVE": "Active",
         "DRAFT": "Planned",
-        "ARCHIVED": "Finished"
+        "ARCHIVED": "Finished",
+        "UNKNOWN": "Unknown status"
       },
       "users": {
         "title": "User Metrics",
@@ -14647,7 +14664,7 @@
         "noRoster": "The roster must have at least one active student before activating the course.",
         "calibration": "The course calibration must be approved before activating it.",
         "forbidden": "You don't have permission to activate this course. Only the Manager and professors with edit permission can do it.",
-        "conflict": "The course doesn't meet all the requirements to be activated yet.",
+        "conflict": "The course doesn't meet the requirements to be activated yet: it must be a Draft, have at least one active student in the roster and, if it uses AI, an approved calibration.",
         "generic": "Couldn't activate the course. Try again in a few minutes."
       },
       "configErrors": {
@@ -15024,7 +15041,7 @@
       "addResource": "+ Add an activity or resource",
       "unavailableTitle": "Section unavailable",
       "unavailableBody": "The requested section wasn't found.",
-      "createSubsectionError": "Couldn't create the subsection. Try again.",
+      "createSubsectionError": "Couldn't create the subsection. Check the title and try again; if it keeps happening, reload the page.",
       "lockedContentBody": "Locked content: complete the requirements to unlock it.",
       "breadcrumbSection": "Section"
     },
@@ -15450,8 +15467,6 @@
         "role": "Couldn't update the role.",
         "group": "Couldn't update the group.",
         "export": "Error exporting participants to CSV.",
-        "template": "Couldn't generate the CSV template.",
-        "import": "Error importing the CSV file.",
         "reactivate": "Could not reactivate participant.",
         "reloadWarning": "Could not refresh the participants list. Displayed data might be outdated."
       },
@@ -15462,7 +15477,6 @@
         "csvProcessed": "CSV roster processed successfully.",
         "added": "{{ email }} was added to the roster.",
         "duplicate": "{{ email }} was already in the roster.",
-        "templateDownloaded": "CSV template downloaded.",
         "reactivated": "Participant reactivated successfully."
       },
       "reactivateTitle": "Reactivate participant",
@@ -15532,8 +15546,7 @@
       "summary": "{{ count }} students in the roster",
       "exportErrorTitle": "Couldn't export the roster",
       "paginationNoun": "students",
-      "loadErrorFallback": "Error loading the roster.",
-      "loadError": "We couldn't get the roster students. Check that the backend is running.",
+      "loadError": "We couldn't load the student roster. Please try again in a few minutes.",
       "noResultsDescription": "Try adjusting the search or check there are students loaded for that criterion.",
       "emptyDescription": "No students have been registered in this course's roster yet.",
       "exportError": "Couldn't generate the roster CSV. Try again.",
@@ -15640,7 +15653,7 @@
         "reject": "The enrollment was rejected.",
         "withdraw": "The enrollment was withdrawn."
       },
-      "decisionError": "Couldn't record the decision. Try again."
+      "decisionError": "Couldn't record the decision. Reload the list to check whether the enrollment already changed its status, and try again."
     },
     "decisionModal": {
       "errorTitle": "Couldn't record the decision",
@@ -20829,8 +20842,8 @@
     "zoneAddFailed": "The zone could not be created",
     "sessionRequired": "Your session is not active. Sign in to save your progress.",
     "syncArchived": "The course is archived: its units are no longer synced with the course contents.",
-    "syncNothing": "There is nothing to sync: syncing with Subjects is not enabled, or the subject has no units in Subjects yet.",
-    "syncForbidden": "Only the teacher in charge of the subject can sync its units.",
+    "syncNothing": "There are no units to add to the roadmap. Check that the subject has units and that roadmap updates are enabled.",
+    "syncForbidden": "You can't sync these units. Ask the teacher in charge of the subject to do it.",
     "syncDown": "The course contents are not answering right now, so the units were left as they were. Try again later.",
     "syncInconsistent": "This course's sections have inconsistent data, so its units could not be updated. Retrying will not fix it: ask whoever manages the course to review its sections.",
     "syncRejected": "The unit sync could not be processed. Retrying will not fix it: if the problem continues, contact support.",
@@ -21929,11 +21942,11 @@
     },
     "subtitle": "Create and manage the available questions.",
     "import": {
-      "open": "Import from file",
-      "title": "Import questions from a file",
-      "intro": "Load several questions at once into the bank of this course from an Excel spreadsheet, a CSV or a Moodle export (Moodle XML or GIFT). Questions with errors are reported and the rest are imported; a question you already imported is not repeated.",
+      "open": "Import/Export",
+      "title": "Import/Export questions",
+      "intro": "Import questions from a file or export this course's question bank.",
       "template": {
-        "title": "Download the template",
+        "title": "For Excel or CSV, download the template",
         "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
         "download": {
           "xlsx": "Download Excel template",
@@ -21946,17 +21959,17 @@
         "moodle": "Are your questions in Moodle? You do not need the template: export them from the Moodle question bank as \"Moodle XML\" or \"GIFT\" and upload that file."
       },
       "file": {
-        "title": "Choose the completed file",
-        "choose": "Choose file",
-        "hint": "An .xlsx or .csv spreadsheet, or a Moodle .xml or .gift (.txt) export, of up to {{ maxSize }} and {{ maxQuestions }} questions.",
+        "title": "Choose an action",
+        "choose": "Import",
+        "hint": "A .json, .xlsx, .csv, .gift, .xml or .txt file, up to {{ maxSize }} and {{ maxQuestions }} questions.",
         "selected": "Chosen file:",
         "remove": "Remove",
-        "send": "Import",
+        "send": "Confirm import",
         "sending": "Importing…"
       },
       "invalidFile": {
         "title": "That file cannot be imported",
-        "extension": "It must be an .xlsx or .csv spreadsheet, or a Moodle .xml, .gift or .txt export.",
+        "extension": "Choose an .xlsx, .csv, .json, .xml, .gift or .txt file.",
         "empty": "The file is empty.",
         "size": "The file is larger than {{ maxSize }}."
       },
@@ -21966,7 +21979,7 @@
         "format": "That format cannot be imported. Supported formats: {{ allowed }}.",
         "tooLarge": "The file is larger than {{ max }}.",
         "encoding": "The file is not in UTF-8. If it is a CSV, save it in Excel as \"CSV UTF-8 (Comma delimited)\"; if it is a GIFT, save it with the UTF-8 encoding. Then upload it again.",
-        "malformed": "The file cannot be read. If it is a CSV, check that no quotes are left open and no column is repeated; if it is from Excel, that it is saved as .xlsx (the .xls of Excel 97-2003 is not supported); if it is from Moodle, that it is the Moodle XML or GIFT export, unchanged.",
+        "malformed": "The file cannot be read. For JSON, use a bank export (schema_version: 1); for Excel or CSV, follow the template; for Moodle, use XML or GIFT.",
         "headerMissing": "Required columns are missing: {{ columns }}.",
         "headerUnknown": "The file has columns we do not recognize: {{ columns }}. Use the names of the template.",
         "tooManyRows": "The file has more than {{ max }} questions. Split it into several files.",
@@ -21988,7 +22001,7 @@
         "duplicatesBody": "These rows did not create a new question: the question was already in your bank.",
         "duplicatesCaption": "Rows whose question was already in the bank, with the question and a button to view it",
         "errorsTitle": "Not imported",
-        "errorsBody": "Fix these rows in your spreadsheet and upload the file again: the questions already imported are not repeated.",
+        "errorsBody": "Fix the questions listed below and upload the file again: previously imported questions are not duplicated.",
         "errorsCaption": "Rows that were not imported, with the column and the reason of each error",
         "row": "Row",
         "column": "Column",
@@ -22011,6 +22024,21 @@
           "errorsCaption": "Questions that were not imported, with their number and name in the file and the reason of each error",
           "unknownReason": "The question could not be imported."
         }
+      }
+    },
+    "export": {
+      "open": "Export",
+      "format": "Format",
+      "download": "Download",
+      "cancel": "Cancel",
+      "downloading": "Downloading…",
+      "failedTitle": "The bank was not downloaded",
+      "formats": {
+        "json": "JSON (complete backup)",
+        "xlsx": "Excel (.xlsx)",
+        "csv": "CSV",
+        "gift": "Moodle GIFT",
+        "xml": "Moodle XML"
       }
     }
   },
@@ -26662,11 +26690,11 @@
       "subtitle": "Academic satisfaction surveys and feedback for continuous improvement.",
       "loading": "Loading pending surveys...",
       "errorTitle": "Error loading surveys",
+      "loadError": "We couldn't load your pending surveys. Select Retry; if it keeps happening, try again in a few minutes.",
       "retry": "Retry",
       "emptyTitle": "You're all caught up!",
       "emptyDescription": "You have no pending surveys to complete right now.",
-      "startSurvey": "Complete evaluation",
-      "loadError": "The pending surveys could not be loaded."
+      "startSurvey": "Complete evaluation"
     },
     "respond": {
       "sectionLabel": "Section {{ n }}",

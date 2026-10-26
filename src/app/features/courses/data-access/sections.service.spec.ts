@@ -4,6 +4,7 @@ import { Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { SectionsService } from './sections.service';
 import {
   DEFAULT_SECTION_SETTINGS,
@@ -42,6 +43,7 @@ class HttpGenericServiceStub {
   lastPut: Capture | undefined;
   lastPatch: Capture | undefined;
   deleteEndpoint = '';
+  deleteOptions: RequestOptions | undefined;
 
   resource<T>(urlFn: () => string | undefined): HttpResourceRef<T | undefined> {
     const res = urlFn();
@@ -69,8 +71,9 @@ class HttpGenericServiceStub {
     return of({ ...DEFAULT_SECTION_SETTINGS_RESPONSE, revision: 2 } as T);
   }
 
-  delete<T>(endpoint: string): Observable<T> {
+  delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.deleteEndpoint = endpoint;
+    this.deleteOptions = options;
     return of(undefined as T);
   }
 }
@@ -197,12 +200,15 @@ describe('SectionsService', () => {
 
     expect(http.lastPut?.endpoint).toBe('/course/course-sections/sec-2/completion');
     expect(http.lastPut?.body).toBeNull();
+    // The general page shows its own callout, so the interceptor skips the global toast.
+    expect(http.lastPut?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('removes a section completion mark for the enrolled student', () => {
     service.uncompleteSection('sec-2').subscribe();
 
     expect(http.deleteEndpoint).toBe('/course/course-sections/sec-2/completion');
+    expect(http.deleteOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('walks every page to collect all active sections', () => {
