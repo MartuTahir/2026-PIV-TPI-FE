@@ -36,6 +36,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { tooltipOf } from '../../../../testing/tooltip.testing';
 
 /**
  * Engine double shared by the inventory specs. It has to answer `toggleView`, because the page
@@ -2034,7 +2035,7 @@ describe('PlayComponent', () => {
         .queryAll(By.directive(GenericTooltip))
         .find(node => node.nativeElement === heading.lastElementChild);
       expect(tooltip?.injector.get(GenericTooltip).position()).toBe('left');
-      expect(document.querySelector('[role="tooltip"]')).not.toBeNull();
+      expect(tooltipOf(close)).not.toBeNull();
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(panel.id).toBe(toggle.getAttribute('aria-controls'));
 
@@ -2506,7 +2507,12 @@ describe('PlayComponent', () => {
       tip.querySelector('button')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
 
-      expect(document.querySelector('[role="tooltip"]')?.classList).toContain('pos-bottom');
+      // The side the bubble ends on is resolved by the CDK from real geometry, which jsdom lacks.
+      const tooltip = fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .find(node => node.nativeElement === tip);
+      expect(tooltip?.injector.get(GenericTooltip).position()).toBe('bottom');
+      expect(tooltipOf(tip)).not.toBeNull();
     });
 
     it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {

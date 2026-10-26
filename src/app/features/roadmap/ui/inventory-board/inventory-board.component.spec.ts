@@ -6,6 +6,7 @@ import { InventoryBoardComponent } from './inventory-board.component';
 import type { AccountingItem } from '../../../accounting/data-access/accounting.models';
 import { equippableStacks } from '../../data-access/inventory/inventory-equipment';
 import type { InventoryItemView } from '../../data-access/inventory/inventory.models';
+import { tooltipOf } from '../../../../testing/tooltip.testing';
 
 function unit(id: string, over: Partial<InventoryItemView> = {}): InventoryItemView {
   return {
@@ -136,7 +137,7 @@ describe('InventoryBoardComponent', () => {
       tiles(fixture)[0].focus();
       tiles(fixture)[0].dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
-      const tip = document.querySelector('[role="tooltip"] .tip-action');
+      const tip = tooltipOf(tiles(fixture)[0])?.querySelector('.tip-action');
       return tip?.textContent?.trim() ?? '';
     }
 
