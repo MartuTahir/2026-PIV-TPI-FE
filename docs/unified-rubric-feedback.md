@@ -21,6 +21,10 @@ GradingFeedbackResponse.Content.Criterion exposes only criterion_id and feedback
 
 Minimum proposed backend change: populate result.criteria in GET /engine-challenge/attempts/{attemptId}/review from the immutable, effective published evaluation, with criterion_id, score, weight and contribution (and effective_weight, minimum, minimum_met, not_applicable only when the evaluator actually defines them). Preserve the result/publication revision relationship and the same visibility and authorization rules. If Practical must expose these values to Motor, extend its published grading-feedback projection with the stored numeric criterion results, rather than rerunning the evaluator or deriving them from amended prose. GradingScoreCalculator already produces WeightedCriterion values, but persistence and publication-revision availability must be confirmed before implementing this proposal. No backend files were changed.
 
+## Engine experience breakdown
+
+The engine review response may also include `result.experience_breakdown`. Its `total_awarded` is the authoritative final XP and matches `result.experience`; `rows` report the XP credited to each rubric row before modifiers, using `criterion-<criterion_id>` identifiers (or `base` when there is no rubric split). `modifiers` report the signed deltas for AI adjustment, challenge cap, and an applied XP boost item. The review UI displays row XP alongside the score contribution and lists these adjustments in the experience summary. The experience breakdown may be absent or null for older attempts or when the result is not visible; the UI then keeps the existing fallback behavior. Streak rewards are not part of this contract.
+
 ## Verification limits
 
 Focused unit tests cover technical, AI and mixed rows, absent labels, pinned metadata, missing numeric values, publication ordering, comments, drafts, loading/errors/retry and absence. Existing practical-review tests cover SQL, JavaScript, rectification and tutor usage. Static checks do not replace a browser, keyboard, screen-reader or deployed integration check.
