@@ -2,34 +2,33 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import { SurveysService } from '../../data-access/surveys.service';
 
 @Component({
   selector: 'app-survey-list-page',
   standalone: true,
-  imports: [GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [GenericEmptyState, GenericCallout, GenericButton, GenericSpinner, TPipe],
   template: `
     <section class="placeholder-page">
       <header>
-        <h2>Encuestas pendientes</h2>
-        <p>Datos de ejemplo. Reemplazar cuando exista el contrato real de la API.</p>
+        <h2>{{ 'surveys.list.title' | t }}</h2>
+        <p>{{ 'surveys.list.subtitle' | t }}</p>
       </header>
 
       @if (itemsResource.isLoading()) {
-        <generic-spinner label="Cargando datos…" />
+        <generic-spinner [label]="'surveys.list.loading' | t" />
       } @else if (itemsResource.error()) {
-        <generic-callout tone="danger" title="Error al cargar encuestas">
-          <p>
-            No se pudieron cargar las encuestas pendientes. Revisá tu conexión e intentá nuevamente.
-          </p>
+        <generic-callout tone="danger" [title]="'surveys.list.errorTitle' | t">
+          <p>{{ 'surveys.list.loadError' | t }}</p>
           <generic-button action variant="ghost" size="sm" (click)="itemsResource.reload()">
-            Reintentar
+            {{ 'surveys.list.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else if ((itemsResource.value()?.length ?? 0) === 0) {
         <generic-empty-state
-          title="No hay elementos para mostrar"
-          description="Esta pantalla es un andamiaje de ejemplo hasta que exista el endpoint real."
+          [title]="'surveys.list.emptyTitle' | t"
+          [description]="'surveys.list.emptyDescription' | t"
         />
       } @else {
         <!-- Placeholder rendering until the real models for this feature are defined. -->

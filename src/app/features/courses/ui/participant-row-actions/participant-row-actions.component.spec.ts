@@ -8,11 +8,19 @@ describe('ParticipantRowActionsComponent', () => {
   let component: ParticipantRowActionsComponent;
   let element: HTMLElement;
 
-  function render(inputs: { editing?: boolean; inactive?: boolean; canWithdraw?: boolean }): void {
+  function render(inputs: {
+    editing?: boolean;
+    inactive?: boolean;
+    canWithdraw?: boolean;
+    canEdit?: boolean;
+    canViewProgress?: boolean;
+  }): void {
     fixture.componentRef.setInput('name', 'Juan Riquelme');
     fixture.componentRef.setInput('editing', inputs.editing ?? false);
     fixture.componentRef.setInput('inactive', inputs.inactive ?? false);
     fixture.componentRef.setInput('canWithdraw', inputs.canWithdraw ?? false);
+    fixture.componentRef.setInput('canEdit', inputs.canEdit ?? true);
+    fixture.componentRef.setInput('canViewProgress', inputs.canViewProgress ?? false);
     fixture.detectChanges();
   }
 
@@ -82,5 +90,59 @@ describe('ParticipantRowActionsComponent', () => {
     component.onSelect({ id: 'unknown', label: '' });
 
     expect(emitted).toEqual(['toggleEdit', 'withdraw', 'reactivate']);
+  });
+
+  describe('progress of a student', () => {
+    const progress = { id: 'progress', label: 'Ver progreso' };
+
+    it('does not offer it unless the table says the participant is a student', () => {
+      render({ canWithdraw: true });
+
+      expect(component.items().some(item => item.id === 'progress')).toBe(false);
+    });
+
+    it('offers it first, ahead of edit and withdraw', () => {
+      render({ canWithdraw: true, canViewProgress: true });
+
+      expect(component.items().map(item => item.id)).toEqual(['progress', 'edit', 'withdraw']);
+      expect(component.items()[0]).toEqual(progress);
+    });
+
+    it('keeps it next to reactivation for a withdrawn student', () => {
+      render({ inactive: true, canWithdraw: true, canViewProgress: true });
+
+      expect(component.items().map(item => item.id)).toEqual(['progress', 'reactivate']);
+    });
+
+    it('is the only entry for a withdrawn student the user cannot manage', () => {
+      render({ inactive: true, canWithdraw: false, canViewProgress: true });
+
+      expect(component.items()).toEqual([progress]);
+      expect(element.querySelector('generic-dropdown')).not.toBeNull();
+      expect(element.querySelector('.no-actions-indicator')).toBeNull();
+    });
+
+    it('is the only entry for someone who may read but not edit', () => {
+      render({ canEdit: false, canWithdraw: true, canViewProgress: true });
+
+      expect(component.items()).toEqual([progress]);
+    });
+
+    it('offers nothing to someone who may neither edit nor read the progress', () => {
+      render({ canEdit: false });
+
+      expect(component.items()).toEqual([]);
+      expect(element.querySelector('.no-actions-indicator')).not.toBeNull();
+    });
+
+    it('asks the table to open it when it is picked', () => {
+      render({ canViewProgress: true });
+      let opened = 0;
+      component.viewProgress.subscribe(() => (opened += 1));
+
+      component.onSelect({ id: 'progress', label: '' });
+
+      expect(opened).toBe(1);
+    });
   });
 });

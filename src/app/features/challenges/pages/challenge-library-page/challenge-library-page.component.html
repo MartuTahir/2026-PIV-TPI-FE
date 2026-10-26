@@ -29,7 +29,7 @@
     <p class="note">{{ 'challengeLibrary.metadataNote' | t }}</p>
     @if (resource.isLoading() && snapshot()) {
       <div class="refresh-status" aria-hidden="true">
-        <generic-spinner size="sm" />
+        <generic-spinner [label]="'kit.loading' | t" size="sm" />
       </div>
     }
     <div class="announcement" role="status" aria-live="polite">

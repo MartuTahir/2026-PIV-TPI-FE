@@ -75,40 +75,122 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.settings().gradingMode).toBe('AUTOMATIC');
   });
 
-  it('converts XP points to the engine multiplier and back', () => {
-    fixture.componentRef.setInput('context', {
-      retries: null,
-      approvalThreshold: null,
-      baseXp: 200,
-    });
-    component.updateXp('350');
-    expect(component.settings().xpMultiplier).toBe(1.75);
-    expect(component.xpPoints()).toBe('350');
+  const mediumContext = {
+    retries: null,
+    approvalThreshold: null,
+    baseXp: 202,
+    xpRange: { min: 202, max: 500 },
+  };
+
+  it('keeps every digit typed as the maximum XP, without rounding it through a multiplier', () => {
+    fixture.componentRef.setInput('context', mediumContext);
+    for (const typed of ['3', '35', '350']) {
+      component.updateXp(typed);
+      expect(component.xpPoints()).toBe(typed);
+    }
+    expect(component.settings().xp).toBe(350);
+    expect(component.settings().xpSemantics).toBe('MAX_PROPORTIONAL');
   });
 
-  it('reports the same settings ranges and XP precision errors as the former settings form', () => {
-    fixture.componentRef.setInput('context', {
-      retries: null,
-      approvalThreshold: null,
-      baseXp: 200,
-    });
+  it('rejects invalid text without rewriting it into a different XP value', () => {
+    fixture.componentRef.setInput('context', mediumContext);
+    component.updateXp('350');
+
+    for (const value of ['350.5', '-350', '350xp', 350.5]) {
+      component.updateXp(value);
+      expect(component.settings().xp).toBe(350);
+      expect(component.xpPoints()).toBe(String(value));
+      expect(component.errors()['xp']).not.toBe('');
+    }
+  });
+
+  it('keeps the product ceiling when the difficulty range is unknown', () => {
+    fixture.componentRef.setInput('context', { ...mediumContext, xpRange: null });
+    component.updateXp('50001');
+
+    expect(component.errors()['xp']).toContain('50000');
+  });
+
+  it('goes back to the flat base of the difficulty when the field is emptied', () => {
+    fixture.componentRef.setInput('context', mediumContext);
+    component.updateXp('300');
+    component.updateXp('');
+
+    expect(component.settings().xp).toBeNull();
+    expect(component.settings().xpSemantics).toBe('FLAT');
+    expect(component.xpPoints()).toBe('');
+    expect(component.xpPlaceholder()).toBe('202');
+  });
+
+  it('keeps and explains a loaded flat award when its value changes', () => {
+    fixture.componentRef.setInput('context', mediumContext);
+    fixture.componentRef.setInput('settings', settings({ xp: 300, xpSemantics: 'FLAT' }));
+    fixture.detectChanges();
+
+    expect(component.xpLabel()).toBe('XP a otorgar');
+    expect(component.xpHint()).toContain('Entrega 300 XP fijas al aprobar');
+    component.updateXp('350');
+
+    expect(component.settings().xp).toBe(350);
+    expect(component.settings().xpSemantics).toBe('FLAT');
+    expect(component.xpHint()).toContain('Entrega 350 XP fijas al aprobar');
+  });
+
+  it('does not reject loaded XP until the professor edits it', () => {
+    fixture.componentRef.setInput('context', mediumContext);
     fixture.componentRef.setInput(
       'settings',
-      settings({ coins: 100001, timeLimitMinutes: 0, xpMultiplier: 1.234 }),
+      settings({ coins: 100001, timeLimitMinutes: 0, xp: 150 }),
     );
+    fixture.detectChanges();
 
-    expect(component.errors()).toEqual({
-      coins: 'Ingresá un valor entre 0 y 100000.',
-      timeLimitMinutes: 'Ingresá un valor entre 1 y 10080.',
-      xpMultiplier: 'Ingresá entre 0 y 2000 puntos.',
-    });
+    expect(Object.keys(component.errors()).sort()).toEqual(['coins', 'timeLimitMinutes']);
+    expect(component.hasErrors()).toBe(true);
+
+    component.updateXp('150');
+    expect(component.errors()['xp']).toContain('202');
+    expect(component.errors()['xp']).toContain('500');
     expect(component.hasErrors()).toBe(true);
   });
 
-  it('allows empty settings and null XP multipliers', () => {
+  it('rejects loaded XP when the difficulty window changes but accepts it when unchanged', () => {
+    fixture.componentRef.setInput('context', mediumContext);
+    fixture.componentRef.setInput('settings', settings({ xp: 500 }));
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('context', {
+      ...mediumContext,
+      baseXp: 80,
+      xpRange: { min: 0, max: 202 },
+    });
+    fixture.detectChanges();
+    expect(component.errors()['xp']).toContain('202');
+    expect(component.hasErrors()).toBe(true);
+
+    // Editing another setting keeps the window of the new difficulty in force.
+    component.updateCoins('70');
+    fixture.detectChanges();
+    expect(component.errors()['xp']).toContain('202');
+
+    fixture.componentRef.setInput('context', mediumContext);
+    fixture.componentRef.setInput('settings', settings({ xp: 150 }));
+    fixture.detectChanges();
+    expect(component.errors()['xp']).toBeUndefined();
+    expect(component.hasErrors()).toBe(false);
+  });
+
+  it('accepts both ends of the difficulty range', () => {
+    fixture.componentRef.setInput('context', mediumContext);
+    for (const xp of [202, 500]) {
+      fixture.componentRef.setInput('settings', settings({ xp }));
+      expect(component.errors()).toEqual({});
+    }
+  });
+
+  it('allows empty settings and a null XP', () => {
     fixture.componentRef.setInput(
       'settings',
-      settings({ coins: null, timeLimitMinutes: null, xpMultiplier: null }),
+      settings({ coins: null, timeLimitMinutes: null, xp: null }),
     );
 
     expect(component.errors()).toEqual({});

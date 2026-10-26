@@ -103,6 +103,50 @@
   gap: var(--space-2);
 }
 
+/* Every equipped unit glows in the colour of its scope, as the available items of the inventory
+   tab do: a ring with a soft halo that breathes, behind the slot. */
+.glow[data-glow='general'] {
+  --glow-color: var(--accent-gold-fill);
+}
+
+.glow[data-glow='practice'] {
+  --glow-color: var(--accent-danger-fill);
+}
+
+.glow[data-glow='theory'] {
+  --glow-color: var(--accent-success-fill);
+}
+
+.glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.glow::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: var(--radius-control);
+  box-shadow:
+    0 0 0 2px var(--glow-color),
+    0 0 8px 1px color-mix(in srgb, var(--glow-color) 55%, transparent);
+  pointer-events: none;
+  content: '';
+  animation: scope-glow 2s ease-in-out infinite;
+}
+
+@keyframes scope-glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow::after {
+    animation: none;
+  }
+}
+
 .reserved {
   margin-top: var(--space-2);
 }

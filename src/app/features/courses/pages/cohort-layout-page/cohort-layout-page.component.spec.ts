@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, NavigationExtras, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -222,6 +222,24 @@ describe('CohortLayoutPageComponent', () => {
     lastNavigated = [];
     fixture.componentInstance.openRoadmap('');
     expect(lastNavigated).toEqual([]);
+  });
+
+  it('opens Adventure Mode carrying ?roadmap when present in the current URL (D-2)', () => {
+    let lastNavigated: unknown[] = [];
+    let lastExtras: NavigationExtras | undefined;
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/courses/cohort-1/general?roadmap=r-practice');
+    router.navigate = (
+      commands: readonly unknown[],
+      extras?: NavigationExtras,
+    ): Promise<boolean> => {
+      lastNavigated = [...commands];
+      lastExtras = extras;
+      return Promise.resolve(true);
+    };
+
+    fixture.componentInstance.openRoadmap('cohort-1');
+    expect(lastNavigated).toEqual(['/roadmap/play', 'cohort-1']);
+    expect(lastExtras?.queryParams).toEqual({ roadmap: 'r-practice' });
   });
 
   describe('assignProfessor', () => {

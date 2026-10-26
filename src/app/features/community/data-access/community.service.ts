@@ -22,6 +22,8 @@ import {
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
+  ModerationAuditPage,
+  ModerationAuditQuery,
   PostComment,
   PostDetail,
   PostAttachment,
@@ -152,6 +154,31 @@ export class CommunityService {
         url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/reports`,
         params,
         // The tray renders its own message for every failure; no global toast on top.
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
+   * One page of the cohort moderation audit log, newest first.
+   *
+   * @param query Signal emitting the audit query, or `undefined` to keep it idle.
+   * @returns Resource with the requested page of audit entries.
+   */
+  moderationAuditPage(
+    query: () => ModerationAuditQuery | undefined,
+  ): HttpResourceRef<ModerationAuditPage | undefined> {
+    return this.http.resource<ModerationAuditPage>(() => {
+      const current = query();
+      if (!current) return undefined;
+      let params = new HttpParams().set('page', current.page).set('size', current.size);
+      if (current.action) params = params.set('action', current.action);
+      if (current.moderatorUserId) {
+        params = params.set('moderator_user_id', current.moderatorUserId);
+      }
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/moderation-audit`,
+        params,
         context: INLINE_FAILURE.context,
       };
     });
@@ -406,6 +433,33 @@ export class CommunityService {
    */
   deleteAttachment(attachmentId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/attachments/${attachmentId}`);
+  }
+  /**
+   * Officially validates a post (challenge resolution) as teacher/docente.
+   */
+  validatePost(postId: string): Observable<void> {
+    return this.http.post<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`, null);
+  }
+
+  /**
+   * Removes official teacher validation from a post.
+   */
+  invalidatePost(postId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`);
+  }
+
+  /**
+   * Officially validates an answer as teacher/docente.
+   */
+  validateAnswer(answerId: string): Observable<void> {
+    return this.http.post<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`, null);
+  }
+
+  /**
+   * Removes official teacher validation from an answer.
+   */
+  invalidateAnswer(answerId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`);
   }
 
   /**

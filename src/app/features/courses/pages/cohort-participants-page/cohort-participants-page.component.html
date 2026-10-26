@@ -57,6 +57,7 @@
       <!-- One row: search takes the width, filters open in a panel, import/export are secondary. -->
       <section class="toolbar-section" [attr.aria-label]="'courses.participants.toolbarAria' | t">
         <generic-search-field
+          [clearLabel]="'kit.search.clear' | t"
           class="search-box"
           [label]="'courses.participants.searchLabel' | t"
           [placeholder]="'courses.participants.searchPlaceholder' | t"
@@ -70,7 +71,7 @@
           [panelLabel]="'courses.participants.filtersTitle' | t"
           placement="bottom"
           alignment="end"
-          [width]="320"
+          [width]="340"
         >
           <span popoverTrigger class="filters-trigger">
             <generic-icon name="sliders" [size]="14" label="" />
@@ -200,6 +201,7 @@
           [sortKey]="sortKey()"
           [sortDir]="sortDir()"
           [canEdit]="canWrite()"
+          [showProgress]="effectiveCohortId() !== ''"
           [emptyTitle]="
             hasActiveFilters()
               ? 'courses.participants.noMatchesTitle'
@@ -214,6 +216,7 @@
           (pageChange)="onPageChange($event)"
           (changeRole)="onDirectRoleChange($event)"
           (toggleGroup)="onToggleParticipantGroup($event)"
+          (viewProgress)="openProgress($event)"
           (deactivate)="openStatusModal($event)"
           (reactivate)="openReactivateModal($event)"
         />

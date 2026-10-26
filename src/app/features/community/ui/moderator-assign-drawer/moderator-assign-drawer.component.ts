@@ -20,12 +20,15 @@ import {
   GenericCallout,
   GenericDateTimeField,
   GenericDrawer,
-  GenericSelect,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  SearchableSelectComponent,
+  type SearchableSelectOption,
+} from '../../../../shared/ui/searchable-select/searchable-select.component';
 import type { AssignModeratorRequest } from '../../data-access/community.models';
 
 /** Longest reason the backend accepts for an assignment. */
@@ -38,6 +41,10 @@ export type AssignField = 'student' | 'expiresAt' | 'reason';
 export interface StudentOption {
   readonly value: string;
   readonly label: string;
+  /** Student number (legajo); the picker shows it under the name. */
+  readonly studentNumber?: string | null;
+  /** Institutional email, shown under the name when there is no student number. */
+  readonly email?: string | null;
 }
 
 const ERROR_PREFIX = 'community.moderators.assign.errors.';
@@ -54,9 +61,9 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
     GenericCallout,
     GenericDateTimeField,
     GenericDrawer,
-    GenericSelect,
     GenericTextarea,
     OverlayFocusDirective,
+    SearchableSelectComponent,
     TPipe,
   ],
   template: `
@@ -76,15 +83,18 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
           <generic-callout tone="danger" [live]="true">{{ actionMessage() }}</generic-callout>
         }
 
-        <generic-select
+        <!-- One field to find and pick: the host narrows the options on the server, so the
+             picker must not filter them again. -->
+        <app-searchable-select
           [label]="'community.moderators.assign.studentLabel' | t"
-          [hint]="'community.moderators.assign.studentHint' | t"
           [placeholder]="'community.moderators.assign.studentPlaceholder' | t"
           [required]="true"
+          [filterLocally]="false"
           [disabled]="saving()"
-          [options]="studentOptions()"
+          [options]="pickerItems()"
           [error]="errorText('student')"
           [value]="student()"
+          (queryChange)="onQuery($event)"
           (valueChange)="onStudent($event)"
         />
 
@@ -160,11 +170,39 @@ export class ModeratorAssignDrawerComponent {
   /** The user asked to close the drawer (cancel, Esc, backdrop or close button). */
   readonly closed = output<void>();
 
+  /** The user typed in the student search; the host narrows `studentOptions` by it. */
+  readonly studentSearch = output<string>();
+
   /** The user changed a field, so the host can drop the server errors. */
   readonly edited = output<void>();
 
   protected readonly maxReasonLength = MAX_ASSIGN_REASON_LENGTH;
   protected readonly student = signal('');
+
+  /** The chosen student, kept apart because a new search can drop it from `studentOptions`. */
+  private readonly chosen = signal<StudentOption | null>(null);
+
+  /** Options of the picker: the search results plus the chosen student, so it stays selected. */
+  protected readonly pickerOptions = computed(() => {
+    const options = this.studentOptions();
+    const chosen = this.chosen();
+    return chosen && !options.some(o => o.value === chosen.value) ? [chosen, ...options] : options;
+  });
+
+  /** The picker's entries: the name, and under it the student number or else the email. */
+  protected readonly pickerItems = computed<SearchableSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.pickerOptions().map(option => {
+      const description = option.studentNumber
+        ? this.i18n.t('community.moderators.assign.studentNumber', { number: option.studentNumber })
+        : option.email;
+      return {
+        value: option.value,
+        label: option.label,
+        ...(description ? { description } : {}),
+      };
+    });
+  });
   protected readonly reason = signal('');
   protected readonly expiresAt = signal('');
 
@@ -229,7 +267,12 @@ export class ModeratorAssignDrawerComponent {
 
   protected onStudent(value: string): void {
     this.student.set(value);
+    this.chosen.set(this.pickerOptions().find(o => o.value === value) ?? null);
     this.touch('student');
+  }
+
+  protected onQuery(term: string): void {
+    this.studentSearch.emit(term);
   }
 
   protected onReason(value: string): void {
@@ -271,6 +314,8 @@ export class ModeratorAssignDrawerComponent {
   private reset(): void {
     this.attempted.set(false);
     this.student.set('');
+    this.chosen.set(null);
+    this.studentSearch.emit('');
     this.reason.set('');
     this.expiresAt.set('');
   }

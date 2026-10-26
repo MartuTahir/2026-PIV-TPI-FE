@@ -122,6 +122,11 @@ const H1 = 'h1';
 class SilentCountdownTimer {
   readonly durationSeconds = input.required<number>();
   readonly showPauseControl = input(true);
+  readonly label = input('');
+  readonly minuteUnit = input('');
+  readonly expiredLabel = input('');
+  readonly pauseLabel = input('');
+  readonly resumeLabel = input('');
   readonly paused = model(false);
   readonly expired = output<void>();
 }
@@ -762,9 +767,21 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     });
 
     it('shows the whole statement as written, never truncated', () => {
+      challengeResource.answer.set({ ...challengeDetail, type: ChallengeType.Refactoring });
       render();
 
       expect(query('[data-testid="statement"]')?.textContent).toBe(STATEMENT);
+    });
+
+    it('renders the README statement of an algorithms challenge as Markdown', () => {
+      attemptResource.answer.set(
+        attemptDetail({ statement: '# JavaScript template\n\nRun `npm ci` first.' }),
+      );
+      render();
+
+      const statement = query('[data-testid="statement"]');
+      expect(statement?.querySelector('h1')?.textContent).toBe('JavaScript template');
+      expect(statement?.querySelector('code')?.textContent).toBe('npm ci');
     });
 
     it('renders the statement of an architecture challenge as Markdown with its diagram', async () => {
@@ -785,6 +802,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
     it('keeps the statement of the other challenge types as written', () => {
       attemptResource.answer.set(attemptDetail({ statement: ARCHITECTURE_STATEMENT }));
+      challengeResource.answer.set({ ...challengeDetail, type: ChallengeType.Refactoring });
       render();
 
       expect(query('[data-testid="statement"]')?.textContent).toBe(ARCHITECTURE_STATEMENT);

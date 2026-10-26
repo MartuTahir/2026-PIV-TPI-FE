@@ -2,9 +2,10 @@
   [triggerLabel]="triggerText()"
   [panelLabel]="titleText()"
   [placement]="placement()"
+  [gap]="gap()"
   [closeOnOutsideClick]="false"
   [closeOnFocusOut]="false"
-  [width]="360"
+  [width]="popWidth"
   [(open)]="open"
   (closed)="onClosed()"
 >
@@ -14,16 +15,18 @@
 
   <!-- The content is only created while the help is open: with many hints on a page, nothing is built for the closed ones. -->
   @if (open()) {
-    <div #root class="hint">
+    <div #root class="hint" [class.single]="total() === 1">
       <div class="head">
-        <generic-title class="title" [level]="2">{{ titleText() }}</generic-title>
+        <generic-title class="title" [level]="3">{{ titleText() }}</generic-title>
         <generic-button
-          variant="ghost"
+          class="close"
+          variant="quiet"
           size="sm"
+          [iconOnly]="true"
           [ariaLabel]="'core.helpHint.close' | t"
           (click)="requestClose()"
         >
-          {{ 'common.actions.close' | t }}
+          <generic-icon name="close" [size]="14" />
         </generic-button>
       </div>
 
@@ -43,23 +46,38 @@
         </div>
       </div>
 
-      <div class="foot">
-        <ol class="dots" aria-hidden="true">
-          @for (text of stepTexts(); track $index; let i = $index) {
-            <li class="dot" [class.on]="i === index()"></li>
-          }
-        </ol>
-        <div class="nav">
-          @if (!isFirst()) {
-            <generic-button variant="ghost" size="sm" (click)="previous()">
-              {{ 'core.helpHint.previous' | t }}
+      <!-- A help of one step has nothing to move through: only the cross, and Enter closes it. -->
+      @if (total() > 1) {
+        <div class="foot">
+          <ol class="dots" aria-hidden="true">
+            @for (text of stepTexts(); track $index; let i = $index) {
+              <li class="dot" [class.on]="i === index()"></li>
+            }
+          </ol>
+          <div class="nav">
+            <generic-button
+              variant="quiet"
+              size="sm"
+              [iconOnly]="true"
+              [disabled]="isFirst()"
+              [ariaLabel]="'core.helpHint.previous' | t"
+              (click)="previous()"
+            >
+              <generic-icon name="arrow-left" [size]="14" />
             </generic-button>
-          }
-          <generic-button variant="primary" size="sm" (click)="next()">
-            {{ (isLast() ? 'core.helpHint.done' : 'core.helpHint.next') | t }}
-          </generic-button>
+            <generic-button
+              variant="quiet"
+              size="sm"
+              [iconOnly]="true"
+              [disabled]="isLast()"
+              [ariaLabel]="'core.helpHint.next' | t"
+              (click)="next()"
+            >
+              <generic-icon name="arrow-right" [size]="14" />
+            </generic-button>
+          </div>
         </div>
-      </div>
+      }
     </div>
   }
 </generic-popover>

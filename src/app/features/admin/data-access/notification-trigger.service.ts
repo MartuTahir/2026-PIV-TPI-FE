@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import {
   CreateNotificationTriggerRequest,
   NotificationTrigger,
@@ -38,7 +39,9 @@ export class NotificationTriggerService {
    * @returns Observable emitting the created NotificationTrigger.
    */
   createTrigger(payload: CreateNotificationTriggerRequest): Observable<NotificationTrigger> {
-    return this.httpService.post<NotificationTrigger>('/admin/notification-triggers', payload);
+    return this.httpService.post<NotificationTrigger>('/admin/notification-triggers', payload, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -55,6 +58,9 @@ export class NotificationTriggerService {
     return this.httpService.patch<NotificationTrigger>(
       `/admin/notification-triggers/${triggerId}`,
       payload,
+      {
+        context: skipErrorToast(),
+      },
     );
   }
 }

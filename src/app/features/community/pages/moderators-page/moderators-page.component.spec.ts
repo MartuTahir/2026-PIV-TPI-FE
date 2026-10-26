@@ -6,6 +6,7 @@ import { NEVER } from 'rxjs';
 import { vi } from 'vitest';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -41,6 +42,7 @@ describe('ModeratorsPageComponent', () => {
   let loadError: ReturnType<typeof signal<string | null>>;
   let fieldErrors: ReturnType<typeof signal<ModeratorFieldErrors>>;
   let actionError: ReturnType<typeof signal<string | null>>;
+  let studentsError: ReturnType<typeof signal<string | null>>;
   let store: {
     canAssign: typeof canAssign;
     loading: typeof loading;
@@ -50,7 +52,9 @@ describe('ModeratorsPageComponent', () => {
     studentOptions: ReturnType<typeof signal<{ value: string; label: string }[]>>;
     fieldErrors: typeof fieldErrors;
     actionError: typeof actionError;
+    studentsError: typeof studentsError;
     load: ReturnType<typeof vi.fn>;
+    searchStudents: ReturnType<typeof vi.fn>;
     assign: ReturnType<typeof vi.fn>;
     revoke: ReturnType<typeof vi.fn>;
     clearFieldErrors: ReturnType<typeof vi.fn>;
@@ -63,6 +67,7 @@ describe('ModeratorsPageComponent', () => {
     loadError = signal<string | null>(null);
     fieldErrors = signal<ModeratorFieldErrors>({});
     actionError = signal<string | null>(null);
+    studentsError = signal<string | null>(null);
     store = {
       canAssign,
       loading,
@@ -72,7 +77,9 @@ describe('ModeratorsPageComponent', () => {
       studentOptions: signal([{ value: 's-1', label: 'Ana Perez' }]),
       fieldErrors,
       actionError,
+      studentsError,
       load: vi.fn(),
+      searchStudents: vi.fn(),
       assign: vi.fn(() => Promise.resolve(true)),
       revoke: vi.fn(() => Promise.resolve(true)),
       clearFieldErrors: vi.fn(),
@@ -86,7 +93,8 @@ describe('ModeratorsPageComponent', () => {
         provideFakeI18n({
           'core.helpHint.trigger': 'Ayuda: {{ topic }}',
           'community.help.moderators.title': 'Moderadores',
-          'community.moderators.page.back': 'Volver a moderación',
+          'community.title': 'Comunidad',
+          'community.moderators.page.title': 'Moderadores',
         }),
         provideRouter([]),
         { provide: ToastService, useValue: toast },
@@ -133,26 +141,18 @@ describe('ModeratorsPageComponent', () => {
     return button;
   }
 
-  it('goes back to the moderation tray from above the heading', () => {
+  it('ends the breadcrumb with Comunidad then Moderadores, with no back link', () => {
+    const bind = vi.spyOn(TestBed.inject(BreadcrumbService), 'bindPageCrumbs');
+    TestBed.createComponent(ModeratorsPageComponent);
     render();
 
-    const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
-    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/moderation');
-    expect(link?.textContent?.trim()).toBe('Volver a moderación');
-    expect(
-      link!.compareDocumentPosition(host.querySelector('.moderators-head')!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-
-  it('keeps the way back when the caller may not assign moderators', () => {
-    communityStore.setMe(me(false));
-    canAssign.set(false);
-    render();
-
-    expect(host.querySelector('app-back-link a')?.getAttribute('href')).toBe(
-      '/courses/cohort-1/community/moderation',
-    );
+    const [crumbs, placement] = bind.mock.calls[0];
+    expect(placement).toBeUndefined();
+    expect(crumbs()).toEqual([
+      { label: 'Comunidad', path: '/courses/cohort-1/community' },
+      { label: 'Moderadores' },
+    ]);
+    expect(host.querySelector('app-back-link')).toBeNull();
   });
 
   it('explains moderators from a help button beside the title, not inside the heading', () => {
@@ -277,6 +277,29 @@ describe('ModeratorsPageComponent', () => {
       expect(drawer().studentOptions()).toEqual([{ value: 's-1', label: 'Ana Perez' }]);
       expect(drawer().serverErrors()).toEqual({ student: 'community.errors.field.student' });
       expect(drawer().actionError()).toBe('community.errors.assign.server');
+    });
+
+    it('shows a failed student search in the drawer when there is no other error', () => {
+      studentsError.set('community.errors.load.unavailable');
+      render();
+
+      expect(drawer().actionError()).toBe('community.errors.load.unavailable');
+    });
+
+    it('keeps the action error over the student search error', () => {
+      actionError.set('community.errors.assign.server');
+      studentsError.set('community.errors.load.unavailable');
+      render();
+
+      expect(drawer().actionError()).toBe('community.errors.assign.server');
+    });
+
+    it('forwards what the drawer searches to the store', () => {
+      render();
+
+      drawer().studentSearch.emit('ana');
+
+      expect(store.searchStudents).toHaveBeenCalledWith('ana');
     });
 
     it('closes the drawer and toasts when the assignment succeeds', async () => {

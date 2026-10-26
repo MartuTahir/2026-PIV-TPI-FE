@@ -66,7 +66,11 @@ import { historyLoadErrorMessage } from '../../../04-parameter-history/data-acce
 import { parameterErrorMessage } from '../../data-access/parameter-error-message';
 import { ParameterCreateDrawerComponent } from '../../ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
-import { ParameterDefinitionRequest } from '../../data-access/parameter-definition-creation.models';
+import {
+  ParameterCapability,
+  ParameterDefinitionRequest,
+  ParameterRejection,
+} from '../../data-access/parameter-definition-creation.models';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
 
 /** Rows per page of the catalog table. */
@@ -179,6 +183,39 @@ export class ParameterCatalogPageComponent {
 
   /** Controls visibility of the create parameter definition drawer (S3-07). */
   readonly isCreateDrawerOpen = signal(false);
+  readonly capabilityOwner = signal('T12_BACKOFFICE');
+  readonly capabilitiesResource = this.parametersService.capabilitiesResource(() =>
+    this.isCreateDrawerOpen() ? this.capabilityOwner() : undefined,
+  );
+  readonly capabilitiesFailed = computed(() => this.capabilitiesResource.error() !== undefined);
+  readonly capabilitiesLoading = computed(() => {
+    if (this.capabilitiesFailed()) return false;
+    const response = this.capabilitiesResource.value();
+    return (
+      this.capabilitiesResource.isLoading() ||
+      this.capabilitiesResource.status() === 'idle' ||
+      (response !== undefined && response.owner_microservice !== this.capabilityOwner())
+    );
+  });
+  readonly capabilities = computed<ParameterCapability[]>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner()
+      ? response.parameters.filter(capability => capability.status === 'OFFERED')
+      : [];
+  });
+  readonly capabilityCatalogVersion = computed<number | null>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return null;
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner()
+      ? response.catalog_version
+      : null;
+  });
+  readonly rejectedCapabilities = computed<ParameterRejection[]>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner() ? (response.rejected ?? []) : [];
+  });
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
 
@@ -276,7 +313,11 @@ export class ParameterCatalogPageComponent {
       key: param.key,
       name: param.name ?? param.key,
       description: param.description ?? '',
-      dynamic: isDynamicParameterKey(param.key),
+      dynamic: param.dynamic ?? isDynamicParameterKey(param.key),
+      origin: param.origin ?? null,
+      readiness: param.readiness ?? null,
+      drift: param.drift ?? false,
+      ownerMicroservice: param.ownerMicroservice ?? null,
     })),
   );
 
@@ -346,7 +387,13 @@ export class ParameterCatalogPageComponent {
       return;
     }
     this.createError.set(null);
+    this.capabilityOwner.set('T12_BACKOFFICE');
     this.isCreateDrawerOpen.set(true);
+  }
+
+  /** Retries the capability lookup after a recoverable transport failure. */
+  retryCapabilities(): void {
+    this.capabilitiesResource.reload();
   }
 
   /** Closes the create parameter drawer when not submitting. */

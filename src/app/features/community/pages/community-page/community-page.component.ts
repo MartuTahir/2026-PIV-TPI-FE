@@ -329,11 +329,12 @@ export class CommunityPageComponent {
     if (this.store.isLoading() || !this.hasForums()) return;
 
     untracked(() => {
-      this.store.setSelectedForumId(requested);
-      const resolvedId = this.store.selectedForum()?.id ?? null;
+      const exists = requested ? this.store.forums().some(f => f.id === requested) : false;
+      const resolvedId = exists ? requested : null;
       this.store.setSelectedForumId(resolvedId);
-      // An unknown or missing ?foro= falls back to the first forum and fixes the URL in place.
-      if (resolvedId !== requested) this.navigateToForum(resolvedId);
+      if (resolvedId !== requested) {
+        this.navigateToForum(resolvedId);
+      }
     });
   });
 
@@ -418,8 +419,9 @@ export class CommunityPageComponent {
   }
 
   onForumSelected(forumId: string): void {
-    this.store.setSelectedForumId(forumId);
-    this.navigateToForum(forumId);
+    const resolvedId = forumId === '' ? null : forumId;
+    this.store.setSelectedForumId(resolvedId);
+    this.navigateToForum(resolvedId);
   }
 
   openCreateForm(): void {

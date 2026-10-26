@@ -1,4 +1,4 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpResourceRef } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 
 import {
@@ -16,6 +16,7 @@ import {
 } from 'rxjs';
 
 import { API } from '../config/api.config';
+import { HttpGenericService } from '../http';
 import {
   BOOT_SESSION_CHECK,
   httpStatusOf,
@@ -23,6 +24,7 @@ import {
   SKIP_ERROR_TOAST,
 } from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
+import { resetSessionState } from './session-reset';
 import { SessionNoticeService } from './session-notice.service';
 import {
   ActivateAccountRequest,
@@ -74,6 +76,7 @@ export class AuthService {
   private static readonly REFRESH_LOCK = 'fu-auth-refresh';
 
   private readonly http = inject(HttpClient);
+  private readonly genericHttp = inject(HttpGenericService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly appearanceService = inject(AppearanceService);
   private readonly launchHandoff = inject(PracticalLaunchHandoff);
@@ -235,6 +238,7 @@ export class AuthService {
     }
     this.tokenStore.clear(options);
     this.currentUser.set(null);
+    resetSessionState();
     this.launchHandoff.bindSession(null);
     clearDevGatewayIdentity();
   }
@@ -367,6 +371,18 @@ export class AuthService {
     return this.http.get<MeResponse>(API.me, {
       context: new HttpContext().set(SKIP_ERROR_TOAST, true),
     });
+  }
+
+  /** Declarative, optionally enabled read of the signed-in account claims. */
+  meResource(enabled: () => boolean): HttpResourceRef<MeResponse | undefined> {
+    return this.genericHttp.resource<MeResponse>(() =>
+      enabled()
+        ? {
+            url: API.me,
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined,
+    );
   }
 
   /** Keeps the photo shown in the shell in sync when the profile changes or removes it. */

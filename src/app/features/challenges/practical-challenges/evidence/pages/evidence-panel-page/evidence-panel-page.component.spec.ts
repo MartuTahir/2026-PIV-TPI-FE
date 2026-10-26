@@ -166,6 +166,17 @@ describe('EvidencePanelPageComponent', () => {
     expect(nativeText()).toContain('Proceso de resolución');
   });
 
+  it('offers the challenge tab only when it stands alone, since the review already shows it', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    expect(hostElement().querySelector('#professor-review-tab-challenge')).not.toBeNull();
+
+    fixture.componentRef.setInput('embedded', true);
+    fixture.detectChanges();
+    expect(hostElement().querySelector('#professor-review-tab-challenge')).toBeNull();
+    expect(hostElement().querySelector('#professor-review-panel-challenge')).toBeNull();
+  });
+
   it('hides its back link and its page header when it is embedded in the teacher review', () => {
     serviceStub.summaryValue = summary;
     fixture.componentRef.setInput('embedded', true);
@@ -236,6 +247,65 @@ describe('EvidencePanelPageComponent', () => {
       '/challenges/practical/attempts/intento-2/evidence?cohortId=course-1&studentId=student-1&challengeId=challenge-1',
     ]);
     expect(links.map(link => link.getAttribute('aria-current'))).toEqual([null, 'page']);
+  });
+
+  it('tells attempts apart by when they started when they all carry the same number', async () => {
+    const started = (id: string, startedAt: string): CourseGradeAttempt => ({
+      ...attempt(id, 1),
+      startedAt,
+    });
+    breakdown = {
+      studentId: 'student-1',
+      finalScore: null,
+      status: 'IN_PROGRESS',
+      rule: 'AVERAGE_MANDATORY',
+      approvalThreshold: 60,
+      calculatedAt: null,
+      challenges: [
+        {
+          challengeId: 'challenge-1',
+          title: 'Loops TP',
+          contentType: 'PRACTICAL',
+          mandatory: true,
+          weight: 1,
+          approvalThreshold: 60,
+          bestScore: 80,
+          countedScore: 80,
+          countedAttemptId: 'tarde',
+          verdict: 'PASSED',
+          status: 'COMPLETED',
+          attemptsUsed: 3,
+          attemptsLeft: 0,
+          pendingCorrection: false,
+          attempts: [
+            started('tarde', '2026-10-24T22:30:00Z'),
+            started('temprano', '2026-10-24T10:00:00Z'),
+            started('medio', '2026-10-24T15:00:00Z'),
+          ],
+        },
+      ],
+    };
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(
+      '/challenges/practical/attempts/medio/evidence?cohortId=course-1&studentId=student-1&challengeId=challenge-1',
+      EvidencePanelPageComponent,
+    );
+
+    const links = Array.from(
+      harness.routeNativeElement?.querySelectorAll<HTMLAnchorElement>(
+        'app-evidence-attempt-tabs a',
+      ) ?? [],
+    );
+    expect(links.map(link => link.getAttribute('href')?.split('/')[4])).toEqual([
+      'temprano',
+      'medio',
+      'tarde',
+    ]);
+    const labels = links.map(link => link.textContent?.trim() ?? '');
+    expect(labels[0]).toMatch(/^Intento 1 · /);
+    expect(labels[1]).toMatch(/^Intento 2 · /);
+    expect(labels[2]).toMatch(/^Intento 3 · .*Cuenta para la nota$/);
+    expect(new Set(labels).size).toBe(3);
   });
 
   it('asks for no other attempts without the course context', () => {

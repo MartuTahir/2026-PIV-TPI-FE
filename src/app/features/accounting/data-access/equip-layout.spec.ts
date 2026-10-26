@@ -3,6 +3,7 @@ import {
   buildLayout,
   canEquipIn,
   firstFreeSlot,
+  fitsBackpack,
   freeSlotFrom,
   isEquippable,
   layoutPreferences,
@@ -43,6 +44,45 @@ describe('equip layout', () => {
     expect(canEquipIn('PRACTICAL_ONLY', 'PRACTICAL_ONLY')).toBe(true);
     expect(canEquipIn('PRACTICAL_ONLY', 'THEORETICAL_ONLY')).toBe(false);
     expect(isEquippable('OTHER')).toBe(false);
+  });
+
+  describe('fitsBackpack', () => {
+    const times = (scope: ItemScope, count: number): ItemScope[] =>
+      Array.from({ length: count }, () => scope);
+
+    it('takes nine units at most, three per row', () => {
+      expect(fitsBackpack([])).toBe(true);
+      expect(
+        fitsBackpack([
+          ...times('PRACTICAL_ONLY', 3),
+          ...times('THEORETICAL_ONLY', 3),
+          ...times('NO_EXAMS', 3),
+        ]),
+      ).toBe(true);
+      expect(fitsBackpack(times('ALL', 9))).toBe(true);
+      expect(fitsBackpack(times('ALL', 10))).toBe(false);
+    });
+
+    it('refuses a fourth unit of a scope with a row of its own', () => {
+      expect(fitsBackpack(times('PRACTICAL_ONLY', 4))).toBe(false);
+    });
+
+    it('lets general units take the room the other scopes leave', () => {
+      expect(fitsBackpack([...times('PRACTICAL_ONLY', 3), ...times('ALL', 6)])).toBe(true);
+      expect(fitsBackpack([...times('PRACTICAL_ONLY', 3), ...times('ALL', 7)])).toBe(false);
+    });
+
+    it('counts a unit that is already in the backpack against the nine', () => {
+      const equipped = [...times('THEORETICAL_ONLY', 3), ...times('ALL', 5)];
+
+      expect(fitsBackpack(equipped)).toBe(true);
+      expect(fitsBackpack([...equipped, 'NO_EXAMS'])).toBe(true);
+      expect(fitsBackpack([...equipped, 'NO_EXAMS', 'ALL'])).toBe(false);
+    });
+
+    it('fits no unit of a scope that has no row', () => {
+      expect(fitsBackpack(['OTHER'])).toBe(false);
+    });
   });
 
   it('gives every unit of an item its own slot', () => {

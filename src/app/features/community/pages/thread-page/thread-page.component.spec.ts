@@ -3,8 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -34,6 +34,8 @@ describe('ThreadPageComponent', () => {
   let component: ThreadPageComponent;
   let fixture: ComponentFixture<ThreadPageComponent>;
   let store: CommunityStore;
+  /** Fragment of the URL of the thread (`#answer-<id>`, `#comment-<id>`). */
+  let fragment$: BehaviorSubject<string | null>;
   let communityService: {
     getPostThread: ReturnType<typeof vi.fn>;
     createAnswer: ReturnType<typeof vi.fn>;
@@ -52,6 +54,10 @@ describe('ThreadPageComponent', () => {
     commentPost: ReturnType<typeof vi.fn>;
     commentAnswer: ReturnType<typeof vi.fn>;
     deleteComment: ReturnType<typeof vi.fn>;
+    validatePost: ReturnType<typeof vi.fn>;
+    invalidatePost: ReturnType<typeof vi.fn>;
+    validateAnswer: ReturnType<typeof vi.fn>;
+    invalidateAnswer: ReturnType<typeof vi.fn>;
   };
   let toastService: {
     error: ReturnType<typeof vi.fn>;
@@ -76,6 +82,12 @@ describe('ThreadPageComponent', () => {
     'community.thread.teacherValidatedBadge': 'Validada por el docente',
     'community.thread.acceptAsSolution': 'Aceptar respuesta',
     'community.thread.unacceptSolution': 'Quitar aceptación',
+    'community.thread.validateOfficially': 'Validar',
+    'community.thread.unvalidateOfficially': 'Quitar validación',
+    'community.thread.errors.validateFailed': 'No se pudo actualizar la validación docente.',
+    'community.thread.errors.locked': 'Esta publicación está cerrada.',
+    'community.thread.errors.readOnly': 'La comunidad se encuentra en modo solo lectura.',
+    'community.thread.errors.accessDenied': 'No tenés permisos para realizar esta acción.',
     'community.thread.lockedNotice': 'Esta publicación está cerrada.',
     'community.thread.readOnlyNotice': 'La comunidad está en solo lectura.',
     'community.thread.deletedPost': 'Publicación eliminada.',
@@ -128,9 +140,6 @@ describe('ThreadPageComponent', () => {
     'community.attachments.success': 'Archivos adjuntos cargados.',
     'community.thread.errors.submitFailed': 'No se pudo publicar la respuesta.',
     'community.thread.errors.acceptFailed': 'No se pudo actualizar la solución.',
-    'community.thread.errors.locked': 'Esta publicación está cerrada.',
-    'community.thread.errors.readOnly': 'La comunidad se encuentra en modo solo lectura.',
-    'community.thread.errors.accessDenied': 'No tenés permisos para realizar esta acción.',
     'community.votes.upvote': 'Votar a favor',
     'community.votes.downvote': 'Votar en contra',
     'community.votes.score': 'Puntuación: {{ score }}',
@@ -199,6 +208,8 @@ describe('ThreadPageComponent', () => {
     'community.thread.comments.listLabel': 'Comentarios',
     'community.thread.comments.deleted': 'Comentario eliminado',
     'community.thread.comments.hidden': 'Comentario oculto por moderación',
+    'community.hidden.badge': 'Oculto',
+    'community.hidden.reason': 'Contenido oculto por moderación',
     'community.thread.comments.delete': 'Eliminar comentario',
     'community.thread.comments.composerLabel': 'Tu comentario',
     'community.thread.comments.placeholder': 'Escribí un comentario...',
@@ -295,7 +306,11 @@ describe('ThreadPageComponent', () => {
     totalPages: 1,
   };
 
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
   beforeEach(async () => {
+    fragment$ = new BehaviorSubject<string | null>(null);
     communityService = {
       getPostThread: vi.fn().mockReturnValue(of(mockPost)),
       createAnswer: vi.fn(),
@@ -332,6 +347,10 @@ describe('ThreadPageComponent', () => {
       commentPost: vi.fn(),
       commentAnswer: vi.fn(),
       deleteComment: vi.fn().mockReturnValue(of(void 0)),
+      validatePost: vi.fn().mockReturnValue(of(void 0)),
+      invalidatePost: vi.fn().mockReturnValue(of(void 0)),
+      validateAnswer: vi.fn().mockReturnValue(of(void 0)),
+      invalidateAnswer: vi.fn().mockReturnValue(of(void 0)),
     };
 
     toastService = {
@@ -352,6 +371,7 @@ describe('ThreadPageComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
+            fragment: fragment$,
             paramMap: of({
               get: (key: string): string | null => (key === 'postId' ? 'post-1' : null),
             }),
@@ -499,6 +519,145 @@ describe('ThreadPageComponent', () => {
 
       expect(nest?.textContent).toContain('Sobre tu respuesta');
       expect(follows(answer.querySelector('.answer-body'), nest)).toBe(true);
+    });
+
+    describe('a link to an answer or a comment (URL fragment)', () => {
+      const scrollIntoView = vi.fn();
+      const comment: PostComment = {
+        id: 'comment-1',
+        postId: 'post-1',
+        answerId: 'answer-1',
+        authorUserId: 'user-other',
+        author: { userId: 'user-other', displayName: 'Alan Turing', avatarUrl: null },
+        contentText: 'Sobre tu respuesta',
+        isHidden: false,
+        isDeleted: false,
+        createdAt: '2026-10-22T10:00:00Z',
+      };
+      const answerNumber = (n: number): PostDetail['answers'][number] => ({
+        ...mockPost.answers[0],
+        id: `answer-${n}`,
+      });
+
+      beforeEach(() => {
+        scrollIntoView.mockClear();
+        Element.prototype.scrollIntoView = scrollIntoView;
+      });
+
+      afterEach(() => {
+        delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      });
+
+      /** Lets the render that follows the load run, which is when the element can be found. */
+      const settle = async (): Promise<void> => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+
+      it('scrolls to the answer and gives it the focus', async () => {
+        fragment$.next('answer-answer-1');
+
+        const host = await render();
+        await settle();
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(host.querySelector('#answer-answer-1'));
+      });
+
+      it('scrolls to the comment and gives it the focus', async () => {
+        fragment$.next('comment-comment-1');
+
+        const host = await render({
+          ...mockPost,
+          answers: [{ ...mockPost.answers[0], comments: [comment] }],
+        });
+        await settle();
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(host.querySelector('#comment-comment-1'));
+      });
+
+      it('reads the next page of answers when the one it points at is not loaded yet', async () => {
+        fragment$.next('answer-answer-51');
+        const firstPage = Array.from({ length: 50 }, (_, index) => answerNumber(index + 1));
+        communityService.getPostThread
+          .mockReturnValueOnce(of({ ...mockPost, answers: firstPage, totalAnswers: 51 }))
+          .mockReturnValueOnce(
+            of({ ...mockPost, answers: [answerNumber(51)], totalAnswers: 51, page: 1 }),
+          );
+
+        fixture.detectChanges();
+        await settle();
+        await settle();
+
+        expect(communityService.getPostThread).toHaveBeenCalledWith('post-1', 1, 50);
+        expect(document.activeElement).toBe(
+          (fixture.nativeElement as HTMLElement).querySelector('#answer-answer-51'),
+        );
+      });
+
+      it('leaves the thread at the top when the content is not there', async () => {
+        fragment$.next('answer-answer-404');
+
+        await render();
+        await settle();
+
+        expect(scrollIntoView).not.toHaveBeenCalled();
+        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
+        expect(document.activeElement?.id ?? '').not.toContain('answer-');
+      });
+
+      it('does not move anything without a fragment', async () => {
+        await render();
+        await settle();
+
+        expect(scrollIntoView).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('an answer hidden by moderation', () => {
+      const hiddenThread = (contentMarkdown: string | null): PostDetail => ({
+        ...mockPost,
+        answers: [{ ...mockPost.answers[0], isHidden: true, contentMarkdown }],
+      });
+
+      it('leaves only the notice when the viewer cannot read it: no author, votes or actions', async () => {
+        const host = await render(hiddenThread(null));
+        const answer = host.querySelector('#answer-answer-1')!;
+
+        expect(answer.querySelector('app-community-hidden-content-notice')).not.toBeNull();
+        expect(answer.textContent).toContain('Contenido oculto por moderación');
+        expect(answer.querySelector('.answer-header')).toBeNull();
+        expect(answer.querySelector('app-vote-buttons')).toBeNull();
+        expect(answer.querySelector('.answer-actions-bar')).toBeNull();
+        expect(answer.querySelector('app-community-report-button')).toBeNull();
+        expect(answer.querySelector('app-comment-thread')).toBeNull();
+      });
+
+      it('shows the notice above the text to whoever can read it, without report or votes', async () => {
+        const host = await render(hiddenThread('Texto que solo ve el equipo'));
+        const answer = host.querySelector('#answer-answer-1')!;
+        const notice = answer.querySelector('app-community-hidden-content-notice');
+        const text = answer.querySelector('app-community-markdown');
+
+        expect(notice).not.toBeNull();
+        expect(follows(notice, text)).toBe(true);
+        expect(answer.textContent).toContain('Texto que solo ve el equipo');
+        expect(answer.querySelector('.answer-header')).not.toBeNull();
+        expect(answer.querySelector('app-community-report-button')).toBeNull();
+        expect(answer.querySelector<HTMLButtonElement>('app-vote-buttons button')?.disabled).toBe(
+          true,
+        );
+      });
+
+      it('does not touch an answer that is not hidden', async () => {
+        const host = await render();
+        const answer = host.querySelector('#answer-answer-1')!;
+
+        expect(answer.querySelector('app-community-hidden-content-notice')).toBeNull();
+        expect(answer.querySelector('.answer-header')).not.toBeNull();
+      });
     });
 
     it('shows an empty state while nobody answered', async () => {
@@ -2675,6 +2834,667 @@ describe('ThreadPageComponent', () => {
       );
       expect(actions?.querySelector('app-community-report-button')).not.toBeNull();
       expect(actions?.querySelector('generic-dropdown')).not.toBeNull();
+    });
+    it('allows teacher to validate an unvalidated answer', async () => {
+      store.setMe({
+        userId: 'user-teacher',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: false,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      const unvalidatedAnswer: ThreadAnswer = {
+        ...mockPost.answers[0],
+        isTeacherValidated: false,
+      };
+      const testPost = { ...mockPost, answers: [unvalidatedAnswer] };
+      communityService.getPostThread.mockReturnValue(of(testPost));
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const buttons = Array.from(
+        compiled.querySelectorAll<HTMLButtonElement>('.answer-actions-bar button'),
+      );
+      const validateBtn = buttons.find(b => b.textContent?.includes('Validar'));
+      expect(validateBtn).toBeDefined();
+
+      validateBtn!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(communityService.validateAnswer).toHaveBeenCalledWith('answer-1');
+      expect(component.answers()[0].isTeacherValidated).toBe(true);
+    });
+
+    it('allows teacher to remove validation from a validated answer', async () => {
+      store.setMe({
+        userId: 'user-teacher',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: false,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const buttons = Array.from(
+        compiled.querySelectorAll<HTMLButtonElement>('.answer-actions-bar button'),
+      );
+      const unvalidateBtn = buttons.find(b => b.textContent?.includes('Quitar validación'));
+      expect(unvalidateBtn).toBeDefined();
+
+      unvalidateBtn!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(communityService.invalidateAnswer).toHaveBeenCalledWith('answer-1');
+      expect(component.answers()[0].isTeacherValidated).toBe(false);
+    });
+
+    it('allows teacher to validate a challenge resolution post', async () => {
+      store.setMe({
+        userId: 'user-teacher',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: false,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      const resolutionPost: PostDetail = {
+        ...mockPost,
+        postType: 'CHALLENGE_RESOLUTION',
+        isTeacherValidated: false,
+      };
+      communityService.getPostThread.mockReturnValue(of(resolutionPost));
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const validateBtn = compiled.querySelector<HTMLButtonElement>(
+        '.thread-actions-bar .actions-right button',
+      );
+      expect(validateBtn).not.toBeNull();
+      expect(validateBtn?.textContent).toContain('Validar');
+
+      validateBtn!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(communityService.validatePost).toHaveBeenCalledWith('post-1');
+      expect(component.post()?.isTeacherValidated).toBe(true);
+    });
+
+    it('allows teacher to remove validation from a challenge resolution post', async () => {
+      store.setMe({
+        userId: 'user-teacher',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: false,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      const resolutionPost: PostDetail = {
+        ...mockPost,
+        postType: 'CHALLENGE_RESOLUTION',
+        isTeacherValidated: true,
+      };
+      communityService.getPostThread.mockReturnValue(of(resolutionPost));
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const headerBadge = compiled.querySelector('.thread-header generic-badge[tone="primary"]');
+      expect(headerBadge?.textContent).toContain('Validada por el docente');
+
+      const unvalidateBtn = compiled.querySelector<HTMLButtonElement>(
+        '.thread-actions-bar .actions-right button',
+      );
+      expect(unvalidateBtn?.textContent).toContain('Quitar validación');
+
+      unvalidateBtn!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(communityService.invalidatePost).toHaveBeenCalledWith('post-1');
+      expect(component.post()?.isTeacherValidated).toBe(false);
+    });
+
+    it('handles 403 ApiError when user is forbidden from validating (PROFESSOR_READ_ONLY)', async () => {
+      store.setMe({
+        userId: 'user-ro-prof',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR_READ_ONLY',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: false,
+          canReply: false,
+          canVote: false,
+          canEditTagsAndTitles: false,
+          canCloseQuestions: false,
+          canMarkDuplicates: false,
+          canHideContent: false,
+          canManageReports: false,
+          canValidateOfficially: false,
+          canLockPosts: false,
+          canFeaturePosts: false,
+          canAssignModerators: false,
+          canViewAudit: false,
+          canCreateForums: false,
+        },
+      });
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // Verify button is not rendered for PROFESSOR_READ_ONLY
+      const compiled = fixture.nativeElement as HTMLElement;
+      const validateBtns = Array.from(
+        compiled.querySelectorAll<HTMLButtonElement>('.answer-actions-bar button'),
+      ).filter(
+        b => b.textContent?.includes('Validar') || b.textContent?.includes('Quitar validación'),
+      );
+      expect(validateBtns.length).toBe(0);
+
+      // If an error is returned directly (e.g. via direct call)
+      const error403 = new ApiError(
+        {
+          type: 'https://example.com/errors/access-denied',
+          title: 'Forbidden',
+          status: 403,
+          detail: 'PROFESSOR_READ_ONLY cannot validate officially',
+          instance: '/api/community/answers/answer-1/validation',
+          requestId: 'req-test-403',
+        },
+        null,
+      );
+
+      communityService.validateAnswer.mockReturnValue(throwError(() => error403));
+      // Manually invoking toggle method simulating unauthorized action
+      component.onToggleValidateAnswer(mockPost.answers[0]);
+      // Since canValidateOfficially is false, onToggleValidateAnswer exits early without calling service
+      expect(communityService.validateAnswer).not.toHaveBeenCalled();
+    });
+
+    it('displays both accepted and teacher validated marks on an answer (CA3)', async () => {
+      const doubleMarkedAnswer: ThreadAnswer = {
+        ...mockPost.answers[0],
+        isAccepted: true,
+        isTeacherValidated: true,
+      };
+      const testPost = { ...mockPost, answers: [doubleMarkedAnswer] };
+      communityService.getPostThread.mockReturnValue(of(testPost));
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const answerCard = compiled.querySelector('.answer-card');
+      expect(answerCard).not.toBeNull();
+      expect(answerCard?.textContent).toContain('Respuesta aceptada');
+      expect(answerCard?.textContent).toContain('Validada por el docente');
+
+      const badges = answerCard?.querySelectorAll('.answer-badges generic-badge');
+      expect(badges?.length).toBe(2);
+    });
+    it('guards against double-click while validating the main post', async () => {
+      store.setMe({
+        userId: 'user-teacher',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: false,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      const resolutionPost: PostDetail = {
+        ...mockPost,
+        postType: 'CHALLENGE_RESOLUTION',
+        isTeacherValidated: false,
+      };
+      communityService.getPostThread.mockReturnValue(of(resolutionPost));
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      component.isValidatingPost.set(true);
+      component.onToggleValidatePost();
+
+      expect(communityService.validatePost).not.toHaveBeenCalled();
+    });
+
+    it('guards against double-click while validating an answer', async () => {
+      store.setMe({
+        userId: 'user-teacher',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: false,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      component.validatingAnswerIds.set(new Set(['answer-1']));
+      component.onToggleValidateAnswer(mockPost.answers[0]);
+
+      expect(communityService.validateAnswer).not.toHaveBeenCalled();
+      expect(communityService.invalidateAnswer).not.toHaveBeenCalled();
+    });
+
+    it('hides validation buttons when post is LOCKED', async () => {
+      store.setMe({
+        userId: 'user-teacher',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: false,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      const lockedResolutionPost: PostDetail = {
+        ...mockPost,
+        postType: 'CHALLENGE_RESOLUTION',
+        status: 'LOCKED',
+        isTeacherValidated: true,
+      };
+      communityService.getPostThread.mockReturnValue(of(lockedResolutionPost));
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.canValidatePost()).toBe(false);
+      expect(component.canValidateOfficially()).toBe(false);
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const validateBtns = Array.from(
+        compiled.querySelectorAll<HTMLButtonElement>('button'),
+      ).filter(
+        b => b.textContent?.includes('Validar') || b.textContent?.includes('Quitar validación'),
+      );
+      expect(validateBtns.length).toBe(0);
+    });
+
+    it('hides validation buttons when community is in read-only mode', async () => {
+      store.setMe({
+        userId: 'user-teacher',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: true,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: false,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      const resolutionPost: PostDetail = {
+        ...mockPost,
+        postType: 'CHALLENGE_RESOLUTION',
+        isTeacherValidated: false,
+      };
+      communityService.getPostThread.mockReturnValue(of(resolutionPost));
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.canValidatePost()).toBe(false);
+      expect(component.canValidateOfficially()).toBe(false);
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const validateBtns = Array.from(
+        compiled.querySelectorAll<HTMLButtonElement>('button'),
+      ).filter(
+        b => b.textContent?.includes('Validar') || b.textContent?.includes('Quitar validación'),
+      );
+      expect(validateBtns.length).toBe(0);
+    });
+
+    it('does not display validate action on question post type, only on answers', async () => {
+      store.setMe({
+        userId: 'user-teacher',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: false,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      const questionPost: PostDetail = {
+        ...mockPost,
+        postType: 'QUESTION',
+        isTeacherValidated: false,
+      };
+      communityService.getPostThread.mockReturnValue(of(questionPost));
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.canValidatePost()).toBe(false);
+      expect(component.canValidateOfficially()).toBe(true);
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const postActionBtn = compiled.querySelector<HTMLButtonElement>(
+        '.thread-actions-bar .actions-right button',
+      );
+      expect(postActionBtn).toBeNull();
+
+      const answerActionBtn = compiled.querySelector<HTMLButtonElement>(
+        '.answer-actions-bar button',
+      );
+      expect(answerActionBtn).not.toBeNull();
+    });
+
+    it('shows error toast when validatePost fails with conflict (409)', async () => {
+      store.setMe({
+        userId: 'user-teacher',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: false,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      const resolutionPost: PostDetail = {
+        ...mockPost,
+        postType: 'CHALLENGE_RESOLUTION',
+        isTeacherValidated: false,
+      };
+      communityService.getPostThread.mockReturnValue(of(resolutionPost));
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const error409 = new ApiError(
+        {
+          type: 'https://example.com/errors/conflict',
+          title: 'Conflict',
+          status: 409,
+          detail: 'Post is locked',
+          instance: '/api/community/posts/post-1/validation',
+          requestId: 'req-test-409',
+        },
+        null,
+      );
+      communityService.validatePost.mockReturnValue(throwError(() => error409));
+
+      component.onToggleValidatePost();
+
+      expect(toastService.error).toHaveBeenCalledWith('Esta publicación está cerrada.');
+      expect(component.post()?.isTeacherValidated).toBe(false);
+    });
+
+    it('shows error toast when validateAnswer fails with read-only error', async () => {
+      store.setMe({
+        userId: 'user-teacher',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: false,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const readOnlyError = new ApiError(
+        {
+          type: 'https://example.com/errors/community-read-only',
+          title: 'Read Only',
+          status: 409,
+          detail: 'Community is read only',
+          instance: '/api/community/answers/answer-1/validation',
+          requestId: 'req-test-readonly',
+        },
+        null,
+      );
+      communityService.validateAnswer.mockReturnValue(throwError(() => readOnlyError));
+
+      component.onToggleValidateAnswer({ ...mockPost.answers[0], isTeacherValidated: false });
+
+      expect(toastService.error).toHaveBeenCalledWith(
+        'La comunidad se encuentra en modo solo lectura.',
+      );
+      expect(component.answers()[0].isTeacherValidated).toBe(true);
+    });
+
+    it('shows generic error toast when validateAnswer fails with network error', async () => {
+      store.setMe({
+        userId: 'user-teacher',
+        cohortId: 'c-100',
+        cohortRole: 'PROFESSOR',
+        isCohortModerator: false,
+        isReadOnly: false,
+        permissions: {
+          canCreatePosts: true,
+          canReply: true,
+          canVote: true,
+          canEditTagsAndTitles: true,
+          canCloseQuestions: true,
+          canMarkDuplicates: true,
+          canHideContent: true,
+          canManageReports: true,
+          canValidateOfficially: true,
+          canLockPosts: true,
+          canFeaturePosts: true,
+          canAssignModerators: false,
+          canViewAudit: true,
+          canCreateForums: true,
+        },
+      });
+
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      communityService.validateAnswer.mockReturnValue(throwError(() => new Error('Server 500')));
+
+      component.onToggleValidateAnswer({ ...mockPost.answers[0], isTeacherValidated: false });
+
+      expect(toastService.error).toHaveBeenCalledWith(
+        'No se pudo actualizar la validación docente.',
+      );
     });
   });
 });

@@ -1,4 +1,4 @@
-import { DOCUMENT, DatePipe } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,8 +7,10 @@ import {
   OnInit,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -30,6 +32,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -82,6 +85,7 @@ import { CommentButtonComponent } from '../../ui/comment-button/comment-button.c
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { CommunityAuthorComponent } from '../../ui/community-author/community-author.component';
 import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
+import { HiddenContentNoticeComponent } from '../../ui/hidden-content-notice/hidden-content-notice.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import {
   PostModerationPanelComponent,
@@ -106,7 +110,7 @@ export const AGENT_MAX_CHECKS = 24;
   selector: 'app-thread-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     RouterLink,
     TPipe,
     GenericBadge,
@@ -126,6 +130,7 @@ export const AGENT_MAX_CHECKS = 24;
     CommunityAuthorComponent,
     CommunityMarkdownComponent,
     HelpHintComponent,
+    HiddenContentNoticeComponent,
     PostAttachmentsComponent,
     PostModerationPanelComponent,
     PostAttachmentUploadComponent,
@@ -238,6 +243,24 @@ export class ThreadPageComponent implements OnInit {
   /** Tracks in-flight votes on answers by their ID. */
   readonly votingAnswerIds = signal<Set<string>>(new Set());
 
+  /** Double-click guard for validating the main post. */
+  readonly isValidatingPost = signal(false);
+
+  /** Tracks in-flight validations on answers by their ID. */
+  readonly validatingAnswerIds = signal<Set<string>>(new Set());
+
+  /** Whether the user has permission to validate content officially in this cohort. */
+  readonly canValidateOfficially = computed(() => {
+    const p = this.post();
+    if (!p || p.status === 'LOCKED' || this.store.isReadOnly()) return false;
+    return this.store.me()?.permissions.canValidateOfficially ?? false;
+  });
+
+  /** Whether the main post can be officially validated (must be a challenge resolution). */
+  readonly canValidatePost = computed(
+    () => this.post()?.postType === 'CHALLENGE_RESOLUTION' && this.canValidateOfficially(),
+  );
+
   /** Current cohort ID resolved from store or route tree. */
   readonly cohortId = computed(
     () =>
@@ -307,6 +330,14 @@ export class ThreadPageComponent implements OnInit {
    */
   canReport(authorUserId: string): boolean {
     return canReport(authorUserId, this.viewerContext());
+  }
+
+  /**
+   * Whether moderation hid the answer from this viewer: the backend flags it hidden and sends no
+   * text. Whoever may read it (staff, student moderators, its author) still gets the text.
+   */
+  hiddenFromViewer(answer: ThreadAnswer): boolean {
+    return answer.isHidden && answer.contentMarkdown === null;
   }
 
   /** Gets menu items for post ⋮ dropdown. */
@@ -1193,7 +1224,7 @@ export class ThreadPageComponent implements OnInit {
   /** Whether the current viewer is the author of this post. */
   readonly isAuthor = computed(() => {
     const p = this.post();
-    return !!p && p.authorUserId === this.currentUserId();
+    return p?.authorUserId === this.currentUserId();
   });
 
   /** Upload is restricted to the post author while both community and post accept changes. */
@@ -1231,6 +1262,44 @@ export class ThreadPageComponent implements OnInit {
         }
       },
       { isBusy: () => this.refreshingAgent() },
+    );
+    // A link to an answer or a comment (`#answer-<id>`, `#comment-<id>`): once the thread is on
+    // screen, bring that element into view. The answers are read too, so every page of them that
+    // arrives is searched again.
+    effect(() => {
+      const target = this.pendingReveal();
+      this.answers();
+      if (!target || this.isLoading() || this.hasError() || !this.post()) return;
+      untracked(() => this.revealFragment(target));
+    });
+  }
+
+  /**
+   * Id of the answer or comment the URL points at (its fragment) that is still waiting to be
+   * brought into view. It is cleared once shown, or once there is nowhere left to look for it.
+   */
+  private readonly pendingReveal = signal<string | null>(null);
+
+  /**
+   * Scrolls to the element with that id and gives it the focus, so a screen reader reads it. It
+   * may sit in a page of answers that is not loaded yet: then the next page is read and the
+   * search starts again when it arrives. If it is nowhere, the thread stays at the top.
+   */
+  private revealFragment(id: string): void {
+    afterNextRender(
+      () => {
+        const element = this.document.getElementById(id);
+        if (element) {
+          element.scrollIntoView?.({ block: 'center' });
+          element.focus({ preventScroll: true });
+          this.pendingReveal.set(null);
+        } else if (this.hasMoreAnswers()) {
+          if (!this.isLoadingMore()) this.onLoadMoreAnswers();
+        } else {
+          this.pendingReveal.set(null);
+        }
+      },
+      { injector: this.injector },
     );
   }
 
@@ -1334,6 +1403,9 @@ export class ThreadPageComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.route.fragment
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(fragment => this.pendingReveal.set(fragment));
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = params.get('postId');
       if (id) {
@@ -1589,6 +1661,99 @@ export class ThreadPageComponent implements OnInit {
       }
     }
     return this.i18n.t('community.thread.errors.submitFailed');
+  }
+
+  /**
+   * Returns whether a validation request is currently in flight for a given answer ID.
+   */
+  isValidatingAnswer(answerId: string): boolean {
+    return this.validatingAnswerIds().has(answerId);
+  }
+
+  /**
+   * Toggles the teacher validation state of the main post with double-click guard.
+   */
+  onToggleValidatePost(): void {
+    const post = this.post();
+    if (!post || this.isValidatingPost() || !this.canValidatePost()) {
+      return;
+    }
+
+    const nextState = !post.isTeacherValidated;
+    this.isValidatingPost.set(true);
+
+    const call$ = nextState
+      ? this.communityService.validatePost(post.id)
+      : this.communityService.invalidatePost(post.id);
+
+    call$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.isValidatingPost.set(false);
+        this.post.update(p => (p ? { ...p, isTeacherValidated: nextState } : null));
+      },
+      error: err => {
+        this.isValidatingPost.set(false);
+        this.toastService.error(this.resolveValidateError(err));
+      },
+    });
+  }
+
+  /**
+   * Toggles the teacher validation state of an answer with double-click guard.
+   */
+  onToggleValidateAnswer(answer: ThreadAnswer): void {
+    if (this.isValidatingAnswer(answer.id) || !this.canValidateOfficially()) {
+      return;
+    }
+
+    const nextState = !answer.isTeacherValidated;
+    this.validatingAnswerIds.update(ids => new Set(ids).add(answer.id));
+
+    const call$ = nextState
+      ? this.communityService.validateAnswer(answer.id)
+      : this.communityService.invalidateAnswer(answer.id);
+
+    call$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.validatingAnswerIds.update(ids => {
+          const next = new Set(ids);
+          next.delete(answer.id);
+          return next;
+        });
+        this.answers.update(list =>
+          list.map(a => (a.id === answer.id ? { ...a, isTeacherValidated: nextState } : a)),
+        );
+      },
+      error: err => {
+        this.validatingAnswerIds.update(ids => {
+          const next = new Set(ids);
+          next.delete(answer.id);
+          return next;
+        });
+        this.toastService.error(this.resolveValidateError(err));
+      },
+    });
+  }
+
+  /**
+   * Resolves a user-facing error message for failed teacher validation operations.
+   */
+  private resolveValidateError(error: unknown): string {
+    if (error instanceof ApiError) {
+      const type = error.problem.type ?? '';
+      const slug = type.split('/').pop() ?? '';
+      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
+      if (slug === 'conflict' || error.problem.status === 409) {
+        return this.i18n.t('community.thread.errors.locked');
+      }
+      if (slug === 'access-denied' || error.problem.status === 403) {
+        return this.i18n.t('community.thread.errors.accessDenied');
+      }
+    }
+    return this.i18n.t('community.thread.errors.validateFailed');
   }
 
   /**

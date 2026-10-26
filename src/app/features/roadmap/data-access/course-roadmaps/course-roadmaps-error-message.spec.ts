@@ -1,7 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { managementErrorKey } from './course-roadmaps-error-message';
+import { groupUncoveredMessage, managementErrorKey } from './course-roadmaps-error-message';
 
 describe('course roadmap management error messages', () => {
+  it('resolves group-uncovered errors to available group names and falls back without them', () => {
+    const translate = (key: string, params?: Record<string, string | number>): string =>
+      `${key}${params ? `:${String(params['groups'])}` : ''}`;
+    expect(
+      groupUncoveredMessage(
+        'roadmap.group-uncovered',
+        { groupIds: ['g1', 'g2'] },
+        [
+          { id: 'g1', name: 'Group A' },
+          { id: 'g2', name: 'Group B' },
+        ],
+        translate,
+      ),
+    ).toBe('courseRoadmaps.errors.groupUncoveredWithNames:Group A, Group B');
+    expect(groupUncoveredMessage('roadmap.group-uncovered', {}, [], translate)).toBe(
+      'courseRoadmaps.errors.groupUncovered',
+    );
+  });
   it.each([
     [0, 'network'],
     [401, 'session'],

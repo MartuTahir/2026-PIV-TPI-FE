@@ -5,19 +5,19 @@ import {
   GenericButton,
   GenericCard,
   GenericIcon,
-  GenericItemSlot,
+  GenericItemIcon,
 } from '@2026-p4-fe/ui';
 
 import { loadRowPreferences } from '../../data-access/bag-row-preferences';
 import { countUnits } from '../../data-access/accounting-stock';
 import { BAG_ROWS, buildLayout, unitIds } from '../../data-access/equip-layout';
+import { tileScope } from '../../data-access/item-art';
 import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import type {
   AccountingItem,
   CourseAccounting,
   ItemScopeSection,
 } from '../../data-access/accounting.models';
-import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
@@ -36,8 +36,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
     GenericButton,
     GenericCard,
     GenericIcon,
-    GenericItemSlot,
-    AccountingItemSlotComponent,
+    GenericItemIcon,
     HelpHintComponent,
   ],
   template: `
@@ -79,16 +78,26 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                     {{ 'accounting.inventory.rowHint' | t: { scope: (row.section.labelKey | t) } }}
                   </small>
                 </div>
+                <!-- ui-kit#250: generic-item-slot is always a button (a "+" when free, a remove
+                     button when filled) and generic-item-tile a pressable tile; this glance only
+                     shows, so its slots use the kit classes as plain images. -->
                 <div class="bag-slots">
                   @for (cell of row.cells; track $index) {
                     @if (cell.item; as item) {
-                      <!-- ui-kit: generic-item-slot "filled" always draws a remove button;
-                         this slot uses its kit classes without it, as the inventory does. -->
-                      <div class="tpi-slot tpi-filled" role="group" [attr.aria-label]="item.name">
-                        <app-accounting-item-slot [item]="item" />
+                      <div
+                        class="tpi-slot tpi-filled glow"
+                        role="img"
+                        [attr.data-glow]="cell.glow"
+                        [attr.aria-label]="cell.label"
+                      >
+                        <generic-item-icon
+                          [kind]="item.art.kind"
+                          [tier]="item.art.tier"
+                          [size]="36"
+                        />
                       </div>
                     } @else {
-                      <generic-item-slot state="empty" [label]="row.freeLabel" />
+                      <div class="tpi-slot" role="img" [attr.aria-label]="row.freeLabel"></div>
                     }
                   }
                 </div>
@@ -140,7 +149,8 @@ export class WalletInventoryPanelComponent {
 
   /**
    * Rows of the backpack with their slots, laid out like the inventory does (same row
-   * preferences), so a free slot shows as free and every equipped unit as its item.
+   * preferences), so a free slot shows as free and every equipped unit as its item, glowing in
+   * the colour of its scope, as the inventory marks them.
    */
   protected readonly bagRows = computed(() => {
     const { equippedItems } = this.course();
@@ -158,7 +168,10 @@ export class WalletInventoryPanelComponent {
         freeLabel: this.i18n.t('accounting.inventory.emptySlot', {
           scope: this.i18n.t(section.labelKey),
         }),
-        cells: layout[row].map(id => ({ item: id === null ? null : (byUnit.get(id) ?? null) })),
+        cells: layout[row].map(id => {
+          const item = id === null ? null : (byUnit.get(id) ?? null);
+          return { item, label: item?.name ?? '', glow: item ? tileScope(item.scope) : null };
+        }),
       };
     });
   });

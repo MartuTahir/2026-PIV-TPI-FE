@@ -97,6 +97,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       <div class="toolbar-actions">
         <generic-switch
           [label]="'courses.student.cardMode.label' | t"
+          [hint]="'courses.student.cardMode.hint' | t"
           [checked]="opensAdventure()"
           (checkedChange)="onOpensAdventureChange($event)"
         />
@@ -287,6 +288,7 @@ export class StudentCoursesComponent {
       this.sort(),
       this.search(),
       getCourseAccessTimestamps(),
+      this.i18n.locale(),
     ),
   );
 

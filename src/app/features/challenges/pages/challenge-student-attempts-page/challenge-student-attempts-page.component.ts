@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -48,6 +49,9 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 
 export type AttemptFilterOption =
   'ALL' | 'PASSED' | 'NOT_PASSED' | 'AWAITING_CORRECTION' | 'STARTED' | 'CLOSED';
+
+/** Attempts per page, the same as the challenge catalog table. */
+export const ATTEMPTS_PAGE_SIZE = 5;
 
 @Component({
   selector: 'app-challenge-student-attempts-page',
@@ -114,12 +118,26 @@ export class ChallengeStudentAttemptsPageComponent {
   readonly courseError = signal<unknown>(null);
   readonly assignmentError = signal<unknown>(null);
 
+  readonly page = signal(0);
+  readonly pageSize = signal(ATTEMPTS_PAGE_SIZE);
+
   readonly attemptsResource = this.attemptsService.getAttemptsResource(
     this.courseId,
     this.challengeId,
-    undefined,
+    {
+      page: this.page,
+      size: this.pageSize,
+      filter: this.statusFilter,
+      search: this.searchQuery,
+    },
     inlineErrors(),
   );
+
+  /**
+   * True when the backend answered with a page, an empty one (`totalElements: 0`) included. A
+   * backend that still returns the whole list keeps the in-memory filter and slice as a fallback.
+   */
+  readonly isServerPaged = computed(() => this.attemptsResource.value()?.totalElements != null);
 
   readonly isLoadingTable = computed(
     () =>
@@ -266,10 +284,11 @@ export class ChallengeStudentAttemptsPageComponent {
 
   readonly enrichedAttempts = computed<EnrichedCourseAttempt[]>(() => {
     this.i18n.lang();
-    const attempts = this.attemptsResource.value() ?? [];
+    const attempts = this.attemptsResource.value()?.items ?? [];
     const map = this.studentsMap();
-    const query = this.searchQuery().trim().toLowerCase();
-    const filter = this.statusFilter();
+    const serverPaged = this.isServerPaged();
+    const query = serverPaged ? '' : this.searchQuery().trim().toLowerCase();
+    const filter = serverPaged ? 'ALL' : this.statusFilter();
 
     return attempts
       .map(attempt => {
@@ -317,9 +336,9 @@ export class ChallengeStudentAttemptsPageComponent {
     ];
   });
 
-  readonly page = signal(0);
-  readonly pageSize = signal(5);
-  readonly totalAttempts = computed(() => this.enrichedAttempts().length);
+  readonly totalAttempts = computed(
+    () => this.attemptsResource.value()?.totalElements ?? this.enrichedAttempts().length,
+  );
   readonly filterResultAnnouncement = computed(() => {
     this.i18n.lang();
     const isFiltered = this.searchQuery().trim() !== '' || this.statusFilter() !== 'ALL';
@@ -333,6 +352,9 @@ export class ChallengeStudentAttemptsPageComponent {
 
   readonly paginatedAttempts = computed<EnrichedCourseAttempt[]>(() => {
     const all = this.enrichedAttempts();
+    if (this.isServerPaged()) {
+      return all;
+    }
     const size = this.pageSize();
     let currentPage = this.page();
     if (currentPage * size >= all.length && all.length > 0) {
@@ -406,7 +428,8 @@ export class ChallengeStudentAttemptsPageComponent {
       this.courseError.set(null);
       const assigned = this.assignedCourses().find(c => c.courseId === cId);
       const fallbackCourseName =
-        assigned?.courseName?.trim() ?? this.i18n.t('studentAttempts.unnamedCourse');
+        assigned?.courseName?.trim() ??
+        untracked(() => this.i18n.t('studentAttempts.unnamedCourse'));
 
       if (assigned?.courseName?.trim()) {
         this.courseName.set(assigned.courseName.trim());

@@ -41,9 +41,11 @@
             [checked]="isAllSelected()"
             (change)="toggleAll()"
           />
-          <span class="option-title">Seleccionar todos</span>
+          <span class="option-title">{{ 'common.filters.selectAll' | t }}</span>
         </label>
-        <button type="button" class="clear-link-btn" (click)="clear()">Limpiar</button>
+        <button type="button" class="clear-link-btn" (click)="clear()">
+          {{ 'common.filters.clearSelection' | t }}
+        </button>
       </div>
 
       <div class="popover-body">

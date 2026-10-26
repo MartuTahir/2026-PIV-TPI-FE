@@ -45,6 +45,7 @@ describe('SystemSettingsPageComponent', () => {
   };
   let parametersService: {
     createParameter: ReturnType<typeof vi.fn>;
+    capabilitiesResource: ReturnType<typeof vi.fn>;
   };
   let element: HTMLElement;
 
@@ -66,6 +67,12 @@ describe('SystemSettingsPageComponent', () => {
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
     parametersService = {
       createParameter: vi.fn().mockReturnValue(of({ param_key: 'test.param' })),
+      capabilitiesResource: vi.fn().mockReturnValue({
+        value: signal([]),
+        isLoading: signal(false),
+        error: signal(undefined),
+        reload: vi.fn(),
+      }),
     };
     gitLinkStored = signal<GitLinkSettings | undefined>({
       gitLinkRequired: true,
@@ -493,6 +500,21 @@ describe('SystemSettingsPageComponent', () => {
 
     await submit();
     expect(update.mock.calls).toEqual([['SYS-07', null]]);
+  });
+
+  it('removes the configured favicon and saves null', async () => {
+    settings.settings.set({
+      ...settings.settings(),
+      organizationFavicon: 'data:image/x-icon;base64,AAABAA==',
+    });
+    fixture.detectChanges();
+    const update = vi.spyOn(settings, 'update');
+
+    button('Quitar favicon').click();
+    await settle();
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-08', null]]);
   });
 
   it('blocks the save and marks both fields of the broken rule', async () => {
