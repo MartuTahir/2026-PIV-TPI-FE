@@ -14,14 +14,21 @@ import { packRegions, type PackLink } from './region-packing';
 
 /** A region laid out on its own, relative to its top-left corner. */
 interface InnerLayout {
+  /** Region width in px, never below {@link M.minRegionWidth}. */
   readonly width: number;
+  /** Region height in px: header, entry lane, every band with its lane, half the padding. */
   readonly height: number;
+  /** Left edge of each column, relative to the region; every band shares them. */
   readonly columnX: readonly number[];
+  /** Centre line of the lane under each band, relative to the region's top. */
   readonly laneY: readonly number[];
+  /** Centre line of the entry lane under the header, relative to the region's top. */
   readonly topLaneY: number;
+  /** Shown cards relative to the region; `regionId` is added once the region is placed. */
   readonly nodes: ReadonlyMap<string, Omit<NodeLayout, 'regionId'>>;
 }
 
+/** Vertical pitch between two rows of one column, in px: a card plus the row gap. */
 const STEP_Y = M.cardHeight + M.rowGap;
 
 /**
@@ -39,9 +46,22 @@ const STEP_Y = M.cardHeight + M.rowGap;
  * The engine remembers the last positions to keep the map stable between recompositions.
  */
 export class DagreLayoutEngine implements MapLayoutEngine {
+  /**
+   * Packed position of each region from the last call, relative to the map margin. It is the
+   * reference of the packer's movement penalty, which is why the canvas keeps one instance.
+   */
   private previous = new Map<string, { x: number; y: number }>();
 
+  /**
+   * Lays out every region on its own, packs the measured regions and moves regions and cards to
+   * world coordinates (packed position plus {@link M.margin}).
+   *
+   * @returns Regions and shown cards in world px. `width` and `height` include the margin on
+   *   every side; `content` frames the regions only. Each call also replaces the remembered
+   *   positions, so the next call starts from this map.
+   */
   calculate(input: LayoutInput): LayoutResult {
+    // Region of every node, to tell which relations cross regions.
     const regionOf = new Map<string, string>();
     for (const region of input.regions) {
       for (const id of region.nodeIds) regionOf.set(id, region.id);
@@ -51,6 +71,7 @@ export class DagreLayoutEngine implements MapLayoutEngine {
       M.maxColumnGap,
       Math.max(M.columnGap, Math.ceil((input.labelWidth ?? 0) + 49)),
     );
+    // One gap for the whole map, sized by the widest label anywhere, so every region reads alike.
     const inner = new Map(
       input.regions.map(region => [region.id, innerLayout(region, input.edges, columnGap)]),
     );
@@ -78,6 +99,7 @@ export class DagreLayoutEngine implements MapLayoutEngine {
     );
     this.previous = new Map(positions);
 
+    // Move each region and its cards to world coordinates, tracking the far edges of the map.
     const regions = new Map<string, RegionLayout>();
     const nodes = new Map<string, NodeLayout>();
     let right = 0;
@@ -113,12 +135,26 @@ export class DagreLayoutEngine implements MapLayoutEngine {
   }
 }
 
-/** Lays out one region: dagre ranks and orders, then a dense grid folded into bands. */
+/**
+ * Lays out one region: dagre ranks and orders, then a dense grid folded into bands.
+ *
+ * Ranks come from every node of the region, not just the shown ones, so a summary is a true
+ * subset of the expanded grid and cards keep their column when the region expands. dagre breaks
+ * cycles itself, so a cycle of relations still yields ranks.
+ *
+ * @param edges Every relation of the map; only those with both ends in this region count, and
+ *   self relations are ignored.
+ * @param columnGap Gap between columns in px, shared by the whole map.
+ * @returns The region relative to its own top-left corner. A region without nodes gets the
+ *   fixed {@link M.emptyRegionHeight}; a collapsed one, or one whose view shows nothing, only its
+ *   header. Both have no columns, lanes or cards.
+ */
 function innerLayout(
   region: LayoutRegionInput,
   edges: readonly LayoutEdgeInput[],
   columnGap: number,
 ): InnerLayout {
+  // Horizontal pitch between columns: a card plus the label-sized gap.
   const STEP_X = M.cardWidth + columnGap;
   const topLaneY = M.regionHeader + M.topLane / 2;
   if (region.nodeIds.length === 0) {
@@ -142,6 +178,7 @@ function innerLayout(
     };
   }
 
+  // Prerequisites weigh 3 so they decide the ranks; informational links only nudge them.
   const members = new Set(region.nodeIds);
   const graph = new Graph();
   graph.setGraph({ rankdir: 'LR', nodesep: M.rowGap, ranksep: columnGap });
@@ -160,8 +197,10 @@ function innerLayout(
     const node = graph.node(id) as { x: number; y: number };
     return { id, x: node.x, y: node.y };
   });
+  // Cards share one width, so ranks sit STEP_X apart: dividing by it recovers the rank index.
   const minX = Math.min(...placed.map(node => node.x));
   const rankOf = new Map(placed.map(node => [node.id, Math.round((node.x - minX) / STEP_X)]));
+  // dagre's y within a rank is its crossing-reduced order.
   const orderOf = new Map(placed.map(node => [node.id, node.y]));
 
   // The shown subset keeps the full graph's ranks and order; empty ranks are removed.
@@ -175,6 +214,7 @@ function innerLayout(
       .sort((a, b) => orderOf.get(a)! - orderOf.get(b)!),
   );
 
+  // Fold the columns into bands of maxColumns; each band is as tall as its tallest column.
   const bands = Math.ceil(byColumn.length / M.maxColumns);
   const columnsPerBand = Math.min(byColumn.length, M.maxColumns);
   const rowsInBand = Array.from({ length: bands }, (_, band) =>
@@ -186,6 +226,7 @@ function innerLayout(
     { length: columnsPerBand },
     (_, column) => M.regionPadding + column * STEP_X,
   );
+  // Stack the bands under the header and its entry lane, each followed by its own lane.
   const bandTop: number[] = [];
   const laneY: number[] = [];
   let top = M.regionHeader + M.topLane;
@@ -197,8 +238,10 @@ function innerLayout(
   }
   const contentWidth = columnsPerBand * M.cardWidth + (columnsPerBand - 1) * columnGap;
   const width = Math.max(M.minRegionWidth, contentWidth + 2 * M.regionPadding);
+  // The last band lane already clears the cards, so half the padding closes the region.
   const height = top + M.regionPadding / 2;
 
+  // The n-th non-empty rank lands in band n / maxColumns, column n % maxColumns.
   const nodes = new Map<string, Omit<NodeLayout, 'regionId'>>();
   byColumn.forEach((ids, index) => {
     const band = Math.floor(index / M.maxColumns);

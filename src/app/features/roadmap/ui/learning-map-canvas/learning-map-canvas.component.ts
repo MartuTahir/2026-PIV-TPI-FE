@@ -37,7 +37,9 @@ import type { RegionAccent } from '../../domain/region-theme';
 
 /** A learning node drawn as a compact card inside its region. */
 export interface LearningMapNode {
+  /** Node id: the key of its card in the layout, of relation ends and of `selectNode`. */
   readonly id: string;
+  /** Shown on the card and used in announcements («pick a target for …»). */
   readonly name: string;
   /** Translated type, e.g. «Desafío práctico». */
   readonly typeLabel: string;
@@ -45,6 +47,7 @@ export interface LearningMapNode {
   readonly glyph: string;
   /** Boss or milestone: kept visible when the region is summarised. */
   readonly landmark: boolean;
+  /** Not mandatory for the student: the card says «opcional» and gets the optional style. */
   readonly optional: boolean;
   /** The node's rule in words (`A y (B o C) · ≥ 200 XP`); empty when it has none. */
   readonly summary: string;
@@ -54,19 +57,35 @@ export interface LearningMapNode {
 
 /** A unit or subsection drawn as a region of the world; empty ones too. */
 export interface LearningMapUnit {
+  /** Section id: the region's key in the layout and the payload of `selectUnit` and `addNode`. */
   readonly id: string;
+  /** Shown in the region header, on the button that selects the unit. */
   readonly name: string;
+  /** Decorative biome glyph from `regionThemeOf`; the name always carries the meaning. */
   readonly icon: string;
+  /** Biome colour from `regionThemeOf`, applied through `data-accent` on the region and minimap. */
   readonly accent: RegionAccent;
+  /** Every node of the unit in display order; the region's view decides which ones get a card. */
   readonly nodes: readonly LearningMapNode[];
 }
 
 /** One relation to draw. `requires` points from the prerequisite to the node that needs it. */
 export interface LearningMapRelation {
+  /**
+   * Stable identity (`REQUIRES:<a>-><b>` or `<TYPE>:<id>`), so parallel relations of different
+   * types stay apart; emitted by `selectRelation` and matched against `selectedRelationKey`.
+   */
   readonly key: string;
+  /** Where the line starts: the prerequisite of a `requires`, the stored source otherwise. */
   readonly sourceId: string;
+  /** Where the line ends: for a `requires`, the node that needs the prerequisite. */
   readonly targetId: string;
+  /**
+   * `requires` is derived from saved unlock rules; `info` is an informational relation with its
+   * own id. Prerequisites are routed last, so they hop over the informational ones.
+   */
   readonly kind: 'requires' | 'info';
+  /** Stroke by type: solid for requires, dashed for recommends, dotted for related. */
   readonly lineStyle: 'solid' | 'dashed' | 'dotted';
   /** Symmetric relations (RELATED_TO) have no arrowhead. */
   readonly directed: boolean;
@@ -74,6 +93,7 @@ export interface LearningMapRelation {
   readonly label: string;
   /** The relation as a sentence, e.g. «Entrega final requiere Introducción». */
   readonly sentence: string;
+  /** The student does not see it; the teacher's map still draws it, faded, when asked to. */
   readonly hidden: boolean;
 }
 
@@ -84,41 +104,60 @@ export interface LearningMapRelation {
  * near the drop, in viewport pixels.
  */
 export interface LearningMapConnection {
+  /** Source card: where the drag started, or the first card activated. */
   readonly from: string;
+  /** Target card: where the drag was released, or the second card activated. */
   readonly to: string;
+  /** Picker anchor: the drop point for a drag, the target card's right edge for two clicks. */
   readonly x?: number;
+  /** Picker anchor: the drop point for a drag, the target card's vertical middle for two clicks. */
   readonly y?: number;
+  /** Viewport width when emitted, in pixels, so the page keeps the picker inside the map. */
   readonly viewportWidth?: number;
+  /** Viewport height when emitted, in pixels, so the page keeps the picker inside the map. */
   readonly viewportHeight?: number;
 }
 
 /** A relation drawn as pending (not saved yet): a plain dashed line outside the routing. */
 export interface LearningMapPendingLink {
+  /** Card the dashed line leaves from (the prerequisite side); not drawn while it has no card. */
   readonly from: string;
+  /** Card the dashed line points at; not drawn while it has no card. */
   readonly to: string;
 }
 
 /** The relation being dragged; kept apart from the map's normal state. */
 interface RelationDragState {
+  /** Card whose handle started the drag. */
   readonly source: string;
   /** Pointer in world coordinates (through the camera). */
   readonly pointer: { readonly x: number; readonly y: number };
+  /** Shown card under the pointer, possibly the source itself; `null` over empty space. */
   readonly target: string | null;
+  /** The target is another card that `canConnect` accepts: the preview snaps to it. */
   readonly valid: boolean;
+  /** Pointer that owns the gesture; other pointers never move, finish or cancel it. */
   readonly pointerId: number;
 }
 
 /** Dependency between regions (a unit rule), which orders regions on the map. */
 export interface LearningMapRegionLink {
+  /** Unit that must come first: its region is placed before the target's. */
   readonly source: string;
+  /** Unit whose rule requires the source. */
   readonly target: string;
 }
 
-/** How much of a region is shown. */
+/**
+ * How much of a region is shown: `collapsed` keeps only the header, `summary` up to
+ * {@link SUMMARY_SIZE} cards and «+N más», `expanded` every card.
+ */
 export type RegionView = 'collapsed' | 'summary' | 'expanded';
 
+/** How a selection weighs a card or a line: brought forward, untouched (no selection) or faded. */
 type Emphasis = 'focus' | 'normal' | 'dim';
 
+/** A line the template draws: one relation, or a group of them when an end is hidden. */
 interface DrawnRelation {
   /** The relation drawn; for a group, the first one with the group's label. */
   readonly relation: LearningMapRelation;
@@ -126,8 +165,11 @@ interface DrawnRelation {
   readonly members: readonly string[];
   /** Regions to expand when a grouped line is chosen. */
   readonly hiddenRegions: readonly string[];
+  /** Orthogonal path, label anchor and bus membership from the edge router, in world pixels. */
   readonly route: RoutedEdge;
+  /** How the current selection weighs this line. */
   readonly emphasis: Emphasis;
+  /** Whether the label badge is drawn: zoom, emphasis, room on the route and overlaps decide. */
   readonly showLabel: boolean;
 }
 
@@ -138,8 +180,12 @@ const NO_PAN =
 const SUMMARY_THRESHOLD = 8;
 /** Cards a summarised region shows before «+N». */
 const SUMMARY_SIZE = 4;
-/** Below this zoom no relation label is drawn; between both, only focus and informational ones. */
+/**
+ * Below this zoom no relation label is drawn but the selected one's; between both, only focused,
+ * informational and grouped ones.
+ */
 const LABELS_NONE_BELOW = 0.6;
+/** From this zoom every line that is not dimmed may show its label, room and overlaps allowing. */
 const LABELS_ALL_FROM = 0.95;
 
 /**
@@ -169,57 +215,119 @@ const LABELS_ALL_FROM = 0.95;
   styleUrl: './learning-map-canvas.component.css',
 })
 export class LearningMapCanvasComponent {
+  /** Translates the texts built here: announcements, card descriptions, grouped and bus labels. */
   private readonly i18n = inject(I18nPort);
+  /** Disconnects the viewport's resize observer when the canvas goes away. */
   private readonly destroyRef = inject(DestroyRef);
+  /** Computes positions; a provided {@link MAP_LAYOUT_ENGINE} swaps dagre out, canvas untouched. */
   private readonly engine =
     inject(MAP_LAYOUT_ENGINE, { optional: true }) ?? new DagreLayoutEngine();
 
+  /**
+   * Every unit and subsection as a region, in display order, empty ones too. The page projects
+   * them from the store with their theme and each card's rule in words (`canvasUnits`).
+   */
   readonly units = input.required<readonly LearningMapUnit[]>();
+  /** Relations to draw, already filtered by the toolbar and translated by the page. */
   readonly relations = input<readonly LearningMapRelation[]>([]);
+  /** Unit prerequisites from the section rules: they only order the regions, never drawn here. */
   readonly regionLinks = input<readonly LearningMapRegionLink[]>([]);
+  /**
+   * Selected node: its relations and their other ends come forward, the rest dims, and a
+   * summarised region always keeps its card. The page passes `null` while a relation or a unit is
+   * selected.
+   */
   readonly selectedId = input<string | null>(null);
+  /** Selected relation: only it and its two ends stay at full strength; its label always shows. */
   readonly selectedRelationKey = input<string | null>(null);
+  /** Selected unit: its region is outlined and its name button pressed; nothing else dims. */
   readonly selectedUnitId = input<string | null>(null);
-  /** Clicks pick a source and then a target instead of selecting. */
+  /**
+   * Clicks pick a source and then a target instead of selecting. Set by the page in «Relacionar»;
+   * cards also show the handle a relation is dragged from.
+   */
   readonly connectMode = input(false);
-  /** Whether a relation from one card to another could be created (any type): drag feedback only. */
+  /**
+   * Whether a relation from one card to another could be created (any type): drag feedback only.
+   * The page passes `isConnectable`; typing and validating happen after `connect`.
+   */
   readonly canConnect = input<(from: string, to: string) => boolean>(() => true);
-  /** Relations waiting for confirmation, drawn dashed until saved. */
+  /**
+   * Relations waiting for confirmation, drawn dashed until saved: the pair being typed in the
+   * picker and prerequisites that only exist in a rule draft.
+   */
   readonly pendingLinks = input<readonly LearningMapPendingLink[]>([]);
 
+  /** Id of a card activated outside connect mode (click, Enter or Space). */
   readonly selectNode = output<string>();
+  /**
+   * Key of the relation behind a clicked line (the first member for a group). A line that stands
+   * for hidden ends expands their regions instead and emits nothing.
+   */
   readonly selectRelation = output<string>();
+  /** Id of the unit whose name the teacher pressed in a region header. */
   readonly selectUnit = output<string>();
+  /**
+   * Source and target picked in connect mode, by drag or by two activations, with where to open
+   * the quick type picker. Never emitted for a drop on the source, on empty space or on a card
+   * `canConnect` refuses.
+   */
   readonly connect = output<LearningMapConnection>();
-  /** «+ Agregar primer nodo» of an empty region. */
+  /** «+ Agregar primer nodo» of an empty region, with that unit's id. */
   readonly addNode = output<string>();
 
+  /**
+   * The element the camera works in: pointer capture, the origin of hit-testing, the size for
+   * fitting and clamping, and where keyboard navigation finds the cards.
+   */
   private readonly viewport = viewChild.required<ElementRef<HTMLElement>>('viewport');
 
+  /** Shared sizes in world pixels; the template reads the region header height. */
   protected readonly metrics = MAP_METRICS;
+  /** Space between an arrow tip and its card; the paths here use {@link ARROW_GAP} directly. */
   protected readonly arrowGap = ARROW_GAP;
 
   /** Views the teacher chose; regions not listed use their default. Presentation only. */
   private readonly views = signal<ReadonlyMap<string, RegionView>>(new Map());
+  /**
+   * Source picked by the first activation in connect mode; cleared by the second one, Escape or a
+   * handle drag.
+   */
   protected readonly connectFrom = signal<string | null>(null);
+  /** Text of the polite live region: view changes, picked source, drag start, cancellations. */
   protected readonly announcement = signal('');
   /** The camera over the world: the only thing that moves when the teacher navigates. */
   private readonly camera = signal<MapCamera>({ x: 0, y: 0, zoom: 1 });
+  /** Scale of the world (`scale()` in the template). */
   protected readonly zoom = computed(() => this.camera().zoom);
+  /** Screen offset of the world's origin in the viewport (`translate()` in the template). */
   protected readonly pan = computed(() => ({ x: this.camera().x, y: this.camera().y }));
+  /** A pan is in progress: the viewport switches to the grabbing cursor. */
   protected readonly dragging = signal(false);
+  /** Pointer that is centring the camera from the minimap; `null` when none is. */
   private minimapPointer: number | null = null;
+  /** The relation drag in progress, or `null`: drives the preview line and the drop states. */
   protected readonly relationDrag = signal<RelationDragState | null>(null);
+  /** Pending frame of the auto-pan loop, cancelled when the drag stops. */
   private autoPanFrame: number | null = null;
+  /**
+   * Last client position of the dragging pointer: auto-pan frames re-test it while the pointer
+   * rests, and the drop uses it to anchor the picker.
+   */
   private lastClient = { x: 0, y: 0 };
+  /** Measured viewport size; zero until the first render, which every camera operation guards. */
   private readonly viewportSize = signal({ width: 0, height: 0 });
+  /** The initial fit ran: later layout changes keep the teacher's view instead of reframing. */
   private fitted = false;
   /** Region to keep in view once the next layout lands. */
   private pendingReveal: string | null = null;
+  /** Pan in progress: its pointer, its start (client pixels) and the camera offset at that time. */
   private drag: { pointer: number; x: number; y: number; panX: number; panY: number } | null = null;
 
+  /** Zoom as a whole percentage for the toolbar readout. */
   protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100));
 
+  /** Region of every node (node id → unit id), to group relations whose end is not shown. */
   private readonly unitOfNode = computed(() => {
     const map = new Map<string, string>();
     for (const unit of this.units()) for (const node of unit.nodes) map.set(node.id, unit.id);
@@ -262,7 +370,10 @@ export class LearningMapCanvasComponent {
     return map;
   });
 
-  /** Viewport proportion the packing aims at, rounded so small resizes do not reflow the map. */
+  /**
+   * Viewport proportion the packing aims at, rounded so small resizes do not reflow the map; 1.6
+   * until the viewport is measured.
+   */
   private readonly aspect = computed(() => {
     const size = this.viewportSize();
     return size.width > 0 && size.height > 0 ? Math.round((size.width / size.height) * 5) / 5 : 1.6;
@@ -279,6 +390,7 @@ export class LearningMapCanvasComponent {
         id: unit.id,
         nodeIds: unit.nodes.map(node => node.id),
         shownIds: (visible.get(unit.id) ?? []).map(node => node.id),
+        // An empty region is never collapsed: it keeps room for «+ Agregar primer nodo».
         collapsed: this.viewOf(unit) === 'collapsed' && unit.nodes.length > 0,
       })),
       edges: this.relations().map(relation => ({
@@ -345,9 +457,11 @@ export class LearningMapCanvasComponent {
       if (!sourceRegion || !targetRegion) continue;
       const sourceShown = layout.nodes.has(relation.sourceId);
       const targetShown = layout.nodes.has(relation.targetId);
+      // Inside one region a hidden end would point at its own region: the line is left out.
       if (sourceRegion === targetRegion && (!sourceShown || !targetShown)) continue;
       const source = sourceShown ? relation.sourceId : `region:${sourceRegion}`;
       const target = targetShown ? relation.targetId : `region:${targetRegion}`;
+      // Lines between two shown cards keep their own key; the rest group by ends and kind.
       const key =
         sourceShown && targetShown ? relation.key : `${source}->${target}:${relation.kind}`;
       const group = groups.get(key) ?? {
@@ -423,6 +537,7 @@ export class LearningMapCanvasComponent {
             : zoom >= LABELS_NONE_BELOW &&
               (emphasis === 'focus' || relation.kind === 'info' || count > 1)));
       let showLabel = false;
+      // A label needs room on its run and must not cover one placed before; the selected one wins.
       if (wanted && (!secondOnBus || forced)) {
         const width = labelWidthOf(relation.label);
         const fits = route.labelRoom >= width + 8;
@@ -453,6 +568,7 @@ export class LearningMapCanvasComponent {
         fanIn.set(relation.targetId, (fanIn.get(relation.targetId) ?? 0) + 1);
       }
     }
+    // The busiest target gets a bus label («N requisitos»), which may outgrow every own label.
     const busy = Math.max(0, ...fanIn.values());
     const texts = relations.map(relation => relation.label);
     if (busy > 1) texts.push(this.i18n.t('graphEditor.canvas.bus.requires', { n: busy }));
@@ -467,6 +583,7 @@ export class LearningMapCanvasComponent {
     const content = this.layout().content;
     const view = this.visibleArea();
     const margin = 120;
+    // The box also spans the viewport, so its rectangle never falls outside the minimap.
     const x = Math.min(content.x - margin, view.x);
     const y = Math.min(content.y - margin, view.y);
     const right = Math.max(content.x + content.width + margin, view.x + view.width);
@@ -474,7 +591,13 @@ export class LearningMapCanvasComponent {
     return x + ' ' + y + ' ' + (right - x) + ' ' + (bottom - y);
   });
 
+  /**
+   * Measures the viewport after the first render and on every resize, frames the whole map once
+   * both the layout and the viewport have a size, and keeps a region in view after a view change
+   * reflows the map.
+   */
   constructor() {
+    // Without ResizeObserver (some test environments) the size comes only from the first render.
     const observer =
       typeof ResizeObserver === 'undefined'
         ? null
@@ -497,6 +620,7 @@ export class LearningMapCanvasComponent {
       this.fitted = true;
       untracked(() => this.fit());
     });
+    // A view change reflows the map: reveal the region against the new layout, not the old one.
     effect(() => {
       this.layout();
       const unitId = this.pendingReveal;
@@ -506,17 +630,25 @@ export class LearningMapCanvasComponent {
     });
   }
 
+  /**
+   * The region's current view: the teacher's choice, else summary above {@link SUMMARY_THRESHOLD}
+   * nodes and expanded otherwise.
+   */
   protected viewOf(unit: LearningMapUnit): RegionView {
     return (
       this.views().get(unit.id) ?? (unit.nodes.length > SUMMARY_THRESHOLD ? 'summary' : 'expanded')
     );
   }
 
+  /** The region's rectangle in world pixels; an empty one while the layout does not know it. */
   protected regionRect(unitId: string): MapRect {
     return this.layout().regions.get(unitId) ?? { x: 0, y: 0, width: 0, height: 0 };
   }
 
-  /** Card position relative to its region. */
+  /**
+   * Card position relative to its region, since cards are placed inside the region's section;
+   * empty when the card is not laid out.
+   */
   protected cardRect(unitId: string, nodeId: string): MapRect {
     const region = this.regionRect(unitId);
     const node = this.layout().nodes.get(nodeId);
@@ -525,10 +657,15 @@ export class LearningMapCanvasComponent {
       : { x: 0, y: 0, width: 0, height: 0 };
   }
 
+  /** Cards the region's current view leaves out: the N of «+N más». */
   protected hiddenCount(unit: LearningMapUnit): number {
     return unit.nodes.length - (this.visibleNodes().get(unit.id)?.length ?? 0);
   }
 
+  /**
+   * Applies a view chosen in the region header («+N más», «Resumir», the collapse toggle) and
+   * announces it. Presentation only: nothing is saved.
+   */
   protected setView(unit: LearningMapUnit, view: RegionView): void {
     const next = new Map(this.views());
     next.set(unit.id, view);
@@ -549,17 +686,24 @@ export class LearningMapCanvasComponent {
     this.setView(unit, unit.nodes.length > SUMMARY_THRESHOLD ? 'summary' : 'expanded');
   }
 
+  /** How the current selection weighs a card (`data-emphasis`); `normal` with nothing selected. */
   protected nodeEmphasis(nodeId: string): Emphasis {
     const focus = this.focus();
     if (focus === null) return 'normal';
     return focus.nodes.has(nodeId) ? 'focus' : 'dim';
   }
 
+  /** A region fades while something is selected and none of its nodes is in the focus. */
   protected regionDimmed(unit: LearningMapUnit): boolean {
     const focus = this.focus();
     return focus !== null && !unit.nodes.some(node => focus.nodes.has(node.id));
   }
 
+  /**
+   * What a card says to a screen reader (`aria-describedby`): type, «opcional», its rule or that it
+   * has none, draft, whether it is on the selected path, and whether it is the picked source. The
+   * visual card shows only part of this.
+   */
   protected cardDescription(node: LearningMapNode): string {
     const parts = [node.typeLabel];
     if (node.optional) parts.push(this.i18n.t('graphEditor.node.optional'));
@@ -576,6 +720,11 @@ export class LearningMapCanvasComponent {
     return parts.filter(Boolean).join('. ');
   }
 
+  /**
+   * A card's click, Enter or Space. Outside connect mode it selects the node. In connect mode the
+   * first activation picks the source and the second emits `connect`; activating the source again
+   * cancels instead.
+   */
   protected activate(node: LearningMapNode): void {
     if (!this.connectMode()) {
       this.selectNode.emit(node.id);
@@ -608,7 +757,10 @@ export class LearningMapCanvasComponent {
   // produces source + target; the page types it, and once saved the normal pipeline draws it.
   // ---------------------------------------------------------------------------------------------
 
-  /** Screen point (viewport pixels) → world point, through the camera. */
+  /**
+   * Client point (window pixels, as pointer events report it) → world point: relative to the map
+   * viewport, then through the camera.
+   */
   private toWorld(clientX: number, clientY: number): { x: number; y: number } {
     const rect = this.viewport().nativeElement.getBoundingClientRect();
     const camera = this.camera();
@@ -618,7 +770,10 @@ export class LearningMapCanvasComponent {
     };
   }
 
-  /** The shown card under a world point; hidden nodes are never targets. */
+  /**
+   * The shown card under a world point; hidden nodes are never targets. Used instead of
+   * `event.target`, which the captured pointer always reports as the viewport.
+   */
   private nodeAt(point: { x: number; y: number }): string | null {
     for (const [id, node] of this.layout().nodes) {
       if (
@@ -641,10 +796,17 @@ export class LearningMapCanvasComponent {
     return this.canConnect()(drag.source, nodeId) ? 'valid' : 'invalid';
   }
 
+  /**
+   * `pointerdown` on a card's handle in connect mode (primary button only): starts a relation drag
+   * from that card and the auto-pan loop. The pointer is captured on the viewport, so moves and the
+   * release keep arriving there after the pointer leaves the card.
+   */
   protected startRelationDrag(event: PointerEvent, node: LearningMapNode): void {
     if (event.button !== 0 || !this.connectMode()) return;
     event.preventDefault();
+    // The viewport's own pointerdown would otherwise start a pan under the drag.
     event.stopPropagation();
+    // A drag replaces a source picked by click; both gestures never mix.
     this.connectFrom.set(null);
     this.lastClient = { x: event.clientX, y: event.clientY };
     this.relationDrag.set({
@@ -659,6 +821,11 @@ export class LearningMapCanvasComponent {
     this.scheduleAutoPan();
   }
 
+  /**
+   * Moves the preview's end to a client point and hit-tests the card under it in world
+   * coordinates. Runs on pointer moves, auto-pan frames and wheel zooms during the drag; `valid`
+   * needs a card other than the source that `canConnect` accepts.
+   */
   private updateRelationDrag(clientX: number, clientY: number): void {
     const drag = this.relationDrag();
     if (!drag) return;
@@ -670,6 +837,11 @@ export class LearningMapCanvasComponent {
     this.relationDrag.set({ ...drag, pointer, target, valid });
   }
 
+  /**
+   * Release of the dragging pointer. A drop on a valid card emits `connect` anchored at the drop
+   * point; a drop on empty space, on the source or on a refused card only announces the
+   * cancellation.
+   */
   private finishRelationDrag(): void {
     const drag = this.relationDrag();
     this.stopRelationDrag();
@@ -678,6 +850,7 @@ export class LearningMapCanvasComponent {
       this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
       return;
     }
+    // The picker opens where the pointer was released, in viewport pixels.
     const rect = this.viewport().nativeElement.getBoundingClientRect();
     this.emitConnect(
       drag.source,
@@ -687,12 +860,17 @@ export class LearningMapCanvasComponent {
     );
   }
 
+  /** Abandons the drag without emitting (Escape, a cancelled pointer) and announces it. */
   protected cancelRelationDrag(): void {
     if (!this.relationDrag()) return;
     this.stopRelationDrag();
     this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
   }
 
+  /**
+   * Teardown shared by drop and cancel: releases the pointer capture if still held, clears the
+   * drag and stops the auto-pan loop.
+   */
   private stopRelationDrag(): void {
     const drag = this.relationDrag();
     if (drag && this.viewport().nativeElement.hasPointerCapture?.(drag.pointerId)) {
@@ -703,6 +881,7 @@ export class LearningMapCanvasComponent {
     this.autoPanFrame = null;
   }
 
+  /** Emits `connect` with the picker anchor and the viewport size the page clamps it to. */
   private emitConnect(from: string, to: string, x: number, y: number): void {
     const size = this.viewportSize();
     this.connect.emit({ from, to, x, y, viewportWidth: size.width, viewportHeight: size.height });
@@ -711,6 +890,8 @@ export class LearningMapCanvasComponent {
   /**
    * Near a viewport edge the camera drifts towards it, faster the closer the pointer gets, so a
    * relation can reach a card that is off screen. The temporary line follows through the camera.
+   * The band is 48 px wide and the drift tops out at 14 px per frame. Without
+   * `requestAnimationFrame` (tests) it does nothing; the loop ends by itself once the drag is gone.
    */
   private scheduleAutoPan(): void {
     if (typeof requestAnimationFrame === 'undefined') return;
@@ -721,11 +902,13 @@ export class LearningMapCanvasComponent {
       const edge = 48;
       const speed = (distance: number): number =>
         distance < edge ? ((edge - distance) / edge) * 14 : 0;
+      // Near the left or top edge the world moves right or down, revealing what lies past it.
       const dx = speed(this.lastClient.x - rect.left) - speed(rect.right - this.lastClient.x);
       const dy = speed(this.lastClient.y - rect.top) - speed(rect.bottom - this.lastClient.y);
       if (dx !== 0 || dy !== 0) {
         const camera = this.camera();
         this.setCamera({ ...camera, x: camera.x + dx, y: camera.y + dy });
+        // The pointer rests but the world under it moved: hit-test again.
         this.updateRelationDrag(this.lastClient.x, this.lastClient.y);
       }
       this.autoPanFrame = requestAnimationFrame(step);
@@ -733,7 +916,10 @@ export class LearningMapCanvasComponent {
     this.autoPanFrame = requestAnimationFrame(step);
   }
 
-  /** The temporary line: from the source's port to the pointer, or to a valid target's port. */
+  /**
+   * The temporary line: from the source's port to the pointer, or to a valid target's port. A
+   * cubic curve in world pixels; an invalid target never pulls the line to itself.
+   */
   protected readonly previewPath = computed(() => {
     const drag = this.relationDrag();
     if (!drag) return null;
@@ -748,7 +934,10 @@ export class LearningMapCanvasComponent {
     return `M ${start.x} ${start.y} C ${middle} ${start.y}, ${middle} ${end.y}, ${end.x} ${end.y}`;
   });
 
-  /** Relations not saved yet: a plain dashed line between both cards, outside the routing. */
+  /**
+   * Relations not saved yet: a plain dashed line between both cards, outside the routing. A link
+   * whose card is hidden by its region's view is skipped.
+   */
   protected readonly pendingPaths = computed(() =>
     this.pendingLinks().flatMap(link => {
       const source = this.layout().nodes.get(link.from);
@@ -775,6 +964,7 @@ export class LearningMapCanvasComponent {
     this.camera.set(clampCamera(next, this.layout().content, this.viewportSize()));
   }
 
+  /** Zooms around the viewport centre (toolbar buttons, `+` and `-`), within the zoom limits. */
   protected zoomBy(factor: number): void {
     const size = this.viewportSize();
     this.setCamera(
@@ -785,7 +975,8 @@ export class LearningMapCanvasComponent {
   /**
    * «Ajustar»: frames the regions' bounding box plus some air, never enlarged past 100%. It does
    * not define the world's limits; the camera stays free afterwards. Relations are left out, so a
-   * long route never shrinks the whole map.
+   * long route never shrinks the whole map. Does nothing while the viewport has no width or the
+   * map has no content.
    */
   protected fit(): void {
     const content = this.layout().content;
@@ -807,7 +998,10 @@ export class LearningMapCanvasComponent {
     this.selectRelation.emit(item.members[0]);
   }
 
-  /** Pans just enough to bring a rectangle (a region, a card) into view, keeping the zoom. */
+  /**
+   * Pans just enough to bring a rectangle (a region, a card) into view, keeping the zoom. `margin`
+   * is in screen pixels; a rectangle larger than the viewport shows its top-left corner.
+   */
   private revealRect(rect: MapRect, margin = 24): void {
     const camera = this.camera();
     const size = this.viewportSize();
@@ -817,6 +1011,7 @@ export class LearningMapCanvasComponent {
     const bottom = top + rect.height * camera.zoom;
     let x = camera.x;
     let y = camera.y;
+    // Far edge first, then the near one, so the near edge wins when both cannot fit.
     if (right > size.width - margin) x -= right - (size.width - margin);
     if (left + (x - camera.x) < margin) x += margin - (left + (x - camera.x));
     if (bottom > size.height - margin) y -= bottom - (size.height - margin);
@@ -824,15 +1019,20 @@ export class LearningMapCanvasComponent {
     this.setCamera({ ...camera, x, y });
   }
 
+  /** Brings a region into view after a reflow; a region gone from the layout is ignored. */
   private revealRegion(unitId: string): void {
     const region = this.layout().regions.get(unitId);
     if (region) this.revealRect(region);
   }
 
-  /** The wheel zooms like a map: the point under the pointer stays where it is. */
+  /**
+   * The wheel zooms like a map: the point under the pointer stays where it is. The page never
+   * scrolls under the map.
+   */
   protected onWheel(event: WheelEvent): void {
     event.preventDefault();
     const rect = this.viewport().nativeElement.getBoundingClientRect();
+    // Exponential and capped per event: a mouse notch and a trackpad flick zoom at a similar pace.
     const factor = Math.exp(-Math.max(-60, Math.min(60, event.deltaY)) * 0.004);
     this.setCamera(
       zoomAt(
@@ -846,7 +1046,10 @@ export class LearningMapCanvasComponent {
     if (this.relationDrag()) this.updateRelationDrag(event.clientX, event.clientY);
   }
 
-  /** A cancelled pointer (system gesture, lost window) ends a relation drag without creating it. */
+  /**
+   * A cancelled pointer (system gesture, lost window) ends a relation drag without creating it;
+   * any other cancelled pointer ends a pan like a release.
+   */
   protected onPointerCancel(event: PointerEvent): void {
     if (this.relationDrag()?.pointerId === event.pointerId) {
       this.cancelRelationDrag();
@@ -858,7 +1061,8 @@ export class LearningMapCanvasComponent {
   /**
    * Dragging an empty spot (the background or a region's body) moves the camera. Anything
    * interactive under the pointer — a card, a relation, a button, a control, a future handle —
-   * wins: it keeps its own gesture and the pan never starts.
+   * wins: it keeps its own gesture and the pan never starts. Primary button only; the pointer is
+   * captured so the pan goes on outside the viewport.
    */
   protected onPointerDown(event: PointerEvent): void {
     const target = event.target as Element | null;
@@ -874,6 +1078,10 @@ export class LearningMapCanvasComponent {
     this.viewport().nativeElement.setPointerCapture?.(event.pointerId);
   }
 
+  /**
+   * A relation drag follows the pointer; otherwise the pan's pointer moves the camera by its
+   * distance from where it went down. Other pointers are ignored.
+   */
   protected onPointerMove(event: PointerEvent): void {
     if (this.relationDrag()) {
       this.updateRelationDrag(event.clientX, event.clientY);
@@ -887,6 +1095,7 @@ export class LearningMapCanvasComponent {
     });
   }
 
+  /** The dragging pointer drops the relation, the pan's pointer ends the pan; others do nothing. */
   protected onPointerUp(event: PointerEvent): void {
     if (this.relationDrag()?.pointerId === event.pointerId) {
       this.finishRelationDrag();
@@ -906,14 +1115,20 @@ export class LearningMapCanvasComponent {
     this.centreFromMinimap(event);
   }
 
+  /** Keeps centring the camera while the minimap's pointer is down. */
   protected onMinimapPointerMove(event: PointerEvent): void {
     if (this.minimapPointer === event.pointerId) this.centreFromMinimap(event);
   }
 
+  /** Ends the minimap gesture on release or cancel. */
   protected onMinimapPointerUp(event: PointerEvent): void {
     if (this.minimapPointer === event.pointerId) this.minimapPointer = null;
   }
 
+  /**
+   * Maps the pointer to world coordinates through the minimap SVG's screen matrix (its viewBox is
+   * in world pixels) and centres the camera there. Skipped where the SVG geometry API is missing.
+   */
   private centreFromMinimap(event: PointerEvent): void {
     const svg = event.currentTarget as SVGSVGElement;
     const point = svg.createSVGPoint?.();
@@ -925,6 +1140,12 @@ export class LearningMapCanvasComponent {
     this.setCamera(centreOn(this.camera(), world.x, world.y, this.viewportSize()));
   }
 
+  /**
+   * Keyboard on the focused map. Escape cancels a relation drag, else a picked source. `+` (or
+   * `=`), `-` and `0` zoom and fit, only without modifiers so browser shortcuts keep working.
+   * Arrows, Home and End move focus between the shown cards, wrapping around, and bring the
+   * focused card into view.
+   */
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape' && this.relationDrag()) {
       event.preventDefault();
@@ -956,10 +1177,12 @@ export class LearningMapCanvasComponent {
     }
     const keys = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
     if (!keys.includes(event.key)) return;
+    // Cards in DOM order: region by region, each in its display order.
     const cards = Array.from(
       this.viewport().nativeElement.querySelectorAll<HTMLButtonElement>('button[data-node]'),
     );
     const current = cards.findIndex(card => card === event.target);
+    // Only from a focused card: on the viewport or a header button the arrows keep their default.
     if (current < 0 || cards.length === 0) return;
     event.preventDefault();
     let next = current;
@@ -976,7 +1199,10 @@ export class LearningMapCanvasComponent {
   }
 }
 
-/** Width of a compact label badge (10–11 px text, 6 px padding each side). */
+/**
+ * Width of a compact label badge (10–11 px text, 6 px padding each side), estimated without
+ * measuring the DOM; capped at 176 px, the badge's `max-width`, past which the text is ellipsised.
+ */
 function labelWidthOf(text: string): number {
   return Math.min(176, Math.ceil(text.length * 6.2 + 12));
 }

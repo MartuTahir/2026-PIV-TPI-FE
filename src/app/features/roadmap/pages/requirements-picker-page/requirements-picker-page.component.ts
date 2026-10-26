@@ -79,25 +79,44 @@ import {
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { NODE_TYPE_LABEL } from '../../ui/labels';
 
-/** Id of the root group: it is the rule itself, not one of its groups. */
+/**
+ * Id of the root group: it is the rule itself, not one of its groups. The domain helpers read 0 as
+ * the root, so every pick, the panel's «Todas / Cualquiera» and the minimum XP target it.
+ */
 const ROOT_GROUP = 0;
+/** Value of the unit filter (node owners only) that lists the candidates of every unit. */
 const ALL_UNITS = 'all';
+/**
+ * Todas / Disponibles / Seleccionadas: every candidate, only the ones that can still be picked
+ * (eligible and not picked yet), or only the picked ones, which replaces a second list of picks.
+ */
 type ListFilter = 'all' | 'available' | 'picked';
 
 /** A node inside a unit, as the unfolded row lists it. */
 interface UnitContent {
+  /** Node id; the `track` key of the unfolded list. */
   readonly id: string;
+  /** Node name; its `title` shows it in full when the row cuts it. */
   readonly name: string;
+  /** Node type, already translated through `NODE_TYPE_LABEL`. */
   readonly type: string;
+  /** How many elements the node's saved rule requires, groups included; 0 hides the lock. */
   readonly requires: number;
 }
 
-/** A draft that asks for nothing: no requirement and no positive minimum XP. */
+/**
+ * A draft that asks for nothing: no requirement and no positive minimum XP. The summary reads it as
+ * «Sin prerrequisitos»; a minimum of 0, or text that is not a positive number, asks for nothing
+ * here (the save still refuses text that is not a whole number).
+ */
 function isOpenDraft(draft: RequirementDraft): boolean {
   return draft.operands.length === 0 && !(Number(draft.minXpText) > 0);
 }
 
-/** Case- and accent-insensitive text for the search. */
+/**
+ * Case- and accent-insensitive text for the search. The query and each card's name and meta both
+ * pass through it, so «logica» finds «Lógica».
+ */
 function searchable(text: string): string {
   return text
     .normalize('NFD')
@@ -111,15 +130,17 @@ function searchable(text: string): string {
  * opened from the learning map as a secondary workspace.
  *
  * It answers one question: what must the student complete before this one? The candidates are
- * compact cards (units with their biome and node count, or nodes with their type and unit), found
- * by a search; a click picks or unpicks one at once. The rule panel speaks in words: automatic or
- * with prerequisites, «Todas» or «Cualquiera», an optional minimum XP and a summary in plain
- * language. Groups (`A y (B o C)`) live under «Opciones avanzadas», drawn as a tree.
+ * compact rows (units with their biome and node count, or nodes with their type and unit), found
+ * by a search and filters; a click on a row picks or unpicks it at once, and the chevron of a unit
+ * only unfolds its nodes. The access panel infers the state from what is picked (nothing means no
+ * prerequisites), offers «Todas» or «Cualquiera» from two members on, an optional minimum XP
+ * behind a button and a one-line summary in plain language. Groups (`A y (B o C)`) live behind
+ * «Combinar condiciones», a modal that edits a copy of the draft and previews it as a tree.
  *
  * Eligibility comes from the shared prerequisite policy: refused candidates stay visible, disabled,
  * with a short reason. Saved prerequisites the policy now refuses stay in the rule, marked, and
  * the save waits until they are removed. «Guardar y volver» uses the node or unit rules endpoint
- * the store already has and returns to `returnUrl`.
+ * the store already has and returns to `returnUrl`. See `docs/roadmap/prerequisites-screen.md`.
  */
 @Component({
   selector: 'app-requirements-picker-page',
@@ -146,36 +167,66 @@ function searchable(text: string): string {
   styleUrl: './requirements-picker-page.component.css',
 })
 export class RequirementsPickerPageComponent {
+  /** Translates every label, summary and screen-reader announcement of the screen. */
   private readonly i18n = inject(I18nPort);
+  /**
+   * The shared roadmap store: the sections and connections the canvas is built from, the load
+   * status the template branches on, and the rules endpoints `save()` calls. Public because the
+   * template reads `roadmapStatus()` and calls `reload()`.
+   */
   readonly store = inject(RoadmapStore);
+  /** Source of `:id` and of the `owner`, `id` and `returnUrl` query params. */
   private readonly route = inject(ActivatedRoute);
+  /** Navigates back to `returnUrl` in `leave()`. */
   private readonly router = inject(Router);
+  /** Lets `afterNextRender` run from event handlers, which are outside an injection context. */
   private readonly injector = inject(Injector);
+  /** Host element, to find the XP input and the rule heading that take the focus after a render. */
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  /** Course of the route; reading it as a signal keeps the page right if only `:id` changes. */
+  /**
+   * Course of the route; reading it as a signal keeps the page right if only `:id` changes. It
+   * opens the course in the store, builds the fallback `returnUrl` and is part of `ownerKey`.
+   */
   readonly courseCohortId = toSignal(
     this.route.paramMap.pipe(map(params => params.get('id') ?? '')),
     { initialValue: this.route.snapshot.paramMap.get('id') ?? '' },
   );
 
+  /**
+   * Query params as a signal: `owner`, `id` and `returnUrl` are read from it, so a reused route
+   * with new params recomputes every owner-dependent value instead of keeping the first one.
+   */
   private readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
 
-  /** Whose prerequisites are being picked. */
+  /** Whose prerequisites are being picked. Anything but `section` falls back to `node`. */
   readonly owner = computed<RequirementOwner>(() =>
     this.query().get('owner') === 'section' ? 'section' : 'node',
   );
 
+  /**
+   * Id of the unit or node whose rule is edited. Empty when the query has none, which leaves
+   * `canvas` null and shows «No se encontró el elemento».
+   */
   readonly ownerId = computed(() => this.query().get('id') ?? '');
 
-  /** Route reuse must never carry a draft into another node, unit or course. */
+  /**
+   * Route reuse must never carry a draft into another node, unit or course. Every per-owner
+   * `linkedSignal` (the edited draft, search, filters, unfolded unit, XP field and its error, save
+   * error) uses it as source and resets when it changes; `save()` compares it to drop an answer
+   * that arrives for a previous owner.
+   */
   private readonly ownerKey = computed(() =>
     JSON.stringify([this.courseCohortId(), this.owner(), this.ownerId()]),
   );
 
-  /** Where «Volver» goes: the editor that opened the screen, never another site. */
+  /**
+   * Where «Volver» goes: the editor that opened the screen, never another site. Read by the back
+   * link, the error states and `leave()`; without a usable `returnUrl` it falls back to the course
+   * map, or to the teacher home when there is no course either.
+   */
   readonly returnUrl = computed(() => {
     const given = this.query().get('returnUrl');
     if (isInternalUrl(given)) return given;
@@ -183,6 +234,7 @@ export class RequirementsPickerPageComponent {
     return course ? `/roadmap/teacher/course/${course}/map` : '/roadmap/teacher';
   });
 
+  /** Back link label: «Volver al mapa» when it returns to the graph editor, «Volver» otherwise. */
   readonly backLabel = computed(() =>
     this.i18n.t(
       this.returnUrl().endsWith('/graph')
@@ -191,6 +243,7 @@ export class RequirementsPickerPageComponent {
     ),
   );
 
+  /** Page title naming the owner; the name is empty while the canvas loads or the owner is gone. */
   readonly heading = computed(() =>
     this.i18n.t(
       this.owner() === 'section'
@@ -200,6 +253,7 @@ export class RequirementsPickerPageComponent {
     ),
   );
 
+  /** What the screen decides, under the title, worded for a unit or a node. */
   readonly subtitle = computed(() =>
     this.i18n.t(
       this.owner() === 'section'
@@ -208,6 +262,11 @@ export class RequirementsPickerPageComponent {
     ),
   );
 
+  /**
+   * Opens the course of the route in the store. `ensureOpen` skips the request when that course is
+   * already open (the usual case, coming from the map), and `untracked` keeps the signals the store
+   * reads while opening from re-running the effect: only a new `:id` opens again.
+   */
   constructor() {
     effect(() => {
       const course = this.courseCohortId();
@@ -215,7 +274,10 @@ export class RequirementsPickerPageComponent {
     });
   }
 
-  /** Units and nodes with the policy's verdict; `null` while loading or when the owner is gone. */
+  /**
+   * Units and nodes with the policy's verdict; `null` while loading or when the owner is gone. Once
+   * the store is no longer loading, `null` is what shows «No se encontró el elemento».
+   */
   readonly canvas = computed(() =>
     requirementCanvasOf(
       this.store.sections(),
@@ -225,7 +287,10 @@ export class RequirementsPickerPageComponent {
     ),
   );
 
-  /** The policy's verdict per candidate, for adding and for the save boundary. */
+  /**
+   * The policy's verdict per candidate, for adding and for the save boundary. Without a canvas
+   * every id is refused as `missing`, so nothing can be added while the roadmap loads.
+   */
   private readonly verdictOf = computed(() => {
     const canvas = this.canvas();
     return canvas
@@ -233,10 +298,15 @@ export class RequirementsPickerPageComponent {
       : (): PrerequisiteVerdict => ({ allowed: false, reasons: ['missing'] });
   });
 
+  /** Every section, subsections included, by id: each card's biome and the nodes a unit unfolds. */
   private readonly sectionsById = computed(
     () => new Map(withSubsections(this.store.sections()).map(section => [section.id, section])),
   );
 
+  /**
+   * The unit or node being edited, as the store has it; `undefined` when it is gone. Its saved rule
+   * seeds the draft, and `save()` sends nothing without it.
+   */
   private readonly ownerElement = computed<Activity | Section | undefined>(() => {
     const id = this.ownerId();
     const sections = withSubsections(this.store.sections());
@@ -250,6 +320,7 @@ export class RequirementsPickerPageComponent {
     if (!element) return undefined;
     if ('activities' in element) {
       const section = element;
+      // A unit keeps a tree only when its flat fields cannot say the rule (groups or a minimum XP).
       if (section.rule && needsRuleTree(section.rule)) return section.rule;
       return {
         op: section.prerequisiteMode ?? 'AND',
@@ -259,13 +330,17 @@ export class RequirementsPickerPageComponent {
     const node = element;
     const grouped = combinedRuleOf(node);
     if (grouped) return grouped;
+    // A flat node rule lives in the connections that point at the node, not on the node itself.
     return {
       op: prerequisiteModeOf(node),
       operands: prerequisitesOf(this.store.connections(), node.id).map(id => ({ elementId: id })),
     };
   });
 
-  /** Elements the policy lets the owner require, never itself. */
+  /**
+   * Elements the policy lets the owner require, never itself. `draftFromRule` checks the saved
+   * leaves against it.
+   */
   private readonly selectableIds = computed(() => {
     const canvas = this.canvas();
     if (!canvas) return new Set<string>();
@@ -281,6 +356,8 @@ export class RequirementsPickerPageComponent {
   /**
    * The saved rule read into the draft. Leaves the policy now refuses, or that are gone, stay in
    * the draft where they were: the screen marks them and the save waits until they are removed.
+   * Only `draft` is read from it: `invalidLeafIds` recomputes the refused leaves from the live
+   * draft, so removing one clears it at once. An empty draft stands in while the owner is missing.
    */
   private readonly initial = computed<{ draft: RequirementDraft; invalid: string[] }>(() => {
     const saved = this.savedRule();
@@ -288,27 +365,48 @@ export class RequirementsPickerPageComponent {
     return draftFromRule(saved, this.selectableIds());
   });
 
-  /** What the teacher changed; `null` means the draft still mirrors the saved rule. */
+  /**
+   * What the teacher changed; `null` means the draft still mirrors the saved rule. Every edit goes
+   * through `commit()`; «Descartar» and an owner change (`ownerKey`) put it back to `null`.
+   */
   private readonly edited = linkedSignal({
     source: this.ownerKey,
     computation: (): RequirementDraft | null => null,
   });
+  /**
+   * The draft the screen shows and saves: the teacher's edit, or the saved rule while there is
+   * none, so a store reload refreshes it only while nothing was edited.
+   */
   readonly draft = computed(() => this.edited() ?? this.initial().draft);
-  /** Changed only when what would be saved differs: an undone change no longer counts. */
+  /**
+   * Changed only when what would be saved differs: an undone change no longer counts. Drives the
+   * footer status and whether it offers «Descartar» or «Cancelar»; `save()` without it just leaves.
+   */
   readonly dirty = computed(() => {
     const edited = this.edited();
     return edited !== null && this.canonical(edited) !== this.canonical(this.initial().draft);
   });
+  /**
+   * Every picked element, groups included, once each in draft order: the picked state of each card,
+   * the counts and the summary.
+   */
   readonly leafIds = computed(() => draftLeafIds(this.draft()));
 
+  /**
+   * The draft as `save()` would send it, serialized, so `dirty` compares saved rules and not draft
+   * shapes: pick order, groups left empty and the mode of a single member never count.
+   */
   private canonical(draft: RequirementDraft): string {
     return JSON.stringify(draftToRule(draft, id => this.positions().get(id) ?? 0));
   }
 
-  /** Leaves of the current draft the policy refuses: shown, removable, never saved. */
+  /**
+   * Leaves of the current draft the policy refuses: shown, removable, never saved. The panel's
+   * error note counts them, `save()` stops on them and `commit()` checks them.
+   */
   readonly invalidLeafIds = computed(() => invalidDraftLeafIds(this.draft(), this.verdictOf()));
 
-  /** Names, for the rule tree and the summary. */
+  /** Names by id, units and nodes, for the rule tree, the summary and the announcements. */
   private readonly names = computed(() => {
     const names = new Map<string, string>();
     for (const unit of this.canvas()?.units ?? []) {
@@ -318,6 +416,10 @@ export class RequirementsPickerPageComponent {
     return names;
   });
 
+  /**
+   * Name of a unit or node; falls back to the id for an element the canvas no longer knows, such as
+   * a deleted prerequisite that is still in the saved rule.
+   */
   private nameOf(id: string): string {
     return this.names().get(id) ?? id;
   }
@@ -326,13 +428,21 @@ export class RequirementsPickerPageComponent {
   // Left: the candidates, found by a search, picked with one click.
   // ---------------------------------------------------------------------------------------------
 
+  /** Text of the search field, as typed; written by the field, emptied when the owner changes. */
   readonly search = linkedSignal({ source: this.ownerKey, computation: () => '' });
+  /** Todas / Disponibles / Seleccionadas, set by `setListFilter()`; back to all on a new owner. */
   readonly listFilter = linkedSignal<string, ListFilter>({
     source: this.ownerKey,
     computation: () => 'all',
   });
+  /**
+   * Unit whose nodes are listed, or `ALL_UNITS`; only node owners show the select. Written by the
+   * select, back to every unit when the owner changes.
+   */
   readonly unitFilter = linkedSignal({ source: this.ownerKey, computation: () => ALL_UNITS });
+  /** Options of the list filter, worded for units or nodes; «Seleccionadas» carries the count. */
   readonly filterOptions = computed<GenericSegmentedOption[]>(() => {
+    // Node owners get their own wording («Todos», «Seleccionados») under keys ending in `Nodes`.
     const nodes = this.owner() === 'node' ? 'Nodes' : '';
     return [
       { value: 'all', label: this.i18n.t(`requirementsPicker.filter.all${nodes}`) },
@@ -345,6 +455,10 @@ export class RequirementsPickerPageComponent {
     ];
   });
 
+  /**
+   * Units the node filter offers after «every unit»: only those with at least one node other than
+   * the owner, so no choice leads to an empty list.
+   */
   readonly unitOptions = computed<GenericSelectOption[]>(() => [
     { value: ALL_UNITS, label: this.i18n.t('graphEditor.picker.allUnits') },
     ...(this.canvas()?.units ?? [])
@@ -352,7 +466,11 @@ export class RequirementsPickerPageComponent {
       .map(unit => ({ value: unit.id, label: unit.name })),
   ]);
 
-  /** Every candidate as a compact card: units for a unit, nodes for a node. */
+  /**
+   * Every candidate as a compact card: units for a unit, nodes for a node. The owner is never
+   * listed; refused candidates stay, with a short reason and the full one. Only unit cards have
+   * `contents` to unfold.
+   */
   private readonly allCandidates = computed(() => {
     const canvas = this.canvas();
     if (!canvas) return [];
@@ -376,6 +494,7 @@ export class RequirementsPickerPageComponent {
           };
         });
     }
+    // The canvas items carry no node type: the meta line reads it from the store's nodes.
     const nodesById = new Map(
       withSubsections(this.store.sections())
         .flatMap(section => section.activities)
@@ -405,6 +524,10 @@ export class RequirementsPickerPageComponent {
     });
   });
 
+  /**
+   * The cards the list shows: `allCandidates` narrowed by the search (name and meta), the unit
+   * filter and the list filter, where «Disponibles» means eligible and not picked yet.
+   */
   readonly candidates = computed(() => {
     const query = searchable(this.search());
     const filter = this.listFilter();
@@ -418,7 +541,10 @@ export class RequirementsPickerPageComponent {
     );
   });
 
-  /** The nodes of a unit, with how many prerequisites each one asks for. */
+  /**
+   * The nodes of a unit, with how many prerequisites each one asks for: what the chevron of a unit
+   * card unfolds. Built for every unit card each time the list is built; empty for a lost unit.
+   */
   private unitContents(unitId: string): UnitContent[] {
     const section = this.sectionsById().get(unitId);
     if (!section) return [];
@@ -430,25 +556,41 @@ export class RequirementsPickerPageComponent {
     }));
   }
 
-  /** One unit unfolded at a time, so a long list never grows without end. */
+  /**
+   * One unit unfolded at a time, so a long list never grows without end. `null` when none is;
+   * folds back when the owner changes.
+   */
   readonly expandedId = linkedSignal({
     source: this.ownerKey,
     computation: (): string | null => null,
   });
 
+  /**
+   * The chevron of a unit card: unfolds it and folds any other one, or folds it when it was open.
+   * Exploring never picks or unpicks the unit.
+   */
   toggleExpanded(id: string): void {
     this.expandedId.set(this.expandedId() === id ? null : id);
   }
 
+  /**
+   * Whether anything can be picked at all. False shows the "nothing can be a prerequisite" note
+   * instead of the "no matches" row, since no search or filter would change it.
+   */
   readonly hasCandidates = computed(() => this.allCandidates().some(item => item.eligible));
 
+  /** «N nodos» of a unit card, singular for one. */
   private countText(n: number): string {
     return this.i18n.t(n === 1 ? 'requirementsPicker.nodeOne' : 'requirementsPicker.nodeMany', {
       n,
     });
   }
 
-  /** A short reason for a refused card, and the full one for its tooltip. */
+  /**
+   * A short reason for a refused card, and the full one for its tooltip. A cycle gets its own short
+   * text («Crearía una dependencia circular»); every other reason shares a generic one. Both are
+   * empty for an eligible card.
+   */
   private refusal(reasons: readonly PrerequisiteRejection[]): { short: string; full: string } {
     if (reasons.length === 0) return { short: '', full: '' };
     return {
@@ -461,11 +603,20 @@ export class RequirementsPickerPageComponent {
     };
   }
 
+  /**
+   * The list filter's segmented control. Ignores any value that is not a known filter, so the
+   * signal always holds a `ListFilter`.
+   */
   setListFilter(value: string): void {
     if (value === 'all' || value === 'available' || value === 'picked') this.listFilter.set(value);
   }
 
-  /** A click on a row: picks it into the rule, or takes it out. */
+  /**
+   * A click on a row: picks it into the rule, or takes it out. Taking out works for a refused saved
+   * leaf too: its row stays enabled while picked. Picking goes through `applyCandidateBatch`, so
+   * the policy is checked again against the latest draft; a refusal is only announced and leaves
+   * the draft as it was. New picks go to the main rule, never into a group.
+   */
   toggleCandidate(id: string): void {
     const name = this.nameOf(id);
     if (this.leafIds().includes(id)) {
@@ -478,6 +629,7 @@ export class RequirementsPickerPageComponent {
       this.announcement.set(this.i18n.t('requirementsPicker.announce.batchRejected'));
       return;
     }
+    // Already required somewhere in the draft: nothing to write or announce.
     if (result.added.length === 0) return;
     this.commit(result.draft);
     this.announcement.set(this.i18n.t('requirementsPicker.announce.picked', { name }));
@@ -487,6 +639,10 @@ export class RequirementsPickerPageComponent {
   // Right: access settings. The state is inferred: nothing picked means no prerequisites.
   // ---------------------------------------------------------------------------------------------
 
+  /**
+   * «Todas / Cualquiera», worded for units or nodes: the panel, the modal's main rule and each
+   * group of the modal share these options.
+   */
   readonly matchOptions = computed<GenericSegmentedOption[]>(() => [
     {
       value: 'AND',
@@ -499,13 +655,21 @@ export class RequirementsPickerPageComponent {
     { value: 'OR', label: this.i18n.t('requirementsPicker.unlock.any') },
   ]);
 
-  /** «Todas / Cualquiera» only means something once the rule has two or more members. */
+  /**
+   * «Todas / Cualquiera» only means something once the rule has two or more members; with one,
+   * both would say the same. A group counts as one member of the main rule.
+   */
   readonly showMatch = computed(() => this.draft().operands.length >= 2);
 
+  /**
+   * Whether the main rule holds a group. The panel then trades «Todas / Cualquiera» for the rule in
+   * words and «Editar combinación».
+   */
   readonly hasGroups = computed(() =>
     this.draft().operands.some(operand => operand.kind === 'group'),
   );
 
+  /** Count line at the top of the panel: no, one or several units or nodes picked. */
   readonly pickedText = computed(() => {
     const n = this.leafIds().length;
     const section = this.owner() === 'section';
@@ -521,21 +685,37 @@ export class RequirementsPickerPageComponent {
     );
   });
 
+  /** The panel's «Todas / Cualquiera»: sets the mode of the main rule. */
   setRootOp(value: string): void {
     this.setOp(ROOT_GROUP, value);
   }
 
+  /**
+   * Sets the mode of the main rule (0) or of one of its groups, straight on the draft (the modal
+   * uses `setComboOp` on its copy instead). Anything but `OR` is read as `AND`.
+   */
   setOp(groupId: number, value: string): void {
     const op: PrerequisiteMode = value === 'OR' ? 'OR' : 'AND';
     this.commit(setDraftOp(this.draft(), groupId, op));
   }
 
-  /** «+ Agregar condición de XP» shows the field; a saved minimum shows it from the start. */
+  /**
+   * «+ XP mínimo» shows the field; a saved minimum shows it from the start. Set by `openXp()`,
+   * cleared by `removeXp()`, «Descartar» and an owner change.
+   */
   private readonly xpRequested = linkedSignal({ source: this.ownerKey, computation: () => false });
+  /**
+   * Whether the XP field is on screen: asked for, holding a typed or saved minimum, or marked
+   * invalid by the last save, so the error never disappears with its field.
+   */
   readonly showXp = computed(
     () => this.xpRequested() || this.draft().minXpText.trim() !== '' || this.invalidXp(),
   );
 
+  /**
+   * «+ XP mínimo»: shows the field and moves the focus into it once it has rendered. The draft is
+   * not touched: an empty field asks for nothing.
+   */
   openXp(): void {
     this.xpRequested.set(true);
     afterNextRender(
@@ -544,22 +724,39 @@ export class RequirementsPickerPageComponent {
     );
   }
 
+  /**
+   * The × next to the XP field: hides it, clears its error and empties the main rule's minimum.
+   * The draft is written only when something was typed, so hiding an empty field is not an edit.
+   * Group minimums are never touched.
+   */
   removeXp(): void {
     this.xpRequested.set(false);
     this.invalidXp.set(false);
     if (this.draft().minXpText !== '') this.commit(setDraftMinXp(this.draft(), ROOT_GROUP, ''));
   }
 
+  /**
+   * Each change of the XP field: keeps the text as typed (it is parsed only by `draftToRule` and
+   * checked by `save()`) and clears the error the last save left.
+   */
   setXp(text: string): void {
     this.invalidXp.set(false);
     this.commit(setDraftMinXp(this.draft(), ROOT_GROUP, text));
   }
 
-  /** «XP mínimo»: its help shows only while the field has focus. */
+  /** «XP mínimo»: its help shows only while the field has focus. Set by the row's focus events. */
   readonly xpFocused = signal(false);
+  /**
+   * Set by `save()` when the minimum is not a whole number of zero or more; the field shows the
+   * error. Cleared by the next change of the field, removing it, «Descartar» or an owner change.
+   */
   readonly invalidXp = linkedSignal({ source: this.ownerKey, computation: () => false });
 
-  /** The rule in one line: «🔒 Requiere las 3 unidades seleccionadas · 200 XP». */
+  /**
+   * The rule in one line: «🔒 Requiere las 3 unidades seleccionadas · 200 XP». Three shapes: open
+   * (unlocked, no prerequisites), combined (groups, the rule in words) and flat (one element, all
+   * or any of them, or XP only). Only a positive minimum is mentioned.
+   */
   readonly summary = computed(() => {
     const draft = this.draft();
     const section = this.owner() === 'section';
@@ -575,6 +772,7 @@ export class RequirementsPickerPageComponent {
     const xp = Number(draft.minXpText);
     const xpText = xp > 0 ? this.i18n.t('requirementsPicker.xpValue', { xp }) : '';
     const n = this.leafIds().length;
+    // A combined rule is not a count of picks: it is read out in words instead.
     if (this.hasGroups()) {
       return {
         locked: true,
@@ -602,7 +800,11 @@ export class RequirementsPickerPageComponent {
     return { locked: true, title, detail: xpText };
   });
 
-  /** A rule in plain words: «Unidad 2 y una de estas: Unidad 3 o Unidad 4». */
+  /**
+   * A rule in plain words: «Unidad 2 y una de estas: Unidad 3 o Unidad 4». Each group reads «una de
+   * estas:» or «todas estas:» followed by its members, recursively; the summary uses it only for
+   * rules with groups.
+   */
   private naturalRule(draft: RequirementDraft): string {
     const joiner = (op: PrerequisiteMode): string =>
       ` ${this.i18n.t(op === 'OR' ? 'requirementsPicker.natural.or' : 'requirementsPicker.natural.and')} `;
@@ -623,26 +825,45 @@ export class RequirementsPickerPageComponent {
   /** Offered once there is something to combine (three or more) or the rule already combines. */
   readonly showCombine = computed(() => this.leafIds().length >= 3 || this.hasGroups());
 
-  /** The copy the modal edits; «Aplicar regla» writes it to the draft, «Cancelar» drops it. */
+  /**
+   * The copy the modal edits; «Aplicar regla» writes it to the draft, «Cancelar» drops it. `null`
+   * while the modal is closed, which is what its `[open]` reads. A plain signal, not tied to
+   * `ownerKey`: only those actions and «Descartar» clear it.
+   */
   readonly combo = signal<RequirementDraft | null>(null);
+  /** The copy while the modal is open, the draft otherwise: the modal views never read `null`. */
   private readonly comboDraft = computed(() => this.combo() ?? this.draft());
 
+  /**
+   * «Combinar condiciones» or «Editar combinación»: opens the modal on the current draft. The
+   * draft helpers never mutate, they return new objects, so the reference itself is a safe copy.
+   */
   openCombine(): void {
     this.combo.set(this.draft());
   }
 
+  /** «Cancelar» or closing the modal: drops the copy and leaves the draft as it was. */
   cancelCombine(): void {
     this.combo.set(null);
   }
 
+  /**
+   * «Aplicar regla»: writes the copy to the draft and closes the modal. Nothing is saved yet: the
+   * screen still needs «Guardar y volver».
+   */
   applyCombine(): void {
     const combo = this.combo();
+    // Closed first, so the modal goes away even if there was no copy to apply.
     this.combo.set(null);
     if (!combo) return;
     this.commit(combo);
     this.announcement.set(this.i18n.t('requirementsPicker.announce.combined'));
   }
 
+  /**
+   * Runs one modal edit on the copy. A `null` result (a refused move, a missing group) leaves the
+   * copy as it was; the draft is never touched here.
+   */
   private editCombo(change: (draft: RequirementDraft) => RequirementDraft | null): void {
     const next = change(this.comboDraft());
     if (next) this.combo.set(next);
@@ -661,9 +882,13 @@ export class RequirementsPickerPageComponent {
     return parents;
   });
 
+  /** Mode of the copy's main rule: the modal's first control and the heading of the preview. */
   readonly comboOp = computed(() => this.comboDraft().op);
 
-  /** Every group of the copy with its mode and members, for the left column. */
+  /**
+   * Every group of the copy with its mode and members, for the left column. Nested groups follow
+   * their parent, depth first; `members` names only the group's own elements, not nested groups.
+   */
   readonly comboGroups = computed(() => {
     const groups: {
       id: number;
@@ -689,6 +914,7 @@ export class RequirementsPickerPageComponent {
     return groups;
   });
 
+  /** Where an element can go: the main rule or any group of the copy, as string select values. */
   readonly comboPlaceOptions = computed<GenericSelectOption[]>(() => [
     { value: String(ROOT_GROUP), label: this.i18n.t('requirementsPicker.advancedRoot') },
     ...draftGroupIds(this.comboDraft()).map(id => ({
@@ -697,6 +923,7 @@ export class RequirementsPickerPageComponent {
     })),
   ]);
 
+  /** Every picked element of the copy with the group it sits in, for «Dónde va cada elemento». */
   readonly comboLeaves = computed(() =>
     draftLeafIds(this.comboDraft()).map(id => ({
       id,
@@ -705,7 +932,10 @@ export class RequirementsPickerPageComponent {
     })),
   );
 
-  /** The copy drawn as the student would read it: «TODAS: A, y CUALQUIERA DE: B, C». */
+  /**
+   * The copy drawn as the student would read it: «TODAS: A, y CUALQUIERA DE: B, C». One row per
+   * element or group, depth first; `depth` becomes the indentation of the preview.
+   */
   readonly comboTree = computed(() => {
     const rows: { key: string; depth: number; kind: 'leaf' | 'group'; text: string }[] = [];
     const visit = (operands: readonly RequirementDraftNode[], depth: number): void => {
@@ -736,19 +966,31 @@ export class RequirementsPickerPageComponent {
     return rows;
   });
 
+  /**
+   * A «Todas / Cualquiera» of the modal: sets the mode of the copy's main rule (0) or of one of its
+   * groups. Anything but `OR` is read as `AND`.
+   */
   setComboOp(groupId: number, value: string): void {
     const op: PrerequisiteMode = value === 'OR' ? 'OR' : 'AND';
     this.editCombo(draft => setDraftOp(draft, groupId, op));
   }
 
-  /** «+ Crear grupo»: an empty «Cualquiera» group the teacher then moves elements into. */
+  /**
+   * «+ Crear grupo»: an empty «Cualquiera» group the teacher then moves elements into. It goes in
+   * the main rule; left empty, `draftToRule` drops it, so it never reaches the backend.
+   */
   comboAddGroup(): void {
     this.editCombo(draft => addEmptyDraftGroup(draft, ROOT_GROUP, 'OR')?.draft ?? null);
   }
 
-  /** Moves a picked element into a group, or back to the main rule. */
+  /**
+   * Moves a picked element into a group, or back to the main rule. It is a remove then an add
+   * through `applyCandidateBatch`, so the policy is checked again: a refused element or a target
+   * group that no longer exists keeps the copy as it was. A group the move empties disappears.
+   */
   comboMoveLeaf(id: string, value: string): void {
     const target = Number(value);
+    // A value that is not a group id, or the place the element already has: nothing to move.
     if (!Number.isInteger(target) || this.comboParentOf().get(id) === target) return;
     this.editCombo(draft => {
       const result = applyCandidateBatch(
@@ -762,7 +1004,10 @@ export class RequirementsPickerPageComponent {
     });
   }
 
-  /** Removes a group and keeps its members in the main rule. */
+  /**
+   * The × of a group in the modal: removes the group and keeps its members where it was, in the
+   * main rule or, for a nested group, in its parent group. Only the copy changes.
+   */
   comboRemoveGroup(groupId: number): void {
     this.editCombo(draft => dissolveDraftGroup(draft, groupId));
   }
@@ -771,12 +1016,27 @@ export class RequirementsPickerPageComponent {
   // Footer: save and go back, or discard.
   // ---------------------------------------------------------------------------------------------
 
+  /**
+   * True while the save request is in flight: the footer says so, «Guardar y volver» and
+   * «Descartar» are disabled, and another `save()` returns at once. Both answers set it back.
+   */
   readonly saving = signal(false);
+  /**
+   * The footer's error, when the save was refused or failed. Cleared by the next save attempt,
+   * «Descartar», an owner change, and `commit()` once no refused leaf is left.
+   */
   readonly saveError = linkedSignal({ source: this.ownerKey, computation: () => '' });
 
-  /** Text for screen readers when something is picked, grouped or removed. */
+  /**
+   * Text for screen readers when something is picked, grouped or removed. It also tells when a
+   * pick is refused, the changes are discarded or a save is blocked; a polite live region reads it.
+   */
   readonly announcement = signal('');
 
+  /**
+   * «Descartar»: back to the saved rule, the XP field and any pending combination included, with
+   * every error cleared. Sends nothing and stays on the screen.
+   */
   discard(): void {
     this.edited.set(null);
     this.xpRequested.set(false);
@@ -789,6 +1049,10 @@ export class RequirementsPickerPageComponent {
   /**
    * Saves the rule with the endpoint of the store and goes back to the editor. Without changes it
    * just goes back. A minimum XP that is not a whole number of zero or more stops the save.
+   *
+   * «Guardar y volver» triggers it. Refused prerequisites stop it too, with the footer error and
+   * the focus on the rule heading; neither check sends a request. On failure the store shows its
+   * toast and the screen stays with the footer error and the draft intact, ready to retry.
    */
   save(): void {
     if (this.saving()) return;
@@ -810,13 +1074,17 @@ export class RequirementsPickerPageComponent {
       return;
     }
     const rule = draftToRule(this.draft(), id => this.positions().get(id) ?? 0);
+    // Mode and ids always go; the tree only when they cannot say the rule (groups or a minimum XP).
     const choice = {
       mode: rule.op,
       prerequisiteIds: ruleLeaves(rule),
       ...(needsRuleTree(rule) ? { rule } : {}),
     };
     const id = this.ownerId();
+    // No owner to save to (gone after a reload, or never there): nothing is sent.
     if (!id || !this.canvas() || !this.ownerElement()) return;
+    // An answer that arrives after the route moved to another owner must not navigate or show an
+    // error there.
     const ownerKey = this.ownerKey();
     this.saveError.set('');
     this.saving.set(true);
@@ -834,19 +1102,27 @@ export class RequirementsPickerPageComponent {
     else this.store.saveUnitRules(id, choice, onOk, onError);
   }
 
-  /** Leaves the screen; after saving, the editor is told which element was updated. */
+  /**
+   * Leaves the screen; after saving, the editor is told which element was updated. «Cancelar» and
+   * a save without changes call it without `saved`. It never asks about pending changes:
+   * «Cancelar» is only offered while nothing changed.
+   */
   leave(saved = false): void {
     const target = this.returnUrl();
     if (!saved) {
       void this.router.navigateByUrl(target);
       return;
     }
+    // Parsed so the query params `returnUrl` already carries are kept next to the new one.
     const tree = this.router.parseUrl(target);
     tree.queryParams = { ...tree.queryParams, requirementsUpdated: this.ownerId() };
     void this.router.navigateByUrl(tree);
   }
 
-  /** Position of each element, so the saved rule keeps course order. */
+  /**
+   * Position of each element, so the saved rule keeps course order: units by their order, nodes
+   * by their index across every unit. Callers place an id it does not know at 0.
+   */
   private readonly positions = computed(() => {
     const positions = new Map<string, number>();
     const canvas = this.canvas();
@@ -866,12 +1142,16 @@ export class RequirementsPickerPageComponent {
     });
   }
 
-  /** The policy's reasons in words. */
+  /** The policy's reasons in words, such as the full reason a refused card shows in its tooltip. */
   private reasonText(reasons: readonly PrerequisiteRejection[]): string {
     return describePrerequisiteRejection(reasons, (key, params) => this.i18n.t(key, params));
   }
 
-  /** Writes a new draft. */
+  /**
+   * Writes a new draft; every edit of the screen goes through here, the modal's «Aplicar regla»
+   * included. An edit that leaves no refused leaf also clears the footer error, which no longer
+   * describes the draft on screen. Never saves.
+   */
   private commit(draft: RequirementDraft): void {
     this.edited.set(draft);
     if (this.invalidLeafIds().length === 0 && this.saveError()) this.saveError.set('');

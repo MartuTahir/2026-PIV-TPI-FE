@@ -5,57 +5,95 @@ import {
   type RegionLayout,
 } from './map-layout';
 
+/** A point in world coordinates, in px. */
 export interface Point {
+  /** Horizontal position in world px. */
   readonly x: number;
+  /** Vertical position in world px. */
   readonly y: number;
 }
 
+/** One line to route: a relation, or a group of relations the canvas draws as one. */
 export interface RouteEdgeInput {
+  /** Route id, echoed in {@link RoutedEdge.id}: a relation key or a group key. */
   readonly id: string;
-  /** Node id, or the region itself when the node is hidden by its region's view. */
+  /**
+   * Node id, or the region itself when the node is hidden by its region's view. Any id missing
+   * from {@link LayoutResult.nodes} (the canvas sends `region:<id>`) starts at the region border.
+   */
   readonly source: string;
+  /** Same as `source`, for the end the arrow points at: a hidden one ends at the region border. */
   readonly target: string;
+  /** Region of the source end, whose layout the route leaves from. */
   readonly sourceRegion: string;
+  /** Region of the target end, whose layout the route enters. */
   readonly targetRegion: string;
   /** Relations of one kind into one target may share a bus (fan-in). */
   readonly kind: string;
 }
 
+/** A routed line: its polyline, its SVG path and where its label goes. */
 export interface RoutedEdge {
+  /** Same id as the {@link RouteEdgeInput} it comes from. */
   readonly id: string;
-  /** Orthogonal polyline from the source port to just before the target port. */
+  /**
+   * Orthogonal polyline from the source port to just before the target port: every segment is
+   * horizontal or vertical, with no repeated or collinear points. It stops {@link ARROW_GAP}
+   * short of the target, where the arrowhead goes.
+   */
   readonly points: readonly Point[];
   /** SVG path with rounded corners and small hops where it crosses earlier relations. */
   readonly d: string;
   /** Middle of the longest horizontal run, never a corner, a crossing or a vertical. */
   readonly label: Point;
-  /** Length of that run: the canvas only puts a label where it fits with air. */
+  /**
+   * Length of that run, in px, without the corners: the canvas only puts a label where it fits
+   * with air. 0 when the route has no horizontal run.
+   */
   readonly labelRoom: number;
   /** Relations merged on one bus share it; the canvas labels the bus once («3 requisitos»). */
   readonly bundle: string | null;
+  /** Number of relations on the bus; 1 for a relation that rides alone. */
   readonly bundleSize: number;
+  /** Whether both ends are in different regions. */
   readonly crossesRegions: boolean;
 }
 
-/** Space between the arrow tip and the card or border it points at. */
+/** Space between the arrow tip and the card or border it points at, in px. */
 export const ARROW_GAP = 7;
+/**
+ * Corner radius in px. It is also the clearance a hop keeps from a corner and the part of each
+ * run end a label never uses.
+ */
 const CORNER = 8;
+/** Radius in px of the half circle drawn where a horizontal run crosses an earlier vertical. */
 const HOP = 4;
-/** Distance between parallel tracks of one channel. */
+/** Distance between parallel tracks of one channel, in px. */
 const TRACK = 10;
-/** How far a trunk sits from the source column, leaving the long run for the label. */
+/** How far a trunk sits from the source column, in px, leaving the long run for the label. */
 const TRUNK_INSET = 14;
-/** Spread of entry points on a card that receives several separate relations. */
+/** Spread of entry points on a card that receives several separate relations, in px. */
 const ENTRY_STEP = 8;
+/** Distance in px from a region's side where a relation between regions turns, off the border. */
 const SIDE_OFFSET = 14;
 
+/** Side of a card or a region a relation leaves or enters through. */
 type Side = 'left' | 'right';
 
+/** A relation classified by the channel it needs, with the layouts its route reads. */
 interface Plan {
+  /** The relation as received. */
   readonly edge: RouteEdgeInput;
+  /**
+   * `next`: same band, next column (fan-in bus). `skip`: same band, further right. `other`:
+   * same column, backward, another band, another region or a hidden end.
+   */
   readonly kind: 'next' | 'skip' | 'other';
+  /** Source card; absent when its region's view hides it. */
   readonly src?: NodeLayout;
+  /** Target card; absent when its region's view hides it. */
   readonly dst?: NodeLayout;
+  /** Region both cards share; absent for relations between regions or with a hidden end. */
   readonly region?: RegionLayout;
 }
 
@@ -77,9 +115,16 @@ interface Plan {
  *   the target's column gap), then node → region port → corridor → region port → node.
  *
  * Crossings with earlier relations get a small hop. Region headers and cards are never crossed.
+ *
+ * @param edges Lines in drawing order: later ones hop over the verticals of earlier ones, so the
+ *   canvas sends prerequisites last to keep them on top.
+ * @returns One route per routable input, in input order. An input is dropped when a region is
+ *   missing from the layout, when both ends are the same card, or when an end is hidden and both
+ *   are in one region.
  */
 export function routeEdges(layout: LayoutResult, edges: readonly RouteEdgeInput[]): RoutedEdge[] {
   const gap = layout.columnGap;
+  // Classify everything first: buses, tracks and arrivals depend on the whole set.
   const plans = edges.map(edge => plan(layout, edge));
 
   // Buses: relations into one target from the previous column, per kind.
@@ -92,11 +137,13 @@ export function routeEdges(layout: LayoutResult, edges: readonly RouteEdgeInput[
   // Tracks in each gap: one per bus or skip trunk, ordered by the target row so they never cross.
   const trackOf = new Map<string, number>();
   const gapUsers = new Map<string, { key: string; order: number }[]>();
+  /** Registers `key` once in a gap, ordered by its target's y. */
   const useGap = (gapKey: string, key: string, order: number): void => {
     const users = gapUsers.get(gapKey) ?? [];
     if (!users.some(user => user.key === key)) users.push({ key, order });
     gapUsers.set(gapKey, users);
   };
+  // Every member of a bus leaves from the same column, so the first one names the gap.
   for (const [key, members] of buses) {
     const first = members[0];
     useGap(gapKeyOf(first.region!, first.src!), key, first.dst!.y);
@@ -117,6 +164,10 @@ export function routeEdges(layout: LayoutResult, edges: readonly RouteEdgeInput[
     if (!list.includes(key)) list.push(key);
     arrivals.set(item.edge.target, list);
   }
+  /**
+   * Vertical offset of an arrival on its target card: arrivals spread {@link ENTRY_STEP} apart
+   * around the card's middle, kept 8 px inside its top and bottom edges; a lone one gets 0.
+   */
   const entryOffset = (target: string, key: string): number => {
     const list = arrivals.get(target) ?? [];
     const index = list.indexOf(key);
@@ -125,6 +176,7 @@ export function routeEdges(layout: LayoutResult, edges: readonly RouteEdgeInput[
     return Math.max(-M.cardHeight / 2 + 8, Math.min(M.cardHeight / 2 - 8, raw));
   };
 
+  // One allocator for the whole map, so a channel hands out offsets across every plan kind.
   const lanes = new LaneAllocator();
   const routed = plans.flatMap(item => {
     let points: Point[] | null;
@@ -154,14 +206,18 @@ export function routeEdges(layout: LayoutResult, edges: readonly RouteEdgeInput[
         item.dst ? entryOffset(item.edge.target, item.edge.id) : 0,
       );
     }
+    // A route that could not be drawn, or collapsed to one point, is dropped.
     return points && points.length >= 2
       ? [{ edge: item.edge, points: simplify(points), bundle, bundleSize }]
       : [];
   });
 
+  // Vertical segments of the routes so far: each later route hops over them.
   const verticals: { x: number; y1: number; y2: number; source: string; bundle: string | null }[] =
     [];
   return routed.map(({ edge, points, bundle, bundleSize }) => {
+    // Hops per horizontal run: earlier verticals that cross it clear of its corners, except lines
+    // from the same source or the same bus, which share trunks on purpose.
     const hops = new Map<number, number[]>();
     points.forEach((point, index) => {
       const next = points[index + 1];
@@ -180,6 +236,7 @@ export function routeEdges(layout: LayoutResult, edges: readonly RouteEdgeInput[
         .map(line => line.x);
       if (xs.length > 0) hops.set(index, xs);
     });
+    // Then record this route's verticals for the routes after it.
     points.forEach((point, index) => {
       const next = points[index + 1];
       if (next?.x === point.x) {
@@ -206,7 +263,13 @@ export function routeEdges(layout: LayoutResult, edges: readonly RouteEdgeInput[
   });
 }
 
-/** Classifies a relation by the channel it needs. */
+/**
+ * Classifies a relation by the channel it needs.
+ *
+ * Only a forward move inside one band of one region, with both cards shown, is `next` or `skip`;
+ * everything else (another region, a hidden end, the same card, same column, backward, another
+ * band) is `other`.
+ */
 function plan(layout: LayoutResult, edge: RouteEdgeInput): Plan {
   const src = layout.nodes.get(edge.source);
   const dst = layout.nodes.get(edge.target);
@@ -224,14 +287,24 @@ function plan(layout: LayoutResult, edge: RouteEdgeInput): Plan {
   return { edge, kind: 'other', src, dst, region };
 }
 
+/** Key of the gap right after `node`'s column, in its band of `region`: tracks are per gap. */
 function gapKeyOf(region: RegionLayout, node: NodeLayout): string {
   return `${region.x}:${region.y}:${node.band}:${node.column}`;
 }
 
 /** Offsets per channel so relations sharing one stay apart; one source keeps one offset. */
 class LaneAllocator {
+  /** Owners of each channel key, in the order they asked: the index decides the offset. */
   private readonly lanes = new Map<string, Map<string, number>>();
 
+  /**
+   * Offset in px of `owner` on `lane`, around the channel's centre line. The first owner gets 0;
+   * asking again returns the same offset, so relations of one owner share a track.
+   *
+   * @param lane Channel key, e.g. `lane:<region x>:<region y>:<band>`.
+   * @param owner End the track belongs to: the source id on the way out, the target id on the way
+   *   in.
+   */
   offset(lane: string, owner: string): number {
     const owners = this.lanes.get(lane) ?? new Map<string, number>();
     this.lanes.set(lane, owners);
@@ -242,6 +315,7 @@ class LaneAllocator {
   }
 }
 
+/** Vertical middle of a card, where its side ports sit. */
 const midY = (node: NodeLayout): number => node.y + node.height / 2;
 
 /** Trunk position in the gap after a column, per track; never past the gap's middle. */
@@ -249,24 +323,41 @@ function trunkX(src: NodeLayout, gap: number, track: number): number {
   return src.x + src.width + Math.min(TRUNK_INSET + track * TRACK, gap / 2);
 }
 
-/** Track in the gap before a column, counted from the target side. */
+/**
+ * Track in the gap before a column, counted from the target side; like {@link trunkX}, never past
+ * the gap's middle.
+ */
 function arrivalX(dst: NodeLayout, gap: number, track: number): number {
   return dst.x - Math.min(TRUNK_INSET + track * TRACK, gap / 2);
 }
 
-/** Free horizontal channel between two rows of a band (above `row`). */
+/**
+ * Free horizontal channel between two rows of a band (above `row`). Derived from the node's own
+ * row, so it needs no region data; `row` may be past the last card, and the channel then runs
+ * half a row gap under it.
+ */
 function rowChannelY(node: NodeLayout, row: number): number {
   const bandTop = node.y - node.row * (M.cardHeight + M.rowGap);
   return bandTop + row * (M.cardHeight + M.rowGap) - M.rowGap / 2;
 }
 
+/**
+ * Centre line of the lane under `band`; a negative band means the entry lane under the header.
+ * A band without a lane falls back to the last lane, then to the entry lane.
+ */
 function laneAt(region: RegionLayout, band: number): number {
   return band < 0
     ? region.topLaneY
     : (region.laneY[band] ?? region.laneY[region.laneY.length - 1] ?? region.topLaneY);
 }
 
-/** Next column: trunk next to the source, one long run into the target. */
+/**
+ * Next column: trunk next to the source, one long run into the target. A straight line when both
+ * middles align, otherwise four points that turn on the bus's trunk.
+ *
+ * @param track Track of the bus in the gap after the source column.
+ * @param entry Vertical offset of the arrival on the target card.
+ */
 function routeNext(item: Plan, gap: number, track: number, entry: number): Point[] {
   const src = item.src!;
   const dst = item.dst!;
@@ -279,7 +370,15 @@ function routeNext(item: Plan, gap: number, track: number, entry: number): Point
   return [start, { x, y: sy }, { x, y: ty }, end];
 }
 
-/** Skipping columns: trunk, the row channel between both cards, arrival track, target. */
+/**
+ * Skipping columns: trunk, the row channel between both cards, arrival track, target.
+ *
+ * When no card sits on either row between both columns, the run stays on the source row and
+ * changes row on the arrival track; only a blocked run drops into a row channel.
+ *
+ * @param track Track of this relation's trunk in the gap after the source column.
+ * @param entry Vertical offset of the arrival on the target card.
+ */
 function routeSkip(
   layout: LayoutResult,
   item: Plan,
@@ -301,6 +400,7 @@ function routeSkip(
       node.column < dst.column &&
       (node.row === src.row || node.row === dst.row),
   );
+  // Out on this relation's trunk; in on the target column's arrival track, shared per target.
   const x1 = trunkX(src, gap, track);
   const x2 =
     arrivalX(dst, gap, 0) -
@@ -333,7 +433,13 @@ function routeSkip(
   ];
 }
 
-/** Same column, backward, band changes and relations between regions. */
+/**
+ * Same column, backward, band changes and relations between regions.
+ *
+ * @param entry Vertical offset of the arrival on the target card; 0 when the target is hidden.
+ * @returns The polyline, or null when a region is missing from the layout or, inside one region,
+ *   an end is hidden or both ends are the same card.
+ */
 function routeOther(
   layout: LayoutResult,
   item: Plan,
@@ -352,6 +458,7 @@ function routeOther(
   const sy = midY(src);
   const ty = midY(dst) + entry;
   if (src.band === dst.band && dst.column === src.column) {
+    // Adjacent rows of one column: a short vertical through the row gap.
     if (Math.abs(dst.row - src.row) === 1) {
       const x = src.x + src.width / 2;
       return dst.row > src.row
@@ -364,6 +471,7 @@ function routeOther(
             { x, y: dst.y + dst.height + ARROW_GAP },
           ];
     }
+    // Farther rows: out on the right, along a trunk, back into the target's right side.
     const x =
       trunkX(src, gap, 0) +
       lanes.offset(`same:${src.regionId}:${src.band}:${src.column}`, edge.source);
@@ -415,6 +523,21 @@ function routeOther(
   ];
 }
 
+/**
+ * Routes a relation between two regions in stages: pick the exit and entry ports from where the
+ * regions sit, run from the source card to the exit port, along the corridor between the
+ * regions, and from the entry port to the target card.
+ *
+ * A hidden source leaves from the middle of its region's bottom or side; a hidden target ends
+ * {@link ARROW_GAP} outside the entry port on the target's entry lane.
+ *
+ * @param R1 Source region.
+ * @param R2 Target region.
+ * @param src Source card, or undefined when it is hidden.
+ * @param dst Target card, or undefined when it is hidden.
+ * @param entry Vertical offset of the arrival on the target card.
+ * @returns The polyline; always at least two points.
+ */
 function routeBetween(
   R1: RegionLayout,
   R2: RegionLayout,
@@ -429,12 +552,14 @@ function routeBetween(
   const r2Right = R2.x + R2.width;
   const r1Bottom = R1.y + R1.height;
   const r2Bottom = R2.y + R2.height;
+  // Packing keeps regions apart, so at least one of these holds.
   const toRight = R2.x >= r1Right;
   const toLeft = r2Right <= R1.x;
   const below = R2.y >= r1Bottom;
   const above = r2Bottom <= R1.y;
 
   // ---- Stage A: region ports. ------------------------------------------------------------
+  // Side by side: facing sides. Target below: out at the bottom. Otherwise the side nearer it.
   const sideBySide = toRight || toLeft;
   const exitSide: Side | 'bottom' = sideBySide
     ? toRight
@@ -458,10 +583,12 @@ function routeBetween(
     const lane =
       laneAt(R1, src.band) + lanes.offset(`lane:${R1.x}:${R1.y}:${src.band}`, edge.source);
     if (exitSide === 'left') {
+      // Out on the card's left, down to the band lane, which leads to the left border.
       const x = src.x - TRUNK_INSET;
       out.push({ x: src.x, y: sy }, { x, y: sy }, { x, y: lane });
       exitPoint = { x: R1.x, y: lane };
     } else {
+      // Out on the card's right onto a trunk: down to the bottom border, or to the band lane.
       const x =
         trunkX(src, gap, 0) +
         lanes.offset(`exit:${src.regionId}:${src.band}:${src.column}`, edge.source);
@@ -474,6 +601,7 @@ function routeBetween(
       }
     }
   } else {
+    // Hidden source: leave from the middle of the region's bottom or side.
     exitPoint =
       exitSide === 'bottom'
         ? { x: R1.x + R1.width / 2, y: r1Bottom }
@@ -493,6 +621,7 @@ function routeBetween(
     entryPoint = { x, y: r2Bottom };
     into.push(entryPoint, { x, y: ty }, { x: dst.x - ARROW_GAP, y: ty });
   } else {
+    // In through a side on the entry lane under the header, then down the arrival track.
     const entryY = R2.topLaneY + lanes.offset(`top:${R2.x}:${R2.y}`, edge.target);
     const entryX = entrySide === 'left' ? R2.x : r2Right;
     entryPoint = { x: entryX, y: entryY };
@@ -503,6 +632,7 @@ function routeBetween(
       const ty = midY(dst) + entry;
       into.push(entryPoint, { x, y: entryY }, { x, y: ty }, { x: dst.x - ARROW_GAP, y: ty });
     } else {
+      // Hidden target: stop just outside the port, leaving room for the arrowhead.
       into.push({ x: entryX + (entrySide === 'left' ? -ARROW_GAP : ARROW_GAP), y: entryY });
     }
   }
@@ -510,10 +640,12 @@ function routeBetween(
   // ---- Corridor between both ports. ------------------------------------------------------
   const corridor: Point[] = [];
   if (sideBySide) {
+    // One vertical in the middle of the corridor between both regions.
     const middle = toRight ? (r1Right + R2.x) / 2 : (r2Right + R1.x) / 2;
     const x = middle + lanes.offset(`corridor-x:${Math.round(middle)}`, edge.source);
     corridor.push({ x, y: exitPoint.y }, { x, y: entryPoint.y });
   } else if (exitSide === 'bottom') {
+    // Target below: across the corridor under the source, then down beside the target's side.
     const middle = (r1Bottom + R2.y) / 2;
     const y = middle + lanes.offset(`corridor-y:${Math.round(middle)}`, edge.source);
     const outside = entrySide === 'left' ? R2.x - SIDE_OFFSET : r2Right + SIDE_OFFSET;
@@ -527,6 +659,8 @@ function routeBetween(
       lanes.offset(`side:${exitSide}:${R1.x}`, edge.source);
     corridor.push({ x: sideX, y: exitPoint.y }, { x: sideX, y }, { x: entryPoint.x, y });
   } else {
+    // Target above and hidden: up outside both regions, across the corridor between them, then
+    // up beside the target to its entry lane.
     const middle = (r2Bottom + R1.y) / 2;
     const sideX =
       exitSide === 'left'
@@ -543,11 +677,15 @@ function routeBetween(
   return [...out, ...corridor, ...into];
 }
 
+/** Side of `region` nearer to the world x `x`. */
 function nearestSide(region: RegionLayout, x: number): Side {
   return x < region.x + region.width / 2 ? 'left' : 'right';
 }
 
-/** Drops repeated points and merges collinear runs, so corners are only real turns. */
+/**
+ * Drops repeated points and merges collinear runs, so corners are only real turns. Only exact
+ * horizontal or vertical runs merge, which is all an orthogonal route has.
+ */
 function simplify(points: readonly Point[]): Point[] {
   const result: Point[] = [];
   for (const point of points) {
@@ -567,13 +705,21 @@ function simplify(points: readonly Point[]): Point[] {
   return result;
 }
 
-/** Polyline to an SVG path: rounded corners, and a hop wherever a horizontal run crosses a line. */
+/**
+ * Polyline to an SVG path: rounded corners, and a hop wherever a horizontal run crosses a line.
+ *
+ * Each corner is a quadratic curve of radius {@link CORNER}, reduced to half of the shorter
+ * neighbouring segment so curves never overlap. The path ends exactly on the last point.
+ *
+ * @param hops Crossing x positions per segment, keyed by the index of the segment's first point.
+ */
 function pathOf(points: readonly Point[], hops: ReadonlyMap<number, number[]>): string {
   let d = `M ${points[0].x} ${points[0].y}`;
   for (let index = 1; index < points.length; index++) {
     const previous = points[index - 1];
     const point = points[index];
     const next = points[index + 1];
+    // Hops on the segment that ends here, drawn in the direction of travel.
     const crossings = hops.get(index - 1) ?? [];
     if (crossings.length > 0) {
       const direction = point.x > previous.x ? 1 : -1;
@@ -598,6 +744,7 @@ function pathOf(points: readonly Point[], hops: ReadonlyMap<number, number[]>): 
   return d;
 }
 
+/** The point `distance` px from `from` towards `to`; `from` itself when both coincide. */
 function towards(from: Point, to: Point, distance: number): Point {
   const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
   return {
@@ -609,6 +756,10 @@ function towards(from: Point, to: Point, distance: number): Point {
 /**
  * Middle of the longest horizontal run, keeping clear of the corners at both ends. A bus labels
  * its last run (the shared one into the target), so all its members agree on one place.
+ *
+ * @param bus Whether the route is a member of a bus with more than one relation.
+ * @returns The anchor and its room in px (run length minus both corners, never negative). A route
+ *   without horizontal runs anchors at the middle of its ends, with no room.
  */
 function labelAnchor(points: readonly Point[], bus: boolean): { point: Point; room: number } {
   const runs: { a: Point; b: Point; length: number; index: number }[] = [];

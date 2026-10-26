@@ -108,36 +108,64 @@ import {
 
 /** Id of the root group of a rule. */
 const ROOT_GROUP = 0;
+/** Value of «Todas las unidades» in the popover's unit filter: no unit is filtered out. */
 const ALL_UNITS = 'all';
 /** Name limits of the «Datos» tab, after trimming. */
 const NAME_MIN = 3;
+/** Also the `maxlength` of the name input and of a relation's own label (`nameMax`). */
 const NAME_MAX = 80;
 /** Rows shown by the requirement search before asking to refine it. */
 const PICKER_LIMIT = 30;
-/** Requirements listed before «+ N más». */
+/**
+ * Requirements (prerequisites and subgroups) listed before «+ N más». The template's «Mostrar
+ * menos» link checks the same 3 literally.
+ */
 const REQUIREMENT_ROWS = 3;
 
+/**
+ * Toolbar «Seleccionar / Relacionar». In `connect` each card shows a drag handle and a press on a
+ * card relates instead of selecting it.
+ */
 type EditorMode = 'select' | 'connect';
+/** Tabs of the node view: «Datos» (`data`) and «Desbloqueo» (`rule`). */
 type PanelTab = 'data' | 'rule';
+/**
+ * Rule save of the active node. `saved` and `error` go back to `idle` with the next edit, discard
+ * or selection, so a stale failure never stays in the footer.
+ */
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
-/** «¿Cómo se desbloquea?»: on its own, or once the requirements are met. */
+/**
+ * «¿Cómo se desbloquea?»: on its own, or once the requirements are met. Inferred from the draft,
+ * never stored on the node (see `unlockChoice`).
+ */
 type UnlockChoice = 'auto' | 'rules';
-/** State shown by the inspector's fixed footer. */
+/**
+ * State shown by the inspector's fixed footer, also its `data-tone` for the styles: `clean`
+ * («Guardado»), `dirty` («Sin guardar» with a dot), `busy` (saving) and `error` (the open tab's
+ * failure message).
+ */
 type FooterTone = 'clean' | 'dirty' | 'busy' | 'error';
 
-/** A draft that asks for nothing: no requirement and no positive minimum XP. */
-/** A draft as a comparable key: the order inside a group does not matter, ids and modes do. */
+/**
+ * A draft as a comparable key: the order inside a group does not matter, ids and modes do. `commit`
+ * compares the key of a draft with the saved rule's to drop a draft that changes nothing.
+ */
 function draftKey(draft: RequirementDraft): string {
   const node = (operand: RequirementDraftNode): string =>
     operand.kind === 'leaf'
       ? operand.itemId
       : `${operand.op}:${operand.minXpText.trim()}(${operand.operands.map(node).sort().join(',')})`;
   const operands = draft.operands.map(node).sort();
+  // Blank, zero and unparsable minimums all ask for nothing, like a saved rule without one.
   const xp = Number(draft.minXpText) > 0 ? Number(draft.minXpText) : '';
+  // With fewer than two operands the root's mode combines nothing, so AND and OR compare equal.
   return `${operands.length < 2 ? 'AND' : draft.op}:${xp}(${operands.join(',')})`;
 }
 
-/** Case- and accent-insensitive text for the requirement search. */
+/**
+ * Case- and accent-insensitive text for the requirement search, applied to both the query and
+ * each row's «name type · unit» text.
+ */
 function searchable(text: string): string {
   return text
     .normalize('NFD')
@@ -146,47 +174,66 @@ function searchable(text: string): string {
     .trim();
 }
 
+/**
+ * A draft that asks for nothing: no requirement and no positive minimum XP. `null` (no node)
+ * counts as open too. An open draft reads as whatever the teacher picked in «¿Cómo se
+ * desbloquea?»; any other reads «Con requisitos».
+ */
 function isOpenDraft(draft: RequirementDraft | null): boolean {
   return !draft || (draft.operands.length === 0 && !(Number(draft.minXpText) > 0));
 }
 
 /** One type a pending relation could take, with its sentence and why it is refused. */
 interface RelationOption {
+  /** Catalog type the relation would be created with. */
   readonly type: CatalogRelationType;
+  /** Translated type name: the quick picker's button and the inspector's select option. */
   readonly label: string;
+  /** What the relation would mean with both names («B requiere A»), shown when allowed. */
   readonly sentence: string;
+  /**
+   * Whether it can be created now: the prerequisite policy (REQUIRES) or the relation validator
+   * (informational types) accepts it, and it is not a duplicate.
+   */
   readonly allowed: boolean;
+  /** Why it is refused, shown in place of the sentence; empty when allowed. */
   readonly reason: string;
 }
 
-/** Types offered right at the drop. */
+/** Types offered right at the drop; every createable type stays in «Más opciones…». */
 const QUICK_RELATION_TYPES: readonly CatalogRelationType[] = [
   'REQUIRES',
   'RECOMMENDS',
   'RELATED_TO',
 ];
 
-/** A connection the graph asked for, waiting for its type and confirmation. */
+/** A connection drawn on the map, waiting for its type and confirmation. */
 interface PendingConnection {
+  /** Card the drag started on: the prerequisite side of a REQUIRES. */
   readonly from: string;
+  /** Card it was dropped on: for a REQUIRES, the dependent node that owns the rule. */
   readonly to: string;
 }
 
 /**
- * Unified teacher graph editor (`teacher/course/:id/graph`): the course's units and nodes on the
- * shared curriculum graph, with a contextual panel for the active node's data and unlock rule.
+ * Learning map editor (`teacher/course/:id/graph`): every unit of the course as a region, every
+ * node as a card and every relation as an arrow on the learning map canvas, with a contextual
+ * inspector on the right. The inspector shows, in this order of priority, a relation being
+ * created («Más opciones…»), the selected relation, the selected unit or the selected node (tabs
+ * «Datos» and «Desbloqueo» with a fixed footer).
  *
- * The rule tree is authoritative. Arrows are a projection of saved rules; editing happens on a
- * draft kept per owner, so changing the selected node never discards work. «Guardar regla» sends
- * the draft and only a confirmed response clears it. Candidates come from the shared prerequisite
- * policy (no display-order restriction) and are applied as an all-or-nothing batch to the active
- * group. A `requires` connection drawn on the graph adds a leaf to the target's draft; an
- * informational one is saved with its own command. Invalid saved prerequisites stay visible and
- * removable, and block the save until removed.
+ * The rule tree is authoritative. REQUIRES arrows are a projection of saved rules; editing happens
+ * on a draft kept per node, so changing the selected node never discards work. «Guardar» sends the
+ * active node's draft and only a confirmed response clears it. Candidates come from the shared
+ * prerequisite policy (no display-order restriction) and are applied all or nothing to the active
+ * group. A `requires` connection drawn on the map adds a leaf to the target's draft; an
+ * informational one is saved at once with its own command. Invalid saved prerequisites stay
+ * visible and removable, and block the save until removed. Leaving with rule drafts asks to
+ * discard them or stay.
  *
- * Kit gaps (documented in docs/roadmap/graph-editor-implementation-status.md): the graph has no
- * unit containers, typed or parallel edges, edge selection, node templates or node-move output,
- * so units, relation types and hidden relations are also listed in an accessible relation list.
+ * The canvas replaced the kit's `GenericCurriculumGraph`, which has no regions, typed or parallel
+ * edges or edge selection (docs/roadmap/ui-kit-issues-draft.md). Behaviour is described in
+ * docs/roadmap/learning-map-editor.md and docs/roadmap/learning-map-inspector.md.
  */
 @Component({
   selector: 'app-graph-editor-page',
@@ -218,11 +265,20 @@ interface PendingConnection {
   host: { '(window:resize)': 'measureWorkspace()' },
 })
 export class GraphEditorPageComponent implements LeaveConfirmable {
+  /** Translates every label, option, sentence and announcement of the page. */
   private readonly i18n = inject(I18nPort);
+  /** The page's own element: the root of the focus queries of `focusAfterRender`. */
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Lets `afterNextRender` run from event handlers, outside an injection context. */
   private readonly injector = inject(Injector);
+  /**
+   * The open course's roadmap and every command this page sends (node edit, rule save,
+   * informational relations). Public for the template's loading and error states and its retry.
+   */
   readonly store = inject(RoadmapStore);
+  /** Gives the course id (on the parent route) and the `?node=` entry point. */
   private readonly route = inject(ActivatedRoute);
+  /** Leads to the course map, where nodes are created. */
   private readonly router = inject(Router);
 
   /** Course of the parent editor route; the store is opened by it, this keeps a direct link working. */
@@ -231,7 +287,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     { initialValue: (this.route.parent ?? this.route).snapshot.paramMap.get('id') ?? '' },
   );
 
+  /** Opens the course in the store and keeps the workspace measured as the page renders. */
   constructor() {
+    // A no-op when the course editor shell already opened this course; a direct link opens it.
     effect(() => {
       const course = this.courseCohortId();
       if (course) untracked(() => this.store.ensureOpen(course));
@@ -249,9 +307,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   // Workspace: the map fills the window below the tools; the inspector can fold away.
   // ---------------------------------------------------------------------------------------------
 
+  /** The row with the map and the inspector, measured so it fills the window below it. */
   private readonly workspace = viewChild<ElementRef<HTMLElement>>('workspace');
 
-  /** Height from the workspace's top to the bottom of the window, so the page never scrolls. */
+  /**
+   * Height from the workspace's top to the bottom of the window, so the page never scrolls.
+   * `null` on narrow screens, where the inspector stacks under the map and the page scrolls.
+   */
   readonly workspaceHeight = signal<number | null>(null);
 
   /**
@@ -259,8 +321,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * stays closed (selection does not reopen it) until the teacher opens it again.
    */
   private readonly inspectorManuallyClosed = signal(false);
+  /** Whether the inspector column shows; when folded, the floating «Inspector» button does. */
   readonly inspectorOpen = computed(() => !this.inspectorManuallyClosed());
 
+  /**
+   * Recomputes `workspaceHeight` on window resize (host listener) and after renders that may move
+   * the workspace. Never below 420 px, and 12 px short of the window's bottom edge.
+   */
   measureWorkspace(): void {
     const element = this.workspace()?.nativeElement;
     if (!element) return;
@@ -273,6 +340,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.workspaceHeight.set(Math.max(420, Math.floor(window.innerHeight - top - 12)));
   }
 
+  /**
+   * The inspector's top-right button and the floating «Inspector» button: folds or opens the
+   * column by hand, then focuses the button that undoes it, so focus never stays on a hidden
+   * element.
+   */
   toggleInspector(): void {
     this.inspectorManuallyClosed.set(this.inspectorOpen());
     this.focusAfterRender(this.inspectorOpen() ? '.inspector-close' : '.inspector-open');
@@ -282,21 +354,30 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   // Toolbar: presentation state only, never domain state.
   // ---------------------------------------------------------------------------------------------
 
+  /** «Seleccionar / Relacionar»; the canvas shows the drag handles in `connect`. */
   readonly mode = signal<EditorMode>('select');
+  /** «Ver»: every relation, only REQUIRES ones or only informational ones. */
   readonly relationFilter = signal<EditorRelationFilter>('all');
+  /** «Mostrar relaciones ocultas»: relations saved as not visible are drawn too, marked hidden. */
   readonly showHidden = signal(true);
 
+  /** Options of the «Seleccionar / Relacionar» segmented control. */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => [
     { value: 'select', label: this.i18n.t('graphEditor.mode.select') },
     { value: 'connect', label: this.i18n.t('graphEditor.mode.connect') },
   ]);
 
+  /** Options of the «Ver» select. */
   readonly filterOptions = computed<GenericSelectOption[]>(() => [
     { value: 'all', label: this.i18n.t('graphEditor.filter.all') },
     { value: 'requires', label: this.i18n.t('graphEditor.filter.requires') },
     { value: 'info', label: this.i18n.t('graphEditor.filter.info') },
   ]);
 
+  /**
+   * Every createable type with its translated name; REQUIRES reads «Requiere · bloquea». The
+   * current template does not bind it: the new relation view uses `pendingTypeOptions`.
+   */
   readonly relationTypeOptions = computed<GenericSelectOption[]>(() =>
     CREATEABLE_RELATION_TYPES.map(type => ({
       value: type,
@@ -306,6 +387,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     })),
   );
 
+  /**
+   * The mode segmented control; any value other than `connect` means select. Leaving «Relacionar»
+   * drops a pending relation without its own announcement, since the mode change is announced.
+   */
   setMode(value: string): void {
     const next: EditorMode = value === 'connect' ? 'connect' : 'select';
     this.mode.set(next);
@@ -315,6 +400,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
+  /** The «Ver» select; a value outside the three filters is ignored. */
   setFilter(value: string): void {
     if (value === 'all' || value === 'requires' || value === 'info') this.relationFilter.set(value);
   }
@@ -323,10 +409,19 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   // Graph projection.
   // ---------------------------------------------------------------------------------------------
 
+  /**
+   * Every editable node, unit by unit in display order, derived again on each store reload. With
+   * none, the page shows the empty callout instead of the map.
+   */
   readonly nodes = computed<EditorNode[]>(() => editorNodesOf(this.store.sections()));
 
+  /** Editable nodes by id: names, types, units and mandatory flags. */
   private readonly nodesById = computed(() => new Map(this.nodes().map(node => [node.id, node])));
 
+  /**
+   * Every saved activity by id, subsections included: the source of saved rules, and of the names
+   * of referenced nodes that are not editable.
+   */
   private readonly activities = computed(
     () =>
       new Map(
@@ -336,6 +431,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       ),
   );
 
+  /**
+   * Every relation the editor knows, before the toolbar filter: REQUIRES derived from saved rules,
+   * then the informational ones with their own ids. Duplicate checks and selection look here.
+   */
   readonly relations = computed<EditorRelation[]>(() =>
     editorRelationsOf(
       this.store.sections(),
@@ -344,14 +443,24 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     ),
   );
 
+  /**
+   * Relations after «Ver» and «Mostrar relaciones ocultas»: what the map draws and «Conexiones»
+   * lists. Presentation only; nothing here edits a relation.
+   */
   readonly shownRelations = computed(() =>
     visibleEditorRelations(this.relations(), this.relationFilter(), this.showHidden()),
   );
 
-  /** Directed pairs of the shown relations, one per pair (parallel ones collapse here). */
+  /**
+   * Directed pairs of the shown relations, one per pair (parallel ones collapse here). Read by the
+   * specs; the canvas draws `canvasRelations`, which keeps parallel relations apart.
+   */
   readonly graphEdges = computed(() => editorGraphEdgesOf(this.shownRelations()));
 
-  /** Bands of the canvas: every unit, empty ones too, with each card's rule in words. */
+  /**
+   * Bands of the canvas: every unit, empty ones too, with each card's rule in words. A drafted rule
+   * wins over the saved one, and `draft` marks the cards with unsaved rule changes.
+   */
   readonly canvasUnits = computed<LearningMapUnit[]>(() => {
     const byId = this.nodesById();
     const drafts = this.drafts();
@@ -435,6 +544,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   /** Arrows that leave the active node: what it unlocks or points to. */
   readonly outgoingRows = computed(() => {
     const id = this.selectedId();
+    // A relation from the node to itself is already listed once, under «Entrantes».
     return this.ownerRelationRows()
       .filter(row => row.relation.sourceId === id && row.relation.targetId !== id)
       .map(row => this.connectionRow(row.relation, row.relation.targetId, row.text));
@@ -455,9 +565,16 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     };
   }
 
-  /** Region shown in the inspector after its name is pressed on the map. */
+  /**
+   * Region shown in the inspector after its name is pressed on the map. Cleared by selecting a
+   * node or an arrow; while set, the canvas highlights the region instead of the node.
+   */
   readonly selectedUnitId = signal<string | null>(null);
 
+  /**
+   * The unit view: name, biome icon and label, position among the units (from 1) and node count.
+   * `null` when nothing is selected or the id is no longer a unit.
+   */
   readonly selectedUnit = computed(() => {
     const id = this.selectedUnitId();
     const units = editorUnitsOf(this.store.sections());
@@ -475,12 +592,19 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     };
   });
 
+  /**
+   * A region's name on the map, and the unit view's back arrow: toggles the unit view. An open
+   * relation view closes without moving focus.
+   */
   onSelectUnit(unitId: string): void {
     this.closeEdgeEditor(false);
     this.selectedUnitId.set(this.selectedUnitId() === unitId ? null : unitId);
   }
 
-  /** An arrow clicked on the map opens the same relation inspector as the list. */
+  /**
+   * An arrow clicked on the map opens the same relation inspector as the list. Unlike a row,
+   * pressing the selected arrow again keeps it open; an unknown key is ignored.
+   */
   onCanvasRelation(key: string): void {
     const relation = this.relations().find(candidate => candidate.key === key);
     if (!relation) return;
@@ -493,7 +617,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     void this.router.navigate(['/roadmap/teacher/course', this.courseCohortId(), 'map']);
   }
 
-  /** The relation list: the accessible, typed alternative to the arrows. */
+  /**
+   * Every shown relation with its sentence: the accessible, typed alternative to the arrows.
+   * `ownerRelationRows` keeps the active node's ones for «Conexiones».
+   */
   readonly relationRows = computed(() =>
     this.shownRelations().map(relation => ({
       relation,
@@ -518,6 +645,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return relation.visible ? base : this.i18n.t('graphEditor.relations.hidden', { text: base });
   }
 
+  /**
+   * Display name of a node: an editable node first, then any activity, then the raw id, so a
+   * stale reference still reads as something.
+   */
   private nameOf(id: string): string {
     return this.nodesById().get(id)?.name ?? this.activities().get(id)?.name ?? id;
   }
@@ -526,13 +657,17 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   // Active owner and per-owner drafts.
   // ---------------------------------------------------------------------------------------------
 
-  /** Graph selection, which is also the panel's owner. Starts on the first node with a rule. */
   /** Node an entry point asked for, e.g. the course map's «Editar en el mapa de aprendizaje». */
   private readonly requestedNode = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('node'))),
     { initialValue: this.route.snapshot.queryParamMap.get('node') },
   );
 
+  /**
+   * Graph selection, which is also the panel's owner. Starts on the node asked for by `?node=`,
+   * else the first node with a saved rule, else the first node. A reload keeps it while the node
+   * still exists. Every per-node signal below (`linkedSignal` on it) resets when it changes.
+   */
   readonly selectedId = linkedSignal<EditorNode[], string | null>({
     source: this.nodes,
     computation: (nodes, previous) => {
@@ -551,11 +686,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     },
   });
 
+  /** The node of the node view; `null` shows the empty inspector. */
   readonly owner = computed<EditorNode | null>(() => {
     const id = this.selectedId();
     return id ? (this.nodesById().get(id) ?? null) : null;
   });
 
+  /** Saved activity of the active node: what «Guardar» on «Datos» edits. */
   private readonly ownerActivity = computed<Activity | null>(() => {
     const id = this.selectedId();
     return id ? (this.activities().get(id) ?? null) : null;
@@ -571,21 +708,32 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return owner ? `${owner.id}|${owner.mandatory}|${owner.name}` : '';
   });
 
+  /** Name typed in «Datos»; resets to the saved name when the node or its saved data changes. */
   readonly dataName = linkedSignal({
     source: this.savedDataKey,
     computation: () => untracked(() => this.owner()?.name ?? ''),
   });
 
+  /** «Obligatorio para completar la unidad» as ticked; resets like `dataName`. */
   readonly dataMandatory = linkedSignal({
     source: this.savedDataKey,
     computation: () => untracked(() => this.owner()?.mandatory ?? true),
   });
 
-  /** The name error shows once a save was tried, and then follows the typing. */
+  /**
+   * The name error shows once a save was tried, and then follows the typing. Resets with the
+   * selected node and on «Descartar».
+   */
   readonly dataTouched = linkedSignal({ source: this.selectedId, computation: () => false });
+  /** A «Datos» save in flight: disables the fields and makes the footer busy on that tab. */
   readonly dataSaving = signal(false);
+  /**
+   * Failure of the last «Datos» save, under the fields and in the footer. Resets with the selected
+   * node, on a new attempt and on «Descartar».
+   */
   readonly dataError = linkedSignal({ source: this.selectedId, computation: () => '' });
 
+  /** `maxlength` of the name input and of a relation's own label. */
   readonly nameMax = NAME_MAX;
 
   /** Only a reading or a challenge has a mandatory choice; other types keep what is saved. */
@@ -594,6 +742,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return !!type && hasMandatoryChoice(type);
   });
 
+  /** Why the typed name cannot be saved (too short or too long once trimmed); empty when it can. */
   private readonly nameProblem = computed(() => {
     const length = this.dataName().trim().length;
     if (length < NAME_MIN) return this.i18n.t('graphEditor.data.nameTooShort', { n: NAME_MIN });
@@ -601,8 +750,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return '';
   });
 
+  /** The name input's error: `nameProblem`, only once `dataTouched`. */
   readonly nameError = computed(() => (this.dataTouched() ? this.nameProblem() : ''));
 
+  /**
+   * Whether «Datos» differs from what is saved (the name compared trimmed): the tab's dot and the
+   * footer on that tab. Leaving the page does not guard it; only rule drafts are guarded.
+   */
   readonly dataDirty = computed(() => {
     const owner = this.owner();
     if (!owner) return false;
@@ -610,9 +764,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   });
 
   /**
-   * «Guardar datos». Changing mandatory changes which nodes can be prerequisites: the store
-   * reloads on success and every candidate and verdict of this page is derived from it again.
-   * A failure keeps what the teacher typed.
+   * «Guardar» on «Datos», through the store's node edit. Changing mandatory changes which nodes
+   * can be prerequisites: the store reloads on success and every candidate and verdict of this
+   * page is derived from it again. A failure keeps what the teacher typed and shows the error in
+   * the tab, the footer and the alert region. Without a node, for an activity that is not
+   * editable, or while a save is in flight, nothing happens; an invalid name is shown and
+   * announced, and nothing is sent.
    */
   saveData(): void {
     const owner = this.owner();
@@ -625,6 +782,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       return;
     }
     const name = this.dataName().trim();
+    // A type without a mandatory choice sends what is saved, whatever the checkbox shows.
     const isMandatory = this.mandatoryEditable() ? this.dataMandatory() : activity.isMandatory;
     this.dataSaving.set(true);
     this.dataError.set('');
@@ -645,7 +803,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  /** The unit's own rule is edited in the requirements picker, which returns here. */
+  /**
+   * The unit's own rule is edited in the requirements picker, which returns here. Query params of
+   * «Configurar prerrequisitos» in the node view; `null` without a node hides the link.
+   */
   readonly unitRulesQuery = computed(() => {
     const owner = this.owner();
     const course = this.courseCohortId();
@@ -658,11 +819,15 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       : null;
   });
 
+  /** Route of the prerequisites screen: «Configurar prerrequisitos» in the node and unit views. */
   readonly unitRulesLink = computed(
     () => `/roadmap/teacher/course/${this.courseCohortId()}/requirements`,
   );
 
-  /** Puts back what is saved in the «Datos» tab. */
+  /**
+   * «Descartar» on «Datos»: puts back what is saved and clears the name and save errors. Never
+   * calls the store.
+   */
   discardData(): void {
     const owner = this.owner();
     if (!owner) return;
@@ -673,6 +838,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.announce('graphEditor.announce.discarded');
   }
 
+  /**
+   * Open tab of the node view. It starts on «Desbloqueo» and is kept while moving between nodes;
+   * a drafted REQUIRES and «Editar regla» switch to «Desbloqueo».
+   */
   readonly tab = signal<PanelTab>('rule');
 
   /** A dot on a tab with unsaved changes, so they are not forgotten behind the other tab. */
@@ -691,12 +860,18 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   // Fixed footer: one save and one discard for the open tab, always in view.
   // ---------------------------------------------------------------------------------------------
 
+  /** Unsaved changes in the open tab: shows «Descartar» and enables «Guardar». */
   readonly footerDirty = computed(() => (this.tab() === 'data' ? this.dataDirty() : this.dirty()));
 
+  /** A save of the open tab in flight: disables both footer buttons. */
   readonly footerBusy = computed(() =>
     this.tab() === 'data' ? this.dataSaving() : this.saveState() === 'saving',
   );
 
+  /**
+   * Status at the left of the footer, by priority: saving, the open tab's failure, unsaved, saved.
+   * A rule failure shows only while `saveState` is still `error`.
+   */
   readonly footerStatus = computed<{ tone: FooterTone; text: string }>(() => {
     const busy = this.footerBusy();
     const ruleError = this.saveState() === 'error' ? this.saveError() : '';
@@ -708,23 +883,32 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       : { tone: 'clean', text: this.i18n.t('graphEditor.footer.saved') };
   });
 
+  /** Footer «Guardar»: saves the open tab only; the other tab keeps its changes. */
   saveCurrent(): void {
     if (this.tab() === 'data') this.saveData();
     else this.save();
   }
 
+  /** Footer «Descartar»: discards the open tab only. */
   discardCurrent(): void {
     if (this.tab() === 'data') this.discardData();
     else this.discard();
   }
 
+  /** The tab bar; any id other than `data` opens «Desbloqueo». */
   setTab(id: string): void {
     this.tab.set(id === 'data' ? 'data' : 'rule');
   }
 
-  /** Unsaved drafts by owner id: switching nodes keeps each one until saved or discarded. */
+  /**
+   * Unsaved drafts by owner id: switching nodes keeps each one until saved or discarded. A draft
+   * also goes when it matches the saved rule again (`commit`) or when the teacher leaves the page
+   * discarding them; a failed save keeps it.
+   */
   readonly drafts = signal<ReadonlyMap<string, RequirementDraft>>(new Map());
+  /** Rule save of the active node: the footer status and the save buttons' busy state. */
   readonly saveState = signal<SaveState>('idle');
+  /** Failure of the last rule save or of its validation; the footer shows it while in `error`. */
   readonly saveError = signal('');
   /** Owner whose save is in flight; a second save waits for it. */
   private readonly savingOwner = signal<string | null>(null);
@@ -734,6 +918,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     prerequisitePolicy(this.store.sections(), this.store.connections()),
   );
 
+  /**
+   * Every candidate for the active node's rule, unit by unit, with the policy's verdict on each:
+   * the popover's rows and units and the save's course order. `null` without a node.
+   */
   readonly canvas = computed(() => {
     const id = this.selectedId();
     return id
@@ -741,6 +929,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       : null;
   });
 
+  /** Policy verdict for one candidate of the active node; without a node every id is `missing`. */
   private readonly verdictOf = computed(() => {
     const canvas = this.canvas();
     return canvas
@@ -748,33 +937,49 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       : (): PrerequisiteVerdict => ({ allowed: false, reasons: ['missing'] });
   });
 
+  /**
+   * A node's saved rule read as a draft, invalid leaves kept; `null` for an unknown node. The
+   * baseline that drafts are compared with, and what a node without a draft shows.
+   */
   private savedDraftOf(ownerId: string): RequirementDraft | null {
     const activity = this.activities().get(ownerId);
     if (!activity) return null;
+    // Only the draft is used: every leaf stays, and `invalidLeafIds` judges them on its own.
     return draftFromRule(savedNodeRuleOf(activity, this.store.connections()), new Set()).draft;
   }
 
+  /** The active node's draft, or its saved rule when it has none: what «Desbloqueo» edits. */
   readonly draft = computed<RequirementDraft | null>(() => {
     const id = this.selectedId();
     if (!id) return null;
     return this.drafts().get(id) ?? this.savedDraftOf(id);
   });
 
+  /** Whether the active node has a rule draft: the tab's dot and the footer on «Desbloqueo». */
   readonly dirty = computed(() => {
     const id = this.selectedId();
     return !!id && this.drafts().has(id);
   });
 
+  /** Names of every node with a rule draft: the leave message and the footer status tooltip. */
   readonly dirtyNames = computed(() => [...this.drafts().keys()].map(id => this.nameOf(id)));
 
   /** Group that receives candidates and new subgroups; resets to the root with the owner. */
   readonly activeGroup = linkedSignal({ source: this.selectedId, computation: () => ROOT_GROUP });
 
+  /**
+   * Leaves of the draft the policy refuses now, usually saved before a change elsewhere: they stay
+   * visible with a note, and block «Guardar» until removed.
+   */
   readonly invalidLeafIds = computed(() => {
     const draft = this.draft();
     return draft ? invalidDraftLeafIds(draft, this.verdictOf()) : [];
   });
 
+  /**
+   * Every group of the draft, root first, with its leaves named and the invalid ones annotated with
+   * the policy's reason: the source of the group select, the active group and its rows.
+   */
   readonly groupViews = computed(() => {
     const draft = this.draft();
     if (!draft) return [];
@@ -796,46 +1001,62 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }));
   });
 
+  /** Connectors and XP wording of `requirementSummary`, for the inspector and the cards alike. */
   private readonly summaryWords = computed(() => ({
     and: this.i18n.t('rulesWizard.group.and'),
     or: this.i18n.t('rulesWizard.group.or'),
     xp: (minXp: number): string => this.i18n.t('graphEditor.rule.xpAtLeast', { xp: minXp }),
   }));
 
+  /** The active draft in words: the status line's tooltip and the selection announcement. */
   readonly summary = computed(() => {
     const draft = this.draft();
     if (!draft) return '';
     return requirementSummary(draft, id => this.nameOf(id), this.summaryWords());
   });
 
+  /**
+   * Group whose minimum XP blocked the last save, marked on its XP field; -1 for none. Resets with
+   * the selected node and with the next XP edit.
+   */
   readonly invalidXpGroup = linkedSignal({ source: this.selectedId, computation: () => -1 });
 
   // ---------------------------------------------------------------------------------------------
   // «Desbloqueo» tab: automatic, or with requirements, shown step by step.
   // ---------------------------------------------------------------------------------------------
 
-  /** What the teacher picked while the draft asks for nothing; resets with the owner. */
+  /**
+   * What the teacher picked while the draft asks for nothing; resets with the owner. Any edit of
+   * the requirements sets `rules`, so removing the last one stays in «Con requisitos»;
+   * «Descartar» sets `auto` again.
+   */
   private readonly unlockIntent = linkedSignal<string | null, UnlockChoice>({
     source: this.selectedId,
     computation: () => 'auto',
   });
 
-  /** A draft with requirements always reads «Con requisitos». */
+  /** A draft with requirements always reads «Con requisitos»; an open one, the teacher's pick. */
   readonly unlockChoice = computed<UnlockChoice>(() =>
     isOpenDraft(this.draft()) ? this.unlockIntent() : 'rules',
   );
 
-  /** The requirements set aside by «Automáticamente», back if the teacher changes their mind. */
+  /**
+   * The requirements set aside by «Automático», back if the teacher changes their mind. `drafted`
+   * tells whether they were an unsaved draft (put back) or the saved rule (the empty draft is just
+   * dropped). Cleared with the owner, by «Descartar» and once the draft asks for something again.
+   */
   private readonly stashedDraft = linkedSignal<
     string | null,
     { readonly draft: RequirementDraft; readonly drafted: boolean } | null
   >({ source: this.selectedId, computation: () => null });
 
+  /** Options of «¿Cómo se desbloquea?». */
   readonly unlockOptions = computed<GenericRadioOption[]>(() => [
     { value: 'auto', label: this.i18n.t('graphEditor.unlock.auto') },
     { value: 'rules', label: this.i18n.t('graphEditor.unlock.rules') },
   ]);
 
+  /** «Cumplimiento»: Todos (AND) and Cualquiera (OR); the operator shows only in the tooltip. */
   readonly matchOptions = computed<GenericSegmentedOption[]>(() => [
     { value: 'AND', label: this.i18n.t('graphEditor.unlock.all') },
     { value: 'OR', label: this.i18n.t('graphEditor.unlock.any') },
@@ -846,7 +1067,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.groupViews().map(group => ({ value: String(group.id), label: this.groupTitle(group.id) })),
   );
 
-  /** The group being edited: its mode, minimum XP, requirements and subgroups. */
+  /**
+   * The group being edited: its mode, minimum XP, requirements and subgroups. Falls back to the
+   * root when the active id is gone; each subgroup carries its mode and size for its row.
+   */
   readonly activeGroupView = computed(() => {
     const groups = this.groupViews();
     const active = groups.find(group => group.id === this.activeGroup()) ?? groups[0] ?? null;
@@ -896,6 +1120,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
             { n: count },
           )
         : '',
+      // The mode is only worth saying when there is more than one requirement to combine.
       count > 1
         ? this.i18n.t(draft.op === 'OR' ? 'graphEditor.unlock.any' : 'graphEditor.unlock.all')
         : '',
@@ -905,8 +1130,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   });
 
   /**
-   * «Automáticamente» empties the draft (an unsaved change, discardable) and keeps what it had;
-   * «Con requisitos» brings it back.
+   * «¿Cómo se desbloquea?». «Automático» empties the draft (an unsaved change, discardable) and
+   * keeps what it had; «Con requisitos» brings it back. Never calls the store; the teacher saves
+   * with «Guardar». Picking the current choice, or a press without a node, does nothing.
    */
   setUnlockChoice(value: string): void {
     const choice: UnlockChoice = value === 'rules' ? 'rules' : 'auto';
@@ -917,6 +1143,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (choice === 'auto') {
       this.pickerOpen.set(false);
       this.closePicker();
+      // Nothing to set aside: the draft already asks for nothing.
       if (isOpenDraft(draft)) return;
       this.stashedDraft.set({ draft, drafted: this.drafts().has(id) });
       this.commit({ op: 'AND', minXpText: '', operands: [] });
@@ -925,26 +1152,36 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }
     const stash = this.stashedDraft();
     this.stashedDraft.set(null);
+    // Nothing was set aside: «Con requisitos» starts from the empty draft.
     if (!stash) return;
+    // A stashed draft is written back; a stashed saved rule returns by dropping the empty draft.
     if (stash.drafted) this.commit(stash.draft);
     else this.dropDraft(id);
   }
 
+  /** «Cumplimiento» of the active group. */
   setMatch(value: string): void {
     this.setOp(this.activeGroupView()?.id ?? ROOT_GROUP, value);
   }
 
+  /** «Grupo de requisitos» select: the group id as text; anything else is ignored. */
   setActiveGroupValue(value: string): void {
     const id = Number(value);
     if (Number.isInteger(id)) this.setActiveGroup(id);
   }
 
+  /** «Principal» for the root group, «Subgrupo N» for the others. */
   groupTitle(groupId: number): string {
     return groupId === ROOT_GROUP
       ? this.i18n.t('graphEditor.rule.root')
       : this.i18n.t('graphEditor.rule.subgroup', { n: groupId });
   }
 
+  /**
+   * A card pressed on the map, ignored in «Relacionar», where a press relates instead. Opens the
+   * node view: closes the unit and relation views and the popover, clears the last save status
+   * and announces the node with its rule. The previous node's draft stays.
+   */
   onSelectNode(node: { readonly id: string }): void {
     if (this.mode() === 'connect') return;
     this.selectedUnitId.set(null);
@@ -962,32 +1199,46 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }
   }
 
+  /**
+   * A subgroup row or the group select: that group receives new requirements and shows its rows.
+   * Changes nothing in the draft.
+   */
   setActiveGroup(groupId: number): void {
     this.activeGroup.set(groupId);
     this.announce('requirementsPicker.announce.activeGroup', { group: this.groupTitle(groupId) });
   }
 
+  /** Sets a group's mode in the draft; any value other than `OR` means `AND`. */
   setOp(groupId: number, value: string): void {
     const op: PrerequisiteMode = value === 'OR' ? 'OR' : 'AND';
     this.edit(draft => setDraftOp(draft, groupId, op));
   }
 
+  /**
+   * «XP mínimo» of a group, typed into the draft as text; it is only validated on save, so the
+   * error from the last save clears with the typing.
+   */
   setXp(groupId: number, text: string): void {
     this.invalidXpGroup.set(-1);
     this.edit(draft => setDraftMinXp(draft, groupId, text));
   }
 
+  /** × on a requirement row: takes it out of the draft; a group left empty goes too. */
   removeLeaf(id: string): void {
     this.edit(draft => removeDraftLeaf(draft, id));
     this.announce('graphEditor.announce.leafRemoved', { name: this.nameOf(id) });
   }
 
+  /** × on a subgroup row: removes the group and keeps its requirements where it was. */
   removeGroup(groupId: number): void {
     this.edit(draft => dissolveDraftGroup(draft, groupId));
     this.announce('requirementsPicker.announce.groupRemoved', { n: groupId });
   }
 
-  /** «Crear grupo»: an empty OR group inside the active one, which becomes active. */
+  /**
+   * «Crear grupo»: an empty OR group inside the active one, which becomes active. An empty group
+   * is dropped when the rule is built, so it is never sent as such. Never calls the store.
+   */
   addSubgroup(): void {
     const draft = this.draft();
     if (!draft) return;
@@ -1000,7 +1251,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     });
   }
 
-  /** Throws the owner's draft away; the saved rule shows again. */
+  /**
+   * «Descartar» on «Desbloqueo»: throws the owner's draft away; the saved rule shows again. Also
+   * forgets the «Automático» stash and closes the popover. Never calls the store.
+   */
   discard(): void {
     const id = this.selectedId();
     if (!id) return;
@@ -1011,6 +1265,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.announce('graphEditor.announce.discarded');
   }
 
+  /**
+   * Removes one node's draft, so its saved rule shows again. When it is the open node the root
+   * becomes the active group; a stale save status clears.
+   */
   private dropDraft(ownerId: string): void {
     const next = new Map(this.drafts());
     next.delete(ownerId);
@@ -1020,8 +1278,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   /**
-   * «Guardar»: revalidates every leaf and minimum XP, then sends the draft with the store's rule
-   * endpoint. The draft is cleared only when the service confirms; a failure keeps it.
+   * «Guardar» on «Desbloqueo»: revalidates every leaf and minimum XP, then sends the draft with the
+   * store's rule endpoint. The draft is cleared only when the service confirms; a failure keeps it
+   * and shows the error in the footer and the alert region. An invalid prerequisite or minimum XP
+   * blocks the save the same way, before anything is sent (the first invalid XP field is marked).
+   * Nothing happens without a node or while another rule save is in flight.
    */
   save(): void {
     const id = this.selectedId();
@@ -1037,11 +1298,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.failSave(this.i18n.t('requirementsPicker.xpInvalid'));
       return;
     }
+    // The backend receives the leaves in course order, not in the order they were added.
     const canvas = this.canvas();
     const order = new Map(
       canvas ? requirementItemsOf(canvas).map(item => [item.id, item.index]) : [],
     );
     const rule = draftToRule(draft, itemId => order.get(itemId) ?? 0);
+    // Mode plus ids always; the tree only when groups or a minimum XP need it.
     const choice = {
       mode: rule.op,
       prerequisiteIds: ruleLeaves(rule),
@@ -1068,13 +1331,17 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
+  /** Shows a refused or failed rule save in the footer and the alert region; the draft stays. */
   private failSave(message: string): void {
     this.saveState.set('error');
     this.saveError.set(message);
     this.liveAlert.set(message);
   }
 
-  /** Applies a change to the active owner's draft. */
+  /**
+   * Applies a change to the active owner's draft (or to its saved rule, which becomes a draft).
+   * Never calls the store; the teacher saves with «Guardar».
+   */
   private edit(change: (draft: RequirementDraft) => RequirementDraft): void {
     const draft = this.draft();
     if (!draft) return;
@@ -1083,7 +1350,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.commit(change(draft));
   }
 
-  /** Writes a draft; one that equals the saved rule again is dropped, so nothing reads as unsaved. */
+  /**
+   * Writes a draft; one that equals the saved rule again is dropped, so nothing reads as unsaved.
+   * `ownerId` defaults to the active node; a relation drawn or removed on the map writes its
+   * target's draft instead. Apart from this, only `dropDraft`, a confirmed save and leaving the
+   * page change `drafts`.
+   */
   private commit(draft: RequirementDraft, ownerId = this.selectedId()): void {
     if (!ownerId) return;
     const next = new Map(this.drafts());
@@ -1091,10 +1363,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (saved && draftKey(saved) === draftKey(draft)) next.delete(ownerId);
     else next.set(ownerId, draft);
     this.drafts.set(next);
+    // Asking for something again makes the «Automático» stash obsolete.
     if (ownerId === this.selectedId() && !isOpenDraft(draft)) this.stashedDraft.set(null);
+    // A dissolved or emptied group can no longer receive requirements: back to the root.
     if (ownerId === this.selectedId() && !draftHasGroup(draft, this.activeGroup())) {
       this.activeGroup.set(ROOT_GROUP);
     }
+    // An edit makes «Guardado» or the last failure stale, but never hides a save in flight.
     if (this.saveState() !== 'saving') this.saveState.set('idle');
   }
 
@@ -1102,15 +1377,23 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   // «Agregar requisito»: a popover that searches first and filters by unit, never every unit open.
   // ---------------------------------------------------------------------------------------------
 
+  /**
+   * Whether the «+ Agregar» popover is open. Closed by «Listo», «+ Crear grupo», selecting a node,
+   * «Descartar», «Automático» and opening a rule from the relation view.
+   */
   readonly pickerOpen = signal(false);
+  /** The popover's «Unidad» filter; resets to every unit with the selected node. */
   readonly unitFilter = linkedSignal({ source: this.selectedId, computation: () => ALL_UNITS });
+  /** The popover's search text; resets with the selected node. */
   readonly pickerQuery = linkedSignal({ source: this.selectedId, computation: () => '' });
 
+  /** Every prerequisite of the active draft, in any group: marks rows «Ya está en la regla». */
   readonly leafIds = computed(() => {
     const draft = this.draft();
     return draft ? draftLeafIds(draft) : [];
   });
 
+  /** «Unidad» options: every unit, then each unit that has at least one candidate. */
   readonly unitOptions = computed<GenericSelectOption[]>(() => [
     { value: ALL_UNITS, label: this.i18n.t('graphEditor.picker.allUnits') },
     ...(this.canvas()?.units ?? [])
@@ -1127,6 +1410,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       .filter(unit => filter === ALL_UNITS || unit.id === filter)
       .flatMap(unit =>
         unit.items
+          // The node being edited is never offered as its own requirement.
           .filter(item => !item.self)
           .map(item => {
             const node = this.nodesById().get(item.id);
@@ -1142,6 +1426,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           }),
       )
       .filter(row => !query || searchable(`${row.name} ${row.meta}`).includes(query));
+    // Addable, then already in the rule, then refused; the sort is stable, so canvas order holds.
     const rank = (row: { allowed: boolean; added: boolean }): number =>
       row.allowed ? 0 : row.added ? 1 : 2;
     return rows.sort((a, b) => rank(a) - rank(b));
@@ -1149,17 +1434,24 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   /** A short list: the teacher refines the search instead of scrolling hundreds of rows. */
   readonly pickerResults = computed(() => this.pickerMatches().slice(0, PICKER_LIMIT));
+  /** Every match before the cap: the results count and «refiná la búsqueda». */
   readonly pickerTotal = computed(() => this.pickerMatches().length);
 
+  /** The popover's own open and close: its trigger, a click outside, Escape. */
   setPickerOpen(open: boolean): void {
     this.pickerOpen.set(open);
   }
 
+  /** The popover's «Unidad» select. */
   setUnitFilter(value: string): void {
     this.unitFilter.set(value);
   }
 
-  /** One click adds the node to the active group; the popover stays open to add more. */
+  /**
+   * One click adds the node to the active group; the popover stays open to add more. A refusal by
+   * the policy (revalidated now) is announced in the alert region and adds nothing; a node
+   * already in the rule changes nothing. Never calls the store.
+   */
   addRequirement(id: string): void {
     const draft = this.draft();
     if (!draft) return;
@@ -1178,23 +1470,31 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     });
   }
 
-  /** «Crear grupo» at the foot of the popover: an empty subgroup that becomes active. */
+  /**
+   * «Crear grupo» at the foot of the popover: an empty subgroup that becomes active. The popover
+   * closes, and the choice stays «Con requisitos» while the new group is empty.
+   */
   createGroup(): void {
     this.pickerOpen.set(false);
     this.unlockIntent.set('rules');
     this.addSubgroup();
   }
 
+  /** «Listo», and every change of view that should not leave the popover floating. */
   closePicker(): void {
     this.pickerOpen.set(false);
   }
 
-  /** The rule's requirements, capped at a few rows until «+ N más». */
+  /** The rule's requirements, capped at a few rows until «+ N más». Resets with the owner. */
   readonly showAllRequirements = linkedSignal({
     source: this.selectedId,
     computation: () => false,
   });
 
+  /**
+   * Rows of «REQUISITOS» for the active group: its prerequisites (with an invalid note when the
+   * policy refuses them), then its subgroups (mode and size); a subgroup row opens that group.
+   */
   readonly requirementRows = computed(() => {
     const group = this.activeGroupView();
     if (!group) return [];
@@ -1218,25 +1518,33 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     ];
   });
 
+  /** The first `REQUIREMENT_ROWS` rows, or every row once «+ N más» was pressed. */
   readonly visibleRequirementRows = computed(() =>
     this.showAllRequirements()
       ? this.requirementRows()
       : this.requirementRows().slice(0, REQUIREMENT_ROWS),
   );
 
+  /** The N of «+ N más»; 0 hides the link. */
   readonly hiddenRequirementCount = computed(
     () => this.requirementRows().length - this.visibleRequirementRows().length,
   );
 
   // ---------------------------------------------------------------------------------------------
-  // Connect mode: the graph proposes source → target; the bar picks the type and confirms.
+  // Connect mode: the map proposes source → target; the quick picker next to the drop (or the
+  // inspector, after «Más opciones…») picks the type and creates it.
   // ---------------------------------------------------------------------------------------------
 
+  /** The relation being created: set by a drop on the map, cleared once created or cancelled. */
   readonly pending = signal<PendingConnection | null>(null);
+  /** Type for the pending relation: the first allowed one at the drop, then the teacher's pick. */
   readonly pendingType = signal<CatalogRelationType>('REQUIRES');
+  /** Why the last attempt to create it was refused or failed; cleared by a new drop or type. */
   readonly pendingError = signal('');
+  /** An informational relation being saved: disables the create buttons. */
   readonly pendingBusy = signal(false);
 
+  /** «Nueva relación: «A» → «B»». The current template does not bind it. */
   readonly pendingText = computed(() => {
     const pending = this.pending();
     return pending
@@ -1257,7 +1565,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.pending() && !this.pendingInInspector() ? this.pendingAnchor() : null,
   );
 
-  /** Both ends of the pending relation being configured in the inspector. */
+  /**
+   * Both ends of the pending relation being configured in the inspector; `null` hides the new
+   * relation view.
+   */
   readonly pendingEnds = computed(() => {
     const pending = this.pending();
     return pending && this.pendingInInspector()
@@ -1287,6 +1598,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       }
       if (type === 'REQUIRES') {
         const verdict = this.policy()({ kind: 'node', id: to }, { kind: 'node', id: from });
+        // A duplicate is checked against the target's draft, not only its saved rule.
         const draft = this.drafts().get(to) ?? this.savedDraftOf(to);
         if (draft && draftLeafIds(draft).includes(from)) {
           return {
@@ -1301,6 +1613,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           ? { type, label, sentence, allowed: true, reason: '' }
           : { type, label, sentence, allowed: false, reason: this.reasonText(verdict.reasons) };
       }
+      // Informational types: no exact duplicate, then the relation validator.
       const duplicate = this.relations().some(
         relation =>
           relation.type === type && relation.sourceId === from && relation.targetId === to,
@@ -1326,10 +1639,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     });
   }
 
-  /** Drag feedback for the map: a target is valid when at least one type is possible. */
+  /**
+   * Drag feedback for the map: a target is valid when at least one type is possible. An arrow
+   * function, since the canvas calls it as its `canConnect` input, without `this`.
+   */
   readonly isConnectable = (from: string, to: string): boolean =>
     from !== to && this.optionsFor(from, to).some(option => option.allowed);
 
+  /** Every type for the pending pair, allowed or not; empty without a pending relation. */
   readonly pendingOptions = computed(() => {
     const pending = this.pending();
     return pending ? this.optionsFor(pending.from, pending.to) : [];
@@ -1340,6 +1657,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.pendingOptions().filter(option => QUICK_RELATION_TYPES.includes(option.type)),
   );
 
+  /** Type select of the new relation view: every type, the refused ones disabled. */
   readonly pendingTypeOptions = computed<GenericSelectOption[]>(() =>
     this.pendingOptions().map(option => ({
       value: option.type,
@@ -1348,6 +1666,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     })),
   );
 
+  /**
+   * The option of the chosen type: its label heads the new relation view, its reason shows under
+   * the select when refused, and `allowed` enables «Crear».
+   */
   readonly pendingChoice = computed(
     () => this.pendingOptions().find(option => option.type === this.pendingType()) ?? null,
   );
@@ -1369,13 +1691,18 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return links;
   });
 
+  /**
+   * `connect` from the canvas, a drop on a card in «Relacionar» (or two cards pressed in a row):
+   * opens the quick picker next to the drop with the first allowed type chosen, announces the
+   * pair and focuses the first enabled option. Nothing is created or drafted yet.
+   */
   onConnect(edge: LearningMapConnection): void {
     this.pending.set({ from: edge.from, to: edge.to });
     this.pendingError.set('');
     this.pendingInInspector.set(false);
     const width = edge.viewportWidth ?? 0;
     const height = edge.viewportHeight ?? 0;
-    // Near the drop, but always fully inside the map.
+    // Near the drop, but always fully inside the map: 300 × 260 px leaves room for the picker.
     this.pendingAnchor.set({
       x: Math.max(8, Math.min((edge.x ?? 24) + 12, width - 300)),
       y: Math.max(8, Math.min((edge.y ?? 24) + 12, height - 260)),
@@ -1395,27 +1722,35 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.confirmPending();
   }
 
+  /**
+   * «Más opciones…»: moves the pending relation to the inspector with every type, reopening the
+   * inspector even if the teacher closed it, and focuses the new relation view's heading.
+   */
   openPendingInInspector(): void {
     this.pendingInInspector.set(true);
     this.inspectorManuallyClosed.set(false);
     this.focusAfterRender('#graph-panel-title');
   }
 
+  /** Type select of the new relation view; a value that is not a catalog type is ignored. */
   setPendingType(value: string): void {
     if (isCatalogRelationType(value)) this.pendingType.set(value);
     this.pendingError.set('');
   }
 
   /**
-   * «Agregar relación». A `requires` adds the source to the target's draft root (the teacher saves
-   * it with «Guardar regla»); the other types are saved as their own relation. A refusal keeps the
-   * bar open with the reason and adds nothing.
+   * A type in the quick picker, or «Crear» in the new relation view. A `requires` adds the source
+   * to the target's draft root and opens the target's «Desbloqueo» (the teacher saves it with
+   * «Guardar»); the other types are saved at once as their own relation. A refusal, or a failed
+   * save, keeps the picker or view open with the reason and adds nothing. Nothing happens without
+   * a pending relation or while one is being saved.
    */
   confirmPending(): void {
     const pending = this.pending();
     if (!pending || this.pendingBusy()) return;
     const type = this.pendingType();
     if (type === 'REQUIRES') {
+      // Revalidated now: the target owns the rule and the source is its candidate prerequisite.
       const verdict = this.policy()(
         { kind: 'node', id: pending.to },
         { kind: 'node', id: pending.from },
@@ -1438,6 +1773,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         () => verdict,
       );
       if (result.ok && result.added.length > 0) this.commit(result.draft, pending.to);
+      // Either way the target's rule opens, where the drafted prerequisite waits for «Guardar».
       this.pending.set(null);
       this.selectedId.set(pending.to);
       this.tab.set('rule');
@@ -1449,6 +1785,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       );
       return;
     }
+    // Informational types: validated against every relation, then saved with their own command.
     const links = this.relations().map(relation => ({
       nodeOriginId: relation.sourceId,
       nodeDestinationId: relation.targetId,
@@ -1476,7 +1813,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  /** «Cancelar» (and leaving connect mode): drops the whole intent, nothing is created. */
+  /**
+   * «Cancelar», Escape in the quick picker, and leaving connect mode: drops the whole intent,
+   * nothing is created. `announce` is false when leaving «Relacionar», which announces itself.
+   */
   cancelPending(announce = true): void {
     if (!this.pending()) return;
     this.pending.set(null);
@@ -1486,15 +1826,21 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (announce) this.announce('graphEditor.announce.pendingCancelled');
   }
 
+  /** Keeps the pending relation and shows why in its picker or view and in the alert region. */
   private rejectPending(message: string): void {
     this.pendingError.set(message);
     this.liveAlert.set(message);
   }
 
   // ---------------------------------------------------------------------------------------------
-  // Edge editor: a row of the relation list opens it in the panel, in place of the node's tabs.
+  // Edge editor: an arrow on the map or a row of «Conexiones» opens it in the panel, in place of
+  // the node's tabs.
   // ---------------------------------------------------------------------------------------------
 
+  /**
+   * Key of the relation in the relation view. Cleared by its back arrow and Escape, by selecting a
+   * node or a unit, by «Editar regla» and once an informational relation is removed.
+   */
   readonly selectedRelationKey = signal<string | null>(null);
 
   /** The selected relation as currently saved; it closes by itself once the relation is gone. */
@@ -1503,12 +1849,17 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return key ? (this.relations().find(relation => relation.key === key) ?? null) : null;
   });
 
+  /** Sentence of the selected relation: the view heading's accessible name, the removal modal. */
   readonly selectedRelationText = computed(() => {
     const relation = this.selectedRelation();
     return relation ? this.relationText(relation) : '';
   });
 
-  /** The relation as two ends and a verb: a requirement reads «dependent ↓ Requiere prerequisite». */
+  /**
+   * The relation as two ends and a verb: a requirement reads «dependent ↓ Requiere prerequisite».
+   * ORIGEN (`top`) is the node that owns the rule, the opposite of the map's arrow, which points
+   * from the prerequisite to the dependent.
+   */
   readonly edgeView = computed(() => {
     const relation = this.selectedRelation();
     if (!relation) return null;
@@ -1529,20 +1880,26 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return relation ? `${relation.key}|${relation.visible}|${relation.label ?? ''}` : '';
   });
 
+  /** Own label typed for an informational relation; resets when it or its saved values change. */
   readonly edgeLabel = linkedSignal({
     source: this.savedEdgeKey,
     computation: () => untracked(() => this.selectedRelation()?.label ?? ''),
   });
 
+  /** «Visible para el alumno» as ticked for an informational relation; resets like `edgeLabel`. */
   readonly edgeVisible = linkedSignal({
     source: this.savedEdgeKey,
     computation: () => untracked(() => this.selectedRelation()?.visible ?? true),
   });
 
+  /** A save or removal of the informational relation in flight: disables its fields and buttons. */
   readonly edgeSaving = signal(false);
+  /** Failure of the last save or removal of the relation; resets with the selected relation. */
   readonly edgeError = linkedSignal({ source: this.selectedRelationKey, computation: () => '' });
+  /** Opens the destructive confirmation before an informational relation is removed. */
   readonly confirmRemoveRelation = signal(false);
 
+  /** Whether the label (trimmed) or the visibility differ from what is saved: enables «Guardar». */
   readonly edgeDirty = computed(() => {
     const relation = this.selectedRelation();
     if (!relation) return false;
@@ -1552,7 +1909,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   });
 
-  /** Whether the prerequisite of a selected REQUIRES relation is still in its target's draft. */
+  /**
+   * Whether the prerequisite of a selected REQUIRES relation is still in its target's draft. When
+   * not, the view shows the pending removal with «Deshacer»; the arrow stays until the rule is
+   * saved.
+   */
   readonly requiresInDraft = computed(() => {
     const relation = this.selectedRelation();
     if (relation?.kind !== 'requires') return false;
@@ -1560,21 +1921,28 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return !!draft && draftLeafIds(draft).includes(relation.sourceId);
   });
 
+  /** Name of the selected relation's target node. The current template does not bind it. */
   readonly requiresTargetName = computed(() => {
     const relation = this.selectedRelation();
     return relation ? this.nameOf(relation.targetId) : '';
   });
 
+  /** Name of the selected relation's source node. The current template does not bind it. */
   readonly requiresSourceName = computed(() => {
     const relation = this.selectedRelation();
     return relation ? this.nameOf(relation.sourceId) : '';
   });
 
+  /** Whether the relation is the one in the relation view: a connection row's pressed state. */
   isSelectedRelation(relation: EditorRelation): boolean {
     return this.selectedRelationKey() === relation.key;
   }
 
-  /** A second press on the selected row closes the editor, as the pressed state says. */
+  /**
+   * A row of «Conexiones», or an arrow on the map: opens the relation view, closing a pending
+   * removal confirmation. A second press on the selected row closes the editor, as the pressed
+   * state says.
+   */
   selectRelation(relation: EditorRelation): void {
     if (this.isSelectedRelation(relation)) {
       this.closeEdgeEditor(true);
@@ -1586,7 +1954,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.announce('graphEditor.edge.opened', { text: this.relationText(relation) });
   }
 
-  /** Escape and «Cerrar»: back to the node's tabs; `returnFocus` puts focus on the row again. */
+  /**
+   * Escape and the view's back arrow: back to the node's tabs; `returnFocus` puts focus on the
+   * row again. Selecting a node or a unit also calls it, without moving focus.
+   */
   closeEdgeEditor(returnFocus: boolean): void {
     const key = this.selectedRelationKey();
     if (!key) return;
@@ -1595,13 +1966,18 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (returnFocus) this.focusAfterRender(`[data-relation-key="${CSS.escape(key)}"]`);
   }
 
+  /** Escape inside the relation view closes it, unless the removal confirmation is open. */
   onEdgeEditorKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || this.confirmRemoveRelation()) return;
     event.preventDefault();
     this.closeEdgeEditor(true);
   }
 
-  /** «Guardar» of an informational relation: its own label (blank falls back to the type) and visibility. */
+  /**
+   * «Guardar» of an informational relation: its own label (blank falls back to the type) and
+   * visibility, saved at once. A failure keeps what was typed and shows the error. Ignored for a
+   * REQUIRES relation, one without an id, or while a save is in flight.
+   */
   saveRelation(): void {
     const relation = this.selectedRelation();
     if (relation?.kind !== 'info' || !relation.relationId || this.edgeSaving()) return;
@@ -1622,11 +1998,19 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
+  /**
+   * «Eliminar relación» on an informational relation: asks first, since it is saved at once. A
+   * REQUIRES relation goes through `removeRequiresFromDraft` instead.
+   */
   requestRemoveRelation(): void {
     if (this.selectedRelation()?.kind === 'info') this.confirmRemoveRelation.set(true);
   }
 
-  /** Removes exactly that informational relation, never every connection between the pair. */
+  /**
+   * Confirmation of the removal modal. Removes exactly that informational relation, never every
+   * connection between the pair, without waiting for any «Guardar». On success the view closes;
+   * a failure keeps it open with the error.
+   */
   removeRelation(): void {
     this.confirmRemoveRelation.set(false);
     const relation = this.selectedRelation();
@@ -1640,6 +2024,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         this.edgeSaving.set(false);
         this.selectedRelationKey.set(null);
         this.announce('graphEditor.edge.removed', { text });
+        // No element of the current template has this id (the relation list is gone), so this
+        // moves focus nowhere.
         this.focusAfterRender('#graph-relations-heading');
       },
       () => {
@@ -1649,7 +2035,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  /** «Editar regla completa»: the target owns the prerequisite, so its rule tab opens. */
+  /** «Editar regla» of a REQUIRES relation: the target owns the prerequisite, so its rule opens. */
   editRequiresRule(): void {
     const relation = this.selectedRelation();
     if (relation?.kind !== 'requires') return;
@@ -1657,8 +2043,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   /**
-   * «Quitar del borrador»: takes the prerequisite out of the target's draft only. Nothing is saved
-   * here; the teacher confirms it with «Guardar regla» on the target's rule, which opens.
+   * «Eliminar relación» on a REQUIRES relation: takes the prerequisite out of the target's draft
+   * only, keeping the draft from before in `beforeRemoval` for «Deshacer». Nothing is saved here:
+   * the view stays on the relation as pending removal, and the arrow goes once the teacher saves
+   * the target's rule with «Guardar».
    */
   removeRequiresFromDraft(): void {
     const relation = this.selectedRelation();
@@ -1670,14 +2058,23 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.announce('graphEditor.edge.pendingTitle');
   }
 
-  /** The rule's draft right before «Eliminar relación», so «Deshacer» puts it back exactly. */
+  /**
+   * The rule's draft right before «Eliminar relación», so «Deshacer» puts it back exactly. Keyed by
+   * relation and only one deep: the last removal is the one that can be restored exactly.
+   */
   private readonly beforeRemoval = signal<{ key: string; draft: RequirementDraft } | null>(null);
 
-  /** «Deshacer»: the prerequisite goes back into its rule's draft, so nothing is removed. */
+  /**
+   * «Deshacer»: the prerequisite goes back into its rule's draft, so nothing is removed. With the
+   * snapshot of this relation the exact draft from before returns, subgroup included, dropping
+   * later edits to that rule. Without one the prerequisite is added to the root again, if the
+   * policy still allows it; a refusal is announced and changes nothing. Never calls the store.
+   */
   undoRemoveRequires(): void {
     const relation = this.selectedRelation();
     if (relation?.kind !== 'requires') return;
     const draft = this.drafts().get(relation.targetId) ?? this.savedDraftOf(relation.targetId);
+    // Already back in the rule: nothing to undo.
     if (!draft || draftLeafIds(draft).includes(relation.sourceId)) return;
     const before = this.beforeRemoval();
     this.beforeRemoval.set(null);
@@ -1686,6 +2083,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.announce('graphEditor.edge.undone');
       return;
     }
+    // No snapshot for this relation (removed from the rule tab, or another removal since).
     const verdict = this.policy()(
       { kind: 'node', id: relation.targetId },
       { kind: 'node', id: relation.sourceId },
@@ -1705,6 +2103,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.announce('graphEditor.edge.undone');
   }
 
+  /**
+   * Opens a node's «Desbloqueo» from the relation view: selects it, closes the relation view and
+   * the popover, and focuses the panel heading.
+   */
   private openRuleOf(ownerId: string): void {
     this.selectedId.set(ownerId);
     this.selectedRelationKey.set(null);
@@ -1714,12 +2116,17 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.focusAfterRender('#graph-panel-title');
   }
 
+  /** Shows a failed save or removal of a relation under its fields and in the alert region. */
   private failEdge(key: string): void {
     const message = this.i18n.t(key);
     this.edgeError.set(message);
     this.liveAlert.set(message);
   }
 
+  /**
+   * Focuses the first element inside the page that matches `selector` once the next render has
+   * run, so an element that is about to appear exists; when none matches, focus does not move.
+   */
   private focusAfterRender(selector: string): void {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
       injector: this.injector,
@@ -1730,17 +2137,23 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   // Leaving with unsaved rule drafts: the shared unsaved-changes guard asks this page.
   // ---------------------------------------------------------------------------------------------
 
+  /** Opens the leave confirmation («Descartar y salir» or «Seguir editando»). */
   readonly confirmLeave = signal(false);
+  /** The answer the router waits for, shared by repeated guard calls while the modal is open. */
   private leaveDecision?: Promise<boolean>;
+  /** Settles `leaveDecision` from the modal. */
   private leaveResolver?: (leave: boolean) => void;
 
+  /** The modal's text, with the names of every node that has a rule draft. */
   readonly leaveMessage = computed(() =>
     this.i18n.t('graphEditor.leave.message', { names: this.dirtyNames().join(', ') }),
   );
 
   /**
-   * Leaving keeps nothing: with drafts, the teacher discards them or stays. Saving from here is
-   * not offered, since each owner's rule is saved and confirmed on its own.
+   * Asked by `unsavedChangesGuard` on any navigation away. Leaving keeps nothing: with drafts, the
+   * teacher discards them or stays. Saving from here is not offered, since each owner's rule is
+   * saved and confirmed on its own. Without rule drafts it answers `true` at once; unsaved
+   * «Datos» changes are not guarded.
    */
   canLeave(): boolean | Promise<boolean> {
     if (this.drafts().size === 0) return true;
@@ -1751,6 +2164,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return this.leaveDecision;
   }
 
+  /**
+   * The leave modal's answer: leaving drops every draft and lets the navigation through; staying
+   * keeps them and cancels it. The settled answer is forgotten, so a later navigation asks afresh.
+   */
   resolveLeave(leave: boolean): void {
     this.confirmLeave.set(false);
     if (leave) this.drafts.set(new Map());
@@ -1768,14 +2185,17 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   /** Assertive region: refusals and failures. */
   readonly liveAlert = signal('');
 
+  /** Writes a translated message to the polite region. */
   private announce(key: string, params?: Record<string, string | number>): void {
     this.liveStatus.set(this.i18n.t(key, params));
   }
 
+  /** A policy refusal in words: popover rows, invalid notes and refused relation options. */
   protected reasonText(reasons: readonly PrerequisiteRejection[]): string {
     return describePrerequisiteRejection(reasons, (key, params) => this.i18n.t(key, params));
   }
 
+  /** Translated node type («Desafío práctico»); empty for a node without a type. */
   protected typeLabel(activity: EditorNode): string {
     return activity.type ? this.i18n.t(NODE_TYPE_LABEL[activity.type]) : '';
   }

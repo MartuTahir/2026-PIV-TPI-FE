@@ -11,9 +11,14 @@ export type RegionAccent = 'primary' | 'secondary' | 'success' | 'gold' | 'warni
 export interface RegionTheme {
   /** Decorative glyph; the region's name always carries the meaning. */
   readonly icon: string;
+  /** Accent of the region's border and tint, set on the region as `data-accent`. */
   readonly accent: RegionAccent;
 }
 
+/**
+ * Theme of every stored biome. Typed as a full `Record<Biome, …>`, so a new biome without a theme
+ * fails to compile.
+ */
 const THEMES: Record<Biome, RegionTheme> = {
   Forest: { icon: '🌲', accent: 'success' },
   Desert: { icon: '🏜️', accent: 'gold' },
@@ -31,13 +36,18 @@ const THEMES: Record<Biome, RegionTheme> = {
 /** A region without a biome stays neutral: it is still a place on the map, just untinted. */
 const NEUTRAL: RegionTheme = { icon: '🗺️', accent: 'neutral' };
 
+/**
+ * Theme of a region by its stored biome. A missing biome, or a value the front end does not know,
+ * falls back to the neutral theme.
+ */
 export function regionThemeOf(biome: Biome | undefined): RegionTheme {
   return (biome && THEMES[biome]) ?? NEUTRAL;
 }
 
 /**
  * Glyph of a node card by its stored type. Only the type decides it: a node without
- * prerequisites is a possible entry point, never an assumed «start».
+ * prerequisites is a possible entry point, never an assumed «start». A missing or unknown type
+ * gets a plain diamond.
  */
 export function nodeGlyphOf(type: NodeType | undefined): string {
   switch (type) {

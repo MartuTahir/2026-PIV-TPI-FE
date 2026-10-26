@@ -22,7 +22,9 @@ export type RequirementOwner = 'node' | 'section';
 
 /** A node of the canvas: one prerequisite the rule can name. */
 export interface RequirementItem {
+  /** Node id, as a rule leaf names it. */
   readonly id: string;
+  /** Display name of the node. */
   readonly name: string;
   /** The shared policy allows it as a new prerequisite of the owner. */
   readonly eligible: boolean;
@@ -36,8 +38,11 @@ export interface RequirementItem {
 
 /** A unit of the canvas: a big shape with its nodes inside. */
 export interface RequirementUnit {
+  /** Section id, as a unit rule leaf names it. */
   readonly id: string;
+  /** Display name of the unit or zone. */
   readonly name: string;
+  /** 0-based position in course order, zones included right after their unit. */
   readonly order: number;
   /** A unit rule may require this unit. Always false for a node owner. */
   readonly eligible: boolean;
@@ -51,18 +56,26 @@ export interface RequirementUnit {
 
 /** What the canvas draws for one owner, or `null` when the owner is not in the roadmap. */
 export interface RequirementCanvas {
+  /** Name of the node or unit whose rule is being edited. */
   readonly ownerName: string;
+  /** Every unit and zone of the course, once each, in course order. */
   readonly units: readonly RequirementUnit[];
   /** Owner unit, when the owner is a node. */
   readonly ownerUnitId?: string;
 }
 
+/**
+ * Verdict of the owner itself. The policy is not asked, so the owner's entry carries `self` alone,
+ * without the other reasons the policy could add (`optional`, for instance).
+ */
 const SELF: PrerequisiteVerdict = { allowed: false, reasons: ['self'] };
 
 /**
  * Builds the canvas of a node or a unit. Both owners see every unit of the course (subsections
  * included, once each); a node owner sees every editable node as a target, a unit owner every unit.
  * The owner is shown but never selectable. `connections` feed the cycle check of the policy.
+ * Returns null when the owner is not in the roadmap, or when a node owner is a boundary or untyped
+ * node.
  */
 export function requirementCanvasOf(
   sections: readonly Section[],
@@ -99,6 +112,7 @@ export function requirementCanvasOf(
   const ownerUnit = all.find(section => section.activities.some(node => node.id === ownerId));
   const ownerNode = ownerUnit?.activities.find(node => node.id === ownerId);
   if (!ownerUnit || !ownerNode || !isEditableActivity(ownerNode)) return null;
+  // Counts across units so every item has one course-wide index, the order draftToRule sorts by.
   let position = 0;
   return {
     ownerName: ownerNode.name,
@@ -152,14 +166,19 @@ export function canvasVerdictOf(
   return id => verdicts.get(id) ?? { allowed: false, reasons: ['missing'] };
 }
 
-/** The items of a canvas in course order, the owner included: used to look names and positions up. */
+/**
+ * The items of a canvas in course order, the owner included: used to look names and positions up.
+ * Empty for a unit owner's canvas, whose units carry no items.
+ */
 export function requirementItemsOf(canvas: RequirementCanvas): RequirementItem[] {
   return canvas.units.flatMap(unit => unit.items);
 }
 
-/** Dictionary keys the summary needs; the caller translates them. */
+/** Words the summary needs, already translated by the caller. */
 export interface RequirementWords {
+  /** Joins the operands of an AND group, e.g. «y». */
   readonly and: string;
+  /** Joins the operands of an OR group, e.g. «o». */
   readonly or: string;
   /** Text of a group minimum, e.g. `200 XP`. */
   readonly xp: (minXp: number) => string;
@@ -172,38 +191,56 @@ export interface RequirementWords {
 
 /** A node or unit required: a leaf of the draft. */
 export interface RequirementLeafDraft {
+  /** Tells a leaf from a group in a {@link RequirementDraftNode}. */
   readonly kind: 'leaf';
+  /**
+   * Id of the required node or unit. It may be one the policy now refuses or the canvas no longer
+   * knows: {@link draftFromRule} keeps such saved leaves so the screen can show and remove them.
+   */
   readonly itemId: string;
 }
 
 /** A group of the draft: its own AND / OR, its own minimum XP and its operands. */
 export interface RequirementGroupDraft {
+  /** Tells a group from a leaf in a {@link RequirementDraftNode}. */
   readonly kind: 'group';
+  /** Unique in the draft and never 0, the root's id; the next one is {@link lastGroupId} + 1. */
   readonly id: number;
+  /** How the operands combine; with fewer than two operands {@link draftToRule} saves `AND`. */
   readonly op: PrerequisiteMode;
   /** Minimum XP still as typed; empty means none. */
   readonly minXpText: string;
+  /** Leaves and nested groups, in the order the teacher arranged them. */
   readonly operands: readonly RequirementDraftNode[];
 }
 
+/** One operand of the draft: a required element or a nested group. */
 export type RequirementDraftNode = RequirementLeafDraft | RequirementGroupDraft;
 
 /** Root of the draft: the group the backend receives, `id` 0 and never removable. */
 export interface RequirementDraft {
+  /** How the root's operands combine. */
   readonly op: PrerequisiteMode;
+  /** Minimum XP of the whole rule, still as typed: empty means none, `0` is an explicit minimum. */
   readonly minXpText: string;
+  /** What the rule requires besides its minimum XP; empty when it requires no element. */
   readonly operands: readonly RequirementDraftNode[];
 }
 
-/** Points to something of the draft that is marked, so a new group can wrap it. */
+/**
+ * Points to something of the draft that is marked, so a new group can wrap it: a leaf by its
+ * element id, a group by its group id.
+ */
 export type RequirementRef =
   | { readonly kind: 'leaf'; readonly itemId: string }
   | { readonly kind: 'group'; readonly groupId: number };
 
+/** A draft that requires nothing: an AND root without operands or minimum XP. */
 export function emptyRequirementDraft(): RequirementDraft {
   return { op: 'AND', minXpText: '', operands: [] };
 }
 
+/** A draft leaf requiring the node or unit with this id. */
 export function requirementLeaf(itemId: string): RequirementLeafDraft {
   return { kind: 'leaf', itemId };
 }
@@ -227,7 +264,10 @@ export function draftHasLeaf(draft: RequirementDraft, itemId: string): boolean {
   return draftLeafIds(draft).includes(itemId);
 }
 
-/** Adds an element to the root when it is not required yet. */
+/**
+ * Adds an element to the root when it is not required yet; returns the same draft when it already
+ * is, in the root or inside a group.
+ */
 export function addDraftLeaf(draft: RequirementDraft, itemId: string): RequirementDraft {
   if (draftHasLeaf(draft, itemId)) return draft;
   return { ...draft, operands: [...draft.operands, requirementLeaf(itemId)] };
@@ -235,7 +275,8 @@ export function addDraftLeaf(draft: RequirementDraft, itemId: string): Requireme
 
 /**
  * Removes an element wherever it is. A group left with nothing goes too, so an empty group never
- * reaches the backend.
+ * reaches the backend. Groups that were already empty stay, and an id the draft does not require
+ * leaves an equal copy.
  */
 export function removeDraftLeaf(draft: RequirementDraft, itemId: string): RequirementDraft {
   const prune = (node: RequirementDraftNode): RequirementDraftNode | null => {
@@ -259,7 +300,7 @@ export function toggleDraftLeaf(draft: RequirementDraft, itemId: string): Requir
   return draftHasLeaf(draft, itemId) ? removeDraftLeaf(draft, itemId) : addDraftLeaf(draft, itemId);
 }
 
-/** The highest group id in use, so the next group can be numbered after it. */
+/** The highest group id in use, so the next group can be numbered after it; 0 with no groups. */
 export function lastGroupId(draft: RequirementDraft): number {
   let max = 0;
   const visit = (node: RequirementDraftNode): void => {
@@ -275,16 +316,22 @@ export function lastGroupId(draft: RequirementDraft): number {
 export interface RequirementGroupView {
   /** 0 for the root; every other group carries its own id. */
   readonly id: number;
+  /** How the group's operands combine, as stored in the draft. */
   readonly op: PrerequisiteMode;
+  /** The group's minimum XP as typed, valid or not. */
   readonly minXpText: string;
+  /** 0 for the root, one more per level of nesting: the template's indentation. */
   readonly depth: number;
+  /** Leaves directly in this group, in draft order, with the name `nameOf` gave. */
   readonly leaves: readonly { readonly id: string; readonly name: string }[];
+  /** Groups directly in this group, by id and the label `labelOf` gave. */
   readonly groups: readonly { readonly id: number; readonly label: string }[];
 }
 
 /**
  * The root and every group below it, depth first, flattened so the template can list them with an
  * indentation. Groups are shown by reference inside their parent (`Grupo 2`), never repeated.
+ * The root always comes first, so the list is never empty.
  */
 export function requirementGroupViews(
   draft: RequirementDraft,
@@ -323,7 +370,11 @@ export function requirementGroupViews(
 /**
  * Wraps what is marked in a new group with the given operator. What a marked group contains is
  * not taken apart again: the whole group moves, so a group inside another one nests the way the
- * teacher sees it. Returns the draft unchanged when nothing is marked.
+ * teacher sees it. Returns the draft unchanged when nothing is marked, or when no ref matches an
+ * operand. The new group goes at the end of the root, holding the moved operands in draft order.
+ *
+ * @param refs Leaves and groups to wrap; a leaf marked inside a marked group moves with its group.
+ * @param groupId Id for the new group, normally {@link lastGroupId} + 1.
  */
 export function groupMarkedOperands(
   draft: RequirementDraft,
@@ -336,6 +387,8 @@ export function groupMarkedOperands(
   if (leafIds.size === 0 && groupIds.size === 0) return draft;
   const moved: RequirementDraftNode[] = [];
 
+  // Pushes the marked operands to `moved` and returns what stays. An unmarked group with nothing
+  // left is dropped, one that was already empty included.
   const partition = (operands: readonly RequirementDraftNode[]): RequirementDraftNode[] =>
     operands.flatMap<RequirementDraftNode>(operand => {
       if (operand.kind === 'leaf') {
@@ -359,7 +412,10 @@ export function groupMarkedOperands(
   };
 }
 
-/** Removes a group, leaving its operands where it was, so nothing the teacher chose is lost. */
+/**
+ * Removes a group, leaving its operands where it was, so nothing the teacher chose is lost. The
+ * root (0) cannot be dissolved: it and an unknown id leave an equal copy.
+ */
 export function dissolveDraftGroup(draft: RequirementDraft, groupId: number): RequirementDraft {
   const visit = (node: RequirementDraftNode): RequirementDraftNode[] => {
     if (node.kind === 'leaf') return [node];
@@ -369,7 +425,7 @@ export function dissolveDraftGroup(draft: RequirementDraft, groupId: number): Re
   return { ...draft, operands: draft.operands.flatMap(visit) };
 }
 
-/** Groups available to wrap: every group but the root. */
+/** Groups available to wrap: every group but the root, depth first (a parent before its groups). */
 export function draftGroupIds(draft: RequirementDraft): number[] {
   const ids: number[] = [];
   const visit = (node: RequirementDraftNode): void => {
@@ -381,7 +437,7 @@ export function draftGroupIds(draft: RequirementDraft): number[] {
   return ids;
 }
 
-/** Sets the operator of the root (0) or of one of its groups. */
+/** Sets the operator of the root (0) or of one of its groups; an unknown id changes nothing. */
 export function setDraftOp(
   draft: RequirementDraft,
   groupId: number,
@@ -399,7 +455,10 @@ export function setDraftOp(
   return { ...draft, operands: draft.operands.map(visit) };
 }
 
-/** Types the minimum XP of the root (0) or of a group; parsing happens when the rule is built. */
+/**
+ * Types the minimum XP of the root (0) or of a group; parsing happens when the rule is built, so
+ * any text is stored as is. An unknown id changes nothing.
+ */
 export function setDraftMinXp(
   draft: RequirementDraft,
   groupId: number,
@@ -419,7 +478,8 @@ export function setDraftMinXp(
 
 /**
  * Groups whose minimum XP is typed but is not a whole number of zero or more; empty means none
- * and is fine. Saving waits until they are fixed or cleared.
+ * and is fine, and `0` is valid. Saving waits until they are fixed or cleared. Ids come root (0)
+ * first, then depth first.
  */
 export function invalidMinXpGroupIds(draft: RequirementDraft): number[] {
   const invalid: number[] = [];
@@ -436,7 +496,10 @@ export function invalidMinXpGroupIds(draft: RequirementDraft): number[] {
   return invalid;
 }
 
-/** The minimum XP of a group as typed, or undefined when it is empty or invalid. */
+/**
+ * The minimum XP of a group as typed, or undefined when it is empty or invalid. `0` stays 0: an
+ * explicit minimum is kept in the rule even though it asks for nothing.
+ */
 function draftMinXp(text: string): number | undefined {
   const typed = parseMinXp(text);
   return typed !== undefined && isValidMinXp(typed) ? typed : undefined;
@@ -445,12 +508,20 @@ function draftMinXp(text: string): number | undefined {
 /**
  * The rule the backend receives: leaves sorted by `orderOf` (course order), a group with a single
  * operand as `AND` (there is nothing to combine) and every typed minimum XP. Groups the teacher
- * left empty never exist here: they are dropped instead of being sent.
+ * left empty directly in the root never exist here: they are dropped instead of being sent, even
+ * when they carry a minimum XP. An empty group nested deeper is kept, and `validateRule` would
+ * report it. An invalid typed minimum is left out, so callers check {@link invalidMinXpGroupIds}
+ * before saving. Leaves the policy refuses are converted like any other;
+ * {@link invalidDraftLeafIds} is the save-boundary check for them.
+ *
+ * @param orderOf Course position of an element; the default keeps the leaves in draft order.
+ *   Either way, the groups of a parent follow its leaves, in draft order.
  */
 export function draftToRule(
   draft: RequirementDraft,
   orderOf: (itemId: string) => number = () => 0,
 ): RuleGroup {
+  /** The operands of one group, converted and sorted. */
   const build = (operands: readonly RequirementDraftNode[]): RuleNode[] => {
     const nodes = operands.flatMap<RuleNode>(operand =>
       operand.kind === 'leaf'
@@ -464,19 +535,27 @@ export function draftToRule(
             ),
           ],
     );
+    // Course order makes the saved rule independent of click order; the sort is stable, so groups
+    // (all ranked last) keep the order the teacher gave them.
     return nodes.sort((a, b) => {
       const left = isRuleGroup(a) ? Number.MAX_SAFE_INTEGER : orderOf(a.elementId);
       const right = isRuleGroup(b) ? Number.MAX_SAFE_INTEGER : orderOf(b.elementId);
       return left - right;
     });
   };
+  // Only the root's direct groups are filtered; an empty root is valid and clears the rule.
   const operands = build(draft.operands).filter(
     operand => !isRuleGroup(operand) || operand.operands.length > 0,
   );
   return groupOf(draft.op, operands, draftMinXp(draft.minXpText), operands.length);
 }
 
-/** A group with its minimum; a single operand keeps `AND`, since there is nothing to combine. */
+/**
+ * A group with its minimum; a single operand keeps `AND`, since there is nothing to combine.
+ *
+ * @param count Operands that decide whether `op` matters: the draft's for a nested group, those
+ *   left after dropping empty groups for the root.
+ */
 function groupOf(
   op: PrerequisiteMode,
   operands: RuleNode[],
@@ -491,6 +570,11 @@ function groupOf(
  * Reads a saved rule into the draft without losing anything: a leaf the policy no longer allows,
  * or one the canvas does not know at all, stays in the draft where it was and is reported in
  * `invalid`, so the screen shows it as removable and the save boundary refuses to resend it.
+ * Saved groups without leaves are the one thing dropped, since they require nothing. Group ids are
+ * numbered from 1 in the order groups finish (inner ones first): unique, not positional.
+ *
+ * @param allowed Ids the policy accepts for this owner; every other leaf is reported in `invalid`,
+ *   once each, in the order it appears.
  */
 export function draftFromRule(
   rule: RuleGroup,
@@ -498,6 +582,7 @@ export function draftFromRule(
 ): { draft: RequirementDraft; invalid: string[] } {
   const invalid: string[] = [];
   let nextId = 0;
+  /** The draft operands of one saved group; a group is numbered once its children are built. */
   const build = (operands: readonly RuleNode[]): RequirementDraftNode[] =>
     operands.flatMap<RequirementDraftNode>(operand => {
       if (!isRuleGroup(operand)) {
@@ -548,13 +633,18 @@ export type BatchApplyMode = 'active' | 'and' | 'or';
 
 /** One refused element of a batch with every reason the policy gave. */
 export interface BatchRejection {
+  /** The refused node or unit. */
   readonly id: string;
+  /** Never empty; the first one is the primary reason. */
   readonly reasons: readonly PrerequisiteRejection[];
 }
 
+/** Outcome of {@link applyCandidateBatch}: the new draft, or why nothing was applied. */
 export type BatchApplyResult =
   | {
+      /** The batch was applied, possibly as a no-op. */
       readonly ok: true;
+      /** The draft with the batch applied, or the same draft when nothing new was left to add. */
       readonly draft: RequirementDraft;
       /** Elements the draft did not have yet, in batch order. */
       readonly added: readonly string[];
@@ -562,8 +652,14 @@ export type BatchApplyResult =
       readonly groupId?: number;
     }
   | {
+      /** Nothing was applied: the caller keeps its current draft. */
       readonly ok: false;
+      /**
+       * `rejected`: the policy refused at least one element; `group-missing`: the target group is
+       * gone; `empty`: nothing was marked.
+       */
       readonly cause: 'rejected' | 'group-missing' | 'empty';
+      /** Every refused element with its reasons; empty unless `cause` is `rejected`. */
       readonly rejected: readonly BatchRejection[];
     };
 
@@ -577,7 +673,10 @@ export function draftHasGroup(draft: RequirementDraft, groupId: number): boolean
   return groupId === 0 || draftGroupIds(draft).includes(groupId);
 }
 
-/** Appends operands to the root (0) or to one group, leaving every other group untouched. */
+/**
+ * Appends operands to the root (0) or to one group, leaving every other group untouched. An
+ * unknown group id appends nothing; callers check {@link draftHasGroup} first.
+ */
 function appendToGroup(
   draft: RequirementDraft,
   groupId: number,
@@ -596,8 +695,12 @@ function appendToGroup(
 
 /**
  * Creates an empty group inside the root (0) or another group, so the teacher can fill it next.
- * The caller makes it the active group. An empty group without XP is dropped by
- * {@link draftToRule}, so leaving it empty never sends an empty group to the backend.
+ * The caller makes it the active group. An empty group directly in the root is dropped by
+ * {@link draftToRule}, even with a minimum XP, so leaving it empty never sends an empty group to
+ * the backend; one created inside a subgroup is not dropped. Nesting depth is not checked here.
+ * Returns null when `parentId` is not a group of the draft.
+ *
+ * @param op Operator of the new group; `OR` by default, the «Cualquiera» subgroup of the screens.
  */
 export function addEmptyDraftGroup(
   draft: RequirementDraft,
@@ -622,6 +725,11 @@ export function addEmptyDraftGroup(
  * group that no longer exists rejects it too. Elements already required anywhere in the draft are
  * skipped, so applying twice never duplicates a leaf; when nothing new is left the draft is
  * returned unchanged. `and` / `or` wrap the new elements in a new group inside the active one.
+ * Checks run in order: an empty batch, then policy refusals, then the target group.
+ *
+ * @param batch Marked ids in marking order; repeats count once.
+ * @param groupId The active group, 0 for the root.
+ * @param verdictOf The policy for the current owner, e.g. {@link canvasVerdictOf}.
  */
 export function applyCandidateBatch(
   draft: RequirementDraft,
@@ -654,7 +762,10 @@ export function applyCandidateBatch(
   return { ok: true, draft: appendToGroup(draft, groupId, [group]), added, groupId: created };
 }
 
-/** A typed minimum the summary mentions: only a positive one, since 0 asks for nothing. */
+/**
+ * A typed minimum the summary mentions: only a positive one, since 0 asks for nothing (the rule
+ * still keeps an explicit 0, see {@link draftMinXp}). Undefined for empty or invalid text.
+ */
 function summaryXp(text: string): number | undefined {
   const xp = draftMinXp(text);
   return xp !== undefined && xp > 0 ? xp : undefined;
@@ -663,13 +774,18 @@ function summaryXp(text: string): number | undefined {
 /**
  * The rule in words, as the screen shows it: `A y (B o C) · 200 XP`. A group inside another one
  * goes in parentheses; its minimum follows it, since it is one more condition of that group.
- * Returns an empty string when nothing is required.
+ * Returns an empty string when nothing is required, and the root minimum alone when it is the only
+ * condition. Groups read as the draft stores them, not sorted or pruned like the saved rule.
  */
 export function requirementSummary(
   draft: RequirementDraft,
   nameOf: (itemId: string) => string,
   words: RequirementWords,
 ): string {
+  /**
+   * One operand in words. The root's operands start at `depth` 1, so every group with two or more
+   * operands gets parentheses; the root itself is joined below without them.
+   */
   const render = (node: RequirementDraftNode, depth: number): string => {
     if (node.kind === 'leaf') return nameOf(node.itemId);
     const parts = node.operands.map(operand => render(operand, depth + 1));
@@ -690,7 +806,7 @@ export function requirementSummary(
 
 /**
  * A `returnUrl` the screen may send the teacher back to: an app path, never another site. A
- * protocol-relative address (`//evil.test`) is rejected too.
+ * protocol-relative address (`//evil.test`) is rejected too, and so are null, undefined and ''.
  */
 export function isInternalUrl(value: string | null | undefined): value is string {
   return !!value && value.startsWith('/') && !value.startsWith('//');
