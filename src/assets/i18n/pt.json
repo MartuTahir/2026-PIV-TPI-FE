@@ -20555,7 +20555,18 @@
     "removeConfirmAria": "Confirmar a exclusão do nó {{ name }}",
     "removeConfirm": "Excluir nó",
     "editHtml": "Editar código",
-    "editHtmlAria": "Editar o código HTML de «{{ name }}»"
+    "editHtmlAria": "Editar o código HTML de «{{ name }}»",
+    "editQuestions": "Editar perguntas",
+    "editQuestionsAria": "Editar as perguntas do questionário «{{ name }}»",
+    "editChallenge": "Editar desafio",
+    "help": {
+      "editQuestions": {
+        "title": "Editar perguntas",
+        "step1": "«Editar perguntas» abre o questionário deste desafio para alterar as suas perguntas.",
+        "step2": "Você pode fazer isso em rascunho ou publicado, mesmo que já tenha tentativas: o que você salvar vira uma versão nova.",
+        "step3": "As tentativas em andamento e as entregues mantêm a sua versão e a sua nota; só um desafio arquivado não pode mais ser editado."
+      }
+    }
   },
   "islandCard": {
     "zoneOf": "🌀 Zona {{ name }}",

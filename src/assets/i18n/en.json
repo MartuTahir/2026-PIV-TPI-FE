@@ -20551,7 +20551,18 @@
     "removeConfirmAria": "Confirm deleting the node {{ name }}",
     "removeConfirm": "Delete node",
     "editHtml": "Edit code",
-    "editHtmlAria": "Edit the HTML code of «{{ name }}»"
+    "editHtmlAria": "Edit the HTML code of «{{ name }}»",
+    "editQuestions": "Edit questions",
+    "editQuestionsAria": "Edit the questions of the quiz «{{ name }}»",
+    "editChallenge": "Edit challenge",
+    "help": {
+      "editQuestions": {
+        "title": "Edit questions",
+        "step1": "“Edit questions” opens this challenge's quiz so you can change its questions.",
+        "step2": "You can do it in draft or published, even if it already has attempts: what you save becomes a new version.",
+        "step3": "Attempts in progress and submitted ones keep their version and grade; only an archived challenge can no longer be edited."
+      }
+    }
   },
   "islandCard": {
     "zoneOf": "🌀 Zone of {{ name }}",

@@ -133,6 +133,19 @@
                   {{ 'roadmapNodes.editHtml' | t }}
                 </generic-button>
               }
+              @if (
+                node?.type === 'theoretical-challenge' && node?.challengeId && canAuthorChallenges()
+              ) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'roadmapNodes.editQuestionsAria' | t: { name: titleOf(row) }"
+                  (click)="editQuestions(node!)"
+                >
+                  {{ 'roadmapNodes.editQuestions' | t }}
+                </generic-button>
+                <app-help-hint [topic]="help.editQuestions" />
+              }
               <generic-button
                 variant="ghost"
                 size="sm"
@@ -140,7 +153,7 @@
                 [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
                 (click)="edit(row)"
               >
-                {{ 'courseBuilder.edit' | t }}
+                {{ (node?.challengeId ? 'roadmapNodes.editChallenge' : 'courseBuilder.edit') | t }}
               </generic-button>
               <generic-button
                 variant="danger"

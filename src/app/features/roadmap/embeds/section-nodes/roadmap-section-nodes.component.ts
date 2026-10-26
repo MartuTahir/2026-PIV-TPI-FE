@@ -36,6 +36,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -119,6 +120,7 @@ import {
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 import type { SectionResource } from './section-resource';
+import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import { DragAutoScrollService } from './drag-auto-scroll.service';
 
 interface Editing extends Pick<
@@ -233,6 +235,7 @@ export type ResourceTarget = 'file' | 'html';
   imports: [
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
+    HelpHintComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
     RulesWizardComponent,
@@ -302,6 +305,7 @@ export class RoadmapSectionNodesComponent {
   readonly aiEnabled = input(true);
   /** Whether the dialog may start the challenge authoring flow this page cannot complete for GESTOR. */
   readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
+  protected readonly help = ROADMAP_HELP_TOPICS;
   /** Emitted when a challenge node is clicked (typically by a student). */
   readonly openChallenge = output<Activity>();
 
@@ -1220,6 +1224,17 @@ export class RoadmapSectionNodesComponent {
   editRichContent(row: NodeRow, format: 'html' | 'markdown'): void {
     this.edit(row);
     this.editing.update(editing => (editing ? { ...editing, richContentFormat: format } : null));
+  }
+
+  /**
+   * Opens the question editor of the theoretical challenge behind a node, coming back to this page.
+   * @param node the theoretical challenge node of the row
+   */
+  editQuestions(node: EditableActivity): void {
+    if (!node.challengeId) return;
+    void this.router.navigate(['/challenges/theoretical/authoring', node.challengeId], {
+      queryParams: { edit: 1, returnUrl: this.router.url },
+    });
   }
 
   /** Rules of the node of the row; a resource without node becomes its reading node first. */

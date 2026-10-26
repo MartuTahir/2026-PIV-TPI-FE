@@ -20551,7 +20551,18 @@
     "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
     "removeConfirm": "Eliminar nodo",
     "editHtml": "Editar código",
-    "editHtmlAria": "Editar el código HTML de «{{ name }}»"
+    "editHtmlAria": "Editar el código HTML de «{{ name }}»",
+    "editQuestions": "Editar preguntas",
+    "editQuestionsAria": "Editar las preguntas del cuestionario «{{ name }}»",
+    "editChallenge": "Editar desafío",
+    "help": {
+      "editQuestions": {
+        "title": "Editar preguntas",
+        "step1": "«Editar preguntas» abre el cuestionario de este desafío para cambiar sus preguntas.",
+        "step2": "Podés hacerlo en borrador o publicado, aunque ya tenga intentos: lo que guardes queda como una versión nueva.",
+        "step3": "Los intentos en curso y entregados conservan su versión y su nota; solo un desafío archivado ya no se edita."
+      }
+    }
   },
   "islandCard": {
     "zoneOf": "🌀 Zona de {{ name }}",

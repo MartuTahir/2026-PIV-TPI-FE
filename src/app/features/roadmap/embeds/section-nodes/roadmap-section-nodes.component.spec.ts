@@ -2403,4 +2403,73 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     expect(document.body.textContent).toContain('Desafío de otra cátedra');
   });
+  describe('«Editar preguntas» of a theoretical challenge node', () => {
+    function questionsButton(fixture: Fixture): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        'generic-button[ariaLabel^="Editar las preguntas del cuestionario"], button[aria-label^="Editar las preguntas del cuestionario"]',
+      );
+    }
+
+    it('is offered next to the node of a theoretical challenge to a professor, with its help beside it', () => {
+      asProfessor();
+      const { fixture } = firstNodeWhere(
+        a => a.type === 'theoretical-challenge' && !!a.challengeId,
+      );
+
+      const button = questionsButton(fixture);
+
+      expect(button).not.toBeNull();
+      expect(button?.textContent).toContain('Editar preguntas');
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-help-hint')).not.toBeNull();
+    });
+
+    it('is not offered to who cannot author challenges', () => {
+      const { fixture } = firstNodeWhere(
+        a => a.type === 'theoretical-challenge' && !!a.challengeId,
+      );
+
+      expect(questionsButton(fixture)).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-help-hint')).toBeNull();
+    });
+
+    it('is not offered for a practical challenge node', () => {
+      asProfessor();
+      const { fixture, node } = firstNodeWhere(
+        a => a.type === 'practical-challenge' && !!a.challengeId,
+      );
+      const row = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('li')).find(
+        li => li.textContent?.includes(node.name),
+      );
+
+      expect(row).toBeDefined();
+      expect(row?.querySelector('button[aria-label^="Editar las preguntas"]')).toBeNull();
+      expect(row?.querySelector('app-help-hint')).toBeNull();
+    });
+
+    it('names the challenge node «Editar desafío» and keeps «Editar» for the other nodes', () => {
+      asProfessor();
+      const { fixture } = firstNodeWhere(
+        a => a.type === 'theoretical-challenge' && !!a.challengeId,
+      );
+
+      expect(buttonByText(fixture, 'Editar desafío')).toBeDefined();
+    });
+
+    it('opens the quiz editor on the challenge, in edit mode and with the way back', () => {
+      asProfessor();
+      const { fixture, node } = firstNodeWhere(
+        a => a.type === 'theoretical-challenge' && !!a.challengeId,
+      );
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.editQuestions(node);
+
+      expect(navigate.mock.calls[0]?.[0]).toEqual([
+        '/challenges/theoretical/authoring',
+        node.challengeId,
+      ]);
+      expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({ edit: 1 });
+      expect(navigate.mock.calls[0]?.[1]?.queryParams?.['returnUrl']).toBeDefined();
+    });
+  });
 });
