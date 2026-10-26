@@ -1,7 +1,6 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, signal } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { ApplicationRef, Component, input, output, signal } from '@angular/core';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -16,6 +15,7 @@ import { BehaviorSubject, NEVER, Observable, Subject, of, tap, throwError } from
 import { expect, it as vitestIt, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -4627,6 +4627,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       decidedAt: null,
       ...overrides,
     });
+    const settled = (): Promise<void> => TestBed.inject(ApplicationRef).whenStable();
     const renderCopilot = (
       files: { path: string; content: string }[] = [{ path: 'Main.java', content: MAIN }],
       overrides: Record<string, unknown> = {},
@@ -4728,6 +4729,120 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(diff.modified()).toBe(AFTER);
       expect(copilotApi.createOperation).not.toHaveBeenCalled();
       expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+    });
+
+    it('shows the discovered proposal when its 200 settles before the template files', async () => {
+      // The server answers the discovery read before the slower template/files read
+      // (see reload-0062b80e-server-requests.log). Use the real service and resource
+      // so the HTTP 200, the wire decoding and the seed ordering are genuine.
+      TestBed.resetTestingModule();
+      const files = signal<readonly { path: string; content: string }[] | undefined>(undefined);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        id: 'challenge-1',
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-1',
+      });
+      api.templateFiles.hasValue = (): boolean => files() !== undefined;
+      api.templateFiles.isLoading = (): boolean => files() === undefined;
+      api.templateFiles.value = (): unknown => files();
+      api.templateFiles.error = (): unknown => undefined;
+      TestBed.configureTestingModule({
+        imports: [TemplateAuthoringV2PageComponent],
+        providers: [
+          provideFakeLanguageCatalog(),
+          { provide: ToastService, useValue: toast },
+          { provide: ChallengeAuthoringService, useValue: api },
+          { provide: RubricAuthoringService, useValue: rubricApi },
+          { provide: LlmGradingRubricService, useValue: llmRubricApi },
+          { provide: ChallengeCalibrationService, useValue: calibrationApi },
+          { provide: CohortMembershipService, useValue: memberships },
+          { provide: CoursesService, useValue: coursesApi },
+          { provide: CourseCalibrationRunsService, useValue: calibrationRuns },
+          { provide: CourseGoldenSetsService, useValue: calibrationGoldenSets },
+          { provide: DRAFT_STORAGE, useValue: storage },
+          { provide: PermissionsService, useValue: permissionsStub },
+          { provide: AutoGradingStore, useValue: autoGradingStoreMock },
+          provideHttpClient(withInterceptors([caseConverterInterceptor])),
+          provideHttpClientTesting(),
+          provideRouter([]),
+          provideSpanishI18n(),
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: { queryParamMap: params.getValue() },
+              queryParamMap: params.asObservable(),
+            },
+          },
+        ],
+      });
+      TestBed.overrideComponent(TemplateAuthoringV2PageComponent, {
+        set: {
+          providers: [
+            ChallengeProvisioningPoller,
+            { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+          ],
+        },
+      });
+      TestBed.overrideComponent(MonacoEditorComponent, { set: { template: '', imports: [] } });
+      TestBed.overrideComponent(MonacoDiffEditorComponent, { set: { template: '', imports: [] } });
+      TestBed.overrideComponent(AutoGradingPageComponent, {
+        remove: { imports: [TestCardsSectionComponent, DryRunSectionComponent] },
+        add: { imports: [TestCardsSectionStubComponent, DryRunSectionStubComponent] },
+      });
+      TestBed.inject(AuthService).currentUser.set(null);
+      const http = TestBed.inject(HttpTestingController);
+
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+      TestBed.tick();
+      http
+        .expectOne('/api/practical-challenge/challenges/challenge-1/authoring/proposals/pending')
+        .flush({
+          proposal_id: 'proposal-1',
+          operation_id: 'operation-1',
+          challenge_id: 'challenge-1',
+          status: 'PENDING_REVIEW',
+          base_revision: 'rev-1',
+          snapshot_sha256: 'a'.repeat(64),
+          summary: 'Agrega una validación.',
+          operations: [
+            {
+              operation: 'MODIFY',
+              path: 'Main.java',
+              before_sha256: 'a'.repeat(64),
+              after_content: AFTER,
+            },
+          ],
+          created_at: '2026-10-23T00:00:00Z',
+          updated_at: '2026-10-23T00:00:00Z',
+          expires_at: '2099-10-23T00:00:00Z',
+          decided_at: null,
+        });
+      await settled();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.copilotRecoveryPending()).toBe(true);
+      expect(fixture.componentInstance.copilotPhase()).toBe('idle');
+
+      files.set([{ path: 'Main.java', content: MAIN }]);
+      TestBed.tick();
+      fixture.detectChanges();
+      await settled();
+
+      expect(fixture.componentInstance.copilotRecoveryPending()).toBe(false);
+      expect(fixture.componentInstance.copilotPhase()).toBe('ready');
+      expect(fixture.componentInstance.copilotOpen()).toBe(true);
+      expect(fixture.componentInstance.copilotPreviewPath()).toBe('Main.java');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="copilot-central-diff"]',
+        ),
+      ).not.toBeNull();
+      http.verify();
     });
 
     it('leaves the panel closed and the editor usable when discovery finds nothing', () => {

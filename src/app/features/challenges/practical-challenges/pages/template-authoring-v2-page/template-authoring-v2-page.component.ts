@@ -1281,6 +1281,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private copilotRevisionRefreshChallenge: string | undefined;
   private copilotAttempt = 0;
   private copilotUserId: string | null = null;
+  /**
+   * Challenge whose editor state was already cleared before its files were seeded.
+   * The clear must not repeat on every read while the files are still loading: it
+   * would cancel a pending-proposal discovery that answered first, as the server
+   * does on reload.
+   */
+  private preSeedResetFor: string | undefined;
   private copilotRecoveryStarted = false;
   /** True while a pending proposal must be discovered or a tracked operation revalidated. */
   readonly copilotRecoveryPending = signal(false);
@@ -2117,7 +2124,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     effect(() => {
       const id = this.challengeId();
       this.service.select(id);
-      if (this.seededFor() !== id) {
+      if (this.preSeedResetFor !== id) {
+        this.preSeedResetFor = id;
         this.seededFor.set(undefined);
         this.selectedPath.set(null);
         this.openPaths.set([]);
