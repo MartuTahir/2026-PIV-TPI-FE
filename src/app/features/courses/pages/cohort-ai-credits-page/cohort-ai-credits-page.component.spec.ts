@@ -108,20 +108,19 @@ describe('CohortAiCreditsPageComponent', () => {
     request(BASE + '/students').flush(students);
     await settle();
   }
-  it('shows the course credits with three main indicators, reserved as detail and no USD', async () => {
+  it('shows the course credits with three main indicators, without reserved nor USD', async () => {
     await load();
     const host = fixture.nativeElement as HTMLElement;
     expect(text()).toContain('Créditos del curso');
     for (const label of ['Asignados', 'Consumidos', 'Disponibles']) expect(text()).toContain(label);
-    expect(text()).toContain('Créditos reservados');
-    expect(text()).toContain('Disponibles = Asignados − Consumidos − Reservados');
+    expect(text()).not.toContain('Reservados');
     expect(text()).not.toMatch(/USD|US\$/);
     expect(text()).not.toContain('courseAiCredits.');
     expect(host.querySelector('app-back-link')).toBeNull();
     const helps = [...host.querySelectorAll('app-help-hint button')].map(button =>
       button.getAttribute('aria-label'),
     );
-    expect(helps).toEqual(['Ayuda: Créditos disponibles', 'Ayuda: Créditos reservados']);
+    expect(helps).toEqual(['Ayuda: Créditos disponibles']);
     const tabs = [...host.querySelectorAll<HTMLAnchorElement>('app-course-ai-section-nav a')];
     expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Consumo', 'Créditos']);
     expect(tabs[1].getAttribute('aria-current')).toBe('page');

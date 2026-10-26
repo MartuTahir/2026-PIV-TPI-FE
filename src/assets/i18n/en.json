@@ -13586,11 +13586,6 @@
         "step1": "Credits the student can use now.",
         "step2": "Consumed and reserved credits are already deducted.",
         "step3": "Seeing 0 does not always mean AI is blocked: it is checked each time it is used."
-      },
-      "aiReservedCredits": {
-        "title": "Reserved credits",
-        "step1": "Credits held while an AI operation is running or awaiting reconciliation.",
-        "step2": "They are not final consumption: they are confirmed or released when it finishes."
       }
     },
     "common": {
@@ -26526,9 +26521,7 @@
     "balance": {
       "title": "Course credits",
       "hint": "Current balance of every student account.",
-      "refreshFailed": "We could not update the credits. Showing the latest data received.",
-      "reservedTitle": "Reserved credits",
-      "equation": "Available = Allocated − Consumed − Reserved. It is computed with exact amounts, so the whole numbers shown may not add up exactly."
+      "refreshFailed": "We could not update the credits. Showing the latest data received."
     },
     "administration": {
       "title": "Manage credits",

@@ -197,6 +197,22 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(page.reasonError()).toBe('');
     expect(page.valid()).toBe(true);
   });
+  it('says an invalid amount as soon as it is typed, and an empty one only on review', async () => {
+    await create();
+    const page = draft();
+    page.credits.set('12.5');
+    fixture.detectChanges();
+    expect(page.amountError()).toContain('13 dígitos');
+    expect(page.valid()).toBe(false);
+    page.credits.set('');
+    fixture.detectChanges();
+    expect(page.amountError()).toBe('');
+    page.review();
+    expect(page.amountError()).toContain('13 dígitos');
+    page.credits.set('50000');
+    fixture.detectChanges();
+    expect(page.amountError()).toBe('');
+  });
   it('blocks "all" over 500 students and says why, instead of splitting the operation', async () => {
     await create();
     fixture.componentRef.setInput(

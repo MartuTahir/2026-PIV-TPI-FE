@@ -13573,11 +13573,6 @@
         "step1": "Créditos que o aluno pode usar agora.",
         "step2": "O consumo e as reservas já foram descontados.",
         "step3": "Ver 0 nem sempre impede o uso da IA: a disponibilidade é verificada em cada solicitação."
-      },
-      "aiReservedCredits": {
-        "title": "Créditos reservados",
-        "step1": "Créditos retidos enquanto uma operação de IA está em andamento ou aguardando conciliação.",
-        "step2": "Não são consumo definitivo: ao concluir, são confirmados ou liberados."
       }
     },
     "common": {
@@ -27002,9 +26997,7 @@
     "balance": {
       "title": "Créditos do curso",
       "hint": "Saldo atual de todas as contas de alunos.",
-      "refreshFailed": "Não foi possível atualizar os créditos. Exibindo os últimos dados obtidos.",
-      "reservedTitle": "Créditos reservados",
-      "equation": "Disponíveis = Atribuídos − Consumidos − Reservados. O cálculo usa valores exatos; por isso, os inteiros exibidos podem não fechar exatamente."
+      "refreshFailed": "Não foi possível atualizar os créditos. Exibindo os últimos dados obtidos."
     },
     "administration": {
       "title": "Administrar créditos",

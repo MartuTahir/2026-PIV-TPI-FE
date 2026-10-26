@@ -68,19 +68,6 @@
           }
         </div>
         <p>{{ 'courseAiCredits.balance.hint' | t }}</p>
-        <generic-section-card [title]="'courseAiCredits.balance.reservedTitle' | t">
-          <div class="reserved-detail">
-            <div class="stat-help">
-              <app-credit-amount
-                [label]="'aiCredits.balance.reserved' | t"
-                [amount]="data.financial.balance.reserved"
-                [exactOnlyWhenFractional]="true"
-              />
-              <app-help-hint [topic]="help.aiReservedCredits" />
-            </div>
-            <p>{{ 'courseAiCredits.balance.equation' | t }}</p>
-          </div>
-        </generic-section-card>
         @if (hasDebt()) {
           <generic-callout tone="warning" [title]="'aiCredits.debt.title' | t">
             <div class="balance-metrics">

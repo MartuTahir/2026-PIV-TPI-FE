@@ -31,7 +31,7 @@
         <generic-input
           [label]="t('amount')"
           [(value)]="credits"
-          [hint]="t('amountHint')"
+          [hint]="amountError() ? '' : t('amountHint')"
           [disabled]="!ready()"
           [required]="true"
           [error]="amountError()"

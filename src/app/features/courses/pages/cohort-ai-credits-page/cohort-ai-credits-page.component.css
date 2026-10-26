@@ -65,13 +65,6 @@ p {
   min-width: 0;
 }
 
-.reserved-detail {
-  display: grid;
-  gap: var(--space-2);
-  max-inline-size: 40rem;
-  padding-block: var(--space-3);
-}
-
 .search {
   width: 100%;
   max-width: 30em;

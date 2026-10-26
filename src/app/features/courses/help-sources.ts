@@ -182,8 +182,4 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${AI_CREDITS_CONTRACT} (balance.available already deducts consumed and reserved; a visible zero is not a block)`,
     AI_OWNER,
   ],
-  aiReservedCredits: [
-    `${AI_CREDITS_CONTRACT} (reservations protect balance before final consumption; released or settled later)`,
-    AI_OWNER,
-  ],
 };
