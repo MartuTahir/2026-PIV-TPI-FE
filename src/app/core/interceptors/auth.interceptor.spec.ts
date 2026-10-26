@@ -106,6 +106,34 @@ describe('authInterceptor', () => {
       expect((errorResponse as ApiError).slug).toBe('not-authenticated');
     });
 
+    it.each(['/verify-code', '/forgot-password', '/reset?token=abc', '/invitation/register'])(
+      'keeps the sign-in flow on %s: no session clearing and no redirect to /login',
+      flowUrl => {
+        routerSpy.url = flowUrl;
+        let errorResponse: unknown;
+
+        httpClient.get('/api/notifications/chat/unread').subscribe({
+          next: () => fail('should have failed'),
+          error: err => {
+            errorResponse = err;
+          },
+        });
+
+        httpTestingController.expectOne('/api/notifications/chat/unread').flush(
+          {
+            type: 'https://api.example.com/errors/not-authenticated',
+            status: 401,
+            title: 'Not Authenticated',
+          },
+          { status: 401, statusText: 'Unauthorized' },
+        );
+
+        expect(authServiceSpy.clearLocalSession).not.toHaveBeenCalled();
+        expect(routerSpy.navigate).not.toHaveBeenCalled();
+        expect((errorResponse as ApiError).slug).toBe('not-authenticated');
+      },
+    );
+
     it('clears local session and navigates to /login when request does NOT have SILENT_AUTH_CHECK', () => {
       let errorResponse: unknown;
 
@@ -221,6 +249,31 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
       expect(routerSpy.navigate).not.toHaveBeenCalled();
       expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+
+    it('does not leave /accept-terms for /onboarding: the terms come first', () => {
+      routerSpy.url = '/accept-terms';
+      let errorResponse: unknown;
+
+      httpClient.get('/api/notifications/unread-count').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
       expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
     });
 
