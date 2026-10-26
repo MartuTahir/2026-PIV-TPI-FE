@@ -132,20 +132,30 @@ function minutesBefore(iso: string, minutes: number): string {
                     </a>
                   }
                   @if (auction.canClose) {
-                    <generic-button variant="primary" [disabled]="busy()" (click)="askClose()">
-                      {{ 'marketplace.professor.auctions.actions.close' | t }}
+                    <generic-button variant="primary" [disabled]="locked()" (click)="askClose()">
+                      {{
+                        (closing()
+                          ? 'marketplace.professor.auctions.actions.closing'
+                          : 'marketplace.professor.auctions.actions.close'
+                        ) | t
+                      }}
                     </generic-button>
                   }
                   @if (auction.canDiscard) {
-                    <generic-button variant="danger" [disabled]="busy()" (click)="askCancel()">
+                    <generic-button variant="danger" [disabled]="locked()" (click)="askCancel()">
                       {{ 'marketplace.professor.auctions.actions.discard' | t }}
                     </generic-button>
                   } @else if (auction.canCancel) {
-                    <generic-button variant="danger" [disabled]="busy()" (click)="askCancel()">
+                    <generic-button variant="danger" [disabled]="locked()" (click)="askCancel()">
                       {{ 'marketplace.professor.auctions.actions.cancel' | t }}
                     </generic-button>
                   }
                 </div>
+                <span class="tpi-sr-only" role="status">
+                  @if (closing()) {
+                    {{ 'marketplace.professor.auctions.actions.closingStatus' | t }}
+                  }
+                </span>
               }
             </header>
           </div>
@@ -265,8 +275,9 @@ function minutesBefore(iso: string, minutes: number): string {
         [cancelLabel]="cancelCopy().keep | t"
         (confirmed)="confirmCancel()"
       />
-      <!-- Closing is not destructive: it awards the lot to the highest bid right now. -->
+      <!-- Closing is irreversible: it stops the bidding and charges the winner. -->
       <generic-confirm-modal
+        destructive
         [(open)]="closeOpen"
         [title]="'marketplace.professor.auctions.modals.closeTitle' | t"
         [message]="'marketplace.professor.auctions.modals.closeBody' | t"
@@ -437,18 +448,26 @@ export class AuctionDetailManagePageComponent {
         },
   );
   readonly busy = signal(false);
+  /** True while the close command is in flight (drives the label and the status message). */
+  readonly closing = signal(false);
+  /**
+   * Mutations stay locked while a command runs and while the detail reloads after it: until the
+   * reload lands the resource still holds the previous state and version.
+   */
+  readonly locked = computed(() => this.busy() || this.detail.isLoading());
 
   readonly closeOpen = signal(false);
 
   askClose(): void {
-    if (this.readOnly() || this.busy() || this.auction()?.status !== 'OPEN') return;
+    if (this.readOnly() || this.locked() || this.auction()?.status !== 'OPEN') return;
     this.closeOpen.set(true);
   }
 
   confirmClose(): void {
     const auction = this.auction();
-    if (auction?.status !== 'OPEN' || this.readOnly() || this.busy()) return;
+    if (auction?.status !== 'OPEN' || this.readOnly() || this.locked()) return;
     this.busy.set(true);
+    this.closing.set(true);
     const course = this.courseId();
     this.service
       .versionOf(course, auction.id, auction.version)
@@ -456,6 +475,7 @@ export class AuctionDetailManagePageComponent {
       .subscribe({
         next: closed => {
           this.busy.set(false);
+          this.closing.set(false);
           this.toast.success(
             this.i18n.t(
               closed.status === 'MARKED_DESERTED'
@@ -467,6 +487,7 @@ export class AuctionDetailManagePageComponent {
         },
         error: (error: unknown) => {
           this.busy.set(false);
+          this.closing.set(false);
           if (marketProblemOf(error)?.status === 409) {
             this.toast.error(this.i18n.t('marketplace.professor.auctions.toasts.closeConflict'));
             this.detail.reload();
@@ -484,13 +505,13 @@ export class AuctionDetailManagePageComponent {
   }
 
   askCancel(): void {
-    if (this.readOnly() || this.busy()) return;
+    if (this.readOnly() || this.locked()) return;
     this.cancelOpen.set(true);
   }
 
   confirmCancel(): void {
     const auction = this.auction();
-    if (!auction || this.readOnly() || this.busy()) return;
+    if (!auction || this.readOnly() || this.locked()) return;
     const draft = auction.status === 'DRAFT';
     this.busy.set(true);
     const course = this.courseId();

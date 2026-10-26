@@ -6514,6 +6514,8 @@
           "cancel": "Cancel auction",
           "cancelShort": "Cancel",
           "close": "Close auction",
+          "closing": "Closing…",
+          "closingStatus": "Closing the auction…",
           "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {

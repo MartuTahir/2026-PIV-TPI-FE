@@ -6514,6 +6514,8 @@
           "cancel": "Cancelar leilão",
           "cancelShort": "Cancelar",
           "close": "Encerrar leilão",
+          "closing": "Encerrando…",
+          "closingStatus": "Encerrando o leilão…",
           "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {

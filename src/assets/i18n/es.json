@@ -6514,6 +6514,8 @@
           "cancel": "Cancelar subasta",
           "cancelShort": "Cancelar",
           "close": "Cerrar subasta",
+          "closing": "Cerrando…",
+          "closingStatus": "Cerrando la subasta…",
           "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
