@@ -22094,6 +22094,42 @@
       "preset": {
         "replaces": "Elegir un nivel reemplaza las evaluaciones del plan. Podés descartarlo antes de guardar."
       },
+      "templates": {
+        "groupBuiltIn": "Niveles predefinidos",
+        "groupMine": "Mis plantillas",
+        "save": "Guardar como plantilla",
+        "invalidReason": "Corregí los problemas del plan para poder guardarlo como plantilla.",
+        "saved": "Plantilla «{{ name }}» guardada",
+        "deleted": "Plantilla «{{ name }}» eliminada",
+        "applied": "Cargaste la plantilla «{{ name }}»: reemplazó las evaluaciones, la nota para aprobar y las instrucciones del plan. Podés descartarla antes de guardar.",
+        "loadError": "No pudimos cargar tus plantillas",
+        "manage": {
+          "title": "Administrar mis plantillas",
+          "delete": "Eliminar plantilla {{ name }}",
+          "deleteTitle": "¿Eliminar la plantilla «{{ name }}»?",
+          "deleteMessage": "Se elimina de tu lista y ya no vas a poder usarla en otros desafíos. No se puede deshacer. El plan que estás editando no cambia."
+        },
+        "dialog": {
+          "title": "Guardar como plantilla",
+          "description": "Se guarda el plan completo: nota para aprobar, evaluaciones con sus pesos y mínimos, criterios de IA e instrucciones. Es privada y la vas a poder elegir en tus otros desafíos del mismo lenguaje.",
+          "name": "Nombre de la plantilla",
+          "required": "Ingresá un nombre para la plantilla.",
+          "tooLong": "El nombre puede tener hasta 100 caracteres.",
+          "clash": "Ya tenés una plantilla con ese nombre en {{ language }}. Elegí otro nombre.",
+          "capReached": "Ya tenés 50 plantillas, el máximo. Eliminá alguna que no uses o reemplazá una usando su mismo nombre.",
+          "overwrite": "Ya tenés una plantilla con ese nombre. Si seguís, se reemplaza su contenido por el plan que estás editando.",
+          "save": "Guardar plantilla",
+          "replace": "Reemplazar plantilla"
+        },
+        "errors": {
+          "rejected": "No se pudo guardar la plantilla: el nombre no puede repetirse en ningún lenguaje, el máximo es de 50 plantillas y el plan tiene que ser válido y no demasiado grande (hasta 100.000 caracteres).",
+          "unsupportedLanguage": "Este lenguaje no admite plantillas por ahora, así que no se pudo guardar. Probá con un desafío de otro lenguaje.",
+          "notFound": "Esa plantilla ya no existe, así que no se pudo reemplazar. Guardala de nuevo para crear una nueva.",
+          "unexpected": "No pudimos guardar la plantilla. Revisá tu conexión y volvé a intentar.",
+          "deleteFailed": "No pudimos eliminar la plantilla. Probá de nuevo en unos segundos.",
+          "deleteNotFound": "Esa plantilla ya no existe. La sacamos de tu lista."
+        }
+      },
       "status": {
         "ok": "Sin problemas para revisar: el plan se puede guardar.",
         "issues": "Para revisar antes de guardar: {{ count }}."

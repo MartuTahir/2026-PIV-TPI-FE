@@ -22094,6 +22094,42 @@
       "preset": {
         "replaces": "Choosing a level replaces the evaluations of the plan. You can discard it before saving."
       },
+      "templates": {
+        "groupBuiltIn": "Built-in levels",
+        "groupMine": "My templates",
+        "save": "Save as template",
+        "invalidReason": "Fix the problems in the plan to be able to save it as a template.",
+        "saved": "Template \"{{ name }}\" saved",
+        "deleted": "Template \"{{ name }}\" deleted",
+        "applied": "You loaded the template \"{{ name }}\": it replaced the evaluations, the passing grade and the instructions of the plan. You can discard it before saving.",
+        "loadError": "We could not load your templates",
+        "manage": {
+          "title": "Manage my templates",
+          "delete": "Delete template {{ name }}",
+          "deleteTitle": "Delete the template \"{{ name }}\"?",
+          "deleteMessage": "It is removed from your list and you will no longer be able to use it in other challenges. This cannot be undone. The plan you are editing does not change."
+        },
+        "dialog": {
+          "title": "Save as template",
+          "description": "The whole plan is saved: passing grade, evaluations with their weights and minimums, AI criteria and instructions. It is private and you will be able to pick it in your other challenges of the same language.",
+          "name": "Template name",
+          "required": "Enter a name for the template.",
+          "tooLong": "The name can have up to 100 characters.",
+          "clash": "You already have a template with that name in {{ language }}. Choose another name.",
+          "capReached": "You already have 50 templates, the maximum. Delete one you do not use or replace one by using its name.",
+          "overwrite": "You already have a template with that name. If you continue, its content is replaced by the plan you are editing.",
+          "save": "Save template",
+          "replace": "Replace template"
+        },
+        "errors": {
+          "rejected": "The template could not be saved: the name cannot repeat across any language, the maximum is 50 templates, and the plan has to be valid and not too large (up to 100,000 characters).",
+          "unsupportedLanguage": "This language does not support templates for now, so it could not be saved. Try a challenge in another language.",
+          "notFound": "That template no longer exists, so it could not be replaced. Save it again to create a new one.",
+          "unexpected": "We could not save the template. Check your connection and try again.",
+          "deleteFailed": "We could not delete the template. Try again in a few seconds.",
+          "deleteNotFound": "That template no longer exists. We removed it from your list."
+        }
+      },
       "status": {
         "ok": "Nothing to review: the plan can be saved.",
         "issues": "To review before saving: {{ count }}."
