@@ -33,11 +33,7 @@ import { UserLookupService } from '../../../admin/data-access/user-lookup.servic
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { isPlaceholderPersonName, joinedPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
-import {
-  chatNotificationAuthorId,
-  chatNotificationTitle,
-  visibleNoticeBody,
-} from '../../data-access/chat-bell-title';
+import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
 import { type UserNotification } from '../../data-access/models/notification.model';
 import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
 import { filterTabLabel } from '../../data-access/notification-category-label';
