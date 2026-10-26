@@ -40,11 +40,10 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
-import { appendAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
+import { mentionsAgent } from '../../../../shared/agent/agent.models';
 import { ThreadAttachmentsCoordinator } from '../../data-access/thread-attachments';
 import { communityFailureCause } from '../../data-access/community.errors';
 import {
-  AGENT_NOTE_STATUSES,
   AgentNote,
   PostAttachment,
   FeedItem,
@@ -70,7 +69,10 @@ import {
   canReport,
 } from '../../data-access/thread-permissions';
 import { acceptsAnswers, moderationErrorKey } from '../../data-access/post-moderation';
+import { AGENT_MAX_CHECKS, ThreadAgentCoordinator } from '../../data-access/thread-agent';
 import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
+
+export { AGENT_MAX_CHECKS };
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
@@ -90,9 +92,6 @@ import { ReportButtonComponent } from '../../ui/report-button/report-button.comp
 import { tagTone } from '../../ui/community-post-card/community-post-card.component';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
-
-/** Most reads while waiting for the agent: two minutes at the default poll interval. */
-export const AGENT_MAX_CHECKS = 24;
 
 /**
  * Container page displaying a complete community question thread,
@@ -200,33 +199,30 @@ export class ThreadPageComponent implements OnInit {
   /** Bound value for the new answer textarea. Backed by a signal for zoneless support. */
   readonly answerText = signal('');
 
+  readonly agent = inject(ThreadAgentCoordinator);
+
   /** Notes of the course @agente in the thread, under the post or the answer that asked. */
-  readonly agentNotes = computed(() =>
-    (this.post()?.agentNotes ?? []).filter(note => !note.isHidden),
-  );
+  readonly agentNotes = computed(() => this.agent.filterVisibleNotes(this.post()?.agentNotes));
 
   /** Notes of the agent that answer the post itself or its comments. */
-  readonly postAgentNotes = computed(() => this.agentNotes().filter(note => !note.answerId));
+  readonly postAgentNotes = computed(() => this.agent.postAgentNotes(this.post()?.agentNotes));
 
   /** The agent can be mentioned here: never in a challenge resolution, so it gives no solution. */
-  readonly canMentionAgent = computed(() => {
-    const p = this.post();
-    return !!p && p.postType !== 'CHALLENGE_RESOLUTION';
-  });
+  readonly canMentionAgent = computed(() => this.agent.canMentionAgent(this.post()));
 
   /**
    * What the one live region of the page says about the agent: that it is writing, that its note
    * arrived or why it did not answer. The notes themselves are not live regions, so a long answer
    * is never read out whole.
    */
-  readonly agentAnnouncement = signal('');
+  readonly agentAnnouncement = this.agent.agentAnnouncement;
 
   /** Reads left while waiting for the agent, so a note that never arrives stops the polling. */
-  private readonly agentChecksLeft = signal(0);
+  private readonly agentChecksLeft = this.agent.agentChecksLeft;
   /** True while the notes are being read again. */
-  private readonly refreshingAgent = signal(false);
-  /** Answer that just mentioned the agent: its note may not exist yet on the first reads. */
-  private expectedAgentTrigger: string | null = null;
+  private readonly refreshingAgent = this.agent.refreshingAgent;
+  /** True while a note of the agent may still arrive; the timer only runs meanwhile. */
+  private readonly waitingForAgent = this.agent.waitingForAgent;
 
   /** Validation error for the new answer textarea. */
   readonly answerError = signal('');
@@ -1317,83 +1313,29 @@ export class ThreadPageComponent implements OnInit {
     return p ? this.answers().length < p.totalAnswers : false;
   });
 
-  /** True while a note of the agent may still arrive; the timer only runs meanwhile. */
-  private readonly waitingForAgent = computed(() => this.agentChecksLeft() > 0);
-
   /** Notes of the agent under one answer. */
   agentNotesOf(answerId: string): AgentNote[] {
-    return this.agentNotes().filter(note => note.answerId === answerId);
+    return this.agent.agentNotesOf(this.post()?.agentNotes, answerId);
   }
 
   /** Adds "@agente" to the new answer, so the agent answers it with the course material. */
   insertAgentMention(): void {
-    this.answerText.update(appendAgentMention);
+    this.answerText.update(text => this.agent.insertAgentMention(text));
   }
 
   /**
    * Reads the thread again while a note of the agent is being written, keeping the answers the
-   * person already paged in. It stops when no note is pending, or after {@link AGENT_MAX_CHECKS}
-   * reads counted from the load or from the mention, so a note that never resolves stops too.
+   * person already paged in.
    */
   refreshAgentNotes(): void {
-    const id = this.postId();
-    if (!id || this.agentChecksLeft() === 0) {
-      return;
-    }
-    this.agentChecksLeft.update(left => left - 1);
-    this.refreshingAgent.set(true);
-    this.communityService
-      .getPostThread(id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: data => {
-          this.refreshingAgent.set(false);
-          const notes = data.agentNotes ?? [];
-          this.announceResolvedNotes(notes);
-          this.post.update(p => (p ? { ...p, agentNotes: notes } : p));
-          const expected = this.expectedAgentTrigger;
-          const noteCreated = !expected || notes.some(note => note.triggerId === expected);
-          if (noteCreated && !notes.some(note => note.status === 'PENDING')) {
-            this.agentChecksLeft.set(0);
-            this.expectedAgentTrigger = null;
-          }
-        },
-        error: (error: unknown) => {
-          this.refreshingAgent.set(false);
-          this.logger.warn('Could not read the notes of the agent again', error);
-        },
-      });
+    this.agent.refreshAgentNotes(this.postId(), this.agentNotes(), notes => {
+      this.post.update(p => (p ? { ...p, agentNotes: notes } : p));
+    });
   }
 
   /** Starts waiting for a note of the agent and says so in the live region. */
   private waitForAgent(triggerId: string | null = null): void {
-    this.expectedAgentTrigger = triggerId;
-    this.agentChecksLeft.set(AGENT_MAX_CHECKS);
-    this.agentAnnouncement.set(this.i18n.t('community.agentNote.status.PENDING'));
-  }
-
-  /** Announces the notes that were being written and are not anymore. */
-  private announceResolvedNotes(notes: readonly AgentNote[]): void {
-    const wasPending = new Set(
-      this.agentNotes()
-        .filter(note => note.status === 'PENDING')
-        .map(note => note.id),
-    );
-    const expected = this.expectedAgentTrigger;
-    const resolved = notes.find(
-      note => note.status !== 'PENDING' && (wasPending.has(note.id) || note.triggerId === expected),
-    );
-    if (!resolved) {
-      return;
-    }
-    const status = AGENT_NOTE_STATUSES.find(known => known === resolved.status) ?? 'FAILED';
-    this.agentAnnouncement.set(
-      this.i18n.t(
-        status === 'READY' && resolved.contentMarkdown?.trim()
-          ? 'community.agentNote.announce.ready'
-          : `community.agentNote.status.${status}`,
-      ),
-    );
+    this.agent.waitForAgent(triggerId);
   }
 
   ngOnInit(): void {
