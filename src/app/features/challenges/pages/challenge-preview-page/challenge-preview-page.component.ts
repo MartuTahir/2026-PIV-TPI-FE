@@ -12,8 +12,8 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
@@ -37,7 +37,6 @@ import type { ChallengePreview } from '../../types/challenge-preview';
 @Component({
   selector: 'app-challenge-preview-page',
   imports: [
-    BackLinkComponent,
     ErrorStateComponent,
     GenericBadge,
     GenericCallout,
@@ -46,92 +45,92 @@ import type { ChallengePreview } from '../../types/challenge-preview';
     GenericPageLoading,
     GenericSubtitle,
     GenericTitle,
+    PageComponent,
     TPipe,
     TheoryQuestionViewComponent,
   ],
   template: `
-    <section class="preview-page">
-      <app-back-link [to]="backUrl()" [label]="backLabelKey() | t" />
-      <header class="preview-header">
-        <div>
-          <generic-title [level]="1">{{ 'challengePreview.title' | t }}</generic-title>
-          <generic-subtitle>{{ 'challengePreview.subtitle' | t }}</generic-subtitle>
-        </div>
-      </header>
-
-      <generic-page-loading
-        [title]="'challengePreview.loading' | t"
-        [loading]="preview.isLoading()"
-      />
-
-      @if (preview.isLoading()) {
-        <!-- The page loading above covers the first load. -->
-      } @else if (preview.error()) {
-        <app-error-state
-          [title]="'challengePreview.errorTitle' | t"
-          [description]="'challengePreview.errorDescription' | t"
-          [retryLabel]="'challengePreview.retry' | t"
-          (retry)="preview.reload()"
+    <app-page
+      [title]="'challengePreview.title' | t"
+      [subtitle]="'challengePreview.subtitle' | t"
+      [backLink]="backUrl()"
+      [backLabel]="backLabelKey() | t"
+    >
+      <section class="preview-page">
+        <generic-page-loading
+          [title]="'challengePreview.loading' | t"
+          [loading]="preview.isLoading()"
         />
-      } @else if (preview.value(); as p) {
-        <generic-card padding="md">
-          <div class="preview-heading">
-            <div>
-              <generic-title [level]="2">{{ p.title }}</generic-title>
-              <p class="preview-description">
-                {{ p.description || ('challengePreview.noDescription' | t) }}
-              </p>
-            </div>
-            <div class="preview-badges">
-              <generic-badge tone="primary">{{ typeLabel(p.type) }}</generic-badge>
-              <generic-badge tone="neutral">{{ difficultyLabel(p.difficulty) }}</generic-badge>
-              <generic-badge tone="gold">{{ statusLabel(p.status) }}</generic-badge>
-            </div>
-          </div>
 
-          <generic-data-list [items]="facts(p)" [columns]="3" />
-
-          <generic-callout tone="info" density="compact" class="preview-note">
-            {{ 'challengePreview.noAttempt' | t }}
-          </generic-callout>
-        </generic-card>
-
-        @if (p.type === 'THEORETICAL' && p.theoreticalContent; as theoretical) {
-          <section class="questions" aria-labelledby="challenge-preview-questions">
-            <div>
-              <generic-title id="challenge-preview-questions" [level]="2">
-                {{ 'challengePreview.theoreticalTitle' | t }}
-              </generic-title>
-              <generic-subtitle>
-                {{ 'challengePreview.questionsCount' | t: { n: theoretical.questions.length } }}
-              </generic-subtitle>
-            </div>
-
-            @if (theoretical.questions.length === 0) {
-              <generic-callout tone="info" density="compact">
-                {{ 'challengePreview.noQuestions' | t }}
-              </generic-callout>
-            } @else {
-              <div class="question-list">
-                @for (question of theoretical.questions; track question.order) {
-                  <app-theory-question-view
-                    [statement]="question.statement"
-                    [type]="questionType(question.type)"
-                    [payload]="question.payload"
-                    [points]="question.points"
-                    [gradeScale]="gradeScaleOf(theoretical.gradeScale)"
-                  />
-                }
+        @if (preview.isLoading()) {
+          <!-- The page loading above covers the first load. -->
+        } @else if (preview.error()) {
+          <app-error-state
+            [title]="'challengePreview.errorTitle' | t"
+            [description]="'challengePreview.errorDescription' | t"
+            [retryLabel]="'challengePreview.retry' | t"
+            (retry)="preview.reload()"
+          />
+        } @else if (preview.value(); as p) {
+          <generic-card padding="md">
+            <div class="preview-heading">
+              <div>
+                <generic-title [level]="2">{{ p.title }}</generic-title>
+                <p class="preview-description">
+                  {{ p.description || ('challengePreview.noDescription' | t) }}
+                </p>
               </div>
-            }
-          </section>
-        } @else if (p.type === 'PRACTICAL') {
-          <generic-callout tone="info" [title]="'challengePreview.practicalTitle' | t">
-            <p>{{ 'challengePreview.practicalBody' | t }}</p>
-          </generic-callout>
+              <div class="preview-badges">
+                <generic-badge tone="primary">{{ typeLabel(p.type) }}</generic-badge>
+                <generic-badge tone="neutral">{{ difficultyLabel(p.difficulty) }}</generic-badge>
+                <generic-badge tone="gold">{{ statusLabel(p.status) }}</generic-badge>
+              </div>
+            </div>
+
+            <generic-data-list [items]="facts(p)" [columns]="3" />
+
+            <generic-callout tone="info" density="compact" class="preview-note">
+              {{ 'challengePreview.noAttempt' | t }}
+            </generic-callout>
+          </generic-card>
+
+          @if (p.type === 'THEORETICAL' && p.theoreticalContent; as theoretical) {
+            <section class="questions" aria-labelledby="challenge-preview-questions">
+              <div>
+                <generic-title id="challenge-preview-questions" [level]="2">
+                  {{ 'challengePreview.theoreticalTitle' | t }}
+                </generic-title>
+                <generic-subtitle>
+                  {{ 'challengePreview.questionsCount' | t: { n: theoretical.questions.length } }}
+                </generic-subtitle>
+              </div>
+
+              @if (theoretical.questions.length === 0) {
+                <generic-callout tone="info" density="compact">
+                  {{ 'challengePreview.noQuestions' | t }}
+                </generic-callout>
+              } @else {
+                <div class="question-list">
+                  @for (question of theoretical.questions; track question.order) {
+                    <app-theory-question-view
+                      [statement]="question.statement"
+                      [type]="questionType(question.type)"
+                      [payload]="question.payload"
+                      [points]="question.points"
+                      [gradeScale]="gradeScaleOf(theoretical.gradeScale)"
+                    />
+                  }
+                </div>
+              }
+            </section>
+          } @else if (p.type === 'PRACTICAL') {
+            <generic-callout tone="info" [title]="'challengePreview.practicalTitle' | t">
+              <p>{{ 'challengePreview.practicalBody' | t }}</p>
+            </generic-callout>
+          }
         }
-      }
-    </section>
+      </section>
+    </app-page>
   `,
   styles: [
     `

@@ -1,5 +1,4 @@
-﻿
-/* The subsections of a unit or a zone (HU-58): a titled list, one row per zone. */
+﻿/* The subsections of a unit or a zone (HU-58): a titled list, one row per zone. */
 .side-nodes {
   display: flex;
   flex-direction: column;
