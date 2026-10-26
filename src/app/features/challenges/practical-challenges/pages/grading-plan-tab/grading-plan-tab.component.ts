@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
   afterNextRender,
   computed,
@@ -20,8 +21,11 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
+  GenericDisclosure,
   GenericInput,
   GenericSelect,
+  GenericSelectGroup,
   GenericSelectOption,
   GenericSkeleton,
   GenericTabs,
@@ -44,6 +48,13 @@ import {
 } from '../../data-access/grading-plan-draft';
 import { planIssueText } from '../../data-access/grading-plan-issue-text';
 import { planFromPreset } from '../../data-access/grading-plan-presets';
+import {
+  GradingPlanTemplate,
+  planTemplateIdOf,
+  planTemplateKey,
+  sameTemplateName,
+} from '../../data-access/grading-plan-templates.models';
+import { GradingPlanTemplatesStore } from '../../data-access/grading-plan-templates.store';
 import {
   GradingPlanDocument,
   GradingPlanItem,
@@ -82,6 +93,7 @@ import {
 } from '../../ui/grading-plan-item-panel/grading-plan-item-panel.component';
 import { GradingPlanPromptComponent } from '../../ui/grading-plan-prompt/grading-plan-prompt.component';
 import { GradingPlanSimulationComponent } from '../../ui/grading-plan-simulation/grading-plan-simulation.component';
+import { GradingPlanTemplateDialogComponent } from '../../ui/grading-plan-template-dialog/grading-plan-template-dialog.component';
 import { PlanNavComponent } from '../../ui/plan-nav/plan-nav.component';
 import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
 
@@ -110,6 +122,8 @@ interface SummaryLine {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
+    GenericDisclosure,
     GenericInput,
     GenericSelect,
     GenericSkeleton,
@@ -119,6 +133,7 @@ interface SummaryLine {
     GradingPlanItemPanelComponent,
     GradingPlanPromptComponent,
     GradingPlanSimulationComponent,
+    GradingPlanTemplateDialogComponent,
     HelpHintComponent,
     PlanNavComponent,
     PlanTotalComponent,
@@ -126,6 +141,7 @@ interface SummaryLine {
   ],
   templateUrl: './grading-plan-tab.component.html',
   styleUrl: './grading-plan-tab.component.css',
+  providers: [GradingPlanTemplatesStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GradingPlanTabComponent {
@@ -141,7 +157,11 @@ export class GradingPlanTabComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly nav = viewChild(PlanNavComponent);
+
+  /** The professor's own templates of this language, offered next to the built-in levels. */
+  readonly templates = inject(GradingPlanTemplatesStore);
 
   readonly state = this.service.state(() => this.challengeId());
   private readonly catalogResource = this.service.catalog(() => true);
@@ -347,6 +367,62 @@ export class GradingPlanTabComponent {
       { value: CUSTOM_PRESET_KEY, label: this.i18n.t('rubricAuthoring.preset.custom') },
     ];
   });
+  /**
+   * The starting points in two labelled groups once the professor has templates; without them the
+   * select is the plain list of built-in levels it always was.
+   */
+  readonly presetGroups = computed<GenericSelectGroup[]>(() => {
+    this.i18n.lang();
+    const templates = this.templates.templates();
+    if (templates.length === 0) return [];
+    return [
+      {
+        label: this.i18n.t('rubricAuthoring.gradingPlan.templates.groupBuiltIn'),
+        options: this.presetOptions(),
+      },
+      {
+        label: this.i18n.t('rubricAuthoring.gradingPlan.templates.groupMine'),
+        options: templates.map(template => ({
+          value: planTemplateKey(template.templateId),
+          label: template.name,
+        })),
+      },
+    ];
+  });
+
+  // Templates: saving the plan under a name and deleting templates.
+  readonly templateDialogOpen = signal(false);
+  readonly templateName = signal('');
+  /**
+   * The template the draft was last loaded from or saved as. Unlike the preset key it survives edits,
+   * so the save dialog can still offer that name to update the template.
+   */
+  private readonly appliedTemplateId = signal<string | null>(null);
+  /** The template the starting point select shows now, while the draft is still untouched. */
+  readonly selectedTemplate = computed(() => {
+    const id = planTemplateIdOf(this.presetKey());
+    return id ? this.templates.find(id) : undefined;
+  });
+  /** The template whose delete is waiting for the professor's answer. */
+  readonly deleteTarget = signal<GradingPlanTemplate | null>(null);
+  /** The name typed is one the professor already uses: saving replaces that template. */
+  readonly overwritingTemplate = computed(() => {
+    const name = this.templateName();
+    return (
+      name.trim() !== '' && this.templates.templates().some(t => sameTemplateName(t.name, name))
+    );
+  });
+  /** Saving as a template needs a plan the editor already accepts. */
+  readonly templateSaveDisabled = computed(
+    () => !this.planValid() || this.templates.saving() || this.draft() === null,
+  );
+  readonly deleteTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('rubricAuthoring.gradingPlan.templates.manage.deleteTitle', {
+      name: this.deleteTarget()?.name ?? '',
+    });
+  });
+
   readonly viewTabs = computed(() => {
     this.i18n.lang();
     return [
@@ -388,6 +464,7 @@ export class GradingPlanTabComponent {
       this.promptRequest?.unsubscribe();
       this.simulationRequest?.unsubscribe();
     });
+    effect(() => this.templates.language.set(this.language()));
     // The prompts to review belong to the saved candidate, whenever AI items wait for approval.
     effect(() => {
       const stored = this.stored();
@@ -443,6 +520,7 @@ export class GradingPlanTabComponent {
     this.serverIssues.set([]);
     this.rejectedAsWhole.set(false);
     this.presetKey.set(CUSTOM_PRESET_KEY);
+    this.appliedTemplateId.set(null);
   }
 
   reload(): void {
@@ -483,6 +561,7 @@ export class GradingPlanTabComponent {
     this.serverIssues.set([]);
     this.rejectedAsWhole.set(false);
     this.presetKey.set(CUSTOM_PRESET_KEY);
+    this.appliedTemplateId.set(null);
   }
 
   /** After a conflict: keeps editing; the next save is made on top of the current candidate. */
@@ -578,6 +657,11 @@ export class GradingPlanTabComponent {
   }
 
   choosePreset(id: string): void {
+    const templateId = planTemplateIdOf(id);
+    if (templateId !== null) {
+      this.chooseTemplate(id, templateId);
+      return;
+    }
     const draft = this.draft();
     const presets = this.presetsResource.hasValue() ? this.presetsResource.value().presets : [];
     const preset = presets.find(candidate => candidate.id === id);
@@ -598,7 +682,76 @@ export class GradingPlanTabComponent {
       ),
     );
     this.presetKey.set(id);
+    this.appliedTemplateId.set(null);
     this.selectedKey.set(null);
+  }
+
+  /** Loads a template of the professor into the draft, the way a built-in level is loaded. */
+  private chooseTemplate(key: string, templateId: string): void {
+    const draft = this.draft();
+    const template = this.templates.find(templateId);
+    if (!draft || !template) {
+      this.presetKey.set(CUSTOM_PRESET_KEY);
+      return;
+    }
+    this.edit({ ...template.document, language: draft.language });
+    this.presetKey.set(key);
+    this.appliedTemplateId.set(templateId);
+    this.selectedKey.set(null);
+  }
+
+  openTemplateDialog(): void {
+    if (this.templateSaveDisabled()) return;
+    const applied = this.appliedTemplateId();
+    // Starting from a template, even after editing it, the name offered is its own: saving again
+    // updates it.
+    this.templateName.set((applied ? this.templates.find(applied)?.name : undefined) ?? '');
+    this.templates.clearSaveFailure();
+    this.templateDialogOpen.set(true);
+  }
+
+  closeTemplateDialog(): void {
+    if (this.templates.saving()) return;
+    this.templateDialogOpen.set(false);
+    this.templates.clearSaveFailure();
+  }
+
+  saveTemplate(name: string): void {
+    const draft = this.draft();
+    if (!draft || !this.planValid()) return;
+    this.templates.save(name, draft, template => {
+      this.presetKey.set(planTemplateKey(template.templateId));
+      this.appliedTemplateId.set(template.templateId);
+      this.templateDialogOpen.set(false);
+    });
+  }
+
+  askDeleteTemplate(template: GradingPlanTemplate): void {
+    if (this.templates.removingId() !== null) return;
+    this.deleteTarget.set(template);
+  }
+
+  cancelDeleteTemplate(): void {
+    if (this.templates.removingId() !== null) return;
+    this.deleteTarget.set(null);
+  }
+
+  /** Deleting a template never touches the draft; only a starting point that pointed at it goes. */
+  confirmDeleteTemplate(): void {
+    const target = this.deleteTarget();
+    if (!target) return;
+    this.templates.remove(target, gone => {
+      this.deleteTarget.set(null);
+      if (gone && this.presetKey() === planTemplateKey(target.templateId)) {
+        this.presetKey.set(CUSTOM_PRESET_KEY);
+      }
+      if (gone && this.appliedTemplateId() === target.templateId) this.appliedTemplateId.set(null);
+      // The row that had the focus went with the template: hand it to the starting-point select.
+      afterNextRender(
+        () => this.host.nativeElement.querySelector<HTMLSelectElement>('.preset select')?.focus(),
+        { injector: this.injector },
+      );
+    });
   }
 
   applyStyleChecks(checks: readonly RubricStyleCheck[]): void {

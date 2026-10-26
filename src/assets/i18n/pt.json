@@ -21849,6 +21849,40 @@
       "preset": {
         "replaces": "Escolher um nível substitui as avaliações do plano. Você pode descartá-lo antes de salvar."
       },
+      "templates": {
+        "groupBuiltIn": "Níveis predefinidos",
+        "groupMine": "Meus modelos",
+        "save": "Salvar como modelo",
+        "invalidReason": "Corrija os problemas do plano para poder salvá-lo como modelo.",
+        "saved": "Modelo «{{ name }}» salvo",
+        "deleted": "Modelo «{{ name }}» excluído",
+        "applied": "Você carregou o modelo «{{ name }}»: ele substituiu as avaliações, a nota para aprovar e as instruções do plano. Você pode descartá-lo antes de salvar.",
+        "loadError": "Não foi possível carregar seus modelos",
+        "manage": {
+          "title": "Gerenciar meus modelos",
+          "delete": "Excluir modelo {{ name }}",
+          "deleteTitle": "Excluir o modelo «{{ name }}»?",
+          "deleteMessage": "Ele é removido da sua lista e você não poderá mais usá-lo em outros desafios. Não é possível desfazer. O plano que você está editando não muda."
+        },
+        "dialog": {
+          "title": "Salvar como modelo",
+          "description": "O plano completo é salvo: nota para aprovar, avaliações com seus pesos e mínimos, critérios de IA e instruções. É privado e você poderá escolhê-lo em seus outros desafios da mesma linguagem.",
+          "name": "Nome do modelo",
+          "required": "Informe um nome para o modelo.",
+          "tooLong": "O nome pode ter até 100 caracteres.",
+          "overwrite": "Você já tem um modelo com esse nome. Se continuar, o conteúdo dele é substituído pelo plano que você está editando.",
+          "save": "Salvar modelo",
+          "replace": "Substituir modelo"
+        },
+        "errors": {
+          "rejected": "Não foi possível salvar o modelo: o nome não pode se repetir em nenhuma linguagem, o máximo é de 50 modelos e o plano precisa ser válido e não grande demais (até 100.000 caracteres).",
+          "unsupportedLanguage": "Esta linguagem não aceita modelos por enquanto, então não foi possível salvar. Tente com um desafio de outra linguagem.",
+          "notFound": "Esse modelo não existe mais, então não foi possível substituí-lo. Salve-o novamente para criar um novo.",
+          "unexpected": "Não foi possível salvar o modelo. Verifique sua conexão e tente novamente.",
+          "deleteFailed": "Não foi possível excluir o modelo. Tente novamente em alguns segundos.",
+          "deleteNotFound": "Esse modelo não existe mais. Nós o removemos da sua lista."
+        }
+      },
       "status": {
         "ok": "Sem problemas para revisar: o plano pode ser salvo.",
         "issues": "Para revisar antes de salvar: {{ count }}."
