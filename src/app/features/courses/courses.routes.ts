@@ -115,6 +115,17 @@ export const COURSES_ROUTES: Routes = [
             m => m.SectionHtmlPageEditorPageComponent,
           ),
       },
+      // «Repositorio de GitHub»: the professor chooses what students see of a repository.
+      {
+        path: 'general/sections/:sectionId/repository',
+        title: titleOf('courses.repositorySelection.routeTitle'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/repository-selection-page/repository-selection-page.component').then(
+            m => m.RepositorySelectionPageComponent,
+          ),
+      },
       // An HTML page of the course, shown as a web page and never as source.
       {
         path: 'general/pages/:contentId',
@@ -153,6 +164,22 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/content-preview-page/content-preview-page.component').then(
             m => m.ContentPreviewPageComponent,
+          ),
+      },
+      {
+        path: 'repositories/:contentId/file',
+        title: titleOf('courses.repository.routeTitle'),
+        loadComponent: () =>
+          import('./pages/repository-file-page/repository-file-page.component').then(
+            m => m.RepositoryFilePageComponent,
+          ),
+      },
+      {
+        path: 'repositories/:contentId',
+        title: titleOf('courses.repository.routeTitle'),
+        loadComponent: () =>
+          import('./pages/repository-viewer-page/repository-viewer-page.component').then(
+            m => m.RepositoryViewerPageComponent,
           ),
       },
       {
@@ -457,6 +484,29 @@ export const COURSES_ROUTES: Routes = [
           title: 'courses.routes.groups.title',
           description: 'courses.routes.groups.description',
         },
+      },
+      {
+        path: 'ai-consumption/credits/students/:studentId',
+        title: titleOf('courseAiCredits.studentTitle'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/course-student-ai-credits-page/course-student-ai-credits-page.component').then(
+            m => m.CourseStudentAiCreditsPageComponent,
+          ),
+        data: {
+          title: 'courseAiCredits.studentTitle',
+          description: 'courseAiCredits.studentDescription',
+        },
+      },
+      {
+        path: 'ai-consumption/credits',
+        title: titleOf('courseAiCredits.title'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-credits-page/cohort-ai-credits-page.component').then(
+            m => m.CohortAiCreditsPageComponent,
+          ),
+        data: { title: 'courseAiCredits.title', description: 'courseAiCredits.description' },
       },
       {
         path: 'ai-consumption',

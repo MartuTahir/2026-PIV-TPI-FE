@@ -122,7 +122,7 @@
 
               @if (testItem.state === 'EVALUATED') {
                 <div class="score-control">
-                  <!-- ui-kit#272: the kit has no GenericSlider; the range input stays native until it ships. -->
+                  <!-- ui-kit#272: the kit has no slider yet, so this is a hand-styled native range. -->
                   <input
                     class="score-slider"
                     [attr.data-tone]="toneOf(item.itemId)"

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Provider, signal } from '@angular/core';
+import { Provider, Signal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -21,6 +21,7 @@ import {
   StudentInfo,
 } from '../../data-access/student-attempts.models';
 import {
+  CourseAttemptsPage,
   CourseStudentsResult,
   StudentAttemptsService,
 } from '../../data-access/student-attempts.service';
@@ -64,12 +65,16 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
   const mockStudentAttemptsService = {
     getAttemptsResource: (): {
-      value: typeof mockAttempts;
+      value: Signal<CourseAttemptsPage | undefined>;
       error: typeof mockAttemptsError;
       isLoading: typeof mockAttemptsLoading;
       reload: () => void;
     } => ({
-      value: mockAttempts,
+      // An unpaged answer (no total), so the page filters and slices in memory.
+      value: computed(() => {
+        const items = mockAttempts();
+        return items === undefined ? undefined : { items, totalElements: null };
+      }),
       error: mockAttemptsError,
       isLoading: mockAttemptsLoading,
       reload: (): void => {
