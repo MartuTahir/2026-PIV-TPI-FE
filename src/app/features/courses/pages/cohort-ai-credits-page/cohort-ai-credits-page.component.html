@@ -109,15 +109,30 @@
           [(value)]="search"
         />
       </div>
-      @if (roster.error()) {
-        <generic-callout tone="info">
+      @if (roster.error(); as error) {
+        <generic-callout tone="danger">
           {{ 'courseAiCredits.students.namesUnavailable' | t }}
+          @if (canRetry(error)) {
+            <generic-button
+              action
+              variant="ghost"
+              [disabled]="roster.isLoading()"
+              (click)="retryRoster()"
+            >
+              {{ 'aiCredits.retry' | t }}
+            </generic-button>
+          }
         </generic-callout>
       }
       @if (rosterIncomplete()) {
         <generic-callout tone="info">
           {{ 'courses.aiConsumption.rosterIncompleteTitle' | t }}
-          <generic-button action variant="ghost" (click)="roster.reload()">
+          <generic-button
+            action
+            variant="ghost"
+            [disabled]="roster.isLoading()"
+            (click)="retryRoster()"
+          >
             {{ 'aiCredits.retry' | t }}
           </generic-button>
         </generic-callout>
