@@ -11938,6 +11938,7 @@
         "rejected": "El servidor no aceptó este valor. Elegí otro e intentá de nuevo.",
         "forbidden": "Solo un administrador puede cambiar la configuración.",
         "network": "No hay conexión con el servidor. Intentá de nuevo en unos segundos.",
+        "languageChange": "No se pudo cambiar el idioma de esta sesión. Elegí el idioma de nuevo para reintentar.",
         "unexpected": "No se pudo guardar este valor. Intentá de nuevo en unos segundos."
       },
       "confirm": {

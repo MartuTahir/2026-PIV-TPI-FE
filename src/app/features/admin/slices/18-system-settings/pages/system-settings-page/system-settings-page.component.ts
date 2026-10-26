@@ -175,6 +175,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly gitLinkService = inject(GitLinkSettingsService);
   private readonly trustedDevicesService = inject(TrustedDevicesSettingsService);
   private readonly i18n = inject(I18nPort);
+  /** Dictionary loads are serialized so an older selection cannot finish last. */
+  private languageChange: Promise<void> = Promise.resolve();
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -712,7 +714,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected onFieldChange({ field, value }: SettingFieldChange): void {
     this.draft.update(draft => ({ ...draft, [field]: value }));
     if (field === 'language' && isSupportedLang(value)) {
-      void this.i18n.setLang(value);
+      this.languageChange = this.languageChange
+        .then(() => this.i18n.setLang(value))
+        .catch(() => {
+          this.toast.error(this.i18n.t('admin.settings.errors.languageChange'));
+        });
     }
     this.clearSaveError(field);
   }

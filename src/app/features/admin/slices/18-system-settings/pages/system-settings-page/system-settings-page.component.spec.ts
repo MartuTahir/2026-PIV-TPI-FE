@@ -555,10 +555,58 @@ describe('SystemSettingsPageComponent', () => {
 
     choose(selects()[0], 'en');
     await settle();
-    expect(i18n.lang()).toBe('en');
+    await vi.waitFor(() => expect(i18n.lang()).toBe('en'));
 
     choose(selects()[0], 'es');
     await settle();
+    await vi.waitFor(() => expect(i18n.lang()).toBe('es'));
+  });
+
+  it('finishes rapid language changes in selection order without saving SYS-01', async () => {
+    const i18n = TestBed.inject(I18nPort);
+    const original = i18n.setLang.bind(i18n);
+    let finishEnglish!: () => void;
+    const pending = new Promise<void>(resolve => (finishEnglish = resolve));
+    const change = vi.spyOn(i18n, 'setLang').mockImplementation(async language => {
+      if (language === 'en') await pending;
+      await original(language);
+    });
+    const update = vi.spyOn(settings, 'update');
+
+    choose(selects()[0], 'en');
+    await settle();
+    choose(selects()[0], 'es');
+    await settle();
+    expect(change.mock.calls).toEqual([['en']]);
+
+    finishEnglish();
+    await settle();
+    await vi.waitFor(() => expect(change.mock.calls).toEqual([['en'], ['es']]));
+    await vi.waitFor(() => expect(i18n.lang()).toBe('es'));
+    expect(i18n.lang()).toBe('es');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('reports a dictionary failure and allows the next language change', async () => {
+    const i18n = TestBed.inject(I18nPort);
+    const change = vi.spyOn(i18n, 'setLang').mockRejectedValueOnce(new Error('dictionary offline'));
+    const update = vi.spyOn(settings, 'update');
+
+    choose(selects()[0], 'en');
+    await settle();
+
+    expect(i18n.lang()).toBe('es');
+    expect(selects()[0].value).toBe('en');
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo cambiar el idioma de esta sesión. Elegí el idioma de nuevo para reintentar.',
+      ),
+    );
+    expect(update).not.toHaveBeenCalled();
+
+    choose(selects()[0], 'es');
+    await settle();
+    await vi.waitFor(() => expect(change.mock.calls).toEqual([['en'], ['es']]));
     expect(i18n.lang()).toBe('es');
   });
 
