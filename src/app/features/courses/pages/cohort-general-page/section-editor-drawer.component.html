@@ -1,0 +1,148 @@
+<generic-drawer
+  [closeLabel]="'common.actions.close' | t"
+  [open]="true"
+  size="lg"
+  [title]="'sectionDrawer.title' | t: { name: section().title }"
+  [subtitle]="'sectionDrawer.subtitle' | t"
+  (closed)="close()"
+>
+  <generic-tabs idPrefix="section-drawer" [tabs]="tabs()" [(activeId)]="activeTab" />
+
+  <section
+    class="editor-panel"
+    role="tabpanel"
+    id="section-drawer-panel-identity"
+    aria-labelledby="section-drawer-tab-identity"
+    [hidden]="activeTab() !== 'identity'"
+  >
+    <app-section-settings-editor
+      #sectionSettings
+      [section]="section()"
+      [embedded]="true"
+      [saving]="saving()"
+      (saved)="save()"
+    />
+
+    <fieldset class="editor-section">
+      <legend>{{ 'sectionDrawer.map.title' | t }}</legend>
+      <generic-select
+        [label]="'sectionDrawer.map.biome' | t"
+        [hint]="'sectionDrawer.map.biomeHint' | t"
+        [options]="biomeOptions()"
+        [value]="biome()"
+        [disabled]="!unit() || saving()"
+        (valueChange)="setBiome($event)"
+      />
+    </fieldset>
+
+    <generic-disclosure
+      [title]="'sectionDrawer.visibility.title' | t"
+      [summary]="'sectionDrawer.visibility.summary' | t"
+    >
+      <div class="group-content">
+        <generic-select
+          [label]="'courses.restrictionEditor.group' | t"
+          [options]="groupSelectOptions()"
+          [value]="selectedGroupId()"
+          [disabled]="saving()"
+          (valueChange)="setSelectedGroupId($event)"
+        />
+        <div class="date-grid">
+          <generic-input
+            type="datetime-local"
+            [label]="'courses.restrictionEditor.from' | t"
+            [value]="toLocalValue(visibleFrom())"
+            [disabled]="saving()"
+            (valueChange)="setVisibleFrom($event)"
+          />
+          <generic-input
+            type="datetime-local"
+            [label]="'courses.restrictionEditor.until' | t"
+            [value]="toLocalValue(visibleUntil())"
+            [disabled]="saving()"
+            (valueChange)="setVisibleUntil($event)"
+          />
+        </div>
+        <p class="field-help">{{ 'sectionDrawer.visibility.hint' | t }}</p>
+        @if (visibilityError()) {
+          <generic-callout tone="danger">{{ visibilityError() }}</generic-callout>
+        }
+      </div>
+    </generic-disclosure>
+  </section>
+
+  @if (activeTab() === 'rules') {
+    <section
+      class="editor-panel"
+      role="tabpanel"
+      id="section-drawer-panel-rules"
+      aria-labelledby="section-drawer-tab-rules"
+    >
+      <fieldset class="editor-section">
+        <legend>{{ 'sectionDrawer.rules.title' | t }}</legend>
+        @if (!unit()) {
+          <generic-callout tone="info">{{ 'sectionDrawer.rules.noUnit' | t }}</generic-callout>
+        } @else {
+          <p class="field-help">{{ 'sectionDrawer.rules.intro' | t }}</p>
+          @if (ruleOptions().elements.length === 0) {
+            <generic-callout tone="info">{{ 'sectionDrawer.rules.empty' | t }}</generic-callout>
+          }
+
+          <div class="rule-actions">
+            <generic-button
+              size="sm"
+              [variant]="selecting() ? 'secondary' : 'primary'"
+              (click)="toggleRuleSelection()"
+            >
+              {{
+                (selecting()
+                  ? 'entityEditor.rulesPicker.finishSelection'
+                  : 'entityEditor.rulesPicker.startSelection'
+                ) | t
+              }}
+            </generic-button>
+            @if (selecting()) {
+              <generic-button variant="quiet" size="sm" (click)="cancelRuleSelection()">
+                {{ 'entityEditor.rulesPicker.cancelSelection' | t }}
+              </generic-button>
+            }
+          </div>
+
+          <app-prerequisite-picker
+            [label]="'entityEditor.rulesPicker.unitsLabel' | t"
+            [sections]="ruleOptions().sections"
+            [selected]="selecting() ? ruleLeafIds() : []"
+            [selecting]="selecting()"
+            (toggled)="toggleRuleLeaf($event)"
+            (cleared)="cancelRuleSelection()"
+          />
+
+          <app-requirements-rule-panel
+            class="rule-panel"
+            [rows]="ruleRows()"
+            [marked]="ruleMarked()"
+            [mode]="ruleMode()"
+            [editing]="selecting()"
+            [summary]="ruleSummary()"
+            (mark)="markRuleOperand($event)"
+            (group)="groupRuleOperands($event)"
+            (remove)="removeRuleOperand($event)"
+            (modeChange)="setRuleMode($event)"
+          />
+        }
+      </fieldset>
+    </section>
+  }
+
+  <div footer class="dialog-actions">
+    @if (saveError()) {
+      <p class="save-error" role="alert">{{ saveError() }}</p>
+    }
+    <generic-button variant="ghost" size="sm" [disabled]="saving()" (click)="close()">
+      {{ 'entityEditor.cancel' | t }}
+    </generic-button>
+    <generic-button size="sm" [disabled]="saving()" (click)="save()">
+      {{ (saving() ? 'sectionDrawer.saving' : 'sectionDrawer.save') | t }}
+    </generic-button>
+  </div>
+</generic-drawer>
