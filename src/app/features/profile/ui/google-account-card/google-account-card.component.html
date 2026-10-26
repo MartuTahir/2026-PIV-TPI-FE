@@ -54,6 +54,7 @@
       <app-google-button
         [label]="'profile.googleAccount.link' | t"
         gisText="signin_with"
+        variant="primary"
         [block]="true"
         [busy]="busy()"
         (credential)="credential.emit($event)"

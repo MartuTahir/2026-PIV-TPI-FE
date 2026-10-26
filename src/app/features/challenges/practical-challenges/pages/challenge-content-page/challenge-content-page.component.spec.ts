@@ -256,7 +256,7 @@ describe('ChallengeContentPageComponent', () => {
     const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
     expect(selects.length).toBe(2);
     expect((selects[1].componentInstance as GenericSelect).options()).toEqual([
-      { value: 'none', label: 'Sin frontend' },
+      { value: 'none', label: 'Ninguno' },
       { value: 'angular', label: 'Angular' },
     ]);
   });
