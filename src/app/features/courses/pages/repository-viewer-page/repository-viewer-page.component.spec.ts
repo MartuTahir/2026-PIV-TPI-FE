@@ -131,7 +131,7 @@ describe('RepositoryViewerPageComponent', () => {
   it('shows the repository at its pinned commit and the README of the root', () => {
     const element = host();
 
-    expect(element.querySelector('h1')?.textContent).toContain('TP final');
+    expect(element.querySelector('generic-title')?.textContent).toContain('TP final');
     expect(element.textContent).toContain('utn/tp · rama main · commit 0123456');
     expect(service.folderPath?.()).toBe('');
     expect(service.filePath?.()).toBe('README.md');
