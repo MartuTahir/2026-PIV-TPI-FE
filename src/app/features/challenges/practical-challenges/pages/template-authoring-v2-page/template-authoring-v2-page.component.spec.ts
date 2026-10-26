@@ -4789,8 +4789,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       TestBed.overrideComponent(MonacoEditorComponent, { set: { template: '', imports: [] } });
       TestBed.overrideComponent(MonacoDiffEditorComponent, { set: { template: '', imports: [] } });
       TestBed.overrideComponent(AutoGradingPageComponent, {
-        remove: { imports: [TestCardsSectionComponent, DryRunSectionComponent] },
-        add: { imports: [TestCardsSectionStubComponent, DryRunSectionStubComponent] },
+        remove: { imports: [TestCardsSectionComponent] },
+        add: { imports: [TestCardsSectionStubComponent] },
       });
       TestBed.inject(AuthService).currentUser.set(null);
       const http = TestBed.inject(HttpTestingController);

@@ -57,6 +57,7 @@ export const PRACTICAL_AUTHORING_LAYOUT_RULES = [
 const PRACTICAL_AUTHORING_LANGUAGE_RULES: Record<LangCode, string> = {
   es: '- Write the summary and every human-facing explanation in the active interface language: Spanish (es).',
   en: '- Write the summary and every human-facing explanation in the active interface language: English (en).',
+  pt: '- Write the summary and every human-facing explanation in the active interface language: Portuguese (pt).',
 };
 
 const PRACTICAL_AUTHORING_LANGUAGE_RULE_MAX_LENGTH = Math.max(

@@ -385,13 +385,13 @@ describe('PracticalAuthoringService', () => {
     http.expectNone('/api/practical-challenge/challenges/challenge-1/authoring/operations');
   });
 
-  for (const lang of ['es', 'en'] as const) {
+  for (const lang of ['es', 'en', 'pt'] as const) {
     it(`keeps the whole enriched ${lang} request within the 4000-character contract at the boundary`, () => {
       const instruction = 'x'.repeat(PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS);
 
       const guided = withPracticalAuthoringLayoutRules(instruction, lang);
 
-      expect(guided.length).toBe(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
+      expect(guided.length).toBeLessThanOrEqual(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
       expect(guided.endsWith(instruction)).toBe(true);
     });
   }
