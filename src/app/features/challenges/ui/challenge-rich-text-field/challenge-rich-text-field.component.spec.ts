@@ -341,6 +341,89 @@ describe('ChallengeRichTextFieldComponent', () => {
       expect(previewPanel()).toBeNull();
     });
 
+    describe('side', () => {
+      afterEach(() => vi.restoreAllMocks());
+
+      /** Puts the eye's right edge at `right` in a window `width` wide, then presses it. */
+      function pressEyeAt(right: number, width: number): void {
+        const eye = host.querySelector<HTMLButtonElement>('.rt-preview-toggle button')!;
+        vi.spyOn(eye, 'getBoundingClientRect').mockReturnValue({ right } as DOMRect);
+        vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width);
+        eye.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        fixture.detectChanges();
+      }
+
+      it('opens beside the eye when the panel fits to its right', () => {
+        pressEyeAt(700, 1440);
+        expect(component().previewPlacement()).toBe('right');
+        expect(component().previewGap()).toBe(8);
+      });
+
+      it('opens under the eye, with no gap, when a narrow or zoomed window has no room', () => {
+        pressEyeAt(585, 640);
+        expect(component().previewPlacement()).toBe('bottom');
+        expect(component().previewGap()).toBe(0);
+      });
+    });
+
+    it('opens from the eye as a labelled dialog that the eye controls', async () => {
+      const eye = host.querySelector<HTMLButtonElement>('.rt-preview-toggle button')!;
+      expect(eye.getAttribute('aria-expanded')).toBe('false');
+      eye.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const dialog = previewPanel()!.closest<HTMLElement>('[role="dialog"]')!;
+      expect(eye.getAttribute('aria-expanded')).toBe('true');
+      expect(eye.getAttribute('aria-controls')).toBe(dialog.id);
+      expect(dialog.getAttribute('aria-label')).toBe('Vista previa');
+    });
+
+    describe('interactions outside it', () => {
+      let outside: HTMLButtonElement;
+      beforeEach(() => {
+        outside = document.createElement('button');
+        document.body.appendChild(outside);
+      });
+      afterEach(() => outside.remove());
+
+      it('stays open while the author clicks and types in the field it previews', async () => {
+        await openPreview();
+        box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        box.focus();
+        typeSource('<p>Sigue abierta</p>');
+        fixture.detectChanges();
+        expect(component().previewOpen()).toBe(true);
+        expect(previewPanel()).not.toBeNull();
+      });
+
+      it('stays open when its own panel is clicked', async () => {
+        await openPreview();
+        previewPanel()!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        fixture.detectChanges();
+        expect(component().previewOpen()).toBe(true);
+      });
+
+      it('closes on a click elsewhere on the page and leaves the focus where it went', async () => {
+        await openPreview();
+        // A click focuses its target right after pointerdown, before the next render.
+        outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        outside.focus();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component().previewOpen()).toBe(false);
+        expect(previewPanel()).toBeNull();
+        expect(document.activeElement).toBe(outside);
+      });
+
+      it('closes when the focus moves elsewhere on the page', async () => {
+        await openPreview();
+        outside.focus();
+        fixture.detectChanges();
+        expect(component().previewOpen()).toBe(false);
+        expect(document.activeElement).toBe(outside);
+      });
+    });
+
     describe('when its button scrolls out of sight', () => {
       type Callback = (entries: { isIntersecting: boolean }[]) => void;
       let callbacks: Callback[];

@@ -12,6 +12,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   effect,
   inject,
@@ -34,6 +35,11 @@ import {
 } from '../../utils/challenge-html.util';
 
 type FormatCommand = 'bold' | 'italic' | 'code' | 'link' | 'list';
+
+/** Preview popover width, and the kit popover's default gap and viewport margin around it. */
+const PREVIEW_WIDTH = 560;
+const PREVIEW_GAP = 8;
+const PREVIEW_VIEWPORT_MARGIN = 12;
 
 /** Tags inserted around the selection by the toolbar. */
 const WRAP_TAGS: Record<'bold' | 'italic' | 'code', [string, string]> = {
@@ -84,6 +90,14 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   readonly titleError = input('');
   readonly descriptionError = input('');
   readonly previewOpen = signal(false);
+  readonly previewWidth = PREVIEW_WIDTH;
+  /**
+   * Beside the eye when the panel fits to its right, else under it with no gap. The kit shifts a
+   * flipped panel by the gap after keeping it in the viewport, which left it partly off screen on
+   * narrow windows and at 200 % zoom; without the gap every fallback stays inside.
+   */
+  readonly previewPlacement = signal<'right' | 'bottom'>('right');
+  readonly previewGap = computed(() => (this.previewPlacement() === 'right' ? PREVIEW_GAP : 0));
   /** The page shown in the preview: title plus description, rendered in a sandboxed iframe. */
   readonly previewDoc = signal('');
   readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
@@ -91,6 +105,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
   private initialized = false;
   private ownOutput: [string, string] | null = null;
   private snapshot: { html: string; plain: string } | null = null;
@@ -136,6 +151,29 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     onCleanup(() => observer.disconnect());
   });
 
+  // The kit's closeOnOutsideClick/closeOnFocusOut would close the preview while typing in the
+  // editor, which is what it follows live. Close it when a click or the focus lands outside both
+  // this field and the panel instead.
+  private readonly closePreviewOnOutsideInteraction = effect(onCleanup => {
+    if (!this.previewOpen()) return;
+    const host = this.element.nativeElement;
+    const document = host.ownerDocument;
+    const onOutside = (event: Event): void => {
+      const target = event.target;
+      if (!(target instanceof Node) || host.contains(target)) return;
+      const panel = this.previewPanel()?.nativeElement;
+      if (panel && (panel.closest('.tpi-popover-panel') ?? panel).contains(target)) return;
+      this.previewOpen.set(false);
+    };
+    document.addEventListener('pointerdown', onOutside, true);
+    document.addEventListener('focusin', onOutside, true);
+    onCleanup(() => {
+      document.removeEventListener('pointerdown', onOutside, true);
+      document.removeEventListener('focusin', onOutside, true);
+    });
+  });
+
+  private readonly previewPanel = viewChild<ElementRef<HTMLElement>>('previewPanel');
   private readonly previewFrame = viewChild<ElementRef<HTMLIFrameElement>>('previewFrame');
   private readonly showPreview = afterRenderEffect(() => {
     const doc = this.previewDoc();
@@ -154,6 +192,11 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     this.element.nativeElement
       .querySelector('#tdLbl')
       ?.addEventListener('click', () => this.source().focus());
+    this.placePreview();
+    const view = this.element.nativeElement.ownerDocument.defaultView;
+    const onResize = (): void => this.placePreview();
+    view?.addEventListener('resize', onResize);
+    this.destroyRef.onDestroy(() => view?.removeEventListener('resize', onResize));
   }
 
   setMode(mode: 'rich' | 'manual'): void {
@@ -335,6 +378,15 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     this.element.nativeElement
       .querySelector<HTMLButtonElement>('.rt-preview-toggle button, .rt-preview-toggle')
       ?.focus();
+  }
+
+  /** Chooses the preview side from the room beside the eye; also run right before it opens. */
+  placePreview(): void {
+    const eye = this.element.nativeElement.querySelector<HTMLElement>('.rt-preview-toggle button');
+    if (!eye) return;
+    const room = eye.ownerDocument.documentElement.clientWidth - eye.getBoundingClientRect().right;
+    const fitsRight = room >= PREVIEW_GAP + PREVIEW_WIDTH + PREVIEW_VIEWPORT_MARGIN;
+    this.previewPlacement.set(fitsRight ? 'right' : 'bottom');
   }
 
   private setupElementIds(): void {

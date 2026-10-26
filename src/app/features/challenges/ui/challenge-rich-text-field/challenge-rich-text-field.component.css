@@ -35,15 +35,15 @@ app-challenge-rich-text-field .rt-bar generic-button {
   display: inline-flex;
 }
 
-/* Preview popover. Its panel renders in the overlay container, outside this host, so these rules
-   are not scoped to the host element. */
-.rt-preview-panel {
+/* Preview popover. Its panel renders in the kit's overlay, outside this host, and this component
+   has no view encapsulation: scope the rules to the kit popover panel so they reach nothing else. */
+.tpi-popover-panel .rt-preview-panel {
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
 
-.rt-preview-head {
+.tpi-popover-panel .rt-preview-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -51,7 +51,7 @@ app-challenge-rich-text-field .rt-bar generic-button {
   border-bottom: 1px solid var(--tpi-border);
 }
 
-.rt-preview-head button {
+.tpi-popover-panel .rt-preview-head button {
   border: 0;
   background: none;
   color: var(--tpi-text);
@@ -59,7 +59,7 @@ app-challenge-rich-text-field .rt-bar generic-button {
   font-size: var(--fs-title-2);
 }
 
-.rt-preview-frame {
+.tpi-popover-panel .rt-preview-frame {
   display: block;
   flex: 1 1 auto;
   min-height: 0;
@@ -72,16 +72,10 @@ app-challenge-rich-text-field .rt-bar generic-button {
   background: var(--tpi-surface);
 }
 
-.rt-preview-toggle:focus-visible,
-.rt-preview-head button:focus-visible {
+app-challenge-rich-text-field .rt-preview-toggle:focus-visible,
+.tpi-popover-panel .rt-preview-head button:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
-}
-
-.rt-preview-head generic-button button.tpi-btn {
-  width: 28px;
-  height: 28px;
-  padding: 0;
 }
 
 app-challenge-rich-text-field .rt-bar generic-button button.tpi-btn {
@@ -186,4 +180,11 @@ app-challenge-rich-text-field .rt-doc generic-textarea textarea.tpi-control {
   tab-size: 2;
   box-shadow: none;
   outline: none;
+}
+
+/* Preview close button, last: it is more specific than the toolbar button rules above. */
+.tpi-popover-panel .rt-preview-head generic-button button.tpi-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
 }

@@ -2193,6 +2193,20 @@
   .create-page .cards-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* The label, counter and toolbar row wraps instead of pushing the field past the screen,
+     which scrolled the page sideways and closed the preview on narrow screens. */
+  .create-page .rt-top {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: var(--space-1);
+  }
+
+  /* The fixed footer keeps Cancel and Continue on screen: less side padding, and they wrap. */
+  .create-page .actions {
+    flex-wrap: wrap;
+    padding-inline: var(--space-3);
+  }
 }
 
 /* The kit's `link` variant underlines; the redesign keeps the plain text link of the mockup. */
@@ -2251,4 +2265,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The import/export drawer has no backdrop and covers the right of the board, as in the design.
+   It publishes its width (kit `push`): the fixed footer moves aside so Cancel and Continue stay
+   visible, where the screen keeps room for them. */
+@media (width >= 1040px) {
+  .create-page .actions {
+    right: var(--tpi-drawer-inset-right, 0);
+  }
 }
