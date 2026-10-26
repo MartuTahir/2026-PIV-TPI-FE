@@ -139,6 +139,7 @@ describe('StudentProgressPageComponent', () => {
   let gradeResource: RequestMock<CourseGradeBreakdown>;
   let attendanceResource: RequestMock<AttendanceMyHistory>;
   let cohort: ReturnType<typeof signal<{ id: string; courseBaseName?: string } | null>>;
+  let membership: ReturnType<typeof signal<{ role: string } | null>>;
   let currentUser: ReturnType<typeof signal<{ id: string } | null>>;
   let progressResourceSpy: ReturnType<typeof vi.fn>;
   let levelResourceSpy: ReturnType<typeof vi.fn>;
@@ -156,6 +157,7 @@ describe('StudentProgressPageComponent', () => {
       id: ' cohort-1 ',
       courseBaseName: ' Programacion IV ',
     });
+    membership = signal<{ role: string } | null>({ role: 'STUDENT' });
     currentUser = signal<{ id: string } | null>({ id: ' student-1 ' });
     progressResourceSpy = vi.fn(() => progressResource);
     levelResourceSpy = vi.fn(() => levelResource);
@@ -170,7 +172,7 @@ describe('StudentProgressPageComponent', () => {
         provideSpanishI18n(),
         {
           provide: CohortContextFacade,
-          useValue: { cohort: cohort.asReadonly() },
+          useValue: { cohort: cohort.asReadonly(), membership: membership.asReadonly() },
         },
         {
           provide: AuthService,
@@ -229,6 +231,18 @@ describe('StudentProgressPageComponent', () => {
     cohort.set(null);
     expect(gradeRef()).toBeUndefined();
     expect(attendanceRef()).toBeUndefined();
+  });
+
+  it('studentReads_whenTheMemberIsNotAStudent_areSkipped', () => {
+    const progressRef = progressResourceSpy.mock.calls[0][0] as () => unknown;
+    const levelRef = levelResourceSpy.mock.calls[0][0] as () => string | undefined;
+    expect(progressRef()).toBeDefined();
+    expect(levelRef()).toBe('cohort-1');
+
+    membership.set({ role: 'PROFESSOR' });
+
+    expect(progressRef()).toBeUndefined();
+    expect(levelRef()).toBeUndefined();
   });
 
   it('retry_whenTheViewEmits_reloadsEverySection', () => {
