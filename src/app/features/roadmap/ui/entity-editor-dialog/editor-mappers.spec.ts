@@ -6,7 +6,6 @@ import {
   toEditorBiome,
   toRoadmapBiome,
   dateTimeFieldValue,
-  todayFieldValue,
 } from './editor-mappers';
 import type { EditableActivity } from '../../data-access/roadmap/roadmap.models';
 import type { EditorResult } from './entity-editor-dialog.component';
@@ -291,12 +290,6 @@ describe('editedNodeFromEditor limits', () => {
 
     expect(dto.allowedRetries).toBe(4);
     expect(dto.timeLimitMinutes).toBe(35);
-  });
-});
-
-describe('todayFieldValue', () => {
-  it('gives today at midnight, the default start of a new node', () => {
-    expect(todayFieldValue(new Date(2026, 9, 25, 18, 42))).toBe('2026-10-25T00:00');
   });
 });
 

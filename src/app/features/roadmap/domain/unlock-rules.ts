@@ -62,7 +62,7 @@ export function nodeRuleCandidates(
         name: node.name,
         detail: sectionPath(sections, section.id)
           .map(step => step.name)
-          .join(' > '),
+          .join(' › '),
         blocked: blocked.has(node.id) && !saved.has(node.id),
         unitId: section.id,
         unitName: section.name,

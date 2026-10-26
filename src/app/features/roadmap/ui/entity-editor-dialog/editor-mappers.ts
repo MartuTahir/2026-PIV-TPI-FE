@@ -51,15 +51,6 @@ export function localDateTimeToIso(value: string): string | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
 }
 
-/**
- * Today, as the value of a date and time field (`'yyyy-mm-ddTHH:mm'`, local time, at midnight).
- * A new node is available from the day it is created unless the teacher says otherwise.
- */
-export function todayFieldValue(now: Date = new Date()): string {
-  const pad = (part: number): string => String(part).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T00:00`;
-}
-
 /** ISO-8601 instant as the value of a date and time field (`'yyyy-mm-ddTHH:mm'`, local time). */
 export function isoToLocalDateTime(value: string | undefined): string {
   if (!value) return '';
@@ -70,12 +61,6 @@ export function isoToLocalDateTime(value: string | undefined): string {
     `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}` +
     `T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`
   );
-}
-
-/** Returns today's local date at midnight for a newly created node. */
-export function todayLocalDateTime(now: Date = new Date()): string {
-  const pad = (part: number): string => String(part).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T00:00`;
 }
 
 /**
