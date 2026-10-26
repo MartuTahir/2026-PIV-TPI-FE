@@ -3,12 +3,10 @@ import {
   Component,
   ElementRef,
   computed,
-  effect,
   inject,
   input,
   linkedSignal,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -30,10 +28,11 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { MascotComponent } from '../../../../../core/ui/mascot/mascot.component';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -58,7 +57,7 @@ import {
   summarizeImport,
   toImportedItem,
 } from '../../data-access/question-import';
-import { bankUrl, cohortHasAi } from '../../data-access/course-bank';
+import { bankUrl } from '../../data-access/course-bank';
 import {
   DraftQuestionAction,
   DraftQuestionCardComponent,
@@ -605,21 +604,22 @@ export class DraftReviewPageComponent {
   readonly requestId = input.required<string>();
 
   /**
-   * Whether the request's course has AI, which an open question needs to ask the AI correction.
-   * Strict: the cohort in context must be this route's course, or the switch would follow a stale one.
+   * HU123: whether the request's course has AI, which an open question needs to ask the AI
+   * correction. The route's `cohortProfessorGuard` puts the course in context; it is not read again
+   * here, like the other pages of a course.
    */
-  protected readonly courseHasAi = computed(() =>
-    cohortHasAi(this.course.cohort(), this.cohortId()),
+  private readonly courseAi = computed(() =>
+    cohortContextAiPermission(this.cohortId(), this.course),
   );
 
+  protected readonly courseHasAi = computed(() => this.courseAi() === 'allowed');
+
   /**
-   * Whether the course of the request is still unknown: the import waits for it, so an open
-   * question never goes to the bank before the page knows whether to ask its AI correction. A
-   * failed read does not hold it: the backend then keeps its default for generated questions.
+   * Whether the course is still being read: the import waits for it, so an open question never goes
+   * to the bank before the page knows whether to ask its AI correction. A failed read does not hold
+   * it: the backend then keeps its default for generated questions.
    */
-  protected readonly courseLoading = computed(
-    () => this.course.cohort()?.id !== this.cohortId() && this.course.error() === null,
-  );
+  protected readonly courseLoading = computed(() => this.courseAi() === 'checking');
 
   /** The latest version of the draft (E4). */
   protected readonly draftResource = this.generator.draftResource(
@@ -760,9 +760,13 @@ export class DraftReviewPageComponent {
 
   /**
    * Open questions the professor imports without the AI correction, by question id. The draft does
-   * not store the choice, so a reload goes back to asking it for all of them.
+   * not store the choice, so a reload goes back to asking it for all of them, and so does another
+   * version of the draft: its ids belong to other questions.
    */
-  private readonly aiCorrectionOff = signal<ReadonlySet<string>>(new Set());
+  private readonly aiCorrectionOff = linkedSignal<number | undefined, ReadonlySet<string>>({
+    source: () => this.draft()?.version,
+    computation: () => new Set(),
+  });
 
   /**
    * Whether an open question is imported asking the AI correction: on unless the professor turned
@@ -793,15 +797,6 @@ export class DraftReviewPageComponent {
 
   /** HU111: the bank of the course of the request, where the questions land. */
   protected readonly bankLink = computed(() => bankUrl(this.cohortId()));
-
-  constructor() {
-    // The page is outside the course layout, so nobody else puts this course in context.
-    // Untracked: loadCohort reads the facade's cohort and error, and a failed read would ask again forever.
-    effect(() => {
-      const cohortId = this.cohortId();
-      untracked(() => this.course.loadCohort(cohortId));
-    });
-  }
 
   protected readonly importing = signal(false);
   protected readonly importedCount = signal(0);
@@ -1063,10 +1058,9 @@ export class DraftReviewPageComponent {
     const questions = this.importable();
     const generationRequestId = this.requestId();
     const courseCohortId = this.cohortId();
-    const courseHasAi = this.courseHasAi();
     // HU123: a course without AI says `false` outright; a course that could not be read leaves the
     // field out, and the backend keeps its default for generated questions.
-    const courseRead = this.course.cohort()?.id === courseCohortId;
+    const courseAi = this.courseAi();
     if (questions.length === 0 || this.importing() || this.courseLoading()) {
       return;
     }
@@ -1079,11 +1073,12 @@ export class DraftReviewPageComponent {
           // The questions arrive without a category: the professor sorts them from the bank.
           const request = toImportedItem(question, generationRequestId, {
             courseCohortId,
-            aiCorrection: courseHasAi
-              ? this.aiCorrectionOf(question.id)
-              : courseRead
-                ? false
-                : undefined,
+            aiCorrection:
+              courseAi === 'allowed'
+                ? this.aiCorrectionOf(question.id)
+                : courseAi === 'denied'
+                  ? false
+                  : undefined,
           });
           const result: Observable<ImportResult> = request
             ? this.importer.importItem(request, courseCohortId).pipe(

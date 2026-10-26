@@ -9,18 +9,6 @@ import { combineLatest, map } from 'rxjs';
  */
 export const COHORT_PARAM = 'cohortId';
 
-/**
- * HU123: whether a course has AI, which an open question needs to ask the AI correction. Strict:
- * only an explicit `true` of this same course, so a stale course, or one still loading, says no.
- * @param cohort the course read, or null while there is none
- * @param cohortId the course the page is about
- * @returns whether that course has AI
- */
-export const cohortHasAi = (
-  cohort: { id: string; aiEnabled?: boolean } | null | undefined,
-  cohortId: string | null | undefined,
-): boolean => !!cohort && !!cohortId && cohort.id === cohortId && cohort.aiEnabled === true;
-
 /** Path of the bank tab inside the course layout. */
 export const COURSE_BANK_PATH = 'question-bank';
 

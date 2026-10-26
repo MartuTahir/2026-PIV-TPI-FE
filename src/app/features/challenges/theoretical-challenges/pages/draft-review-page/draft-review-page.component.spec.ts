@@ -87,7 +87,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
   let generator: Record<string, Mock>;
   let importItem: Mock;
   let cohort: WritableSignal<{ id: string; aiEnabled?: boolean } | null>;
-  let loadCohort: Mock;
+  let cohortLoading: WritableSignal<boolean>;
   let cohortError: WritableSignal<string | null>;
 
   beforeEach(() => {
@@ -112,7 +112,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       id: 'cohort-1',
       aiEnabled: true,
     });
-    loadCohort = vi.fn();
+    cohortLoading = signal(false);
     cohortError = signal<string | null>(null);
     TestBed.configureTestingModule({
       imports: [DraftReviewPageComponent],
@@ -124,7 +124,10 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
           useValue: { ...generator, draftResource: (): FakeDraftResource => resource },
         },
         { provide: QuestionImportService, useValue: { importItem } },
-        { provide: CohortContextFacade, useValue: { cohort, loadCohort, error: cohortError } },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort, isLoading: cohortLoading, error: cohortError },
+        },
       ],
     });
   });
@@ -582,12 +585,6 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       expect(requests[1]).toMatchObject({ aiCorrection: false });
     });
 
-    it('asks for the course of the request', () => {
-      render(approvedDraft());
-
-      expect(loadCohort).toHaveBeenCalledWith('cohort-1');
-    });
-
     it('offers no switch and imports the open questions with the AI correction off in a course without AI', () => {
       cohort.set({ id: 'cohort-1', aiEnabled: false });
       importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
@@ -601,11 +598,9 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       expect(requests[1]).toMatchObject({ aiCorrection: false });
     });
 
-    it.each([
-      ['another course', { id: 'cohort-2', aiEnabled: true }],
-      ['no course loaded yet', null],
-    ])('waits for the course before importing with %s', (_label, context) => {
-      cohort.set(context);
+    it('waits for the course before importing while it is read', () => {
+      cohort.set(null);
+      cohortLoading.set(true);
       const fixture = render(approvedDraft());
 
       expect(switches(fixture)).toHaveLength(0);
@@ -618,6 +613,32 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         )?.componentInstance as GenericButton;
       expect(importButton.disabled()).toBe(true);
       expect(importItem).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['another course in context', { id: 'cohort-2', aiEnabled: true }],
+      ['no course in context', null],
+    ])('imports without the field with %s', (_label, context) => {
+      cohort.set(context);
+      importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
+      const fixture = render(approvedDraft());
+
+      expect(switches(fixture)).toHaveLength(0);
+      importAll(fixture);
+
+      const requests = importItem.mock.calls.map(call => call[0] as object);
+      expect(requests[0]).not.toHaveProperty('aiCorrection');
+    });
+
+    it('asks the AI correction again in another version of the draft', () => {
+      const fixture = render(approvedDraft());
+      switches(fixture)[1].checked.set(false);
+      fixture.detectChanges();
+
+      resource.value.set({ ...approvedDraft(), version: 2 });
+      fixture.detectChanges();
+
+      expect(switches(fixture).map(candidate => candidate.checked())).toEqual([true, true]);
     });
 
     it('imports without the field when the course could not be read', () => {

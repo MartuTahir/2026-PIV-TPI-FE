@@ -62,6 +62,8 @@ describe('QuestionEditorPageComponent', () => {
 
   /** The course the facade says is in context; each test sets it with `withCohort`. */
   const cohortContext = signal<{ id: string; aiEnabled?: boolean } | null>(null);
+  /** Whether the course guards are still reading the course. */
+  const cohortLoading = signal(false);
 
   let fixture: ComponentFixture<QuestionEditorPageComponent>;
   let navigateSpy: MockInstance<Router['navigate']>;
@@ -224,13 +226,17 @@ describe('QuestionEditorPageComponent', () => {
     toastError.mockReset();
     courseParams = new BehaviorSubject(convertToParamMap({ cohortId: 'course-1' }));
     cohortContext.set(null);
+    cohortLoading.set(false);
 
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         ...provideOpenAnswerRubricStub(),
-        { provide: CohortContextFacade, useValue: { cohort: cohortContext } },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: cohortContext, isLoading: cohortLoading, error: (): null => null },
+        },
         { provide: TheoryBankService, useValue: serviceStub },
         { provide: ItemCategoryService, useValue: categoryStub },
         { provide: ToastService, useValue: toastStub },
@@ -2366,6 +2372,25 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(sentRequest(updateItem)).not.toHaveProperty('aiCorrection');
+    });
+
+    it('waits for the course before saving, so the switch is not skipped (HU123)', () => {
+      cohortLoading.set(true);
+      render();
+      chooseType('OPEN_ANSWER');
+      form().statement.set('Explain dependency inversion');
+      form().openInstructions.set('Use an example');
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
+
+      cohortLoading.set(false);
+      withCohort({ id: 'course-1', aiEnabled: true });
+      fixture.detectChanges();
+      submitForm();
+
+      expect(sentRequest(createItem)).toMatchObject({ aiCorrection: true });
     });
 
     it('asks before leaving when only the switch changed', () => {

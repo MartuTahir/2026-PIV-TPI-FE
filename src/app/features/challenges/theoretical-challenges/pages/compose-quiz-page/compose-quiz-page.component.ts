@@ -5,6 +5,7 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
+import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -21,7 +22,7 @@ import {
   untracked,
   viewChildren,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -58,6 +59,9 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { HttpGenericService } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
+import { courseAiPermission } from '../../../utils/course-ai-permission';
 import {
   ComposeContentRequest,
   ComposeQuestionRequest,
@@ -66,7 +70,6 @@ import {
   PresentationMode,
 } from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
-import { cohortHasAi } from '../../data-access/course-bank';
 import {
   DEFAULT_GRADE_SCALE,
   GradeScale,
@@ -128,7 +131,6 @@ import {
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
-import { CoursesService } from '../../../../courses/data-access/courses.service';
 
 export type { QuizSelection } from '../../ui/quiz-composer/quiz-composer.models';
 
@@ -306,7 +308,6 @@ export class ComposeQuizPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly title = inject(Title);
   private readonly i18n = inject(I18nPort);
-  private readonly courses = inject(CoursesService);
   private previousChallengeId: string | undefined;
   private draftSequence = 0;
   private editorSession = 0;
@@ -384,29 +385,35 @@ export class ComposeQuizPageComponent {
   /** Whether the editor drawer is on screen: it hides while its discard question is asked. */
   readonly editorOpen = computed(() => this.editor() !== null && !this.editorDiscardPending());
   /**
-   * HU123: the course the editor writes for, read when it opens: the page is reused across
-   * challenges, so the first visit's snapshot may be stale.
+   * HU123: the course the editor writes for, read again each time it opens (the page is outside the
+   * course layout, and its AI may change meanwhile). One plain GET, like the challenge creation: a
+   * failure only hides the switch, so it raises no toast.
    */
   private readonly editorCourseId = signal<string | undefined>(undefined);
-  private readonly editorCourse = rxResource({
-    params: () => this.editorCourseId(),
-    stream: ({ params }) => this.courses.getCohortById(params),
+  private readonly editorCourse = this.httpService.resource<CourseCohortDetail>(() => {
+    const id = this.editorCourseId();
+    if (!id) return undefined;
+    return {
+      url: `/course/course-cohorts/${encodeURIComponent(id)}`,
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    };
   });
-  /**
-   * HU123: whether an open question may ask the AI correction. Strict: only an explicit `true` of
-   * this same course; while it loads, or if it fails, the switch stays hidden.
-   */
-  readonly courseHasAi = computed(() =>
-    cohortHasAi(
-      this.editorCourse.hasValue() ? this.editorCourse.value() : null,
-      this.editorCourseId(),
-    ),
+  private readonly editorCourseAi = computed(() =>
+    courseAiPermission(this.editorCourseId(), {
+      loading: this.editorCourse.isLoading(),
+      error: this.editorCourse.error(),
+      value: this.editorCourse.hasValue() ? this.editorCourse.value() : undefined,
+    }),
   );
+  /** HU123: whether an open question may ask the AI correction: only in a course with AI. */
+  readonly courseHasAi = computed(() => this.editorCourseAi() === 'allowed');
   /**
-   * HU123: whether the course is still being read. The question waits for it, so an open question
-   * is not added without the switch the professor would have seen.
+   * HU123: whether an open question waits for its course: it is not added without the switch the
+   * professor would have seen. The other types do not depend on it.
    */
-  readonly editorCourseLoading = computed(() => this.editorCourse.isLoading());
+  readonly editorCourseLoading = computed(
+    () => this.editor()?.type === 'OPEN_ANSWER' && this.editorCourseAi() === 'checking',
+  );
   /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
   readonly editorProblems = signal<string[]>([]);
   /** How the quiz list shows: one line per question, or compact cards in a grid. */

@@ -91,7 +91,11 @@ export interface TheoryItemSummary extends TheoryItemBase {
 export interface TheoryItem extends TheoryItemBase {
   payload: unknown;
   criterion: unknown;
-  /** Open answers only: the AI proposes a score and feedback for each answer. Absent counts as off. */
+  /**
+   * Open answers only: the AI proposes a score and feedback for each answer. The backend always
+   * sends it since HU123; absent only comes from an older backend, and then the form shows it off
+   * but does not send that `false` back unless the professor changes it, so the saved value stays.
+   */
   aiCorrection?: boolean;
 }
 

@@ -23,6 +23,11 @@ import {
   GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
+
 import {
   FieldErrors,
   ImpactSummary,
@@ -34,8 +39,7 @@ import {
   TheoryItemRequest,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
-import { bankUrl, cohortHasAi, routeCohortId } from '../../data-access/course-bank';
-import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { bankUrl, routeCohortId } from '../../data-access/course-bank';
 import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -50,8 +54,6 @@ import { QuestionWorkspaceComponent } from '../../ui/question-workspace/question
 import { questionTypeChoicesOf } from '../../ui/question-type-picker/question-type-choices';
 import { injectHeldNavigation } from '../../../data-access/held-navigation';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
-import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { ToastService } from '../../../../../core/services/toast.service';
 
 /**
  * Whether two category choices hold the same categories, in any order.
@@ -121,10 +123,15 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly course = inject(CohortContextFacade);
 
   /**
-   * Whether this course has AI, which an open answer needs to ask the AI correction. Strict: the
-   * cohort in context must be this route's course, or the switch would follow a stale one.
+   * HU123: whether this course has AI, which an open answer needs to ask the AI correction. The
+   * course guards start reading the course but do not wait for it: the save waits instead.
    */
-  readonly courseHasAi = computed(() => cohortHasAi(this.course.cohort(), this.cohortId()));
+  private readonly courseAi = computed(() =>
+    cohortContextAiPermission(this.cohortId(), this.course),
+  );
+  readonly courseHasAi = computed(() => this.courseAi() === 'allowed');
+  /** Whether the course is still being read; the question is not saved until it is. */
+  readonly courseLoading = computed(() => this.courseAi() === 'checking');
 
   /** The bank to go back to: the tab of the course. */
   readonly bankLink = computed(() => bankUrl(this.cohortId()));
@@ -320,7 +327,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     this.generalError.set(null);
 
     const form = this.form();
-    if (!form || this.isDeleting()) return;
+    if (!form || this.isDeleting() || this.courseLoading()) return;
     const validationError = form.validationError();
     if (validationError) {
       this.showError(validationError);
