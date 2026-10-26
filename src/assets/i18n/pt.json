@@ -4407,6 +4407,7 @@
     "totp": {
       "title": "Aplicativo autenticador",
       "loading": "Carregando…",
+      "refreshFailed": "Não foi possível sincronizar o status do seu aplicativo autenticador.",
       "on": "Ativado",
       "off": "Desativado",
       "codesLeft": "Códigos de recuperação disponíveis: {{ count }}.",

@@ -4407,6 +4407,7 @@
     "totp": {
       "title": "Authenticator",
       "loading": "Loading…",
+      "refreshFailed": "We could not sync the status of your authenticator app.",
       "on": "On",
       "off": "Off",
       "codesLeft": "Recovery codes available: {{ count }}.",
