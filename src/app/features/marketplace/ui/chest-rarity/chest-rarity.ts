@@ -28,7 +28,7 @@ export const CHEST_RARITY_TOKENS: Readonly<Record<ChestRarity, string>> = {
  * Returns the semantic UI kit Tone for a chest rarity.
  * Defaults to 'neutral' if null, undefined or unknown.
  */
-export function chestRarityTone(rarity: ChestRarity | string | undefined | null): Tone {
+export function chestRarityTone(rarity: string | undefined | null): Tone {
   if (!rarity || !(rarity in CHEST_RARITY_TONES)) {
     return 'neutral';
   }
@@ -39,7 +39,7 @@ export function chestRarityTone(rarity: ChestRarity | string | undefined | null)
  * Returns the CSS variable token corresponding to a chest rarity tier.
  * Defaults to 'var(--text-muted)' if null, undefined or unknown.
  */
-export function chestRarityToken(rarity: ChestRarity | string | undefined | null): string {
+export function chestRarityToken(rarity: string | undefined | null): string {
   if (!rarity || !(rarity in CHEST_RARITY_TOKENS)) {
     return 'var(--text-muted)';
   }
@@ -49,7 +49,7 @@ export function chestRarityToken(rarity: ChestRarity | string | undefined | null
 /**
  * Returns the CSS class name for styling a chest rarity badge or glow (e.g. 'rarity-common').
  */
-export function chestRarityClass(rarity: ChestRarity | string | undefined | null): string {
+export function chestRarityClass(rarity: string | undefined | null): string {
   if (!rarity) {
     return 'rarity-common';
   }
@@ -59,7 +59,7 @@ export function chestRarityClass(rarity: ChestRarity | string | undefined | null
 /**
  * Returns the i18n dictionary key for a chest rarity label.
  */
-export function chestRarityLabelKey(rarity: ChestRarity | string | undefined | null): string {
+export function chestRarityLabelKey(rarity: string | undefined | null): string {
   if (!rarity) {
     return 'marketplace.chests.rarity.common';
   }
