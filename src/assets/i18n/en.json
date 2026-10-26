@@ -9263,16 +9263,7 @@
           "allocated": "Allocated",
           "consumed": "Consumed",
           "reserved": "Reserved",
-          "debt": "Debt",
-          "commitmentShortfall": "Shortfall including reservations"
-        },
-        "totals": {
-          "title": "Recorded totals and quality",
-          "summary": "Breakdown of the recorded amounts. These items already take part in the balance; they must not be added again.",
-          "settledConsumption": "Settled consumption",
-          "historicalConsumption": "Historical consumption",
-          "topUps": "Top-ups",
-          "settlementAdjustments": "Settlement adjustments"
+          "debt": "Debt"
         },
         "quality": {
           "estimated": {
@@ -9333,7 +9324,7 @@
           "title": "What each amount means",
           "step1": "Available: what the accounts still have to use. Allocated: what they received.",
           "step2": "Consumed: what was already charged for AI usage. Reserved: what is set aside while a request is resolved; it is not a spend yet.",
-          "step3": "Debt: what was spent beyond the allocation. Shortfall including reservations: the debt counting what is reserved too; it is not a separate debt."
+          "step3": "Debt: what was spent beyond the allocation."
         },
         "creditsCourse": {
           "title": "Credits of the course students",

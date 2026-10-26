@@ -164,20 +164,6 @@
               | t: { date: (data.asOf | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
           }}
         </p>
-        <generic-disclosure
-          [flush]="true"
-          [title]="'admin.aiConsumption.credits.totals.title' | t"
-          [summary]="'admin.aiConsumption.credits.totals.summary' | t"
-        >
-          <div class="stats">
-            @for (key of totalKeys; track key) {
-              <app-admin-credit-amount
-                [label]="'admin.aiConsumption.credits.totals.' + key | t"
-                [amount]="data.financial.recordedTotals[key] ?? null"
-              />
-            }
-          </div>
-        </generic-disclosure>
       </section>
 
       <section class="block" aria-labelledby="ai-credits-usage-title">

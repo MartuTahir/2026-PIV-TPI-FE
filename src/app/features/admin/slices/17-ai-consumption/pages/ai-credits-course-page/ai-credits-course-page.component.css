@@ -53,6 +53,11 @@
   min-width: 0;
 }
 
+/* The state wrapper stacks the sections without a gap of its own. */
+.block + .block {
+  margin-block-start: var(--page-gap);
+}
+
 .amounts {
   display: grid;
   gap: var(--space-3);

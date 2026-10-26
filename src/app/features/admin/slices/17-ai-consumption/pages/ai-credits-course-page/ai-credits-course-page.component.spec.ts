@@ -148,6 +148,23 @@ describe('AiCreditsCoursePageComponent', () => {
     expect(text()).toContain('admin.aiConsumption.credits.amount.unknown');
   });
 
+  it('never shows the recorded totals nor the shortfall, so a null one is no discrepancy', async () => {
+    setup({ course: COURSE });
+    expectOne(SUMMARY_URL).flush({
+      ...course,
+      financial: {
+        ...course.financial,
+        balance: { ...course.financial.balance, commitment_shortfall: null },
+        recorded_totals: { ...course.financial.recorded_totals, top_ups: null },
+      },
+    });
+    await settle();
+    expect(fixture.componentInstance.discrepancies()).toEqual([]);
+    expect(text()).not.toContain('admin.aiConsumption.credits.totals');
+    expect(text()).not.toContain('admin.aiConsumption.credits.balance.commitmentShortfall');
+    expect(text()).not.toContain('admin.aiConsumption.credits.summary.discrepancyTitle');
+  });
+
   it.each([401, 403, 503])('shows no course data after a %i', async status => {
     setup({ course: COURSE });
     expectOne(SUMMARY_URL).flush({ status }, { status, statusText: 'Error' });

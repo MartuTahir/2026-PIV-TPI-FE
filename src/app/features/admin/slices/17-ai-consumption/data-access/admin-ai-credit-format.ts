@@ -1,52 +1,33 @@
 import type { AdminCreditAmount } from '../../../../../shared/ai-credits/data-access/ai-credit.models';
 import { hasCreditValue } from '../../../../../shared/ai-credits/data-access/ai-credit-format';
 
-import {
-  AdminCreditBalance,
-  AdminCreditTotals,
-  CourseCreditFinance,
-} from './admin-ai-credit.models';
+import { AdminCreditBalance, CourseCreditFinance } from './admin-ai-credit.models';
 import { formatUsd } from './decimal-usd';
 
-/** Fields of the balance, in the order the screen shows them. */
+/**
+ * Fields of the balance, in the order the screen shows them. `commitmentShortfall` is left out:
+ * it is the debt counting the reservations too, so for the admin it only repeats debt and reserved.
+ */
 export const ADMIN_CREDIT_BALANCE_KEYS: readonly (keyof AdminCreditBalance)[] = [
   'available',
   'allocated',
   'consumed',
   'reserved',
   'debt',
-  'commitmentShortfall',
-];
-
-/** Fields of the recorded totals, in the order the screen shows them. */
-export const ADMIN_CREDIT_TOTAL_KEYS: readonly (keyof AdminCreditTotals)[] = [
-  'settledConsumption',
-  'historicalConsumption',
-  'topUps',
-  'settlementAdjustments',
 ];
 
 /**
- * Financial amounts the contract requires but the answer brought as null. The screen shows them
- * as missing and warns about it: a null amount is a contract discrepancy, never a zero.
- * `settlementAdjustments` is nullable by contract, so it is never one.
+ * Balance amounts the contract requires but the answer brought as null. The screen shows them
+ * as missing and warns about it: a null amount is a contract discrepancy, never a zero. The
+ * recorded totals are not checked: the screen does not show them.
  *
  * @param finance money side of the course as the service answered it.
- * @returns the names of the missing fields, `balance.x` or `recordedTotals.x`.
+ * @returns the names of the missing fields, as `balance.x`.
  */
 export function creditFinanceDiscrepancies(finance: CourseCreditFinance): string[] {
-  const missing: string[] = [];
-  for (const key of ADMIN_CREDIT_BALANCE_KEYS) {
-    if (!finance.balance?.[key]) {
-      missing.push(`balance.${key}`);
-    }
-  }
-  for (const key of ADMIN_CREDIT_TOTAL_KEYS) {
-    if (key !== 'settlementAdjustments' && !finance.recordedTotals?.[key]) {
-      missing.push(`recordedTotals.${key}`);
-    }
-  }
-  return missing;
+  return ADMIN_CREDIT_BALANCE_KEYS.filter(key => !finance.balance?.[key]).map(
+    key => `balance.${key}`,
+  );
 }
 
 /**

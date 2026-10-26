@@ -41,7 +41,6 @@ import {
 } from '../../data-access/admin-ai-credit.models';
 import {
   ADMIN_CREDIT_BALANCE_KEYS,
-  ADMIN_CREDIT_TOTAL_KEYS,
   creditBalanceIsZero,
   creditFinanceDiscrepancies,
   creditUsdText,
@@ -67,9 +66,12 @@ interface FeatureRow extends GenericTableRow {
 
 /**
  * "Créditos" screen of the AI consumption group: the credits of one course, never of a student.
- * The admin picks the course; the screen shows its accounts added up by the service (balance,
- * recorded totals and quality) and the physical usage of the period, in total and by feature.
- * The URL keeps the course.
+ * The admin picks the course; the screen shows its accounts added up by the service (balance and
+ * quality) and the physical usage of the period, in total and by feature. The URL keeps the
+ * course.
+ *
+ * - The recorded totals of the answer are not shown: they are already inside the balance, and the
+ *   admin supervises the course, not each settlement.
  *
  * - The balance is current: the period only filters the physical usage.
  * - The conversion is said in one line from the summary itself; the full policy (formula) is read
@@ -111,7 +113,6 @@ export class AiCreditsCoursePageComponent {
 
   protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
   protected readonly balanceKeys = ADMIN_CREDIT_BALANCE_KEYS;
-  protected readonly totalKeys = ADMIN_CREDIT_TOTAL_KEYS;
 
   /** Course on display; empty until the admin picks one. */
   readonly courseCohortId = signal(this.route.snapshot.queryParamMap.get('course') ?? '');

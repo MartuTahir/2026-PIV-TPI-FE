@@ -9238,16 +9238,7 @@
           "allocated": "Atribuído",
           "consumed": "Consumido",
           "reserved": "Reservado",
-          "debt": "Dívida",
-          "commitmentShortfall": "Déficit com reservas"
-        },
-        "totals": {
-          "title": "Totais registrados e qualidade",
-          "summary": "Detalhamento dos valores registrados. Estes conceitos já fazem parte do saldo; não devem ser somados novamente.",
-          "settledConsumption": "Consumo liquidado",
-          "historicalConsumption": "Consumo histórico",
-          "topUps": "Recargas",
-          "settlementAdjustments": "Ajustes de liquidação"
+          "debt": "Dívida"
         },
         "quality": {
           "estimated": {
@@ -9308,7 +9299,7 @@
           "title": "O que significa cada valor",
           "step1": "Disponível: o que as contas ainda têm para usar. Atribuído: o que receberam.",
           "step2": "Consumido: o que já foi cobrado pelo uso de IA. Reservado: o que fica separado enquanto uma solicitação é resolvida; ainda não é gasto.",
-          "step3": "Dívida: o gasto acima do atribuído. Déficit com reservas: a dívida contando também o reservado; não é uma dívida à parte."
+          "step3": "Dívida: o gasto acima do atribuído."
         },
         "creditsCourse": {
           "title": "Créditos dos alunos do curso",
