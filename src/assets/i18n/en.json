@@ -9251,11 +9251,125 @@
       }
     },
     "aiConsumption": {
+      "credits": {
+        "title": "Credits of the course students",
+        "lead": "Credits of the student accounts of a course, added up, and their AI usage.",
+        "course": {
+          "picker": "Course",
+          "emptyTitle": "Pick a course",
+          "emptyDescription": "The course's credits are shown added up; the teaching team sees each student's detail.",
+          "balanceTitle": "Student credits",
+          "accounts": "Initialized student accounts: {{ count }}",
+          "noAccountsTitle": "No initialized accounts",
+          "noAccounts": "No student of the course has a credit account yet. AI usage may still exist: it is shown below.",
+          "usageTitle": "AI usage in the period",
+          "physicalCost": "Recorded physical cost",
+          "costIncomplete": "(known subtotal · incomplete)",
+          "featuresTitle": "By feature",
+          "partialValue": "{{ value }} (incomplete)",
+          "columns": {
+            "feature": "Feature",
+            "attempts": "Attempts",
+            "tokens": "Tokens",
+            "cost": "Physical cost"
+          }
+        },
+        "period": {
+          "title": "Period",
+          "default": "No custom dates",
+          "description": "Filters the AI usage; the balance is always the current one.",
+          "from": "From",
+          "to": "To",
+          "apply": "Apply",
+          "clear": "Clear dates",
+          "invalid": "Fill in both dates, with “From” on or before “To” and up to 366 days."
+        },
+        "summary": {
+          "asOf": "Balance read: {{ date }} UTC",
+          "discrepancyTitle": "Incomplete financial information",
+          "discrepancy": "Some required amounts did not arrive. We cannot confirm the full balance. They are not replaced with zero.",
+          "amountsTitle": "See financial detail",
+          "amountsSummary": "Every amount of the accounts is zero."
+        },
+        "balance": {
+          "available": "Available",
+          "allocated": "Allocated",
+          "consumed": "Consumed",
+          "reserved": "Reserved",
+          "debt": "Debt"
+        },
+        "quality": {
+          "estimated": {
+            "true": "There are estimated settlements."
+          },
+          "partial": {
+            "true": "There are settlements with partial information."
+          },
+          "pending": "Attempts pending settlement: {{ count }}.",
+          "warningTitle": "Quality warnings"
+        },
+        "amount": {
+          "unknown": "No data",
+          "unknownHint": "Not enough information; it does not mean zero.",
+          "exact": "Exact: {{ value }} credits · {{ usd }}"
+        },
+        "tokens": {
+          "title": "Tokens",
+          "description": "What the models processed and generated for the students of the course. They are not credits or charges.",
+          "period": "Period: {{ from }} to {{ to }} (UTC).",
+          "input": "Input tokens",
+          "output": "Output tokens",
+          "total": "Total tokens",
+          "recorded": "Reported total",
+          "incomplete": "Known subtotal · incomplete",
+          "attempts": "Recorded attempts: {{ recorded }} · partial: {{ partial }} · no evidence: {{ unknown }} · pending: {{ pending }}.",
+          "estimates": "Includes estimates",
+          "legacy": "Includes historical records"
+        },
+        "policy": {
+          "title": "How credits are calculated",
+          "summary": "Official conversion, formula and rounding. It cannot be edited.",
+          "conversion": "Conversion",
+          "conversionValue": "1 USD = {{ factor }} credits",
+          "formula": "Formula",
+          "scale": "Precision",
+          "scaleValue": "{{ scale }} decimals in exact credits",
+          "roundingMode": {
+            "FLOOR": "Downwards",
+            "DOWN": "Towards zero",
+            "CEILING": "Upwards"
+          },
+          "note": "Credits represent the economic budget. A call's tokens and physical cost may differ from the charge posted to the student.",
+          "version": "Version",
+          "roundingOf": {
+            "available": "Rounding of the available",
+            "amounts": "Rounding of the amounts",
+            "debt": "Rounding of the debt"
+          }
+        }
+      },
       "estimated": {
         "title": "Estimated amounts",
         "body": "Costs are computed from tokens and a price table, so they may differ from the provider invoice."
       },
       "help": {
+        "creditsBalance": {
+          "title": "What each amount means",
+          "step1": "Available: what the accounts still have to use. Allocated: what they received.",
+          "step2": "Consumed: what was already charged for AI usage. Reserved: what is set aside while a request is resolved; it is not a spend yet.",
+          "step3": "Debt: what was spent beyond the allocation."
+        },
+        "creditsCourse": {
+          "title": "Credits of the course students",
+          "step1": "Credits are the students' AI assistance budget: 1 USD equals 100,000 credits.",
+          "step2": "Here you see the student accounts added up, not the available budget of the course. The teaching team sees each student's detail."
+        },
+        "creditsUsage": {
+          "title": "AI usage",
+          "step1": "Tokens are what the models processed and generated; physical cost is what the provider recorded. Neither is a charge in credits.",
+          "step2": "An incomplete total shows only the known part: what is missing is not zero.",
+          "step3": "Each attempt is one call to a model; if it fails, there may be a fallback attempt."
+        },
         "monthSummary": {
           "title": "Month summary",
           "step1": "How much the AI spent in the chosen month, how much of the monthly limit is left and the providers' balance. You can pick the current month or any of the eleven before it. Months are measured in UTC.",
@@ -10089,6 +10203,7 @@
         "aiDomains": "Features",
         "aiTimeseries": "Cost trend",
         "aiUsers": "Usage by course",
+        "aiCredits": "Credits",
         "aiSystems": "Systems",
         "alerts": "Alerts and thresholds",
         "ingestion": "Data monitor",
@@ -13561,10 +13676,11 @@
         "step2": "Consumed and reserved credits are already deducted.",
         "step3": "Seeing 0 does not always mean AI is blocked: it is checked each time it is used."
       },
-      "aiReservedCredits": {
-        "title": "Reserved credits",
-        "step1": "Credits held while an AI operation is running or awaiting reconciliation.",
-        "step2": "They are not final consumption: they are confirmed or released when it finishes."
+      "aiStudentCreditColumns": {
+        "title": "Student credit columns",
+        "step1": "Allocated: the total credits the student received, top-ups included. Consumed: what they already spent using AI.",
+        "step2": "Available: what they can still use; consumed and reserved credits are already deducted.",
+        "step3": "Status: shown only when there is something to warn about, such as debt, a limit that stops them or an account not initialized yet."
       },
       "dashboardSummary": {
         "title": "Cohort summary",
@@ -26760,7 +26876,7 @@
     },
     "period": {
       "title": "Activity period",
-      "description": "Without dates: tokens for the current month and all history. Dates include both days and use UTC.",
+      "description": "Without dates: the whole history. Dates include both days and use UTC.",
       "granularity": "Group evolution by",
       "day": "Day",
       "week": "Week",
@@ -26828,12 +26944,10 @@
     },
     "activity": {
       "show": "Show",
-      "usage": "Features",
       "movements": "Credit movements",
       "reservations": "Credit reservations",
       "reservationHint": "Funds held for pending requests. This is not a charge: they may be used or released when the request closes.",
-      "movementsHint": "Recorded allocations, top-ups, consumption and adjustments.",
-      "periods": "Evolution"
+      "movementsHint": "Recorded allocations, top-ups, consumption and adjustments."
     },
     "summary": {
       "updated": "Updated: {{ date }}"
@@ -26841,40 +26955,57 @@
     "balance": {
       "title": "Course credits",
       "hint": "Current balance of every student account.",
-      "refreshFailed": "We could not update the credits. Showing the latest data received.",
-      "reservedTitle": "Reserved credits",
-      "equation": "Available = Allocated − Consumed − Reserved. It is computed with exact amounts, so the whole numbers shown may not add up exactly."
+      "refreshFailed": "We could not update the credits. Showing the latest data received."
     },
     "administration": {
-      "title": "Manage credits",
-      "all": "All active students",
+      "title": "Add Credits",
       "allocation": "Set total allocation",
       "topUp": "Add top-up",
-      "recipient": "Recipient",
-      "chooseStudent": "Find a student",
       "operation": "Operation",
-      "amount": "Credits",
-      "amountHint": "Enter a positive whole multiple of 10, up to 18 digits, without separators. Example: 50000.",
-      "reason": "Reason",
-      "pendingTitle": "Submission awaiting activation",
-      "pending": "You can prepare an allocation or a top-up, but cannot submit it yet. Credit administration will be available soon.",
+      "amount": "Credits to add per student",
+      "amountHint": "Enter a positive whole multiple of 10, up to 13 digits, without separators. Example: 50000.",
+      "reason": "Comments",
       "allocationHint": "Allocation replaces the total assigned to each recipient. It does not add to the previous balance.",
       "topUpHint": "A top-up adds this amount to the student’s current allocation.",
-      "singleTopUp": "Top-ups apply to one student at a time. Choose a student to continue.",
       "incomplete": "Administration requires the complete roster. Retry loading it before continuing.",
       "readOnly": "You have read-only access. Administration requires a teacher with write permission.",
-      "review": "Review operation",
-      "confirm": "Confirm",
+      "review": "Review top-up",
+      "confirm": "Add Credits",
       "confirmAllocation": "Set the total allocation to {{ credits }} credits for {{ count }} student(s). This replaces their previous allocation.",
       "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
       "success": "Operation confirmed. Credit balances are being refreshed.",
       "saving": "Applying credits…",
-      "invalidCredits": "Enter a positive integer multiple of 10, up to 18 digits, without separators.",
-      "reasonRequired": "Enter the reason for the operation.",
-      "recipientRequired": "Choose a valid recipient.",
-      "fieldInvalid": "Check this field and try again."
+      "invalidCredits": "Enter a positive integer multiple of 10, up to 13 digits, without separators.",
+      "reasonRequired": "Write a comment for a top-up.",
+      "reasonTooLong": "Comments can have up to {{ max }} characters.",
+      "tooManyRecipients": "You selected {{ count }} students and one operation allows up to {{ max }}. Choose fewer recipients.",
+      "budgetExceeded": "The course does not have enough credits for this operation. {{ available }} credits can still be allocated; check the amount or the recipients.",
+      "recipientRequired": "Choose at least one student.",
+      "fieldInvalid": "Check this field and try again.",
+      "recipients": "Recipients",
+      "noneSelected": "No student selected.",
+      "selectedCount": "{{ count }} student(s) selected",
+      "clearSelection": "Remove all",
+      "allStudents": "Select all active students in this cohort ({{ count }})",
+      "search": "Find a student",
+      "searchPlaceholder": "Type a name",
+      "noMatches": "No active student matches the search.",
+      "moreMatches": "{{ count }} more. Keep typing to narrow it down.",
+      "allChosen": "All active students selected ({{ count }})",
+      "moreSelected": "and {{ count }} more",
+      "remove": "Remove {{ name }}",
+      "incrementHint": "The same amount is added to each selected student. Select all includes the entire cohort, regardless of search or page.",
+      "confirmIncrement": "{{ count }} recipient(s) × {{ credits }} Credits per student = {{ total }} Credits. Reason: {{ reason }}",
+      "uncertain": "An operation is awaiting confirmation and may already have been applied. Retry the same operation to retrieve its result. Recipients, amount and reason remain locked.",
+      "retryOperation": "Review and retry the same top-up"
     },
-    "refresh": "Refresh data"
+    "refresh": "Refresh data",
+    "pool": {
+      "title": "Course budget",
+      "total": "Total budget in Credits",
+      "distributable": "Credits available to distribute",
+      "unconfigured": "The course budget is not configured yet. Top-ups are unavailable."
+    }
   },
   "roadmapSetup": {
     "title": "Configure roadmaps",

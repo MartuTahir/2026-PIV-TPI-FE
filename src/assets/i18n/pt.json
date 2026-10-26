@@ -9251,11 +9251,125 @@
       }
     },
     "aiConsumption": {
+      "credits": {
+        "title": "Créditos dos alunos do curso",
+        "lead": "Créditos das contas dos alunos de um curso, somados, e o seu uso de IA.",
+        "course": {
+          "picker": "Curso",
+          "emptyTitle": "Escolha um curso",
+          "emptyDescription": "Os créditos do curso são mostrados somados; o detalhe de cada aluno é visto pela equipe docente.",
+          "balanceTitle": "Créditos dos alunos",
+          "accounts": "Contas de alunos inicializadas: {{ count }}",
+          "noAccountsTitle": "Sem contas inicializadas",
+          "noAccounts": "Nenhum aluno do curso tem ainda uma conta de créditos. O uso de IA pode existir mesmo assim: aparece abaixo.",
+          "usageTitle": "Uso de IA no período",
+          "physicalCost": "Custo físico registrado",
+          "costIncomplete": "(subtotal conhecido · incompleto)",
+          "featuresTitle": "Por funcionalidade",
+          "partialValue": "{{ value }} (incompleto)",
+          "columns": {
+            "feature": "Funcionalidade",
+            "attempts": "Tentativas",
+            "tokens": "Tokens",
+            "cost": "Custo físico"
+          }
+        },
+        "period": {
+          "title": "Período",
+          "default": "Sem datas personalizadas",
+          "description": "Filtra o uso de IA; o saldo é sempre o atual.",
+          "from": "De",
+          "to": "Até",
+          "apply": "Aplicar",
+          "clear": "Remover datas",
+          "invalid": "Preencha as duas datas, com «De» anterior ou igual a «Até» e até 366 dias."
+        },
+        "summary": {
+          "asOf": "Saldo consultado: {{ date }} UTC",
+          "discrepancyTitle": "Informação financeira incompleta",
+          "discrepancy": "Não recebemos alguns valores obrigatórios. Não podemos confirmar o saldo completo. Eles não são substituídos por zero.",
+          "amountsTitle": "Ver detalhe financeiro",
+          "amountsSummary": "Todos os valores das contas são zero."
+        },
+        "balance": {
+          "available": "Disponível",
+          "allocated": "Atribuído",
+          "consumed": "Consumido",
+          "reserved": "Reservado",
+          "debt": "Dívida"
+        },
+        "quality": {
+          "estimated": {
+            "true": "Há liquidações estimadas."
+          },
+          "partial": {
+            "true": "Há liquidações com informação parcial."
+          },
+          "pending": "Tentativas pendentes de liquidação: {{ count }}.",
+          "warningTitle": "Avisos de qualidade"
+        },
+        "amount": {
+          "unknown": "Sem dados",
+          "unknownHint": "Informação insuficiente; não significa zero.",
+          "exact": "Exato: {{ value }} créditos · {{ usd }}"
+        },
+        "tokens": {
+          "title": "Tokens",
+          "description": "O que os modelos processaram e geraram para os alunos do curso. Não são créditos nem cobranças.",
+          "period": "Período: {{ from }} a {{ to }} (UTC).",
+          "input": "Tokens de entrada",
+          "output": "Tokens de saída",
+          "total": "Tokens totais",
+          "recorded": "Total informado",
+          "incomplete": "Subtotal conhecido · incompleto",
+          "attempts": "Tentativas registradas: {{ recorded }} · parciais: {{ partial }} · sem evidência: {{ unknown }} · pendentes: {{ pending }}.",
+          "estimates": "Inclui estimativas",
+          "legacy": "Inclui registros históricos"
+        },
+        "policy": {
+          "title": "Como os créditos são calculados",
+          "summary": "Conversão oficial, fórmula e arredondamento. Não pode ser editada.",
+          "conversion": "Conversão",
+          "conversionValue": "1 USD = {{ factor }} créditos",
+          "formula": "Fórmula",
+          "scale": "Precisão",
+          "scaleValue": "{{ scale }} casas decimais nos créditos exatos",
+          "roundingMode": {
+            "FLOOR": "Para baixo",
+            "DOWN": "Em direção ao zero",
+            "CEILING": "Para cima"
+          },
+          "note": "Os créditos representam o orçamento econômico. Os tokens e o custo físico de uma chamada podem diferir da cobrança imputada ao aluno.",
+          "version": "Versão",
+          "roundingOf": {
+            "available": "Arredondamento do disponível",
+            "amounts": "Arredondamento dos valores",
+            "debt": "Arredondamento da dívida"
+          }
+        }
+      },
       "estimated": {
         "title": "Valores estimados",
         "body": "Os custos são calculados através dos tokens e da tabela de preços, podendo diferir da fatura do fornecedor."
       },
       "help": {
+        "creditsBalance": {
+          "title": "O que significa cada valor",
+          "step1": "Disponível: o que as contas ainda têm para usar. Atribuído: o que receberam.",
+          "step2": "Consumido: o que já foi cobrado pelo uso de IA. Reservado: o que fica separado enquanto uma solicitação é resolvida; ainda não é gasto.",
+          "step3": "Dívida: o gasto acima do atribuído."
+        },
+        "creditsCourse": {
+          "title": "Créditos dos alunos do curso",
+          "step1": "Os créditos são o orçamento de assistência com IA dos alunos: 1 USD equivale a 100.000 créditos.",
+          "step2": "Aqui você vê as contas dos alunos somadas, não a bolsa disponível do curso. O detalhe de cada aluno é visto pela equipe docente."
+        },
+        "creditsUsage": {
+          "title": "Uso de IA",
+          "step1": "Os tokens são o que os modelos processaram e geraram; o custo físico é o que o provedor registrou. Nenhum deles é uma cobrança em créditos.",
+          "step2": "Um total incompleto mostra apenas a parte conhecida: o que falta não é zero.",
+          "step3": "Cada tentativa é uma chamada a um modelo; se falhar, pode haver outra tentativa alternativa."
+        },
         "monthSummary": {
           "title": "Resumo do mês",
           "step1": "Quanto a IA gastou no mês escolhido, quanto resta do limite mensal e o saldo dos provedores. Você escolhe o mês atual ou um dos onze anteriores. Os meses são medidos em UTC.",
@@ -10089,6 +10203,7 @@
         "aiDomains": "Funcionalidades",
         "aiTimeseries": "Evolução dos custos",
         "aiUsers": "Consumo por curso",
+        "aiCredits": "Créditos",
         "aiSystems": "Sistemas",
         "alerts": "Alertas e limites",
         "ingestion": "Monitor de dados",
@@ -13561,10 +13676,11 @@
         "step2": "O consumo e as reservas já foram descontados.",
         "step3": "Ver 0 nem sempre impede o uso da IA: a disponibilidade é verificada em cada solicitação."
       },
-      "aiReservedCredits": {
-        "title": "Créditos reservados",
-        "step1": "Créditos retidos enquanto uma operação de IA está em andamento ou aguardando conciliação.",
-        "step2": "Não são consumo definitivo: ao concluir, são confirmados ou liberados."
+      "aiStudentCreditColumns": {
+        "title": "Colunas de créditos por aluno",
+        "step1": "Atribuídos: o total de créditos que o aluno recebeu, recargas incluídas. Consumidos: o que já gastou usando IA.",
+        "step2": "Disponíveis: o que ainda pode usar; já desconta o consumido e o reservado.",
+        "step3": "Estado: aparece só quando há algo a avisar, como dívida, um limite que o impede ou uma conta não inicializada."
       }
     },
     "common": {
@@ -26568,7 +26684,7 @@
     },
     "period": {
       "title": "Período de atividade",
-      "description": "Sem datas: tokens do mês atual e todo o histórico. As datas incluem ambos os dias e usam UTC.",
+      "description": "Sem datas: todo o histórico. As datas incluem ambos os dias e usam UTC.",
       "granularity": "Agrupar evolução por",
       "day": "Dia",
       "week": "Semana",
@@ -26636,12 +26752,10 @@
     },
     "activity": {
       "show": "Ver",
-      "usage": "Funcionalidades",
       "movements": "Movimentos de créditos",
       "reservations": "Reservas de créditos",
       "reservationHint": "Saldo separado para solicitações pendentes. Não é uma cobrança: pode ser usado ou liberado ao encerrar a solicitação.",
-      "movementsHint": "Atribuições, recargas, consumos e ajustes registrados.",
-      "periods": "Evolução"
+      "movementsHint": "Atribuições, recargas, consumos e ajustes registrados."
     },
     "summary": {
       "updated": "Atualizado: {{ date }}"
@@ -26649,40 +26763,57 @@
     "balance": {
       "title": "Créditos do curso",
       "hint": "Saldo atual de todas as contas de alunos.",
-      "refreshFailed": "Não foi possível atualizar os créditos. Exibindo os últimos dados obtidos.",
-      "reservedTitle": "Créditos reservados",
-      "equation": "Disponíveis = Atribuídos − Consumidos − Reservados. O cálculo usa valores exatos; por isso, os inteiros exibidos podem não fechar exatamente."
+      "refreshFailed": "Não foi possível atualizar os créditos. Exibindo os últimos dados obtidos."
     },
     "administration": {
-      "title": "Administrar créditos",
-      "all": "Todos os alunos ativos",
+      "title": "Adicionar Créditos",
       "allocation": "Atribuir total",
       "topUp": "Somar recarga",
-      "recipient": "Destinatário",
-      "chooseStudent": "Buscar aluno",
       "operation": "Operação",
-      "amount": "Quantidade de créditos",
-      "amountHint": "Informe um inteiro positivo múltiplo de 10, com até 18 dígitos e sem separadores. Exemplo: 50000.",
-      "reason": "Motivo",
-      "pendingTitle": "Envio aguardando habilitação",
-      "pending": "Você pode preparar uma atribuição ou recarga, mas ainda não enviá-la. A administração de créditos estará disponível em breve.",
+      "amount": "Créditos a adicionar por aluno",
+      "amountHint": "Informe um inteiro positivo múltiplo de 10, com até 13 dígitos e sem separadores. Exemplo: 50000.",
+      "reason": "Comentários",
       "allocationHint": "A atribuição substitui o total atribuído a cada destinatário. Não é somada ao saldo anterior.",
       "topUpHint": "A recarga soma esta quantidade à atribuição vigente do aluno.",
-      "singleTopUp": "As recargas são feitas para um aluno por vez. Escolha um aluno para continuar.",
       "incomplete": "A administração exige a lista completa de alunos. Tente carregá-la novamente antes de continuar.",
       "readOnly": "Você tem permissão de consulta. A administração exige um professor com permissão de escrita.",
-      "review": "Revisar operação",
-      "confirm": "Confirmar",
+      "review": "Revisar recarga",
+      "confirm": "Adicionar Créditos",
       "confirmAllocation": "O total atribuído será de {{ credits }} créditos para {{ count }} aluno(s). Isso substitui a atribuição anterior.",
       "confirmTopUp": "Serão somados {{ credits }} créditos à atribuição vigente do aluno.",
       "success": "Operação confirmada. Atualizando os saldos de créditos.",
       "saving": "Aplicando créditos…",
-      "invalidCredits": "Informe um inteiro positivo múltiplo de 10, com até 18 dígitos e sem separadores.",
-      "reasonRequired": "Informe o motivo da operação.",
-      "recipientRequired": "Escolha um destinatário válido.",
-      "fieldInvalid": "Confira este campo e tente novamente."
+      "invalidCredits": "Informe um inteiro positivo múltiplo de 10, com até 13 dígitos e sem separadores.",
+      "reasonRequired": "Em uma recarga, escreva um comentário.",
+      "reasonTooLong": "Os comentários podem ter até {{ max }} caracteres.",
+      "tooManyRecipients": "Você selecionou {{ count }} alunos e uma operação permite até {{ max }}. Escolha menos destinatários.",
+      "budgetExceeded": "O curso não tem créditos suficientes para esta operação. Ainda podem ser atribuídos {{ available }} créditos; revise a quantidade ou os destinatários.",
+      "recipientRequired": "Escolha pelo menos um aluno.",
+      "fieldInvalid": "Confira este campo e tente novamente.",
+      "recipients": "Destinatários",
+      "noneSelected": "Nenhum aluno selecionado.",
+      "selectedCount": "{{ count }} aluno(s) selecionado(s)",
+      "clearSelection": "Remover todos",
+      "allStudents": "Selecionar todos os alunos ativos da turma ({{ count }})",
+      "search": "Buscar aluno",
+      "searchPlaceholder": "Digite um nome",
+      "noMatches": "Nenhum aluno ativo corresponde à busca.",
+      "moreMatches": "Há mais {{ count }}. Continue digitando para restringir.",
+      "allChosen": "Todos os alunos ativos selecionados ({{ count }})",
+      "moreSelected": "e mais {{ count }}",
+      "remove": "Remover {{ name }}",
+      "incrementHint": "A mesma quantidade é adicionada a cada aluno selecionado. Selecionar todos inclui toda a turma, independentemente da busca ou página.",
+      "confirmIncrement": "{{ count }} destinatário(s) × {{ credits }} Créditos por aluno = {{ total }} Créditos. Motivo: {{ reason }}",
+      "uncertain": "Uma operação aguarda confirmação e pode já ter sido aplicada. Tente novamente a mesma operação para recuperar o resultado. Destinatários, quantidade e motivo ficam protegidos.",
+      "retryOperation": "Revisar e tentar novamente a mesma recarga"
     },
-    "refresh": "Atualizar dados"
+    "refresh": "Atualizar dados",
+    "pool": {
+      "title": "Orçamento da turma",
+      "total": "Orçamento total em Créditos",
+      "distributable": "Créditos disponíveis para distribuir",
+      "unconfigured": "O orçamento da turma ainda não está configurado. As recargas estão indisponíveis."
+    }
   },
   "roadmapSetup": {
     "title": "Configurar roteiros",

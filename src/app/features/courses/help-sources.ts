@@ -191,9 +191,10 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${AI_CREDITS_CONTRACT} (balance.available already deducts consumed and reserved; a visible zero is not a block)`,
     AI_OWNER,
   ],
-  aiReservedCredits: [
-    `${AI_CREDITS_CONTRACT} (reservations protect balance before final consumption; released or settled later)`,
-    AI_OWNER,
+  aiStudentCreditColumns: [
+    `${AI_CREDITS_CONTRACT} (allocated includes top-ups; consumed; available deducts consumed and reserved; availability statuses)`,
+    `${SCREEN}/data-access/course-ai-credit-context.ts (courseCreditStudentAlert: debt, limiting status, uninitialized account)`,
+    'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-26',
   ],
   dashboardSummary: [
     `${SCREEN}/pages/cohort-dashboard-page/cohort-dashboard-page.component.html (L1-27 the four blocks: enrollment, attendance, progress and weekly XP)`,
