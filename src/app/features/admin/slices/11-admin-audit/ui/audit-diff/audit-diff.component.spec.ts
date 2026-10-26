@@ -42,7 +42,7 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(element.querySelector('caption')?.textContent).toContain('Intentos por desafío');
   });
 
-  it('objectChange_comparesKeyByKeyWithTheKeysAsStored', () => {
+  it('objectChange_comparesKeyByKeyWithTheReadableNameOfEachKey', () => {
     // GIVEN
     const before = { initialLives: 3, maxLives: 3 };
     const after = { initialLives: 3, maxLives: 5 };
@@ -53,8 +53,8 @@ describe('AuditDiffComponent (S3-15)', () => {
     // THEN
     expect(headers(element)).toEqual(['Campo', 'Antes', 'Después']);
     expect(cells(element)).toEqual([
-      ['initialLives', '3', '3'],
-      ['maxLives', '3', '5, Cambió'],
+      ['Vidas iniciales', '3', '3'],
+      ['Vidas máximas', '3', '5, Cambió'],
     ]);
   });
 
@@ -91,7 +91,7 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(element.textContent).not.toContain('Cambió');
     expect(lines.every(line => line[1] === '— (nuevo registro)')).toBe(true);
     // A field the record starts without was never removed
-    expect(lines[2]).toEqual(['description', '— (nuevo registro)', '—']);
+    expect(lines[2]).toEqual(['Descripción', '— (nuevo registro)', '—']);
   });
 
   it('removedKey_readsRemovedAfter', () => {
@@ -135,8 +135,8 @@ describe('AuditDiffComponent (S3-15)', () => {
     // THEN
     expect(headers(element)).toEqual(['Campo', 'Antes', 'Después']);
     expect(cells(element)).toEqual([
-      ['initialLives', '3', '— (quitado), Cambió'],
-      ['maxLives', '5', '— (quitado), Cambió'],
+      ['Vidas iniciales', '3', '— (quitado), Cambió'],
+      ['Vidas máximas', '5', '— (quitado), Cambió'],
     ]);
   });
 
@@ -160,6 +160,72 @@ describe('AuditDiffComponent (S3-15)', () => {
     // THEN: Campo, Antes and Después wrap it, not only Después
     const firstRow = element.querySelector('tbody tr');
     expect(firstRow?.querySelectorAll('td .value').length).toBe(3);
+  });
+
+  it('definitionCreated_namesFieldsAndCodesInPlainLanguage', () => {
+    // GIVEN the new_value of a dynamic parameter, as the backend stores it
+    const created = {
+      param_key: 'PAR-30',
+      name: 'Largo del apodo',
+      owner_microservice: 'T01_USERS',
+      parameter_type: 'COURSE',
+      value_type: 'STRING',
+      validation_rules: { max_length: 20, min_length: 5 },
+      default_value: 'x',
+      status: 'ACTIVE',
+    };
+
+    // WHEN
+    const lines = cells(render(null, created));
+
+    // THEN
+    expect(lines.map(line => line[0])).toEqual([
+      'Clave',
+      'Nombre',
+      'Área responsable',
+      'Alcance',
+      'Tipo de dato',
+      'Límites permitidos',
+      'Valor inicial',
+      'Estado',
+    ]);
+    expect(lines.map(line => line[2])).toEqual([
+      'PAR-30',
+      'Largo del apodo',
+      'Usuarios y Autenticación',
+      'Curso',
+      'Texto libre',
+      'Largo máximo: 20 · Largo mínimo: 5',
+      'x',
+      'Activo',
+    ]);
+  });
+
+  it('unknownFieldAndCode_stayAsStoredSoNoDataIsHidden', () => {
+    // GIVEN a field and a status the dictionary does not know
+    const created = { brand_new_flag: 'WEIRD_CODE', status: 'ON_HOLD' };
+
+    // WHEN
+    const lines = cells(render(null, created));
+
+    // THEN
+    expect(lines).toEqual([
+      ['brand_new_flag', '— (nuevo registro)', 'WEIRD_CODE'],
+      ['Estado', '— (nuevo registro)', 'ON_HOLD'],
+    ]);
+  });
+
+  it('renamedField_keepsTheStoredNameAsTooltipForSupport', () => {
+    // GIVEN a field the dictionary renames and one it does not
+    const element = render({ max_lives: 3, other: 1 }, { max_lives: 5, other: 1 });
+
+    // WHEN
+    const tooltips = [...element.querySelectorAll('tbody td .value[title]')].map(cell =>
+      cell.getAttribute('title'),
+    );
+
+    // THEN: only the renamed one carries its stored name
+    expect(tooltips).toEqual(['max_lives']);
   });
 
   it('withoutSubject_usesTheGenericCaption', () => {
