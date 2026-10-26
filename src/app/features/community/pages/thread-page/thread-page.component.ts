@@ -70,7 +70,7 @@ import {
   canReport,
 } from '../../data-access/thread-permissions';
 import { acceptsAnswers, moderationErrorKey } from '../../data-access/post-moderation';
-import { VoteState, applyVote, voteErrorKey } from '../../data-access/post-votes';
+import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
@@ -192,8 +192,10 @@ export class ThreadPageComponent implements OnInit {
     return cause ? `community.errorState.${cause}` : 'community.errorState';
   });
 
+  readonly reactions = inject(ThreadReactionsCoordinator);
+
   /** Double-click guard for accepting an answer. */
-  readonly isAcceptingAnswer = signal(false);
+  readonly isAcceptingAnswer = this.reactions.isAcceptingAnswer;
 
   /** Bound value for the new answer textarea. Backed by a signal for zoneless support. */
   readonly answerText = signal('');
@@ -230,16 +232,16 @@ export class ThreadPageComponent implements OnInit {
   readonly answerError = signal('');
 
   /** Tracks in-flight vote on the main post. */
-  readonly isVotingPost = signal(false);
+  readonly isVotingPost = this.reactions.isVotingPost;
 
   /** Tracks in-flight votes on answers by their ID. */
-  readonly votingAnswerIds = signal<Set<string>>(new Set());
+  readonly votingAnswerIds = this.reactions.votingAnswerIds;
 
   /** Double-click guard for validating the main post. */
-  readonly isValidatingPost = signal(false);
+  readonly isValidatingPost = this.reactions.isValidatingPost;
 
   /** Tracks in-flight validations on answers by their ID. */
-  readonly validatingAnswerIds = signal<Set<string>>(new Set());
+  readonly validatingAnswerIds = this.reactions.validatingAnswerIds;
 
   /** Whether the user has permission to validate content officially in this cohort. */
   readonly canValidateOfficially = computed(() => {
@@ -1532,106 +1534,35 @@ export class ThreadPageComponent implements OnInit {
    * Toggles the accepted state of an answer as solution with double-click guard.
    */
   onToggleAccept(answer: ThreadAnswer): void {
-    if (this.isAcceptingAnswer()) {
-      return;
-    }
-
-    this.isAcceptingAnswer.set(true);
-    this.communityService
-      .acceptAnswer(answer.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: updatedThread => {
-          this.isAcceptingAnswer.set(false);
-          this.post.set(updatedThread);
-          this.answers.set(updatedThread.answers ?? []);
-        },
-        error: err => {
-          this.isAcceptingAnswer.set(false);
-          this.showPageToast('error', this.resolveAcceptError(err));
-        },
-      });
+    this.reactions.onToggleAccept(answer, updatedThread => {
+      this.post.set(updatedThread);
+      this.answers.set(updatedThread.answers ?? []);
+    });
   }
 
   /**
    * Returns whether a vote request is currently in flight for a given answer ID.
    */
   isVotingAnswer(answerId: string): boolean {
-    return this.votingAnswerIds().has(answerId);
+    return this.reactions.isVotingAnswer(answerId);
   }
 
   /**
    * Orchestrates voting on the main post with optimistic update and rollback.
    */
   onVotePost(value: VoteValue): void {
-    const post = this.post();
-    if (!post || this.isVotingPost() || !this.canVote()) {
-      return;
-    }
-
-    const previous: VoteState = { score: post.score, myVote: post.myVote };
-    const next = applyVote(previous, value);
-
-    this.post.update(p => (p ? { ...p, ...next } : null));
-    this.isVotingPost.set(true);
-
-    this.communityService
-      .votePost(post.id, value)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: res => {
-          this.post.update(p => (p ? { ...p, score: res.score, myVote: res.myVote } : null));
-          this.isVotingPost.set(false);
-        },
-        error: err => {
-          this.post.update(p => (p ? { ...p, ...previous } : null));
-          this.isVotingPost.set(false);
-          this.showPageToast('error', this.i18n.t(voteErrorKey(err)));
-        },
-      });
+    this.reactions.onVotePost(this.post(), this.canVote(), value, patch => {
+      this.post.update(p => (p ? { ...p, ...patch } : null));
+    });
   }
 
   /**
    * Orchestrates voting on an answer with optimistic update and rollback.
    */
   onVoteAnswer(answerId: string, value: VoteValue): void {
-    const answer = this.answers().find(a => a.id === answerId);
-    if (!answer || this.isVotingAnswer(answerId) || !this.canVote()) {
-      return;
-    }
-
-    const previous: VoteState = { score: answer.score, myVote: answer.myVote };
-    const next = applyVote(previous, value);
-
-    this.answers.update(list => list.map(a => (a.id === answerId ? { ...a, ...next } : a)));
-    this.votingAnswerIds.update(ids => new Set(ids).add(answerId));
-
-    this.communityService
-      .voteAnswer(answerId, value)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: res => {
-          this.answers.update(list =>
-            list.map(a => (a.id === answerId ? { ...a, score: res.score, myVote: res.myVote } : a)),
-          );
-          this.votingAnswerIds.update(ids => {
-            const next = new Set(ids);
-            next.delete(answerId);
-            return next;
-          });
-        },
-        error: err => {
-          this.answers.update(list =>
-            list.map(a => (a.id === answerId ? { ...a, ...previous } : a)),
-          );
-          this.votingAnswerIds.update(ids => {
-            const next = new Set(ids);
-            next.delete(answerId);
-            return next;
-          });
-          this.showPageToast('error', this.i18n.t(voteErrorKey(err)));
-        },
-      });
+    this.reactions.onVoteAnswer(answerId, this.answers(), this.canVote(), value, (id, patch) => {
+      this.answers.update(list => list.map(a => (a.id === id ? { ...a, ...patch } : a)));
+    });
   }
 
   /**
@@ -1659,34 +1590,15 @@ export class ThreadPageComponent implements OnInit {
    * Returns whether a validation request is currently in flight for a given answer ID.
    */
   isValidatingAnswer(answerId: string): boolean {
-    return this.validatingAnswerIds().has(answerId);
+    return this.reactions.isValidatingAnswer(answerId);
   }
 
   /**
    * Toggles the teacher validation state of the main post with double-click guard.
    */
   onToggleValidatePost(): void {
-    const post = this.post();
-    if (!post || this.isValidatingPost() || !this.canValidatePost()) {
-      return;
-    }
-
-    const nextState = !post.isTeacherValidated;
-    this.isValidatingPost.set(true);
-
-    const call$ = nextState
-      ? this.communityService.validatePost(post.id)
-      : this.communityService.invalidatePost(post.id);
-
-    call$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.isValidatingPost.set(false);
-        this.post.update(p => (p ? { ...p, isTeacherValidated: nextState } : null));
-      },
-      error: err => {
-        this.isValidatingPost.set(false);
-        this.toastService.error(this.resolveValidateError(err));
-      },
+    this.reactions.onToggleValidatePost(this.post(), this.canValidatePost(), isValidated => {
+      this.post.update(p => (p ? { ...p, isTeacherValidated: isValidated } : null));
     });
   }
 
@@ -1694,78 +1606,29 @@ export class ThreadPageComponent implements OnInit {
    * Toggles the teacher validation state of an answer with double-click guard.
    */
   onToggleValidateAnswer(answer: ThreadAnswer): void {
-    if (this.isValidatingAnswer(answer.id) || !this.canValidateOfficially()) {
-      return;
-    }
-
-    const nextState = !answer.isTeacherValidated;
-    this.validatingAnswerIds.update(ids => new Set(ids).add(answer.id));
-
-    const call$ = nextState
-      ? this.communityService.validateAnswer(answer.id)
-      : this.communityService.invalidateAnswer(answer.id);
-
-    call$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.validatingAnswerIds.update(ids => {
-          const next = new Set(ids);
-          next.delete(answer.id);
-          return next;
-        });
+    this.reactions.onToggleValidateAnswer(
+      answer,
+      this.canValidateOfficially(),
+      (id, isValidated) => {
         this.answers.update(list =>
-          list.map(a => (a.id === answer.id ? { ...a, isTeacherValidated: nextState } : a)),
+          list.map(a => (a.id === id ? { ...a, isTeacherValidated: isValidated } : a)),
         );
       },
-      error: err => {
-        this.validatingAnswerIds.update(ids => {
-          const next = new Set(ids);
-          next.delete(answer.id);
-          return next;
-        });
-        this.toastService.error(this.resolveValidateError(err));
-      },
-    });
+    );
   }
 
   /**
    * Resolves a user-facing error message for failed teacher validation operations.
    */
   private resolveValidateError(error: unknown): string {
-    if (error instanceof ApiError) {
-      const type = error.problem.type ?? '';
-      const slug = type.split('/').pop() ?? '';
-      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
-      }
-      if (slug === 'conflict' || error.problem.status === 409) {
-        return this.i18n.t('community.thread.errors.locked');
-      }
-      if (slug === 'access-denied' || error.problem.status === 403) {
-        return this.i18n.t('community.thread.errors.accessDenied');
-      }
-    }
-    return this.i18n.t('community.thread.errors.validateFailed');
+    return this.reactions.resolveValidateError(error);
   }
 
   /**
    * Resolves a user-facing error message for failed solution acceptance.
    */
   private resolveAcceptError(error: unknown): string {
-    if (error instanceof ApiError) {
-      const type = error.problem.type ?? '';
-      const slug = type.split('/').pop() ?? '';
-      if (slug === 'conflict' || error.problem.status === 409) {
-        return this.i18n.t('community.thread.errors.locked');
-      }
-      if (slug === 'access-denied' || error.problem.status === 403) {
-        return this.i18n.t('community.thread.errors.notAuthor');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
-      }
-    }
-    return this.i18n.t('community.thread.errors.acceptFailed');
+    return this.reactions.resolveAcceptError(error);
   }
 
   /**
