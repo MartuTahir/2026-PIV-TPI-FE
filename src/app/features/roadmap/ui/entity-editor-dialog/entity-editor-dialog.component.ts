@@ -235,6 +235,7 @@ type MaterialSource = 'new' | 'link' | 'video' | 'html';
 type ExternalResourceType = 'LINK' | 'VIDEO_EXTERNAL';
 type RichContentFormat = 'html' | 'markdown';
 type RichContentEditorTab = 'edit' | 'preview';
+type RichContentExit = 'editor' | 'dialog';
 
 interface PublishedResource {
   readonly id: string;
@@ -469,7 +470,18 @@ export class EntityEditorDialogComponent implements OnInit {
     html: '',
     markdown: '',
   });
+  private readonly richContentBaseline = signal<Record<RichContentFormat, string>>({
+    html: '',
+    markdown: '',
+  });
   readonly richContentSource = computed(() => this.richContentSources()[this.richContentFormat()]);
+  readonly hasUnsavedRichContent = computed(() => {
+    const sources = this.richContentSources();
+    const baseline = this.richContentBaseline();
+    return sources.html !== baseline.html || sources.markdown !== baseline.markdown;
+  });
+  readonly richContentLeaveConfirmationOpen = signal(false);
+  private pendingRichContentExit: RichContentExit | null = null;
   readonly htmlLoading = signal(false);
   readonly htmlSaving = signal(false);
   readonly htmlSaveError = signal('');
@@ -576,7 +588,7 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Existing readings keep their chosen file visible; new ones reveal it after the source choice. */
   readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
     this.i18n.lang();
-    return [
+    const options: GenericOptionCard[] = [
       {
         value: 'new',
         icon: 'upload',
@@ -606,6 +618,18 @@ export class EntityEditorDialogComponent implements OnInit {
           ]
         : []),
     ];
+
+    const titleMissing = !this.title().trim();
+    const resourceAlreadyAssociated = this.hasAssociatedResource();
+    if (!titleMissing && !resourceAlreadyAssociated) return options;
+
+    return options.map(option => ({
+      ...option,
+      disabled: true,
+      ...(resourceAlreadyAssociated
+        ? { disabledReason: this.i18n.t('entityEditor.singleResourceLimit') }
+        : {}),
+    }));
   });
 
   /**
@@ -922,11 +946,17 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Starts the selected inline resource flow without leaving the node drawer. */
   setMaterialSource(value: string | undefined): void {
+    if (value !== 'new' && value !== 'link' && value !== 'video' && value !== 'html') return;
     if (this.hasAssociatedResource()) {
+      this.materialSource.set(undefined);
       this.resourceLimitError.set(this.i18n.t('entityEditor.singleResourceLimit'));
       return;
     }
+    if (!this.title().trim()) return;
     this.resourceLimitError.set('');
+    // Keep the card selection in sync with the kit while its flow is open.
+    // The close/cancel handlers clear it, which lets the same card emit again.
+    this.materialSource.set(value);
     if (value === 'new') {
       this.openUploadModal();
       return;
@@ -947,6 +977,7 @@ export class EntityEditorDialogComponent implements OnInit {
   openHtmlEditor(format: RichContentFormat): void {
     this.htmlSaveError.set('');
     this.htmlFileError.set('');
+    this.richContentBaseline.set({ ...this.richContentSources() });
     this.richContentFormat.set(format);
     this.richContentEditorTab.set('edit');
     this.htmlEditorOpen.set(true);
@@ -958,7 +989,7 @@ export class EntityEditorDialogComponent implements OnInit {
       .source(contentId)
       .pipe(finalize(() => this.htmlLoading.set(false)))
       .subscribe({
-        next: source => this.setRichContentSource(source, format),
+        next: source => this.loadRichContentSource(source, format),
         error: () => this.htmlSaveError.set(this.i18n.t('courses.htmlPage.loadPageErrorBody')),
       });
   }
@@ -975,8 +1006,50 @@ export class EntityEditorDialogComponent implements OnInit {
     this.richContentSources.update(sources => ({ ...sources, [format]: source }));
   }
 
-  closeHtmlEditor(): void {
+  /** Keeps the editor open until the teacher confirms discarding written code. */
+  requestCloseHtmlEditor(): void {
     if (this.htmlSaving()) return;
+    if (this.requestRichContentExit('editor')) return;
+    this.closeHtmlEditor();
+  }
+
+  /** Handles the drawer close button, backdrop, Escape and the regular cancel action. */
+  requestCancel(): void {
+    if (this.htmlSaving()) return;
+    if (this.htmlEditorOpen() && this.requestRichContentExit('dialog')) return;
+    this.cancelled.emit();
+  }
+
+  confirmDiscardRichContent(): void {
+    const exit = this.pendingRichContentExit;
+    this.pendingRichContentExit = null;
+    this.richContentLeaveConfirmationOpen.set(false);
+    this.richContentSources.set({ ...this.richContentBaseline() });
+    if (exit === 'dialog') {
+      this.cancelled.emit();
+      return;
+    }
+    if (exit === 'editor') this.closeHtmlEditor();
+  }
+
+  keepEditingRichContent(): void {
+    this.pendingRichContentExit = null;
+    this.richContentLeaveConfirmationOpen.set(false);
+  }
+
+  private requestRichContentExit(exit: RichContentExit): boolean {
+    if (!this.hasUnsavedRichContent()) return false;
+    this.pendingRichContentExit = exit;
+    this.richContentLeaveConfirmationOpen.set(true);
+    return true;
+  }
+
+  private loadRichContentSource(source: string, format: RichContentFormat): void {
+    this.setRichContentSource(source, format);
+    this.richContentBaseline.update(baseline => ({ ...baseline, [format]: source }));
+  }
+
+  private closeHtmlEditor(): void {
     this.htmlEditorOpen.set(false);
     this.clearMaterialSourceSelection();
   }
@@ -1051,8 +1124,8 @@ export class EntityEditorDialogComponent implements OnInit {
       next: content => {
         this.contentId.set(content.id);
         this.recordPublishedResource(content.id, content.title);
-        this.htmlEditorOpen.set(false);
-        this.clearMaterialSourceSelection();
+        this.richContentBaseline.set({ ...this.richContentSources() });
+        this.closeHtmlEditor();
       },
       error: () => this.htmlSaveError.set(this.i18n.t('courses.htmlPage.errors.generic')),
     });
