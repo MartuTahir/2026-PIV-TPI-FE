@@ -63,19 +63,23 @@ export class DiscordBotCallbackPageComponent implements OnInit {
     let courseId = params.get('course_id');
     if (!courseId) {
       try {
-        courseId = sessionStorage.getItem('discord_bot_course_id');
+        courseId =
+          localStorage.getItem('discord_bot_course_id') ??
+          sessionStorage.getItem('discord_bot_course_id');
       } catch {
         // storage unavailable
       }
     }
 
     if (error) {
+      this.clearPendingStorage();
       this.toast.error('Cancelaste la instalación del bot en Discord.');
       void this.navigateBack();
       return;
     }
 
     if (!code || !state || !courseId) {
+      this.clearPendingStorage();
       this.toast.error('La invitación del bot venció o faltan parámetros requeridos.');
       void this.navigateBack();
       return;
@@ -89,19 +93,25 @@ export class DiscordBotCallbackPageComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          try {
-            sessionStorage.removeItem('discord_bot_course_id');
-          } catch {
-            // ignore
-          }
+          this.clearPendingStorage();
           this.toast.success(this.i18n.t('notifications.externalGroups.inviteBotSuccess'));
           void this.navigateBack();
         },
         error: () => {
+          this.clearPendingStorage();
           this.toast.error(this.i18n.t('notifications.externalGroups.inviteBotError'));
           void this.navigateBack();
         },
       });
+  }
+
+  private clearPendingStorage(): void {
+    try {
+      localStorage.removeItem('discord_bot_course_id');
+      sessionStorage.removeItem('discord_bot_course_id');
+    } catch {
+      // storage unavailable
+    }
   }
 
   private navigateBack(): Promise<boolean> {

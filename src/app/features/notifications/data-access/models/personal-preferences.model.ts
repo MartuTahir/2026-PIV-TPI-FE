@@ -25,6 +25,7 @@ export interface UserExternalAccountView {
   readonly telegramChatIdMasked: string | null;
   readonly discordLinked: boolean;
   readonly discordDmReachable?: boolean;
+  readonly discord_dm_reachable?: boolean;
   readonly availableCategories: readonly NotificationCategory[];
   readonly telegramCategories: readonly NotificationCategory[];
   readonly discordCategories: readonly NotificationCategory[];

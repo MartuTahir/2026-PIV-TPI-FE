@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ActivatedRoute, convertToParamMap, type ParamMap } from '@angular/router';
 
 import { of, type Observable } from 'rxjs';
 import type {
@@ -32,17 +34,29 @@ function course(id: string, name: string, telegram: string | null): ManagedCours
 describe('InvitationManagerComponent', () => {
   let fixture: ComponentFixture<InvitationManagerComponent>;
   const courses = signal<ManagedCourse[]>([]);
+  let queryParamsMap = convertToParamMap({});
 
   function host(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
 
   beforeEach(() => {
+    queryParamsMap = convertToParamMap({});
     courses.set([course('c1', 'Programación II', 'https://t.me/+a'), course('c2', 'Inglés', null)]);
     TestBed.configureTestingModule({
       imports: [InvitationManagerComponent],
       providers: [
         provideSpanishI18n(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              get queryParamMap(): ParamMap {
+                return queryParamsMap;
+              },
+            },
+          },
+        },
         {
           provide: ExternalInvitationsService,
           useValue: {
@@ -99,6 +113,26 @@ describe('InvitationManagerComponent', () => {
 
     expect(fixture.componentInstance.selectedId()).toBe('c2');
     expect(host().querySelector('.manager-course-title')?.textContent).toContain('Inglés');
+  });
+
+  it('maps snake_case course_id and course_name from backend when courseId is not present', () => {
+    courses.set([
+      {
+        course_id: 'snake-c1',
+        course_name: 'Física I',
+        groups: {
+          telegramJoinUrl: null,
+          discordJoinUrl: null,
+          telegramReady: false,
+          discordReady: false,
+          status: 'ACTIVE',
+        },
+      } as unknown as ManagedCourse,
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedId()).toBe('snake-c1');
+    expect(host().querySelector('.manager-course-title')?.textContent).toContain('Física I');
   });
 
   it('says so when the professor teaches no active course', () => {

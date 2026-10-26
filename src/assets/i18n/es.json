@@ -19702,7 +19702,7 @@
         "unlinkConfirmTitle": "¿Desvincular Discord?",
         "unlinkConfirmMessage": "Ya no vas a recibir avisos personales en Discord. Podés volver a vincularlo cuando quieras.",
         "dmUnreachableTitle": "Atención: mensajes directos no entregados",
-        "dmUnreachable": "Discord no permite que el bot te envíe mensajes directos porque no comparten ningún servidor. Unite al servidor de tu curso para empezar a recibirlos.",
+        "dmUnreachable": "Habilitá mensajes directos del bot o unite al servidor del curso para recibir alertas.",
         "goToInvitations": "Ver invitaciones a servidores"
       },
       "matrix": {

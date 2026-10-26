@@ -20,7 +20,9 @@ export interface ExternalInvitationAccepted {
 /** A course the professor teaches, with the state of its groups. */
 export interface ManagedCourse {
   readonly courseId: string;
+  readonly course_id?: string;
   readonly courseName: string | null;
+  readonly course_name?: string | null;
   readonly groups: ExternalGroupView;
 }
 

@@ -90,9 +90,19 @@ export class NotificationChannelsComponent {
   readonly isTelegramLinked = computed(() => this.preferences()?.telegramLinked ?? false);
   readonly telegramChatIdMasked = computed(() => this.preferences()?.telegramChatIdMasked ?? null);
   readonly isDiscordLinked = computed(() => this.preferences()?.discordLinked ?? false);
-  readonly isDiscordDmUnreachable = computed(
-    () => this.isDiscordLinked() && this.preferences()?.discordDmReachable === false,
-  );
+  readonly isDiscordDmUnreachable = computed(() => {
+    if (!this.isDiscordLinked()) {
+      return false;
+    }
+    const prefs = this.preferences();
+    if (!prefs) {
+      return false;
+    }
+    return (
+      prefs.discordDmReachable === false ||
+      (prefs as { discord_dm_reachable?: boolean }).discord_dm_reachable === false
+    );
+  });
 
   /** Categories the backend offers for personal channels, in catalog order. */
   readonly categories = computed<readonly NotificationCategory[]>(() => {

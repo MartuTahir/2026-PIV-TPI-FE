@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -117,6 +118,7 @@ describe('NotificationChannelsComponent', () => {
     TestBed.configureTestingModule({
       imports: [NotificationChannelsComponent],
       providers: [
+        provideRouter([]),
         provideSpanishI18n(),
         { provide: PersonalPreferencesService, useValue: service },
         { provide: NotificationPreferencesService, useValue: mockWebPreferences },
@@ -213,6 +215,21 @@ describe('NotificationChannelsComponent', () => {
 
     expect(component.unlinkConfirmOpen()).toBe(false);
     expect(service.unlinkDiscord).not.toHaveBeenCalled();
+  });
+
+  it('displays DM unreachable warning when discord is linked but discordDmReachable is false', () => {
+    preferences.set({
+      ...LINKED,
+      discordLinked: true,
+      discordDmReachable: false,
+    });
+    fixture.detectChanges();
+
+    expect(component.isDiscordDmUnreachable()).toBe(true);
+    expect(host().textContent).toContain('Atención: mensajes directos no entregados');
+    expect(host().textContent).toContain(
+      'Habilitá mensajes directos del bot o unite al servidor del curso para recibir alertas.',
+    );
   });
 
   describe('HU2/29 Web Preferences & Sound Alert Toggles', () => {

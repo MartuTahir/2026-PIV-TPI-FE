@@ -16,6 +16,7 @@ describe('DiscordBotCallbackPageComponent', () => {
   function setup(
     queryParams: Record<string, string>,
     sessionCourseId: string | null = null,
+    localCourseId: string | null = null,
   ): ComponentFixture<DiscordBotCallbackPageComponent> {
     router = { navigate: vi.fn().mockResolvedValue(true) };
     toast = { success: vi.fn(), error: vi.fn() };
@@ -25,6 +26,12 @@ describe('DiscordBotCallbackPageComponent', () => {
       sessionStorage.setItem('discord_bot_course_id', sessionCourseId);
     } else {
       sessionStorage.removeItem('discord_bot_course_id');
+    }
+
+    if (localCourseId) {
+      localStorage.setItem('discord_bot_course_id', localCourseId);
+    } else {
+      localStorage.removeItem('discord_bot_course_id');
     }
 
     TestBed.configureTestingModule({
@@ -53,13 +60,15 @@ describe('DiscordBotCallbackPageComponent', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
     sessionStorage.clear();
+    localStorage.clear();
   });
 
   afterEach(() => {
     sessionStorage.clear();
+    localStorage.clear();
   });
 
-  it('confirms bot invite and navigates to invitations tab on success', () => {
+  it('confirms bot invite and navigates to invitations tab on success (sessionStorage)', () => {
     setup({ code: 'bot-code', state: 'state-val', guild_id: 'guild-123' }, 'course-456');
 
     expect(groupsApi.confirmDiscordInvite).toHaveBeenCalledWith('course-456', {
@@ -72,20 +81,37 @@ describe('DiscordBotCallbackPageComponent', () => {
       queryParams: { tab: 'invitations' },
     });
     expect(sessionStorage.getItem('discord_bot_course_id')).toBeNull();
+    expect(localStorage.getItem('discord_bot_course_id')).toBeNull();
   });
 
-  it('shows error and returns if discord returned error query param', () => {
-    setup({ error: 'access_denied' }, 'course-456');
+  it('recovers courseId from localStorage when sessionStorage is empty (cross-tab flow)', () => {
+    setup({ code: 'bot-code', state: 'state-val', guild_id: 'guild-123' }, null, 'course-local');
+
+    expect(groupsApi.confirmDiscordInvite).toHaveBeenCalledWith('course-local', {
+      state: 'state-val',
+      code: 'bot-code',
+      guildId: 'guild-123',
+    });
+    expect(toast.success).toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith(['/notifications'], {
+      queryParams: { tab: 'invitations' },
+    });
+    expect(localStorage.getItem('discord_bot_course_id')).toBeNull();
+  });
+
+  it('shows error and clears storage if discord returned error query param', () => {
+    setup({ error: 'access_denied' }, null, 'course-456');
 
     expect(groupsApi.confirmDiscordInvite).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith('Cancelaste la instalación del bot en Discord.');
     expect(router.navigate).toHaveBeenCalledWith(['/notifications'], {
       queryParams: { tab: 'invitations' },
     });
+    expect(localStorage.getItem('discord_bot_course_id')).toBeNull();
   });
 
-  it('shows error and returns if courseId is missing from session and query params', () => {
-    setup({ code: 'bot-code', state: 'state-val', guild_id: 'guild-123' }, null);
+  it('shows error and clears storage if courseId is missing from both storages and query params', () => {
+    setup({ code: 'bot-code', state: 'state-val', guild_id: 'guild-123' }, null, null);
 
     expect(groupsApi.confirmDiscordInvite).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(
@@ -96,13 +122,13 @@ describe('DiscordBotCallbackPageComponent', () => {
     });
   });
 
-  it('handles backend confirm failure gracefully', () => {
+  it('handles backend confirm failure gracefully and clears storage', () => {
     router = { navigate: vi.fn().mockResolvedValue(true) };
     toast = { success: vi.fn(), error: vi.fn() };
     groupsApi = {
       confirmDiscordInvite: vi.fn().mockReturnValue(throwError(() => new Error('failed'))),
     };
-    sessionStorage.setItem('discord_bot_course_id', 'course-456');
+    localStorage.setItem('discord_bot_course_id', 'course-456');
 
     TestBed.configureTestingModule({
       imports: [DiscordBotCallbackPageComponent],
@@ -133,5 +159,6 @@ describe('DiscordBotCallbackPageComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/notifications'], {
       queryParams: { tab: 'invitations' },
     });
+    expect(localStorage.getItem('discord_bot_course_id')).toBeNull();
   });
 });
