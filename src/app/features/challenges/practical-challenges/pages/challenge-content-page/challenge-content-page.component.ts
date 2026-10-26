@@ -95,15 +95,9 @@ import {
   SqlAnswerKeyDraft,
   emptySqlAnswerKey,
   fromSqlAnswerKeyFile,
-  sqlAnswerKeyProblems,
   toSqlAnswerKeyFile,
 } from '../../data-access/sql-answer-key';
 import { InlineKeyEditorComponent } from '../../ui/inline-key-editor/inline-key-editor.component';
-import {
-  SqlReferenceCheck,
-  answerKeyProblemOf,
-  sqlRunInputsDiffer,
-} from '../../data-access/sql-setup';
 import {
   ChallengeTitleUnavailableError,
   injectChallengeTitleEditor,
@@ -451,13 +445,11 @@ const writeEditorHeight = (key: string, height: number): void => {
           [starter]="sqlStarter()"
           [saving]="savingContent()"
           [saveError]="contentError() ?? ''"
-          [reference]="sqlReference()"
           (exerciseNameChange)="onSqlTitle($event)"
           (statementChange)="onStatementChange($event)"
           (keyChange)="onSqlKey($event)"
           (starterChange)="onSqlStarter($event)"
           (save)="saveSqlSetup()"
-          (checkReference)="contentStatus.reload()"
         />
       } @else if (challengeDetail(); as detail) {
         <header class="content__header">
@@ -1234,31 +1226,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.sqlTitle.set(title);
     this.contentSaved.set(false);
   }
-
-  /** The SQL key as it was last loaded or saved, to tell whether the reference has to run again. */
-  private readonly savedSqlKey = computed(() => {
-    const file = this.originalFiles().find(entry => entry.path === ANSWER_KEY_PATH)?.content;
-    return file?.trim() ? fromSqlAnswerKeyFile(file) : undefined;
-  });
-
-  /**
-   * State of the run of the reference solution. The content check of the server runs it with the
-   * saved data; a change to what it runs on waits for the next save.
-   */
-  readonly sqlReference = computed<SqlReferenceCheck>(() => {
-    const saved = this.savedSqlKey();
-    if (!saved) return { status: 'unsaved' };
-    if (sqlRunInputsDiffer(this.sqlKey(), saved)) return { status: 'stale' };
-    if (this.contentStatus.isLoading()) return { status: 'checking' };
-    const error = this.contentStatus.error();
-    // A repository still being prepared answers a transient 409: the check is still to come.
-    if (error) return { status: isChallengeProvisioningError(error) ? 'checking' : 'unknown' };
-    const status = this.status();
-    if (!status) return { status: 'checking' };
-    const problem = answerKeyProblemOf(status.missing);
-    if (problem === undefined) return { status: 'ok' };
-    return problem ? { status: 'failed', detail: problem } : { status: 'failed' };
-  });
 
   /** Saves the whole SQL setup (name, statement, key and starter) and returns to the origin. */
   saveSqlSetup(): void {
@@ -2330,7 +2297,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.contentError.set(undefined);
     this.contentSaved.set(false);
     const statement = this.statement().trim();
-    if (!statement) {
+    // Nothing in the SQL setup is required: an empty statement is saved like any other field.
+    if (!statement && !this.sqlWizard()) {
       this.savingContent.set(false);
       const message = this.i18n.t('contentPage.statementRequired');
       this.statementError.set(message);
@@ -2347,14 +2315,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         return;
       }
     }
-    if (this.isSql() && this.sqlKeyEditable()) {
-      const problems = sqlAnswerKeyProblems(this.sqlKey());
-      if (problems.length) {
-        this.savingContent.set(false);
-        this.contentError.set(problems.map(problem => this.i18n.t(problem)).join(' '));
-        return;
-      }
-    }
     this.ensureInlineReadme();
     // The statement is derived by the backend from the challenge row, so the
     // consigna.md of the working copy is neither sent nor treated as deleted.
@@ -2365,9 +2325,10 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       .filter(path => !currentPaths.has(path));
     // Names the step that failed, so the message says what could not be saved.
     let step: 'saveTitle' | 'saveStatement' | 'saveContent' = 'saveTitle';
-    // The name of an SQL challenge lives in the engine, so it goes first and on its own.
+    // The name of an SQL challenge lives in the engine, so it goes first and on its own. The engine
+    // refuses an empty name, so a cleared one keeps the saved name instead of failing the save.
     const titleSaved: Observable<unknown> =
-      this.isSql() && this.sqlTitleDirty()
+      this.isSql() && this.sqlTitleDirty() && !!this.sqlTitle().trim()
         ? this.titleEditor.rename(this.sqlTitle().trim())
         : of(undefined);
     const statementSaved: Observable<unknown> = this.statementDirty()

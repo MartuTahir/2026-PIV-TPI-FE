@@ -22326,21 +22326,10 @@
     "rangeTag": "Bug {{ range }}",
     "startTag": "Inicio"
   },
-  "sqlAuthoring": {
-    "problems": {
-      "schema": "Escribí el esquema de las tablas.",
-      "reference": "Escribí la solución de referencia.",
-      "verifyQuery": "Este tipo de ejercicio necesita la consulta de verificación.",
-      "datasetCount": "Tiene que haber entre 1 y 5 conjuntos de datos.",
-      "datasetId": "Los identificadores de los conjuntos son únicos y solo llevan letras, números, guion y guion bajo.",
-      "tolerance": "La tolerancia numérica es un número mayor o igual a 0."
-    }
-  },
   "sqlSetup": {
     "eyebrow": "Desafío práctico · SQL Server",
     "title": "Diseñá el ejercicio, paso a paso.",
     "lead": "Definí qué debe resolver el alumno y cómo se evaluará su respuesta.",
-    "required": "obligatorio",
     "optional": "Opcional",
     "loadingEditor": "Cargando el editor…",
     "position": "Paso {{ current }} de {{ total }}",
@@ -22430,18 +22419,6 @@
       "visible": "Datos del conjunto · INSERT",
       "file": "datos.sql"
     },
-    "reference": {
-      "title": "Datos de referencia",
-      "hint": "Resultado esperado de la consulta del profesor con los datos del ejemplo.",
-      "unsaved": "Guardá el ejercicio: el servidor ejecuta la solución con los datos cargados y te avisa si falla.",
-      "checking": "Verificando la solución en el servidor…",
-      "ok": "El servidor ejecutó la solución de referencia con los datos cargados y no encontró errores.",
-      "failedTitle": "La solución de referencia no se pudo ejecutar",
-      "failedBody": "Revisá la solución, el esquema y los datos, y volvé a guardar.",
-      "stale": "Cambiaste la consulta o los datos. El resultado se recalcula en el servidor cuando guardes.",
-      "unknown": "No pudimos consultar si la solución de referencia se ejecuta bien.",
-      "retry": "Volver a verificar"
-    },
     "compare": {
       "title": "Comparación del resultado",
       "ordered": "El orden de las filas importa",
@@ -22459,14 +22436,9 @@
       "redoLabel": "Rehacer en {{ field }}"
     },
     "review": {
-      "errorsTitle": "Falta completar algunos datos",
-      "item": "Paso {{ step }} · {{ message }}",
       "saveFailed": "No se pudo guardar el ejercicio"
     },
     "errors": {
-      "title": "Completá el nombre del ejercicio.",
-      "titleTooLong": "El nombre admite hasta {{ max }} caracteres.",
-      "statement": "Completá la consigna.",
       "titleUnavailable": "No pudimos leer los datos del desafío para cambiarle el nombre. Recargá la página y volvé a intentar."
     },
     "preview": {

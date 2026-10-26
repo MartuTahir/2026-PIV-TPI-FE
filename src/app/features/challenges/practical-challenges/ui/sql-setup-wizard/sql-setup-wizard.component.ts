@@ -10,6 +10,10 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { BreakpointObserver } from '@angular/cdk/layout';
+
+import { map } from 'rxjs';
 
 import {
   GenericBadge,
@@ -24,7 +28,6 @@ import {
   GenericModal,
   GenericRadioGroup,
   GenericSelect,
-  GenericSpinner,
   GenericSwitch,
   GenericTextarea,
   GenericTitle,
@@ -38,18 +41,15 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   SqlAnswerKeyDraft,
   SqlDatasetDraft,
-  needsVerifyQuery,
+  asksDatasetRows,
+  asksVerifyQuery,
 } from '../../data-access/sql-answer-key';
-import {
-  SQL_SETUP_STEPS,
-  SQL_TITLE_MAX_LENGTH,
-  SqlReferenceCheck,
-  SqlSetupField,
-  SqlSetupProblem,
-  sqlSetupProblems,
-} from '../../data-access/sql-setup';
+import { SQL_SETUP_STEPS, SQL_TITLE_MAX_LENGTH } from '../../data-access/sql-setup';
 import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.component';
 import { SqlCodeFieldComponent } from '../sql-code-field/sql-code-field.component';
+
+/** Below this width the kinds of task stack instead of sitting in a row. */
+const NARROW_QUERY = '(max-width: 40rem)';
 
 /** A step of the list beside the card: its name and what it is about. */
 interface SetupStepItem {
@@ -61,10 +61,11 @@ interface SetupStepItem {
 /**
  * Setup of an SQL challenge in three steps, as the mock lays it out: what the student has to solve
  * (name, statement, kind of task and the text the editor starts with), the tables and data it
- * works on, and how it is graded (reference solution, the state of its run on the server and the
- * comparison rules). The steps can be visited in any order from the list beside the card; saving
- * checks everything and takes the professor to the first field to fix. "Vista del alumno" shows
- * what the student will read. It only emits changes: the page keeps the working copy and saves it.
+ * works on (the rows only for a query), and how it is graded (reference solution, the verification
+ * query of a query and the comparison rules). The steps can be visited in any order from the list
+ * beside the card, and nothing is required: saving sends whatever the professor wrote. "Vista del
+ * alumno" shows what the student will read. It only emits changes: the page keeps the working copy
+ * and saves it.
  */
 @Component({
   selector: 'app-sql-setup-wizard',
@@ -81,7 +82,6 @@ interface SetupStepItem {
     GenericModal,
     GenericRadioGroup,
     GenericSelect,
-    GenericSpinner,
     GenericSwitch,
     GenericTextarea,
     GenericTitle,
@@ -113,19 +113,13 @@ export class SqlSetupWizardComponent {
   /** Why the last save failed, empty when it did not. */
   readonly saveError = input('');
 
-  /** State of the run of the reference solution on the server. */
-  readonly reference = input<SqlReferenceCheck>({ status: 'unsaved' });
-
   readonly exerciseNameChange = output<string>();
   readonly statementChange = output<string>();
   readonly keyChange = output<SqlAnswerKeyDraft>();
   readonly starterChange = output<string>();
 
-  /** Asks to save everything; it is only emitted when nothing is missing. */
+  /** Asks to save everything as it is. */
   readonly save = output<void>();
-
-  /** Asks the server to check the saved content again. */
-  readonly checkReference = output<void>();
 
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -137,11 +131,15 @@ export class SqlSetupWizardComponent {
   /** Position of the step on the screen, from 0. */
   protected readonly step = signal(0);
 
-  /** Whether a save was asked, so every missing field says what it needs. */
-  protected readonly attempted = signal(false);
-
   protected readonly previewOpen = signal(false);
   protected readonly starterOpen = signal(false);
+
+  protected readonly narrow = toSignal(
+    inject(BreakpointObserver)
+      .observe(NARROW_QUERY)
+      .pipe(map(state => state.matches)),
+    { initialValue: false },
+  );
 
   /** The steps of the list beside the card, with the line that says what each one is about. */
   protected readonly steps = computed<SetupStepItem[]>(() => {
@@ -177,17 +175,14 @@ export class SqlSetupWizardComponent {
     }));
   });
 
-  protected readonly verifyNeeded = computed(() => needsVerifyQuery(this.keyDraft().kind));
+  /** The verification query is offered only for a query task. */
+  protected readonly verifyAsked = computed(() => asksVerifyQuery(this.keyDraft().kind));
+
+  /** The rows of the dataset are asked only for a query: INSERT and CREATE tasks do without. */
+  protected readonly datasetsAsked = computed(() => asksDatasetRows(this.keyDraft().kind));
 
   /** The data of the visible dataset, the one the student sees and runs on. */
   protected readonly visibleSeed = computed(() => this.keyDraft().datasets[0]?.seed ?? '');
-
-  protected readonly problems = computed<SqlSetupProblem[]>(() =>
-    sqlSetupProblems(this.exerciseName(), this.statement(), this.keyDraft()),
-  );
-
-  /** The problems the professor has to see: all of them once a save was asked. */
-  protected readonly shownProblems = computed(() => (this.attempted() ? this.problems() : []));
 
   protected readonly previewTitle = computed(() => {
     this.i18n.lang();
@@ -206,28 +201,6 @@ export class SqlSetupWizardComponent {
   protected readonly isLastStep = computed(() => this.step() === this.totalSteps - 1);
 
   /**
-   * What to fix in a field, once a save was asked.
-   * @param field the field
-   * @returns the translated message, empty when the field is fine
-   */
-  protected errorOf(field: SqlSetupField): string {
-    const problem = this.shownProblems().find(item => item.field === field);
-    return problem ? this.i18n.t(problem.messageKey, problem.params) : '';
-  }
-
-  /**
-   * Text of a problem with the step it belongs to, for the list of what is missing.
-   * @param problem the problem
-   * @returns "Paso N · message"
-   */
-  protected problemText(problem: SqlSetupProblem): string {
-    return this.i18n.t('sqlSetup.review.item', {
-      step: SQL_SETUP_STEPS.indexOf(problem.step) + 1,
-      message: this.i18n.t(problem.messageKey, problem.params),
-    });
-  }
-
-  /**
    * Shows a step and takes the focus to its title, so the keyboard and the screen reader start
    * at the top of what changed.
    * @param index position of the step
@@ -244,7 +217,7 @@ export class SqlSetupWizardComponent {
   /** The main button: the next step, or the save on the last one. */
   protected next(): void {
     if (this.isLastStep()) {
-      this.trySave();
+      if (!this.saving()) this.save.emit();
       return;
     }
     this.goTo(this.step() + 1);
@@ -252,19 +225,6 @@ export class SqlSetupWizardComponent {
 
   protected back(): void {
     this.goTo(this.step() - 1);
-  }
-
-  /** Saves when nothing is missing; otherwise opens the step of the first problem on its field. */
-  protected trySave(): void {
-    if (this.saving()) return;
-    this.attempted.set(true);
-    const first = this.problems()[0];
-    if (!first) {
-      this.save.emit();
-      return;
-    }
-    this.step.set(SQL_SETUP_STEPS.indexOf(first.step));
-    afterNextRender(() => this.focusField(first.field), { injector: this.injector });
   }
 
   /**
@@ -303,15 +263,5 @@ export class SqlSetupWizardComponent {
         position === index ? { ...dataset, ...change } : dataset,
       ),
     });
-  }
-
-  /**
-   * Takes the focus to the control of a field: its input, or the text area of its editor.
-   * @param field the field
-   */
-  private focusField(field: SqlSetupField): void {
-    this.host.nativeElement
-      .querySelector<HTMLElement>(`[data-field="${field}"] :is(input, textarea)`)
-      ?.focus();
   }
 }

@@ -142,31 +142,44 @@ describe('SqlSetupWizardComponent', () => {
     expect(saves).toBe(1);
   });
 
-  it('does not save what is missing: it opens the step of the first problem and lists them all', async () => {
-    setUp('', 'Obtené los clientes', { ...complete, schema: '' });
+  it('saves whatever was written: nothing is required', async () => {
+    setUp('', '', { ...complete, schema: '', reference: '' });
     buttonWithText('Corrección', 'generic-list-item button').click();
     await settle();
     buttonWithText('Guardar y subir').click();
     await settle();
 
-    expect(saves).toBe(0);
-    const text = textOf(fixture);
-    expect(text).toContain('Paso 1 de 3');
-    expect(text).toContain('Falta completar algunos datos');
-    expect(text).toContain('Paso 1 · Completá el nombre del ejercicio.');
-    expect(text).toContain('Paso 2 · Escribí el esquema de las tablas.');
+    expect(saves).toBe(1);
+    expect(elementOf(fixture).querySelector('generic-callout')).toBeNull();
+    expect(elementOf(fixture).querySelector('[aria-required="true"], [required]')).toBeNull();
   });
 
-  it('asks for the verification query only for the kinds that change data or tables', async () => {
+  it('offers the verification query and the dataset rows only for a query', async () => {
+    buttonWithText('Corrección', 'generic-list-item button').click();
+    await settle();
+    expect(textOf(fixture)).toContain('Consulta de verificación');
+    buttonWithText('Tablas y datos', 'generic-list-item button').click();
+    await settle();
+    expect(textOf(fixture)).toContain('Conjuntos de datos');
+
+    for (const kind of ['DML', 'DDL'] as const) {
+      fixture.componentRef.setInput('keyDraft', { ...complete, kind });
+      buttonWithText('Tablas y datos', 'generic-list-item button').click();
+      await settle();
+      expect(textOf(fixture)).not.toContain('Conjuntos de datos');
+      buttonWithText('Corrección', 'generic-list-item button').click();
+      await settle();
+      expect(textOf(fixture)).not.toContain('Consulta de verificación');
+    }
+  });
+
+  it('marks the kind picked in the options', async () => {
     elementOf(fixture)
       .querySelector<HTMLInputElement>('generic-radio-group input[value="DML"]')
       ?.click();
     await settle();
-    expect(keys.at(-1)?.kind).toBe('DML');
 
-    buttonWithText('Corrección', 'generic-list-item button').click();
-    await settle();
-    expect(textOf(fixture)).toContain('Consulta de verificación');
+    expect(keys.at(-1)?.kind).toBe('DML');
   });
 
   it('shows what the student will see, without the solution', async () => {
@@ -181,18 +194,6 @@ describe('SqlSetupWizardComponent', () => {
     expect(text).toContain('-- Escribí tu consulta');
     expect(text).toContain('La solución del profesor no se muestra en esta vista.');
     expect(text).not.toContain('SELECT id FROM Clientes');
-  });
-
-  it('reports the run of the reference that the server did', async () => {
-    fixture.componentRef.setInput('reference', { status: 'failed', detail: 'Invalid column' });
-    buttonWithText('Corrección', 'generic-list-item button').click();
-    await settle();
-    expect(textOf(fixture)).toContain('La solución de referencia no se pudo ejecutar');
-    expect(textOf(fixture)).toContain('Invalid column');
-
-    fixture.componentRef.setInput('reference', { status: 'stale' });
-    await settle();
-    expect(textOf(fixture)).toContain('Cambiaste la consulta o los datos.');
   });
 
   it('lists the steps as the mock does, with what each one is about, the current one active', () => {

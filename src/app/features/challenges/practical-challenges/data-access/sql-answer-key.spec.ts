@@ -1,10 +1,9 @@
 import { ChallengeType } from './practical-challenges.models';
 import {
-  SQL_MAX_DATASETS,
+  asksDatasetRows,
+  asksVerifyQuery,
   emptySqlAnswerKey,
   fromSqlAnswerKeyFile,
-  nextDatasetId,
-  sqlAnswerKeyProblems,
   toSqlAnswerKeyFile,
 } from './sql-answer-key';
 
@@ -33,7 +32,7 @@ describe('SQL answer key', () => {
     });
   });
 
-  it('writes the verify query of data and definition exercises and the typed tolerance', () => {
+  it('writes the verify query whenever it has text, and the typed tolerance', () => {
     const key = {
       ...validQuery,
       kind: 'DML' as const,
@@ -73,45 +72,20 @@ describe('SQL answer key', () => {
     expect(fromSqlAnswerKeyFile('{"kind":"DDL"}')?.datasets).toEqual([{ id: 'visible', seed: '' }]);
   });
 
-  it('picks the first free hidden dataset id', () => {
-    expect(nextDatasetId(validQuery)).toBe('hidden-2');
+  it('writes no verify query while it is empty, whatever the kind', () => {
+    const body = JSON.parse(toSqlAnswerKeyFile({ ...validQuery, kind: 'DDL' })) as Record<
+      string,
+      unknown
+    >;
+    expect(body['verify_query']).toBeUndefined();
   });
 
-  describe('problems', () => {
-    it('accepts a complete key', () => {
-      expect(sqlAnswerKeyProblems(validQuery)).toEqual([]);
-    });
-
-    it('asks for the schema, the reference and, for data exercises, the verify query', () => {
-      expect(sqlAnswerKeyProblems(emptySqlAnswerKey())).toEqual([
-        'sqlAuthoring.problems.schema',
-        'sqlAuthoring.problems.reference',
-      ]);
-      expect(sqlAnswerKeyProblems({ ...validQuery, kind: 'DDL' })).toEqual([
-        'sqlAuthoring.problems.verifyQuery',
-      ]);
-    });
-
-    it('rejects repeated or malformed dataset ids and too many datasets', () => {
-      const dataset = (id: string): { id: string; seed: string } => ({ id, seed: '' });
-      expect(
-        sqlAnswerKeyProblems({ ...validQuery, datasets: [dataset('a'), dataset('a')] }),
-      ).toContain('sqlAuthoring.problems.datasetId');
-      expect(sqlAnswerKeyProblems({ ...validQuery, datasets: [dataset('bad id')] })).toContain(
-        'sqlAuthoring.problems.datasetId',
-      );
-      const many = Array.from({ length: SQL_MAX_DATASETS + 1 }, (_, index) => dataset('d' + index));
-      expect(sqlAnswerKeyProblems({ ...validQuery, datasets: many })).toContain(
-        'sqlAuthoring.problems.datasetCount',
-      );
-    });
-
-    it('rejects a tolerance that is not a number of at least zero', () => {
-      for (const numericTolerance of ['abc', '-1']) {
-        expect(sqlAnswerKeyProblems({ ...validQuery, numericTolerance })).toEqual([
-          'sqlAuthoring.problems.tolerance',
-        ]);
-      }
-    });
+  it('asks for the verification query and the dataset rows only for a query', () => {
+    expect(asksVerifyQuery('QUERY')).toBe(true);
+    expect(asksVerifyQuery('DML')).toBe(false);
+    expect(asksVerifyQuery('DDL')).toBe(false);
+    expect(asksDatasetRows('QUERY')).toBe(true);
+    expect(asksDatasetRows('DML')).toBe(false);
+    expect(asksDatasetRows('DDL')).toBe(false);
   });
 });

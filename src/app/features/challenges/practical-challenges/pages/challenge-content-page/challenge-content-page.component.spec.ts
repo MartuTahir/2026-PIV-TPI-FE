@@ -38,7 +38,7 @@ import {
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
-import { emptySqlAnswerKey, toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
+import { toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 import { ChallengesService } from '../../../data-access/challenges.service';
@@ -2180,11 +2180,24 @@ describe('ChallengeContentPageComponent', () => {
       expect(page.draft().some(file => file.path === 'starter.sql')).toBe(false);
     });
 
-    it('stops the save before any write while the key is incomplete', () => {
+    it('saves an SQL setup with empty fields: nothing in it is required', () => {
       seedSql([]);
-      fixture.componentInstance.saveContent();
-      expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.contentError()).toContain('esquema');
+      const page = fixture.componentInstance;
+      page.onStatementChange('');
+      page.saveSqlSetup();
+
+      expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
+      expect(page.contentError()).toBeUndefined();
+    });
+
+    it('keeps the saved name when the name is cleared, since the engine refuses an empty one', () => {
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlTitle('  ');
+      page.saveSqlSetup();
+
+      expect(engineStub.updateChallenge).not.toHaveBeenCalled();
+      expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
     });
 
     it('leaves a key written by hand untouched and says so', () => {
@@ -2256,41 +2269,6 @@ describe('ChallengeContentPageComponent', () => {
 
       expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
       expect(page.contentError()).toContain('El desafío cambió mientras lo editabas');
-    });
-
-    it('reports the reference run from the content check of the saved key', () => {
-      const saved = toSqlAnswerKeyFile({
-        ...emptySqlAnswerKey(),
-        schema: 'CREATE TABLE a (id INT);',
-        reference: 'SELECT nope FROM a',
-      });
-      serviceStub.contentStatus.hasValue = (): boolean => true;
-      serviceStub.contentStatus.value = (): unknown => ({
-        complete: false,
-        missing: ['tests/answer-key.yml: Invalid column name nope'],
-      });
-      seedSql([{ path: 'tests/answer-key.yml', content: saved }]);
-      const page = fixture.componentInstance;
-
-      expect(page.sqlReference()).toEqual({
-        status: 'failed',
-        detail: 'Invalid column name nope',
-      });
-      page.onSqlKey({ ...page.sqlKey(), reference: 'SELECT id FROM a' });
-      expect(page.sqlReference().status).toBe('stale');
-    });
-
-    it('says the reference ran when the content check finds nothing wrong with the key', () => {
-      const saved = toSqlAnswerKeyFile({
-        ...emptySqlAnswerKey(),
-        schema: 'CREATE TABLE a (id INT);',
-        reference: 'SELECT id FROM a',
-      });
-      serviceStub.contentStatus.hasValue = (): boolean => true;
-      serviceStub.contentStatus.value = (): unknown => ({ complete: true, missing: [] });
-      seedSql([{ path: 'tests/answer-key.yml', content: saved }]);
-
-      expect(fixture.componentInstance.sqlReference()).toEqual({ status: 'ok' });
     });
 
     it('hands the challenge over in SQL whatever language the form held', () => {

@@ -22326,21 +22326,10 @@
     "rangeTag": "Bug {{ range }}",
     "startTag": "Start"
   },
-  "sqlAuthoring": {
-    "problems": {
-      "schema": "Write the schema of the tables.",
-      "reference": "Write the reference solution.",
-      "verifyQuery": "This kind of exercise needs the verification query.",
-      "datasetCount": "There must be between 1 and 5 datasets.",
-      "datasetId": "Dataset identifiers are unique and only hold letters, digits, hyphen and underscore.",
-      "tolerance": "The numeric tolerance is a number greater than or equal to 0."
-    }
-  },
   "sqlSetup": {
     "eyebrow": "Practical challenge · SQL Server",
     "title": "Design the exercise, step by step.",
     "lead": "Define what the student has to solve and how their answer will be graded.",
-    "required": "required",
     "optional": "Optional",
     "loadingEditor": "Loading the editor…",
     "position": "Step {{ current }} of {{ total }}",
@@ -22430,18 +22419,6 @@
       "visible": "Dataset rows · INSERT",
       "file": "data.sql"
     },
-    "reference": {
-      "title": "Reference data",
-      "hint": "Expected result of the teacher's query on the example data.",
-      "unsaved": "Save the exercise: the server runs the solution on the loaded data and tells you if it fails.",
-      "checking": "Checking the solution on the server…",
-      "ok": "The server ran the reference solution on the loaded data and found no errors.",
-      "failedTitle": "The reference solution could not run",
-      "failedBody": "Check the solution, the schema and the data, and save again.",
-      "stale": "You changed the query or the data. The result is computed again on the server when you save.",
-      "unknown": "We could not check whether the reference solution runs.",
-      "retry": "Check again"
-    },
     "compare": {
       "title": "Result comparison",
       "ordered": "Row order matters",
@@ -22459,14 +22436,9 @@
       "redoLabel": "Redo in {{ field }}"
     },
     "review": {
-      "errorsTitle": "Some details are missing",
-      "item": "Step {{ step }} · {{ message }}",
       "saveFailed": "The exercise could not be saved"
     },
     "errors": {
-      "title": "Enter the exercise name.",
-      "titleTooLong": "The name takes up to {{ max }} characters.",
-      "statement": "Write the statement.",
       "titleUnavailable": "We could not read the challenge details to rename it. Reload the page and try again."
     },
     "preview": {

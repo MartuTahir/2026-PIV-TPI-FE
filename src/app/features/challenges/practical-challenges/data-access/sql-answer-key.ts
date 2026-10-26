@@ -12,9 +12,6 @@ import { SqlKind } from './sql-attempt.models';
 /** Repository path of the optional text the student's editor starts with. */
 export const SQL_STARTER_PATH = 'starter.sql';
 
-/** Most datasets a key may hold (the first one is the visible one). */
-export const SQL_MAX_DATASETS = 5;
-
 /** Identifier of the dataset the student sees. */
 export const SQL_VISIBLE_DATASET_ID = 'visible';
 
@@ -41,14 +38,20 @@ export interface SqlAnswerKeyDraft {
   readonly numericTolerance: string;
 }
 
-const DATASET_ID = /^[A-Za-z0-9_-]+$/;
+/**
+ * Tells whether the setup asks for a verification query: only a query task offers it.
+ * @param kind exercise kind
+ * @returns true for a query
+ */
+export const asksVerifyQuery = (kind: SqlKind): boolean => kind === 'QUERY';
 
 /**
- * Tells whether a kind grades the state the script leaves instead of the rows it returns.
+ * Tells whether the setup asks for the rows of the dataset: a query runs on them, while a task
+ * that changes data or defines tables starts from the schema alone.
  * @param kind exercise kind
- * @returns true for data and definition exercises, which need a verification query
+ * @returns true for a query
  */
-export const needsVerifyQuery = (kind: SqlKind): boolean => kind !== 'QUERY';
+export const asksDatasetRows = (kind: SqlKind): boolean => kind === 'QUERY';
 
 /**
  * Empty key of a new SQL challenge, with its visible dataset ready to fill.
@@ -81,7 +84,8 @@ export const toSqlAnswerKeyFile = (key: SqlAnswerKeyDraft): string => {
     schema: key.schema,
     datasets: key.datasets.map(dataset => ({ id: dataset.id.trim(), seed: dataset.seed })),
     reference: key.reference,
-    ...(needsVerifyQuery(key.kind) ? { verify_query: key.verifyQuery } : {}),
+    // Written whenever it has text, so a key that already had one never loses it.
+    ...(key.verifyQuery.trim() ? { verify_query: key.verifyQuery } : {}),
     compare: {
       ordered: key.ordered,
       column_names: key.columnNames,
@@ -134,42 +138,4 @@ export const fromSqlAnswerKeyFile = (content: string): SqlAnswerKeyDraft | undef
     numericTolerance:
       compare['numeric_tolerance'] == null ? '0' : asText(compare['numeric_tolerance']),
   };
-};
-
-/**
- * Next free identifier for a hidden dataset.
- * @param key the answer key
- * @returns `hidden-N`, the first one no dataset uses
- */
-export const nextDatasetId = (key: SqlAnswerKeyDraft): string => {
-  const used = new Set(key.datasets.map(dataset => dataset.id));
-  let number = 1;
-  while (used.has(`hidden-${number}`)) number++;
-  return `hidden-${number}`;
-};
-
-/**
- * Lists what keeps an SQL answer key from being saved, so the form can say it before the backend
- * does. The backend still runs the reference on the real engine and reports what fails there.
- * @param key the answer key
- * @returns translation keys of the problems, empty when the key is valid
- */
-export const sqlAnswerKeyProblems = (key: SqlAnswerKeyDraft): string[] => {
-  const problems: string[] = [];
-  if (!key.schema.trim()) problems.push('sqlAuthoring.problems.schema');
-  if (!key.reference.trim()) problems.push('sqlAuthoring.problems.reference');
-  if (needsVerifyQuery(key.kind) && !key.verifyQuery.trim()) {
-    problems.push('sqlAuthoring.problems.verifyQuery');
-  }
-  const ids = key.datasets.map(dataset => dataset.id.trim());
-  if (ids.length === 0 || ids.length > SQL_MAX_DATASETS) {
-    problems.push('sqlAuthoring.problems.datasetCount');
-  }
-  if (ids.some(id => !DATASET_ID.test(id)) || new Set(ids).size !== ids.length) {
-    problems.push('sqlAuthoring.problems.datasetId');
-  }
-  const tolerance = Number(key.numericTolerance.trim() || '0');
-  if (!Number.isFinite(tolerance) || tolerance < 0)
-    problems.push('sqlAuthoring.problems.tolerance');
-  return problems;
 };

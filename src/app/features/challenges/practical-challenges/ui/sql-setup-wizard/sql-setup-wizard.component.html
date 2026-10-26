@@ -57,15 +57,6 @@
         </header>
 
         <div class="card-body">
-          @if (shownProblems().length) {
-            <generic-callout tone="danger" [title]="'sqlSetup.review.errorsTitle' | t">
-              <ul class="problems">
-                @for (problem of shownProblems(); track $index) {
-                  <li>{{ problemText(problem) }}</li>
-                }
-              </ul>
-            </generic-callout>
-          }
           @if (saveError()) {
             <generic-callout tone="danger" [title]="'sqlSetup.review.saveFailed' | t">
               <p>{{ saveError() }}</p>
@@ -74,19 +65,17 @@
 
           @switch (stepId()) {
             @case ('statement') {
-              <div class="field" data-field="title">
+              <div class="field">
                 <generic-input
                   [label]="'sqlSetup.fields.title' | t"
                   [hint]="'sqlSetup.fields.titleHint' | t"
-                  [required]="true"
                   [maxlength]="titleMaxLength"
                   [value]="exerciseName()"
-                  [error]="errorOf('title')"
                   (valueChange)="exerciseNameChange.emit($event)"
                 />
               </div>
 
-              <div class="field with-badge" data-field="statement">
+              <div class="field with-badge">
                 <generic-badge class="field-badge" tone="success" size="sm">
                   {{ 'sqlSetup.badges.student' | t }}
                 </generic-badge>
@@ -94,18 +83,17 @@
                   [label]="'sqlSetup.fields.statement' | t"
                   [hint]="'sqlSetup.fields.statementHint' | t"
                   [placeholder]="'sqlSetup.fields.statementPlaceholder' | t"
-                  [required]="true"
                   [rows]="8"
                   [value]="statement()"
-                  [error]="errorOf('statement')"
                   (valueChange)="statementChange.emit($event)"
                 />
               </div>
 
+              <!-- The options sit centred under the card and stack on a phone. -->
               <div class="field kinds">
                 <generic-radio-group
                   name="sql-kind"
-                  orientation="horizontal"
+                  [orientation]="narrow() ? 'vertical' : 'horizontal'"
                   [label]="'sqlSetup.kind.label' | t"
                   [options]="kindOptions()"
                   [value]="keyDraft().kind"
@@ -132,115 +120,67 @@
             }
 
             @case ('data') {
-              <div class="field" data-field="schema">
+              <div class="field">
                 <app-sql-code-field
                   audience="student"
                   [label]="'sqlSetup.fields.schema' | t"
-                  [required]="true"
                   [fileName]="'sqlSetup.fields.schemaFile' | t"
                   [note]="'sqlSetup.fields.schemaNote' | t"
                   [history]="true"
                   [value]="keyDraft().schema"
                   [hint]="'sqlSetup.fields.schemaHint' | t"
-                  [error]="errorOf('schema')"
                   (valueChange)="patch({ schema: $event })"
                 />
               </div>
 
-              <hr class="divider" />
+              <!-- Data changes (INSERT…) and table definitions (CREATE…) start from the schema alone. -->
+              @if (datasetsAsked()) {
+                <hr class="divider" />
 
-              <div class="subheading">
-                <generic-title [level]="2">{{ 'sqlSetup.datasets.title' | t }}</generic-title>
-                <p class="hint">{{ 'sqlSetup.datasets.hint' | t }}</p>
-              </div>
+                <div class="subheading">
+                  <generic-title [level]="2">{{ 'sqlSetup.datasets.title' | t }}</generic-title>
+                  <p class="hint">{{ 'sqlSetup.datasets.hint' | t }}</p>
+                </div>
 
-              <div class="field">
-                <app-sql-code-field
-                  [label]="'sqlSetup.datasets.visible' | t"
-                  [fileName]="'sqlSetup.datasets.file' | t"
-                  [history]="true"
-                  [value]="visibleSeed()"
-                  [height]="{ min: 160, max: 420 }"
-                  (valueChange)="patchDataset(0, { seed: $event })"
-                />
-              </div>
+                <div class="field">
+                  <app-sql-code-field
+                    [label]="'sqlSetup.datasets.visible' | t"
+                    [fileName]="'sqlSetup.datasets.file' | t"
+                    [history]="true"
+                    [value]="visibleSeed()"
+                    [height]="{ min: 160, max: 420 }"
+                    (valueChange)="patchDataset(0, { seed: $event })"
+                  />
+                </div>
+              }
             }
 
             @case ('grading') {
-              <div class="field" data-field="reference">
+              <div class="field">
                 <app-sql-code-field
                   audience="teacher"
                   [label]="'sqlSetup.fields.reference' | t"
-                  [required]="true"
                   [fileName]="'sqlSetup.fields.referenceFile' | t"
                   [note]="'sqlSetup.fields.referenceNote' | t"
                   [value]="keyDraft().reference"
                   [hint]="'sqlSetup.fields.referenceHint' | t"
-                  [error]="errorOf('reference')"
                   (valueChange)="patch({ reference: $event })"
                 />
               </div>
 
-              @if (verifyNeeded()) {
-                <div class="field" data-field="verifyQuery">
+              @if (verifyAsked()) {
+                <div class="field">
                   <app-sql-code-field
                     audience="teacher"
                     [label]="'sqlSetup.fields.verify' | t"
-                    [required]="true"
                     [fileName]="'sqlSetup.fields.verifyFile' | t"
                     [value]="keyDraft().verifyQuery"
                     [hint]="'sqlSetup.fields.verifyHint' | t"
-                    [error]="errorOf('verifyQuery')"
                     [height]="{ min: 120, max: 320 }"
                     (valueChange)="patch({ verifyQuery: $event })"
                   />
                 </div>
               }
-
-              <section class="reference" aria-labelledby="sql-setup-reference-title">
-                <div class="field-head">
-                  <generic-title id="sql-setup-reference-title" [level]="3">
-                    {{ 'sqlSetup.reference.title' | t }}
-                  </generic-title>
-                  <generic-badge tone="gold" size="sm">
-                    {{ 'sqlSetup.badges.teacher' | t }}
-                  </generic-badge>
-                </div>
-                <p class="hint">{{ 'sqlSetup.reference.hint' | t }}</p>
-                @switch (reference().status) {
-                  @case ('checking') {
-                    <generic-spinner size="sm" [label]="'sqlSetup.reference.checking' | t" />
-                  }
-                  @case ('ok') {
-                    <generic-callout tone="success" [live]="false">
-                      <p>{{ 'sqlSetup.reference.ok' | t }}</p>
-                    </generic-callout>
-                  }
-                  @case ('failed') {
-                    <generic-callout
-                      tone="danger"
-                      [live]="false"
-                      [title]="'sqlSetup.reference.failedTitle' | t"
-                    >
-                      <p>{{ reference().detail || ('sqlSetup.reference.failedBody' | t) }}</p>
-                    </generic-callout>
-                  }
-                  @case ('stale') {
-                    <p class="status-note" role="status">{{ 'sqlSetup.reference.stale' | t }}</p>
-                  }
-                  @case ('unknown') {
-                    <generic-callout tone="warning" [live]="false">
-                      <p>{{ 'sqlSetup.reference.unknown' | t }}</p>
-                      <generic-button variant="ghost" size="sm" (click)="checkReference.emit()">
-                        {{ 'sqlSetup.reference.retry' | t }}
-                      </generic-button>
-                    </generic-callout>
-                  }
-                  @default {
-                    <p class="status-note">{{ 'sqlSetup.reference.unsaved' | t }}</p>
-                  }
-                }
-              </section>
 
               <hr class="divider" />
 

@@ -16,8 +16,6 @@ import { EditorHistory, MonacoEditorComponent } from '../monaco/monaco-editor.co
 /** Who sees the text of a field, shown as a badge next to its label. */
 export type SqlCodeFieldAudience = 'student' | 'teacher' | 'none';
 
-let nextId = 0;
-
 /**
  * An SQL field of the setup wizard: its label, a badge that says who sees it, and an editor framed
  * by a bar with the file name, a short note and, when asked, undo and redo buttons. The text is SQL
@@ -30,20 +28,14 @@ let nextId = 0;
   styleUrl: './sql-code-field.component.css',
   template: `
     <div class="head" [class.tpi-sr-only]="labelHidden()">
-      <span class="label" [id]="labelId">
-        {{ label() }}
-        @if (required()) {
-          <span class="required" aria-hidden="true">*</span>
-          <span class="tpi-sr-only">{{ 'sqlSetup.required' | t }}</span>
-        }
-      </span>
+      <span class="label">{{ label() }}</span>
       @if (audience() === 'student') {
         <generic-badge tone="success" size="sm">{{ 'sqlSetup.badges.student' | t }}</generic-badge>
       } @else if (audience() === 'teacher') {
         <generic-badge tone="gold" size="sm">{{ 'sqlSetup.badges.hidden' | t }}</generic-badge>
       }
     </div>
-    <div class="frame" [class.invalid]="!!error()">
+    <div class="frame">
       <div class="bar">
         <span class="file">{{ fileName() }}</span>
         @if (note()) {
@@ -95,9 +87,7 @@ let nextId = 0;
         </div>
       }
     </div>
-    @if (error()) {
-      <p class="error-text" [id]="errorId" role="alert">{{ error() }}</p>
-    } @else if (hint()) {
+    @if (hint()) {
       <p class="hint">{{ hint() }}</p>
     }
   `,
@@ -108,9 +98,6 @@ export class SqlCodeFieldComponent {
 
   /** Keeps the label for screen readers only, when the text around already names the field. */
   readonly labelHidden = input(false);
-
-  /** Whether the field must be filled to save. */
-  readonly required = input(false);
 
   /** Who sees the text: the student, only the teacher, or no badge. */
   readonly audience = input<SqlCodeFieldAudience>('none');
@@ -130,17 +117,12 @@ export class SqlCodeFieldComponent {
   /** Help under the field. */
   readonly hint = input('');
 
-  /** What to fix, under the field; it replaces the help while it shows. */
-  readonly error = input('');
-
   /** Height the editor starts at and grows to before it scrolls, in pixels. */
   readonly height = input<{ readonly min: number; readonly max: number }>({ min: 180, max: 420 });
 
   /** Emits the text after every change. */
   readonly valueChange = output<string>();
 
-  protected readonly labelId = `sql-code-field-label-${nextId}`;
-  protected readonly errorId = `sql-code-field-error-${nextId++}`;
   protected readonly canUndo = signal(false);
   protected readonly canRedo = signal(false);
 
