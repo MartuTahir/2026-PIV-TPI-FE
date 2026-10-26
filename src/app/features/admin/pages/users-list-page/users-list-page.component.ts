@@ -11,6 +11,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -339,6 +340,9 @@ export class UsersListPageComponent {
     return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
   });
 
+  /** Accounts whose photo did not load (an expired or unreachable URL): they show their initials. */
+  private readonly brokenAvatars = signal<ReadonlySet<string>>(new Set());
+
   /** The pagination only shows up when the results do not fit in one page. */
   protected readonly showPager = computed(() => this.filtered().length > DEFAULT_PAGE_SIZE);
 
@@ -354,6 +358,23 @@ export class UsersListPageComponent {
         this.searchText.set(urlQuery);
       }
     });
+    // The photo URL is presigned and short-lived, so a failed one falls back to the initials
+    // instead of a broken image. Only the rows on screen are probed.
+    effect(() => {
+      if (typeof Image === 'undefined' || !this.users.hasValue()) return;
+      for (const user of this.pageRows()) {
+        const url = user.avatarUrl;
+        if (!url || untracked(this.brokenAvatars).has(user.id)) continue;
+        const probe = new Image();
+        probe.onerror = (): void => this.brokenAvatars.update(ids => new Set(ids).add(user.id));
+        probe.src = url;
+      }
+    });
+  }
+
+  /** The photo of an account, or nothing when it has none or it failed to load. */
+  protected avatarSrc(user: AdminUser): string | undefined {
+    return this.brokenAvatars().has(user.id) ? undefined : (user.avatarUrl ?? undefined);
   }
 
   protected statusMeta(status: AccountStatus): StatusMeta {

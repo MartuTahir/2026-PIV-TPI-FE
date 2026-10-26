@@ -213,6 +213,31 @@ describe('UsersListPageComponent', () => {
     expect(rows()[1].querySelector('generic-avatar .tpi-initials')).not.toBeNull();
   });
 
+  it('treats a null avatarUrl, as the API sends it, like an account without a photo', async () => {
+    const users = buildUsers(25);
+    users[24] = { ...users[24], avatarUrl: null };
+    await load(users);
+    expect(rows()[0].querySelector('generic-avatar img')).toBeNull();
+    expect(rows()[0].querySelector('generic-avatar .tpi-initials')).not.toBeNull();
+  });
+
+  it('falls back to the initials when the photo fails to load', async () => {
+    class FailingImage {
+      onerror: (() => void) | null = null;
+      set src(_url: string) {
+        queueMicrotask(() => this.onerror?.());
+      }
+    }
+    vi.stubGlobal('Image', FailingImage);
+    const users = buildUsers(25);
+    users[24] = { ...users[24], avatarUrl: 'https://storage/expired.png' };
+    await load(users);
+    await fixture.whenStable();
+    expect(rows()[0].querySelector('generic-avatar img')).toBeNull();
+    expect(rows()[0].querySelector('generic-avatar .tpi-initials')).not.toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it('puts the email in its own cell, with the full address as a tooltip', async () => {
     await load(buildUsers(25));
     const email = rows()[0].querySelector<HTMLElement>('.email');
