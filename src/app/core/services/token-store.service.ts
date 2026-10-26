@@ -28,7 +28,11 @@ function claimsFromMe(me: MeResponse): SessionClaims {
     est: me.accountStatus,
     pwd: me.mustChangePassword,
     onb: me.firstLogin,
-    termsReacceptanceRequired: me.termsReacceptanceRequired ?? false,
+    // An account that never accepted any version (the bootstrap and recovered ADMIN, DEC-T08) has
+    // `termsVersion: null`. The backend blocks it on every route but the terms one, while it
+    // reports no re-acceptance: without this it would reach the onboarding first, whose last
+    // step is refused (terms-pending) and has to be done twice.
+    termsReacceptanceRequired: (me.termsReacceptanceRequired ?? false) || me.termsVersion === null,
     newerTermsAvailable: me.newerTermsAvailable ?? false,
     termsEnforcementDate: me.currentTermsEnforcementDate ?? null,
     gitLinkRequired: me.gitLinkRequired ?? true,
