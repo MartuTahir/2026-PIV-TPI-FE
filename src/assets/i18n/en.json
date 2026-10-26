@@ -25531,12 +25531,12 @@
       "news": {
         "title": "News",
         "emptyTitle": "No news yet",
-        "emptyDescription": "When someone posts a question in this forum, you will see it here."
+        "emptyDescription": "When someone posts a question, you will see it here."
       },
       "mostRated": {
         "title": "Most rated",
         "emptyTitle": "No rated questions yet",
-        "emptyDescription": "The questions with the most votes in this forum show up here."
+        "emptyDescription": "The questions with the most votes show up here."
       }
     },
     "side": {

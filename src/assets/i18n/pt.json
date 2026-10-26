@@ -25404,12 +25404,12 @@
       "news": {
         "title": "Notícias",
         "emptyTitle": "Ainda não há novidades",
-        "emptyDescription": "Quando alguém postar uma pergunta neste fórum, você a verá aqui."
+        "emptyDescription": "Quando alguém postar uma pergunta, você a verá aqui."
       },
       "mostRated": {
         "title": "Mais bem avaliadas",
         "emptyTitle": "Ainda não há perguntas avaliadas",
-        "emptyDescription": "As perguntas mais votadas neste fórum aparecem aqui."
+        "emptyDescription": "As perguntas mais votadas aparecem aqui."
       }
     },
     "side": {
