@@ -88,7 +88,7 @@ describe('RepositoryFilePageComponent', () => {
   it('shows a Markdown file rendered, like a material of the course', () => {
     const element = host('docs/README.md');
 
-    expect(element.querySelector('h1')?.textContent).toContain('README.md');
+    expect(element.querySelector('generic-title')?.textContent).toContain('README.md');
     expect(element.textContent).toContain('utn/tp · docs/README.md');
     expect(element.querySelector('app-content-preview h2')?.textContent).toContain('Hola');
     expect(element.textContent).not.toContain('# Hola');
