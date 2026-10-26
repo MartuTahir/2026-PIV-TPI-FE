@@ -2,6 +2,30 @@
 
 Branch: `feature/roadmap-unified-editor`. The intended product is specified in [graph-editor-requirements.md](graph-editor-requirements.md) and [graph-editor-handoff.md](graph-editor-handoff.md). The branch now has the shared domain policy wired into the existing editors and a first version of the teacher graph screen. It is not the finished product: see the gaps below.
 
+## Current state (October 2026)
+
+The screens described further down were redesigned after a visual review. The sections below this one keep the history of the first version; where they disagree, these pages win:
+
+| Page                                                   | What it covers                                                                                                                               |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| [learning-map-editor.md](learning-map-editor.md)       | The «Mapa de aprendizaje» screen: custom canvas with regions, compact cards, typed and selectable arrows, camera, minimap and drag to relate |
+| [learning-map-layout.md](learning-map-layout.md)       | The layout pipeline behind the canvas: dagre per region, region packing, orthogonal edge routing, camera math                                |
+| [learning-map-inspector.md](learning-map-inspector.md) | The compact inspector: node data, unlock rule, add requirement popover, relation view with undo, drafts                                      |
+| [prerequisites-screen.md](prerequisites-screen.md)     | The prerequisites screen rebuilt as a unit selector with inferred access settings and a modal to combine conditions                          |
+
+Main changes against the first version:
+
+- `GenericCurriculumGraph` is no longer used by this screen; `ui/learning-map-canvas` draws regions, cards and arrows over `domain/map-layout` (`MapLayoutEngine`, `DagreLayoutEngine`, `packRegions`, `routeEdges`, `MapCamera`). Arrows can be selected on the canvas.
+- The pending connection bar became a quick type picker next to the drop; «Más opciones…» moves it to the inspector.
+- The inspector replaced the group editor and the inline candidate canvas with a stepwise unlock tab and a searchable popover.
+- The requirements picker no longer uses `RequirementsCanvasComponent` or the batch apply modes.
+
+Pending after the redesign:
+
+1. Specs written against the first version fail: the graph page («rejects F → E…», relation rows, focus on Escape), the canvas «picks a source then a target…» (connect now emits drop coordinates) and the requirements picker spec. They have to be rewritten for the new screens.
+2. Relate by dragging passes its jsdom spec (`learning-map-canvas.drag.spec.ts`) but still needs a check in a real browser.
+3. «Vista previa» (the student's perspective for teachers), search on the map and manual card dragging are not built.
+
 ## Implemented in this branch
 
 ### Shared domain policy
@@ -40,8 +64,8 @@ Branch: `feature/roadmap-unified-editor`. The intended product is specified in [
 
 ## Not done / gaps
 
-1. **UI-kit graph capabilities.** `GenericCurriculumGraph` has no unit containers or collapse, no typed, labelled or parallel edges (relations between the same pair collapse into one line), no edge selection or editing, no node templates (rule summary on the card), no `nodeMoved` output and fixed 168×56 boxes. Issues for 2026-P4-FE/2026-PIV-TPI-UI-KIT still have to be filed (`npm run ui-kit:issue`). Until then the relation list is the typed alternative. The kit also checks cycles on every drawn edge, informational ones included.
-2. **Visual fidelity.** The screen has not been rendered or compared with the reference image. Saved canvas coordinates are not used, because the wire cannot tell a saved zero from a missing one.
+1. **UI-kit graph capabilities.** The custom canvas covers these gaps for this screen (see above); the kit issues are still worth filing for other screens. `GenericCurriculumGraph` has no unit containers or collapse, no typed, labelled or parallel edges (relations between the same pair collapse into one line), no edge selection or editing, no node templates (rule summary on the card), no `nodeMoved` output and fixed 168×56 boxes. Issues for 2026-P4-FE/2026-PIV-TPI-UI-KIT still have to be filed (`npm run ui-kit:issue`). Until then the relation list is the typed alternative. The kit also checks cycles on every drawn edge, informational ones included.
+2. **Visual fidelity.** The redesign was iterated with the teacher on screen; there are no automated visual checks. Saved canvas coordinates are not used, because the wire cannot tell a saved zero from a missing one.
 3. **Backend contracts.** The following have not been verified: typed leaves, operand ids, deep groups, XP-only groups, conflicts and position persistence. `draftToRule` still drops an empty group even when it has XP. The rule nesting limit on the wire is unconfirmed.
 4. **`xpMode: COURSE | ROADMAP`.** It does not exist anywhere in the frontend, so the panel cannot say which XP scope a threshold uses yet.
 5. **Editing from the panel.** «Datos» covers only name and mandatory; type, challenge, availability and the rest stay in the course map's entity editor. The edge editor does not change a relation's type or convert it to a requirement, and edges cannot be selected on the canvas itself (kit gap). Leaving offers discard/stay only, not save.
