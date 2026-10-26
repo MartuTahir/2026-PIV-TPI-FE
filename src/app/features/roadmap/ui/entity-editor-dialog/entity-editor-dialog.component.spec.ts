@@ -233,10 +233,33 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     );
     const helpActions = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-popover');
     expect(helpActions.length).toBe(0);
+    component.title.set('Lectura de prueba');
     component.setMaterialSource('html');
 
     expect(component.htmlEditorOpen()).toBe(true);
     expect(component.richContentFormat()).toBe('html');
+  });
+
+  it('disables every content source until the reading has a title', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.materialSourceOptions().every(option => option.disabled)).toBe(true);
+    expect(component.materialSourceOptions()[0]?.disabledReason).toBeUndefined();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Escribí un título antes de cargar o crear el contenido.',
+    );
+
+    component.title.set('Lectura de prueba');
+    fixture.detectChanges();
+
+    expect(component.materialSourceOptions().every(option => !option.disabled)).toBe(true);
   });
 
   it('lets the teacher choose Markdown for pasted rich content', async () => {
@@ -248,6 +271,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.componentRef.setInput('initialNodeType', 'theory');
     await fixture.whenStable();
 
+    component.title.set('Lectura de prueba');
     component.setMaterialSource('html');
     component.setRichContentFormat('markdown');
     fixture.detectChanges();
@@ -271,6 +295,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.componentRef.setInput('initialNodeType', 'theory');
     await fixture.whenStable();
 
+    component.title.set('Lectura de prueba');
     component.setMaterialSource('html');
     component.setRichContentSource('<h2>HTML de prueba</h2>');
     component.richContentEditorTab.set('preview');
@@ -301,6 +326,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.componentRef.setInput('initialNodeType', 'theory');
     await fixture.whenStable();
 
+    component.title.set('Lectura de prueba');
     component.setMaterialSource('html');
     component.setRichContentSource('<h2>Solo HTML</h2>');
     component.setRichContentFormat('markdown');
@@ -346,6 +372,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.componentRef.setInput('initialNodeType', 'theory');
     await fixture.whenStable();
 
+    component.title.set('Lectura de prueba');
     component.setMaterialSource('new');
     fixture.detectChanges();
 
@@ -359,6 +386,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.componentRef.setInput('initialNodeType', 'theory');
     component.contentId.set('uploaded-content');
 
+    component.title.set('Lectura de prueba');
     component.setMaterialSource('new');
     fixture.detectChanges();
 
@@ -376,11 +404,48 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.componentRef.setInput('initialNodeType', 'theory');
     await fixture.whenStable();
 
+    component.title.set('Lectura de prueba');
     component.setMaterialSource('new');
     component.closeUploadModal();
 
     expect(component.materialSource()).toBeUndefined();
     component.setMaterialSource('new');
+    expect(component.uploadModalOpen()).toBe(true);
+  });
+
+  it('clears the upload card after cancelling so the same card can open the modal again', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.title.set('Lectura de prueba');
+    fixture.detectChanges();
+    const uploadCard = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'generic-option-cards input[value="new"]',
+    );
+    if (!uploadCard) throw new Error('The upload source card was not rendered');
+
+    uploadCard.checked = true;
+    uploadCard.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(component.uploadModalOpen()).toBe(true);
+    expect(component.materialSource()).toBe('new');
+
+    component.closeUploadModal();
+    fixture.detectChanges();
+
+    expect(component.materialSource()).toBeUndefined();
+    expect(uploadCard.checked).toBe(false);
+
+    uploadCard.checked = true;
+    uploadCard.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
     expect(component.uploadModalOpen()).toBe(true);
   });
 
@@ -408,6 +473,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.componentRef.setInput('initialNodeType', 'theory');
     await fixture.whenStable();
 
+    component.title.set('Lectura de prueba');
     component.setMaterialSource('video');
     fixture.detectChanges();
 

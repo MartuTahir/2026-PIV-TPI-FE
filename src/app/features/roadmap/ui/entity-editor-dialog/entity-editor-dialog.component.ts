@@ -516,7 +516,7 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Existing readings keep their chosen file visible; new ones reveal it after the source choice. */
   readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
     this.i18n.lang();
-    return [
+    const options: GenericOptionCard[] = [
       {
         value: 'new',
         icon: 'upload',
@@ -546,6 +546,11 @@ export class EntityEditorDialogComponent implements OnInit {
           ]
         : []),
     ];
+
+    const titleMissing = !this.title().trim();
+    if (!titleMissing) return options;
+
+    return options.map(option => ({ ...option, disabled: true }));
   });
 
   /**
@@ -846,11 +851,16 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Starts the selected inline resource flow without leaving the node drawer. */
   setMaterialSource(value: string | undefined): void {
+    if (value !== 'new' && value !== 'link' && value !== 'video' && value !== 'html') return;
     if (this.hasAssociatedResource()) {
       this.resourceLimitError.set(this.i18n.t('entityEditor.singleResourceLimit'));
       return;
     }
+    if (!this.title().trim()) return;
     this.resourceLimitError.set('');
+    // Keep the card selection in sync with the kit while its flow is open.
+    // The close/cancel handlers clear it, which lets the same card emit again.
+    this.materialSource.set(value);
     if (value === 'new') {
       this.openUploadModal();
       return;

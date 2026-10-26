@@ -261,6 +261,11 @@
                   [value]="materialSource()"
                   (valueChange)="setMaterialSource($event)"
                 />
+                @if (!title().trim()) {
+                  <p class="field-hint" role="status">
+                    {{ 'entityEditor.materialSourceTitleRequired' | t }}
+                  </p>
+                }
               </div>
             }
             @if (resourceLimitError()) {
