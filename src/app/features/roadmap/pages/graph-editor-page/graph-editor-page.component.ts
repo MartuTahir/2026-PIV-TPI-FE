@@ -18,21 +18,14 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 
 import {
-  GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
   GenericConfirmModal,
   GenericIconButton,
-  GenericInput,
   GenericPageLoading,
-  GenericPopover,
-  GenericRadioGroup,
-  GenericSearchField,
   GenericSegmented,
   GenericSelect,
-  GenericTabs,
-  GenericTooltip,
   type GenericRadioOption,
   type GenericSegmentedOption,
   type GenericSelectOption,
@@ -106,6 +99,18 @@ import {
   type LearningMapRelation,
   type LearningMapUnit,
 } from '../../ui/learning-map-canvas/learning-map-canvas.component';
+import {
+  NodeConnectionsComponent,
+  type NodeConnectionRow,
+} from '../../ui/node-connections/node-connections.component';
+import {
+  NodeInspectorComponent,
+  type FooterStatus,
+  type NodeInspectorTab,
+  type UnlockChoice,
+} from '../../ui/node-inspector/node-inspector.component';
+import { PendingRelationInspectorComponent } from '../../ui/pending-relation-inspector/pending-relation-inspector.component';
+import { RelationInspectorComponent } from '../../ui/relation-inspector/relation-inspector.component';
 
 /** Id of the root group of a rule. */
 const ROOT_GROUP = 0;
@@ -118,8 +123,8 @@ const NAME_MAX = 80;
 /** Rows shown by the requirement search before asking to refine it. */
 const PICKER_LIMIT = 30;
 /**
- * Requirements (prerequisites and subgroups) listed before «+ N más». The template's «Mostrar
- * menos» link checks the same 3 literally.
+ * Requirements (prerequisites and subgroups) listed before «+ N más». The node inspector's
+ * «Mostrar menos» link checks the same 3 literally.
  */
 const REQUIREMENT_ROWS = 3;
 
@@ -128,24 +133,11 @@ const REQUIREMENT_ROWS = 3;
  * card relates instead of selecting it.
  */
 type EditorMode = 'select' | 'connect';
-/** Tabs of the node view: «Datos» (`data`) and «Desbloqueo» (`rule`). */
-type PanelTab = 'data' | 'rule';
 /**
  * Rule save of the active node. `saved` and `error` go back to `idle` with the next edit, discard
  * or selection, so a stale failure never stays in the footer.
  */
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
-/**
- * «¿Cómo se desbloquea?»: on its own, or once the requirements are met. Inferred from the draft,
- * never stored on the node (see `unlockChoice`).
- */
-type UnlockChoice = 'auto' | 'rules';
-/**
- * State shown by the inspector's fixed footer, also its `data-tone` for the styles: `clean`
- * («Guardado»), `dirty` («Sin guardar» with a dot), `busy` (saving) and `error` (the open tab's
- * failure message).
- */
-type FooterTone = 'clean' | 'dirty' | 'busy' | 'error';
 
 /**
  * A draft as a comparable key: the order inside a group does not matter, ids and modes do. `commit`
@@ -232,6 +224,13 @@ interface PendingConnection {
  * visible and removable, and block the save until removed. Leaving with rule drafts asks to
  * discard them or stay.
  *
+ * This page is the container: it keeps the store, the drafts, the save states, the policy calls,
+ * the announcements, focus and routing. Each inspector view is presentational and only renders
+ * what it gets and emits intents: `app-pending-relation-inspector` («Nueva relación»),
+ * `app-relation-inspector`, `app-node-inspector` (tabs and footer, with the «+ Agregar»
+ * `app-requirement-popover` inside) and `app-node-connections`, projected into the node view's
+ * head. The unit view and the quick type picker on the map stay in this template.
+ *
  * The canvas replaced the kit's `GenericCurriculumGraph`, which has no regions, typed or parallel
  * edges or edge selection (docs/roadmap/ui-kit-issues-draft.md). Behaviour is described in
  * docs/roadmap/learning-map-editor.md and docs/roadmap/learning-map-inspector.md.
@@ -242,22 +241,19 @@ interface PendingConnection {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ErrorStateComponent,
-    GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
     GenericConfirmModal,
     GenericIconButton,
-    GenericInput,
     GenericPageLoading,
-    GenericPopover,
-    GenericRadioGroup,
-    GenericSearchField,
     GenericSegmented,
     GenericSelect,
-    GenericTabs,
-    GenericTooltip,
     LearningMapCanvasComponent,
+    NodeConnectionsComponent,
+    NodeInspectorComponent,
+    PendingRelationInspectorComponent,
+    RelationInspectorComponent,
     RouterLink,
     TPipe,
   ],
@@ -556,7 +552,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     relation: EditorRelation,
     otherId: string,
     text: string,
-  ): { relation: EditorRelation; name: string; type: string; text: string } {
+  ): NodeConnectionRow {
     const own = relation.label?.trim() ? relation.label : '';
     return {
       relation,
@@ -843,7 +839,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * Open tab of the node view. It starts on «Desbloqueo» and is kept while moving between nodes;
    * a drafted REQUIRES and «Editar regla» switch to «Desbloqueo».
    */
-  readonly tab = signal<PanelTab>('rule');
+  readonly tab = signal<NodeInspectorTab>('rule');
 
   /** A dot on a tab with unsaved changes, so they are not forgotten behind the other tab. */
   readonly tabs = computed<GenericTabItem[]>(() => [
@@ -876,7 +872,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * Status at the left of the footer, by priority: saving, the open tab's failure, unsaved, saved.
    * A rule failure shows only while `saveState` is still `error`.
    */
-  readonly footerStatus = computed<{ tone: FooterTone; text: string }>(() => {
+  readonly footerStatus = computed<FooterStatus>(() => {
     const busy = this.footerBusy();
     // A failed save first; otherwise why the draft cannot be saved as it is.
     const ruleError = this.saveState() === 'error' ? this.saveError() : this.ruleProblem();
@@ -1129,9 +1125,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       }),
     };
   });
-
-  /** «XP mínimo»: its help shows only while the field has focus. */
-  readonly xpFocused = signal(false);
 
   /**
    * One status line under the name: «🔒 2 requisitos · Todos · ≥ 100 XP», from the draft being
@@ -2027,8 +2020,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Escape and the view's back arrow: back to the node's tabs; `returnFocus` puts focus on the
-   * row again. Selecting a node or a unit also calls it, without moving focus.
+   * Escape and the view's back arrow (the relation view's `back`, which ignores Escape while the
+   * removal confirmation is open): back to the node's tabs; `returnFocus` puts focus on the row
+   * again. Selecting a node or a unit also calls it, without moving focus.
    */
   closeEdgeEditor(returnFocus: boolean): void {
     const key = this.selectedRelationKey();
@@ -2036,13 +2030,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedRelationKey.set(null);
     this.confirmRemoveRelation.set(false);
     if (returnFocus) this.focusAfterRender(`[data-relation-key="${CSS.escape(key)}"]`);
-  }
-
-  /** Escape inside the relation view closes it, unless the removal confirmation is open. */
-  onEdgeEditorKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || this.confirmRemoveRelation()) return;
-    event.preventDefault();
-    this.closeEdgeEditor(true);
   }
 
   /**
