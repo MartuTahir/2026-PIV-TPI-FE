@@ -190,7 +190,7 @@ export class BadgesCatalogPageComponent {
     this.load();
   }
 
-  // â”€â”€ creation ("ï¼‹ New badge") â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── creation ("ï¼‹ New badge") ──────────────────────────────
   protected readonly showForm = signal(false);
   /** Badge being edited (HU-20, T-30.1); null while creating a new one. */
   protected readonly editing = signal<BadgeCatalog | null>(null);
@@ -357,7 +357,7 @@ export class BadgesCatalogPageComponent {
     });
   }
 
-  // â”€â”€ removal ("Dar de baja", HU-20, T-30.2) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── removal ("Dar de baja", HU-20, T-30.2) ─────────────────
   /** Badge the teacher asked to remove; null when the confirmation is closed. */
   protected readonly removing = signal<BadgeCatalog | null>(null);
   /** Two-way `open` of the confirmation modal, derived from `removing`; closing it clears the badge. */

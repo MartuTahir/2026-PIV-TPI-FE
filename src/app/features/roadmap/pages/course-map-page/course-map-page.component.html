@@ -274,7 +274,7 @@
                 tabindex="0"
                 role="button"
                 [attr.aria-label]="
-                  e.typeLabel + ': ' + nodeNameOf(e.source) + ' â†’ ' + nodeNameOf(e.target)
+                  e.typeLabel + ': ' + nodeNameOf(e.source) + ' → ' + nodeNameOf(e.target)
                 "
                 (click)="selectEdge(e.id); $event.stopPropagation()"
                 (keydown.enter)="selectEdge(e.id)"
@@ -336,7 +336,7 @@
                 tabindex="0"
                 role="button"
                 [attr.aria-label]="
-                  e.typeLabel + ': ' + nodeNameOf(e.source) + ' â†’ ' + nodeNameOf(e.target)
+                  e.typeLabel + ': ' + nodeNameOf(e.source) + ' → ' + nodeNameOf(e.target)
                 "
                 (click)="selectEdge(e.id); $event.stopPropagation()"
                 (keydown.enter)="selectEdge(e.id)"
@@ -444,7 +444,7 @@
                     >
                       <circle r="10" class="node-badge-bg" />
                       <text y="4" text-anchor="middle" class="node-badge-glyph" aria-hidden="true">
-                        {{ n.mandatory === false ? 'â˜†' : 'â˜…' }}
+                        {{ n.mandatory === false ? '☆' : '★' }}
                       </text>
                       <title>
                         {{
@@ -463,7 +463,7 @@
                     >
                       <circle r="10" class="node-badge-bg" />
                       <text y="4" text-anchor="middle" class="node-badge-glyph" aria-hidden="true">
-                        âœ“
+                        ✓
                       </text>
                       <title>{{ 'courseMap.statusCompleted' | t }}</title>
                     </g>
@@ -765,7 +765,7 @@
         @if (s.kind === 'section' && zoneParentOf(s.id); as parent) {
           <!-- A zone (HU-58): back to the section that holds it -->
           <generic-button variant="ghost" size="sm" (click)="select(parent.id)">
-            â†© {{ 'courseMap.backToSection' | t: { name: parent.name } }}
+            ↩ {{ 'courseMap.backToSection' | t: { name: parent.name } }}
           </generic-button>
         }
         @if (s.kind === 'node' && s.challengeUnavailable) {
@@ -846,7 +846,7 @@
         }
 
         @if (s.kind === 'node' && s.url) {
-          <a [href]="s.url" target="_blank" rel="noopener" class="side-link">â†— {{ s.url }}</a>
+          <a [href]="s.url" target="_blank" rel="noopener" class="side-link">↗ {{ s.url }}</a>
         }
 
         @if (s.kind === 'node' && !s.boundary) {
