@@ -320,9 +320,9 @@ describe('IngestionSummaryPanelComponent', () => {
 
     // THEN
     expect(opened).toEqual([]);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('[role="tooltip"]')?.textContent,
-    ).toBe('Atrasado: más de 15 min sin recibir eventos.');
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+      'Atrasado: más de 15 min sin recibir eventos.',
+    );
   });
 
   it('viewMode_initiallyCards_rendersCardsGrid', () => {
