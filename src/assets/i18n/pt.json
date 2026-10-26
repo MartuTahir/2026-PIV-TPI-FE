@@ -18476,7 +18476,7 @@
     "emptyDescription": "Quando um aluno envia um questionário com perguntas abertas, suas respostas aparecem aqui.",
     "dueSoon": "Vence em breve",
     "previousScore": "Nota anterior: {{ score }}",
-    "worth": "Ok {{ max }} / {{ scale }}",
+    "worth": "Máximo de {{ max }} pontos",
     "history": "Histórico",
     "instructions": "Enunciado:",
     "noAnswer": "Nenhuma resposta.",
