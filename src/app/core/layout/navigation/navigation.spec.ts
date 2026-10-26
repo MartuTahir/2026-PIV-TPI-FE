@@ -116,25 +116,4 @@ describe('isNavItemActive', () => {
       }
     }
   });
-
-  it('lights Monitoreo on the AI governance console, only for who can open it', () => {
-    const monitoring = (can: (capability: string) => boolean): NavItem | undefined =>
-      backofficeNavigation(can as never).primary.find(
-        item => item.labelKey === 'admin.backoffice.groups.monitoring',
-      );
-    const url = '/admin/ia-governance/calibration/c1';
-
-    expect(
-      isNavItemActive(
-        monitoring(() => true)!,
-        url,
-      ),
-    ).toBe(true);
-    expect(
-      isNavItemActive(
-        monitoring(capability => capability !== 'viewIaGovernanceAlerts')!,
-        url,
-      ),
-    ).toBe(false);
-  });
 });

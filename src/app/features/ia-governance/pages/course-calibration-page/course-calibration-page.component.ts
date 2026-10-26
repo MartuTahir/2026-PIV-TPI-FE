@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -66,7 +65,6 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
     DecimalPipe,
     LocalDateTimePipe,
     LocalDayPipe,
-    RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -83,14 +81,6 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
           </h1>
           <p class="course-name">{{ courseName() }}</p>
         </div>
-        <generic-button
-          variant="ghost"
-          size="sm"
-          routerLink="/admin/ia-governance/alerts"
-          [attr.aria-label]="'iaGovernance.calibration.seeAllAria' | t"
-        >
-          {{ 'iaGovernance.calibration.seeAll' | t }}
-        </generic-button>
       </header>
 
       @if (calibrationResource.isLoading()) {
