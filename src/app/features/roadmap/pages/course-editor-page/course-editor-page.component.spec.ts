@@ -646,8 +646,25 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     // whose route panel is in the outlet»), so each tab's aria-controls points at its own panel.
     // Given the guide opened over the learning map (/graph?tab=guia)
     // When the hidden outlet panel is read
-    // Then it should be course-editor-panel-graph labelled by the graph tab; today outletTab maps
-    // the guide to 'nodes' on every route, so the panel holding the graph claims the nodes tab
-    it.todo('labels the hidden outlet panel with the routed tab under the guide');
+    // Then it is course-editor-panel-graph labelled by the graph tab, hidden behind the guide,
+    // and no panel claims the nodes tab; over the map it stays the nodes panel
+    it('labels the hidden outlet panel with the routed tab under the guide', async () => {
+      const page = await open(COURSE_SEED_ID, '/graph?tab=guia');
+
+      const graph = page.querySelector<HTMLElement>('#course-editor-panel-graph');
+      expect(editor().activeTab()).toBe('guide');
+      expect(editor().outletTab()).toBe('graph');
+      expect(graph?.getAttribute('aria-labelledby')).toBe('course-editor-tab-graph');
+      expect(graph?.hidden).toBe(true);
+      expect(page.querySelector('#course-editor-panel-nodes')).toBeNull();
+
+      await harness.navigateByUrl(at('/map?tab=guia'));
+      harness.detectChanges();
+
+      expect(editor().outletTab()).toBe('nodes');
+      expect(
+        page.querySelector('#course-editor-panel-nodes')?.getAttribute('aria-labelledby'),
+      ).toBe('course-editor-tab-nodes');
+    });
   });
 });
