@@ -18,9 +18,17 @@ import { map } from 'rxjs';
 import {
   GenericButton,
   GenericButtonStyle,
-  GenericCallout,
+  GenericIconButton,
+  GenericInput,
+  GenericModal,
   GenericPageLoading,
+  GenericSearchField,
+  GenericSegmented,
+  GenericSelect,
   GenericTitle,
+  GenericTooltip,
+  type GenericSegmentedOption,
+  type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -32,69 +40,86 @@ import type {
   RuleGroup,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
-import { prerequisiteModeOf, withSubsections } from '../../data-access/roadmap/roadmap.models';
+import {
+  isEditableActivity,
+  prerequisiteModeOf,
+  withSubsections,
+} from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import {
   describePrerequisiteRejection,
   type PrerequisiteRejection,
   type PrerequisiteVerdict,
 } from '../../domain/prerequisite-policy';
+import { savedNodeRuleOf } from '../../domain/graph-editor-projection';
+import { regionThemeOf } from '../../domain/region-theme';
 import { combinedRuleOf, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
+  addEmptyDraftGroup,
   applyCandidateBatch,
   canvasVerdictOf,
   dissolveDraftGroup,
   draftFromRule,
   draftGroupIds,
-  draftHasGroup,
   draftLeafIds,
   draftToRule,
   emptyRequirementDraft,
-  groupMarkedOperands,
   invalidDraftLeafIds,
   invalidMinXpGroupIds,
   isInternalUrl,
-  lastGroupId,
   removeDraftLeaf,
   requirementCanvasOf,
-  requirementGroupViews,
   requirementItemsOf,
-  requirementSummary,
   setDraftMinXp,
   setDraftOp,
-  toggleBatchCandidate,
-  type BatchApplyMode,
-  type BatchRejection,
   type RequirementDraft,
+  type RequirementDraftNode,
   type RequirementOwner,
-  type RequirementRef,
 } from '../../domain/requirement-picker';
 import { prerequisitesOf } from '../../domain/unlock-rules';
-import {
-  RequirementsCanvasComponent,
-  type RequirementPick,
-} from '../../ui/requirements-canvas/requirements-canvas.component';
-import { RuleGroupEditorComponent } from '../../ui/rule-group-editor/rule-group-editor.component';
+import { NODE_TYPE_LABEL } from '../../ui/labels';
 
 /** Id of the root group: it is the rule itself, not one of its groups. */
 const ROOT_GROUP = 0;
+const ALL_UNITS = 'all';
+type ListFilter = 'all' | 'available' | 'picked';
+
+/** A node inside a unit, as the unfolded row lists it. */
+interface UnitContent {
+  readonly id: string;
+  readonly name: string;
+  readonly type: string;
+  readonly requires: number;
+}
+
+/** A draft that asks for nothing: no requirement and no positive minimum XP. */
+function isOpenDraft(draft: RequirementDraft): boolean {
+  return draft.operands.length === 0 && !(Number(draft.minXpText) > 0);
+}
+
+/** Case- and accent-insensitive text for the search. */
+function searchable(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+}
 
 /**
- * Screen that picks the prerequisites of a node or a unit over a simplified canvas
- * (`teacher/course/:id/requirements?owner=node|section&id=…&returnUrl=…`).
+ * Prerequisites of a unit or a node (`teacher/course/:id/requirements?owner=section|node&id=…`),
+ * opened from the learning map as a secondary workspace.
  *
- * The canvas draws each unit as a big shape with its nodes inside. Eligibility comes from the
- * shared prerequisite policy, never from display order: refused elements say why. The owner is
- * fixed by the route; marking candidates fills a batch kept apart from the draft, and applying it
- * revalidates the whole batch and adds it, all or nothing, to the active group or wraps it in a new
- * AND / OR group there (`A y (B o C) · 200 XP`). Saved prerequisites the policy now refuses stay
- * visible and removable, and the save waits until they are removed. `Guardar y volver` saves with
- * the node or unit rules endpoint the store already uses and returns to `returnUrl`, where the
- * editor reads the rule again; `Volver` leaves without saving.
+ * It answers one question: what must the student complete before this one? The candidates are
+ * compact cards (units with their biome and node count, or nodes with their type and unit), found
+ * by a search; a click picks or unpicks one at once. The rule panel speaks in words: automatic or
+ * with prerequisites, «Todas» or «Cualquiera», an optional minimum XP and a summary in plain
+ * language. Groups (`A y (B o C)`) live under «Opciones avanzadas», drawn as a tree.
  *
- * Accessibility: everything is a real button, the arrow keys walk the canvas, every change is
- * announced in a live region, and picked, refused and grouped states are said in words, never
- * only in colour.
+ * Eligibility comes from the shared prerequisite policy: refused candidates stay visible, disabled,
+ * with a short reason. Saved prerequisites the policy now refuses stay in the rule, marked, and
+ * the save waits until they are removed. «Guardar y volver» uses the node or unit rules endpoint
+ * the store already has and returns to `returnUrl`.
  */
 @Component({
   selector: 'app-requirements-picker-page',
@@ -105,12 +130,16 @@ const ROOT_GROUP = 0;
     ErrorStateComponent,
     GenericButton,
     GenericButtonStyle,
-    GenericCallout,
+    GenericIconButton,
+    GenericInput,
+    GenericModal,
     GenericPageLoading,
+    GenericSearchField,
+    GenericSegmented,
+    GenericSelect,
     GenericTitle,
-    RequirementsCanvasComponent,
+    GenericTooltip,
     RouterLink,
-    RuleGroupEditorComponent,
     TPipe,
   ],
   templateUrl: './requirements-picker-page.component.html',
@@ -146,13 +175,21 @@ export class RequirementsPickerPageComponent {
     JSON.stringify([this.courseCohortId(), this.owner(), this.ownerId()]),
   );
 
-  /** Where `Volver` goes: the editor that opened the screen, never another site. */
+  /** Where «Volver» goes: the editor that opened the screen, never another site. */
   readonly returnUrl = computed(() => {
     const given = this.query().get('returnUrl');
     if (isInternalUrl(given)) return given;
     const course = this.courseCohortId();
     return course ? `/roadmap/teacher/course/${course}/map` : '/roadmap/teacher';
   });
+
+  readonly backLabel = computed(() =>
+    this.i18n.t(
+      this.returnUrl().endsWith('/graph')
+        ? 'requirementsPicker.backToMap'
+        : 'requirementsPicker.back',
+    ),
+  );
 
   readonly heading = computed(() =>
     this.i18n.t(
@@ -178,7 +215,7 @@ export class RequirementsPickerPageComponent {
     });
   }
 
-  /** Units and nodes the canvas draws; `null` while loading or when the owner is not in the roadmap. */
+  /** Units and nodes with the policy's verdict; `null` while loading or when the owner is gone. */
   readonly canvas = computed(() =>
     requirementCanvasOf(
       this.store.sections(),
@@ -188,13 +225,17 @@ export class RequirementsPickerPageComponent {
     ),
   );
 
-  /** The policy's verdict per candidate, for the batch apply and the save boundary. */
+  /** The policy's verdict per candidate, for adding and for the save boundary. */
   private readonly verdictOf = computed(() => {
     const canvas = this.canvas();
     return canvas
       ? canvasVerdictOf(canvas, this.owner())
       : (): PrerequisiteVerdict => ({ allowed: false, reasons: ['missing'] });
   });
+
+  private readonly sectionsById = computed(
+    () => new Map(withSubsections(this.store.sections()).map(section => [section.id, section])),
+  );
 
   private readonly ownerElement = computed<Activity | Section | undefined>(() => {
     const id = this.ownerId();
@@ -253,305 +294,519 @@ export class RequirementsPickerPageComponent {
     computation: (): RequirementDraft | null => null,
   });
   readonly draft = computed(() => this.edited() ?? this.initial().draft);
+  /** Changed only when what would be saved differs: an undone change no longer counts. */
+  readonly dirty = computed(() => {
+    const edited = this.edited();
+    return edited !== null && this.canonical(edited) !== this.canonical(this.initial().draft);
+  });
   readonly leafIds = computed(() => draftLeafIds(this.draft()));
+
+  private canonical(draft: RequirementDraft): string {
+    return JSON.stringify(draftToRule(draft, id => this.positions().get(id) ?? 0));
+  }
 
   /** Leaves of the current draft the policy refuses: shown, removable, never saved. */
   readonly invalidLeafIds = computed(() => invalidDraftLeafIds(this.draft(), this.verdictOf()));
 
-  /** Names and units, for the picked list and the summary. */
-  private readonly details = computed(() => {
-    const map = new Map<string, { name: string; unitName: string }>();
-    const canvas = this.canvas();
-    if (!canvas) return map;
-    if (this.owner() === 'section') {
-      canvas.units.forEach(unit => map.set(unit.id, { name: unit.name, unitName: '' }));
-    } else {
-      canvas.units.forEach(unit =>
-        unit.items.forEach(item => map.set(item.id, { name: item.name, unitName: unit.name })),
-      );
+  /** Names, for the rule tree and the summary. */
+  private readonly names = computed(() => {
+    const names = new Map<string, string>();
+    for (const unit of this.canvas()?.units ?? []) {
+      names.set(unit.id, unit.name);
+      unit.items.forEach(item => names.set(item.id, item.name));
     }
-    return map;
+    return names;
   });
 
-  readonly pickedRows = computed(() => {
-    const invalid = new Set(this.invalidLeafIds());
-    return this.leafIds().map(id => {
-      const detail = this.details().get(id);
-      return {
-        id,
-        name: detail?.name ?? id,
-        unitName: detail?.unitName ?? '',
-        invalidNote: invalid.has(id) ? this.invalidNote(id) : '',
-      };
+  private nameOf(id: string): string {
+    return this.names().get(id) ?? id;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Left: the candidates, found by a search, picked with one click.
+  // ---------------------------------------------------------------------------------------------
+
+  readonly search = linkedSignal({ source: this.ownerKey, computation: () => '' });
+  readonly listFilter = linkedSignal<string, ListFilter>({
+    source: this.ownerKey,
+    computation: () => 'all',
+  });
+  readonly unitFilter = linkedSignal({ source: this.ownerKey, computation: () => ALL_UNITS });
+  readonly filterOptions = computed<GenericSegmentedOption[]>(() => {
+    const nodes = this.owner() === 'node' ? 'Nodes' : '';
+    return [
+      { value: 'all', label: this.i18n.t(`requirementsPicker.filter.all${nodes}`) },
+      { value: 'available', label: this.i18n.t('requirementsPicker.filter.available') },
+      {
+        value: 'picked',
+        label: this.i18n.t(`requirementsPicker.filter.picked${nodes}`),
+        count: this.leafIds().length,
+      },
+    ];
+  });
+
+  readonly unitOptions = computed<GenericSelectOption[]>(() => [
+    { value: ALL_UNITS, label: this.i18n.t('graphEditor.picker.allUnits') },
+    ...(this.canvas()?.units ?? [])
+      .filter(unit => unit.items.some(item => !item.self))
+      .map(unit => ({ value: unit.id, label: unit.name })),
+  ]);
+
+  /** Every candidate as a compact card: units for a unit, nodes for a node. */
+  private readonly allCandidates = computed(() => {
+    const canvas = this.canvas();
+    if (!canvas) return [];
+    const picked = new Set(this.leafIds());
+    if (this.owner() === 'section') {
+      return canvas.units
+        .filter(unit => unit.id !== this.ownerId())
+        .map(unit => {
+          const theme = regionThemeOf(this.sectionsById().get(unit.id)?.biome);
+          return {
+            id: unit.id,
+            name: unit.name,
+            icon: theme.icon,
+            accent: theme.accent,
+            meta: this.countText(unit.nodeNames.length),
+            unitId: unit.id,
+            contents: this.unitContents(unit.id),
+            picked: picked.has(unit.id),
+            eligible: unit.eligible,
+            ...this.refusal(unit.reasons),
+          };
+        });
+    }
+    const nodesById = new Map(
+      withSubsections(this.store.sections())
+        .flatMap(section => section.activities)
+        .map(node => [node.id, node]),
+    );
+    return canvas.units.flatMap(unit => {
+      const theme = regionThemeOf(this.sectionsById().get(unit.id)?.biome);
+      return unit.items
+        .filter(item => !item.self)
+        .map(item => {
+          const type = nodesById.get(item.id)?.type;
+          return {
+            id: item.id,
+            name: item.name,
+            icon: theme.icon,
+            accent: theme.accent,
+            meta: [type ? this.i18n.t(NODE_TYPE_LABEL[type]) : '', unit.name]
+              .filter(Boolean)
+              .join(' · '),
+            unitId: unit.id,
+            contents: [] as readonly UnitContent[],
+            picked: picked.has(item.id),
+            eligible: item.eligible,
+            ...this.refusal(item.reasons),
+          };
+        });
     });
   });
 
-  /**
-   * Candidates marked on the canvas, in marking order. They are not part of the rule until
-   * applied; reloading another owner starts an empty batch.
-   */
-  readonly batch = linkedSignal({ source: this.ownerKey, computation: (): string[] => [] });
-
-  /** Group the batch goes into: the root (0) until the teacher picks another one. */
-  readonly activeGroup = linkedSignal({ source: this.ownerKey, computation: () => ROOT_GROUP });
-
-  /** Why the last apply was refused, so the teacher sees every reason; empty when it was not. */
-  readonly batchRejected = linkedSignal({
-    source: this.ownerKey,
-    computation: (): readonly BatchRejection[] => [],
+  readonly candidates = computed(() => {
+    const query = searchable(this.search());
+    const filter = this.listFilter();
+    const unit = this.unitFilter();
+    return this.allCandidates().filter(
+      candidate =>
+        (!query || searchable(`${candidate.name} ${candidate.meta}`).includes(query)) &&
+        (unit === ALL_UNITS || candidate.unitId === unit) &&
+        (filter === 'all' ||
+          (filter === 'picked' ? candidate.picked : candidate.eligible && !candidate.picked)),
+    );
   });
-  readonly batchGroupMissing = linkedSignal({ source: this.ownerKey, computation: () => false });
 
-  readonly batchRows = computed(() =>
-    this.batch().map(id => ({ id, name: this.details().get(id)?.name ?? id })),
+  /** The nodes of a unit, with how many prerequisites each one asks for. */
+  private unitContents(unitId: string): UnitContent[] {
+    const section = this.sectionsById().get(unitId);
+    if (!section) return [];
+    return section.activities.filter(isEditableActivity).map(node => ({
+      id: node.id,
+      name: node.name,
+      type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+      requires: ruleLeaves(savedNodeRuleOf(node, this.store.connections())).length,
+    }));
+  }
+
+  /** One unit unfolded at a time, so a long list never grows without end. */
+  readonly expandedId = linkedSignal({
+    source: this.ownerKey,
+    computation: (): string | null => null,
+  });
+
+  toggleExpanded(id: string): void {
+    this.expandedId.set(this.expandedId() === id ? null : id);
+  }
+
+  readonly hasCandidates = computed(() => this.allCandidates().some(item => item.eligible));
+
+  private countText(n: number): string {
+    return this.i18n.t(n === 1 ? 'requirementsPicker.nodeOne' : 'requirementsPicker.nodeMany', {
+      n,
+    });
+  }
+
+  /** A short reason for a refused card, and the full one for its tooltip. */
+  private refusal(reasons: readonly PrerequisiteRejection[]): { short: string; full: string } {
+    if (reasons.length === 0) return { short: '', full: '' };
+    return {
+      short: this.i18n.t(
+        reasons.includes('cycle')
+          ? 'requirementsPicker.short.cycle'
+          : 'requirementsPicker.short.other',
+      ),
+      full: this.reasonText(reasons),
+    };
+  }
+
+  setListFilter(value: string): void {
+    if (value === 'all' || value === 'available' || value === 'picked') this.listFilter.set(value);
+  }
+
+  /** A click on a row: picks it into the rule, or takes it out. */
+  toggleCandidate(id: string): void {
+    const name = this.nameOf(id);
+    if (this.leafIds().includes(id)) {
+      this.commit(removeDraftLeaf(this.draft(), id));
+      this.announcement.set(this.i18n.t('requirementsPicker.announce.unpicked', { name }));
+      return;
+    }
+    const result = applyCandidateBatch(this.draft(), [id], ROOT_GROUP, 'active', this.verdictOf());
+    if (!result.ok) {
+      this.announcement.set(this.i18n.t('requirementsPicker.announce.batchRejected'));
+      return;
+    }
+    if (result.added.length === 0) return;
+    this.commit(result.draft);
+    this.announcement.set(this.i18n.t('requirementsPicker.announce.picked', { name }));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Right: access settings. The state is inferred: nothing picked means no prerequisites.
+  // ---------------------------------------------------------------------------------------------
+
+  readonly matchOptions = computed<GenericSegmentedOption[]>(() => [
+    {
+      value: 'AND',
+      label: this.i18n.t(
+        this.owner() === 'section'
+          ? 'requirementsPicker.unlock.all'
+          : 'requirementsPicker.unlock.allNodes',
+      ),
+    },
+    { value: 'OR', label: this.i18n.t('requirementsPicker.unlock.any') },
+  ]);
+
+  /** «Todas / Cualquiera» only means something once the rule has two or more members. */
+  readonly showMatch = computed(() => this.draft().operands.length >= 2);
+
+  readonly hasGroups = computed(() =>
+    this.draft().operands.some(operand => operand.kind === 'group'),
   );
 
-  readonly rejectedRows = computed(() =>
-    this.batchRejected().map(rejection => ({
-      id: rejection.id,
-      text: this.i18n.t('requirementsPicker.batch.rejectedRow', {
-        name: this.details().get(rejection.id)?.name ?? rejection.id,
-        reason: rejection.reasons.map(reason => this.reasonText([reason])).join('; '),
-      }),
+  readonly pickedText = computed(() => {
+    const n = this.leafIds().length;
+    const section = this.owner() === 'section';
+    if (n === 0) {
+      return this.i18n.t(
+        section ? 'requirementsPicker.access.noneUnits' : 'requirementsPicker.access.noneNodes',
+      );
+    }
+    const kind = section ? 'Unit' : 'Node';
+    return this.i18n.t(
+      n === 1 ? `requirementsPicker.access.one${kind}` : `requirementsPicker.access.many${kind}s`,
+      { n },
+    );
+  });
+
+  setRootOp(value: string): void {
+    this.setOp(ROOT_GROUP, value);
+  }
+
+  setOp(groupId: number, value: string): void {
+    const op: PrerequisiteMode = value === 'OR' ? 'OR' : 'AND';
+    this.commit(setDraftOp(this.draft(), groupId, op));
+  }
+
+  /** «+ Agregar condición de XP» shows the field; a saved minimum shows it from the start. */
+  private readonly xpRequested = linkedSignal({ source: this.ownerKey, computation: () => false });
+  readonly showXp = computed(
+    () => this.xpRequested() || this.draft().minXpText.trim() !== '' || this.invalidXp(),
+  );
+
+  openXp(): void {
+    this.xpRequested.set(true);
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLInputElement>('.xp-field input')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  removeXp(): void {
+    this.xpRequested.set(false);
+    this.invalidXp.set(false);
+    if (this.draft().minXpText !== '') this.commit(setDraftMinXp(this.draft(), ROOT_GROUP, ''));
+  }
+
+  setXp(text: string): void {
+    this.invalidXp.set(false);
+    this.commit(setDraftMinXp(this.draft(), ROOT_GROUP, text));
+  }
+
+  /** «XP mínimo»: its help shows only while the field has focus. */
+  readonly xpFocused = signal(false);
+  readonly invalidXp = linkedSignal({ source: this.ownerKey, computation: () => false });
+
+  /** The rule in one line: «🔒 Requiere las 3 unidades seleccionadas · 200 XP». */
+  readonly summary = computed(() => {
+    const draft = this.draft();
+    const section = this.owner() === 'section';
+    if (isOpenDraft(draft)) {
+      return {
+        locked: false,
+        title: this.i18n.t('requirementsPicker.summary.none'),
+        detail: this.i18n.t(
+          section ? 'requirementsPicker.summary.openUnit' : 'requirementsPicker.summary.openNode',
+        ),
+      };
+    }
+    const xp = Number(draft.minXpText);
+    const xpText = xp > 0 ? this.i18n.t('requirementsPicker.xpValue', { xp }) : '';
+    const n = this.leafIds().length;
+    if (this.hasGroups()) {
+      return {
+        locked: true,
+        title: this.i18n.t('requirementsPicker.summary.combined'),
+        detail: [
+          this.i18n.t('requirementsPicker.natural.lead', { rule: this.naturalRule(draft) }),
+          xpText,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
+    let title: string;
+    if (n === 0) {
+      title = this.i18n.t('requirementsPicker.summary.xpOnly');
+    } else if (n === 1) {
+      title = this.i18n.t('requirementsPicker.summary.one', {
+        name: this.nameOf(this.leafIds()[0]),
+      });
+    } else {
+      const kind = section ? 'Units' : 'Nodes';
+      const mode = draft.op === 'OR' ? 'any' : 'all';
+      title = this.i18n.t(`requirementsPicker.summary.${mode}${kind}`, { n });
+    }
+    return { locked: true, title, detail: xpText };
+  });
+
+  /** A rule in plain words: «Unidad 2 y una de estas: Unidad 3 o Unidad 4». */
+  private naturalRule(draft: RequirementDraft): string {
+    const joiner = (op: PrerequisiteMode): string =>
+      ` ${this.i18n.t(op === 'OR' ? 'requirementsPicker.natural.or' : 'requirementsPicker.natural.and')} `;
+    const describe = (node: RequirementDraftNode): string => {
+      if (node.kind === 'leaf') return this.nameOf(node.itemId);
+      return this.i18n.t(
+        node.op === 'OR' ? 'requirementsPicker.natural.anyOf' : 'requirementsPicker.natural.allOf',
+        { items: node.operands.map(describe).join(joiner(node.op)) },
+      );
+    };
+    return draft.operands.map(describe).join(joiner(draft.op));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // «Combinar condiciones»: groups such as `A y (B o C)`, in a modal that works on a copy.
+  // ---------------------------------------------------------------------------------------------
+
+  /** Offered once there is something to combine (three or more) or the rule already combines. */
+  readonly showCombine = computed(() => this.leafIds().length >= 3 || this.hasGroups());
+
+  /** The copy the modal edits; «Aplicar regla» writes it to the draft, «Cancelar» drops it. */
+  readonly combo = signal<RequirementDraft | null>(null);
+  private readonly comboDraft = computed(() => this.combo() ?? this.draft());
+
+  openCombine(): void {
+    this.combo.set(this.draft());
+  }
+
+  cancelCombine(): void {
+    this.combo.set(null);
+  }
+
+  applyCombine(): void {
+    const combo = this.combo();
+    this.combo.set(null);
+    if (!combo) return;
+    this.commit(combo);
+    this.announcement.set(this.i18n.t('requirementsPicker.announce.combined'));
+  }
+
+  private editCombo(change: (draft: RequirementDraft) => RequirementDraft | null): void {
+    const next = change(this.comboDraft());
+    if (next) this.combo.set(next);
+  }
+
+  /** Where each picked element sits in the copy: the main rule (0) or one of its groups. */
+  private readonly comboParentOf = computed(() => {
+    const parents = new Map<string, number>();
+    const visit = (operands: readonly RequirementDraftNode[], groupId: number): void => {
+      for (const operand of operands) {
+        if (operand.kind === 'leaf') parents.set(operand.itemId, groupId);
+        else visit(operand.operands, operand.id);
+      }
+    };
+    visit(this.comboDraft().operands, ROOT_GROUP);
+    return parents;
+  });
+
+  readonly comboOp = computed(() => this.comboDraft().op);
+
+  /** Every group of the copy with its mode and members, for the left column. */
+  readonly comboGroups = computed(() => {
+    const groups: {
+      id: number;
+      title: string;
+      op: PrerequisiteMode;
+      members: string[];
+    }[] = [];
+    const visit = (operands: readonly RequirementDraftNode[]): void => {
+      for (const operand of operands) {
+        if (operand.kind !== 'group') continue;
+        groups.push({
+          id: operand.id,
+          title: this.i18n.t('requirementsPicker.groupLabel', { n: operand.id }),
+          op: operand.op,
+          members: operand.operands.flatMap(member =>
+            member.kind === 'leaf' ? [this.nameOf(member.itemId)] : [],
+          ),
+        });
+        visit(operand.operands);
+      }
+    };
+    visit(this.comboDraft().operands);
+    return groups;
+  });
+
+  readonly comboPlaceOptions = computed<GenericSelectOption[]>(() => [
+    { value: String(ROOT_GROUP), label: this.i18n.t('requirementsPicker.advancedRoot') },
+    ...draftGroupIds(this.comboDraft()).map(id => ({
+      value: String(id),
+      label: this.i18n.t('requirementsPicker.groupLabel', { n: id }),
+    })),
+  ]);
+
+  readonly comboLeaves = computed(() =>
+    draftLeafIds(this.comboDraft()).map(id => ({
+      id,
+      name: this.nameOf(id),
+      place: String(this.comboParentOf().get(id) ?? ROOT_GROUP),
     })),
   );
 
-  /** Position of each element, so the saved rule keeps course order. */
-  private readonly positions = computed(() => {
-    const map = new Map<string, number>();
-    const canvas = this.canvas();
-    if (!canvas) return map;
-    if (this.owner() === 'section') {
-      canvas.units.forEach(unit => map.set(unit.id, unit.order));
-    } else {
-      requirementItemsOf(canvas).forEach(item => map.set(item.id, item.index));
-    }
-    return map;
+  /** The copy drawn as the student would read it: «TODAS: A, y CUALQUIERA DE: B, C». */
+  readonly comboTree = computed(() => {
+    const rows: { key: string; depth: number; kind: 'leaf' | 'group'; text: string }[] = [];
+    const visit = (operands: readonly RequirementDraftNode[], depth: number): void => {
+      for (const operand of operands) {
+        if (operand.kind === 'leaf') {
+          rows.push({
+            key: `leaf-${operand.itemId}`,
+            depth,
+            kind: 'leaf',
+            text: this.nameOf(operand.itemId),
+          });
+        } else {
+          rows.push({
+            key: `group-${operand.id}`,
+            depth,
+            kind: 'group',
+            text: this.i18n.t(
+              operand.op === 'OR'
+                ? 'requirementsPicker.tree.anyOf'
+                : 'requirementsPicker.tree.allOf',
+            ),
+          });
+          visit(operand.operands, depth + 1);
+        }
+      }
+    };
+    visit(this.comboDraft().operands, 0);
+    return rows;
   });
 
-  /** Groups the teacher marked to wrap them in a new one, which is how groups nest. */
-  readonly markedGroups = linkedSignal({
-    source: this.ownerKey,
-    computation: (): number[] => [],
-  });
+  setComboOp(groupId: number, value: string): void {
+    const op: PrerequisiteMode = value === 'OR' ? 'OR' : 'AND';
+    this.editCombo(draft => setDraftOp(draft, groupId, op));
+  }
 
-  /** Root and groups, flattened with their depth for the group list; refused leaves say why. */
-  readonly groupViews = computed(() => {
-    const showRoot = this.draft().operands.length > 0 || this.owner() === 'section';
-    const invalid = new Set(this.invalidLeafIds());
-    return requirementGroupViews(
-      this.draft(),
-      id => this.details().get(id)?.name ?? id,
-      id => this.i18n.t('requirementsPicker.groupLabel', { n: id }),
-    )
-      .filter(group => group.id !== ROOT_GROUP || showRoot)
-      .map(group => ({
-        ...group,
-        leaves: group.leaves.map(leaf => ({
-          ...leaf,
-          invalidNote: invalid.has(leaf.id) ? this.invalidNote(leaf.id) : '',
-        })),
-      }));
-  });
+  /** «+ Crear grupo»: an empty «Cualquiera» group the teacher then moves elements into. */
+  comboAddGroup(): void {
+    this.editCombo(draft => addEmptyDraftGroup(draft, ROOT_GROUP, 'OR')?.draft ?? null);
+  }
 
-  /** Whether a group can be created: there is something marked to wrap. */
-  readonly canGroup = computed(() => this.groupingRefs().length > 0);
+  /** Moves a picked element into a group, or back to the main rule. */
+  comboMoveLeaf(id: string, value: string): void {
+    const target = Number(value);
+    if (!Number.isInteger(target) || this.comboParentOf().get(id) === target) return;
+    this.editCombo(draft => {
+      const result = applyCandidateBatch(
+        removeDraftLeaf(draft, id),
+        [id],
+        target,
+        'active',
+        this.verdictOf(),
+      );
+      return result.ok && result.added.length > 0 ? result.draft : null;
+    });
+  }
 
-  /** A group minimum the teacher typed wrong; saving waits until it is fixed. */
-  protected readonly invalidGroup = linkedSignal({ source: this.ownerKey, computation: () => -1 });
+  /** Removes a group and keeps its members in the main rule. */
+  comboRemoveGroup(groupId: number): void {
+    this.editCombo(draft => dissolveDraftGroup(draft, groupId));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Footer: save and go back, or discard.
+  // ---------------------------------------------------------------------------------------------
+
   readonly saving = signal(false);
   readonly saveError = linkedSignal({ source: this.ownerKey, computation: () => '' });
 
   /** Text for screen readers when something is picked, grouped or removed. */
   readonly announcement = signal('');
 
-  readonly summary = computed(() => {
-    const draft = this.draft();
-    return requirementSummary(draft, id => this.details().get(id)?.name ?? id, {
-      and: this.i18n.t('rulesWizard.group.and'),
-      or: this.i18n.t('rulesWizard.group.or'),
-      xp: minXp => this.i18n.t('requirementsPicker.xpValue', { xp: minXp }),
-    });
-  });
-
-  /** Whether the canvas is worth drawing: a node owner alone in its unit has nothing to require. */
-  readonly hasCandidates = computed(() =>
-    this.owner() === 'section'
-      ? (this.canvas()?.units ?? []).some(unit => unit.eligible)
-      : requirementItemsOf(this.canvas() ?? { ownerName: '', units: [] }).some(
-          item => item.eligible && !item.self,
-        ),
-  );
-
-  protected groupTitle(groupId: number): string {
-    return groupId === ROOT_GROUP
-      ? this.i18n.t('requirementsPicker.rootGroup')
-      : this.i18n.t('requirementsPicker.groupLabel', { n: groupId });
-  }
-
-  /** `groupTitle` as a value, for the group editor. */
-  protected readonly groupTitleOf = (groupId: number): string => this.groupTitle(groupId);
-
-  protected isMarked(groupId: number): boolean {
-    return this.markedGroups().includes(groupId);
-  }
-
-  /** Marks a whole group, so the next «Agrupar en…» nests it instead of taking it apart. */
-  protected toggleMark(groupId: number): void {
-    const marked = this.markedGroups();
-    this.markedGroups.set(
-      marked.includes(groupId) ? marked.filter(id => id !== groupId) : [...marked, groupId],
-    );
-    this.announcement.set(
-      this.i18n.t(
-        this.isMarked(groupId)
-          ? 'requirementsPicker.announce.groupMarked'
-          : 'requirementsPicker.announce.groupUnmarked',
-        { n: groupId },
-      ),
-    );
-  }
-
-  /** A click on the canvas marks or unmarks a candidate of the batch; the rule does not change. */
-  onToggled(pick: RequirementPick): void {
-    const batch = toggleBatchCandidate(this.batch(), pick.id);
-    this.batch.set(batch);
-    this.batchRejected.set([]);
-    this.batchGroupMissing.set(false);
-    this.announcement.set(
-      this.i18n.t(
-        batch.includes(pick.id)
-          ? 'requirementsPicker.announce.batchMarked'
-          : 'requirementsPicker.announce.batchUnmarked',
-        { name: pick.name, n: batch.length },
-      ),
-    );
-  }
-
-  clearBatch(): void {
-    this.batch.set([]);
-    this.batchRejected.set([]);
-    this.batchGroupMissing.set(false);
-  }
-
-  /** Picks the group the next apply targets; it never edits the rule by itself. */
-  setActiveGroup(groupId: number): void {
-    this.activeGroup.set(groupId);
-    this.announcement.set(
-      this.i18n.t('requirementsPicker.announce.activeGroup', { group: this.groupTitle(groupId) }),
-    );
-  }
-
-  protected activeGroupTitle(): string {
-    return this.groupTitle(this.activeGroup());
+  discard(): void {
+    this.edited.set(null);
+    this.xpRequested.set(false);
+    this.combo.set(null);
+    this.saveError.set('');
+    this.invalidXp.set(false);
+    this.announcement.set(this.i18n.t('requirementsPicker.announce.discarded'));
   }
 
   /**
-   * Revalidates the whole batch against the latest draft and applies it all or nothing: to the
-   * active group, or wrapped in a new AND / OR group inside it. A refusal leaves the draft as it
-   * was and lists every reason.
-   */
-  applyBatch(mode: BatchApplyMode): void {
-    const target = this.activeGroup();
-    const result = applyCandidateBatch(this.draft(), this.batch(), target, mode, this.verdictOf());
-    if (!result.ok) {
-      this.batchRejected.set(result.rejected);
-      this.batchGroupMissing.set(result.cause === 'group-missing');
-      if (result.cause !== 'empty') {
-        this.announcement.set(
-          this.i18n.t(
-            result.cause === 'group-missing'
-              ? 'requirementsPicker.batch.groupMissing'
-              : 'requirementsPicker.announce.batchRejected',
-          ),
-        );
-      }
-      return;
-    }
-    this.batch.set([]);
-    this.batchRejected.set([]);
-    this.batchGroupMissing.set(false);
-    if (result.added.length === 0) {
-      this.announcement.set(this.i18n.t('requirementsPicker.announce.batchNothing'));
-      return;
-    }
-    this.commit(result.draft);
-    this.announcement.set(
-      this.i18n.t('requirementsPicker.announce.batchApplied', {
-        count: result.added.length,
-        group: this.groupTitle(result.groupId ?? target),
-      }),
-    );
-  }
-
-  /** Why the policy now refuses a saved leaf, for the picked list and the groups. */
-  private invalidNote(id: string): string {
-    return this.i18n.t('requirementsPicker.invalidNote', {
-      reason: this.reasonText(this.verdictOf()(id).reasons),
-    });
-  }
-
-  /** The policy's reasons in words, for notes and refusals. */
-  private reasonText(reasons: readonly PrerequisiteRejection[]): string {
-    return describePrerequisiteRejection(reasons, (key, params) => this.i18n.t(key, params));
-  }
-
-  /** Takes an element out of the rule from the picked list or from a group. */
-  removeLeaf(id: string): void {
-    const name = this.details().get(id)?.name ?? id;
-    this.commit(removeDraftLeaf(this.draft(), id));
-    this.announcement.set(this.i18n.t('requirementsPicker.announce.unpicked', { name }));
-    // The button that removed it is gone: the focus goes to the list instead of being lost.
-    this.focusHeading('requirements-picked-title');
-  }
-
-  /** Wraps everything marked in a new AND or OR group; a single element is a valid group. */
-  group(op: PrerequisiteMode): void {
-    const refs = this.groupingRefs();
-    if (refs.length === 0) return;
-    const id = lastGroupId(this.draft()) + 1;
-    this.commit(groupMarkedOperands(this.draft(), refs, op, id));
-    this.markedGroups.set([]);
-    this.announcement.set(
-      this.i18n.t('requirementsPicker.announce.grouped', { n: id, count: refs.length }),
-    );
-  }
-
-  /** Removes a group and keeps its members, so nothing picked is lost. */
-  removeGroup(groupId: number): void {
-    this.commit(dissolveDraftGroup(this.draft(), groupId));
-    this.markedGroups.set(this.markedGroups().filter(id => id !== groupId));
-    this.announcement.set(this.i18n.t('requirementsPicker.announce.groupRemoved', { n: groupId }));
-    this.focusHeading('requirements-groups-title');
-  }
-
-  setOp(groupId: number, op: PrerequisiteMode): void {
-    this.commit(setDraftOp(this.draft(), groupId, op));
-  }
-
-  setXp(groupId: number, text: string): void {
-    this.invalidGroup.set(-1);
-    this.commit(setDraftMinXp(this.draft(), groupId, text));
-  }
-
-  /**
-   * Saves the rule with the endpoint of the store and goes back to the editor. A minimum XP that
-   * is not a whole number of zero or more stops the save and shows where.
+   * Saves the rule with the endpoint of the store and goes back to the editor. Without changes it
+   * just goes back. A minimum XP that is not a whole number of zero or more stops the save.
    */
   save(): void {
     if (this.saving()) return;
+    if (!this.dirty()) {
+      this.leave();
+      return;
+    }
     // The final mutation boundary revalidates every leaf: a refused one is never resent.
     if (this.invalidLeafIds().length > 0) {
       this.saveError.set(this.i18n.t('requirementsPicker.invalidBlock'));
       this.announcement.set(this.i18n.t('requirementsPicker.invalidBlock'));
-      this.focusHeading('requirements-picked-title');
+      this.focusById('requirements-rule-title');
       return;
     }
-    const invalid = invalidMinXpGroupIds(this.draft());
-    if (invalid.length > 0) {
-      this.invalidGroup.set(invalid[0]);
+    if (invalidMinXpGroupIds(this.draft()).length > 0) {
+      this.invalidXp.set(true);
+      this.saveError.set(this.i18n.t('requirementsPicker.xpInvalid'));
       this.announcement.set(this.i18n.t('requirementsPicker.xpInvalid'));
-      this.focusGroup(invalid[0]);
       return;
     }
     const rule = draftToRule(this.draft(), id => this.positions().get(id) ?? 0);
@@ -591,43 +846,39 @@ export class RequirementsPickerPageComponent {
     void this.router.navigateByUrl(tree);
   }
 
-  /** Writes a new draft, which is also what clears the teacher's «edited» state tracking. */
+  /** Position of each element, so the saved rule keeps course order. */
+  private readonly positions = computed(() => {
+    const positions = new Map<string, number>();
+    const canvas = this.canvas();
+    if (!canvas) return positions;
+    if (this.owner() === 'section') {
+      canvas.units.forEach(unit => positions.set(unit.id, unit.order));
+    } else {
+      requirementItemsOf(canvas).forEach(item => positions.set(item.id, item.index));
+    }
+    return positions;
+  });
+
+  /** Why the policy now refuses a saved leaf. */
+  private invalidNote(id: string): string {
+    return this.i18n.t('requirementsPicker.invalidNote', {
+      reason: this.reasonText(this.verdictOf()(id).reasons),
+    });
+  }
+
+  /** The policy's reasons in words. */
+  private reasonText(reasons: readonly PrerequisiteRejection[]): string {
+    return describePrerequisiteRejection(reasons, (key, params) => this.i18n.t(key, params));
+  }
+
+  /** Writes a new draft. */
   private commit(draft: RequirementDraft): void {
     this.edited.set(draft);
-    const existing = new Set(draftGroupIds(draft));
-    this.markedGroups.set(this.markedGroups().filter(id => existing.has(id)));
-    // A removed group can no longer receive the batch: the root takes over, announced on apply.
-    if (!draftHasGroup(draft, this.activeGroup())) this.activeGroup.set(ROOT_GROUP);
     if (this.invalidLeafIds().length === 0 && this.saveError()) this.saveError.set('');
   }
 
-  /**
-   * What «Agrupar en…» wraps: the leaves at the root of the rule plus the marked groups. Leaves
-   * already inside a group stay there, so pressing the button twice never reorders the tree.
-   */
-  private groupingRefs(): RequirementRef[] {
-    const rootLeaves: RequirementRef[] = this.draft().operands.flatMap(operand =>
-      operand.kind === 'leaf' ? [{ kind: 'leaf' as const, itemId: operand.itemId }] : [],
-    );
-    const groups: RequirementRef[] = this.markedGroups()
-      .filter(id => draftGroupIds(this.draft()).includes(id))
-      .map(groupId => ({ kind: 'group' as const, groupId }));
-    return [...rootLeaves, ...groups];
-  }
-
-  /** Sends the focus to the minimum XP field of a group, after the error is on screen. */
-  private focusGroup(groupId: number): void {
-    afterNextRender(
-      () =>
-        this.host.nativeElement
-          .querySelector<HTMLInputElement>(`[data-group="${groupId}"] input`)
-          ?.focus(),
-      { injector: this.injector },
-    );
-  }
-
   /** Sends the focus to a heading that stayed on screen after the control used was removed. */
-  private focusHeading(id: string): void {
+  private focusById(id: string): void {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`#${id}`)?.focus(), {
       injector: this.injector,
     });

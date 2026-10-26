@@ -18318,10 +18318,10 @@
     }
   },
   "requirementsPicker": {
-    "headingNode": "Prerrequisitos del nodo «{{ name }}»",
-    "headingUnit": "Prerrequisitos de la unidad «{{ name }}»",
-    "subtitleNode": "Elegí los nodos que el alumno tiene que completar antes. Pueden ser de cualquier unidad: el orden en el mapa no limita la elección.",
-    "subtitleUnit": "Elegí las unidades que el alumno tiene que completar antes. Puede ser cualquier unidad que no contenga a esta ni forme un ciclo.",
+    "headingNode": "Prerrequisitos de {{ name }}",
+    "headingUnit": "Prerrequisitos de {{ name }}",
+    "subtitleNode": "Definí qué debe completar el alumno antes de ingresar.",
+    "subtitleUnit": "Definí qué debe completar el alumno antes de ingresar.",
     "back": "Volver",
     "open": "Elegir prerrequisitos",
     "loading": "Cargando el mapa del curso…",
@@ -18386,7 +18386,10 @@
       "batchApplied": "{{ count }} elementos agregados a «{{ group }}».",
       "batchNothing": "Los elementos marcados ya estaban en la regla: no cambió nada.",
       "batchRejected": "No se agregó nada: hay elementos que no se pueden pedir.",
-      "activeGroup": "«{{ group }}» es ahora el grupo activo."
+      "activeGroup": "«{{ group }}» es ahora el grupo activo.",
+      "groupCreated": "Grupo creado: lo próximo que elijas se agrega ahí.",
+      "discarded": "Cambios descartados.",
+      "combined": "Regla combinada aplicada."
     },
     "invalidTitle": "Hay prerrequisitos guardados que ya no son válidos",
     "invalidBody": "{{ n }} elementos de la regla guardada ya no se pueden pedir. Siguen en la regla, marcados como no válidos: quitalos para poder guardar.",
@@ -18407,6 +18410,132 @@
       "rejectedBody": "Estos elementos no se pueden pedir y la regla no cambió:",
       "rejectedRow": "«{{ name }}»: {{ reason }}",
       "groupMissing": "El grupo activo ya no existe. Elegí otro grupo y volvé a aplicar."
+    },
+    "backToMap": "Volver al mapa",
+    "candidatesUnits": "Unidades disponibles",
+    "candidatesNodes": "Nodos disponibles",
+    "searchUnit": "Buscar unidad",
+    "searchUnitPlaceholder": "Buscar unidad…",
+    "searchNode": "Buscar nodo",
+    "searchNodePlaceholder": "Buscar nodo…",
+    "filter": {
+      "label": "Mostrar",
+      "all": "Todas",
+      "available": "Disponibles",
+      "picked": "Seleccionadas",
+      "allNodes": "Todos",
+      "pickedNodes": "Seleccionados"
+    },
+    "currentUnit": "Unidad actual",
+    "currentNode": "Nodo actual",
+    "noMatches": "Nada coincide con la búsqueda o el filtro.",
+    "nodeOne": "{{ n }} nodo",
+    "nodeMany": "{{ n }} nodos",
+    "short": {
+      "cycle": "Crearía una dependencia circular",
+      "other": "No se puede usar como prerrequisito"
+    },
+    "card": {
+      "picked": "Elegido como prerrequisito",
+      "unavailable": "No disponible",
+      "why": "Por qué no se puede elegir «{{ name }}»",
+      "showContents": "Ver contenido",
+      "hideContents": "Ocultar contenido",
+      "moreContents": "+ {{ n }} más",
+      "view": "ver",
+      "viewAria": "Ver el contenido de {{ name }}",
+      "contents": "Contenido de la unidad",
+      "hideAria": "Ocultar el contenido de {{ name }}",
+      "requires": "Requiere {{ n }}",
+      "less": "Mostrar menos"
+    },
+    "ruleTitle": "Regla de desbloqueo",
+    "unlock": {
+      "questionUnit": "¿Cómo se desbloquea esta unidad?",
+      "questionNode": "¿Cómo se desbloquea este nodo?",
+      "auto": "Automáticamente",
+      "rules": "Con prerrequisitos",
+      "match": "Cumplimiento",
+      "all": "Todas",
+      "allNodes": "Todos",
+      "any": "Cualquiera",
+      "matchHelpUnit": "Todas: debe completar cada unidad elegida. Cualquiera: alcanza con completar una.",
+      "matchHelpNode": "Todos: debe completar cada nodo elegido. Cualquiera: alcanza con completar uno."
+    },
+    "pickedUnits": "Unidades seleccionadas",
+    "pickedNodes": "Nodos seleccionados",
+    "pickHintUnit": "Elegí unidades de la lista: un clic las agrega.",
+    "pickHintNode": "Elegí nodos de la lista: un clic los agrega.",
+    "tree": {
+      "any": "Cualquiera de",
+      "all": "Todas estas",
+      "empty": "Vacío: elegí elementos de la lista.",
+      "fill": "Agregar acá",
+      "filling": "Agregando acá",
+      "removeAria": "Quitar el grupo y dejar sus elementos",
+      "anyOf": "Cualquiera de:",
+      "allOf": "Todas estas:"
+    },
+    "advanced": "Configuración avanzada",
+    "advancedHint": "Combiná elementos en grupos, por ejemplo Unidad 2 y (Unidad 3 o Unidad 4).",
+    "summary": {
+      "openUnit": "La unidad estará disponible automáticamente.",
+      "openNode": "El nodo estará disponible automáticamente.",
+      "all": "Para acceder a {{ name }}, el alumno debe completar:",
+      "any": "Para acceder a {{ name }}, debe completar al menos uno:",
+      "groupAny": "al menos uno de: {{ items }}",
+      "groupAll": "todos estos: {{ items }}",
+      "xp": "Necesita al menos {{ xp }} XP.",
+      "xpToo": "Además necesita {{ xp }} XP.",
+      "none": "Sin prerrequisitos",
+      "one": "Requiere {{ name }}",
+      "allUnits": "Requiere las {{ n }} unidades seleccionadas",
+      "anyUnits": "Requiere cualquiera de las {{ n }} unidades",
+      "allNodes": "Requiere los {{ n }} nodos seleccionados",
+      "anyNodes": "Requiere cualquiera de los {{ n }} nodos",
+      "xpOnly": "Requiere un mínimo de XP",
+      "advanced": "Regla avanzada",
+      "combined": "Regla combinada"
+    },
+    "cancelShort": "Cancelar",
+    "unsaved": "Cambios sin guardar",
+    "access": {
+      "title": "Configuración de acceso",
+      "noneUnits": "Ninguna unidad seleccionada",
+      "noneNodes": "Ningún nodo seleccionado",
+      "oneUnit": "1 unidad seleccionada",
+      "manyUnits": "{{ n }} unidades seleccionadas",
+      "oneNode": "1 nodo seleccionado",
+      "manyNodes": "{{ n }} nodos seleccionados",
+      "match": "¿Qué debe completar?",
+      "addXp": "+ XP mínimo",
+      "removeXp": "Quitar la condición de XP"
+    },
+    "advancedClose": "Cerrar la configuración avanzada",
+    "advancedRoot": "Regla principal",
+    "advancedRootMatch": "La regla principal pide",
+    "groupCount": "{{ n }} elementos",
+    "noGroups": "Todavía no hay grupos.",
+    "placeAria": "Dónde va «{{ name }}»",
+    "natural": {
+      "lead": "Debe completar: {{ rule }}",
+      "and": "y",
+      "or": "o",
+      "anyOf": "una de estas: {{ items }}",
+      "allOf": "todas estas: {{ items }}"
+    },
+    "combine": {
+      "title": "Combinar condiciones",
+      "hint": "Creá combinaciones como: Unidad 2 y (Unidad 3 o Unidad 4).",
+      "edit": "Editar combinación",
+      "close": "Cerrar",
+      "places": "Dónde va cada elemento",
+      "emptyGroup": "Vacío: mové elementos a este grupo.",
+      "noGroups": "Todavía no hay grupos. Creá uno y mové elementos.",
+      "preview": "Así queda",
+      "rootAll": "Debe completar TODAS:",
+      "rootAny": "Debe completar CUALQUIERA DE:",
+      "apply": "Aplicar regla"
     }
   },
   "inventoryRm": {
@@ -23121,13 +23250,30 @@
       "requiresType": "Requiere · bloquea",
       "add": "Agregar relación",
       "cancel": "Cancelar",
-      "invalid": "No se puede crear esa relación: ya existe o no corresponde a estos nodos."
+      "invalid": "No se puede crear esa relación: ya existe o no corresponde a estos nodos.",
+      "title": "Crear relación",
+      "more": "Más opciones…",
+      "newTitle": "Nueva relación",
+      "notSaved": "Pendiente: todavía no se guardó.",
+      "source": "Origen",
+      "target": "Destino",
+      "create": "Crear relación",
+      "duplicate": "ya existe esta relación",
+      "sentence": {
+        "REQUIRES": "«{{ target }}» requiere «{{ source }}»",
+        "RECOMMENDS": "«{{ source }}» recomienda «{{ target }}»",
+        "BELONGS_TO": "«{{ source }}» pertenece a «{{ target }}»",
+        "PART_OF": "«{{ source }}» es parte de «{{ target }}»",
+        "RELATED_TO": "«{{ source }}» y «{{ target }}» se relacionan"
+      },
+      "createShort": "Crear"
     },
     "panel": {
       "tabData": "Datos",
       "tabRule": "Regla de desbloqueo",
       "empty": "Elegí un nodo del mapa para ver su regla.",
-      "otherDrafts": "Cambios sin guardar en: {{ names }}."
+      "otherDrafts": "Cambios sin guardar en: {{ names }}.",
+      "tabUnlock": "Desbloqueo"
     },
     "data": {
       "name": "Nombre",
@@ -23144,7 +23290,7 @@
       "saving": "Guardando…"
     },
     "rule": {
-      "root": "Grupo principal",
+      "root": "Principal",
       "subgroup": "Subgrupo {{ n }}",
       "opLabel": "Cómo se combina {{ group }}",
       "opAnd": "Todos (Y)",
@@ -23160,7 +23306,9 @@
       "unlocksWith": "Se desbloquea con",
       "discard": "Descartar cambios",
       "save": "Guardar regla",
-      "unitRules": "Prerrequisitos de la unidad «{{ unit }}»"
+      "unitRules": "Prerrequisitos de la unidad «{{ unit }}»",
+      "configure": "Configurar prerrequisitos",
+      "unitContext": "Unidad: {{ unit }}"
     },
     "picker": {
       "unit": "Unidad",
@@ -23184,7 +23332,8 @@
       "pending": "Relación propuesta: «{{ source }}» → «{{ target }}». Elegí el tipo.",
       "pendingCancelled": "Relación cancelada; no se creó nada.",
       "requiresDrafted": "«{{ source }}» agregado a la regla de «{{ target }}». Guardá la regla para confirmarlo.",
-      "dataSaved": "Datos de «{{ name }}» guardados."
+      "dataSaved": "Datos de «{{ name }}» guardados.",
+      "leafAdded": "Se agregó {{ name }} a {{ group }}."
     },
     "edge": {
       "title": "Relación",
@@ -23208,7 +23357,23 @@
       "editRule": "Editar regla completa",
       "removeFromDraft": "Quitar del borrador",
       "removedFromDraft": "«{{ source }}» quitado del borrador de «{{ target }}». Guardá la regla para confirmarlo.",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "kicker": "Relación",
+      "labelPlaceholder": "Usa el nombre del tipo",
+      "removeShort": "Quitar",
+      "editRuleShort": "Editar regla",
+      "belongs": "Pertenece a la regla de desbloqueo de «{{ target }}».",
+      "leaving": "Ya no está en el borrador de «{{ target }}»: se quita al guardar esa regla.",
+      "back": "Volver",
+      "origin": "Origen",
+      "destination": "Destino",
+      "infoExplain": "Relación informativa: no bloquea el acceso.",
+      "removeRelation": "Eliminar relación",
+      "belongsOrigin": "Esta relación forma parte de la regla de desbloqueo del nodo de origen.",
+      "pendingTitle": "Pendiente de eliminación",
+      "pendingBody": "La relación se eliminará cuando guardes los cambios de la regla.",
+      "undo": "Deshacer",
+      "undone": "Se restauró la relación."
     },
     "leave": {
       "title": "¿Salir sin guardar las reglas?",
@@ -23225,7 +23390,107 @@
       "source": "Origen de la relación",
       "pickTarget": "Origen: «{{ name }}». Elegí el destino.",
       "nodeCount": "{{ n }} nodos",
-      "emptyUnit": "Sin nodos todavía."
+      "emptyUnit": "Sin nodos todavía.",
+      "view": {
+        "collapsedAnnounce": "«{{ unit }}» colapsada.",
+        "summaryAnnounce": "«{{ unit }}» resumida: se ven los nodos de entrada y los hitos.",
+        "expandedAnnounce": "«{{ unit }}» expandida: se ven todos sus nodos."
+      },
+      "expandAria": "Expandir «{{ unit }}»",
+      "collapseAria": "Colapsar «{{ unit }}»",
+      "addFirstNode": "+ Agregar primer nodo",
+      "showMore": "+{{ n }} más",
+      "summarise": "Resumir",
+      "onPath": "Forma parte del recorrido del nodo seleccionado",
+      "fit": "Ajustar",
+      "zoomTools": "Zoom del mapa",
+      "grouped": "{{ n }} relaciones",
+      "groupExpanded": "Se expandieron las regiones para ver cada relación.",
+      "bus": {
+        "requires": "{{ n }} requisitos",
+        "info": "{{ n }} relaciones"
+      },
+      "handle": "Arrastrá desde acá hasta otro nodo para relacionarlos",
+      "dragStarted": "Relacionando desde «{{ name }}»: soltá sobre otro nodo, o Escape para cancelar."
+    },
+    "legend": {
+      "label": "Tipos de línea",
+      "requires": "Requiere",
+      "recommends": "Recomienda",
+      "related": "Relacionado"
+    },
+    "unit": {
+      "kind": "Región del mapa",
+      "biome": "Bioma",
+      "noBiome": "Sin bioma",
+      "order": "Orden",
+      "nodes": "Nodos",
+      "orderShort": "Orden {{ n }}",
+      "rulesShort": "Prerrequisitos"
+    },
+    "connections": {
+      "title": "Conexiones ({{ n }})",
+      "label": "Conexiones",
+      "incoming": "Entrantes",
+      "outgoing": "Salientes"
+    },
+    "inspector": {
+      "open": "Inspector",
+      "close": "Ocultar el inspector"
+    },
+    "unlock": {
+      "stateLabel": "Estado",
+      "stateAuto": "Se desbloquea automáticamente",
+      "stateEmpty": "Sin requisitos todavía",
+      "stateAll": "Requiere todos los requisitos",
+      "stateAny": "Requiere cualquiera de los requisitos",
+      "question": "¿Cómo se desbloquea?",
+      "auto": "Automático",
+      "rules": "Con requisitos",
+      "autoNote": "Disponible automáticamente",
+      "group": "Grupo de requisitos",
+      "active": "Activo",
+      "match": "Cumplimiento",
+      "matchHelp": "Todos: el alumno cumple cada requisito (Y). Cualquiera: alcanza con uno (O).",
+      "all": "Todos",
+      "any": "Cualquiera",
+      "xp": "XP mínimo",
+      "optional": "Opcional",
+      "xpAria": "XP mínimo (opcional)",
+      "xpPlaceholder": "Sin mínimo",
+      "xpHelp": "Además de los requisitos, el alumno necesita al menos este XP.",
+      "requirements": "Requisitos",
+      "add": "+ Agregar",
+      "addMenu": "Agregar a los requisitos",
+      "addRequirement": "Requisito",
+      "addSubgroup": "Subgrupo",
+      "noRequirements": "Todavía no hay requisitos. Usá «+ Agregar».",
+      "leafKind": "Nodo requerido",
+      "subgroupMeta": "{{ mode }} · {{ n }} elementos",
+      "addSelected": "Agregar ({{ n }})",
+      "countOne": "{{ n }} requisito",
+      "countMany": "{{ n }} requisitos",
+      "info": "Más información",
+      "pickerTitle": "Agregar requisito",
+      "searchLabel": "Buscar nodo",
+      "searchPlaceholder": "Buscar nodo…",
+      "unit": "Unidad",
+      "added": "✓ Ya está en la regla",
+      "noResults": "No encontramos nodos con esos filtros.",
+      "tooMany": "Mostrando {{ shown }} de {{ total }}. Refiná la búsqueda.",
+      "createGroup": "+ Crear grupo",
+      "done": "Listo",
+      "more": "+ {{ n }} más",
+      "less": "Mostrar menos",
+      "pickerSubtitle": "Buscá y elegí un nodo como requisito.",
+      "results": "Resultados"
+    },
+    "footer": {
+      "unsaved": "Sin guardar",
+      "saved": "Guardado",
+      "saving": "Guardando…",
+      "discard": "Descartar",
+      "save": "Guardar"
     }
   }
 }

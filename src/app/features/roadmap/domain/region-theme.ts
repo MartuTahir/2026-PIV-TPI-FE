@@ -1,0 +1,62 @@
+import type { NodeType } from '../data-access/roadmap/roadmap.models';
+import type { Biome } from '../data-access/roadmap/biomes';
+
+/**
+ * Accent of a learning-map region. Each value maps to a theme token in CSS (never a literal
+ * colour), so the region reads as its own zone while red stays reserved for real errors.
+ */
+export type RegionAccent = 'primary' | 'secondary' | 'success' | 'gold' | 'warning' | 'neutral';
+
+/** Visual identity of a region, derived only from its stored biome (icons match BIOME_LABEL). */
+export interface RegionTheme {
+  /** Decorative glyph; the region's name always carries the meaning. */
+  readonly icon: string;
+  readonly accent: RegionAccent;
+}
+
+const THEMES: Record<Biome, RegionTheme> = {
+  Forest: { icon: '🌲', accent: 'success' },
+  Desert: { icon: '🏜️', accent: 'gold' },
+  Sandstone: { icon: '🏰', accent: 'gold' },
+  Snow: { icon: '❄️', accent: 'primary' },
+  Nether: { icon: '🌋', accent: 'warning' },
+  Space: { icon: '🚀', accent: 'secondary' },
+  Japan: { icon: '⛩️', accent: 'secondary' },
+  Cyberpunk: { icon: '🌃', accent: 'primary' },
+  Zombie: { icon: '🧟', accent: 'success' },
+  Cemetery: { icon: '🪦', accent: 'neutral' },
+  pirate: { icon: '🏴‍☠️', accent: 'gold' },
+};
+
+/** A region without a biome stays neutral: it is still a place on the map, just untinted. */
+const NEUTRAL: RegionTheme = { icon: '🗺️', accent: 'neutral' };
+
+export function regionThemeOf(biome: Biome | undefined): RegionTheme {
+  return (biome && THEMES[biome]) ?? NEUTRAL;
+}
+
+/**
+ * Glyph of a node card by its stored type. Only the type decides it: a node without
+ * prerequisites is a possible entry point, never an assumed «start».
+ */
+export function nodeGlyphOf(type: NodeType | undefined): string {
+  switch (type) {
+    case 'theory':
+      return '📄';
+    case 'theoretical-challenge':
+      return '🧠';
+    case 'practical-challenge':
+      return '🛠️';
+    case 'boss':
+      return '👑';
+    case 'milestone':
+      return '🏆';
+    default:
+      return '◆';
+  }
+}
+
+/** Types that are landmarks of a region: they stay visible when the region is summarised. */
+export function isLandmarkType(type: NodeType | undefined): boolean {
+  return type === 'boss' || type === 'milestone';
+}

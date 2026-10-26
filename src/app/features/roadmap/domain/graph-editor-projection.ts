@@ -7,6 +7,7 @@ import type {
   RuleGroup,
   Section,
 } from '../data-access/roadmap/roadmap.models';
+import type { Biome } from '../data-access/roadmap/biomes';
 import {
   isEditableActivity,
   prerequisiteModeOf,
@@ -80,6 +81,8 @@ export function editorNodesOf(sections: readonly Section[]): EditorNode[] {
 export interface EditorUnit {
   readonly id: string;
   readonly name: string;
+  /** Stored biome, which gives the region its icon and accent. */
+  readonly biome?: Biome;
   /** Editable nodes of the unit, in display order. */
   readonly nodeIds: readonly string[];
 }
@@ -90,6 +93,7 @@ export function editorUnitsOf(sections: readonly Section[]): EditorUnit[] {
     unit => ({
       id: unit.id,
       name: unit.name,
+      biome: unit.biome,
       nodeIds: unit.activities.filter(isEditableActivity).map(activity => activity.id),
     }),
   );

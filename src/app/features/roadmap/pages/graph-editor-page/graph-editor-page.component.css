@@ -4,124 +4,295 @@
 
 .editor {
   display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
-}
-
-.editor-head {
-  display: grid;
   gap: var(--space-1);
-  padding: var(--space-4) var(--space-4) 0;
+  min-width: 0;
 }
 
-.editor-title {
-  margin: 0;
-  font-size: var(--fs-title-3);
-  font-weight: 500;
-}
-
-.editor-hint,
 .hint {
   margin: 0;
   color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
+  font-size: var(--fs-micro);
 }
+
+.hint.is-error {
+  color: var(--tpi-danger);
+}
+
+/* ---- Toolbar: one compact row, mode and legend left, view filters right ---- */
 
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border-block: 1px solid var(--tpi-border);
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: 0;
 }
 
 .toolbar-view {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3);
-}
-
-/* Pending connection: a bar under the tools, never a modal. */
-.pending {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3);
-  margin-inline: var(--space-4);
-  padding: var(--space-3);
-  border: 1px solid var(--tpi-primary);
-  border-radius: var(--radius-control);
-}
-
-.pending-pair {
-  flex-basis: 100%;
-  margin: 0;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.pending-actions {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.pending-error {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--tpi-danger);
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-inline-start: auto;
   font-size: var(--fs-small);
 }
 
-/* Graph on the left, the contextual panel on the right (310 px reference). */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.legend-item::before {
+  content: '';
+  width: 1.5rem;
+  border-top: 2px solid var(--tpi-text-secondary);
+}
+
+.legend-item[data-style='dashed']::before {
+  border-top-style: dashed;
+}
+
+.legend-item[data-style='dotted']::before {
+  border-top-style: dotted;
+}
+
+/* ---- Workspace: the map fills the height; the inspector folds away ---- */
+
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 19.375rem;
+  grid-template-columns: minmax(0, 1fr) clamp(20rem, 24%, 23rem);
+  gap: var(--space-3);
   min-width: 0;
-  border-top: 1px solid var(--tpi-border);
+  min-height: 26rem;
+}
+
+.workspace.is-collapsed {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .graph-pane {
+  /* A plain box the map fills absolutely: no grid row or percentage chain can collapse it. */
+  display: block;
+  position: relative;
+  height: 100%;
+
+  /* Never collapses to nothing, even before the workspace is measured. */
+  min-height: 32rem;
+  min-width: 0;
+}
+
+/* Floating, so opening the inspector never shifts the map. */
+.inspector-open {
+  position: absolute;
+  top: 3.5rem;
+  right: var(--space-3);
+  z-index: 6;
+}
+
+/* ---- Inspector: a compact work panel. Head and footer fixed, the body scrolls ---- */
+
+.panel {
+  container: inspector / inline-size;
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+  font-size: var(--fs-small);
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+/* No button grows to a second line: short labels, never wrapped. */
+.panel generic-button,
+.panel [genericButton],
+.panel generic-popover {
+  white-space: nowrap;
+}
+
+.inspector-close {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 1;
+}
+
+.panel-body {
   display: grid;
+  flex: 1;
   align-content: start;
   gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-3);
+  min-height: 0;
+  padding: var(--space-3) var(--space-6) var(--space-3) var(--space-3);
+  overflow-y: auto;
 }
 
-.graph {
-  display: block;
-  min-height: 38.75rem;
+.kicker,
+.section-label {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-.relation-list {
+.panel-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.panel-meta {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Relation: «dependent ↓ verb ↓ prerequisite», stacked. */
+.edge-ends {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 700;
+}
+
+.edge-node {
+  overflow-wrap: anywhere;
+}
+
+.edge-verb {
+  padding-inline-start: var(--space-2);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+
+.edge-verb[data-kind='requires'] {
+  color: var(--tpi-primary);
+}
+
+/* A secondary view (relation, unit): ← back, then its kind. */
+.view-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: calc(-1 * var(--space-1));
+}
+
+.view-head .kicker:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+/* Relation as a flow: origin, a line with the type and an arrow, destination. */
+.edge-flow {
   display: grid;
   gap: var(--space-1);
+}
+
+.edge-end {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+}
+
+.edge-role {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.edge-name {
+  overflow: hidden;
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edge-link {
+  --edge-colour: var(--tpi-text-secondary);
+
+  display: grid;
+  justify-items: start;
+  gap: 2px;
   margin: 0;
   padding-inline-start: var(--space-4);
+  color: var(--edge-colour);
 }
 
-.relation {
-  overflow-wrap: anywhere;
+.edge-flow[data-kind='requires'] .edge-link {
+  --edge-colour: var(--tpi-primary);
 }
 
-/* Hidden relations: said in words by the text, also shown muted. */
-.relation.is-hidden {
-  color: var(--tpi-text-secondary);
+.edge-line {
+  width: 2px;
+  height: var(--space-3);
+  margin-inline-start: var(--space-3);
+  background: var(--edge-colour);
 }
 
-/* Each row is a real button; the selected one is marked by aria-pressed and its variant. */
-.relation-button {
-  justify-content: flex-start;
-  max-width: 100%;
-  text-align: start;
-  white-space: normal;
-  overflow-wrap: anywhere;
+.edge-badge {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--edge-colour) 14%, transparent);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+}
+
+.edge-arrow {
+  margin-inline-start: calc(var(--space-3) - 0.3rem);
+  line-height: 1;
+}
+
+.pending-removal {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--tpi-warning) 12%, transparent);
+}
+
+.pending-title {
+  margin: 0;
+  color: var(--tpi-warning);
+  font-weight: 700;
+}
+
+.rules-button {
+  justify-self: start;
 }
 
 .edge-editor {
@@ -130,124 +301,513 @@
   gap: var(--space-3);
 }
 
-.panel {
+.inspector {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 1 · Header: name, meta, status line, connections toggle */
+.inspector-head {
   display: grid;
-  align-content: start;
-  gap: var(--space-3);
+  gap: 2px;
+  padding: var(--space-3) var(--space-6) var(--space-1) var(--space-3);
+}
+
+.unlock-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-4);
-  border-inline-start: 1px solid var(--tpi-border);
+  margin: var(--space-1) 0 0;
+  color: var(--tpi-success);
+  font-size: var(--fs-micro);
+  font-weight: 600;
 }
 
-.panel-title {
-  margin: 0;
-  font-size: var(--fs-ui);
-  font-weight: 500;
-  overflow-wrap: anywhere;
+.unlock-state.is-locked {
+  color: var(--accent-gold);
 }
 
-.panel-meta {
-  margin: 0;
+.unlock-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connections-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-1);
+  padding-inline: 0;
+}
+
+.connections-title {
+  flex: 1;
+  text-align: start;
+}
+
+.connections-count {
   color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
+  font-size: var(--fs-micro);
 }
 
-.tab-body {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.leaves {
+.connection-groups {
   display: grid;
   gap: var(--space-1);
+  max-height: 9rem;
+  overflow-y: auto;
+}
+
+.connection-group {
+  display: grid;
+}
+
+.connection-list {
+  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.rule-actions,
-.batch-actions,
-.footer-actions {
+.connection {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  justify-content: stretch;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 1.75rem;
+  padding-inline: var(--space-1);
+  font-weight: 400;
+  text-align: start;
+}
+
+.connection-dir {
+  color: var(--tpi-text-secondary);
+}
+
+.connection-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connection-type {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.connection[data-kind='requires'] .connection-type {
+  color: var(--tpi-primary);
+}
+
+.connection.is-hidden {
+  color: var(--tpi-text-secondary);
+  font-style: italic;
+}
+
+/* 2 · Tabs stay; the body scrolls */
+.inspector-tabs {
+  display: block;
+  padding-inline: var(--space-2);
+}
+
+.inspector-body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-3);
+  overflow-y: auto;
+}
+
+.tab-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.with-info {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.info {
+  color: var(--tpi-text-secondary);
+}
+
+/* Label | control rows: one line each while the panel is wide enough. */
+.rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.row-label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.row-optional {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+}
+
+.row-control {
+  min-width: 0;
+}
+
+.requirements {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.requirements-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
 }
 
+.requirements-count {
+  margin-inline-start: var(--space-1);
+  color: var(--tpi-text-secondary);
+}
+
+.add-trigger {
+  color: var(--tpi-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.requirement-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.requirement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--tpi-border) 50%, transparent);
+}
+
+.requirement:last-child {
+  border-bottom: 0;
+}
+
+.requirement-text {
+  display: grid;
+  min-width: 0;
+}
+
+.requirement-open {
+  padding-inline: 0;
+}
+
+.requirement-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.requirement-note {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+}
+
+.requirement.is-invalid .requirement-note {
+  color: var(--tpi-danger);
+}
+
+.unit-rules {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+/* Kit buttons are one fixed-height centred line: rows of two lines undo that. */
+.picker-row,
+.requirement-open {
+  display: grid;
+  place-content: center stretch;
+  justify-items: start;
+  gap: 0;
+  height: auto;
+  min-height: 2.5rem;
+  text-align: start;
+  white-space: normal;
+}
+
+/* Requirement popover: a roomy selector. Head and footer stay, only the results scroll. */
 .picker {
+  display: flex;
+  flex-direction: column;
+  max-height: min(70vh, 40rem);
+  font-size: var(--fs-small);
+}
+
+.picker-head {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
+  padding: var(--space-4) var(--space-4) var(--space-3);
 }
 
-.rule-footer {
-  display: grid;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--tpi-border);
-}
-
-.footer-title {
+.picker-title {
   margin: 0;
   font-size: var(--fs-ui);
-  font-weight: 500;
+  font-weight: 700;
 }
 
-.summary {
+.picker-subtitle {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.picker-search {
+  display: block;
+}
+
+.picker-filter {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.picker-filter-label {
+  font-weight: 600;
+}
+
+.picker-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.picker-list > .section-label {
+  padding-inline: var(--space-2);
+}
+
+.picker-results {
+  flex: 1;
+  min-height: 0;
   margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.picker-results > li + li {
+  border-top: 1px solid color-mix(in srgb, var(--tpi-border) 45%, transparent);
+}
+
+.picker-row {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.picker-row:disabled {
+  cursor: default;
+}
+
+.picker-row:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+}
+
+.picker-row.is-added {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
+  box-shadow: inset 3px 0 0 var(--tpi-primary);
+}
+
+.picker-name {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.picker-meta {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.picker-row.is-added .picker-meta {
+  color: var(--tpi-primary);
+}
+
+.picker-empty {
+  margin: 0;
+  padding: var(--space-5) var(--space-3);
+  color: var(--tpi-text-secondary);
+  text-align: center;
+}
+
+.picker-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid color-mix(in srgb, var(--tpi-border) 60%, transparent);
+}
+
+/* 3 · Fixed actions on one line */
+.inspector-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid color-mix(in srgb, var(--tpi-border) 60%, transparent);
+  background: var(--tpi-surface);
+}
+
+.foot-status {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.foot-status[data-tone='dirty'] {
+  color: var(--tpi-text);
+}
+
+.foot-status[data-tone='error'] {
+  color: var(--tpi-danger);
+}
+
+.foot-dot {
+  color: var(--accent-gold);
+}
+
+/* ---- Quick type picker at the drop: a small floating card, never a modal ---- */
+
+.relation-popover {
+  position: absolute;
+  z-index: 7;
+  display: grid;
+  gap: var(--space-2);
+  width: 18rem;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+  box-shadow:
+    0 0 0 1px var(--tpi-border),
+    0 12px 32px color-mix(in srgb, var(--tpi-bg) 70%, transparent);
+}
+
+.popover-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 700;
+}
+
+.popover-options {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.popover-option {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.popover-note {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
   overflow-wrap: anywhere;
 }
 
-.save-status {
+.popover-note.is-refused {
+  font-style: italic;
+}
+
+.popover-error {
   margin: 0;
-  color: var(--tpi-text-secondary);
+  color: var(--tpi-danger);
   font-size: var(--fs-small);
 }
 
-.save-status.is-error {
-  color: var(--tpi-danger);
-}
-
-.status {
+.popover-footer {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--tpi-border);
-  font-size: var(--fs-small);
+  gap: var(--space-2);
 }
 
-.status-text,
-.status-alert {
-  margin: 0;
-}
-
-.status-alert {
-  color: var(--tpi-danger);
-}
-
-/* Programmatic focus targets (panel heading, relation list hint) keep a visible ring. */
+/* Programmatic focus targets (panel heading) keep a visible ring. */
 .panel-title:focus-visible,
-.hint:focus-visible {
+.edge-ends:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
 }
 
-/* Narrow screens: the panel moves under the map and its border goes on top. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A narrow inspector: label | control rows stack. */
+@container inspector (width < 21rem) {
+  .rows {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+}
+
+/* Narrow screens: the inspector moves under the map and the page scrolls. */
 @media (width <= 48.75rem) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .panel {
-    border-inline-start: 0;
-    border-top: 1px solid var(--tpi-border);
+  .graph-pane {
+    height: 70vh;
   }
 
-  app-rule-group-editor {
-    display: block;
-    max-width: 33.125rem;
+  .panel {
+    height: auto;
+    overflow: visible;
+  }
+
+  .inspector-body,
+  .panel-body {
+    overflow-y: visible;
   }
 }

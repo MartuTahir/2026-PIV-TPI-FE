@@ -1,4 +1,4 @@
-<div class="rm-page">
+<div class="rm-page" [class.is-compact]="activeTab() === 'graph'">
   <app-back-link [to]="courseLink()" [label]="'courseEditor.backToCourse' | t" />
   <header class="editor-head">
     <generic-title [level]="1" class="editor-title">

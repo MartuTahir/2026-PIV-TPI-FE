@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -10,9 +11,10 @@ import {
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 
 import {
@@ -21,12 +23,17 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericConfirmModal,
-  GenericDisclosure,
+  GenericIconButton,
   GenericInput,
   GenericPageLoading,
+  GenericPopover,
+  GenericRadioGroup,
+  GenericSearchField,
   GenericSegmented,
   GenericSelect,
   GenericTabs,
+  GenericTooltip,
+  type GenericRadioOption,
   type GenericSegmentedOption,
   type GenericSelectOption,
   type GenericTabItem,
@@ -84,26 +91,20 @@ import {
   requirementSummary,
   setDraftMinXp,
   setDraftOp,
-  toggleBatchCandidate,
-  type BatchApplyMode,
-  type BatchRejection,
   type RequirementDraft,
+  type RequirementDraftNode,
 } from '../../domain/requirement-picker';
 import { initialGraphOwner } from '../../domain/graph-editor-entry';
 import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import { editedNodeWith, hasMandatoryChoice } from '../../ui/entity-editor-dialog/editor-mappers';
-import { NODE_TYPE_LABEL } from '../../ui/labels';
-import {
-  RequirementsCanvasComponent,
-  type RequirementPick,
-} from '../../ui/requirements-canvas/requirements-canvas.component';
+import { BIOME_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+import { isLandmarkType, nodeGlyphOf, regionThemeOf } from '../../domain/region-theme';
 import {
   LearningMapCanvasComponent,
   type LearningMapConnection,
   type LearningMapRelation,
   type LearningMapUnit,
 } from '../../ui/learning-map-canvas/learning-map-canvas.component';
-import { RuleGroupEditorComponent } from '../../ui/rule-group-editor/rule-group-editor.component';
 
 /** Id of the root group of a rule. */
 const ROOT_GROUP = 0;
@@ -111,12 +112,61 @@ const ALL_UNITS = 'all';
 /** Name limits of the «Datos» tab, after trimming. */
 const NAME_MIN = 3;
 const NAME_MAX = 80;
+/** Rows shown by the requirement search before asking to refine it. */
+const PICKER_LIMIT = 30;
+/** Requirements listed before «+ N más». */
+const REQUIREMENT_ROWS = 3;
 
 type EditorMode = 'select' | 'connect';
 type PanelTab = 'data' | 'rule';
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+/** «¿Cómo se desbloquea?»: on its own, or once the requirements are met. */
+type UnlockChoice = 'auto' | 'rules';
+/** State shown by the inspector's fixed footer. */
+type FooterTone = 'clean' | 'dirty' | 'busy' | 'error';
 
-/** A connection the graph asked for, waiting for its type and confirmation in the bar. */
+/** A draft that asks for nothing: no requirement and no positive minimum XP. */
+/** A draft as a comparable key: the order inside a group does not matter, ids and modes do. */
+function draftKey(draft: RequirementDraft): string {
+  const node = (operand: RequirementDraftNode): string =>
+    operand.kind === 'leaf'
+      ? operand.itemId
+      : `${operand.op}:${operand.minXpText.trim()}(${operand.operands.map(node).sort().join(',')})`;
+  const operands = draft.operands.map(node).sort();
+  const xp = Number(draft.minXpText) > 0 ? Number(draft.minXpText) : '';
+  return `${operands.length < 2 ? 'AND' : draft.op}:${xp}(${operands.join(',')})`;
+}
+
+/** Case- and accent-insensitive text for the requirement search. */
+function searchable(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+}
+
+function isOpenDraft(draft: RequirementDraft | null): boolean {
+  return !draft || (draft.operands.length === 0 && !(Number(draft.minXpText) > 0));
+}
+
+/** One type a pending relation could take, with its sentence and why it is refused. */
+interface RelationOption {
+  readonly type: CatalogRelationType;
+  readonly label: string;
+  readonly sentence: string;
+  readonly allowed: boolean;
+  readonly reason: string;
+}
+
+/** Types offered right at the drop. */
+const QUICK_RELATION_TYPES: readonly CatalogRelationType[] = [
+  'REQUIRES',
+  'RECOMMENDS',
+  'RELATED_TO',
+];
+
+/** A connection the graph asked for, waiting for its type and confirmation. */
 interface PendingConnection {
   readonly from: string;
   readonly to: string;
@@ -149,20 +199,23 @@ interface PendingConnection {
     GenericCallout,
     GenericCheckbox,
     GenericConfirmModal,
-    GenericDisclosure,
+    GenericIconButton,
     GenericInput,
     GenericPageLoading,
+    GenericPopover,
+    GenericRadioGroup,
+    GenericSearchField,
     GenericSegmented,
     GenericSelect,
     GenericTabs,
+    GenericTooltip,
     LearningMapCanvasComponent,
-    RequirementsCanvasComponent,
     RouterLink,
-    RuleGroupEditorComponent,
     TPipe,
   ],
   templateUrl: './graph-editor-page.component.html',
   styleUrl: './graph-editor-page.component.css',
+  host: { '(window:resize)': 'measureWorkspace()' },
 })
 export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
@@ -170,6 +223,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly injector = inject(Injector);
   readonly store = inject(RoadmapStore);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   /** Course of the parent editor route; the store is opened by it, this keeps a direct link working. */
   readonly courseCohortId = toSignal(
@@ -182,6 +236,46 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       const course = this.courseCohortId();
       if (course) untracked(() => this.store.ensureOpen(course));
     });
+    // After each render where something above the workspace may have changed its height.
+    afterRenderEffect(() => {
+      this.store.roadmapStatus();
+      this.pending();
+      this.nodes();
+      this.measureWorkspace();
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Workspace: the map fills the window below the tools; the inspector can fold away.
+  // ---------------------------------------------------------------------------------------------
+
+  private readonly workspace = viewChild<ElementRef<HTMLElement>>('workspace');
+
+  /** Height from the workspace's top to the bottom of the window, so the page never scrolls. */
+  readonly workspaceHeight = signal<number | null>(null);
+
+  /**
+   * The inspector opens on its own while the teacher has not closed it; once closed by hand it
+   * stays closed (selection does not reopen it) until the teacher opens it again.
+   */
+  private readonly inspectorManuallyClosed = signal(false);
+  readonly inspectorOpen = computed(() => !this.inspectorManuallyClosed());
+
+  measureWorkspace(): void {
+    const element = this.workspace()?.nativeElement;
+    if (!element) return;
+    // Narrow screens stack the inspector under the map: the page scrolls normally there.
+    if (window.innerWidth <= 780) {
+      this.workspaceHeight.set(null);
+      return;
+    }
+    const top = element.getBoundingClientRect().top + window.scrollY;
+    this.workspaceHeight.set(Math.max(420, Math.floor(window.innerHeight - top - 12)));
+  }
+
+  toggleInspector(): void {
+    this.inspectorManuallyClosed.set(this.inspectorOpen());
+    this.focusAfterRender(this.inspectorOpen() ? '.inspector-close' : '.inspector-open');
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -264,6 +358,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return editorUnitsOf(this.store.sections()).map(unit => ({
       id: unit.id,
       name: unit.name,
+      ...regionThemeOf(unit.biome),
       nodes: unit.nodeIds.flatMap(id => {
         const node = byId.get(id);
         if (!node) return [];
@@ -273,6 +368,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
             id,
             name: node.name,
             typeLabel: this.typeLabel(node),
+            glyph: nodeGlyphOf(node.type),
+            landmark: isLandmarkType(node.type),
             optional: !node.mandatory,
             summary: draft
               ? requirementSummary(draft, ref => this.nameOf(ref), this.summaryWords())
@@ -283,6 +380,15 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       }),
     }));
   });
+
+  /** Unit rules between regions: they order the regions on the map. */
+  readonly regionLinks = computed(() =>
+    withSubsections(this.store.sections()).flatMap(section =>
+      (section.rule ? ruleLeaves(section.rule) : (section.prerequisiteSectionIds ?? [])).map(
+        prerequisite => ({ source: prerequisite, target: section.id }),
+      ),
+    ),
+  );
 
   /** Relations as the canvas draws them: line style, direction and translated label. */
   readonly canvasRelations = computed<LearningMapRelation[]>(() =>
@@ -299,10 +405,93 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         label: relation.visible
           ? label
           : this.i18n.t('graphEditor.relations.hidden', { text: label }),
+        sentence: this.relationText(relation),
         hidden: !relation.visible,
       };
     }),
   );
+
+  /** Relations of the active node, listed in its inspector: the keyboard way to every arrow. */
+  readonly ownerRelationRows = computed(() => {
+    const id = this.selectedId();
+    return id
+      ? this.relationRows().filter(
+          row => row.relation.sourceId === id || row.relation.targetId === id,
+        )
+      : [];
+  });
+
+  /** «Conexiones» folds away by default; the teacher's choice stays while moving between nodes. */
+  readonly connectionsOpen = signal(false);
+
+  /** Arrows that end on the active node: what it needs or what points to it. */
+  readonly incomingRows = computed(() => {
+    const id = this.selectedId();
+    return this.ownerRelationRows()
+      .filter(row => row.relation.targetId === id)
+      .map(row => this.connectionRow(row.relation, row.relation.sourceId, row.text));
+  });
+
+  /** Arrows that leave the active node: what it unlocks or points to. */
+  readonly outgoingRows = computed(() => {
+    const id = this.selectedId();
+    return this.ownerRelationRows()
+      .filter(row => row.relation.sourceId === id && row.relation.targetId !== id)
+      .map(row => this.connectionRow(row.relation, row.relation.targetId, row.text));
+  });
+
+  /** A compact row: the other node and the type; the full sentence stays for screen readers. */
+  private connectionRow(
+    relation: EditorRelation,
+    otherId: string,
+    text: string,
+  ): { relation: EditorRelation; name: string; type: string; text: string } {
+    const own = relation.label?.trim() ? relation.label : '';
+    return {
+      relation,
+      name: this.nameOf(otherId),
+      type: own || this.i18n.t(CATALOG_RELATION_LABEL_KEY[relation.type]),
+      text,
+    };
+  }
+
+  /** Region shown in the inspector after its name is pressed on the map. */
+  readonly selectedUnitId = signal<string | null>(null);
+
+  readonly selectedUnit = computed(() => {
+    const id = this.selectedUnitId();
+    const units = editorUnitsOf(this.store.sections());
+    const index = units.findIndex(unit => unit.id === id);
+    if (index < 0) return null;
+    const unit = units[index];
+    const theme = regionThemeOf(unit.biome);
+    return {
+      id: unit.id,
+      name: unit.name,
+      icon: theme.icon,
+      biome: unit.biome ? this.i18n.t(BIOME_LABEL[unit.biome].label) : '',
+      order: index + 1,
+      nodeCount: unit.nodeIds.length,
+    };
+  });
+
+  onSelectUnit(unitId: string): void {
+    this.closeEdgeEditor(false);
+    this.selectedUnitId.set(this.selectedUnitId() === unitId ? null : unitId);
+  }
+
+  /** An arrow clicked on the map opens the same relation inspector as the list. */
+  onCanvasRelation(key: string): void {
+    const relation = this.relations().find(candidate => candidate.key === key);
+    if (!relation) return;
+    this.selectedUnitId.set(null);
+    if (!this.isSelectedRelation(relation)) this.selectRelation(relation);
+  }
+
+  /** «+ Agregar primer nodo»: nodes are created in the course map, which owns that wizard. */
+  onAddNode(): void {
+    void this.router.navigate(['/roadmap/teacher/course', this.courseCohortId(), 'map']);
+  }
 
   /** The relation list: the accessible, typed alternative to the arrows. */
   readonly relationRows = computed(() =>
@@ -473,12 +662,61 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     () => `/roadmap/teacher/course/${this.courseCohortId()}/requirements`,
   );
 
+  /** Puts back what is saved in the «Datos» tab. */
+  discardData(): void {
+    const owner = this.owner();
+    if (!owner) return;
+    this.dataName.set(owner.name);
+    this.dataMandatory.set(owner.mandatory);
+    this.dataTouched.set(false);
+    this.dataError.set('');
+    this.announce('graphEditor.announce.discarded');
+  }
+
   readonly tab = signal<PanelTab>('rule');
 
+  /** A dot on a tab with unsaved changes, so they are not forgotten behind the other tab. */
   readonly tabs = computed<GenericTabItem[]>(() => [
-    { id: 'data', label: this.i18n.t('graphEditor.panel.tabData') },
-    { id: 'rule', label: this.i18n.t('graphEditor.panel.tabRule') },
+    {
+      id: 'data',
+      label: `${this.i18n.t('graphEditor.panel.tabData')}${this.dataDirty() ? ' •' : ''}`,
+    },
+    {
+      id: 'rule',
+      label: `${this.i18n.t('graphEditor.panel.tabUnlock')}${this.dirty() ? ' •' : ''}`,
+    },
   ]);
+
+  // ---------------------------------------------------------------------------------------------
+  // Fixed footer: one save and one discard for the open tab, always in view.
+  // ---------------------------------------------------------------------------------------------
+
+  readonly footerDirty = computed(() => (this.tab() === 'data' ? this.dataDirty() : this.dirty()));
+
+  readonly footerBusy = computed(() =>
+    this.tab() === 'data' ? this.dataSaving() : this.saveState() === 'saving',
+  );
+
+  readonly footerStatus = computed<{ tone: FooterTone; text: string }>(() => {
+    const busy = this.footerBusy();
+    const ruleError = this.saveState() === 'error' ? this.saveError() : '';
+    const error = this.tab() === 'data' ? this.dataError() : ruleError;
+    if (busy) return { tone: 'busy', text: this.i18n.t('graphEditor.footer.saving') };
+    if (error) return { tone: 'error', text: error };
+    return this.footerDirty()
+      ? { tone: 'dirty', text: this.i18n.t('graphEditor.footer.unsaved') }
+      : { tone: 'clean', text: this.i18n.t('graphEditor.footer.saved') };
+  });
+
+  saveCurrent(): void {
+    if (this.tab() === 'data') this.saveData();
+    else this.save();
+  }
+
+  discardCurrent(): void {
+    if (this.tab() === 'data') this.discardData();
+    else this.discard();
+  }
 
   setTab(id: string): void {
     this.tab.set(id === 'data' ? 'data' : 'rule');
@@ -561,7 +799,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly summaryWords = computed(() => ({
     and: this.i18n.t('rulesWizard.group.and'),
     or: this.i18n.t('rulesWizard.group.or'),
-    xp: (minXp: number) => this.i18n.t('graphEditor.rule.xpAtLeast', { xp: minXp }),
+    xp: (minXp: number): string => this.i18n.t('graphEditor.rule.xpAtLeast', { xp: minXp }),
   }));
 
   readonly summary = computed(() => {
@@ -572,16 +810,134 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   readonly invalidXpGroup = linkedSignal({ source: this.selectedId, computation: () => -1 });
 
-  readonly saveStatusText = computed(() => {
-    if (this.saveState() === 'saving') return this.i18n.t('graphEditor.status.saving');
-    if (this.saveState() === 'error') return this.saveError();
-    if (this.dirty()) return this.i18n.t('graphEditor.status.unsaved');
-    if (this.saveState() === 'saved') return this.i18n.t('graphEditor.status.saved');
-    return this.i18n.t('graphEditor.status.clean');
+  // ---------------------------------------------------------------------------------------------
+  // «Desbloqueo» tab: automatic, or with requirements, shown step by step.
+  // ---------------------------------------------------------------------------------------------
+
+  /** What the teacher picked while the draft asks for nothing; resets with the owner. */
+  private readonly unlockIntent = linkedSignal<string | null, UnlockChoice>({
+    source: this.selectedId,
+    computation: () => 'auto',
   });
 
-  /** {@link groupTitle} as a value, for the shared group editor. */
-  readonly groupTitleOf = (groupId: number): string => this.groupTitle(groupId);
+  /** A draft with requirements always reads «Con requisitos». */
+  readonly unlockChoice = computed<UnlockChoice>(() =>
+    isOpenDraft(this.draft()) ? this.unlockIntent() : 'rules',
+  );
+
+  /** The requirements set aside by «Automáticamente», back if the teacher changes their mind. */
+  private readonly stashedDraft = linkedSignal<
+    string | null,
+    { readonly draft: RequirementDraft; readonly drafted: boolean } | null
+  >({ source: this.selectedId, computation: () => null });
+
+  readonly unlockOptions = computed<GenericRadioOption[]>(() => [
+    { value: 'auto', label: this.i18n.t('graphEditor.unlock.auto') },
+    { value: 'rules', label: this.i18n.t('graphEditor.unlock.rules') },
+  ]);
+
+  readonly matchOptions = computed<GenericSegmentedOption[]>(() => [
+    { value: 'AND', label: this.i18n.t('graphEditor.unlock.all') },
+    { value: 'OR', label: this.i18n.t('graphEditor.unlock.any') },
+  ]);
+
+  /** Groups of the draft for «Grupo de requisitos», shown only once there is more than one. */
+  readonly groupOptions = computed<GenericSelectOption[]>(() =>
+    this.groupViews().map(group => ({ value: String(group.id), label: this.groupTitle(group.id) })),
+  );
+
+  /** The group being edited: its mode, minimum XP, requirements and subgroups. */
+  readonly activeGroupView = computed(() => {
+    const groups = this.groupViews();
+    const active = groups.find(group => group.id === this.activeGroup()) ?? groups[0] ?? null;
+    if (!active) return null;
+    return {
+      ...active,
+      subgroups: active.groups.map(child => {
+        const view = groups.find(group => group.id === child.id);
+        return {
+          id: child.id,
+          title: this.groupTitle(child.id),
+          mode: this.i18n.t(
+            view?.op === 'OR' ? 'graphEditor.unlock.any' : 'graphEditor.unlock.all',
+          ),
+          count: (view?.leaves.length ?? 0) + (view?.groups.length ?? 0),
+        };
+      }),
+    };
+  });
+
+  /** «XP mínimo»: its help shows only while the field has focus. */
+  readonly xpFocused = signal(false);
+
+  /**
+   * One status line under the name: «🔒 2 requisitos · Todos · ≥ 100 XP», from the draft being
+   * edited. The whole rule in words goes in its tooltip.
+   */
+  readonly unlockState = computed(() => {
+    const draft = this.draft();
+    if (!draft || isOpenDraft(draft)) {
+      return {
+        locked: false,
+        text: this.i18n.t(
+          this.unlockChoice() === 'rules'
+            ? 'graphEditor.unlock.stateEmpty'
+            : 'graphEditor.unlock.stateAuto',
+        ),
+        full: '',
+      };
+    }
+    const count = draftLeafIds(draft).length;
+    const xp = Number(draft.minXpText);
+    const parts = [
+      count > 0
+        ? this.i18n.t(
+            count === 1 ? 'graphEditor.unlock.countOne' : 'graphEditor.unlock.countMany',
+            { n: count },
+          )
+        : '',
+      count > 1
+        ? this.i18n.t(draft.op === 'OR' ? 'graphEditor.unlock.any' : 'graphEditor.unlock.all')
+        : '',
+      xp > 0 ? this.i18n.t('graphEditor.rule.xpAtLeast', { xp }) : '',
+    ].filter(Boolean);
+    return { locked: true, text: parts.join(' · '), full: this.summary() };
+  });
+
+  /**
+   * «Automáticamente» empties the draft (an unsaved change, discardable) and keeps what it had;
+   * «Con requisitos» brings it back.
+   */
+  setUnlockChoice(value: string): void {
+    const choice: UnlockChoice = value === 'rules' ? 'rules' : 'auto';
+    const id = this.selectedId();
+    const draft = this.draft();
+    if (!id || !draft || choice === this.unlockChoice()) return;
+    this.unlockIntent.set(choice);
+    if (choice === 'auto') {
+      this.pickerOpen.set(false);
+      this.closePicker();
+      if (isOpenDraft(draft)) return;
+      this.stashedDraft.set({ draft, drafted: this.drafts().has(id) });
+      this.commit({ op: 'AND', minXpText: '', operands: [] });
+      this.activeGroup.set(ROOT_GROUP);
+      return;
+    }
+    const stash = this.stashedDraft();
+    this.stashedDraft.set(null);
+    if (!stash) return;
+    if (stash.drafted) this.commit(stash.draft);
+    else this.dropDraft(id);
+  }
+
+  setMatch(value: string): void {
+    this.setOp(this.activeGroupView()?.id ?? ROOT_GROUP, value);
+  }
+
+  setActiveGroupValue(value: string): void {
+    const id = Number(value);
+    if (Number.isInteger(id)) this.setActiveGroup(id);
+  }
 
   groupTitle(groupId: number): string {
     return groupId === ROOT_GROUP
@@ -589,16 +945,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       : this.i18n.t('graphEditor.rule.subgroup', { n: groupId });
   }
 
-  isActiveGroup(groupId: number): boolean {
-    return this.activeGroup() === groupId;
-  }
-
   onSelectNode(node: { readonly id: string }): void {
     if (this.mode() === 'connect') return;
+    this.selectedUnitId.set(null);
     this.selectedId.set(node.id);
     this.closeEdgeEditor(false);
-    this.clearBatch();
-    this.pickerOpen.set(false);
+    this.closePicker();
     this.saveState.set('idle');
     const owner = this.nodesById().get(node.id);
     if (owner) {
@@ -635,7 +987,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.announce('requirementsPicker.announce.groupRemoved', { n: groupId });
   }
 
-  /** «+ Subgrupo»: an empty OR group inside the active one, which becomes active. */
+  /** «Crear grupo»: an empty OR group inside the active one, which becomes active. */
   addSubgroup(): void {
     const draft = this.draft();
     if (!draft) return;
@@ -652,17 +1004,24 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   discard(): void {
     const id = this.selectedId();
     if (!id) return;
-    const next = new Map(this.drafts());
-    next.delete(id);
-    this.drafts.set(next);
-    this.activeGroup.set(ROOT_GROUP);
-    this.saveState.set('idle');
+    this.dropDraft(id);
+    this.unlockIntent.set('auto');
+    this.stashedDraft.set(null);
+    this.closePicker();
     this.announce('graphEditor.announce.discarded');
   }
 
+  private dropDraft(ownerId: string): void {
+    const next = new Map(this.drafts());
+    next.delete(ownerId);
+    this.drafts.set(next);
+    if (ownerId === this.selectedId()) this.activeGroup.set(ROOT_GROUP);
+    this.saveState.set('idle');
+  }
+
   /**
-   * «Guardar regla»: revalidates every leaf and minimum XP, then sends the draft with the store's
-   * rule endpoint. The draft is cleared only when the service confirms; a failure keeps it.
+   * «Guardar»: revalidates every leaf and minimum XP, then sends the draft with the store's rule
+   * endpoint. The draft is cleared only when the service confirms; a failure keeps it.
    */
   save(): void {
     const id = this.selectedId();
@@ -718,14 +1077,21 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   /** Applies a change to the active owner's draft. */
   private edit(change: (draft: RequirementDraft) => RequirementDraft): void {
     const draft = this.draft();
-    if (draft) this.commit(change(draft));
+    if (!draft) return;
+    // Editing requirements keeps «Con requisitos» even when the last one is removed.
+    this.unlockIntent.set('rules');
+    this.commit(change(draft));
   }
 
+  /** Writes a draft; one that equals the saved rule again is dropped, so nothing reads as unsaved. */
   private commit(draft: RequirementDraft, ownerId = this.selectedId()): void {
     if (!ownerId) return;
     const next = new Map(this.drafts());
-    next.set(ownerId, draft);
+    const saved = this.savedDraftOf(ownerId);
+    if (saved && draftKey(saved) === draftKey(draft)) next.delete(ownerId);
+    else next.set(ownerId, draft);
     this.drafts.set(next);
+    if (ownerId === this.selectedId() && !isOpenDraft(draft)) this.stashedDraft.set(null);
     if (ownerId === this.selectedId() && !draftHasGroup(draft, this.activeGroup())) {
       this.activeGroup.set(ROOT_GROUP);
     }
@@ -733,16 +1099,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   // ---------------------------------------------------------------------------------------------
-  // Candidate picker inside the panel: a batch with a fixed owner.
+  // «Agregar requisito»: a popover that searches first and filters by unit, never every unit open.
   // ---------------------------------------------------------------------------------------------
 
   readonly pickerOpen = signal(false);
   readonly unitFilter = linkedSignal({ source: this.selectedId, computation: () => ALL_UNITS });
-  readonly batch = linkedSignal({ source: this.selectedId, computation: (): string[] => [] });
-  readonly batchRejected = linkedSignal({
-    source: this.selectedId,
-    computation: (): readonly BatchRejection[] => [],
-  });
+  readonly pickerQuery = linkedSignal({ source: this.selectedId, computation: () => '' });
 
   readonly leafIds = computed(() => {
     const draft = this.draft();
@@ -756,72 +1118,115 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       .map(unit => ({ value: unit.id, label: unit.name })),
   ]);
 
-  /** Units of the candidate list, minus empty ones, filtered by the unit selector. */
-  readonly candidateUnits = computed(() => {
+  /** Every candidate matching the search and the unit: addable first, refused ones last. */
+  private readonly pickerMatches = computed(() => {
+    const query = searchable(this.pickerQuery());
     const filter = this.unitFilter();
-    return (this.canvas()?.units ?? []).filter(
-      unit => unit.items.length > 0 && (filter === ALL_UNITS || unit.id === filter),
-    );
+    const inRule = new Set(this.leafIds());
+    const rows = (this.canvas()?.units ?? [])
+      .filter(unit => filter === ALL_UNITS || unit.id === filter)
+      .flatMap(unit =>
+        unit.items
+          .filter(item => !item.self)
+          .map(item => {
+            const node = this.nodesById().get(item.id);
+            const added = inRule.has(item.id);
+            return {
+              id: item.id,
+              name: item.name,
+              meta: [node ? this.typeLabel(node) : '', unit.name].filter(Boolean).join(' · '),
+              added,
+              allowed: item.eligible && !added,
+              reason: item.eligible || added ? '' : this.reasonText(item.reasons),
+            };
+          }),
+      )
+      .filter(row => !query || searchable(`${row.name} ${row.meta}`).includes(query));
+    const rank = (row: { allowed: boolean; added: boolean }): number =>
+      row.allowed ? 0 : row.added ? 1 : 2;
+    return rows.sort((a, b) => rank(a) - rank(b));
   });
 
-  readonly rejectedRows = computed(() =>
-    this.batchRejected().map(rejection => ({
-      id: rejection.id,
-      text: this.i18n.t('requirementsPicker.batch.rejectedRow', {
-        name: this.nameOf(rejection.id),
-        reason: rejection.reasons.map(reason => this.reasonText([reason])).join('; '),
-      }),
-    })),
-  );
+  /** A short list: the teacher refines the search instead of scrolling hundreds of rows. */
+  readonly pickerResults = computed(() => this.pickerMatches().slice(0, PICKER_LIMIT));
+  readonly pickerTotal = computed(() => this.pickerMatches().length);
 
-  togglePicker(): void {
-    this.pickerOpen.set(!this.pickerOpen());
-    if (!this.pickerOpen()) this.clearBatch();
+  setPickerOpen(open: boolean): void {
+    this.pickerOpen.set(open);
   }
 
   setUnitFilter(value: string): void {
     this.unitFilter.set(value);
   }
 
-  onCandidateToggled(pick: RequirementPick): void {
-    const batch = toggleBatchCandidate(this.batch(), pick.id);
-    this.batch.set(batch);
-    this.batchRejected.set([]);
-    this.announce(
-      batch.includes(pick.id)
-        ? 'requirementsPicker.announce.batchMarked'
-        : 'requirementsPicker.announce.batchUnmarked',
-      { name: pick.name, n: batch.length },
-    );
-  }
-
-  clearBatch(): void {
-    this.batch.set([]);
-    this.batchRejected.set([]);
-  }
-
-  applyBatch(mode: BatchApplyMode): void {
+  /** One click adds the node to the active group; the popover stays open to add more. */
+  addRequirement(id: string): void {
     const draft = this.draft();
     if (!draft) return;
     const target = this.activeGroup();
-    const result = applyCandidateBatch(draft, this.batch(), target, mode, this.verdictOf());
+    const result = applyCandidateBatch(draft, [id], target, 'active', this.verdictOf());
     if (!result.ok) {
-      this.batchRejected.set(result.rejected);
-      if (result.cause !== 'empty')
-        this.liveAlert.set(this.i18n.t('requirementsPicker.announce.batchRejected'));
+      this.liveAlert.set(this.i18n.t('requirementsPicker.announce.batchRejected'));
       return;
     }
-    this.clearBatch();
-    if (result.added.length === 0) {
-      this.announce('requirementsPicker.announce.batchNothing');
-      return;
-    }
+    if (result.added.length === 0) return;
+    this.unlockIntent.set('rules');
     this.commit(result.draft);
-    this.announce('requirementsPicker.announce.batchApplied', {
-      count: result.added.length,
+    this.announce('graphEditor.announce.leafAdded', {
+      name: this.nameOf(id),
       group: this.groupTitle(result.groupId ?? target),
     });
   }
+
+  /** «Crear grupo» at the foot of the popover: an empty subgroup that becomes active. */
+  createGroup(): void {
+    this.pickerOpen.set(false);
+    this.unlockIntent.set('rules');
+    this.addSubgroup();
+  }
+
+  closePicker(): void {
+    this.pickerOpen.set(false);
+  }
+
+  /** The rule's requirements, capped at a few rows until «+ N más». */
+  readonly showAllRequirements = linkedSignal({
+    source: this.selectedId,
+    computation: () => false,
+  });
+
+  readonly requirementRows = computed(() => {
+    const group = this.activeGroupView();
+    if (!group) return [];
+    return [
+      ...group.leaves.map(leaf => ({
+        kind: 'leaf' as const,
+        key: `leaf-${leaf.id}`,
+        id: leaf.id,
+        groupId: -1,
+        name: leaf.name,
+        note: leaf.invalidNote,
+      })),
+      ...group.subgroups.map(sub => ({
+        kind: 'group' as const,
+        key: `group-${sub.id}`,
+        id: '',
+        groupId: sub.id,
+        name: sub.title,
+        note: this.i18n.t('graphEditor.unlock.subgroupMeta', { mode: sub.mode, n: sub.count }),
+      })),
+    ];
+  });
+
+  readonly visibleRequirementRows = computed(() =>
+    this.showAllRequirements()
+      ? this.requirementRows()
+      : this.requirementRows().slice(0, REQUIREMENT_ROWS),
+  );
+
+  readonly hiddenRequirementCount = computed(
+    () => this.requirementRows().length - this.visibleRequirementRows().length,
+  );
 
   // ---------------------------------------------------------------------------------------------
   // Connect mode: the graph proposes source → target; the bar picks the type and confirms.
@@ -842,14 +1247,158 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       : '';
   });
 
+  /** Where the quick type picker opens (viewport pixels, kept inside the map). */
+  readonly pendingAnchor = signal<{ x: number; y: number } | null>(null);
+  /** «Más opciones…»: the pending relation is configured in the inspector instead. */
+  readonly pendingInInspector = signal(false);
+
+  /** The quick picker shows while a pending relation is not moved to the inspector. */
+  readonly popoverAnchor = computed(() =>
+    this.pending() && !this.pendingInInspector() ? this.pendingAnchor() : null,
+  );
+
+  /** Both ends of the pending relation being configured in the inspector. */
+  readonly pendingEnds = computed(() => {
+    const pending = this.pending();
+    return pending && this.pendingInInspector()
+      ? { source: this.nameOf(pending.from), target: this.nameOf(pending.to) }
+      : null;
+  });
+
+  /**
+   * What a relation from `from` to `to` can be right now, per type, with the reason when not.
+   * Direction follows the map: `from` is the prerequisite side, so «Requiere» reads
+   * «to requires from». Nothing here persists: the backend stays the final authority.
+   */
+  optionsFor(from: string, to: string): RelationOption[] {
+    const source = this.nameOf(from);
+    const target = this.nameOf(to);
+    const endpoints = this.nodes().map(node => ({ id: node.id, kind: 'node' }));
+    const links = this.relations().map(relation => ({
+      nodeOriginId: relation.sourceId,
+      nodeDestinationId: relation.targetId,
+      relationType: relation.type,
+    }));
+    return CREATEABLE_RELATION_TYPES.map(type => {
+      const label = this.i18n.t(CATALOG_RELATION_LABEL_KEY[type]);
+      const sentence = this.i18n.t(`graphEditor.pending.sentence.${type}`, { source, target });
+      if (from === to) {
+        return { type, label, sentence, allowed: false, reason: this.reasonText(['self']) };
+      }
+      if (type === 'REQUIRES') {
+        const verdict = this.policy()({ kind: 'node', id: to }, { kind: 'node', id: from });
+        const draft = this.drafts().get(to) ?? this.savedDraftOf(to);
+        if (draft && draftLeafIds(draft).includes(from)) {
+          return {
+            type,
+            label,
+            sentence,
+            allowed: false,
+            reason: this.i18n.t('graphEditor.pending.duplicate'),
+          };
+        }
+        return verdict.allowed
+          ? { type, label, sentence, allowed: true, reason: '' }
+          : { type, label, sentence, allowed: false, reason: this.reasonText(verdict.reasons) };
+      }
+      const duplicate = this.relations().some(
+        relation =>
+          relation.type === type && relation.sourceId === from && relation.targetId === to,
+      );
+      if (duplicate) {
+        return {
+          type,
+          label,
+          sentence,
+          allowed: false,
+          reason: this.i18n.t('graphEditor.pending.duplicate'),
+        };
+      }
+      return validateGraphConnection(from, to, endpoints, links, type)
+        ? { type, label, sentence, allowed: true, reason: '' }
+        : {
+            type,
+            label,
+            sentence,
+            allowed: false,
+            reason: this.i18n.t('graphEditor.pending.invalid'),
+          };
+    });
+  }
+
+  /** Drag feedback for the map: a target is valid when at least one type is possible. */
+  readonly isConnectable = (from: string, to: string): boolean =>
+    from !== to && this.optionsFor(from, to).some(option => option.allowed);
+
+  readonly pendingOptions = computed(() => {
+    const pending = this.pending();
+    return pending ? this.optionsFor(pending.from, pending.to) : [];
+  });
+
+  /** The three common types offered right at the drop; the rest live under «Más opciones…». */
+  readonly quickOptions = computed(() =>
+    this.pendingOptions().filter(option => QUICK_RELATION_TYPES.includes(option.type)),
+  );
+
+  readonly pendingTypeOptions = computed<GenericSelectOption[]>(() =>
+    this.pendingOptions().map(option => ({
+      value: option.type,
+      label: option.label,
+      disabled: !option.allowed,
+    })),
+  );
+
+  readonly pendingChoice = computed(
+    () => this.pendingOptions().find(option => option.type === this.pendingType()) ?? null,
+  );
+
+  /**
+   * Relations waiting for confirmation, drawn dashed: the pair being typed, and prerequisites
+   * already in a rule draft but not saved yet.
+   */
+  readonly pendingLinks = computed(() => {
+    const links: { from: string; to: string }[] = [];
+    const pending = this.pending();
+    if (pending) links.push({ from: pending.from, to: pending.to });
+    for (const [owner, draft] of this.drafts()) {
+      const saved = new Set(draftLeafIds(this.savedDraftOf(owner) ?? draft));
+      for (const leaf of draftLeafIds(draft)) {
+        if (!saved.has(leaf)) links.push({ from: leaf, to: owner });
+      }
+    }
+    return links;
+  });
+
   onConnect(edge: LearningMapConnection): void {
     this.pending.set({ from: edge.from, to: edge.to });
-    this.pendingType.set('REQUIRES');
     this.pendingError.set('');
+    this.pendingInInspector.set(false);
+    const width = edge.viewportWidth ?? 0;
+    const height = edge.viewportHeight ?? 0;
+    // Near the drop, but always fully inside the map.
+    this.pendingAnchor.set({
+      x: Math.max(8, Math.min((edge.x ?? 24) + 12, width - 300)),
+      y: Math.max(8, Math.min((edge.y ?? 24) + 12, height - 260)),
+    });
+    const options = this.optionsFor(edge.from, edge.to);
+    this.pendingType.set(options.find(option => option.allowed)?.type ?? 'REQUIRES');
     this.announce('graphEditor.announce.pending', {
       source: this.nameOf(edge.from),
       target: this.nameOf(edge.to),
     });
+    this.focusAfterRender('.relation-popover button:not([disabled])');
+  }
+
+  /** One click on a type in the picker creates the relation with that type. */
+  quickCreate(type: CatalogRelationType): void {
+    this.pendingType.set(type);
+    this.confirmPending();
+  }
+
+  openPendingInInspector(): void {
+    this.pendingInInspector.set(true);
+    this.inspectorManuallyClosed.set(false);
+    this.focusAfterRender('#graph-panel-title');
   }
 
   setPendingType(value: string): void {
@@ -931,6 +1480,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   cancelPending(announce = true): void {
     if (!this.pending()) return;
     this.pending.set(null);
+    this.pendingAnchor.set(null);
+    this.pendingInInspector.set(false);
     this.pendingError.set('');
     if (announce) this.announce('graphEditor.announce.pendingCancelled');
   }
@@ -955,6 +1506,21 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly selectedRelationText = computed(() => {
     const relation = this.selectedRelation();
     return relation ? this.relationText(relation) : '';
+  });
+
+  /** The relation as two ends and a verb: a requirement reads «dependent ↓ Requiere prerequisite». */
+  readonly edgeView = computed(() => {
+    const relation = this.selectedRelation();
+    if (!relation) return null;
+    const own = relation.label?.trim() ? relation.label : '';
+    const requires = relation.kind === 'requires';
+    return {
+      top: this.nameOf(requires ? relation.targetId : relation.sourceId),
+      bottom: this.nameOf(requires ? relation.sourceId : relation.targetId),
+      verb: own || this.i18n.t(CATALOG_RELATION_LABEL_KEY[relation.type]),
+      arrow: relation.type === 'RELATED_TO' ? '↕' : '↓',
+      hidden: !relation.visible,
+    };
   });
 
   /** Saved values of the informational relation, so a failed save keeps what was typed. */
@@ -1099,18 +1665,51 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (relation?.kind !== 'requires') return;
     const draft = this.drafts().get(relation.targetId) ?? this.savedDraftOf(relation.targetId);
     if (!draft || !draftLeafIds(draft).includes(relation.sourceId)) return;
+    this.beforeRemoval.set({ key: relation.key, draft });
     this.commit(removeDraftLeaf(draft, relation.sourceId), relation.targetId);
-    const source = this.nameOf(relation.sourceId);
-    const target = this.nameOf(relation.targetId);
-    this.openRuleOf(relation.targetId);
-    this.announce('graphEditor.edge.removedFromDraft', { source, target });
+    this.announce('graphEditor.edge.pendingTitle');
+  }
+
+  /** The rule's draft right before «Eliminar relación», so «Deshacer» puts it back exactly. */
+  private readonly beforeRemoval = signal<{ key: string; draft: RequirementDraft } | null>(null);
+
+  /** «Deshacer»: the prerequisite goes back into its rule's draft, so nothing is removed. */
+  undoRemoveRequires(): void {
+    const relation = this.selectedRelation();
+    if (relation?.kind !== 'requires') return;
+    const draft = this.drafts().get(relation.targetId) ?? this.savedDraftOf(relation.targetId);
+    if (!draft || draftLeafIds(draft).includes(relation.sourceId)) return;
+    const before = this.beforeRemoval();
+    this.beforeRemoval.set(null);
+    if (before?.key === relation.key) {
+      this.commit(before.draft, relation.targetId);
+      this.announce('graphEditor.edge.undone');
+      return;
+    }
+    const verdict = this.policy()(
+      { kind: 'node', id: relation.targetId },
+      { kind: 'node', id: relation.sourceId },
+    );
+    const result = applyCandidateBatch(
+      draft,
+      [relation.sourceId],
+      ROOT_GROUP,
+      'active',
+      () => verdict,
+    );
+    if (!result.ok) {
+      this.liveAlert.set(this.reasonText(verdict.reasons));
+      return;
+    }
+    this.commit(result.draft, relation.targetId);
+    this.announce('graphEditor.edge.undone');
   }
 
   private openRuleOf(ownerId: string): void {
     this.selectedId.set(ownerId);
     this.selectedRelationKey.set(null);
     this.tab.set('rule');
-    this.clearBatch();
+    this.closePicker();
     this.pickerOpen.set(false);
     this.focusAfterRender('#graph-panel-title');
   }
