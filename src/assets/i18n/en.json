@@ -801,16 +801,18 @@
       "PERFORMANCE": "Performance",
       "COMPLEXITY": "Complexity",
       "STYLE": "Style",
-      "GENERAL": "General"
+      "GENERAL": "General",
+      "CUSTOM_CRITERIA": "Teacher criteria"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Waiting for execution",
       "NOT_APPLICABLE": "Does not apply",
-      "NOT_GRADED": "Not graded"
+      "NOT_GRADED": "Not graded",
+      "PENDING_REVIEW": "Pending teacher review"
     },
     "breakdown": {
-      "title": "Breakdown by dimension",
-      "scope": "Each dimension has a partial score, a weight and a contribution to the technical quality.",
+      "title": "How your result was computed",
+      "scope": "Each evaluation has a weight, a score and a contribution to the result.",
       "partialScore": "{{ score }} out of 100",
       "score": "Partial score",
       "weight": "Weight",
@@ -1157,6 +1159,125 @@
         "endLine": "The end line must be greater than or equal to the start line."
       },
       "requiredText": "This text cannot be left empty."
+    },
+    "resultBreakdown": {
+      "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
+      "caption": "Result breakdown by evaluation",
+      "columns": {
+        "name": "Evaluation",
+        "weight": "Weight",
+        "score": "Score",
+        "contribution": "Points it adds"
+      },
+      "percent": "{{ value }}%",
+      "scoreOf": "{{ score }} / 100",
+      "belowMinimum": "Below the minimum",
+      "meetsMinimumMarker": "Meets the minimum:",
+      "capped": "Adds nothing",
+      "state": {
+        "graded": "Graded",
+        "pending": "Pending",
+        "pendingReview": "Under teacher review",
+        "notApplicable": "Does not apply",
+        "notGraded": "Not graded"
+      },
+      "found": "What we found",
+      "noEvidence": "The correction reported no details for this evaluation.",
+      "showMore": "Show {{ count }} more",
+      "lines": {
+        "tests": "{{ passed }} of {{ total }} test cases passed.",
+        "failedCases": "Failed: {{ cases }}.",
+        "suite": "Suite {{ id }}: {{ detail }}.",
+        "suitePoints": "{{ earned }} of {{ max }} points",
+        "suiteApproved": "passed",
+        "suiteNotApproved": "not passed",
+        "avgTime": "Average execution time: {{ value }} ms.",
+        "avgRam": "Average memory: {{ value }}.",
+        "timeouts": "{{ count }} cases ran out of time."
+      },
+      "grader": {
+        "automatic": "Automatic",
+        "automaticHelp": "The system grades it with fixed rules: the same submission always gets the same result.",
+        "ai": "With AI",
+        "aiHelp": "An AI grades it following your teacher's criteria, so it comes with what it found in your code."
+      },
+      "measuredBy": {
+        "SANDBOX": "Running your code against test cases",
+        "STATIC": "Reading your code, without running it"
+      },
+      "facts": {
+        "grader": "Grading",
+        "measuredBy": "How it is measured",
+        "criterion": "Criterion",
+        "minimum": "Minimum",
+        "minimumValue": "{{ value }} / 100",
+        "minimumCorrectness": "{{ value }} / 100 for the other evaluations to count",
+        "configuredWeight": "Configured weight",
+        "styleChecks": "Style criteria",
+        "contribution": "Adds"
+      },
+      "account": {
+        "graded": "{{ score }} × {{ weight }}% = {{ contribution }} points",
+        "notGraded": "{{ state }} · worth {{ weight }}% of the result",
+        "capped": "It adds nothing because correctness stayed below its minimum."
+      },
+      "description": {
+        "CORRECTNESS": "How many test cases your solution passes. It is the main evaluation: below its minimum, the others add nothing.",
+        "PERFORMANCE": "Execution time and memory of your solution in the test cases.",
+        "COMPLEXITY": "Structural complexity of your code: nesting and branching.",
+        "STYLE": "Naming conventions and method size.",
+        "CUSTOM_CRITERIA": "Criteria your teacher configured for this challenge."
+      },
+      "total": {
+        "quality": "Technical quality",
+        "criteria": "Correction result"
+      },
+      "rectified": {
+        "title": "The grade was corrected after this correction",
+        "body": "The breakdown shows the original correction; the current grade is the one in the header."
+      }
+    },
+    "resultSummary": {
+      "checksLabel": "Reasons for the result",
+      "status": {
+        "pass": "Met:",
+        "fail": "Not met:",
+        "pending": "Pending:",
+        "off": "Adds nothing:"
+      },
+      "result": "Challenge result",
+      "pending": "Pending",
+      "notCourseGrade": "It is not your course grade",
+      "experience": "Experience",
+      "experienceEarned": "XP earned",
+      "noExperience": "No XP",
+      "thisAttempt": "in this attempt",
+      "whenDone": "when it ends",
+      "coins": "+{{ value }} coins",
+      "verdict": {
+        "passed": "You passed the challenge.",
+        "passedOver": "You scored more than {{ value }} points and met every condition.",
+        "failed": "You did not pass the challenge.",
+        "failedUnder": "Your result did not reach {{ value }} points.",
+        "failedMinimum": "Your result is over {{ value }} points, but {{ names }} stayed below its minimum.",
+        "failedMinimumOnly": "{{ names }} stayed below its minimum.",
+        "pending": "The correction has not finished yet."
+      },
+      "check": {
+        "over": "More than {{ value }} points",
+        "atLeast": "{{ value }} points or more",
+        "minimum": "{{ name }}: at least {{ value }}",
+        "percent": "{{ value }}%",
+        "pending": "Pending",
+        "capped": "{{ name }} adds nothing (correctness below its minimum)"
+      },
+      "segmentPending": "pending",
+      "marker": {
+        "over": "To pass: more than {{ value }}",
+        "atLeast": "To pass: {{ value }} or more"
+      },
+      "gateFlag": "{{ name }} below the minimum",
+      "barTotal": "Total {{ value }} of 100"
     }
   },
   "challengeForm": {
@@ -8068,7 +8189,9 @@
           "maxNegative": "The maximum value cannot be negative.",
           "maxPercent": "The maximum percentage cannot be over 100%.",
           "noLimit": "Set at least one limit (minimum or maximum)."
-        }
+        },
+        "editImmutableTitle": "Threshold rule",
+        "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold."
       },
       "notifyModal": {
         "title": "Notify at-risk students",
@@ -21324,7 +21447,81 @@
       "conflictTitle": "The plan changed while you were editing",
       "conflictBody": "Someone saved another version. If you load the current version, you lose your changes. If you keep editing, the next save is made on top of the current version.",
       "conflictLoad": "Load the current version",
-      "conflictKeep": "Keep editing"
+      "conflictKeep": "Keep editing",
+      "simulation": {
+        "tabEdit": "Edit",
+        "tabTest": "Try it",
+        "title": "Try it yourself",
+        "intro": "Move the scores to see how minimums and the passing threshold affect the result. This simulation does not change the plan.",
+        "draftOnly": "Does not save changes",
+        "limit": "You can try up to 20 cases. No code is run and no AI model is called.",
+        "exampleStudent": "Example student",
+        "scenarioHigh": "Strong result",
+        "scenarioBorderline": "On the edge",
+        "scenarioLow": "Needs work",
+        "reset": "Reset",
+        "casesLabel": "Cases",
+        "caseHint": "Change the scores to see how each evaluation affects the result.",
+        "rulesLabel": "Conditions that determine whether the student passes",
+        "thresholdRule": "Passing threshold",
+        "ruleMet": "Meets",
+        "ruleFailed": "Not met",
+        "thresholdShort": "Threshold",
+        "contributionSummary": "Weighted contributions. Grade {{ grade }} out of 100; threshold {{ threshold }}.",
+        "caseTitle": "Case {{ number }}",
+        "caseDefault": "Simulated student {{ number }}",
+        "caseLabel": "Case name",
+        "stateLabel": "{{ item }} state",
+        "evaluated": "Evaluated",
+        "notApplicable": "Not applicable",
+        "scoreLabel": "Score for {{ item }} (0 to 100)",
+        "notApplicableNote": "Does not count; its weight is redistributed among the other applicable evaluations.",
+        "addCase": "Add case",
+        "removeCase": "Remove {{ label }}",
+        "run": "Simulate results",
+        "running": "Calculating…",
+        "oneCaseRequired": "Keep at least one case to try the plan.",
+        "noPlanItems": "Add at least one evaluation to the plan before trying it.",
+        "scoreRequired": "Enter a score between 0 and 100.",
+        "scoreRange": "The score must be between 0 and 100.",
+        "aiInteger": "AI criteria only accept whole-number scores.",
+        "errorTitle": "We could not calculate the simulation",
+        "errorBody": "Check that the draft and cases are valid. Your changes are still here; correct them and try again.",
+        "resultsTitle": "Simulation results",
+        "threshold": "Grade needed to pass:",
+        "passed": "Passes",
+        "notPassed": "Does not pass",
+        "noGrade": "No grade",
+        "itemResults": "Evaluation details",
+        "criterion": "Evaluation",
+        "systemSource": "System",
+        "aiSource": "AI",
+        "weight": "weight",
+        "minimumShort": "minimum",
+        "state": "State",
+        "noXp": "XP is not calculated in this simulation.",
+        "xpTitle": "Challenge XP",
+        "weightedResult": "Weighted grade",
+        "verdict": "Verdict",
+        "score": "Score",
+        "effectiveWeight": "Effective weight",
+        "contribution": "Contribution",
+        "minimum": "Minimum",
+        "noMinimum": "No minimum",
+        "minimumMet": "met",
+        "minimumFailed": "not met",
+        "reason": {
+          "passed": "The grade reaches the threshold and all configured minimums are met.",
+          "belowThreshold": "The grade is below the passing threshold.",
+          "minimumNotMet": "The grade reaches the threshold, but an evaluation minimum is not met.",
+          "combinedFailure": "The grade is below the threshold and an evaluation minimum is not met.",
+          "allNotApplicable": "No evaluations apply in this case, so a grade cannot be calculated.",
+          "unknown": "The outcome for this case could not be determined."
+        },
+        "fixPlanFirst": "Fix the plan issues before starting the simulation.",
+        "scorePrecision": "Scores may have up to 12 decimal places.",
+        "scoreHint": "Up to 12 decimals; AI criteria require a whole number."
+      }
     }
   },
   "challengeProvisioning": {
@@ -23749,7 +23946,9 @@
         "unfeature": "Unfeature",
         "share": "Share",
         "shareCopied": "Post link copied.",
-        "shareFailed": "The link could not be copied. Copy it from the address bar."
+        "shareFailed": "The link could not be copied. Copy it from the address bar.",
+        "images": "Post images",
+        "files": "Post files"
       },
       "search": {
         "label": "Search the forum",
@@ -24494,6 +24693,15 @@
           "loading": "Loading preview",
           "error": "Could not show {{ filename }}. Try downloading it.",
           "thumbnailError": "No preview"
+        },
+        "text": {
+          "copy": "Copy",
+          "copyAria": "Copy the content of {{ filename }}",
+          "copied": "Copied",
+          "copyError": "Could not copy. Download the file to use its content.",
+          "loading": "Loading the file content",
+          "error": "Could not show the file content. Try downloading it.",
+          "truncated": "The file is larger than 1 MB: only its start is shown. Download it to see it all."
         }
       },
       "errors": {
@@ -24572,6 +24780,8 @@
         "add": "Comment",
         "toggleAria": "Comment. Comments: {{ count }}",
         "countAria": "Comments: {{ count }}",
+        "toggleConversationAria": "Comment. Answers and comments: {{ count }}",
+        "countConversationAria": "Answers and comments: {{ count }}",
         "listLabel": "Comments",
         "deleted": "Comment deleted",
         "hidden": "Comment hidden by moderation",

@@ -5,6 +5,7 @@ import { ActivatedRouteSnapshot, CanMatchFn, provideRouter, Route, UrlTree } fro
 import { spanishI18n } from '../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../core/services/token-store.service';
 import { meWithRole } from '../../testing/me-with-role.testing';
+import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
@@ -69,7 +70,6 @@ describe('COURSES_ROUTES', () => {
 
     for (const section of [
       'general',
-      'community',
       'participants',
       'roster',
       'import',
@@ -83,6 +83,18 @@ describe('COURSES_ROUTES', () => {
     ]) {
       expect(childPaths).toContain(section);
     }
+  });
+
+  it('mounts the community as its own full page, outside the cohort layout', async () => {
+    const childPaths = (routeAt(':cohortId').children ?? []).map(child => child.path);
+    const community = routeAt(':cohortId/community');
+    const paths = COURSES_ROUTES.map(route => route.path);
+
+    expect(childPaths).not.toContain('community');
+    expect(community.component).toBeUndefined();
+    expect(community.canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
+    expect(paths.indexOf(':cohortId/community')).toBeLessThan(paths.indexOf(':cohortId'));
+    expect(await community.loadChildren?.()).toBe(COMMUNITY_ROUTES);
   });
 
   it('lazy loads AI consumption inside the professor-only cohort context', async () => {

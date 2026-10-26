@@ -801,16 +801,18 @@
       "PERFORMANCE": "Rendimiento",
       "COMPLEXITY": "Complejidad",
       "STYLE": "Estilo",
-      "GENERAL": "General"
+      "GENERAL": "General",
+      "CUSTOM_CRITERIA": "Criterios del profesor"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Pendiente de ejecución",
       "NOT_APPLICABLE": "No aplica",
-      "NOT_GRADED": "Sin calificar"
+      "NOT_GRADED": "Sin calificar",
+      "PENDING_REVIEW": "Pendiente de revisión docente"
     },
     "breakdown": {
-      "title": "Desglose por dimensión",
-      "scope": "Cada dimensión tiene un puntaje parcial, un peso y un aporte a la calidad técnica.",
+      "title": "Cómo se calculó tu resultado",
+      "scope": "Cada evaluación tiene un peso, un logro y un aporte al resultado.",
       "partialScore": "{{ score }} de 100",
       "score": "Puntaje parcial",
       "weight": "Peso",
@@ -1157,6 +1159,125 @@
         "endLine": "La línea final debe ser mayor o igual a la inicial."
       },
       "requiredText": "Este texto no puede quedar vacío."
+    },
+    "resultBreakdown": {
+      "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
+      "caption": "Desglose del resultado por evaluación",
+      "columns": {
+        "name": "Evaluación",
+        "weight": "Peso",
+        "score": "Logro",
+        "contribution": "Puntaje que aporta"
+      },
+      "percent": "{{ value }} %",
+      "scoreOf": "{{ score }} / 100",
+      "belowMinimum": "Bajo el mínimo",
+      "meetsMinimumMarker": "Cumple el mínimo:",
+      "capped": "No suma",
+      "state": {
+        "graded": "Corregida",
+        "pending": "Pendiente",
+        "pendingReview": "En revisión docente",
+        "notApplicable": "No aplica",
+        "notGraded": "Sin calificar"
+      },
+      "found": "Qué encontramos",
+      "noEvidence": "La corrección no informó detalles para esta evaluación.",
+      "showMore": "Ver {{ count }} más",
+      "lines": {
+        "tests": "{{ passed }} de {{ total }} casos de prueba superados.",
+        "failedCases": "No pasaron: {{ cases }}.",
+        "suite": "Suite {{ id }}: {{ detail }}.",
+        "suitePoints": "{{ earned }} de {{ max }} puntos",
+        "suiteApproved": "aprobada",
+        "suiteNotApproved": "no aprobada",
+        "avgTime": "Tiempo de ejecución promedio: {{ value }} ms.",
+        "avgRam": "Memoria promedio: {{ value }}.",
+        "timeouts": "{{ count }} casos agotaron el tiempo."
+      },
+      "grader": {
+        "automatic": "Automática",
+        "automaticHelp": "La corrige el sistema con reglas fijas: la misma entrega siempre da el mismo resultado.",
+        "ai": "Con IA",
+        "aiHelp": "La corrige una IA siguiendo los criterios de tu profesor; por eso viene con lo que encontró en tu código."
+      },
+      "measuredBy": {
+        "SANDBOX": "Ejecutando tu código con casos de prueba",
+        "STATIC": "Leyendo tu código, sin ejecutarlo"
+      },
+      "facts": {
+        "grader": "Corrección",
+        "measuredBy": "Cómo se mide",
+        "criterion": "Criterio",
+        "minimum": "Mínimo",
+        "minimumValue": "{{ value }} / 100",
+        "minimumCorrectness": "{{ value }} / 100 para que sumen las demás evaluaciones",
+        "configuredWeight": "Peso configurado",
+        "styleChecks": "Criterios de estilo",
+        "contribution": "Aporta"
+      },
+      "account": {
+        "graded": "{{ score }} × {{ weight }} % = {{ contribution }} puntos",
+        "notGraded": "{{ state }} · vale {{ weight }} % del resultado",
+        "capped": "No suma porque la correctitud quedó por debajo de su mínimo."
+      },
+      "description": {
+        "CORRECTNESS": "Cuántos casos de prueba pasa tu solución. Es la evaluación principal: si queda por debajo de su mínimo, las demás no suman.",
+        "PERFORMANCE": "Tiempo de ejecución y memoria de tu solución en los casos de prueba.",
+        "COMPLEXITY": "Complejidad estructural de tu código: anidamiento y ramificaciones.",
+        "STYLE": "Convenciones de nombres y tamaño de los métodos.",
+        "CUSTOM_CRITERIA": "Criterios que configuró tu profesor para este desafío."
+      },
+      "total": {
+        "quality": "Calidad técnica",
+        "criteria": "Resultado de la corrección"
+      },
+      "rectified": {
+        "title": "La nota se corrigió después de esta corrección",
+        "body": "El desglose muestra la corrección original; la nota vigente es la del encabezado."
+      }
+    },
+    "resultSummary": {
+      "checksLabel": "Motivos del resultado",
+      "status": {
+        "pass": "Cumplido:",
+        "fail": "No cumplido:",
+        "pending": "Pendiente:",
+        "off": "No suma:"
+      },
+      "result": "Resultado del desafío",
+      "pending": "Pendiente",
+      "notCourseGrade": "No es tu nota de la materia",
+      "experience": "Experiencia",
+      "experienceEarned": "XP ganada",
+      "noExperience": "Sin XP",
+      "thisAttempt": "en este intento",
+      "whenDone": "al terminar",
+      "coins": "+{{ value }} monedas",
+      "verdict": {
+        "passed": "Aprobaste el desafío.",
+        "passedOver": "Superaste los {{ value }} puntos y cumpliste todas las condiciones.",
+        "failed": "No aprobaste el desafío.",
+        "failedUnder": "Tu resultado no llegó a los {{ value }} puntos.",
+        "failedMinimum": "Tu resultado supera los {{ value }} puntos, pero {{ names }} quedó por debajo de su mínimo.",
+        "failedMinimumOnly": "{{ names }} quedó por debajo de su mínimo.",
+        "pending": "La corrección todavía no terminó."
+      },
+      "check": {
+        "over": "Más de {{ value }} puntos",
+        "atLeast": "{{ value }} puntos o más",
+        "minimum": "{{ name }}: al menos {{ value }}",
+        "percent": "{{ value }} %",
+        "pending": "Pendiente",
+        "capped": "{{ name }} no suma (correctitud bajo el mínimo)"
+      },
+      "segmentPending": "pendiente",
+      "marker": {
+        "over": "Para aprobar: más de {{ value }}",
+        "atLeast": "Para aprobar: {{ value }} o más"
+      },
+      "gateFlag": "{{ name }} bajo el mínimo",
+      "barTotal": "Total {{ value }} de 100"
     }
   },
   "challengeForm": {
@@ -8068,7 +8189,9 @@
           "maxNegative": "El valor máximo no puede ser negativo.",
           "maxPercent": "El porcentaje máximo no puede superar el 100%.",
           "noLimit": "Debés especificar al menos un límite (mínimo o máximo)."
-        }
+        },
+        "editImmutableTitle": "Regla del umbral",
+        "editImmutableBody": "El indicador y el curso definen a qué aplica la métrica y no se pueden modificar en un umbral existente. Si necesitás cambiarlos, podés crear un nuevo umbral."
       },
       "notifyModal": {
         "title": "Notificar alumnos en riesgo",
@@ -21324,7 +21447,81 @@
       "conflictTitle": "El plan cambió mientras lo editabas",
       "conflictBody": "Alguien guardó otra versión. Si cargás la versión actual, perdés los cambios que hiciste. Si seguís editando, el próximo guardado se hace sobre la versión actual.",
       "conflictLoad": "Cargar la versión actual",
-      "conflictKeep": "Seguir editando"
+      "conflictKeep": "Seguir editando",
+      "simulation": {
+        "tabEdit": "Editar",
+        "tabTest": "Probar",
+        "title": "Probalo vos",
+        "intro": "Mové los puntajes y mirá cómo actúan los mínimos y el umbral. Es una simulación: no cambia el plan.",
+        "draftOnly": "No guarda cambios",
+        "limit": "Hasta 20 casos. No se ejecuta código ni se consulta a la IA.",
+        "exampleStudent": "Alumno de ejemplo",
+        "scenarioHigh": "Sale bien",
+        "scenarioBorderline": "Al límite",
+        "scenarioLow": "Le cuesta",
+        "reset": "Restablecer",
+        "casesLabel": "Casos",
+        "caseHint": "Cambiá los puntajes para ver cómo impacta cada evaluación.",
+        "rulesLabel": "Condiciones que definen la aprobación",
+        "thresholdRule": "Umbral",
+        "ruleMet": "Cumple",
+        "ruleFailed": "No cumple",
+        "thresholdShort": "Umbral",
+        "contributionSummary": "Aportes ponderados. Nota {{ grade }} de 100; umbral {{ threshold }}.",
+        "caseTitle": "Caso {{ number }}",
+        "caseDefault": "Estudiante simulado {{ number }}",
+        "caseLabel": "Nombre del caso",
+        "stateLabel": "Estado de {{ item }}",
+        "evaluated": "Evaluado",
+        "notApplicable": "No aplica",
+        "scoreLabel": "Puntaje de {{ item }} (0 a 100)",
+        "notApplicableNote": "No suma; su peso se reparte entre las demás evaluaciones aplicables.",
+        "addCase": "Agregar caso",
+        "removeCase": "Quitar {{ label }}",
+        "run": "Simular resultados",
+        "running": "Calculando…",
+        "oneCaseRequired": "Dejá al menos un caso para probar el plan.",
+        "noPlanItems": "Agregá al menos una evaluación al plan antes de probarlo.",
+        "scoreRequired": "Ingresá un puntaje entre 0 y 100.",
+        "scoreRange": "El puntaje tiene que estar entre 0 y 100.",
+        "aiInteger": "Los criterios de IA solo aceptan puntajes enteros.",
+        "errorTitle": "No pudimos calcular la simulación",
+        "errorBody": "Revisá que el borrador y los casos sean válidos. Tus cambios siguen intactos; corregilos y volvé a probar.",
+        "resultsTitle": "Resultados de la simulación",
+        "threshold": "Nota necesaria para aprobar:",
+        "passed": "Aprueba",
+        "notPassed": "No aprueba",
+        "noGrade": "Sin nota",
+        "itemResults": "Detalle por evaluación",
+        "criterion": "Evaluación",
+        "systemSource": "Sistema",
+        "aiSource": "IA",
+        "weight": "de peso",
+        "minimumShort": "mínimo",
+        "state": "Estado",
+        "noXp": "El XP no se calcula en esta simulación.",
+        "xpTitle": "XP del desafío",
+        "weightedResult": "Nota ponderada",
+        "verdict": "Veredicto",
+        "score": "Puntaje",
+        "effectiveWeight": "Peso efectivo",
+        "contribution": "Aporte",
+        "minimum": "Mínimo",
+        "noMinimum": "Sin mínimo",
+        "minimumMet": "cumplido",
+        "minimumFailed": "no alcanzado",
+        "reason": {
+          "passed": "La nota alcanza el umbral y se cumplen los mínimos configurados.",
+          "belowThreshold": "La nota queda por debajo del umbral para aprobar.",
+          "minimumNotMet": "La nota alcanza el umbral, pero no se cumple un mínimo por evaluación.",
+          "combinedFailure": "La nota queda por debajo del umbral y tampoco se cumple un mínimo por evaluación.",
+          "allNotApplicable": "No hay evaluaciones aplicables en este caso, así que no se puede calcular una nota.",
+          "unknown": "No se pudo determinar el resultado de este caso."
+        },
+        "fixPlanFirst": "Corregí los problemas del plan antes de iniciar la simulación.",
+        "scorePrecision": "El puntaje admite hasta 12 decimales.",
+        "scoreHint": "Hasta 12 decimales; los criterios de IA requieren un entero."
+      }
     }
   },
   "challengeProvisioning": {
@@ -23749,7 +23946,9 @@
         "unfeature": "Quitar destacado",
         "share": "Compartir",
         "shareCopied": "Copiamos el enlace de la publicación.",
-        "shareFailed": "No se pudo copiar el enlace. Copialo desde la barra de direcciones."
+        "shareFailed": "No se pudo copiar el enlace. Copialo desde la barra de direcciones.",
+        "images": "Imágenes de la publicación",
+        "files": "Archivos de la publicación"
       },
       "search": {
         "label": "Buscar en el foro",
@@ -24494,6 +24693,15 @@
           "loading": "Cargando vista previa",
           "error": "No se pudo mostrar {{ filename }}. Probá descargarla.",
           "thumbnailError": "Sin vista previa"
+        },
+        "text": {
+          "copy": "Copiar",
+          "copyAria": "Copiar el contenido de {{ filename }}",
+          "copied": "Copiado",
+          "copyError": "No se pudo copiar. Descargá el archivo para usar su contenido.",
+          "loading": "Cargando el contenido del archivo",
+          "error": "No se pudo mostrar el contenido del archivo. Probá descargarlo.",
+          "truncated": "El archivo pesa más de 1 MB: solo se muestra el comienzo. Descargalo para verlo completo."
         }
       },
       "errors": {
@@ -24572,6 +24780,8 @@
         "add": "Comentar",
         "toggleAria": "Comentar. Comentarios: {{ count }}",
         "countAria": "Comentarios: {{ count }}",
+        "toggleConversationAria": "Comentar. Respuestas y comentarios: {{ count }}",
+        "countConversationAria": "Respuestas y comentarios: {{ count }}",
         "listLabel": "Comentarios",
         "deleted": "Comentario eliminado",
         "hidden": "Comentario oculto por moderación",
