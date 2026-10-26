@@ -141,6 +141,22 @@ export class CohortAiCreditsPageComponent {
   readonly canRetry = canRetryCourseCredits;
   /** Main indicators; reserved credits are secondary detail (held, not consumed). */
   readonly balanceKeys = ['allocated', 'consumed', 'available'] as const;
+  readonly pool = this.service.poolResource(this.context.query);
+  readonly poolReady = computed(() => {
+    const pool = this.pool.value();
+    return (
+      !this.pool.error() &&
+      !this.pool.isLoading() &&
+      pool?.configured === true &&
+      pool.courseCohortId === this.context.query()?.cohortId &&
+      pool.unit === 'CREDITS' &&
+      pool.policyVersion === 'CREDITS_V1' &&
+      typeof pool.distributableCredits === 'string' &&
+      /^[0-9]+$/.test(pool.distributableCredits) &&
+      !!pool.total &&
+      /^-?[0-9]+$/.test(pool.total.credits)
+    );
+  });
   readonly summary = this.service.summaryResource(this.context.query);
   private readonly retained = signal<
     { query: CourseCreditQuery; data: ProfessorCreditSummary } | undefined
@@ -375,6 +391,7 @@ export class CohortAiCreditsPageComponent {
   }
   /** Invalidate even an in-flight read that may have started before the write succeeded. */
   refreshAfterWrite(): void {
+    this.pool.reload();
     this.seenBalance = undefined;
     this.pendingStudentRefresh.set(undefined);
     this.summary.reload();

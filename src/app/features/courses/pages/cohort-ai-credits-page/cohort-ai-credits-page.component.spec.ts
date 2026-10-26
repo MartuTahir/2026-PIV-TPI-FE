@@ -82,9 +82,27 @@ describe('CohortAiCreditsPageComponent', () => {
     http.verify({ ignoreCancelled: true });
     params.complete();
   });
+  function flushPool(): void {
+    for (const req of http.match(request => request.url.endsWith('/ai-budget/credits'))) {
+      req.flush({
+        course_cohort_id: cohort().id,
+        unit: 'CREDITS',
+        policy_version: 'CREDITS_V1',
+        configured: true,
+        version: 1,
+        as_of: '2026-10-26T00:00:00Z',
+        total: { credits: '1000', exact_credits: '1000' },
+        allocated: { credits: '0', exact_credits: '0' },
+        committed_outside_allocations: { credits: '0', exact_credits: '0' },
+        available: { credits: '1000', exact_credits: '1000' },
+        distributable_credits: '1000',
+      });
+    }
+  }
   function tick(): void {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
+    flushPool();
   }
   async function settle(): Promise<void> {
     await fixture.whenStable();
@@ -341,7 +359,9 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     request(BASE).flush({}, { status: 403, statusText: 'Denied' });
     await settle();
-    expect((fixture.nativeElement as HTMLElement).querySelector('app-credit-amount')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.course-balance app-credit-amount'),
+    ).toBeNull();
     expect(text()).toContain('No tenés permiso para hacer esto.');
   });
   it.each([403, 503])(

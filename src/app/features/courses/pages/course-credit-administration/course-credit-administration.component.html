@@ -2,34 +2,51 @@
   @if (!canWrite()) {
     <generic-callout tone="info">{{ t('readOnly') }}</generic-callout>
   } @else {
+    @if (pending()) {
+      <generic-callout tone="warning" role="status">
+        <p>{{ t('uncertain') }}</p>
+        <p>{{ confirmation() }}</p>
+        <generic-button variant="secondary" [disabled]="!ready()" (click)="retry()">
+          {{ t('retryOperation') }}
+        </generic-button>
+      </generic-callout>
+    }
     <form [attr.aria-busy]="saving()" (submit)="$event.preventDefault(); review()">
-      <fieldset class="recipients" [disabled]="!ready()">
+      <fieldset class="recipients" [disabled]="!editable()">
         <legend class="recipients-label">{{ t('recipients') }}</legend>
         <generic-checkbox
           [label]="t('allStudents', { count: students().length })"
           [checked]="allSelected()"
-          [disabled]="!ready() || !students().length"
+          [disabled]="!editable() || !students().length || students().length > 500"
           (checkedChange)="toggleAll($event)"
         />
         <generic-input
           [label]="t('search')"
           [placeholder]="t('searchPlaceholder')"
           [(value)]="query"
-          [disabled]="!ready() || allSelected()"
+          [disabled]="!editable() || allSelected()"
         />
-        @if (query().trim() && !allSelected()) {
+        @if (!allSelected()) {
           <div class="matches" role="group" [attr.aria-label]="t('search')">
             @for (student of shownMatches(); track student.id) {
               <generic-checkbox
                 [label]="student.name"
                 [checked]="isSelected(student.id)"
+                [disabled]="!editable() || (!isSelected(student.id) && recipients().length >= 500)"
                 (checkedChange)="toggle(student.id, $event)"
               />
             } @empty {
               <p class="note">{{ t('noMatches') }}</p>
             }
-            @if (hiddenMatches()) {
-              <p class="note">{{ t('moreMatches', { count: hiddenMatches() }) }}</p>
+            @if (matchCount() > matchPageSize) {
+              <generic-pagination
+                [page]="matchPage()"
+                (pageChange)="matchPage.set($event)"
+                [total]="matchCount()"
+                [pageSize]="matchPageSize"
+                [pageSizeOptions]="[]"
+                [noun]="t('recipients')"
+              />
             }
           </div>
         }
@@ -71,18 +88,11 @@
         }
       </fieldset>
       <div class="fields">
-        <generic-select
-          [label]="t('operation')"
-          [options]="modeOptions()"
-          [value]="mode()"
-          (valueChange)="mode.set($event === 'topUp' ? 'topUp' : 'allocation')"
-          [disabled]="!ready()"
-        />
         <generic-input
           [label]="t('amount')"
           [(value)]="credits"
           [hint]="amountError() ? '' : t('amountHint')"
-          [disabled]="!ready()"
+          [disabled]="!editable()"
           [required]="true"
           [error]="amountError()"
         />
@@ -90,11 +100,11 @@
           [label]="t('reason')"
           [error]="reasonError()"
           [(value)]="reason"
-          [disabled]="!ready()"
+          [disabled]="!editable()"
           [required]="mode() === 'topUp'"
         />
       </div>
-      <p>{{ t(mode() === 'topUp' ? 'topUpHint' : 'allocationHint') }}</p>
+      <p>{{ t('incrementHint') }}</p>
       @if (!rosterComplete()) {
         <p role="status">{{ t('incomplete') }}</p>
       }
@@ -104,7 +114,7 @@
       @if (success()) {
         <p role="status">{{ t('success') }}</p>
       }
-      <generic-button type="submit" variant="primary" [disabled]="!ready() || !valid()">
+      <generic-button type="submit" variant="primary" [disabled]="!editable() || !valid()">
         {{ t(saving() ? 'saving' : 'review') }}
       </generic-button>
     </form>
@@ -116,6 +126,6 @@
   [message]="confirmation()"
   [confirmLabel]="t('confirm')"
   [cancelLabel]="'courses.aiConsumption.cancel' | t"
-  [destructive]="mode() === 'allocation'"
+  [destructive]="true"
   (confirmed)="save()"
 />

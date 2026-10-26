@@ -14,6 +14,7 @@ import { CourseCreditAdministrationComponent } from './course-credit-administrat
 describe('CourseCreditAdministrationComponent', () => {
   let fixture: ComponentFixture<CourseCreditAdministrationComponent>;
   const commands = {
+    pending: vi.fn(() => undefined as CourseCreditCommand | undefined),
     execute: vi.fn((_command: CourseCreditCommand) => of({ policyVersion: 'CREDITS_V1' })),
   };
   async function create(): Promise<void> {
@@ -36,6 +37,7 @@ describe('CourseCreditAdministrationComponent', () => {
     ]);
     fixture.componentRef.setInput('canWrite', true);
     fixture.componentRef.setInput('rosterComplete', true);
+    fixture.componentRef.setInput('poolReady', true);
     fixture.detectChanges();
   }
   function draft(): CourseCreditAdministrationComponent {
@@ -48,6 +50,7 @@ describe('CourseCreditAdministrationComponent', () => {
   }
   beforeEach(() => {
     vi.clearAllMocks();
+    commands.pending.mockReturnValue(undefined);
     commands.execute.mockReturnValue(of({ policyVersion: 'CREDITS_V1' }));
   });
   it('takes only active recipients, can choose all of them and says when none is chosen', async () => {
@@ -103,6 +106,7 @@ describe('CourseCreditAdministrationComponent', () => {
   it('sends an allocation without comments, but asks for them in a top-up', async () => {
     await create();
     const page = draft();
+    page.mode.set('allocation');
     page.reason.set('');
     fixture.detectChanges();
     expect(page.valid()).toBe(true);
@@ -126,7 +130,7 @@ describe('CourseCreditAdministrationComponent', () => {
       subjectId: 'teacher',
       cohortId: 'course',
       studentIds: ['a'],
-      mode: 'allocation',
+      mode: 'topUp',
       credits: '50000',
       reason: 'Authorized allocation',
     });
@@ -156,44 +160,66 @@ describe('CourseCreditAdministrationComponent', () => {
     await fixture.whenStable();
     expect(page.success()).toBe(false);
   });
-  it('offers a top-up only for one student and drops a drafted one when a second is chosen', async () => {
-    await create();
-    const page = draft();
-    const modes = (): string[] => page.modeOptions().map(option => option.value);
-    expect(modes()).toEqual(['allocation', 'topUp']);
-    page.mode.set('topUp');
-    fixture.detectChanges();
-    page.toggle('b', true);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(modes()).toEqual(['allocation']);
-    expect(page.mode()).toBe('allocation');
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('un alumno por vez');
-  });
-  it('assigns the same absolute total to all active recipients but restricts top-ups to one', async () => {
+  it('confirms an incremental bulk with an exact total and reason', async () => {
     await create();
     const page = draft();
     page.toggleAll(true);
     page.review();
+    expect(page.mode()).toBe('topUp');
+    expect(page.confirmation()).toContain('100.000');
+    expect(page.confirmation()).toContain('Authorized allocation');
     page.save();
     expect(commands.execute.mock.calls[0]?.[0]).toMatchObject({
       studentIds: ['a', 'b'],
-      mode: 'allocation',
+      mode: 'topUp',
     });
-    commands.execute.mockClear();
-    // The success cleared the form: the top-up is a new draft for everyone.
-    draft();
-    page.toggleAll(true);
-    page.mode.set('topUp');
+  });
+  it('pages through every search match', async () => {
+    await create();
+    fixture.componentRef.setInput(
+      'students',
+      Array.from({ length: 19 }, (_, i) => ({ id: String(i), name: 'Ana ' + i })),
+    );
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.query.set('Ana');
+    fixture.detectChanges();
+    page.matchPage.set(2);
+    expect(page.shownMatches()).toHaveLength(3);
+    page.toggle('18', true);
+    expect(page.recipients()).toEqual(['18']);
+  });
+  it('locks editing and retries the immutable pending payload after navigation', async () => {
+    const pending: CourseCreditCommand = {
+      subjectId: 'teacher',
+      cohortId: 'course',
+      studentIds: ['b'],
+      mode: 'topUp',
+      credits: '10',
+      reason: 'Original',
+    };
+    commands.pending.mockReturnValue(pending);
+    await create();
+    const page = fixture.componentInstance;
+    page.credits.set('9990');
+    page.reason.set('Changed');
+    page.toggle('a', true);
+    expect(page.editable()).toBe(false);
+    expect(page.recipients()).toEqual([]);
+    page.review();
+    expect(page.confirming()).toBe(false);
+    page.retry();
+    page.save();
+    expect(commands.execute).toHaveBeenCalledWith(pending);
+  });
+  it('blocks new writes without an authoritative configured pool', async () => {
+    await create();
+    const page = draft();
+    fixture.componentRef.setInput('poolReady', false);
+    fixture.detectChanges();
     page.review();
     page.save();
-    expect(page.valid()).toBe(false);
-    expect(page.topUpTooMany()).toBe(true);
     expect(commands.execute).not.toHaveBeenCalled();
-    page.selected.set(['b']);
-    page.review();
-    page.save();
-    expect(commands.execute.mock.calls[0]?.[0]).toMatchObject({ studentIds: ['b'], mode: 'topUp' });
   });
   it('blocks writes after a permission loss or incomplete roster', async () => {
     await create();

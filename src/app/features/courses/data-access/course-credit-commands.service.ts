@@ -3,8 +3,6 @@ import { Injectable, inject, signal } from '@angular/core';
 
 import { type Observable, tap, throwError, catchError, finalize } from 'rxjs';
 
-import type { CreditBulkTopUpResult, CreditTopUpResult } from './course-ai-credit.models';
-
 import { errorBody } from '../../../core/http/user-error-message';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';

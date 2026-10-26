@@ -19,6 +19,42 @@
       [description]="'aiCredits.errors.authentication' | t"
     />
   } @else {
+    <section aria-labelledby="pool-title">
+      <h2 id="pool-title">{{ 'courseAiCredits.pool.title' | t }}</h2>
+      @if (pool.error(); as error) {
+        <app-error-state
+          [title]="'aiCredits.errors.title' | t"
+          [description]="errorMessage(error)"
+          [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+          (retry)="pool.reload()"
+        />
+      } @else if (pool.isLoading()) {
+        <p role="status">{{ 'aiCredits.loading' | t }}</p>
+      } @else if (pool.value(); as budget) {
+        <div class="balance-metrics">
+          <app-credit-amount
+            [label]="'courseAiCredits.pool.total' | t"
+            [amount]="budget.total ?? null"
+            [exactOnlyWhenFractional]="true"
+          />
+          <app-credit-amount
+            [label]="'courseAiCredits.pool.distributable' | t"
+            [amount]="
+              budget.distributableCredits === undefined || budget.distributableCredits === null
+                ? null
+                : {
+                    credits: budget.distributableCredits,
+                    exactCredits: budget.distributableCredits,
+                  }
+            "
+            [exactOnlyWhenFractional]="true"
+          />
+        </div>
+        @if (!budget.configured) {
+          <p role="status">{{ 'courseAiCredits.pool.unconfigured' | t }}</p>
+        }
+      }
+    </section>
     <section class="course-balance" aria-labelledby="course-balance-title">
       <div class="section-head">
         <h2 id="course-balance-title">{{ 'courseAiCredits.balance.title' | t }}</h2>
@@ -90,6 +126,7 @@
       [scope]="context.query()"
       [students]="allocationStudents()"
       [canWrite]="context.canWrite()"
+      [poolReady]="poolReady()"
       [rosterComplete]="!roster.error() && roster.value()?.complete === true"
       (saved)="refreshAfterWrite()"
     />

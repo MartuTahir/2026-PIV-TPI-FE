@@ -26725,19 +26725,19 @@
       "refreshFailed": "No pudimos actualizar los créditos. Se muestran los últimos datos obtenidos."
     },
     "administration": {
-      "title": "Administrar créditos",
+      "title": "Agregar Créditos",
       "allocation": "Asignar total",
       "topUp": "Sumar recarga",
       "operation": "Operación",
-      "amount": "Cantidad de créditos",
+      "amount": "Créditos a agregar por alumno",
       "amountHint": "Ingresá un entero positivo múltiplo de 10, de hasta 13 dígitos y sin separadores. Ejemplo: 50000.",
       "reason": "Comentarios",
       "allocationHint": "La asignación reemplaza el total asignado a cada destinatario. No se suma al saldo anterior.",
       "topUpHint": "La recarga suma esta cantidad a la asignación vigente del alumno.",
       "incomplete": "La administración requiere cargar la nómina completa. Reintentá su carga antes de continuar.",
       "readOnly": "Tenés permiso de consulta. La administración requiere un profesor con permiso de escritura.",
-      "review": "Revisar operación",
-      "confirm": "Confirmar",
+      "review": "Revisar recarga",
+      "confirm": "Agregar Créditos",
       "confirmAllocation": "Se fijará el total asignado en {{ credits }} créditos para {{ count }} alumno(s). Esto reemplaza su asignación anterior.",
       "confirmTopUp": "Se sumarán {{ credits }} créditos a la asignación vigente del alumno.",
       "success": "Operación confirmada. Se están actualizando los saldos de créditos.",
@@ -26753,16 +26753,26 @@
       "noneSelected": "Ningún alumno seleccionado.",
       "selectedCount": "{{ count }} alumno(s) seleccionado(s)",
       "clearSelection": "Quitar todos",
-      "allStudents": "Todos los alumnos activos ({{ count }})",
+      "allStudents": "Seleccionar todos los alumnos activos de la cohorte ({{ count }})",
       "search": "Buscar alumno",
       "searchPlaceholder": "Escribí un nombre",
       "noMatches": "Ningún alumno activo coincide con la búsqueda.",
       "moreMatches": "Hay {{ count }} más. Seguí escribiendo para acotar.",
       "allChosen": "Todos los alumnos activos seleccionados ({{ count }})",
       "moreSelected": "y {{ count }} más",
-      "remove": "Quitar a {{ name }}"
+      "remove": "Quitar a {{ name }}",
+      "incrementHint": "Se agrega la misma cantidad a cada alumno seleccionado. Seleccionar todos incluye toda la cohorte, sin importar la búsqueda o la página.",
+      "confirmIncrement": "{{ count }} destinatario(s) × {{ credits }} Créditos por alumno = {{ total }} Créditos. Motivo: {{ reason }}",
+      "uncertain": "Hay una operación pendiente de confirmación. Puede haberse aplicado. Reintentá la misma operación para recuperar su resultado; los destinatarios, el importe y el motivo quedan protegidos.",
+      "retryOperation": "Revisar y reintentar la misma recarga"
     },
-    "refresh": "Actualizar datos"
+    "refresh": "Actualizar datos",
+    "pool": {
+      "title": "Presupuesto del curso",
+      "total": "Presupuesto total en Créditos",
+      "distributable": "Créditos disponibles para repartir",
+      "unconfigured": "El presupuesto del curso todavía no está configurado. Las recargas no están disponibles."
+    }
   },
   "roadmapSetup": {
     "title": "Configurar roadmaps",

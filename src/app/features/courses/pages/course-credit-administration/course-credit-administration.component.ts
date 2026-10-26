@@ -19,7 +19,7 @@ import {
   GenericConfirmModal,
   GenericInput,
   GenericSectionCard,
-  GenericSelect,
+  GenericPagination,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -56,7 +56,7 @@ const MAX_CHIPS = 12;
     GenericConfirmModal,
     GenericInput,
     GenericSectionCard,
-    GenericSelect,
+    GenericPagination,
   ],
   templateUrl: './course-credit-administration.component.html',
   styleUrl: './course-credit-administration.component.css',
@@ -72,12 +72,18 @@ export class CourseCreditAdministrationComponent {
   readonly query = signal('');
   readonly canWrite = input(false);
   readonly rosterComplete = input(false);
+  readonly poolReady = input(false);
+  readonly pending = computed(() => {
+    const scope = this.scope();
+    return scope ? this.commands.pending(scope.subjectId, scope.cohortId) : undefined;
+  });
+  readonly editable = computed(() => this.ready() && !this.pending());
   readonly saved = output<void>();
   readonly i18n = inject(I18nPort);
   private readonly commands = inject(CourseCreditCommandsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly reviewed = signal<CourseCreditCommand | null>(null);
-  readonly mode = signal<CourseCreditCommand['mode']>('allocation');
+  readonly mode = signal<CourseCreditCommand['mode']>('topUp');
   readonly credits = signal('');
   readonly reason = signal('');
   readonly submitted = signal(false);
@@ -122,18 +128,10 @@ export class CourseCreditAdministrationComponent {
       });
     return this.submitted() && !this.recipients().length ? this.t('recipientRequired') : '';
   });
-  /**
-   * A top-up is offered only for one student: the service has no top-up for several yet, so it is
-   * hidden instead of announced.
-   */
-  readonly modeOptions = computed(() => [
-    { value: 'allocation', label: this.t('allocation') },
-    ...(this.recipients().length <= 1 ? [{ value: 'topUp', label: this.t('topUp') }] : []),
-  ]);
   /** Checked students that are still active, in roster order. */
   readonly recipients = computed(() => {
     const selected = new Set(this.selected());
-    return this.students()
+    return [...new Map(this.students().map(student => [student.id, student])).values()]
       .filter(student => selected.has(student.id))
       .map(student => student.id);
   });
@@ -145,9 +143,14 @@ export class CourseCreditAdministrationComponent {
     const term = searchableCreditName(this.query());
     return term
       ? this.students().filter(student => searchableCreditName(student.name).includes(term))
-      : [];
+      : this.students();
   });
-  readonly shownMatches = computed(() => this.matches().slice(0, MAX_MATCHES));
+  readonly matchPage = signal(0);
+  readonly matchCount = computed(() => this.matches().length);
+  readonly matchPageSize = MAX_MATCHES;
+  readonly shownMatches = computed(() =>
+    this.matches().slice(this.matchPage() * MAX_MATCHES, (this.matchPage() + 1) * MAX_MATCHES),
+  );
   readonly hiddenMatches = computed(() => this.matches().length - this.shownMatches().length);
   readonly allSelected = computed(
     () => this.students().length > 0 && this.recipients().length === this.students().length,
@@ -163,26 +166,47 @@ export class CourseCreditAdministrationComponent {
   readonly hiddenChips = computed(() =>
     this.allSelected() ? 0 : this.recipients().length - this.chips().length,
   );
-  /** A top-up reaches one student at a time. */
-  readonly topUpTooMany = computed(() => this.mode() === 'topUp' && this.recipients().length > 1);
+  /** Incremental top-ups support every selected active recipient. */
+
   readonly valid = computed(
     () =>
       isValidCreditAllocation(this.credits()) &&
       isValidCreditReason(this.reason(), this.mode()) &&
       this.recipients().length > 0 &&
-      this.recipients().length <= CREDIT_COMMAND_LIMITS.recipients &&
-      !this.topUpTooMany(),
+      this.recipients().length <= CREDIT_COMMAND_LIMITS.recipients,
   );
   readonly ready = computed(
-    () => this.canWrite() && this.rosterComplete() && !!this.scope() && !this.saving(),
+    () =>
+      this.canWrite() &&
+      this.rosterComplete() &&
+      (this.poolReady() || !!this.pending()) &&
+      !!this.scope() &&
+      !this.saving(),
   );
-  readonly confirmation = computed(() =>
-    this.t(this.mode() === 'topUp' ? 'confirmTopUp' : 'confirmAllocation', {
-      credits: this.credits(),
-      count: this.recipients().length,
-    }),
-  );
+  readonly confirmation = computed(() => {
+    const command = this.pending() ?? this.reviewed() ?? this.currentCommand();
+    if (!command || !isValidCreditAllocation(command.credits)) return '';
+    return this.t('confirmIncrement', {
+      credits: formatCreditDecimal(command.credits, this.i18n.locale()),
+      count: command.studentIds.length,
+      total: formatCreditDecimal(
+        (BigInt(command.credits) * BigInt(command.studentIds.length)).toString(),
+        this.i18n.locale(),
+      ),
+      reason: command.reason,
+    });
+  });
+  retry(): void {
+    const command = this.pending();
+    if (!command || !this.ready()) return;
+    this.reviewed.set(command);
+    this.confirming.set(true);
+  }
   constructor() {
+    effect(() => {
+      this.query();
+      this.matchPage.set(0);
+    });
     effect(() => {
       const scope = this.scope();
       if (!scope) return;
@@ -198,10 +222,6 @@ export class CourseCreditAdministrationComponent {
     });
     effect(() => {
       if (!this.ready()) this.confirming.set(false);
-    });
-    // Choosing a second student while a top-up is drafted turns it back into an allocation.
-    effect(() => {
-      if (this.topUpTooMany()) this.mode.set('allocation');
     });
     effect(() => {
       this.selected();
@@ -224,20 +244,23 @@ export class CourseCreditAdministrationComponent {
     return this.selected().includes(id);
   }
   toggle(id: string, checked: boolean): void {
+    if (!this.editable() || !this.students().some(student => student.id === id)) return;
     const others = this.selected().filter(selected => selected !== id);
     this.selected.set(checked ? [...others, id] : others);
   }
   toggleAll(checked: boolean): void {
-    this.selected.set(checked ? this.students().map(student => student.id) : []);
+    if (!this.editable()) return;
+    this.selected.set(checked ? [...new Set(this.students().map(student => student.id))] : []);
     // With everyone chosen there is nothing left to search: the search is cleared and disabled.
     if (checked) this.query.set('');
   }
   clearSelection(): void {
+    if (!this.editable()) return;
     this.selected.set([]);
   }
   review(): void {
     this.submitted.set(true);
-    if (this.ready() && this.valid()) {
+    if (this.editable() && this.valid()) {
       this.reviewed.set(this.currentCommand());
       this.confirming.set(true);
     }
@@ -263,8 +286,8 @@ export class CourseCreditAdministrationComponent {
       !scope ||
       !command ||
       !this.ready() ||
-      !this.valid() ||
-      JSON.stringify(command) !== JSON.stringify(this.currentCommand())
+      (!this.pending() &&
+        (!this.valid() || JSON.stringify(command) !== JSON.stringify(this.currentCommand())))
     )
       return;
     this.reviewed.set(null);
