@@ -38,9 +38,9 @@ export class AdminDashboardsService {
           from || to ? courses.filter(c => this.isCourseInRange(c, from, to)) : courses;
 
         const total = filtered.length;
-        const active = filtered.filter(c => (c.status as string) === 'ACTIVE').length;
-        const planned = filtered.filter(c => (c.status as string) === 'DRAFT').length;
-        const finished = filtered.filter(c => (c.status as string) === 'ARCHIVED').length;
+        const active = filtered.filter(c => c.status === 'ACTIVE').length;
+        const planned = filtered.filter(c => c.status === 'DRAFT').length;
+        const finished = filtered.filter(c => c.status === 'ARCHIVED').length;
 
         return {
           totalCourses: total,
@@ -109,7 +109,7 @@ export class AdminDashboardsService {
     if (to && start && start > to) {
       return false;
     }
-    if (from && !end && start && start < from && (c.status as string) === 'ARCHIVED') {
+    if (from && !end && start && start < from && c.status === 'ARCHIVED') {
       return false;
     }
     return true;
