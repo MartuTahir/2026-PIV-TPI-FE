@@ -6837,6 +6837,7 @@
     },
     "poll": {
       "open": "Create poll",
+      "tooltip": "Poll",
       "eyebrow": "Poll",
       "single": "One option",
       "multiple": "Several options",
@@ -6874,6 +6875,7 @@
     },
     "audio": {
       "open": "Record voice note",
+      "tooltip": "Record audio",
       "recorderLabel": "Voice note recorder",
       "idle": "Press Record to start. The browser will ask for the microphone.",
       "asking": "Waiting for microphone permission…",

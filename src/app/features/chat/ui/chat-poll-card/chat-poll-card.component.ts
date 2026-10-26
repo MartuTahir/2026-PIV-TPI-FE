@@ -8,14 +8,7 @@ import {
   output,
 } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericCheckbox,
-  GenericProgress,
-  GenericRadioGroup,
-  GenericRadioOption,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChatPoll } from '../../data-access/chat.models';
@@ -31,60 +24,46 @@ let nextPollCardId = 0;
 @Component({
   selector: 'app-chat-poll-card',
   standalone: true,
-  imports: [
-    GenericBadge,
-    GenericButton,
-    GenericCheckbox,
-    GenericProgress,
-    GenericRadioGroup,
-    TPipe,
-  ],
+  imports: [GenericBadge, GenericButton, TPipe],
   template: `
     <section class="poll" [attr.aria-labelledby]="questionId">
       <header class="poll__head">
-        <p class="poll__eyebrow">{{ 'chat.poll.eyebrow' | t }}</p>
         <h3 class="poll__question" [id]="questionId">{{ poll().question }}</h3>
-        <p class="poll__meta">
-          {{ (poll().selectionMode === 'SINGLE' ? 'chat.poll.single' : 'chat.poll.multiple') | t }}
-          · {{ 'chat.poll.voters' | t: { count: poll().totalVoters } }}
-          @if (closed()) {
-            <generic-badge tone="neutral" appearance="outline" size="sm">
-              {{ 'chat.poll.closed' | t }}
-            </generic-badge>
-          }
-        </p>
+        @if (closed()) {
+          <generic-badge tone="neutral" appearance="outline" size="sm">
+            {{ 'chat.poll.closed' | t }}
+          </generic-badge>
+        }
       </header>
 
-      @if (!closed()) {
-        @if (poll().selectionMode === 'SINGLE') {
-          <generic-radio-group
-            [name]="questionId + '-options'"
-            [label]="'chat.poll.optionsLabel' | t"
-            [options]="radioOptions()"
-            [value]="selection()[0]"
-            (valueChange)="pickSingle($event)"
-          />
-        } @else {
-          <fieldset class="poll__options" [disabled]="busy()">
-            <legend class="poll__legend">
-              {{ 'chat.poll.pickUpTo' | t: { max: poll().maxSelections } }}
-            </legend>
-            @for (option of poll().options; track option.optionId) {
-              <generic-checkbox
-                [label]="option.text"
-                [checked]="selection().includes(option.optionId)"
-                [disabled]="busy() || (!selection().includes(option.optionId) && full())"
-                (checkedChange)="toggle(option.optionId, $event)"
-              />
+      <ul class="poll__options" [attr.aria-label]="poll().question">
+        @for (option of poll().options; track option.optionId; let index = $index) {
+          <li class="poll__option" [attr.data-tone]="index % 6">
+            @if (!closed()) {
+              @if (poll().selectionMode === 'SINGLE') {
+                <!-- ui-kit#149: GenericRadioGroup is one fieldset, so the vote cannot sit beside its bar -->
+                <input
+                  class="poll__choice"
+                  type="radio"
+                  [name]="questionId + '-options'"
+                  [checked]="selection()[0] === option.optionId"
+                  [disabled]="busy()"
+                  [attr.aria-label]="option.text"
+                  (change)="pickSingle(option.optionId)"
+                />
+              } @else {
+                <!-- ui-kit#149: GenericCheckbox draws its own row, so the vote cannot sit beside its bar -->
+                <input
+                  class="poll__choice"
+                  type="checkbox"
+                  [checked]="selection().includes(option.optionId)"
+                  [disabled]="busy() || (!selection().includes(option.optionId) && full())"
+                  [attr.aria-label]="option.text"
+                  (change)="toggle(option.optionId, $any($event.target).checked)"
+                />
+              }
             }
-          </fieldset>
-        }
-      }
-
-      <ul class="poll__results" [attr.aria-label]="'chat.poll.results' | t">
-        @for (option of poll().options; track option.optionId) {
-          <li class="poll__result">
-            <span class="poll__result-text">
+            <span class="poll__label">
               {{ option.text }}
               @if (poll().myOptionIds.includes(option.optionId)) {
                 <generic-badge tone="primary" appearance="soft" size="sm">
@@ -92,15 +71,10 @@ let nextPollCardId = 0;
                 </generic-badge>
               }
             </span>
-            <generic-progress
-              size="sm"
-              [value]="option.votes"
-              [max]="poll().totalVoters || 1"
-              [label]="option.text"
-              [valueText]="resultText(option.votes)"
-              [showValue]="false"
-            />
-            <span class="poll__result-count">{{ resultText(option.votes) }}</span>
+            <span class="poll__meter" aria-hidden="true">
+              <span class="poll__fill" [style.width.%]="share(option.votes)"></span>
+            </span>
+            <span class="poll__count">{{ resultText(option.votes) }}</span>
           </li>
         }
       </ul>
@@ -150,19 +124,10 @@ let nextPollCardId = 0;
     }
 
     .poll__head {
-      display: grid;
-      gap: var(--space-1);
-    }
-
-    .poll__eyebrow,
-    .poll__meta {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-1);
-      margin: 0;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
+      align-items: baseline;
+      gap: var(--space-2);
     }
 
     .poll__question {
@@ -173,42 +138,80 @@ let nextPollCardId = 0;
 
     .poll__options {
       display: grid;
-      gap: var(--space-1);
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-
-    .poll__legend {
-      margin-bottom: var(--space-1);
-      padding: 0;
-      font-size: var(--fs-small);
-    }
-
-    .poll__results {
-      display: grid;
       gap: var(--space-2);
       margin: 0;
       padding: 0;
       list-style: none;
     }
 
-    .poll__result {
+    .poll__option {
       display: grid;
-      gap: var(--space-1);
+      grid-template-columns: auto minmax(4.5rem, 0.8fr) minmax(3.5rem, 1.2fr) auto;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
     }
 
-    .poll__result-text {
+    .poll__option:not(:has(.poll__choice)) {
+      grid-template-columns: minmax(4.5rem, 0.8fr) minmax(3.5rem, 1.2fr) auto;
+    }
+
+    .poll__choice {
+      width: 1rem;
+      height: 1rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      accent-color: var(--poll-tone, var(--tpi-primary));
+    }
+
+    .poll__label {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: var(--space-1);
+      min-width: 0;
       overflow-wrap: anywhere;
     }
 
-    .poll__result-count {
+    .poll__meter {
+      height: 0.45rem;
+      overflow: hidden;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--tpi-text) 14%, transparent);
+    }
+
+    .poll__fill {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--poll-tone, var(--tpi-primary));
+    }
+
+    .poll__option[data-tone='0'] {
+      --poll-tone: #38bdf8;
+    }
+    .poll__option[data-tone='1'] {
+      --poll-tone: #f59e0b;
+    }
+    .poll__option[data-tone='2'] {
+      --poll-tone: #a78bfa;
+    }
+    .poll__option[data-tone='3'] {
+      --poll-tone: #34d399;
+    }
+    .poll__option[data-tone='4'] {
+      --poll-tone: #fb7185;
+    }
+    .poll__option[data-tone='5'] {
+      --poll-tone: #facc15;
+    }
+
+    .poll__count {
       color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
+      font-size: var(--fs-micro);
+      white-space: nowrap;
     }
 
     .poll__actions {
@@ -241,14 +244,6 @@ export class ChatPollCardComponent {
   /** A multiple-choice poll took as many options as it allows. */
   readonly full = computed(() => this.selection().length >= this.poll().maxSelections);
 
-  readonly radioOptions = computed<GenericRadioOption[]>(() =>
-    this.poll().options.map(option => ({
-      value: option.optionId,
-      label: option.text,
-      disabled: this.busy(),
-    })),
-  );
-
   /** A valid choice that differs from the vote already counted. */
   readonly canVote = computed(() => {
     const picked = this.selection();
@@ -273,8 +268,12 @@ export class ChatPollCardComponent {
 
   /** "3 votos (60 %)": the count and the share, readable without the bar. */
   resultText(votes: number): string {
+    return this.i18n.t('chat.poll.result', { count: votes, percent: this.share(votes) });
+  }
+
+  /** Share of the votes, from 0 to 100. An empty poll draws no fill. */
+  share(votes: number): number {
     const total = this.poll().totalVoters;
-    const percent = total > 0 ? Math.round((votes / total) * 100) : 0;
-    return this.i18n.t('chat.poll.result', { count: votes, percent });
+    return total > 0 ? Math.round((votes / total) * 100) : 0;
   }
 }

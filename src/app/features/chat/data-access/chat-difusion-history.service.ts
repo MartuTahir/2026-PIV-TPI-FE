@@ -177,10 +177,12 @@ export class ChatDifusionHistoryService {
     return this.chat.createBroadcast({ name, body, recipients }, idempotencyKey).pipe(
       tap(created => {
         const summary = summaryOf(created.message);
+        const echoed = created.name?.trim() ?? '';
+        const storedName = !echoed || echoed === body.trim() ? name : echoed;
         this.itemsState.update(items => [
           {
             broadcastId: created.broadcastId,
-            name: created.name,
+            name: storedName,
             createdAt: created.createdAt,
             recipientCount: created.recipientCount,
             courseNames: created.courseNames ?? [],
@@ -195,7 +197,7 @@ export class ChatDifusionHistoryService {
         this.threadFailedState.set(false);
         this.threadState.set({
           broadcastId: created.broadcastId,
-          name: created.name,
+          name: storedName,
           courseNames: created.courseNames ?? [],
           recipients,
           messageCount: 1,

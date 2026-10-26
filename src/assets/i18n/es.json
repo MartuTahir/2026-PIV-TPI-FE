@@ -6837,6 +6837,7 @@
     },
     "poll": {
       "open": "Crear encuesta",
+      "tooltip": "Encuesta",
       "eyebrow": "Encuesta",
       "single": "Una opción",
       "multiple": "Varias opciones",
@@ -6874,6 +6875,7 @@
     },
     "audio": {
       "open": "Grabar nota de voz",
+      "tooltip": "Grabar audio",
       "recorderLabel": "Grabadora de nota de voz",
       "idle": "Tocá Grabar para empezar. El navegador te va a pedir el micrófono.",
       "asking": "Esperando el permiso del micrófono…",

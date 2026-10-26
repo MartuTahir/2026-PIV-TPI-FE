@@ -426,6 +426,7 @@ export class DirectConversationPageComponent {
       displayMessage: message.displayMessage,
       replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
       reported: reportedIds.has(message.id || message.clientMessageId),
+      conductBlock: message.conductBlock === true,
       review: reportedIds.has(message.id || message.clientMessageId)
         ? clearedIds.has(message.id || message.clientMessageId)
           ? 'cleared'

@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -147,6 +148,7 @@ export class ChatPanelPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  private readonly overlays = inject(OverlayContainer);
 
   readonly isAdmin = computed(() => this.data.actorRole() === 'ADMIN');
   readonly isProfessor = computed(() => this.data.actorRole() === 'PROFESSOR');
@@ -491,6 +493,7 @@ export class ChatPanelPageComponent {
     });
 
     this.destroyRef.onDestroy(() => {
+      this.releaseOverlays();
       const dialog = this.expandedDialog()?.nativeElement;
       if (!dialog?.open || typeof dialog.close !== 'function') return;
       dialog.close();
@@ -645,13 +648,27 @@ export class ChatPanelPageComponent {
    * Opens the broadcast from the small panel. The compose form needs the room of the full-screen
    * view, so the panel expands straight onto it.
    */
-  /** Opens or closes the full-screen chat and keeps the popover from dismissing it. */
+  /**
+   * Opens or closes the full-screen chat. The dropdown stays mounted while the dialog is open
+   * (the dialog belongs to it) but is hidden; closing the dialog closes the dropdown too.
+   */
   setExpanded(open: boolean): void {
     this.expanded.set(open);
     this.expandedChange.emit(open);
+    if (open) {
+      this.hideDropdown();
+      return;
+    }
+    this.state.close();
   }
 
-  /** Escape closes the full screen and leaves the messages dropdown in place. */
+  /** The dropdown stays mounted (it owns the dialog) but must leave the screen. */
+  private hideDropdown(): void {
+    const host = this.document.querySelector('.chat-panel-host');
+    host?.closest('.cdk-overlay-pane')?.classList.add('chat-dropdown-hidden');
+  }
+
+  /** Escape closes the full screen and the dropdown that opened it. */
   onExpandedCancel(event: Event): void {
     event.preventDefault();
     this.setExpanded(false);
@@ -662,12 +679,29 @@ export class ChatPanelPageComponent {
     this.setExpanded(true);
   }
 
+  /**
+   * Reply and report open in a CDK overlay on `document.body`. A modal dialog paints above
+   * that layer, so while the full-screen chat is open those menus have to live inside it.
+   */
+  private parkOverlays(dialog: HTMLDialogElement): void {
+    const container = this.overlays.getContainerElement();
+    if (container.parentElement !== dialog) dialog.appendChild(container);
+  }
+
+  /** Puts the overlay layer back on the page once the full-screen chat is gone. */
+  private releaseOverlays(): void {
+    const container = this.overlays.getContainerElement();
+    const body = this.document.body;
+    if (body && container.parentElement !== body) body.appendChild(container);
+  }
+
   private syncExpandedDialog(dialog: HTMLDialogElement, open: boolean): void {
     const body = this.document.body;
     if (open) {
       if (body && dialog.parentElement !== body) {
         body.appendChild(dialog);
       }
+      this.parkOverlays(dialog);
       if (dialog.open) return;
       if (typeof dialog.showModal !== 'function') {
         dialog.setAttribute('open', '');
@@ -680,6 +714,7 @@ export class ChatPanelPageComponent {
       }
       return;
     }
+    this.releaseOverlays();
     if (!dialog.open) return;
     if (typeof dialog.close !== 'function') {
       dialog.removeAttribute('open');
@@ -894,7 +929,9 @@ export class ChatPanelPageComponent {
       !this.difusionSending() &&
       !this.difusionThreadLoading() &&
       // A campaign that failed to open may leave the previous audience checked.
-      !this.difusionThreadFailed(),
+      !this.difusionThreadFailed() &&
+      // A new campaign is stored under the name the person typed, never under the message.
+      (this.difusionThread() !== null || this.difusionName().trim().length > 0),
   );
 
   initials(name: string): string {
@@ -1040,8 +1077,7 @@ export class ChatPanelPageComponent {
       );
       return;
     }
-    const typedName = this.difusionName().trim();
-    const name = (typedName.length > 0 ? typedName : message.slice(0, 40)).trim();
+    const name = this.difusionName().trim();
     const recipients = this.selectedDifusionRecipients();
     if (!name || recipients.length === 0) return;
     const key = this.difusionCreateKey() ?? crypto.randomUUID();

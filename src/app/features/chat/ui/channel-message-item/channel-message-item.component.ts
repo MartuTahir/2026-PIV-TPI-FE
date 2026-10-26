@@ -75,6 +75,8 @@ export interface CourseChannelMessage {
   readonly reported?: boolean;
   /** pending while moderation decides; cleared once the message is allowed to stand. */
   readonly review?: 'pending' | 'cleared';
+  /** Removed after a report. The red notice replaces the original text. */
+  readonly conductBlock?: boolean;
   /** When the message was sent, so a later read can mark it visto. */
   readonly createdAt?: string;
   /** `POLL` or `AUDIO` when the line is not plain text. */
@@ -164,21 +166,11 @@ export interface CourseChannelMessage {
             {{ 'chat.mentions.highlighted' | t }}
           </generic-badge>
         }
-        @if (isReviewed()) {
-          <span
-            class="message__reviewed"
-            role="img"
-            [attr.title]="'chat.channel.statusReviewed' | t"
-            [attr.aria-label]="'chat.channel.statusReviewed' | t"
-          >
-            ✓
-          </span>
-        }
       </div>
       @if (isBlocked()) {
         <p class="message__text">
           {{
-            message().reported
+            isConductBlock()
               ? ('chat.channel.blockedByNorms' | t)
               : message().displayMessage ||
                 ((message().from === 'me'
@@ -293,10 +285,31 @@ export interface CourseChannelMessage {
         </div>
       }
     </article>
+    @if (isReviewed()) {
+      <span
+        class="message__reviewed"
+        role="img"
+        [attr.title]="'chat.channel.statusReviewed' | t"
+        [attr.aria-label]="'chat.channel.statusReviewed' | t"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path
+            d="M5 12.5 10 17.5 19 7"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </span>
+    }
   `,
   styles: `
     :host {
       display: flex;
+      align-items: center;
+      gap: 0.35rem;
       width: 100%;
       min-width: 0;
       max-width: 100%;
@@ -494,9 +507,11 @@ export interface CourseChannelMessage {
     }
 
     .message__reviewed {
-      color: var(--tpi-success);
-      font-weight: 800;
-      line-height: 1;
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      color: var(--tpi-success, #22c55e);
+      line-height: 0;
     }
 
     /* The answered message above the text, as in a messaging app: a bar, its author and two lines. */
@@ -677,6 +692,13 @@ export class ChannelMessageItemComponent {
   );
 
   readonly isBlocked = computed(() => this.message().status === 'BLOCKED');
+
+  /** A report (or the moderation that followed it) took the message down. */
+  readonly isConductBlock = computed(
+    () =>
+      this.isBlocked() &&
+      (this.message().reported === true || this.message().conductBlock === true),
+  );
 
   readonly isPending = computed(() => this.message().status === 'PENDING_REVIEW');
 

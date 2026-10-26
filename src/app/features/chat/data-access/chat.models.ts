@@ -752,6 +752,8 @@ export interface LocalChatMessage {
    * Must never contain rule names, scores, severity, or internal triggers.
    */
   readonly displayMessage?: string;
+  /** Removed after a report: the bubble stays red with the conduct notice. */
+  readonly conductBlock?: boolean;
   /** Server timestamp when the block event was registered. */
   readonly blockedAt?: string;
   /** Error detail if network transport failed. */

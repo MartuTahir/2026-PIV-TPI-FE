@@ -310,25 +310,34 @@
                       [disabled]="difusionAudienceLocked()"
                       (checkedChange)="toggleDifusionRecipient(person.userId)"
                     />
-                    <span class="difusion-avatar" aria-hidden="true">
-                      {{ initials(person.name) }}
-                    </span>
-                    <span class="difusion-person-text">
-                      <span class="difusion-person-name">{{ person.name }}</span>
-                      <span class="difusion-person-role">
-                        {{
-                          person.role === 'PROFESSOR'
-                            ? ('chat.panel.role.professor' | t)
-                            : ('chat.panel.role.student' | t)
-                        }}
-                        @if (person.courseName) {
-                          · {{ person.courseName }}
-                        }
+                    <button
+                      genericButton
+                      variant="quiet"
+                      type="button"
+                      class="difusion-person-hit"
+                      [disabled]="difusionAudienceLocked()"
+                      (click)="toggleDifusionRecipient(person.userId)"
+                    >
+                      <span class="difusion-avatar" aria-hidden="true">
+                        {{ initials(person.name) }}
                       </span>
-                    </span>
-                    @if (person.courseTag) {
-                      <span class="difusion-tag">{{ person.courseTag }}</span>
-                    }
+                      <span class="difusion-person-text">
+                        <span class="difusion-person-name">{{ person.name }}</span>
+                        <span class="difusion-person-role">
+                          {{
+                            person.role === 'PROFESSOR'
+                              ? ('chat.panel.role.professor' | t)
+                              : ('chat.panel.role.student' | t)
+                          }}
+                          @if (person.courseName) {
+                            · {{ person.courseName }}
+                          }
+                        </span>
+                      </span>
+                      @if (person.courseTag) {
+                        <span class="difusion-tag">{{ person.courseTag }}</span>
+                      }
+                    </button>
                   </div>
                 </li>
               }
@@ -396,6 +405,7 @@
             } @else {
               <generic-input
                 class="difusion-name-field"
+                [label]="'chat.difusion.namePlaceholder' | t"
                 [placeholder]="'chat.difusion.namePlaceholder' | t"
                 [ariaLabel]="'chat.difusion.namePlaceholder' | t"
                 [value]="difusionName()"
@@ -634,20 +644,22 @@
         }
       </aside>
     }
+
+    <div class="difusion-confirm">
+      <generic-confirm-modal
+        [open]="difusionDeleteOpen()"
+        (openChange)="setDifusionDeleteOpen($event)"
+        [title]="'chat.difusion.deleteTitle' | t: { name: difusionToDelete()?.name ?? '' }"
+        [message]="'chat.difusion.deleteBody' | t"
+        [confirmLabel]="
+          (difusionDeleting() ? 'chat.difusion.deleting' : 'chat.difusion.deleteConfirm') | t
+        "
+        [cancelLabel]="'chat.difusion.cancel' | t"
+        [destructive]="true"
+        [closeOnConfirm]="false"
+        [confirmDisabled]="difusionDeleting()"
+        (confirmed)="confirmDeleteDifusion()"
+      />
+    </div>
   }
 </dialog>
-
-<generic-confirm-modal
-  [open]="difusionDeleteOpen()"
-  (openChange)="setDifusionDeleteOpen($event)"
-  [title]="'chat.difusion.deleteTitle' | t: { name: difusionToDelete()?.name ?? '' }"
-  [message]="'chat.difusion.deleteBody' | t"
-  [confirmLabel]="
-    (difusionDeleting() ? 'chat.difusion.deleting' : 'chat.difusion.deleteConfirm') | t
-  "
-  [cancelLabel]="'chat.difusion.cancel' | t"
-  [destructive]="true"
-  [closeOnConfirm]="false"
-  [confirmDisabled]="difusionDeleting()"
-  (confirmed)="confirmDeleteDifusion()"
-/>

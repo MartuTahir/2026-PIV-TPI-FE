@@ -625,7 +625,7 @@ export class ChatChannelStateService {
         if (id !== messageId) {
           return message;
         }
-        return { ...message, status: 'BLOCKED', moderationStatus: 'BLOCKED' };
+        return { ...message, status: 'BLOCKED', moderationStatus: 'BLOCKED', conductBlock: true };
       }),
     );
   }
@@ -687,6 +687,7 @@ export class ChatChannelStateService {
             status: 'BLOCKED',
             moderationStatus: 'BLOCKED',
             displayMessage: event.displayMessage,
+            conductBlock: true,
             blockedAt: event.timestamp,
           };
         }

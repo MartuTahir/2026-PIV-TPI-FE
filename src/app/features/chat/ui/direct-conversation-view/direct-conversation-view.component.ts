@@ -88,7 +88,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     <section class="conversation">
       <header class="conversation__header">
         <div class="conversation__identity">
-          <h2 class="conversation__title" [class.tpi-sr-only]="compact">{{ title() }}</h2>
+          <h2 class="conversation__title">{{ title() }}</h2>
           @if (peerTyping()) {
             <span class="conversation__typing" role="status">{{ 'chat.receipt.typing' | t }}</span>
           }
@@ -276,10 +276,25 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               type="button"
               [disabled]="composerLocked()"
               [attr.aria-label]="'chat.audio.open' | t"
+              [attr.title]="'chat.audio.tooltip' | t"
               [attr.aria-pressed]="recording()"
               (click)="recording.update(open => !open)"
             >
-              <generic-icon name="audio" [size]="18" />
+              <svg
+                class="conversation__mic"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                aria-hidden="true"
+              >
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M6 11a6 6 0 0 0 12 0" />
+                <path d="M12 17v3" />
+                <path d="M8 21h8" />
+              </svg>
             </button>
             <generic-button type="submit" [disabled]="!canSend()">
               {{ 'chat.teacherDirect.send' | t }}
@@ -411,15 +426,27 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     }
 
     :host(.conversation-compact) .conversation__title {
+      font-size: var(--fs-body);
+      line-height: 1.3;
+    }
+
+    /* The dropdown header already names the room, next to the close control. */
+    :host-context(.panel-conversation) .conversation__title {
       position: absolute;
       width: 1px;
       height: 1px;
       margin: -1px;
-      padding: 0;
       overflow: hidden;
       clip: rect(0 0 0 0);
       white-space: nowrap;
-      border: 0;
+    }
+
+    :host-context(.panel-conversation) .conversation__composer {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    :host-context(.panel-conversation) .conversation__actions {
+      grid-column: 1 / -1;
     }
 
     :host(.conversation-compact) .conversation__feed {
