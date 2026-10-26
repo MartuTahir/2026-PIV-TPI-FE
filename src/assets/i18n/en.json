@@ -6689,6 +6689,15 @@
         "hourUnit": "h",
         "minuteUnit": "min"
       }
+    },
+    "chests": {
+      "errors": {
+        "limitReached": "You have reached the purchase limit for this chest in this period.",
+        "versionConflict": "The chest was modified by another user. Reload the page to see the latest changes.",
+        "stateConflict": "The current chest status does not allow this action.",
+        "notFound": "The chest was not found or is no longer available.",
+        "insufficientFunds": "You do not have enough coins to purchase this chest."
+      }
     }
   },
   "chat": {

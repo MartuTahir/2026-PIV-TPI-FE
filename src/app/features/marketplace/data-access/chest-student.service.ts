@@ -1,0 +1,172 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import {
+  Observable,
+  catchError,
+  concat,
+  concatMap,
+  interval,
+  map,
+  of,
+  switchMap,
+  takeWhile,
+  throwError,
+  timeout,
+} from 'rxjs';
+
+import { API } from '../../../core/config/api.config';
+import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import {
+  ChestOrderDetail,
+  ChestOrderStatusEvent,
+  ChestPurchaseOrderResponse,
+  ChestPurchaseRequest,
+  ChestStudentView,
+  toChestOrderStatusEvent,
+} from './chest.models';
+import { OrderStatusStreamService } from './order-status-stream.service';
+import { isFinalOrderStatus } from './order-status.models';
+import { ORDER_POLL_INTERVAL_MS, ORDER_POLL_LIMIT } from './order-tracking.service';
+import { PURCHASE_REQUEST_TIMEOUT_MS } from './orders.service';
+
+export interface ChestOrderTrackingOptions {
+  readonly pollIntervalMs?: number;
+  readonly maxPollAttempts?: number;
+}
+
+/** The screens show their own error or toast for every call, so the interceptor stays quiet. */
+function quiet(): HttpContext {
+  return new HttpContext().set(SKIP_ERROR_TOAST, true);
+}
+
+/**
+ * Student service for course chests (US-12003 / US-12004):
+ * - Reads published chests as `httpResource` queries that stay idle without a courseId
+ * - Purchases chests with an idempotency key returning HTTP 202
+ * - Reuses the order status SSE stream and fallback polling to track the order
+ *   until its drawn prize is revealed and it reaches a final state.
+ */
+@Injectable({ providedIn: 'root' })
+export class ChestStudentService {
+  private readonly http = inject(HttpGenericService);
+  private readonly orderStream = inject(OrderStatusStreamService);
+
+  /** `GET /api/market/courses/{courseId}/catalog/chests`: published chests of the course. */
+  chests(
+    courseId: () => string | undefined,
+  ): HttpResourceRef<readonly ChestStudentView[] | undefined> {
+    return this.http.resource<readonly ChestStudentView[]>(() => {
+      const id = courseId();
+      if (!id) return undefined;
+      return {
+        url: API.marketStudentChests(id),
+        context: quiet(),
+      };
+    });
+  }
+
+  /** `GET /api/market/courses/{courseId}/catalog/chests/{chestId}`: single published chest with its prizes. */
+  chest(
+    courseId: () => string | undefined,
+    chestId: () => string | number | undefined,
+  ): HttpResourceRef<ChestStudentView | undefined> {
+    return this.http.resource<ChestStudentView>(() => {
+      const id = courseId();
+      const cid = chestId();
+      if (!id || cid == null) return undefined;
+      return {
+        url: API.marketStudentChest(id, cid),
+        context: quiet(),
+      };
+    });
+  }
+
+  /**
+   * Requests the purchase of a chest. Fails with an RxJS `TimeoutError` after 30s;
+   * retries must reuse the same idempotency key.
+   */
+  purchase(
+    courseId: string,
+    chestId: string | number,
+    request: ChestPurchaseRequest,
+  ): Observable<ChestPurchaseOrderResponse> {
+    return this.http
+      .post<ChestPurchaseOrderResponse, ChestPurchaseRequest>(
+        API.marketStudentChestPurchase(courseId, chestId),
+        request,
+        { context: quiet() },
+      )
+      .pipe(timeout(PURCHASE_REQUEST_TIMEOUT_MS));
+  }
+
+  /**
+   * Fetches the detail of a single order once (returns `ChestOrderDetail` with `drawnPrize`).
+   */
+  getOrder(orderId: string | number): Observable<ChestOrderDetail> {
+    return this.http.get<ChestOrderDetail>(
+      `/api/market/orders/${encodeURIComponent(String(orderId))}`,
+      { context: quiet() },
+    );
+  }
+
+  /**
+   * Polls `getOrder` until a final status is reached, mapping each read to `ChestOrderStatusEvent`.
+   * Emits the progress events and terminates immediately after emitting the final event.
+   */
+  pollOrder(
+    orderId: string | number,
+    intervalMs = ORDER_POLL_INTERVAL_MS,
+    maxAttempts = ORDER_POLL_LIMIT,
+  ): Observable<ChestOrderStatusEvent> {
+    const id = String(orderId);
+    let attempts = 0;
+
+    return concat(of(0), interval(intervalMs)).pipe(
+      concatMap(() => {
+        attempts++;
+        return this.getOrder(id);
+      }),
+      map(detail => toChestOrderStatusEvent(detail)),
+      takeWhile(event => !isFinalOrderStatus(event.status), true),
+      concatMap(event => {
+        if (!isFinalOrderStatus(event.status) && attempts >= maxAttempts) {
+          return throwError(
+            () => new Error(`Polling timed out after ${attempts} attempts for order ${id}`),
+          );
+        }
+        return of(event);
+      }),
+    );
+  }
+
+  /**
+   * Follows a chest purchase order from creation to resolution:
+   * 1. Listens to the SSE order status stream via `OrderStatusStreamService.watch(orderId)`.
+   * 2. If the SSE stream completes with `CONFIRMED` but `drawnPrize` is missing,
+   *    fetches the full order detail once so the drawn prize is guaranteed.
+   * 3. If the SSE stream fails or is closed, falls back transparently to bounded polling.
+   */
+  trackOrder(
+    orderId: string | number,
+    options: ChestOrderTrackingOptions = {},
+  ): Observable<ChestOrderStatusEvent> {
+    const id = String(orderId);
+    const pollIntervalMs = options.pollIntervalMs ?? ORDER_POLL_INTERVAL_MS;
+    const maxPollAttempts = options.maxPollAttempts ?? ORDER_POLL_LIMIT;
+
+    return this.orderStream.watch(id).pipe(
+      map(event => event as ChestOrderStatusEvent),
+      switchMap(event => {
+        if (event.status === 'CONFIRMED' && !event.drawnPrize) {
+          return this.getOrder(id).pipe(
+            map(detail => toChestOrderStatusEvent(detail)),
+            catchError(() => of(event)),
+          );
+        }
+        return of(event);
+      }),
+      catchError(() => this.pollOrder(id, pollIntervalMs, maxPollAttempts)),
+    );
+  }
+}

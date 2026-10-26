@@ -6689,6 +6689,15 @@
         "hourUnit": "h",
         "minuteUnit": "min"
       }
+    },
+    "chests": {
+      "errors": {
+        "limitReached": "Alcanzaste el límite de compras para este cofre en este período.",
+        "versionConflict": "El cofre fue modificado por otro usuario. Recargá la página para ver los cambios.",
+        "stateConflict": "El estado actual del cofre no permite realizar esta acción.",
+        "notFound": "El cofre no existe o ya no está disponible.",
+        "insufficientFunds": "No tenés suficientes monedas para comprar este cofre."
+      }
     }
   },
   "chat": {

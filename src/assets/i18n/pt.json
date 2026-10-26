@@ -6689,6 +6689,15 @@
         "hourUnit": "h",
         "minuteUnit": "min"
       }
+    },
+    "chests": {
+      "errors": {
+        "limitReached": "Você atingiu o limite de compras para este baú neste período.",
+        "versionConflict": "O baú foi modificado por outro usuário. Recarregue a página para ver as alterações.",
+        "stateConflict": "O estado atual do baú não permite realizar esta ação.",
+        "notFound": "O baú não existe ou não está mais disponível.",
+        "insufficientFunds": "Você não tem moedas suficientes para comprar este baú."
+      }
     }
   },
   "chat": {
