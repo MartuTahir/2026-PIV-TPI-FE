@@ -26,7 +26,6 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericBadge,
-  GenericCheckbox,
   GenericDisclosure,
   GenericPageLoading,
   GenericInput,
@@ -210,7 +209,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericButtonStyle,
     GenericCallout,
     GenericBadge,
-    GenericCheckbox,
     GenericDisclosure,
     GenericPageLoading,
     GenericSpinner,
@@ -700,21 +698,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 @if (draftFiles().length === 0) {
                   <p class="group-note" role="status">{{ 'practicalAuthoringV2.noFiles' | t }}</p>
                 }
-                @if (copilotSelectable()) {
-                  <p class="group-note" data-testid="explorer-copilot-hint">
-                    {{ 'practicalAuthoringCopilot.explorerHint' | t }}
-                  </p>
-                }
-                @if (copilotPreviewSelection(); as change) {
-                  <div class="explorer-change" data-testid="explorer-copilot-selection">
-                    <generic-checkbox
-                      [label]="change.path"
-                      [description]="copilotKindKey(change.operation) | t"
-                      [checked]="copilotSelectedPaths().has(change.path)"
-                      (checkedChange)="setCopilotChange(change.path, $event)"
-                    />
-                  </div>
-                }
                 <div class="tree-wrap">
                   @if (creationMode() || renameTarget()) {
                     @let mode = creationMode();
@@ -772,10 +755,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     [selectedPath]="selectedPath()"
                     [theme]="treeTheme()"
                     [statuses]="worktreeStatuses()"
-                    [selectableChangePaths]="copilotChangePaths()"
-                    [selectedChangePaths]="copilotSelectedList()"
                     (selected)="onTreeSelection($event)"
-                    (changeToggled)="toggleCopilotChange($event)"
                     (contextRequested)="openTreeContextMenu($event)"
                   />
                 </div>
@@ -831,7 +811,10 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                           {{ copilotKindKey(preview.operation) | t }}
                         </generic-badge>
                         <span class="diff-review-path">
-                          {{ 'practicalAuthoringCopilot.previewTitle' | t: { path: preview.path } }}
+                          {{ 'practicalAuthoringCopilot.previewTitle' | t }}
+                          <span class="sr-status" data-testid="copilot-preview-path">
+                            {{ preview.path }}
+                          </span>
                         </span>
                       </div>
                       <button
@@ -846,9 +829,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                         {{ 'practicalAuthoringCopilot.backToEditor' | t }}
                       </button>
                     </div>
-                    <p class="diff-review-hint">
-                      {{ 'practicalAuthoringCopilot.previewHint' | t }}
-                    </p>
                     <app-monaco-diff-editor
                       class="code-editor diff-review-editor"
                       [original]="preview.original"
@@ -906,6 +886,8 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   (reject)="rejectCopilotProposal()"
                   (selectAll)="selectAllCopilotChanges()"
                   (clearSelection)="clearCopilotChanges()"
+                  (fileIncludedChange)="setCopilotChange($event.path, $event.included)"
+                  (previewFile)="showCopilotPreview($event)"
                   (consultStatus)="consultCopilotDecision()"
                 />
               </aside>
@@ -1308,12 +1290,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       ? (this.copilotProposal()?.operations.map(change => change.path) ?? [])
       : [],
   );
-  /** Proposed change whose real GenericCheckbox the explorer shows for the previewed path. */
-  readonly copilotPreviewSelection = computed(() => {
-    if (!this.copilotSelectable()) return null;
-    const path = this.copilotPreviewPath();
-    return this.copilotProposal()?.operations.find(change => change.path === path) ?? null;
-  });
   /**
    * What the central diff shows: a proposed change, or a file the draft deleted
    * against the saved baseline. It never replaces the draft editor by itself.
@@ -3201,6 +3177,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.selectedFolder.set(path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
     this.openPaths.update(paths => (paths.includes(path) ? paths : [...paths, path]));
     this.copilotPreviewPath.set(null);
+  }
+
+  /**
+   * Shows one proposed file in the central diff from the copilot file list.
+   * @param path full proposal path, kept as the internal identity
+   */
+  showCopilotPreview(path: string): void {
+    this.copilotPreviewPath.set(path);
   }
 
   /** Returns the central workspace from the proposal diff to the draft editor. */

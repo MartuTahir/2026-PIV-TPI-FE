@@ -28,17 +28,20 @@ export const PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS = 4_000;
 /**
  * Repository layout rules prepended to every copilot instruction. They follow
  * the challenge language's existing layout: private/hidden tests stay in the
- * root tests/ wrapper, Java hidden tests have their explicit example, and valid
- * public/visible tests or other language roots are preserved rather than moved.
+ * root tests/ wrapper, Java hidden and visible tests have their explicit roots,
+ * and valid public/visible tests or other language roots are preserved rather
+ * than moved.
  */
 export const PRACTICAL_AUTHORING_LAYOUT_RULES = [
   'Repository layout rules (authoritative):',
   '- Keep the challenge language and its existing project layout; do not move existing files or change their language-specific roots.',
   '- All new private or hidden test sources belong under the repository root tests/ tree (the tests wrapper).',
   '- For a Java challenge, private or hidden tests go at tests/src/test/java/ar/edu/utn/hidden/<Name>Test.java; never at src/test/java/ar/edu/utn/hidden/.',
+  '- For a Java challenge, public or visible tests go at src/test/java/ar/edu/utn/visible/<Name>Test.java; never at src/test/java/ar/edu/utn/public/.',
   '- Never create a private or hidden test under src/test/ or test/, and never duplicate a tests/ file in the student source tree.',
   '- Preserve valid public or visible tests and every other language-specific test location; do not move them into the hidden wrapper.',
   '- Keep student or source files in their existing project layout; the Java main source remains under src/main/, but do not apply the Java layout to other languages.',
+  '- In the summary, name each file by its basename only; never write directory paths.',
   '- If the instruction conflicts with these rules, keep files in the valid roots and explain the conflict in the summary.',
   '',
   'Professor instruction:',

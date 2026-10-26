@@ -12,6 +12,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericIcon,
   GenericTextarea,
   GenericTitle,
@@ -58,6 +59,7 @@ export interface AuthoringPanelProposal {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericIcon,
     GenericTextarea,
     GenericTitle,
@@ -79,7 +81,7 @@ export class PracticalAuthoringPanelComponent {
   readonly errorMessage = input('');
   readonly confirmed = input(false);
   readonly recoveryFailed = input(false);
-  /** Proposal paths currently included in the ACCEPT subset, chosen in the explorer. */
+  /** Proposal paths currently included in the ACCEPT subset. */
   readonly selectedPaths = input<readonly string[]>([]);
 
   readonly generate = output<string>();
@@ -89,6 +91,8 @@ export class PracticalAuthoringPanelComponent {
   readonly selectAll = output<void>();
   readonly clearSelection = output<void>();
   readonly consultStatus = output<void>();
+  readonly fileIncludedChange = output<{ readonly path: string; readonly included: boolean }>();
+  readonly previewFile = output<string>();
 
   readonly panelId = 'practical-authoring-copilot-panel';
   readonly titleId = 'practical-authoring-copilot-title';
@@ -99,6 +103,26 @@ export class PracticalAuthoringPanelComponent {
     () => this.instruction().trim().length > this.instructionMaxLength,
   );
   readonly selected = computed(() => new Set(this.selectedPaths()));
+  /** Proposed files as the panel lists them: basename only, full path kept as identity. */
+  readonly proposedFiles = computed(() =>
+    (this.proposal()?.operations ?? []).map(change => ({
+      path: change.path,
+      basename: change.path.slice(change.path.lastIndexOf('/') + 1),
+      kindKey: `practicalAuthoringCopilot.kind.${change.operation.toLowerCase()}`,
+    })),
+  );
+  /** Summary with the proposal's known full paths replaced literally by their basename. */
+  readonly displaySummary = computed(() => {
+    const summary = this.proposal()?.summary ?? '';
+    const paths = (this.proposal()?.operations ?? [])
+      .map(change => change.path)
+      .filter(Boolean)
+      .sort((left, right) => right.length - left.length);
+    return paths.reduce((text, path) => {
+      const basename = path.slice(path.lastIndexOf('/') + 1);
+      return text.split(path).join(basename);
+    }, summary);
+  });
 
   readonly busy = computed(() => {
     const phase = this.phase();
@@ -153,6 +177,10 @@ export class PracticalAuthoringPanelComponent {
       .map(change => change.path)
       .filter(path => selected.has(path));
     if (paths.length) this.accept.emit(paths);
+  }
+
+  setFileIncluded(path: string, included: boolean): void {
+    this.fileIncludedChange.emit({ path, included });
   }
 
   selectAllFiles(): void {

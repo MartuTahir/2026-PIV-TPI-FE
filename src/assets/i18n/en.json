@@ -22031,10 +22031,10 @@
     },
     "summary": "Summary",
     "filesTitle": "Proposed files",
-    "filesHint": "Choose the included files in the explorer. Accepting does not save: it changes the local draft.",
-    "filesExplorerHint": "In the explorer, Enter opens the comparison and Space includes or excludes the file from the acceptance. New files appear in green and modified files in yellow, always with a text label.",
+    "filesHint": "Choose the included files. Accepting does not save: it changes the local draft.",
+    "filesExplorerHint": "Use each file name to open the comparison in the central editor. New files appear in green and modified files in yellow, always with a text label.",
     "selectionCount": "{{ selected }} of {{ total }} files included in the acceptance.",
-    "explorerHint": "Proposal under review: Enter opens the diff and Space includes or excludes the file. Nothing is saved until you use Save.",
+    "explorerHint": "Proposal under review: Enter opens the diff. Nothing is saved until you use Save.",
     "selectAll": "Select all",
     "clearSelection": "Clear selection",
     "kind": {
@@ -22044,7 +22044,8 @@
     },
     "preview": "Preview",
     "previewOf": "View the change to {{ path }}",
-    "previewTitle": "Change to {{ path }}",
+    "includeFile": "Include {{ name }}",
+    "previewTitle": "Proposed version",
     "previewHint": "Comparison between your draft and the proposed content. On accept, the change merges with your local edits and stops if they overlap.",
     "backToEditor": "Back to editor",
     "recovery": {

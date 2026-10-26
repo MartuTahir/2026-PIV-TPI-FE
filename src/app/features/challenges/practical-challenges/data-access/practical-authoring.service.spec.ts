@@ -242,6 +242,9 @@ describe('PracticalAuthoringService', () => {
     expect(first).toContain('tests/src/test/java/ar/edu/utn/hidden/');
     expect(first).toContain('Never create a private or hidden test');
     expect(first).toContain('src/main/');
+    expect(first).toContain('src/test/java/ar/edu/utn/visible/');
+    expect(first).toContain('never at src/test/java/ar/edu/utn/public/');
+    expect(first).toContain('name each file by its basename only');
   });
 
   it('rejects an instruction over the enriched LLM limit without sending it or truncating it', async () => {

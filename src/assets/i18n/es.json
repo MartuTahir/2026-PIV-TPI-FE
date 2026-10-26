@@ -22031,10 +22031,10 @@
     },
     "summary": "Resumen",
     "filesTitle": "Archivos propuestos",
-    "filesHint": "Elegí en el explorador los archivos incluidos. Aceptar no guarda: modifica el borrador local.",
-    "filesExplorerHint": "En el explorador, Enter abre la comparación y Espacio incluye o quita el archivo de la aceptación. Los archivos nuevos se ven en verde y los modificados en amarillo, siempre con su etiqueta de texto.",
+    "filesHint": "Elegí los archivos incluidos. Aceptar no guarda: modifica el borrador local.",
+    "filesExplorerHint": "Usá el nombre de cada archivo para ver la comparación en el editor central. Los archivos nuevos se ven en verde y los modificados en amarillo, siempre con su etiqueta de texto.",
     "selectionCount": "{{ selected }} de {{ total }} archivos incluidos en la aceptación.",
-    "explorerHint": "Propuesta en revisión: Enter abre el diff y Espacio incluye o quita el archivo. Nada se guarda hasta usar Guardar.",
+    "explorerHint": "Propuesta en revisión: Enter abre el diff. Nada se guarda hasta usar Guardar.",
     "selectAll": "Seleccionar todos",
     "clearSelection": "Quitar selección",
     "kind": {
@@ -22044,7 +22044,8 @@
     },
     "preview": "Vista previa",
     "previewOf": "Ver el cambio de {{ path }}",
-    "previewTitle": "Cambio en {{ path }}",
+    "includeFile": "Incluir {{ name }}",
+    "previewTitle": "Versión propuesta",
     "previewHint": "Comparación entre tu borrador y el contenido propuesto. Al aceptar, el cambio se combina con tus ediciones locales y se detiene si se pisan.",
     "backToEditor": "Volver al editor",
     "recovery": {

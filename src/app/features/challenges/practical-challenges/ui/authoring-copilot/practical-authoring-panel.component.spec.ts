@@ -196,7 +196,7 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(instructionField().disabled).toBe(false);
   });
 
-  it('shows the proposal summary and accepts the subset chosen in the explorer', () => {
+  it('shows the proposal summary and accepts the subset chosen in the panel', () => {
     setup('ready', {
       proposal: PROPOSAL,
       selectedPaths: ['src/main/Main.java'],
@@ -213,6 +213,79 @@ describe('PracticalAuthoringPanelComponent', () => {
     control('copilot-accept').click();
 
     expect(accepted).toEqual([['src/main/Main.java']]);
+  });
+
+  it('shows basenames only and replaces known full paths in an existing summary', () => {
+    setup('ready', {
+      proposal: {
+        ...PROPOSAL,
+        summary: 'Actualiza src/main/Main.java y main/Main.java.',
+        operations: [
+          {
+            path: 'src/main/Main.java',
+            operation: 'MODIFY',
+            beforeSha256: 'a'.repeat(64),
+            afterContent: 'class Main {}',
+          },
+          {
+            path: 'main/Main.java',
+            operation: 'CREATE',
+            beforeSha256: null,
+            afterContent: 'class Main {}',
+          },
+        ],
+      },
+    });
+
+    const text = host().textContent ?? '';
+    expect(text).toContain('Actualiza Main.java y Main.java.');
+    expect(text).not.toContain('src/main/Main.java');
+    expect(text).not.toContain('main/Main.java');
+    const names = Array.from(
+      host().querySelectorAll<HTMLElement>('[data-testid="copilot-preview-file"]'),
+    ).map(button => button.textContent?.trim());
+    expect(names).toEqual(['Main.java', 'Main.java']);
+  });
+
+  it('keeps duplicate basenames selectable and previewable by their full path', () => {
+    const duplicateChanges: readonly AuthoringFileChange[] = [
+      {
+        path: 'src/main/Main.java',
+        operation: 'MODIFY',
+        beforeSha256: 'a'.repeat(64),
+        afterContent: 'class Main { int main; }',
+      },
+      {
+        path: 'src/test/Main.java',
+        operation: 'CREATE',
+        beforeSha256: null,
+        afterContent: 'class MainTest {}',
+      },
+    ];
+    setup('ready', {
+      proposal: { ...PROPOSAL, operations: duplicateChanges },
+      selectedPaths: duplicateChanges.map(change => change.path),
+    });
+    const included: { path: string; included: boolean }[] = [];
+    const previewed: string[] = [];
+    fixture.componentInstance.fileIncludedChange.subscribe(value => included.push(value));
+    fixture.componentInstance.previewFile.subscribe(path => previewed.push(path));
+
+    const rows = host().querySelectorAll<HTMLElement>('.proposal-file');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('Incluir Main.java');
+    expect(rows[1].textContent).toContain('Incluir Main.java');
+    expect(rows[1].querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
+      'src/test/Main.java',
+    );
+
+    rows[1].querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
+
+    const preview = rows[1].querySelector<HTMLButtonElement>('button')!;
+    expect(preview.getAttribute('aria-label')).toContain('src/test/Main.java');
+    preview.click();
+    expect(previewed).toEqual(['src/test/Main.java']);
   });
 
   it('blocks accepting an empty selection and explains it', () => {

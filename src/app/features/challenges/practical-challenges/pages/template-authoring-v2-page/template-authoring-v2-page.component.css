@@ -272,11 +272,6 @@
   line-height: 1.5;
 }
 
-.explorer-change {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--tpi-border);
-}
-
 .tree-wrap {
   display: flex;
   flex-direction: column;
@@ -379,16 +374,9 @@
 }
 
 .diff-review-path {
+  min-width: 0;
   overflow-wrap: anywhere;
   font-size: var(--fs-small);
-}
-
-.diff-review-hint {
-  flex: none;
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
 }
 
 .diff-review-editor {

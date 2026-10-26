@@ -5119,11 +5119,57 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(diff.modified()).toBe(AFTER);
       expect(host.querySelector('[data-testid="copilot-central-diff"]')).not.toBeNull();
       expect(host.querySelector('[data-testid="copilot-panel"] app-monaco-diff-editor')).toBeNull();
+      expect(host.textContent).not.toContain('Cambio en');
+      expect(host.querySelector('.diff-review-hint')).toBeNull();
+      expect(host.querySelector('.diff-review-path')?.textContent).toContain('Versión propuesta');
+      expect(host.querySelector('[data-testid="copilot-preview-path"]')?.textContent?.trim()).toBe(
+        'Main.java',
+      );
 
       page.copilotPreviewPath.set('src/old.txt');
       fixture.detectChanges();
       expect(diff.original()).toBe('old');
       expect(diff.modified()).toBe('');
+    });
+
+    it('opens duplicate basenames from the panel by their full path and not in the explorer', async () => {
+      const page = openCopilot([
+        { path: 'src/main/Main.java', content: 'class Main {}' },
+        { path: 'src/test/Main.java', content: 'class Other {}' },
+      ]);
+      const ready = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'src/main/Main.java',
+          beforeSha256: await sha256Hex('class Main {}'),
+          afterContent: 'class Main { int main; }',
+        },
+        {
+          operation: 'MODIFY',
+          path: 'src/test/Main.java',
+          beforeSha256: await sha256Hex('class Other {}'),
+          afterContent: 'class Other { int test; }',
+        },
+      ]);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('[data-testid="explorer-copilot-selection"]')).toBeNull();
+      const rows = host.querySelectorAll<HTMLElement>('#authoring-copilot .proposal-file');
+      expect(rows.length).toBe(2);
+      expect(rows[0].textContent).toContain('Main.java');
+      expect(rows[1].textContent).toContain('Main.java');
+      expect(rows[0].textContent).not.toContain('src/main/');
+      expect(rows[1].textContent).not.toContain('src/test/');
+
+      rows[1].querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(page.copilotPreviewPath()).toBe('src/test/Main.java');
+      const diff = fixture.debugElement.query(By.directive(MonacoDiffEditorComponent))
+        .componentInstance as MonacoDiffEditorComponent;
+      expect(diff.modified()).toBe('class Other { int test; }');
+      expect(host.textContent).toContain(ready.summary);
     });
 
     it('returns from the proposal diff to the unchanged draft editor', () => {
@@ -5699,10 +5745,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
       expect(host.querySelector('[data-testid="copilot-changes"]')).toBeNull();
-      page.copilotPreviewPath.set('old.txt');
-      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="explorer-copilot-selection"]')).toBeNull();
       const oldFile = host.querySelector<HTMLInputElement>(
-        '[data-testid="explorer-copilot-selection"] input[type="checkbox"]',
+        'li[data-path="old.txt"] input[type="checkbox"]',
       );
       expect(oldFile?.checked).toBe(true);
       oldFile?.click();
