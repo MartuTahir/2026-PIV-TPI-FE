@@ -798,16 +798,18 @@
       "PERFORMANCE": "Rendimiento",
       "COMPLEXITY": "Complejidad",
       "STYLE": "Estilo",
-      "GENERAL": "General"
+      "GENERAL": "General",
+      "CUSTOM_CRITERIA": "Criterios del profesor"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Pendiente de ejecución",
       "NOT_APPLICABLE": "No aplica",
-      "NOT_GRADED": "Sin calificar"
+      "NOT_GRADED": "Sin calificar",
+      "PENDING_REVIEW": "Pendiente de revisión docente"
     },
     "breakdown": {
-      "title": "Desglose por dimensión",
-      "scope": "Cada dimensión tiene un puntaje parcial, un peso y un aporte a la calidad técnica.",
+      "title": "Cómo se calculó tu resultado",
+      "scope": "Cada evaluación tiene un peso, un logro y un aporte al resultado.",
       "partialScore": "{{ score }} de 100",
       "score": "Puntaje parcial",
       "weight": "Peso",
@@ -1154,6 +1156,125 @@
         "endLine": "La línea final debe ser mayor o igual a la inicial."
       },
       "requiredText": "Este texto no puede quedar vacío."
+    },
+    "resultBreakdown": {
+      "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
+      "caption": "Desglose del resultado por evaluación",
+      "columns": {
+        "name": "Evaluación",
+        "weight": "Peso",
+        "score": "Logro",
+        "contribution": "Puntaje que aporta"
+      },
+      "percent": "{{ value }} %",
+      "scoreOf": "{{ score }} / 100",
+      "belowMinimum": "Bajo el mínimo",
+      "meetsMinimumMarker": "Cumple el mínimo:",
+      "capped": "No suma",
+      "state": {
+        "graded": "Corregida",
+        "pending": "Pendiente",
+        "pendingReview": "En revisión docente",
+        "notApplicable": "No aplica",
+        "notGraded": "Sin calificar"
+      },
+      "found": "Qué encontramos",
+      "noEvidence": "La corrección no informó detalles para esta evaluación.",
+      "showMore": "Ver {{ count }} más",
+      "lines": {
+        "tests": "{{ passed }} de {{ total }} casos de prueba superados.",
+        "failedCases": "No pasaron: {{ cases }}.",
+        "suite": "Suite {{ id }}: {{ detail }}.",
+        "suitePoints": "{{ earned }} de {{ max }} puntos",
+        "suiteApproved": "aprobada",
+        "suiteNotApproved": "no aprobada",
+        "avgTime": "Tiempo de ejecución promedio: {{ value }} ms.",
+        "avgRam": "Memoria promedio: {{ value }}.",
+        "timeouts": "{{ count }} casos agotaron el tiempo."
+      },
+      "grader": {
+        "automatic": "Automática",
+        "automaticHelp": "La corrige el sistema con reglas fijas: la misma entrega siempre da el mismo resultado.",
+        "ai": "Con IA",
+        "aiHelp": "La corrige una IA siguiendo los criterios de tu profesor; por eso viene con lo que encontró en tu código."
+      },
+      "measuredBy": {
+        "SANDBOX": "Ejecutando tu código con casos de prueba",
+        "STATIC": "Leyendo tu código, sin ejecutarlo"
+      },
+      "facts": {
+        "grader": "Corrección",
+        "measuredBy": "Cómo se mide",
+        "criterion": "Criterio",
+        "minimum": "Mínimo",
+        "minimumValue": "{{ value }} / 100",
+        "minimumCorrectness": "{{ value }} / 100 para que sumen las demás evaluaciones",
+        "configuredWeight": "Peso configurado",
+        "styleChecks": "Criterios de estilo",
+        "contribution": "Aporta"
+      },
+      "account": {
+        "graded": "{{ score }} × {{ weight }} % = {{ contribution }} puntos",
+        "notGraded": "{{ state }} · vale {{ weight }} % del resultado",
+        "capped": "No suma porque la correctitud quedó por debajo de su mínimo."
+      },
+      "description": {
+        "CORRECTNESS": "Cuántos casos de prueba pasa tu solución. Es la evaluación principal: si queda por debajo de su mínimo, las demás no suman.",
+        "PERFORMANCE": "Tiempo de ejecución y memoria de tu solución en los casos de prueba.",
+        "COMPLEXITY": "Complejidad estructural de tu código: anidamiento y ramificaciones.",
+        "STYLE": "Convenciones de nombres y tamaño de los métodos.",
+        "CUSTOM_CRITERIA": "Criterios que configuró tu profesor para este desafío."
+      },
+      "total": {
+        "quality": "Calidad técnica",
+        "criteria": "Resultado de la corrección"
+      },
+      "rectified": {
+        "title": "La nota se corrigió después de esta corrección",
+        "body": "El desglose muestra la corrección original; la nota vigente es la del encabezado."
+      }
+    },
+    "resultSummary": {
+      "checksLabel": "Motivos del resultado",
+      "status": {
+        "pass": "Cumplido:",
+        "fail": "No cumplido:",
+        "pending": "Pendiente:",
+        "off": "No suma:"
+      },
+      "result": "Resultado del desafío",
+      "pending": "Pendiente",
+      "notCourseGrade": "No es tu nota de la materia",
+      "experience": "Experiencia",
+      "experienceEarned": "XP ganada",
+      "noExperience": "Sin XP",
+      "thisAttempt": "en este intento",
+      "whenDone": "al terminar",
+      "coins": "+{{ value }} monedas",
+      "verdict": {
+        "passed": "Aprobaste el desafío.",
+        "passedOver": "Superaste los {{ value }} puntos y cumpliste todas las condiciones.",
+        "failed": "No aprobaste el desafío.",
+        "failedUnder": "Tu resultado no llegó a los {{ value }} puntos.",
+        "failedMinimum": "Tu resultado supera los {{ value }} puntos, pero {{ names }} quedó por debajo de su mínimo.",
+        "failedMinimumOnly": "{{ names }} quedó por debajo de su mínimo.",
+        "pending": "La corrección todavía no terminó."
+      },
+      "check": {
+        "over": "Más de {{ value }} puntos",
+        "atLeast": "{{ value }} puntos o más",
+        "minimum": "{{ name }}: al menos {{ value }}",
+        "percent": "{{ value }} %",
+        "pending": "Pendiente",
+        "capped": "{{ name }} no suma (correctitud bajo el mínimo)"
+      },
+      "segmentPending": "pendiente",
+      "marker": {
+        "over": "Para aprobar: más de {{ value }}",
+        "atLeast": "Para aprobar: {{ value }} o más"
+      },
+      "gateFlag": "{{ name }} bajo el mínimo",
+      "barTotal": "Total {{ value }} de 100"
     }
   },
   "challengeForm": {
