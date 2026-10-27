@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { NodeMaterial } from '../data-access/roadmap/roadmap.models';
 import {
@@ -8,8 +8,6 @@ import {
   isOpenableMaterialUrl,
   isSameOriginUrl,
   openableUrlOf,
-  probeMaterialDisposition,
-  type FetchLike,
 } from './material-access';
 
 describe('material-access', () => {
@@ -139,47 +137,6 @@ describe('material-access', () => {
       expect(isSameOriginUrl('https://uvs.frc.utn.edu.ar/a.pdf', APP)).toBe(false);
       expect(isSameOriginUrl('javascript:alert(1)', APP)).toBe(false);
       expect(isSameOriginUrl(undefined, APP)).toBe(false);
-    });
-  });
-
-  describe('probeMaterialDisposition', () => {
-    const URL_ = 'http://localhost:8000/_s3p/course/a.pdf?sig=1';
-    const answer =
-      (status: number, disposition?: string): FetchLike =>
-      () =>
-        Promise.resolve(
-          new Response(null, {
-            status,
-            headers: disposition ? { 'Content-Disposition': disposition } : {},
-          }),
-        );
-
-    it('asks for a single byte with GET (the URL is signed for GET) and no cookies', async () => {
-      const fetchFn = vi.fn(answer(206, 'inline'));
-
-      await probeMaterialDisposition(URL_, fetchFn);
-
-      expect(fetchFn).toHaveBeenCalledWith(URL_, {
-        method: 'GET',
-        headers: { Range: 'bytes=0-0' },
-        credentials: 'omit',
-      });
-    });
-
-    it.each([
-      ['inline', 'inline; filename="a.pdf"'],
-      ['attachment', 'attachment; filename="a.pdf"'],
-      ['attachment', 'ATTACHMENT'],
-      ['inline', undefined],
-    ] as const)('reads %s from "%s"', async (expected, header) => {
-      expect(await probeMaterialDisposition(URL_, answer(206, header))).toBe(expected);
-    });
-
-    it('is unknown when the storage refuses or does not answer', async () => {
-      expect(await probeMaterialDisposition(URL_, answer(403))).toBe('unknown');
-      expect(await probeMaterialDisposition(URL_, () => Promise.reject(new Error('down')))).toBe(
-        'unknown',
-      );
     });
   });
 });

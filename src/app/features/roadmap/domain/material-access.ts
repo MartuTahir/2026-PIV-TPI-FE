@@ -83,39 +83,8 @@ export function isSameOriginUrl(url: string | undefined, appOrigin: string): boo
   return new URL(url).origin === appOrigin;
 }
 
-/**
- * How the storage serves a file: `inline` the browser shows it, `attachment` it downloads it,
- * `unknown` the probe could not tell (treated like `attachment`).
- */
-export type MaterialDisposition = 'inline' | 'attachment' | 'unknown';
-
-/** The part of `fetch` the probe needs, so tests can pass a fake. */
+/** The part of `fetch` the material readers need, so tests can pass a fake. */
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
-
-/**
- * Asks the storage how it serves the file, reading `Content-Disposition` from a one-byte GET
- * (`Range: bytes=0-0`; a presigned URL is signed for GET, so HEAD would be refused). Courses
- * decides the disposition when it signs the URL: the page shows the viewer as soon as Courses
- * signs it `inline`, with no change here. No header means the browser shows it, so `inline`.
- */
-export async function probeMaterialDisposition(
-  url: string,
-  fetchFn: FetchLike = (u, init) => fetch(u, init),
-): Promise<MaterialDisposition> {
-  try {
-    const response = await fetchFn(url, {
-      method: 'GET',
-      headers: { Range: 'bytes=0-0' },
-      credentials: 'omit',
-    });
-    void response.body?.cancel();
-    if (!response.ok) return 'unknown';
-    const disposition = (response.headers.get('content-disposition') ?? '').trim().toLowerCase();
-    return disposition.startsWith('attachment') ? 'attachment' : 'inline';
-  } catch {
-    return 'unknown';
-  }
-}
 
 /**
  * Reads the text of an HTML page material for its sandboxed viewer, without the app's cookies.
@@ -129,21 +98,6 @@ export async function loadMaterialHtml(
   const response = await fetchFn(url, { method: 'GET', credentials: 'omit', signal });
   if (!response.ok) throw new Error(`material ${response.status}`);
   return response.text();
-}
-
-/**
- * Reads the bytes of a PDF material for the in-page viewer. Like the probe, it never sends the
- * app's cookies to the storage: the signature in the URL is what authorizes it.
- * @throws when the storage does not answer the file
- */
-export async function loadMaterialPdf(
-  url: string,
-  signal: AbortSignal,
-  fetchFn: FetchLike = (u, init) => fetch(u, init),
-): Promise<Blob> {
-  const response = await fetchFn(url, { method: 'GET', credentials: 'omit', signal });
-  if (!response.ok) throw new Error(`material ${response.status}`);
-  return response.blob();
 }
 
 /** The URL of a published material that is safe to open, if it has one. */

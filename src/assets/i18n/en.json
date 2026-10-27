@@ -19678,11 +19678,13 @@
     "closeViewer": "Close material",
     "videoUnsupported": "Your browser cannot play this video. Open it in a new tab.",
     "pdfLoading": "Loading the PDF",
+    "viewLoading": "Loading the material",
     "pdfFailed": "We could not show the PDF here. Open it in a new tab.",
     "download": "Download material",
     "downloadNamed": "Download material: {{ title }}",
     "htmlLoading": "Loading the page…",
-    "htmlFailed": "We could not show the page. Try again in a moment."
+    "htmlFailed": "We could not show the page. Try again in a moment.",
+    "viewFailed": "We could not show the material. Try again in a moment."
   },
   "inventoryLink": {
     "label": "Inventory"

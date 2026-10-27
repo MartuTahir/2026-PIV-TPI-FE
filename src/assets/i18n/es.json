@@ -19678,11 +19678,13 @@
     "closeViewer": "Cerrar material",
     "videoUnsupported": "Tu navegador no puede reproducir este video. Abrilo en una pestaña nueva.",
     "pdfLoading": "Cargando el PDF",
+    "viewLoading": "Cargando el material",
     "pdfFailed": "No pudimos mostrar el PDF acá. Abrilo en una pestaña nueva.",
     "download": "Descargar material",
     "downloadNamed": "Descargar material: {{ title }}",
     "htmlLoading": "Cargando la página…",
-    "htmlFailed": "No pudimos mostrar la página. Probá de nuevo en un momento."
+    "htmlFailed": "No pudimos mostrar la página. Probá de nuevo en un momento.",
+    "viewFailed": "No pudimos mostrar el material. Probá de nuevo en un momento."
   },
   "inventoryLink": {
     "label": "Inventario"
