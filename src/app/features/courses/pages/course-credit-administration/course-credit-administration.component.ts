@@ -96,8 +96,7 @@ export class CourseCreditAdministrationComponent {
   private keepSuccess = false;
   readonly amountError = computed(() => {
     if (this.invalidFields().has('credits')) return this.t('fieldInvalid');
-    // A typed amount is checked as it is typed, since review stays disabled while it is invalid;
-    // an empty one is only reported on review.
+    // A typed amount is checked as it is typed; an empty one is only reported on review.
     const credits = this.credits();
     return (credits || this.submitted()) && !isValidCreditAllocation(credits)
       ? this.t('invalidCredits')
