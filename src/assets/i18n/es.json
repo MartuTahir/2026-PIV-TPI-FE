@@ -3451,12 +3451,13 @@
       "cancel": "Cancelar",
       "new": "＋ Nueva insignia",
       "loading": "Cargando...",
-      "typePerNodeLabel": "por nodo",
-      "typeCrossLabel": "transversal",
+      "typePerNodeLabel": "Por nodo",
+      "typeCrossLabel": "Transversal",
       "origin": {
-        "SYSTEM": "Sistema",
-        "TEACHER": "Profesor"
+        "SYSTEM": "Del sistema",
+        "TEACHER": "Propia"
       },
+      "systemExplanation": "Viene incluida en la plataforma y es igual en todos los cursos.",
       "help": {
         "teacherBadge": {
           "title": "Insignia editable",

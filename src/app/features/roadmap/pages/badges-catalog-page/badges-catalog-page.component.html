@@ -239,71 +239,22 @@
       [description]="'badges.catalog.emptyDescription' | t"
     />
   } @else {
-    <div class="catalog-grid">
+    <ul class="catalog-grid">
       @for (i of badges(); track i.badgeId) {
-        <generic-card class="catalog-card" padding="md">
-          <div class="catalog-card-body">
-            <div class="catalog-card-head">
-              @if (insigniaImage(i.code); as imageUrl) {
-                <img class="catalog-insignia" [src]="imageUrl" alt="" />
-              } @else {
-                <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="56" />
-              }
-              <div class="catalog-card-title">
-                <generic-title [level]="3">{{ i.name }}</generic-title>
-                @if (roles.role() === 'TEACHER' && i.origin === 'TEACHER' && isBadgeEditable(i)) {
-                  <app-help-hint [topic]="help.teacherBadge" />
-                }
-              </div>
-            </div>
-            <generic-text [muted]="true">{{ i.description }}</generic-text>
-            <div class="catalog-tags">
-              <generic-badge tone="neutral" appearance="outline" size="sm">
-                {{ typeLabel(i) }}
-              </generic-badge>
-              <generic-badge tone="neutral" appearance="outline" size="sm">
-                {{ 'badges.catalog.origin.' + i.origin | t }}
-              </generic-badge>
-              @if (roles.role() === 'TEACHER' && i.origin === 'TEACHER') {
-                <div class="catalog-card-actions">
-                  @if (isBadgeEditable(i)) {
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      class="catalog-card-edit"
-                      [disabled]="saving() || deleting()"
-                      [ariaLabel]="'badges.catalog.editAria' | t: { name: i.name }"
-                      (click)="startEdit(i)"
-                    >
-                      {{ 'badges.catalog.edit' | t }}
-                    </generic-button>
-                  }
-                  <generic-button
-                    variant="danger"
-                    size="sm"
-                    class="catalog-card-delete"
-                    [disabled]="saving() || deleting()"
-                    [ariaLabel]="'badges.catalog.deleteAria' | t: { name: i.name }"
-                    (click)="askRemove(i)"
-                  >
-                    {{ 'badges.catalog.delete' | t }}
-                  </generic-button>
-                </div>
-              }
-            </div>
-            @if (roles.role() === 'TEACHER' && i.origin === 'TEACHER') {
-              @if (!isBadgeEditable(i)) {
-                <!-- Visible text, not the label of a disabled button: a screen reader never reaches
-                     a disabled button, so the reason would be lost. -->
-                <generic-text class="catalog-card-note" [muted]="true">
-                  {{ 'badges.catalog.editBlocked' | t }}
-                </generic-text>
-              }
-            }
-          </div>
-        </generic-card>
+        <li class="catalog-item">
+          <app-badge-catalog-card
+            [badge]="i"
+            [imageUrl]="insigniaImage(i.code)"
+            [pixelIcon]="icon(i)"
+            [canManage]="roles.role() === 'TEACHER'"
+            [busy]="saving() || deleting()"
+            [editableHelp]="help.teacherBadge"
+            (edit)="startEdit($event)"
+            (remove)="askRemove($event)"
+          />
+        </li>
       }
-    </div>
+    </ul>
   }
 
   <generic-confirm-modal

@@ -3451,12 +3451,13 @@
       "cancel": "Cancel",
       "new": "＋ New badge",
       "loading": "Loading...",
-      "typePerNodeLabel": "per node",
-      "typeCrossLabel": "cross-cutting",
+      "typePerNodeLabel": "Per node",
+      "typeCrossLabel": "Cross-cutting",
       "origin": {
-        "SYSTEM": "System",
-        "TEACHER": "Teacher"
+        "SYSTEM": "Built-in",
+        "TEACHER": "Custom"
       },
+      "systemExplanation": "Built into the platform and the same in every course.",
       "help": {
         "teacherBadge": {
           "title": "Editable badge",

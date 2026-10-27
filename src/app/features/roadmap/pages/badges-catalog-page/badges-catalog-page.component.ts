@@ -18,7 +18,6 @@ import { ActivatedRoute } from '@angular/router';
 import { type Observable, defer } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -30,7 +29,6 @@ import {
   type GenericSelectOption,
   GenericSpinner,
   GenericSubtitle,
-  GenericText,
   GenericTextarea,
   GenericTitle,
   ThemeService as UiThemeService,
@@ -39,7 +37,6 @@ import {
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
@@ -58,6 +55,7 @@ import {
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
+import { BadgeCatalogCardComponent } from '../../ui/badge-catalog-card/badge-catalog-card.component';
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
@@ -117,21 +115,19 @@ function createErrorKey(err: unknown, editing = false): string {
   selector: 'app-badges-catalog-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BadgeCatalogCardComponent,
     PixelIconComponent,
     StudentBadgesComponent,
-    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
     GenericEmptyState,
-    HelpHintComponent,
     GenericInput,
     GenericSelect,
     GenericSpinner,
     GenericSubtitle,
-    GenericText,
     GenericTextarea,
     GenericTitle,
     TPipe,
@@ -217,7 +213,6 @@ export class BadgesCatalogPageComponent {
   /** Description the teacher writes when editing; on create it is built from the rule. */
   protected readonly description = signal('');
   protected readonly descriptionMax = BADGE_DESCRIPTION_MAX_LENGTH;
-  protected readonly isBadgeEditable = isBadgeEditable;
   protected readonly saving = signal(false);
   /** Grows each time a form opens, closes or sends: an answer only touches the form it came from. */
   private formAttempt = 0;
@@ -520,13 +515,6 @@ export class BadgesCatalogPageComponent {
       GENERIC_ICONS[code] ??
       (lower ? GENERIC_ICONS[lower] : undefined) ??
       GENERIC_ICONS['generic_star']
-    );
-  }
-
-  protected typeLabel(i: BadgeCatalog): string {
-    this.i18n.lang();
-    return this.i18n.t(
-      i.type === 'PER_NODE' ? 'badges.catalog.typePerNodeLabel' : 'badges.catalog.typeCrossLabel',
     );
   }
 }

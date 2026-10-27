@@ -3451,12 +3451,13 @@
       "cancel": "Cancelar",
       "new": "＋ Nova insígnia",
       "loading": "Carregando...",
-      "typePerNodeLabel": "por nó",
-      "typeCrossLabel": "transversal",
+      "typePerNodeLabel": "Por nó",
+      "typeCrossLabel": "Transversal",
       "origin": {
-        "SYSTEM": "Sistema",
-        "TEACHER": "Professor"
+        "SYSTEM": "Do sistema",
+        "TEACHER": "Própria"
       },
+      "systemExplanation": "Já vem na plataforma e é igual em todos os cursos.",
       "help": {
         "teacherBadge": {
           "title": "Insígnia editável",
