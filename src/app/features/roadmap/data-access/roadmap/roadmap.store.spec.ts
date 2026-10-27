@@ -1147,6 +1147,45 @@ describe('RoadmapStore', () => {
     expect(store.roadmap()).toEqual(before);
   });
 
+  describe('a save whose screen shows the failure inline (inlineError)', () => {
+    it('adds no toast and hands the error to the screen, which words it with failureMessage', () => {
+      store.open(COURSE_SEED_ID);
+      const ids = store.sections().flatMap(s => s.activities.map(a => a.id));
+      const [a, b] = ids.slice(-2);
+      store.updateRules(b, 'AND', [a]);
+      const toast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+
+      store.saveRules(a, { mode: 'AND', prerequisiteIds: [b] }, undefined, onError, {
+        inlineError: true,
+      });
+
+      expect(toast).not.toHaveBeenCalled();
+      const err: unknown = onError.mock.calls[0][0];
+      expect(err).toEqual(expect.objectContaining({ status: 409 }));
+      expect(store.failureMessage(err, 'La regla no se guardó.')).not.toBe('');
+    });
+
+    it('keeps the toast by default, and for a node edit without inlineError', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const node = section.activities[0];
+      vi.spyOn(port, 'updateActivity').mockReturnValue(
+        throwError(() => Object.assign(new Error('down'), { status: 500 })),
+      );
+      const toast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+      const edit: NewActivity = { name: 'Otro nombre', type: 'theory', isMandatory: false };
+
+      store.editActivity(section.id, node.id, edit, undefined, onError);
+      expect(toast).toHaveBeenCalledOnce();
+
+      store.editActivity(section.id, node.id, edit, undefined, onError, { inlineError: true });
+      expect(toast).toHaveBeenCalledOnce();
+      expect(onError).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('updateAvailability saves the flag, reloads and calls onOk (T-41.3)', () => {
     store.open(COURSE_SEED_ID);
     const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];
