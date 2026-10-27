@@ -12309,6 +12309,10 @@
         "cancel": "Seguir editando",
         "apply": "Aplicar a toda la plataforma"
       },
+      "discardConfirm": {
+        "title": "¿Descartar los cambios sin guardar?",
+        "description": "Los campos vuelven a los valores guardados y lo que cambiaste se pierde."
+      },
       "leave": {
         "title": "¿Salir sin guardar la configuración?",
         "description": "Los cambios que no guardaste se van a perder.",

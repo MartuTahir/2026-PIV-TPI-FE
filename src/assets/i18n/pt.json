@@ -12270,6 +12270,10 @@
         "cancel": "Continuar editando",
         "apply": "Aplicar a toda a plataforma"
       },
+      "discardConfirm": {
+        "title": "Descartar as alterações não salvas?",
+        "description": "Os campos voltam aos valores salvos e o que você alterou será perdido."
+      },
       "leave": {
         "title": "Sair sem salvar as configurações?",
         "description": "As alterações que você não salvou serão perdidas.",

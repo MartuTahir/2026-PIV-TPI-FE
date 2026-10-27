@@ -12309,6 +12309,10 @@
         "cancel": "Keep editing",
         "apply": "Apply to the whole platform"
       },
+      "discardConfirm": {
+        "title": "Discard the unsaved changes?",
+        "description": "The fields go back to the saved values and what you changed is lost."
+      },
       "leave": {
         "title": "Leave without saving the settings?",
         "description": "The changes you did not save will be lost.",
