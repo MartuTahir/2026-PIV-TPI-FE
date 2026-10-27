@@ -512,7 +512,11 @@ export class CourseCalibrationRunsService {
   }
 }
 
-/** A challenge's own calibration, or the course's one it inherits. */
+/**
+ * A challenge's own calibration, or the course's one it inherits. The challenge calibration panel,
+ * the only caller of its reads and writes but `runResource`, explains every failure itself, so
+ * they go with `QUIET_WIRE`.
+ */
 @Injectable({ providedIn: 'root' })
 export class ChallengeCalibrationService {
   private readonly http = inject(HttpGenericService);
@@ -530,7 +534,7 @@ export class ChallengeCalibrationService {
         return value
           ? {
               url: `${this.challengePath(value.courseId, value.challengeId)}/governing`,
-              context: WIRE.context,
+              context: QUIET_WIRE.context,
             }
           : undefined;
       }),
@@ -546,7 +550,7 @@ export class ChallengeCalibrationService {
     return this.http.post<ChallengeOverlay>(
       `${coursePath(courseId)}/challenge-calibrations`,
       { challenge_id: challengeId, baseline_run_id: baselineRunId },
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -560,7 +564,7 @@ export class ChallengeCalibrationService {
         return value
           ? {
               url: `${this.challengePath(value.courseId, value.challengeId)}/reviews`,
-              context: WIRE.context,
+              context: QUIET_WIRE.context,
             }
           : undefined;
       }),
@@ -576,7 +580,7 @@ export class ChallengeCalibrationService {
     return this.http.put<ChallengeOverlay>(
       `${this.challengePath(courseId, challengeId)}/draft`,
       { golden_set_version_id: goldenSetVersionId },
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -589,7 +593,7 @@ export class ChallengeCalibrationService {
     return this.http.post<ChallengeOverlay>(
       `${this.challengePath(courseId, challengeId)}/rebase`,
       { baseline_run_id: baselineRunId, expected_revision: expectedRevision },
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -601,7 +605,7 @@ export class ChallengeCalibrationService {
     return this.http.post<CalibrationRun>(
       `${this.challengePath(courseId, challengeId)}/runs`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
@@ -631,7 +635,7 @@ export class ChallengeCalibrationService {
     return this.http.post<GoverningCalibration>(
       `${this.challengePath(courseId, challengeId)}/activation`,
       { run_id: runId },
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -639,7 +643,7 @@ export class ChallengeCalibrationService {
   inherit(courseId: string, challengeId: string): Observable<GoverningCalibration> {
     return this.http.delete<GoverningCalibration>(
       `${this.challengePath(courseId, challengeId)}/activation`,
-      WIRE,
+      QUIET_WIRE,
     );
   }
 }
