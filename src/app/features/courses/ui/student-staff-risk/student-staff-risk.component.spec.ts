@@ -106,6 +106,8 @@ describe('StudentStaffRiskComponent', () => {
     const expected = new Intl.DateTimeFormat(TestBed.inject(I18nPort).locale(), {
       dateStyle: 'short',
       timeStyle: 'short',
+      hour12: false,
+      hourCycle: 'h23',
     }).format(new Date('2026-10-21T08:30:00'));
 
     expect(render('ready', risk()).textContent).toContain(expected);
@@ -127,9 +129,12 @@ describe('StudentStaffRiskComponent', () => {
 
     expect(text).toContain('Computed on ');
     expect(text).toContain(
-      new Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeStyle: 'short' }).format(
-        new Date('2026-10-21T08:30:00'),
-      ),
+      new Intl.DateTimeFormat('en-US', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        hour12: false,
+        hourCycle: 'h23',
+      }).format(new Date('2026-10-21T08:30:00')),
     );
   });
 

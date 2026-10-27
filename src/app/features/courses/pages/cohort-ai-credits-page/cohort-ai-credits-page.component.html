@@ -62,7 +62,7 @@
           <p class="updated">
             {{
               'courseAiCredits.summary.updated'
-                | t: { date: (data.asOf | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
+                | t: { date: (data.asOf | date: 'dd/MM/yyyy HH:mm' : 'UTC' : i18n.locale()) ?? '' }
             }}
           </p>
         }

@@ -446,6 +446,7 @@ export class EntityEditorDialogComponent implements OnInit {
   /** New readings wait for the teacher to explicitly choose their content source. */
   readonly materialSource = signal<MaterialSource | undefined>(undefined);
   readonly uploadModalOpen = signal(false);
+  readonly isUploadDragging = signal(false);
   readonly selectedUploadFiles = signal<File[]>([]);
   readonly uploadingResource = signal(false);
   readonly uploadError = signal('');
@@ -1140,6 +1141,7 @@ export class EntityEditorDialogComponent implements OnInit {
   closeUploadModal(): void {
     if (this.uploadingResource()) return;
     this.uploadModalOpen.set(false);
+    this.isUploadDragging.set(false);
     this.selectedUploadFiles.set([]);
     this.clearMaterialSourceSelection();
   }
@@ -1147,6 +1149,32 @@ export class EntityEditorDialogComponent implements OnInit {
   onUploadModalOpenChange(open: boolean): void {
     if (open) this.uploadModalOpen.set(true);
     else this.closeUploadModal();
+  }
+
+  onUploadDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.uploadingResource()) {
+      this.isUploadDragging.set(true);
+    }
+  }
+
+  onUploadDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isUploadDragging.set(false);
+  }
+
+  onUploadDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isUploadDragging.set(false);
+    if (this.uploadingResource()) return;
+
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      this.selectUploadFiles(Array.from(files));
+    }
   }
 
   closeExternalModal(): void {

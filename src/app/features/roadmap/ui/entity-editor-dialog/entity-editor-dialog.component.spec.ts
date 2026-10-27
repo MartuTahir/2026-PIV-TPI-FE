@@ -519,6 +519,31 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(component.title()).toBe('Guía de la unidad');
   });
 
+  it('allows dropping a file into the upload modal dropzone', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    await fixture.whenStable();
+
+    component.openUploadModal();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const dropzone = host.querySelector('.dropzone');
+    expect(dropzone).not.toBeNull();
+
+    const file = new File(['content'], 'archivo.pdf', { type: 'application/pdf' });
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(file);
+    dropzone?.dispatchEvent(
+      new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }),
+    );
+    fixture.detectChanges();
+
+    expect(component.selectedUploadFiles()).toEqual([file]);
+  });
+
   it('opens the external resource modal for links and videos', async () => {
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;

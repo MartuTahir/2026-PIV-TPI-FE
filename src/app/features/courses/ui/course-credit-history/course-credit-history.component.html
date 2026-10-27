@@ -79,7 +79,7 @@
         <p>
           {{
             'aiCredits.history.asOf'
-              | t: { date: (observed | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
+              | t: { date: (observed | date: 'dd/MM/yyyy HH:mm' : 'UTC' : i18n.locale()) ?? '' }
           }}
         </p>
       }
@@ -98,7 +98,7 @@
     <header>
       <h4>{{ labelKey('kinds', item.kind) | t }}</h4>
       <time [attr.datetime]="item.occurredAt">
-        {{ item.occurredAt | date: 'medium' : 'UTC' : i18n.locale() }}
+        {{ item.occurredAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' : i18n.locale() }}
       </time>
     </header>
 
@@ -145,7 +145,12 @@
           <p>
             {{
               'aiCredits.reservation.closed'
-                | t: { date: (reservation.closedAt | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
+                | t
+                  : {
+                      date:
+                        (reservation.closedAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' : i18n.locale()) ??
+                        '',
+                    }
             }}
           </p>
         }
