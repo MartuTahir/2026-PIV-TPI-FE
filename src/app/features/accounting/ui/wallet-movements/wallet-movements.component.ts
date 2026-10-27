@@ -145,8 +145,8 @@ export class WalletMovementsComponent {
       new Intl.DateTimeFormat(this.i18n.locale(), {
         hour: '2-digit',
         minute: '2-digit',
-        // `es-AR` defaults to a 12-hour clock in Intl; Argentina reads a 24-hour one.
-        hour12: this.i18n.lang() === 'en',
+        // The wallet reads a 24-hour clock in every language (`es-AR` and `en` default to 12).
+        hourCycle: 'h23',
       }),
   );
   private readonly fullDate = computed(
@@ -158,7 +158,7 @@ export class WalletMovementsComponent {
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
-        hour12: this.i18n.lang() === 'en',
+        hourCycle: 'h23',
       }),
   );
 

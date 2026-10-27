@@ -10,6 +10,7 @@ import type {
 import { toWalletMovements } from '../../data-access/accounting-movements';
 import type { CustomRangeProblem } from '../../data-access/accounting-movements';
 import { WalletMovementsComponent } from './wallet-movements.component';
+import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { translateEs } from '../../data-access/accounting.fixtures';
 
@@ -342,7 +343,7 @@ describe('WalletMovementsComponent', () => {
       expect(host.querySelector('.detail')).toBeNull();
     });
 
-    it('writes the time on a 24-hour clock in Spanish', () => {
+    it('writes the time on a 24-hour clock', () => {
       show([{ ...coin('pm', 20, 'Quiz'), createdDatetime: '2026-10-07T15:45:00' }]);
 
       expect(host.querySelector('li.row p.meta')?.textContent?.trim()).toBe('15:45');
@@ -351,6 +352,16 @@ describe('WalletMovementsComponent', () => {
 
       expect(field('Fecha y hora')).toContain('15:45');
       expect(field('Fecha y hora')).not.toMatch(/p\.\s?m\./);
+    });
+
+    it('keeps the 24-hour clock in English', async () => {
+      await TestBed.inject(I18nPort).setLang('en');
+      show([{ ...coin('pm', 20, 'Quiz'), createdDatetime: '2026-10-07T15:45:00' }]);
+
+      const time = host.querySelector('li.row p.meta')?.textContent?.trim();
+
+      expect(time).toBe('15:45');
+      expect(time).not.toMatch(/PM/);
     });
 
     it('tells the page which movement is opened and closed', () => {

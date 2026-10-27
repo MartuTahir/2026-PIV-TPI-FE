@@ -491,7 +491,7 @@ describe('AccountingPageComponent', () => {
       expect(auctions.textContent).not.toContain('Espada');
     });
 
-    it('writes the time of the latest movements on a 24-hour clock in Spanish', async () => {
+    it('writes the time of the latest movements on a 24-hour clock', async () => {
       const afternoon = { ...coin('c1'), createdDatetime: '2026-10-07T15:45:00' };
       const { host } = await open('/accounting', { coins: movementsPage([afternoon], 1) });
       const [, latest] = Array.from(host.querySelectorAll('generic-section-card'));
