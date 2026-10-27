@@ -110,6 +110,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 
@@ -276,6 +277,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
   private readonly document = inject(DOCUMENT);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
@@ -517,6 +519,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const challenge = this.challenge();
     return challenge ? this.activityOf(challenge.moduleId) : undefined;
   });
+
+  protected readonly canPreviewChallenges = computed(() =>
+    this.permissions.can('previewChallenges'),
+  );
+
+  /** Opens the Motor preview with the challenge content; it never starts an attempt. */
+  protected openChallengePreview(activity: Activity): void {
+    if (!activity.challengeId) return;
+    void this.router.navigate(['/challenges', activity.challengeId, 'preview'], {
+      queryParams: {
+        origin: 'roadmap',
+        courseCohortId: this.aid(),
+        nodeId: activity.id,
+        returnUrl: this.router.url,
+      },
+    });
+  }
 
   /** Labels for the read-only challenge detail of the teacher preview. */
   protected readonly NODE_TYPE_LABEL = NODE_TYPE_LABEL;
@@ -1096,7 +1115,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!layout || !this.worldReady() || !progress || !unitId || !roadmapId) return;
       // Only a settled roadmap: while it reloads the nodes (and their lock state) are not final.
       if (this.store.roadmapStatus() !== 'ready') return;
-      const states = entries.map(entry => ({ id: entry.id, locked: entry.status === 'locked' }));
+      // Some content is never backend-locked at all: the fog is the only thing hiding it until the
+      // student reaches its stretch (worldUnlock/isOpenNode), so the fog has to count as locked too
+      // or that content would never celebrate.
+      const states = entries.map(entry => ({
+        id: entry.id,
+        locked: entry.status === 'locked' || !this.isOpenNode(entry.id),
+      }));
       untracked(() => {
         this.celebrations.update({ roadmapId, groupId, unitId }, states, id => {
           const entry = entries.find(candidate => candidate.id === id);
@@ -1749,9 +1774,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Plays one unlock of the open unit: the engine takes the camera to the node and pulses the gold
-   * ring, and the sign shows when the camera arrives. A node with no place in this world (a
-   * milestone) has nothing to point at: the runner moves on.
+   * Plays one unlock of the open unit: the engine takes the camera to the node and pulses its ring.
+   * The sign shows once the camera trip lands on the node, not while it is still travelling, so it
+   * does not sit there with a stale anchor during the trip. If the target has no place in this
+   * world, a toast still names what unlocked.
    */
   private playCelebration(target: UnlockTarget, done: () => void): boolean {
     this.celebrationDone = done;
@@ -1768,8 +1794,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       onArrive: () => this.showCelebration(target),
       onDone: finish,
     });
-    if (started) return true;
+    if (started) {
+      return true;
+    }
     this.celebrationDone = null;
+    this.showToast(`${this.i18n.t('unlockCelebration.nodeTitle')}: ${target.name}`);
     return false;
   }
 

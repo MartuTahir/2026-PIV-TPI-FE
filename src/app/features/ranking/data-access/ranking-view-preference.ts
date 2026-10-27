@@ -5,8 +5,8 @@ import type { RankingOrder } from './ranking.models';
 export const RANKING_VIEW_STORAGE_KEY = 'tpi.view.ranking.list';
 export const RANKING_PICKER_VIEW_STORAGE_KEY = 'tpi.view.ranking.picker';
 
-/** Ranking is an engaging competition screen, so it defaults to cards view. */
-export const DEFAULT_RANKING_VIEW: ViewMode = 'cards';
+/** The rows are easier to scan for the whole cohort, so the ranking opens in list view. */
+export const DEFAULT_RANKING_VIEW: ViewMode = 'list';
 export const DEFAULT_RANKING_PICKER_VIEW: ViewMode = 'cards';
 
 /** Reads the ranking view mode stored in previous sessions. */

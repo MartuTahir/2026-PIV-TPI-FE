@@ -50,6 +50,12 @@ export interface EditorErrorMarker {
   readonly message: string;
 }
 
+/** Whether the edits of the text can be undone and redone, for undo and redo buttons. */
+export interface EditorHistory {
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+}
+
 /** Owner of the error markers the parent asks for. */
 /** Pixels the editor adds under its last line when it grows with its text. */
 const TEXT_PADDING = 12;
@@ -359,6 +365,12 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   readonly lineMarksChange = output<LineSpan[]>();
 
   /**
+   * Emits whether the edits can be undone and redone after every change of the text, so undo and
+   * redo buttons outside the editor know when to turn on.
+   */
+  readonly historyChange = output<EditorHistory>();
+
+  /**
    * Selection the action can run on now, or null when the menu is hidden.
    */
   readonly actionSelection = signal<EditorSelection | null>(null);
@@ -510,8 +522,30 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
         if (change.isFlush) {
           this.refreshLineMarks();
         }
+        this.emitHistory();
       }),
     );
+  }
+
+  /** Undoes the last edit, as Ctrl+Z does, and leaves the focus in the text. */
+  undo(): void {
+    if (this.readOnly() || !this.model?.canUndo()) return;
+    void this.model.undo();
+    this.editor?.focus();
+    this.emitHistory();
+  }
+
+  /** Redoes the last undone edit, as Ctrl+Shift+Z does, and leaves the focus in the text. */
+  redo(): void {
+    if (this.readOnly() || !this.model?.canRedo()) return;
+    void this.model.redo();
+    this.editor?.focus();
+    this.emitHistory();
+  }
+
+  private emitHistory(): void {
+    if (!this.model) return;
+    this.historyChange.emit({ canUndo: this.model.canUndo(), canRedo: this.model.canRedo() });
   }
 
   /**

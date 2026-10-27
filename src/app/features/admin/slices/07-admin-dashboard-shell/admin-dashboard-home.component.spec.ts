@@ -1,9 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { of, Subject, throwError } from 'rxjs';
 
 import { vi } from 'vitest';
 
@@ -12,6 +13,11 @@ import { Capability, PermissionsService } from '../../../../core/services/permis
 
 import type { StudentActivitySummary } from '../../data-access/reports.models';
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
+import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
+import type {
+  CourseMetricsData,
+  UserMetricsData,
+} from '../15-admin-dashboards/data-access/admin-dashboards.models';
 import {
   AdminDashboardHomeComponent,
   HOME_REFRESH_MS,
@@ -113,7 +119,10 @@ describe('AdminDashboardHomeComponent', () => {
   let fixture: ComponentFixture<AdminDashboardHomeComponent>;
   let http: HttpTestingController;
 
-  function create(allowed: readonly Capability[] | 'all'): void {
+  function create(
+    allowed: readonly Capability[] | 'all',
+    dashboardOverrides: Partial<AdminDashboardsService> = {},
+  ): void {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [AdminDashboardHomeComponent],
@@ -123,6 +132,44 @@ describe('AdminDashboardHomeComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         BackofficeStatusService,
+        {
+          provide: AdminDashboardsService,
+          useValue: {
+            courseCatalogState: signal<'idle' | 'loading' | 'ready' | 'error'>('ready'),
+            getCourseMetrics: (): ReturnType<AdminDashboardsService['getCourseMetrics']> =>
+              of({
+                totalCourses: 3,
+                activeCourses: 1,
+                plannedCourses: 1,
+                finishedCourses: 1,
+                statusDistribution: [
+                  { label: 'ACTIVE', value: 1 },
+                  { label: 'DRAFT', value: 1 },
+                  { label: 'ARCHIVED', value: 1 },
+                ],
+              }),
+            getUserMetrics: (): ReturnType<AdminDashboardsService['getUserMetrics']> =>
+              of({
+                totalUsers: 17,
+                activeUsers: 16,
+                roleDistribution: [{ label: 'STUDENT', value: 17 }],
+                statusDistribution: [
+                  { label: 'ACTIVE', value: 16 },
+                  { label: 'PENDING_COURSE', value: 1 },
+                ],
+              }),
+            getAccountingMetrics: (): ReturnType<AdminDashboardsService['getAccountingMetrics']> =>
+              of({
+                totalCoins: 1200,
+                totalLives: 9,
+                courseBalances: [
+                  { courseId: 'C-1', courseName: 'Curso 1', coins: 800, lives: 6 },
+                  { courseId: 'C-2', courseName: 'Curso 2', coins: 400, lives: 3 },
+                ],
+              }),
+            ...dashboardOverrides,
+          },
+        },
         {
           provide: PermissionsService,
           useValue: { can: (c: Capability): boolean => allowed === 'all' || allowed.includes(c) },
@@ -197,6 +244,171 @@ describe('AdminDashboardHomeComponent', () => {
   });
 
   describe('for an ADMIN', () => {
+    it('shows dashboard previews below the attention and recent-changes panel, linked to each tab', async () => {
+      create('all');
+      await settle();
+
+      const leftColumn = host().querySelector('.grid > .left-stack');
+      const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut'));
+
+      expect(leftColumn?.querySelector('.dashboard-shortcuts')).not.toBeNull();
+      expect(links.length).toBe(3);
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        '/admin/dashboards?tab=users',
+        '/admin/dashboards?tab=courses',
+        '/admin/dashboards?tab=accounting',
+      ]);
+      expect(links[0]?.textContent).toContain('Usuarios');
+      expect(links[1]?.textContent).toContain('Cursos');
+      expect(links[2]?.textContent).toContain('Economía');
+      expect(host().querySelectorAll('.dashboard-shortcut generic-chart').length).toBe(2);
+      expect(links[0]?.querySelector('.preview-facts')).toBeNull();
+      expect(links[1]?.querySelector('.preview-facts')).toBeNull();
+      expect(links[2]?.querySelector('.dashboard-preview')).toBeNull();
+      expect(links[2]?.querySelector('generic-chart')).toBeNull();
+      expect(links[0]?.querySelector('generic-chart figcaption')).toBeNull();
+      expect(links[1]?.querySelector('generic-chart figcaption')).toBeNull();
+      expect(links[1]?.querySelector('.dashboard-icon generic-icon')?.getAttribute('name')).toBe(
+        'book',
+      );
+      expect(links.every(link => link.querySelector('.dashboard-tile-head .meta') === null)).toBe(
+        true,
+      );
+      expect(
+        links.every(
+          link => link.querySelector('.dashboard-tile-head:scope > generic-icon') === null,
+        ),
+      ).toBe(true);
+      expect(links[2]?.querySelector('.dashboard-icon generic-icon')?.getAttribute('name')).toBe(
+        'calculator',
+      );
+      expect(links.map(link => link.getAttribute('aria-labelledby'))).toEqual([
+        'dashboard-users-title',
+        'dashboard-courses-title',
+        'dashboard-accounting-title',
+      ]);
+      expect(
+        links.map(link =>
+          host()
+            .querySelector(`#${link.getAttribute('aria-labelledby')}`)
+            ?.textContent?.trim(),
+        ),
+      ).toEqual(['Usuarios', 'Cursos', 'Economía']);
+    });
+
+    it('shows a loading state instead of a false zero chart while the course catalog loads', async () => {
+      const courseCatalogState = signal<'idle' | 'loading' | 'ready' | 'error'>('loading');
+      const emptyCourseMetrics: CourseMetricsData = {
+        totalCourses: 0,
+        activeCourses: 0,
+        plannedCourses: 0,
+        finishedCourses: 0,
+        statusDistribution: [
+          { label: 'ACTIVE', value: 0 },
+          { label: 'DRAFT', value: 0 },
+          { label: 'ARCHIVED', value: 0 },
+        ],
+      };
+
+      create('all', {
+        courseCatalogState,
+        getCourseMetrics: () => of(emptyCourseMetrics),
+      });
+      await settle();
+
+      const coursePreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[1];
+      expect(coursePreview?.querySelector('generic-skeleton')).not.toBeNull();
+      expect(coursePreview?.querySelector('generic-chart')).toBeNull();
+      expect(coursePreview?.querySelector('.preview-empty')).toBeNull();
+    });
+
+    it('shows an unavailable state rather than a zero chart when the course catalog has no results', async () => {
+      const emptyCourseMetrics: CourseMetricsData = {
+        totalCourses: 0,
+        activeCourses: 0,
+        plannedCourses: 0,
+        finishedCourses: 0,
+        statusDistribution: [
+          { label: 'ACTIVE', value: 0 },
+          { label: 'DRAFT', value: 0 },
+          { label: 'ARCHIVED', value: 0 },
+        ],
+      };
+
+      create('all', { getCourseMetrics: () => of(emptyCourseMetrics) });
+      await settle();
+
+      const coursePreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[1];
+      expect(coursePreview?.querySelector('generic-chart')).toBeNull();
+      expect(coursePreview?.querySelector('.preview-empty')).not.toBeNull();
+    });
+
+    it('keeps user previews in a loading state until the metrics request responds', async () => {
+      const userMetrics = new Subject<UserMetricsData>();
+      create('all', { getUserMetrics: () => userMetrics });
+      await settle();
+
+      const userPreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[0];
+      expect(userPreview?.querySelector('generic-skeleton')).not.toBeNull();
+      expect(userPreview?.querySelector('.preview-empty')).toBeNull();
+      expect(userPreview?.querySelector('.dashboard-preview')?.getAttribute('aria-busy')).toBe(
+        'true',
+      );
+
+      userMetrics.next({
+        totalUsers: 1,
+        activeUsers: 1,
+        roleDistribution: [{ label: 'STUDENT', value: 1 }],
+        statusDistribution: [{ label: 'ACTIVE', value: 1 }],
+      });
+      fixture.detectChanges();
+
+      expect(userPreview?.querySelector('generic-chart')).not.toBeNull();
+      expect(userPreview?.querySelector('.dashboard-preview')?.getAttribute('aria-busy')).toBe(
+        'false',
+      );
+      userMetrics.complete();
+    });
+
+    it('keeps dashboard navigation available when preview metrics fail', async () => {
+      create('all', { getUserMetrics: () => throwError(() => new Error('Request failed')) });
+      await settle();
+
+      const userPreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[0];
+      expect(userPreview?.getAttribute('href')).toBe('/admin/dashboards?tab=users');
+      expect(userPreview?.querySelector('generic-chart')).toBeNull();
+      expect(userPreview?.querySelector('.preview-empty')?.textContent).toContain(
+        'No hay datos de vista previa disponibles',
+      );
+    });
+
+    it('uses localized fallback labels for unknown statuses', () => {
+      const users: UserMetricsData = {
+        totalUsers: 1,
+        activeUsers: 0,
+        roleDistribution: [{ label: 'STUDENT', value: 1 }],
+        statusDistribution: [{ label: 'CUSTOM_PENDING', value: 1 }],
+      };
+      const courses: CourseMetricsData = {
+        totalCourses: 1,
+        activeCourses: 0,
+        plannedCourses: 0,
+        finishedCourses: 0,
+        statusDistribution: [{ label: 'CUSTOM_COURSE_STATE', value: 1 }],
+      };
+      create('all', {
+        getUserMetrics: () => of(users),
+        getCourseMetrics: () => of(courses),
+      });
+
+      expect(fixture.componentInstance.dashboardUserPoints().map(point => point.label)).toEqual([
+        'Desconocido',
+      ]);
+      expect(fixture.componentInstance.dashboardCoursePoints().map(point => point.label)).toEqual([
+        'Estado desconocido',
+      ]);
+    });
+
     it('shows the four readings of the platform, each one linking to its module', async () => {
       create('all');
       await settle();
@@ -505,13 +717,13 @@ describe('AdminDashboardHomeComponent', () => {
       expect(localStorage.getItem(RISK_VIEW_KEY)).toBe('levels');
     });
 
-    it('says which course the risk is about, how many students it counts and what it weighs', async () => {
+    it('does not render the removed risk summary in the panel header', async () => {
       create('all');
       await settle();
 
-      expect(host().querySelector('#risk-title')?.closest('section')?.textContent).toContain(
-        '120 alumnos, 120 con riesgo calculado; según sus días sin actividad y los desafíos que reprobaron',
-      );
+      const panelHead = host().querySelector('#risk-title')?.closest('.panel-head');
+      expect(panelHead?.textContent).not.toContain('con riesgo calculado');
+      expect(panelHead?.textContent).not.toContain('según sus días sin actividad');
       expect(
         host().querySelector('#risk-title')?.closest('.title-row')?.querySelector('app-help-hint'),
       ).not.toBeNull();
@@ -590,7 +802,6 @@ describe('AdminDashboardHomeComponent', () => {
         create('all');
         await settle(withStudents([student('RED', null, null), student(null, null, null)], null));
 
-        expect(riskText()).toContain('2 alumnos, 1 con riesgo calculado');
         expect(statTexts()[1]).toContain('de 2');
         expect(fixture.componentInstance.riskSlices().map(slice => slice.value)).toEqual([1, 0, 0]);
         expect(riskText()).toContain('Alumnos con riesgo calculado');
@@ -611,7 +822,6 @@ describe('AdminDashboardHomeComponent', () => {
         create('all');
         await settle(withStudents([student(null, null, null), student(null, null, null)], null));
 
-        expect(riskText()).toContain('2 alumnos, 0 con riesgo calculado');
         expect(riskText()).toContain('Sin alumnos con riesgo calculado');
         expect(statTexts()[1]).toContain('de 2');
         const section = host().querySelector('#risk-title')?.closest('section');

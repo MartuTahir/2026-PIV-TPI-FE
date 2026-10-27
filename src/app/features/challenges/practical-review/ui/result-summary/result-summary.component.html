@@ -1,0 +1,114 @@
+<section class="result" [class.compact]="compact()" [attr.aria-labelledby]="verdictId">
+  <div class="verdict">
+    <p class="verdict-text" [id]="verdictId">{{ verdictText() }}</p>
+    @if (!compact() && checks().length > 0) {
+      <ul class="checks" [attr.aria-label]="'practicalReview.resultSummary.checksLabel' | t">
+        @for (check of checks(); track check.key) {
+          <li class="check" [class.decisive]="check.decisive" [attr.data-status]="check.status">
+            <generic-status-icon aria-hidden="true" [tone]="statusTone(check.status)" [size]="15" />
+            <span>
+              <span class="visually-hidden">
+                {{ 'practicalReview.resultSummary.status.' + check.status | t }}
+              </span>
+              {{ check.label }}
+            </span>
+            @if (check.value) {
+              <span class="num">{{ check.value }}</span>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </div>
+
+  <div class="metrics">
+    <div class="metric">
+      <span class="metric-label">
+        {{ 'practicalReview.resultSummary.result' | t }}
+      </span>
+      @if (resultText(); as result) {
+        <span class="metric-value" [class.pass]="passed()">
+          <span class="big num">{{ result }}</span>
+          <span class="of num">/ {{ scaleText() }}</span>
+        </span>
+      } @else {
+        <span class="metric-value muted">
+          <span class="mid">{{ 'practicalReview.resultSummary.pending' | t }}</span>
+        </span>
+      }
+    </div>
+
+    <div class="metric">
+      <span class="metric-label">
+        {{ 'practicalReview.resultSummary.experience' | t }}
+      </span>
+      @if (passed() && experienceText(); as xp) {
+        <span class="metric-value xp">
+          <span class="mid num">+{{ xp }}</span>
+          @if (maxExperienceText(); as max) {
+            <span class="of num">/ {{ max }}</span>
+          }
+        </span>
+        <span class="metric-note">
+          {{ 'practicalReview.resultSummary.experienceEarned' | t }}
+          @if (coinsText(); as coins) {
+            · {{ coins }}
+          }
+        </span>
+      } @else if (failed()) {
+        <span class="metric-value muted">
+          <span class="mid">{{ 'practicalReview.resultSummary.noExperience' | t }}</span>
+        </span>
+        <span class="metric-note">{{ 'practicalReview.resultSummary.thisAttempt' | t }}</span>
+      } @else {
+        <span class="metric-value muted">
+          <span class="mid">—</span>
+          @if (maxExperienceText(); as max) {
+            <span class="of num">/ {{ max }}</span>
+          }
+        </span>
+        <span class="metric-note">{{ 'practicalReview.resultSummary.whenDone' | t }}</span>
+      }
+      @if (bonusLabels().length > 0) {
+        <ul
+          class="experience-bonuses"
+          [attr.aria-label]="'practicalReview.resultSummary.adjustmentsLabel' | t"
+        >
+          @for (bonus of bonusLabels(); track $index) {
+            <li>{{ bonus }}</li>
+          }
+        </ul>
+      }
+      @if (baseExperienceLabel(); as baseLabel) {
+        <span class="metric-note">{{ baseLabel }}</span>
+      }
+    </div>
+  </div>
+
+  @if (segments().length > 0) {
+    <div class="bar">
+      <!-- ui-kit#269: GenericStackedBar does not exist yet; this bar is the temporary stand-in. -->
+      <div class="bar-track" role="img" [attr.aria-label]="barLabel()">
+        @for (segment of segments(); track segment.id) {
+          <span
+            class="seg"
+            [class.pending]="segment.pending"
+            [class.gate-fail]="segment.failed"
+            [style.width.%]="segment.width"
+            [style.background-color]="segment.pending ? null : segment.color"
+          ></span>
+        }
+        @if (gateFlag(); as flag) {
+          <span class="gate-flag" aria-hidden="true" [style.left.%]="flag.left">
+            {{ flag.text }}
+          </span>
+        }
+        @if (thresholdLabel(); as label) {
+          <span class="threshold" aria-hidden="true" [style.left.%]="thresholdPosition()">
+            <span class="threshold-label">{{ label }}</span>
+          </span>
+        }
+      </div>
+    </div>
+  }
+</section>

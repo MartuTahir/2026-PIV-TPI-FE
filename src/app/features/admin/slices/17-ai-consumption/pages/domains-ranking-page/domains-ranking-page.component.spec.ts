@@ -246,7 +246,7 @@ describe('DomainsRankingPageComponent', () => {
 
     const text = harness.routeNativeElement!.textContent;
     expect(text).toContain('RAG');
-    expect(text).toContain('Moderador');
+    expect(text).toContain('Clasificador del tutor');
     expect(text).toContain('Plataforma');
     expect(text).toContain('Sin funcionalidad informada');
   });
@@ -261,7 +261,7 @@ describe('DomainsRankingPageComponent', () => {
 
     expect(component.usedItems().length).toBe(0);
     expect(harness.routeNativeElement!.textContent).toContain('No hay consumo registrado');
-    expect(harness.routeNativeElement!.textContent).not.toContain('Moderador');
+    expect(harness.routeNativeElement!.textContent).not.toContain('Clasificador del tutor');
   });
 
   it('renders empty state when there are no domain items', async () => {
@@ -314,8 +314,11 @@ describe('DomainsRankingPageComponent', () => {
     expect(component.filteredItems().length).toBe(AI_DOMAINS.length);
 
     component.onSearchChange('tutor');
-    expect(component.filteredItems().length).toBe(1);
-    expect(component.filteredItems()[0].domain).toBe('tutor');
+    expect(component.filteredItems().map(item => item.domain)).toEqual([
+      'tutor',
+      'evaluator',
+      'moderation',
+    ]);
 
     component.onSearchChange('inexistente');
     expect(component.filteredItems().length).toBe(0);

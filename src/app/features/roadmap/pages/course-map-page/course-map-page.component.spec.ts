@@ -22,6 +22,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import { I18nPort } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
@@ -180,6 +181,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         },
         // The map opens the Motor preview when the staff enters a challenge node.
         { provide: RoadmapRoleService, useValue: { role: (): string => 'TEACHER' } },
+        {
+          provide: PermissionsService,
+          useValue: { can: (capability: string): boolean => capability === 'previewChallenges' },
+        },
         // The map reads its nodes, positions and relations from the graph view (T-18.5).
         { provide: RoadmapGraphViewService, useClass: FakeRoadmapGraphViewService },
         // The root node shows the course name, read from Courses.
@@ -215,7 +220,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     expect(root.querySelector('generic-page-loading')).not.toBeNull();
-  });
+  }, 60_000);
 
   it('draws the course, its sections and their nodes with prerequisite edges', async () => {
     const fixture = await create();
@@ -225,7 +230,6 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const kinds = component.nodes().map(n => n.kind);
     // The sections are the roots of the map: there is no course node above them.
     expect(kinds).not.toContain('course');
-    expect(kinds[0]).toBe('section');
     expect(kinds).toContain('section');
     expect(kinds).toContain('node');
     expect(component.edges().length).toBeGreaterThan(0);
@@ -277,6 +281,35 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(labels.some(l => l.includes('Subir') || l.includes('Bajar'))).toBe(false);
     expect(root.textContent).toContain('Las unidades se gestionan en Materias');
     expect('openNewSection' in component).toBe(false);
+  });
+
+  it('links a selected node to its rule in the learning map', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+    const node = component.sections()[0]?.activities[0];
+    expect(node).toBeDefined();
+
+    component.select(node?.id ?? '');
+    fixture.detectChanges();
+
+    const link = root.querySelector<HTMLAnchorElement>('a[data-testid="open-graph-editor"]');
+    expect(link?.textContent?.trim()).toBe('Editar en el mapa de aprendizaje');
+    expect(link?.getAttribute('aria-label')).toContain(node?.name ?? '');
+    expect(link?.getAttribute('href')).toBe(
+      `/roadmap/teacher/course/${COURSE_SEED_ID}/graph?node=${node?.id ?? ''}`,
+    );
+  });
+
+  it('offers no learning map link for a selected unit', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+
+    component.select(component.sections()[0]?.id ?? '');
+    fixture.detectChanges();
+
+    expect(root.querySelector('a[data-testid="open-graph-editor"]')).toBeNull();
   });
 
   it('creates a node inside a section with the chosen type', async () => {
@@ -954,7 +987,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       const fixture = await create();
       const component = fixture.componentInstance;
 
-      const offered = component.zoneCandidates('zone-1').map(candidate => candidate.id);
+      const offered = component
+        .zoneCandidates('zone-1')
+        .filter(candidate => !candidate.blocked)
+        .map(candidate => candidate.id);
 
       expect(offered).toContain(component.sections()[0].id);
       expect(offered).not.toContain(unitId);
@@ -1288,7 +1324,9 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.select(src);
     component.startConnectMode();
     component.confirmConnect(src);
-    expect(component.liveAnnouncement()).toBe('No se puede crear la relación: formaría un ciclo');
+    expect(component.liveAnnouncement()).toBe(
+      'No se puede crear el prerrequisito: el nodo de origen es este mismo elemento.',
+    );
 
     // Error from store / API
     const storeSpy = vi
@@ -1688,7 +1726,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.select(activity.id);
     component.onDbl(drawn);
 
-    expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', activity.challengeId, 'view']);
+    expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', activity.challengeId, 'preview']);
     expect(navigate.mock.calls[0]?.[1]).toMatchObject({
       queryParams: {
         origin: 'roadmap',

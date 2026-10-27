@@ -1,4 +1,4 @@
-@if (activity(); as act) {
+@if (hasActivity()) {
   <generic-card padding="md">
     <section class="activity" aria-labelledby="profile-activity-title">
       <header class="card-header">
@@ -14,20 +14,7 @@
           </generic-button>
         }
       </header>
-      <dl class="details-grid">
-        @if (act.last; as last) {
-          <div class="detail-item">
-            <dt>{{ 'profile.activity.last' | t }}</dt>
-            <dd>{{ last.relative }}</dd>
-          </div>
-        }
-        @if (act.first; as first) {
-          <div class="detail-item">
-            <dt>{{ 'profile.activity.memberSince' | t }}</dt>
-            <dd>{{ first.relative }} ({{ first.exact }})</dd>
-          </div>
-        }
-      </dl>
+      <app-profile-activity-view [details]="details()" />
     </section>
   </generic-card>
 }

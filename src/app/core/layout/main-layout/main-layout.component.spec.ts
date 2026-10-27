@@ -72,6 +72,11 @@ describe('MainLayoutComponent', () => {
           useValue: {
             roles: signal<Role[]>([role]),
             userId: signal('user-1'),
+            // The chat polling opens only with a session and no pending gate.
+            isAuthenticated: signal(true),
+            mustChangePassword: signal(false),
+            onboardingPending: signal(false),
+            termsReacceptanceRequired: signal(false),
             hasAnyRole: (allowed: Role[]): boolean => allowed.includes(role),
             isAdmin: (): boolean => role === 'ADMIN',
             // The shell reads this for the account dots; no pending notice by default.

@@ -601,7 +601,7 @@ describe('ModerationPageComponent', () => {
 
     search('d');
     expect(pageQuery()?.search).toBeUndefined();
-    expect(host.querySelector('.moderation-search-feedback')?.textContent).toBe('');
+    expect(host.querySelector('.moderation-search-feedback')?.textContent?.trim()).toBe('');
 
     search('du');
     expect(pageQuery()?.search).toBe('du');

@@ -1,6 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  provideSystemSettingsTesting,
+} from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentCourseStats } from '../../data-access/student-courses.models';
 import { CohortStudentPanelComponent } from './cohort-student-panel.component';
@@ -30,7 +35,7 @@ describe('CohortStudentPanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortStudentPanelComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortStudentPanelComponent);
     fixture.componentRef.setInput('courseId', 'cohort-1');
@@ -62,6 +67,19 @@ describe('CohortStudentPanelComponent', () => {
       expect(link.hasAttribute('aria-label')).toBe(false);
       expect(link.hasAttribute('title')).toBe(false);
     }
+  });
+
+  it('formats the coins with the number locale the admin configures (SYS-04)', () => {
+    const coins = (): string | undefined =>
+      host().querySelector('.hud-val.gold-text')?.textContent?.trim();
+    fixture.componentRef.setInput('stats', stats);
+    fixture.detectChanges();
+    expect(coins()).toBe('1.250');
+
+    const settings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+    settings.settings.update(current => ({ ...current, numberLocale: 'en-US' }));
+    fixture.detectChanges();
+    expect(coins()).toBe('1,250');
   });
 
   it('keeps the links while the course economy has not answered yet', () => {
