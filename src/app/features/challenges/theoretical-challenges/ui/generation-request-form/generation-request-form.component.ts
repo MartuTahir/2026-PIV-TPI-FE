@@ -14,7 +14,6 @@ import {
 
 import {
   GenericButton,
-  GenericCallout,
   GenericDisclosure,
   GenericInput,
   GenericProgress,
@@ -82,7 +81,6 @@ const FIELD_GROUPS: readonly {
     GenerationMaterialPickerComponent,
     QuestionTypeCountsComponent,
     GenericButton,
-    GenericCallout,
     GenericDisclosure,
     GenericInput,
     GenericProgress,
@@ -250,20 +248,6 @@ const FIELD_GROUPS: readonly {
         </fieldset>
       </generic-disclosure>
 
-      @if (violations().length > 0) {
-        <generic-callout
-          tone="danger"
-          [title]="'theoretical.generator.form.rejected' | t"
-          [live]="true"
-        >
-          <ul>
-            @for (violation of violations(); track violation) {
-              <li>{{ violation }}</li>
-            }
-          </ul>
-        </generic-callout>
-      }
-
       <div class="actions">
         <generic-button type="submit" variant="primary" [disabled]="disabled()">
           {{
@@ -301,8 +285,6 @@ export class GenerationRequestFormComponent {
       .filter(message => !!message)
       .join(' '),
   );
-  /** Field messages of a `400 validation_error` from llm-service. */
-  readonly violations = input<string[]>([]);
   /** Whether the request is being sent. */
   readonly submitting = input(false);
   /** The professor asked to send the request. */

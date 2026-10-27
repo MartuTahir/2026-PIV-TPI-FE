@@ -362,6 +362,8 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     );
     expect(text(fixture)).not.toContain('El tema de foco contiene texto no permitido');
     expect(form(fixture).value()).toEqual(filled);
+    // One failure, one callout: the field messages go inside the one on top.
+    expect(host(fixture).querySelectorAll('generic-callout[tone="danger"]').length).toBe(1);
   });
 
   it('CA4 - says how long to wait after 429 quota_exceeded', () => {
