@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { throwError } from 'rxjs';
 import { it, vi } from 'vitest';
+import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -63,6 +64,8 @@ describe('HttpInventoryAdapter', () => {
     course.set('c1');
     TestBed.tick();
     const oldRead = httpMock.expectOne('/api/roadmap/courses/c1/inventory');
+    // The inventory page shows a failed read as its own callout: no global toast on top.
+    expect(oldRead.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     course.set('c2');
     TestBed.tick();
     expect(oldRead.cancelled).toBe(true);
