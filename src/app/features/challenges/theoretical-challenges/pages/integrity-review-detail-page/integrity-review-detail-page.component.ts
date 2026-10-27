@@ -41,6 +41,7 @@ import { IntegrityReviewService } from '../../data-access/integrity-review.servi
 import { IntegrityContactFormComponent } from '../../ui/integrity-contact-form/integrity-contact-form.component';
 import { IntegrityFlagActionsComponent } from '../../ui/integrity-flag-actions/integrity-flag-actions.component';
 import { IntegritySnapshotPlayerComponent } from '../../ui/integrity-snapshot-player.component';
+import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
 /** HTTP status the back answers when the alert is already dismissed or confirmed (HU117). */
@@ -71,6 +72,7 @@ const NO_HISTORY: readonly IntegrityContactHistoryItem[] = [];
     IntegrityContactFormComponent,
     IntegrityFlagActionsComponent,
     IntegritySnapshotPlayerComponent,
+    StatementViewComponent,
     TheoryNavComponent,
     TPipe,
   ],
@@ -117,7 +119,8 @@ const NO_HISTORY: readonly IntegrityContactHistoryItem[] = [];
                       </generic-badge>
                     }
                   </header>
-                  <p class="statement">{{ question.statement }}</p>
+                  <!-- The statement as the student read it: its text and, when it has one, its code. -->
+                  <app-statement-view class="statement" [statement]="question.statement" />
                   @for (flag of question.flags; track flag.flagId) {
                     <section class="flag" [attr.aria-label]="flagLabel(flag.code)">
                       <generic-badge tone="gold" appearance="outline">
