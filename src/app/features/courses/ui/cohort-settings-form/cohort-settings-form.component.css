@@ -155,14 +155,6 @@ legend {
   margin-left: auto;
 }
 
-/* Without changes the buttons stay readable instead of fading out. */
-.actions ::ng-deep button:disabled {
-  opacity: 1;
-  color: var(--text-muted);
-  background: var(--bg-surface-alt);
-  border-color: var(--border-subtle);
-}
-
 @media (width <= 48rem) {
   .four-columns {
     grid-template-columns: 1fr 1fr;

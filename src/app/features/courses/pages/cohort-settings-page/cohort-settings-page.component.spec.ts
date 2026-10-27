@@ -1667,13 +1667,21 @@ describe('CohortSettingsPageComponent', () => {
       expect(component.canLeave('/courses')).toBe(true);
     });
 
-    it('does not ask after cloning, which opens the new course', () => {
+    it('opens the cloned course right away when nothing changed', () => {
+      component.onCloneSubmitted({ originCohortId: 'cohort-1', payload: {} as never });
+
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+      expect(component.canLeave('/courses/cohort-2/general')).toBe(true);
+    });
+
+    it('asks before opening the cloned course while the form has unsaved changes', () => {
       editForm();
 
       component.onCloneSubmitted({ originCohortId: 'cohort-1', payload: {} as never });
 
       expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
-      expect(component.canLeave('/courses/cohort-2/general')).toBe(true);
+      expect(component.canLeave('/courses/cohort-2/general')).toBe(false);
+      expect(component.isLeaveConfirmationOpen()).toBe(true);
     });
 
     it('keeps asking when removing the course fails', () => {

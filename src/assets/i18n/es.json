@@ -14329,6 +14329,7 @@
       "alreadyArchived": "El curso ya está archivado.",
       "noPermission": "Solo un Gestor o un profesor con permiso de edición puede archivar.",
       "onlyActive": "Solo se puede archivar un curso activo.",
+      "unsaved": "Guardá o descartá los cambios antes de archivar el curso.",
       "closeConfirmation": "Cerrar confirmación",
       "earlyTitle": "La cursada todavía no terminó",
       "earlyAck": "Entiendo que la cursada todavía no terminó y quiero archivarla igual",
@@ -15078,6 +15079,9 @@
       },
       "reviewFields": "Revisá los campos marcados antes de guardar.",
       "discard": "Descartar cambios",
+      "discardTitle": "¿Descartar los cambios sin guardar?",
+      "discardBody": "Todos los campos vuelven a lo último que se guardó.",
+      "linkDraftPending": "Agregá o cancelá el enlace que estás cargando antes de guardar.",
       "saveChanges": "Guardar cambios",
       "noChanges": "No hay cambios para guardar."
     },

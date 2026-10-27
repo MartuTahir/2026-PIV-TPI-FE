@@ -75,6 +75,25 @@ describe('CohortGeneralLinksComponent', () => {
     expect(formError).toContain(MAX_LINK_DESCRIPTION_LENGTH.toString());
   });
 
+  it('reports the text of the open form until the link is added or the form closes', () => {
+    const drafts: boolean[] = [];
+    component.draftChange.subscribe(value => drafts.push(value));
+    fixture.componentRef.setInput('links', []);
+    fixture.detectChanges();
+
+    component.openAddForm();
+    fixture.detectChanges();
+    expect(drafts.at(-1)).toBe(false);
+
+    (component as unknown as { formName: { set: (v: string) => void } }).formName.set('Drive');
+    fixture.detectChanges();
+    expect(drafts.at(-1)).toBe(true);
+
+    component.closeForm();
+    fixture.detectChanges();
+    expect(drafts.at(-1)).toBe(false);
+  });
+
   it('saves a valid link and emits updated links list', () => {
     fixture.componentRef.setInput('links', []);
     fixture.detectChanges();

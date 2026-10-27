@@ -13,7 +13,9 @@ describe('CohortArchiveCardComponent', () => {
     canWrite?: boolean;
     endsInFuture?: boolean;
     archiving?: boolean;
+    unsavedChanges?: boolean;
   }): void {
+    fixture.componentRef.setInput('unsavedChanges', inputs.unsavedChanges ?? false);
     fixture.componentRef.setInput('status', inputs.status ?? 'ACTIVE');
     fixture.componentRef.setInput('canWrite', inputs.canWrite ?? true);
     fixture.componentRef.setInput('endsInFuture', inputs.endsInFuture ?? false);
@@ -55,6 +57,13 @@ describe('CohortArchiveCardComponent', () => {
 
     expect(component.confirmationOpen()).toBe(true);
     expect(component.confirmDisabled()).toBe(false);
+  });
+
+  it('waits for the settings changes to be saved or discarded before archiving', () => {
+    render({ unsavedChanges: true });
+
+    expect(component.archiveDisabled()).toBe(true);
+    expect(text()).toContain('Guardá o descartá los cambios antes de archivar el curso.');
   });
 
   it('lists every requirement checked by the backend', () => {

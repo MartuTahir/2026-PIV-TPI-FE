@@ -11,10 +11,12 @@ import {
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
   GenericButton,
+  GenericConfirmModal,
   GenericIconName,
   GenericInput,
   GenericRadioGroup,
@@ -126,6 +128,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   standalone: true,
   imports: [
     GenericButton,
+    GenericConfirmModal,
     GenericInput,
     GenericRadioGroup,
     GenericSelect,
@@ -386,7 +389,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         >
           <div class="group">
             <p class="hint">{{ 'courses.settings.sections.links.hint' | t }}</p>
-            <app-cohort-general-links [disabled]="locked()" [(links)]="generalLinks" />
+            <app-cohort-general-links
+              [disabled]="locked()"
+              [(links)]="generalLinks"
+              (draftChange)="linkDraftOpen.set($event)"
+            />
           </div>
         </app-cohort-settings-section>
 
@@ -498,14 +505,14 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           <div class="actions">
             <generic-button
               variant="ghost"
-              [disabled]="locked() || !hasChanges()"
-              (click)="discard()"
+              [disabled]="locked() || !isDirty()"
+              (click)="askDiscard()"
             >
               {{ 'courses.settingsForm.discard' | t }}
             </generic-button>
             <generic-button
               variant="primary"
-              [disabled]="locked() || !hasChanges()"
+              [disabled]="locked() || !isDirty()"
               (click)="submit()"
             >
               {{
@@ -516,6 +523,17 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         </div>
       }
     </div>
+
+    <generic-confirm-modal
+      [open]="discardConfirmationOpen()"
+      [title]="'courses.settingsForm.discardTitle' | t"
+      [message]="'courses.settingsForm.discardBody' | t"
+      [confirmLabel]="'courses.settingsForm.discard' | t"
+      [cancelLabel]="'courses.common.keepEditing' | t"
+      [destructive]="true"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="discardConfirmationOpen.set(false)"
+    />
   `,
   styleUrl: './cohort-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -555,6 +573,13 @@ export class CohortSettingsFormComponent {
    * inputs are bound: a parent reading `hasChanges()` through a query could run first.
    */
   readonly dirtyChange = output<boolean>();
+
+  /** Whether the open form of the links holds text not added to the list yet. */
+  protected readonly linkDraftOpen = signal(false);
+  /** Changes to save, or a link still being written, which the save does not include. */
+  protected readonly isDirty = computed(() => this.hasChanges() || this.linkDraftOpen());
+  protected readonly discardConfirmationOpen = signal(false);
+  private readonly linksEditor = viewChild(CohortGeneralLinksComponent);
 
   readonly icons = SECTION_ICONS;
   readonly displayNameMaxLength = DISPLAY_NAME_MAX_LENGTH;
@@ -637,7 +662,7 @@ export class CohortSettingsFormComponent {
 
   constructor() {
     afterNextRender(() => this.selectsReady.set(true));
-    effect(() => this.dirtyChange.emit(this.hasChanges()));
+    effect(() => this.dirtyChange.emit(this.isDirty()));
   }
 
   readonly locked = computed(() => this.readOnly() || this.submitting());
@@ -1039,6 +1064,12 @@ export class CohortSettingsFormComponent {
       this.revealSection(invalidSection);
       return;
     }
+    if (this.linkDraftOpen()) {
+      // The save sends the list of links, not the link still being written in its form.
+      this.submitHint.set(this.i18n.t('courses.settingsForm.linkDraftPending'));
+      this.revealSection('links');
+      return;
+    }
     if (!this.hasChanges()) {
       this.submitHint.set(this.i18n.t('courses.settingsForm.noChanges'));
       return;
@@ -1047,7 +1078,19 @@ export class CohortSettingsFormComponent {
     this.saved.emit(this.changes());
   }
 
+  /** "Descartar cambios" wipes the edits of every section: it asks first. */
+  askDiscard(): void {
+    if (this.locked() || !this.isDirty()) return;
+    this.discardConfirmationOpen.set(true);
+  }
+
+  confirmDiscard(): void {
+    this.discardConfirmationOpen.set(false);
+    this.discard();
+  }
+
   discard(): void {
+    this.linksEditor()?.closeForm();
     const saved = this.settings();
     this.displayName.set(saved.displayName);
     this.shortDescription.set(saved.shortDescription);

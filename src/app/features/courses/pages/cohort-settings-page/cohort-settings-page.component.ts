@@ -389,6 +389,7 @@ function deleteCohortErrorKey(status: number): string {
               [endsInFuture]="endsInFuture()"
               [canWrite]="facade.canWrite()"
               [archiving]="isArchiving()"
+              [unsavedChanges]="hasUnsavedChanges()"
               [(confirmationOpen)]="isArchiveConfirmationOpen"
               (archive)="archiveCohort()"
             />
@@ -1019,7 +1020,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           this.isCloneModalOpen.set(false);
           this.cloneSuccess.set(this.i18n.t('courses.settings.clonedBody'));
           this.cohortList.reload();
-          this.leaveAllowed = true;
+          // The clone copies the saved configuration: with unsaved edits the leave confirmation
+          // asks before going to the new course, and staying keeps them.
           void this.router.navigate(['/courses', cloned.id, 'general']);
         },
         error: (error: unknown) => {

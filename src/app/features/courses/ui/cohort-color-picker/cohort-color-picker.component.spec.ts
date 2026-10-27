@@ -76,7 +76,38 @@ describe('CohortColorPickerComponent', () => {
     expect(component.color()).toBe('#ff0000');
 
     typeHex('0f0');
+    hexInput().dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
     expect(component.color()).toBe('#00ff00');
+  });
+
+  it('does not apply the short form while a longer hex is being typed', () => {
+    render('#0284c7');
+
+    typeHex('1a2');
+
+    expect(component.color()).toBe('#0284c7');
+  });
+
+  it('puts the current color back when the field is left with an incomplete hex', () => {
+    render('#0284c7');
+
+    typeHex('12ab');
+    hexInput().dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    expect(component.color()).toBe('#0284c7');
+    expect(hexInput().value).toBe('0284C7');
+    expect(host().querySelector('.hex-error')).toBeNull();
+  });
+
+  it('does not pick a color when the field is left without typing', () => {
+    render();
+
+    hexInput().dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    expect(component.color()).toBe('');
   });
 
   it('keeps only hex digits of what is typed', () => {

@@ -14289,6 +14289,7 @@
       "alreadyArchived": "O curso já está arquivado.",
       "noPermission": "Só um Gestor ou um professor com permissão de edição pode arquivar.",
       "onlyActive": "Só é possível arquivar um curso ativo.",
+      "unsaved": "Salve ou descarte as alterações antes de arquivar o curso.",
       "closeConfirmation": "Fechar confirmação",
       "earlyTitle": "O curso ainda não acabou",
       "earlyAck": "Entendo que o curso ainda não terminou e quero arquivá-lo mesmo assim",
@@ -15038,6 +15039,9 @@
       },
       "reviewFields": "Revise os campos marcados antes de salvar.",
       "discard": "Descartar alterações",
+      "discardTitle": "Descartar as alterações não salvas?",
+      "discardBody": "Todos os campos voltam ao que foi salvo por último.",
+      "linkDraftPending": "Adicione ou cancele o link que você está preenchendo antes de salvar.",
       "saveChanges": "Salvar alterações",
       "noChanges": "Não há alterações para salvar."
     },

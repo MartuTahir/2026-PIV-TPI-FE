@@ -14329,6 +14329,7 @@
       "alreadyArchived": "The course is already archived.",
       "noPermission": "Only a Manager or a professor with edit permission can archive.",
       "onlyActive": "Only an active course can be archived.",
+      "unsaved": "Save or discard your changes before archiving the course.",
       "closeConfirmation": "Close confirmation",
       "earlyTitle": "The course hasn't ended yet",
       "earlyAck": "I understand the course hasn't ended yet and I want to archive it anyway",
@@ -15078,6 +15079,9 @@
       },
       "reviewFields": "Check the highlighted fields before saving.",
       "discard": "Discard changes",
+      "discardTitle": "Discard unsaved changes?",
+      "discardBody": "Every field goes back to what was last saved.",
+      "linkDraftPending": "Add or cancel the link you are filling in before saving.",
       "saveChanges": "Save changes",
       "noChanges": "There are no changes to save."
     },
