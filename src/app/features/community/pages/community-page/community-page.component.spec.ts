@@ -911,6 +911,39 @@ describe('CommunityPageComponent', () => {
       expect(component.isSubmitting()).toBe(true);
     });
 
+    it('closes an untouched drawer right away', () => {
+      component.openCreateForm();
+      fixture.detectChanges();
+
+      component.closeForm();
+
+      expect(component.isFormOpen()).toBe(false);
+      expect(component.isForumDiscardConfirmOpen()).toBe(false);
+    });
+
+    it('asks before dropping a changed draft, and keeps it when the person goes back', () => {
+      component.openCreateForm();
+      fixture.detectChanges();
+      const title = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'app-community-forum-form input',
+      )!;
+      title.value = 'Dudas del parcial';
+      title.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      component.closeForm();
+      expect(component.isFormOpen()).toBe(true);
+      expect(component.isForumDiscardConfirmOpen()).toBe(true);
+
+      component.cancelForumDiscard();
+      expect(component.isFormOpen()).toBe(true);
+      expect(component.isForumDiscardConfirmOpen()).toBe(false);
+
+      component.closeForm();
+      component.confirmForumDiscard();
+      expect(component.isFormOpen()).toBe(false);
+    });
+
     it('does not close the drawer while submitting', () => {
       communityService.createForum.mockReturnValue(new Observable<Forum>());
       component.openCreateForm();

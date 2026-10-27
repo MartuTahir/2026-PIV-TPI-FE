@@ -25949,6 +25949,12 @@
         "confirm": "Arquivar",
         "cancel": "Cancelar"
       },
+      "discardConfirm": {
+        "title": "Descartar as alterações?",
+        "message": "Você vai perder o que escreveu neste fórum.",
+        "confirm": "Descartar",
+        "cancel": "Continuar editando"
+      },
       "selectLabel": "Fórum"
     },
     "thread": {
