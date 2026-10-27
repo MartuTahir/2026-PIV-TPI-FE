@@ -52,7 +52,7 @@ describe('newNodeFromEditor', () => {
     expect(dto.isMandatory).toBe(false);
   });
 
-  it('keeps a boss mandatory whatever the dialog says (the dialog does not offer it)', () => {
+  it('reads mandatory from the dialog for a boss too', () => {
     const dto = newNodeFromEditor(result({ nodeType: 'boss', isMandatory: false }));
     expect(dto.isMandatory).toBe(false);
   });
