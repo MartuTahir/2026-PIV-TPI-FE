@@ -24,6 +24,7 @@
 
 ## Unidad 2: handoff con la composición resuelta
 
+- Commit: `84da12b6b`.
 - El formulario utiliza los mismos `TechnologySelectorComponent`, `TechnologySelectionStore`
   y `TechnologyCompositionSummaryComponent` que la creación. No quedan selects independientes
   de lenguaje/frontend ni una segunda matriz de compatibilidad.
