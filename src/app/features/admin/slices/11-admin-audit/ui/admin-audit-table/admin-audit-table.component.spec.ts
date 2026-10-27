@@ -68,8 +68,8 @@ describe('AdminAuditTableComponent', () => {
     expect(component.rows()).toEqual([
       {
         eventId: 'evt-1',
-        // SYS-03 (dd/MM/yyyy HH:mm) in the SYS-02 zone: 15:00 UTC is 12:00 in Córdoba.
-        occurredAt: '26/09/2026 12:00',
+        // Fixed audit format (24h, same as the exports) in the SYS-02 zone: 15:00 UTC is 12:00 in Córdoba.
+        occurredAt: '2026-09-26 12:00:00',
         actor: 'usr-admin-1',
         role: 'Administrador',
         action: 'Cambio de parámetro',

@@ -10,7 +10,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { RegionalFormatService } from '../../../../../../core/format';
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
 import { AuditEntry } from '../../data-access/admin-audit.models';
@@ -23,7 +23,12 @@ import {
   isRemoval,
   removedFieldCount,
 } from '../../data-access/audit-diff.view';
-import { personLabel, resourceKeyOf, resourceOf } from '../../data-access/audit-entry.view';
+import {
+  formatAuditTimestamp,
+  personLabel,
+  resourceKeyOf,
+  resourceOf,
+} from '../../data-access/audit-entry.view';
 import {
   auditActorLabelKey,
   auditSourceLabelKey,
@@ -130,7 +135,7 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminAuditTableComponent {
-  private readonly format = inject(RegionalFormatService);
+  private readonly systemSettings = inject(SystemSettingsService);
   private readonly i18n = inject(I18nPort);
   private readonly roleLabel = inject(RoleLabelPipe);
 
@@ -173,9 +178,10 @@ export class AdminAuditTableComponent {
       resolving: this.resolving(),
     };
     const names = this.names();
+    const { numberLocale, timeZone } = this.systemSettings.settings();
     return this.entries().map(entry => ({
       eventId: entry.eventId,
-      occurredAt: this.format.dateTime(entry.occurredAt) || MISSING_VALUE,
+      occurredAt: formatAuditTimestamp(entry.occurredAt, numberLocale, timeZone) || MISSING_VALUE,
       actor: auditActorLabelKey(entry.actorId)
         ? this.named(auditActorLabelKey(entry.actorId), entry.actorId)
         : personLabel(entry.actorId, names, naming),
