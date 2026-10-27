@@ -43,15 +43,6 @@ import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component'
 
 type Channel = 'telegram' | 'discord';
 
-function toBackendCategory(category: string): string {
-  const cat = category.toUpperCase().trim();
-  if (cat === 'CHAT' || cat === 'MESSAGES') return 'MENSAJES';
-  if (cat === 'CHALLENGES') return 'DESAFIOS';
-  if (cat === 'GRADES' || cat === 'COURSES' || cat === 'ALERTS') return 'NOTAS';
-  if (cat === 'MARKET' || cat === 'AUCTIONS') return 'SUBASTAS';
-  return 'SISTEMA';
-}
-
 function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
   return a.size === b.length && b.every(code => a.has(code));
 }
@@ -175,23 +166,6 @@ export class NotificationChannelsComponent {
     return this.i18n.t(`notifications.personalPreferences.matrix.categoryHints.${category}`);
   }
 
-  isWebCategoryEnabled(category: NotificationCategory): boolean {
-    return this.webPreferencesService.isCategoryEnabled(toBackendCategory(category));
-  }
-
-  setWebCategory(category: NotificationCategory, on: boolean): void {
-    const backendKey = toBackendCategory(category);
-    const prev = this.webPreferencesService.isCategoryEnabled(backendKey);
-    this.webPreferencesService.setCategoryEnabled(backendKey, on);
-    this.webPreferencesService.updatePreferences({ categories: { [backendKey]: on } }).subscribe({
-      next: () => this.toast.success(this.i18n.t('notifications.preferences.savedSuccess')),
-      error: () => {
-        this.webPreferencesService.setCategoryEnabled(backendKey, prev);
-        this.toast.error(this.i18n.t('notifications.preferences.savedError'));
-      },
-    });
-  }
-
   isSoundEnabled(): boolean {
     return this.webPreferencesService.soundEnabled();
   }
@@ -203,23 +177,6 @@ export class NotificationChannelsComponent {
       next: () => this.toast.success(this.i18n.t('notifications.preferences.soundSavedSuccess')),
       error: () => {
         this.webPreferencesService.setSoundEnabled(prev);
-        this.toast.error(this.i18n.t('notifications.preferences.soundSavedError'));
-      },
-    });
-  }
-
-  isChatSoundEnabled(): boolean {
-    return this.webPreferencesService.chatSoundEnabled();
-  }
-
-  /** The chat chime is saved on its own: the global sound switch does not change it. */
-  setChatSoundEnabled(on: boolean): void {
-    const prev = this.isChatSoundEnabled();
-    this.webPreferencesService.setChatSoundEnabled(on);
-    this.webPreferencesService.updatePreferences({ chat_sound_enabled: on }).subscribe({
-      next: () => this.toast.success(this.i18n.t('notifications.preferences.soundSavedSuccess')),
-      error: () => {
-        this.webPreferencesService.setChatSoundEnabled(prev);
         this.toast.error(this.i18n.t('notifications.preferences.soundSavedError'));
       },
     });

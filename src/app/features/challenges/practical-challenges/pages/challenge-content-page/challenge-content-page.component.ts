@@ -25,6 +25,8 @@ import { Observable, Subscription, of, switchMap, tap } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
+  GenericInput,
   GenericSelect,
   GenericCallout,
   GenericConfirmModal,
@@ -279,6 +281,8 @@ const writeEditorHeight = (key: string, height: number): void => {
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
+    GenericInput,
     GenericSelect,
     GenericCallout,
     GenericConfirmModal,
@@ -330,16 +334,22 @@ const writeEditorHeight = (key: string, height: number): void => {
               }
             } @else {
               <p>{{ 'teachingDestination.manual' | t }}</p>
-              <label for="course">{{ 'contentPage.course' | t }}</label>
-              <input
-                id="course"
-                formControlName="course"
+              <generic-input
+                [label]="'contentPage.course' | t"
+                [value]="courseForm.controls.course.value"
+                (valueChange)="
+                  courseForm.controls.course.setValue($event);
+                  courseForm.controls.course.markAsDirty()
+                "
                 [placeholder]="'contentPage.coursePlaceholder' | t"
               />
-              <label for="cohort">{{ 'contentPage.cohortOptional' | t }}</label>
-              <input
-                id="cohort"
-                formControlName="cohort"
+              <generic-input
+                [label]="'contentPage.cohortOptional' | t"
+                [value]="courseForm.controls.cohort.value"
+                (valueChange)="
+                  courseForm.controls.cohort.setValue($event);
+                  courseForm.controls.cohort.markAsDirty()
+                "
                 [placeholder]="'contentPage.cohortPlaceholder' | t"
               />
             }
@@ -768,6 +778,8 @@ const writeEditorHeight = (key: string, height: number): void => {
               } @else {
                 <nav class="tabs" [attr.aria-label]="'contentPage.fileGroups' | t">
                   <button
+                    genericButton
+                    variant="quiet"
                     type="button"
                     class="tab"
                     [class.tab--active]="mainTab() === 'code'"
@@ -776,6 +788,8 @@ const writeEditorHeight = (key: string, height: number): void => {
                     {{ 'contentPage.tabProject' | t }}
                   </button>
                   <button
+                    genericButton
+                    variant="quiet"
                     type="button"
                     class="tab"
                     [class.tab--active]="mainTab() === 'tests'"
@@ -788,6 +802,8 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <nav class="tabs tabs--files" [attr.aria-label]="'contentPage.groupFiles' | t">
                   @for (file of filesOfMainTab(); track file.path) {
                     <button
+                      genericButton
+                      variant="quiet"
                       type="button"
                       class="tab"
                       [class.tab--active]="selectedFilePath() === file.path"
@@ -896,12 +912,14 @@ const writeEditorHeight = (key: string, height: number): void => {
                     <option value="test-public">{{ 'contentPage.kindPublicTest' | t }}</option>
                     <option value="test-private">{{ 'contentPage.kindPrivateTest' | t }}</option>
                   </select>
-                  <input
-                    id="name"
-                    [attr.aria-label]="'contentPage.testFileNameAria' | t"
+                  <generic-input
+                    [ariaLabel]="'contentPage.testFileNameAria' | t"
                     [hidden]="!isTestSelected()"
                     [placeholder]="testPlaceholder()"
-                    formControlName="name"
+                    [value]="addForm.controls.name.value"
+                    (valueChange)="
+                      addForm.controls.name.setValue($event); addForm.controls.name.markAsDirty()
+                    "
                   />
                 </div>
                 <p class="add__hint">
