@@ -1,0 +1,86 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { MarketReturnService, worldReturnUrl } from './market-return.service';
+
+@Component({ template: '' })
+class BlankComponent {}
+
+const WORLD = '/roadmap/play/COURSE_1/u1';
+
+describe('worldReturnUrl', () => {
+  it.each([
+    [WORLD, WORLD],
+    ['/roadmap/play/COURSE_1', '/roadmap/play/COURSE_1'],
+    ['/roadmap/play/COURSE_1?unit=u2', '/roadmap/play/COURSE_1?unit=u2'],
+  ])('accepts the 3D world unit %s', (raw, expected) => {
+    expect(worldReturnUrl(raw)).toBe(expected);
+  });
+
+  it.each([
+    [null],
+    [''],
+    ['https://evil.example/roadmap/play/COURSE_1/u1'],
+    ['//evil.example/roadmap/play/COURSE_1/u1'],
+    ['/\\evil.example/roadmap/play/COURSE_1'],
+    ['/courses/COURSE_1'],
+    ['/roadmap/play/COURSE_1/u1/extra'],
+    ['/roadmap/play/'],
+  ])('rejects %s, which is not a local world unit', raw => {
+    expect(worldReturnUrl(raw)).toBeNull();
+  });
+});
+
+describe('MarketReturnService', () => {
+  let router: Router;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: '**', component: BlankComponent }])],
+    });
+    router = TestBed.inject(Router);
+  });
+
+  async function go(url: string): Promise<void> {
+    await router.navigateByUrl(url);
+  }
+
+  it('remembers the world unit across the tabs of the same course market', async () => {
+    await go(`/marketplace/course/COURSE_1?returnTo=${encodeURIComponent(WORLD)}`);
+    const service = TestBed.inject(MarketReturnService);
+
+    expect(service.returnUrlFor('COURSE_1')).toBe(WORLD);
+
+    await go('/marketplace/course/COURSE_1/catalog');
+    await go('/marketplace/course/COURSE_1/offers/7');
+    expect(service.returnUrlFor('COURSE_1')).toBe(WORLD);
+    expect(service.returnUrlFor('COURSE_2')).toBeNull();
+  });
+
+  it('forgets it once the student leaves the market or switches course', async () => {
+    const service = TestBed.inject(MarketReturnService);
+    await go(`/marketplace/course/COURSE_1?returnTo=${encodeURIComponent(WORLD)}`);
+
+    await go('/marketplace/course/COURSE_2');
+    await go('/marketplace/course/COURSE_1');
+    expect(service.returnUrlFor('COURSE_1')).toBeNull();
+
+    await go(`/marketplace/course/COURSE_1?returnTo=${encodeURIComponent(WORLD)}`);
+    await go('/courses/COURSE_1');
+    await go('/marketplace/course/COURSE_1');
+    expect(service.returnUrlFor('COURSE_1')).toBeNull();
+  });
+
+  it('offers no way back when the market was entered without a world unit', async () => {
+    const service = TestBed.inject(MarketReturnService);
+
+    await go('/marketplace/course/COURSE_1');
+    expect(service.returnUrlFor('COURSE_1')).toBeNull();
+
+    await go('/marketplace/course/COURSE_1?returnTo=https%3A%2F%2Fevil.example');
+    expect(service.returnUrlFor('COURSE_1')).toBeNull();
+  });
+});

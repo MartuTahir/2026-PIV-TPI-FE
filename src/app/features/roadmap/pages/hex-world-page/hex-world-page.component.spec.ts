@@ -2185,7 +2185,28 @@ describe('PlayComponent', () => {
       openMarket!.click();
       await settle();
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace', 'course', COURSE_SEED_ID]);
+      expect(navigate).toHaveBeenCalledWith(['/marketplace', 'course', COURSE_SEED_ID], {
+        queryParams: { returnTo: router.url },
+      });
+    });
+
+    it('keeps the pose before opening the market so the student comes back where they stood (#1369)', async () => {
+      sessionStorage.clear();
+      const fixture = await openSection('u1');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const world = fixture.debugElement.injector.get(World3dService) as unknown as Record<
+        string,
+        unknown
+      >;
+      world['characterPose'] = vi.fn().mockReturnValue({ x: 4, z: 2, rotY: 1, camYaw: 0.5 });
+
+      fixture.componentInstance.goToMarket();
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(
+        JSON.parse(sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`) ?? 'null'),
+      ).toEqual({ x: 4, z: 2, rotY: 1, camYaw: 0.5 });
+      sessionStorage.clear();
     });
 
     it('leaves no simulated purchase anywhere in the world (criterion of T-40.4)', async () => {
