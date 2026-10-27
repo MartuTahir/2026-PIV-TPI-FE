@@ -27233,10 +27233,7 @@
       "noRecordsValue": "—",
       "noStudents": "Sin alumnos para mostrar",
       "status": {
-        "overspent": "Gastó más de lo asignado",
-        "activatesOnFirstUse": "Se activa en el primer uso",
-        "blockedNoPool": "Bloqueado: falta presupuesto del curso",
-        "blockedNoCredits": "Bloqueado: sin créditos"
+        "overspent": "Gastó más de lo asignado"
       },
       "noUsage": "Sin uso de IA en el período"
     },

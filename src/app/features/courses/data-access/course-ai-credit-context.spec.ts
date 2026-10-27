@@ -149,5 +149,13 @@ describe('professor credit query context', () => {
     expect(courseCreditStudentAlert(student('NOT_ENFORCED', '0.100'), i18n)).toBe(
       'Gastó más de lo asignado',
     );
+    // A block is what stops the student, so it wins over spending above the allocation.
+    expect(courseCreditStudentAlert(student('INSUFFICIENT_BUDGET', '0.100'), i18n)).toBe(
+      'Bloqueado: sin créditos',
+    );
+    expect(
+      courseCreditStudentAlert(student('INITIALIZATION_REQUIRED', '0.100', 'UNINITIALIZED'), i18n),
+    ).toBe('Gastó más de lo asignado');
+    expect(courseCreditStudentAlert(student('NOT_ENFORCED', '0.000', 'READY'), i18n)).toBe('');
   });
 });

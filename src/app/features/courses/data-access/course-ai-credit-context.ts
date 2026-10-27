@@ -246,27 +246,30 @@ export function courseCreditCost(costs: CourseCreditCosts, i18n: I18nPort): stri
 }
 
 /**
- * Professor wording of the availability statuses that need attention, by llm-service status.
- * They only exist in a course that limits by credits (ENFORCE): an account there opens itself on
- * the student's first AI use, from their credits or an initial allocation of the course pool, so
- * "not initialized" does not block; a pool that cannot open it, or no credits left, does.
+ * Availability statuses that need attention. They only exist in a course that limits by credits
+ * (ENFORCE): an account there opens itself on the student's first AI use, from their credits or an
+ * initial allocation of the course pool, so "not initialized" does not block; a pool that cannot
+ * open it, or no credits left, does.
  */
-const STATUS_KEYS: Readonly<Record<string, string>> = {
-  INITIALIZATION_REQUIRED: 'courseAiCredits.students.status.activatesOnFirstUse',
-  PENDING_COURSE_POOL: 'courseAiCredits.students.status.blockedNoPool',
-  INSUFFICIENT_BUDGET: 'courseAiCredits.students.status.blockedNoCredits',
-};
+const BLOCKING_STATUSES: ReadonlySet<string> = new Set([
+  'PENDING_COURSE_POOL',
+  'INSUFFICIENT_BUDGET',
+]);
 
 /**
- * Only a state the professor should know about: spending over the allocation, or an availability
- * of a course that limits by credits. A course without limits never initializes accounts, so an
- * account there reads "not initialized" even with credits: that says nothing and is not shown.
+ * Only a state the professor should know about. A block comes first, because it is what stops the
+ * student; then spending over the allocation; then the account that opens on first use. A course
+ * without limits never initializes accounts, so an account there reads "not initialized" even with
+ * credits: that says nothing and is not shown.
  */
 export function courseCreditStudentAlert(student: ProfessorCreditStudent, i18n: I18nPort): string {
+  const status = student.availability.status;
+  if (BLOCKING_STATUSES.has(status)) return i18n.t('aiCredits.availability.status.' + status);
   if (hasCreditValue(student.balance.debt.exactCredits))
     return i18n.t('courseAiCredits.students.status.overspent');
-  const key = STATUS_KEYS[student.availability.status];
-  return key ? i18n.t(key) : '';
+  return status === 'INITIALIZATION_REQUIRED'
+    ? i18n.t('aiCredits.availability.status.' + status)
+    : '';
 }
 
 /** Accent-insensitive name matching shared by professor student lists. */

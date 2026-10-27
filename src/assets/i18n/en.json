@@ -27233,10 +27233,7 @@
       "noRecordsValue": "—",
       "noStudents": "No students to show",
       "status": {
-        "overspent": "Spent more than allocated",
-        "activatesOnFirstUse": "Activates on first use",
-        "blockedNoPool": "Blocked: the course budget is short",
-        "blockedNoCredits": "Blocked: no credits left"
+        "overspent": "Spent more than allocated"
       },
       "noUsage": "No AI use in the period"
     },
