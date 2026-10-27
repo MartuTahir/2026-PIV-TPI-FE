@@ -343,7 +343,7 @@ export class StudentAttemptsService {
     return from(studentIds).pipe(
       mergeMap(
         studentId =>
-          this.profileService.getPublicProfile(studentId).pipe(
+          this.profileService.getPublicProfile(studentId, { quiet: true }).pipe(
             map((profile): [string, PublicProfile | null] => [studentId, profile]),
             catchError((): Observable<[string, PublicProfile | null]> => of([studentId, null])),
           ),
