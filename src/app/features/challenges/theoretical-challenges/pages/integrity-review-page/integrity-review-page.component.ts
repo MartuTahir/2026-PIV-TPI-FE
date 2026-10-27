@@ -6,6 +6,8 @@ import {
   GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
+  GenericFitPage,
+  type GenericPageCapacity,
   GenericPagination,
   GenericSelect,
   type GenericSelectOption,
@@ -26,6 +28,26 @@ import { windowFitHeight } from '../../ui/window-fit';
 /** UI preference: the view of the integrity queue the professor chose last (`list-views` skill). */
 export const INTEGRITY_VIEW_KEY = 'tpi.view.challenges.integrityReview';
 
+/** How one attempt card is measured: as many columns as fit, the pager below them. */
+export const CARDS_FIT = {
+  itemWidth: 352,
+  itemHeight: 190,
+  gap: 12,
+  // The pager below the cards, with its gap and a little slack.
+  footerHeight: 76,
+  maxColumns: 4,
+} as const;
+
+/** How one attempt row is measured: one per line, under the header row of the table. */
+export const LIST_FIT = {
+  itemWidth: 1,
+  itemHeight: 58,
+  gap: 0,
+  // The header row of the table, and the pager below it.
+  footerHeight: 52 + 76,
+  maxColumns: 1,
+} as const;
+
 /** The view saved last; cards by default, since each attempt reads as a unit to open. */
 const savedViewMode = (): ViewMode => {
   try {
@@ -45,6 +67,7 @@ const savedViewMode = (): ViewMode => {
     GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
+    GenericFitPage,
     GenericPagination,
     GenericSelect,
     GenericSpinner,
@@ -83,29 +106,43 @@ const savedViewMode = (): ViewMode => {
           [listTitle]="'integrity.view.listTitle' | t"
         />
       </div>
-      @if (service.list.isLoading() && !service.list.value()) {
-        <generic-spinner [label]="'integrity.loading' | t" />
-      } @else if (service.list.error()) {
-        <generic-empty-state
-          [title]="'integrity.errorTitle' | t"
-          [description]="'integrity.errorDescription' | t"
-        >
-          <generic-button variant="ghost" (click)="service.list.reload()">
-            {{ 'integrity.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
-      } @else if ((service.list.value()?.items?.length ?? 0) === 0) {
-        <generic-empty-state
-          [title]="'integrity.emptyTitle' | t"
-          [description]="'integrity.emptyDescription' | t"
-        />
-      } @else {
-        <div class="results">
-          <div class="results-scroll" [attr.aria-busy]="service.list.isLoading()">
+      <!-- What is left of the window holds as many attempts as fit: no inner scroll, the rest pages. -->
+      <div
+        class="results"
+        genericFitPage
+        [itemWidth]="fit().itemWidth"
+        [itemHeight]="fit().itemHeight"
+        [gap]="fit().gap"
+        [footerHeight]="fit().footerHeight"
+        [maxColumns]="fit().maxColumns"
+        (capacityChange)="onCapacity($event)"
+      >
+        @if (service.list.isLoading() && !service.list.value()) {
+          <generic-spinner [label]="'integrity.loading' | t" />
+        } @else if (service.list.error()) {
+          <generic-empty-state
+            [title]="'integrity.errorTitle' | t"
+            [description]="'integrity.errorDescription' | t"
+          >
+            <generic-button variant="ghost" (click)="service.list.reload()">
+              {{ 'integrity.retry' | t }}
+            </generic-button>
+          </generic-empty-state>
+        } @else if ((service.list.value()?.items?.length ?? 0) === 0) {
+          <generic-empty-state
+            [title]="'integrity.emptyTitle' | t"
+            [description]="'integrity.emptyDescription' | t"
+          />
+        } @else {
+          <div class="results-list" [attr.aria-busy]="service.list.isLoading()">
             @if (viewMode() === 'list') {
               <app-integrity-review-table [caption]="'integrity.listLabel' | t" [items]="rows()" />
             } @else {
-              <ul class="reviews" aria-label="{{ 'integrity.listLabel' | t }}">
+              <ul
+                class="reviews"
+                aria-label="{{ 'integrity.listLabel' | t }}"
+                [style.grid-template-columns]="'repeat(' + columns() + ', minmax(0, 1fr))'"
+              >
                 @for (item of service.list.value()?.items ?? []; track item.evaluationId) {
                   <li>
                     <generic-card padding="md">
@@ -183,8 +220,8 @@ const savedViewMode = (): ViewMode => {
               />
             </nav>
           }
-        </div>
-      }
+        }
+      </div>
     </section>
   `,
   styles: [
@@ -220,17 +257,15 @@ const savedViewMode = (): ViewMode => {
         flex: 0 0 auto;
         margin-left: auto;
       }
-      /* The attempts scroll on top and the pager stays pinned to the bottom, whatever the page holds. */
+      /* The attempts that fit on top and the pager pinned to the bottom, whatever the page holds. */
       .results {
         display: flex;
         flex-direction: column;
         gap: var(--space-3);
         min-height: 0;
       }
-      .results-scroll {
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
+      .results-list {
+        flex: none;
       }
       .pagination {
         flex: none;
@@ -245,7 +280,6 @@ const savedViewMode = (): ViewMode => {
       }
       .reviews {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
         gap: var(--space-3);
         list-style: none;
         margin: 0;
@@ -308,6 +342,23 @@ export class IntegrityReviewPageComponent {
   protected readonly frameHeight = windowFitHeight();
   /** Cards or table; the choice is remembered for the next visit. */
   protected readonly viewMode = signal<ViewMode>(savedViewMode());
+  /** Size of one attempt in the current view, to measure how many fit. */
+  protected readonly fit = computed(() => (this.viewMode() === 'cards' ? CARDS_FIT : LIST_FIT));
+  /** Columns of the cards, as many as the measure fits. */
+  protected readonly columns = signal(1);
+
+  /**
+   * Asks for as many attempts as fit the results area, keeping the first one on screen in view.
+   * @param capacity rows and columns that fit, measured by the area
+   */
+  protected onCapacity(capacity: GenericPageCapacity): void {
+    this.columns.set(capacity.columns);
+    const size = this.service.size();
+    if (capacity.pageSize === size) return;
+    const firstShown = this.service.page() * size;
+    this.service.size.set(capacity.pageSize);
+    this.service.page.set(Math.floor(firstShown / capacity.pageSize));
+  }
 
   /** The attempts of the page as table rows, with their texts worked out. */
   protected readonly rows = computed((): readonly IntegrityReviewRow[] => {
