@@ -499,7 +499,8 @@ describe('RubricAuthoringTabComponent', () => {
       fixture.componentInstance.saveChanges();
 
       expect(fixture.componentInstance.validation().status).toBe('invalid');
-      expect(toast.error.mock.calls.length).toBe(1);
+      // The marks and the summary on the rubric are the one message.
+      expect(toast.error.mock.calls.length).toBe(0);
       expect(fixture.componentInstance.saving()).toBe(false);
     });
 
@@ -611,9 +612,10 @@ describe('RubricAuthoringTabComponent', () => {
           ]),
         );
 
-        expect(toast.error).toHaveBeenCalledWith(
-          'La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar.',
-        );
+        // The problems are marked on the rubric and summarized there: no toast repeats them.
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.validation().status).toBe('invalid');
+        expect(fixture.componentInstance.saveFailureInline()).toBe(true);
         expect(shown()).not.toContain('RUBRIC_UNKNOWN_VALUE');
       });
     });
