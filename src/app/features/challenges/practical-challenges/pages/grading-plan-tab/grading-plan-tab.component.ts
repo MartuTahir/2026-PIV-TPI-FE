@@ -63,6 +63,7 @@ import {
   PLAN_DIMENSIONS,
   PlanDimension,
   PlanPromptEntry,
+  isSamePrompt,
   GradingPlanSimulationResponse,
   PlanSimulationCaseInput,
   adjustPlanWeights,
@@ -282,6 +283,8 @@ export class GradingPlanTabComponent {
   readonly activeVersion = computed(() => this.stored()?.active?.version ?? null);
   readonly candidateVersion = computed(() => this.stored()?.candidate?.version ?? null);
   readonly pendingItemIds = computed(() => this.stored()?.pendingPromptItemIds ?? []);
+  /** The saved plan was read, so `promptPending` is an answer and not a blank. */
+  readonly promptKnown = computed(() => this.state.hasValue());
   /** A saved AI prompt still waits for the teacher: leaving now would strand the plan half-approved. */
   readonly promptPending = computed(() => this.pendingItemIds().length > 0);
   readonly waiting = computed(
@@ -883,8 +886,7 @@ export class GradingPlanTabComponent {
           entry =>
             entry.prompt.approvalStatus !== 'APPROVED' &&
             read.some(
-              shown =>
-                shown.itemId === entry.itemId && shown.prompt.inputJson === entry.prompt.inputJson,
+              shown => shown.itemId === entry.itemId && isSamePrompt(shown.prompt, entry.prompt),
             ),
         );
         this.approvePrompts(seen);
