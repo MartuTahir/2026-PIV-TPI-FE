@@ -129,7 +129,9 @@ describe('CommunityService', () => {
       expect(data).toEqual(mockCommunity);
     });
 
-    expect(httpMock.get).toHaveBeenCalledWith(`/community/cohorts/${mockCohortId}`);
+    const [url, options] = httpMock.get.mock.calls[0] as [string, { context: HttpContext }];
+    expect(url).toBe(`/community/cohorts/${mockCohortId}`);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('fetches me contextual permissions by cohortId', () => {
@@ -139,7 +141,9 @@ describe('CommunityService', () => {
       expect(data).toEqual(mockMe);
     });
 
-    expect(httpMock.get).toHaveBeenCalledWith(`/community/cohorts/${mockCohortId}/me`);
+    const [url, options] = httpMock.get.mock.calls[0] as [string, { context: HttpContext }];
+    expect(url).toBe(`/community/cohorts/${mockCohortId}/me`);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('fetches forums list by cohortId', () => {
@@ -149,7 +153,9 @@ describe('CommunityService', () => {
       expect(data).toEqual(mockForums);
     });
 
-    expect(httpMock.get).toHaveBeenCalledWith(`/community/cohorts/${mockCohortId}/forums`);
+    const [url, options] = httpMock.get.mock.calls[0] as [string, { context: HttpContext }];
+    expect(url).toBe(`/community/cohorts/${mockCohortId}/forums`);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('loads entire cohort data via forkJoin', () => {
@@ -281,7 +287,10 @@ describe('CommunityService', () => {
       response = res;
     });
 
-    expect(httpMock.put).toHaveBeenCalledWith('/community/posts/post-123/vote', { value: 1 });
+    const [url, body, options] = httpMock.put.mock.calls[0] as MutationCall;
+    expect(url).toBe('/community/posts/post-123/vote');
+    expect(body).toEqual({ value: 1 });
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(response).toEqual(mockVoteResponse);
   });
 
@@ -299,7 +308,10 @@ describe('CommunityService', () => {
       response = res;
     });
 
-    expect(httpMock.put).toHaveBeenCalledWith('/community/answers/answer-456/vote', { value: -1 });
+    const [url, body, options] = httpMock.put.mock.calls[0] as MutationCall;
+    expect(url).toBe('/community/answers/answer-456/vote');
+    expect(body).toEqual({ value: -1 });
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(response?.myVote).toBe(-1);
   });
 

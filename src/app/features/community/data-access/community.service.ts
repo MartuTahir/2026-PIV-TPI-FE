@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { forkJoin, Observable, switchMap, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import {
   AttachmentDownloadUrl,
   AttachmentUploadProgress,
@@ -77,24 +77,33 @@ export class CommunityService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Retrieves the cohort community, auto-provisioning it on first visit.
+   * Retrieves the cohort community, auto-provisioning it on first visit. The pages show their own
+   * error state (or the access-denied page) when it fails, so there is no global toast.
    */
   getCommunity(cohortId: string): Observable<CohortCommunity> {
-    return this.http.get<CohortCommunity>(`${COMMUNITY_BASE}/cohorts/${cohortId}`);
+    return this.http.get<CohortCommunity>(`${COMMUNITY_BASE}/cohorts/${cohortId}`, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
    * Retrieves the effective role and D8 permission matrix of the authenticated user in the cohort.
+   * The pages show their own error state (or the access-denied page) when it fails.
    */
   getMe(cohortId: string): Observable<CohortMe> {
-    return this.http.get<CohortMe>(`${COMMUNITY_BASE}/cohorts/${cohortId}/me`);
+    return this.http.get<CohortMe>(`${COMMUNITY_BASE}/cohorts/${cohortId}/me`, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
-   * Lists the official forums of the cohort community.
+   * Lists the official forums of the cohort community. The pages show their own error state, and
+   * the refresh after saving a forum falls back to the saved one, so there is no global toast.
    */
   getForums(cohortId: string): Observable<Forum[]> {
-    return this.http.get<Forum[]>(`${COMMUNITY_BASE}/cohorts/${cohortId}/forums`);
+    return this.http.get<Forum[]>(`${COMMUNITY_BASE}/cohorts/${cohortId}/forums`, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -328,22 +337,28 @@ export class CommunityService {
 
   /**
    * Casts or toggles a vote on a post.
-   * Sending the same vote value cancels it.
+   * Sending the same vote value cancels it. The screen explains a refused vote (own post, read-only
+   * community, no permission), so there is no global toast.
    */
   votePost(postId: string, value: VoteValue): Observable<VoteResponse> {
-    return this.http.put<VoteResponse, VoteRequest>(`${COMMUNITY_BASE}/posts/${postId}/vote`, {
-      value,
-    });
+    return this.http.put<VoteResponse, VoteRequest>(
+      `${COMMUNITY_BASE}/posts/${postId}/vote`,
+      { value },
+      { context: skipErrorToast() },
+    );
   }
 
   /**
    * Casts or toggles a vote on an answer.
-   * Sending the same vote value cancels it.
+   * Sending the same vote value cancels it. The thread explains a refused vote, so there is no
+   * global toast.
    */
   voteAnswer(answerId: string, value: VoteValue): Observable<VoteResponse> {
-    return this.http.put<VoteResponse, VoteRequest>(`${COMMUNITY_BASE}/answers/${answerId}/vote`, {
-      value,
-    });
+    return this.http.put<VoteResponse, VoteRequest>(
+      `${COMMUNITY_BASE}/answers/${answerId}/vote`,
+      { value },
+      { context: skipErrorToast() },
+    );
   }
 
   /**
