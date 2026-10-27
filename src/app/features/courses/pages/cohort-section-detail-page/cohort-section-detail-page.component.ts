@@ -1,13 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { finalize } from 'rxjs';
@@ -23,6 +14,7 @@ import {
   GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -324,12 +316,14 @@ export class CohortSectionDetailPageComponent {
     () => 50,
   );
 
+  /** Sections of the cohort, empty while they have not loaded or failed (`value()` throws then). */
+  private readonly cohortSections = computed(
+    () => valueOr(this.sectionsResource, undefined)?.content ?? [],
+  );
+
   readonly section = computed(() => {
-    if (this.resource.error()) return undefined;
-    if (this.facade.canWrite()) return this.resource.value();
-    return (this.sectionsResource.value()?.content ?? []).find(
-      item => item.id === this.sectionId(),
-    );
+    if (this.facade.canWrite()) return valueOr(this.resource, undefined);
+    return this.cohortSections().find(item => item.id === this.sectionId());
   });
   /** The `h1` of the page: the section title, or a generic name while it loads or fails. */
   readonly pageTitle = computed(() => {
@@ -356,8 +350,8 @@ export class CohortSectionDetailPageComponent {
   readonly visibility = computed(() => visibilityConfig(this.section()?.isVisible ?? false));
   readonly subsections = computed<readonly SectionResponse[]>(() => {
     const parentId = this.section()?.id;
-    if (!parentId || this.sectionsResource.error()) return [];
-    return (this.sectionsResource.value()?.content ?? [])
+    if (!parentId) return [];
+    return this.cohortSections()
       .filter(section => section.parentSectionId === parentId)
       .sort((left, right) => left.orderIndex - right.orderIndex);
   });
@@ -366,8 +360,7 @@ export class CohortSectionDetailPageComponent {
     if (!s) return 1;
     let depth = 1;
     let current: SectionResponse | undefined = s;
-    const all = this.sectionsResource.value()?.content ?? [];
-    const byId = new Map(all.map(item => [item.id, item]));
+    const byId = new Map(this.cohortSections().map(item => [item.id, item]));
     while (current?.parentSectionId) {
       depth++;
       current = byId.get(current.parentSectionId);
@@ -391,13 +384,6 @@ export class CohortSectionDetailPageComponent {
         },
         { label: this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection') },
       ];
-    });
-
-    effect(() => {
-      const error = this.resource.error();
-      if (error instanceof HttpErrorResponse && (error.status === 403 || error.status === 404)) {
-        this.sectionsResource.reload();
-      }
     });
   }
 
@@ -500,8 +486,13 @@ export class CohortSectionDetailPageComponent {
     }
   }
 
+  /** Retries the read that failed: the section for the staff that can edit, the list otherwise. */
   reload(): void {
-    this.resource.reload();
+    if (this.facade.canWrite()) {
+      this.resource.reload();
+    } else {
+      this.sectionsResource.reload();
+    }
   }
 
   goToCourses(): void {
