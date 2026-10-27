@@ -328,7 +328,7 @@ export class CourseGoldenSetsService {
     return this.http.post<GoldenSetCaseSummary>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases`,
       input,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
