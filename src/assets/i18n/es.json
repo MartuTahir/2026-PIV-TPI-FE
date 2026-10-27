@@ -7984,7 +7984,8 @@
       "frontend": "Frontend",
       "backend": "Backend",
       "dual": "Frontend o backend",
-      "neutral": "Consulta"
+      "neutral": "Consulta",
+      "persistence": "Persistencia"
     },
     "unavailableWithReason": "No disponible: {{ reason }}",
     "notOffered": "No se ofrece para este tipo de desafío",

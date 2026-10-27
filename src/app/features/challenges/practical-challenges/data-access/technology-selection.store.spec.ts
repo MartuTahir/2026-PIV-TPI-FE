@@ -240,6 +240,7 @@ describe('TechnologySelectionStore', () => {
         {
           challengeType: 'BUG_FIXING',
           frontendKind: 'none',
+          persistenceKind: 'none',
           available: false,
           reason: 'No template',
         },

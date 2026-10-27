@@ -223,6 +223,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           technologies: answer.selection,
           compositionVersion: answer.compositionVersion,
           executionFunction: answer.executionFunction,
+          persistenceKind: answer.persistenceKind,
         }
       : undefined;
   });

@@ -4,13 +4,16 @@
  * - `backend`: executes server-side code only (red).
  * - `dual`: standalone JavaScript, which the author runs as either function (violet).
  * - `neutral`: a query technology that is neither (SQL).
+ * - `persistence`: application persistence next to a Java process (H2); never a language.
  */
-export type TechnologyKind = 'frontend' | 'backend' | 'dual' | 'neutral';
+export type TechnologyKind = 'frontend' | 'backend' | 'dual' | 'neutral' | 'persistence';
 
 /** Whether creation accepts one (challenge type, frontend) pair of a language right now. */
 export interface TechnologyCombination {
   readonly challengeType: string;
   readonly frontendKind: string;
+  /** Application persistence of the pair, `none` or `h2`. */
+  readonly persistenceKind: string;
   readonly available: boolean;
   /** Free text published by the backend while the pair is not accepted. */
   readonly reason: string | null;
@@ -60,6 +63,8 @@ export interface SelectionResolution {
   readonly frontendKind: string | null;
   readonly compositionVersion: number | null;
   readonly executionFunction: ExecutionFunction | null;
+  /** Persistence the backend resolved (`H2`), null for none. */
+  readonly persistenceKind: string | null;
   readonly components: readonly SelectionComponent[];
   readonly questions: readonly SelectionQuestion[];
   readonly unsupportedReason: string | null;
@@ -105,6 +110,7 @@ export function technologyKindOf(
   executionRoles: readonly string[],
   capabilities: readonly string[],
 ): TechnologyKind {
+  if (capabilities.includes('PERSISTENCE')) return 'persistence';
   if (executionRoles.includes('BOTH')) return 'dual';
   if (capabilities.includes('SQL_QUERY')) return 'neutral';
   const frontend = executionRoles.includes('FRONTEND');
@@ -137,6 +143,7 @@ export function parseTechnologyOptions(entries: readonly unknown[]): readonly Te
           .map((item): TechnologyCombination => ({
             challengeType: String(item['challengeType']),
             frontendKind: String(item['frontendKind']),
+            persistenceKind: optionalString(item['persistenceKind']) ?? 'none',
             available: item['available'] === true,
             reason: optionalString(item['availabilityReason']),
           }))
@@ -207,6 +214,7 @@ export function parseSelectionResolution(value: unknown): SelectionResolution {
     frontendKind: optionalString(value['frontendKind']),
     compositionVersion:
       typeof value['compositionVersion'] === 'number' ? value['compositionVersion'] : null,
+    persistenceKind: optionalString(value['persistenceKind']),
     executionFunction: isExecutionFunction(value['executionFunction'])
       ? value['executionFunction']
       : null,
@@ -225,4 +233,6 @@ export interface ChallengeComposition {
   readonly technologies: readonly string[];
   readonly compositionVersion: number | null;
   readonly executionFunction: ExecutionFunction | null;
+  /** Persistence the backend resolved; sent only when it did. */
+  readonly persistenceKind?: string | null;
 }

@@ -100,6 +100,12 @@ export interface PracticalChallengeDetail {
   readonly versionCommitSha: string;
   /** Frontend enum next to Java (`NONE`, `ANGULAR`, ...); absent means `NONE`. */
   readonly frontendKind?: string;
+  /** Composition version the challenge was published with; absent for a legacy challenge. */
+  readonly compositionVersion?: number | null;
+  /** Function of a standalone JavaScript challenge (`BACKEND` or `FRONTEND`); absent otherwise. */
+  readonly executionFunction?: string | null;
+  /** Application persistence of a Java challenge (`H2`); absent for none. */
+  readonly persistenceKind?: string | null;
 }
 
 /**

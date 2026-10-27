@@ -65,3 +65,47 @@ Backend free-form text is not used to classify either rejection or shown as the 
 
 Desktop preview still depends on its existing stack support, configured images, and the project's
 scripts and dependencies. Neither the badge nor the presence of files guarantees a deployed runtime.
+
+## Technology composition (creation form)
+
+The creation form no longer has separate language and frontend selects. It shows one group of
+checkboxes (a `<fieldset>` with a `<legend>`, one `generic-checkbox` per catalog technology, no role
+matrix). Every catalog entry is listed, available or not, in backend order:
+
+| What               | Where it comes from                                                                             | How it is shown                                                                                                                                                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capability         | `execution_roles` (`BOTH` is the dual JavaScript, `capabilities` has `SQL_QUERY` for the query) | A label next to the entry (Frontend, Backend, Frontend or backend, Query) and a kit tone: frontend blue (`primary`), backend red (`danger`), JavaScript violet (`secondary`), SQL neutral. Colour only reinforces the label |
+| Available          | `available` and, per type, `challenge_types[]`                                                  | An enabled or disabled checkbox; a disabled one shows the published `availability_reason` (or says the type is not offered)                                                                                                 |
+| Execution function | the resolver's `components[].role` / `execution_function`                                       | A solid badge per component in the composition summary ("Runs as backend")                                                                                                                                                  |
+
+The pick is a set, kept in catalog order, so the click order never changes the request. On every
+change of the pick, of the challenge type or of the clarification answer the screen asks
+`POST /api/practical-challenge/technology-catalog/composition` (`technologies`, `challenge_type`,
+`execution_function`) and renders only what comes back. A request that a newer one replaced is
+cancelled and its answer is dropped, so a slow response never overwrites a later pick. The answer is
+one of:
+
+- `RESOLVED`: `language`, `frontend_kind`, `composition_version`, `execution_function` and
+  `components`. The form takes its language and frontend from this answer; the client deduces
+  nothing.
+- `NEEDS_CLARIFICATION`: `questions[]`. A standalone JavaScript pick asks `execution_function`
+  (`BACKEND` or `FRONTEND`) and the form shows the returned options; Angular alone asks for a backend.
+  The answer to the function question is dropped when the pick changes.
+- `UNSUPPORTED`: `unsupported_reason` (a stable code, translated by the screen) and `message`.
+
+Creation is blocked until the answer is `RESOLVED` for exactly the selection on screen; a failed
+request shows an inline retry and also blocks. The hand-off sends `technologies`,
+`composition_version` and `execution_function` next to `language` and `frontend_kind`; the service
+resolves them again and refuses fields that disagree (`technology-selection-inconsistent`,
+`technology-selection-unresolved`, `composition-conflict` for a published challenge, ...). Those codes
+have their own texts (`technologySelector.failure.*`); the backend text is never shown.
+
+A modality the resolved language does not offer (for example the SQL query for SQL) is never swapped
+silently: the form keeps the author's choice, explains the change and blocks creation until the author
+confirms it or changes the technologies. The edit screen of an existing challenge does not show the
+selector: a published composition cannot be replaced, and a legacy challenge without
+`composition_version` or `execution_function` stays readable as it is.
+
+Not available yet: persistence (H2 or any database next to a Java application) is **pending in the
+backend**. The catalog and the resolver publish no such capability, so the form shows none and no
+combination with persistence is offered or advertised.

@@ -7984,7 +7984,8 @@
       "frontend": "Frontend",
       "backend": "Backend",
       "dual": "Frontend or backend",
-      "neutral": "Query"
+      "neutral": "Query",
+      "persistence": "Persistence"
     },
     "unavailableWithReason": "Not available: {{ reason }}",
     "notOffered": "Not offered for this challenge type",

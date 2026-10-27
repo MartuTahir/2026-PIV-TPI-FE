@@ -18,6 +18,7 @@ const KIND_TONE = {
   backend: 'danger',
   dual: 'secondary',
   neutral: 'neutral',
+  persistence: 'neutral',
 } as const satisfies Record<TechnologyKind, string>;
 
 /**

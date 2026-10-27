@@ -48,6 +48,7 @@ function answer(overrides: Partial<SelectionResolution>): SelectionResolution {
     frontendKind: null,
     compositionVersion: null,
     executionFunction: null,
+    persistenceKind: null,
     components: [],
     questions: [],
     unsupportedReason: null,

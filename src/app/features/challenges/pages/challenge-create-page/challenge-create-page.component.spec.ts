@@ -396,6 +396,7 @@ describe('ChallengeCreatePageComponent', () => {
     technologies: ['java'],
     compositionVersion: 1,
     executionFunction: null,
+    persistenceKind: null,
   };
 
   /** Languages the catalog enables besides Java, so a resolved language is one the screen can create. */
@@ -1675,7 +1676,12 @@ describe('ChallengeCreatePageComponent', () => {
       DESTINATION_COHORT_ID,
       'JAVASCRIPT',
       undefined,
-      { technologies: ['javascript'], compositionVersion: 1, executionFunction: 'FRONTEND' },
+      {
+        technologies: ['javascript'],
+        compositionVersion: 1,
+        executionFunction: 'FRONTEND',
+        persistenceKind: null,
+      },
     ]);
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate.mock.calls[0]?.[0]).toEqual([
@@ -1789,7 +1795,12 @@ describe('ChallengeCreatePageComponent', () => {
       DESTINATION_COHORT_ID,
       undefined,
       'angular',
-      { technologies: ['java', 'angular'], compositionVersion: 1, executionFunction: null },
+      {
+        technologies: ['java', 'angular'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: null,
+      },
     ]);
   });
 
@@ -1816,7 +1827,12 @@ describe('ChallengeCreatePageComponent', () => {
       DESTINATION_COHORT_ID,
       'SQL',
       undefined,
-      { technologies: ['sql-query'], compositionVersion: 1, executionFunction: null },
+      {
+        technologies: ['sql-query'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: null,
+      },
     ]);
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate.mock.calls[0]).toEqual([

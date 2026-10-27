@@ -22,6 +22,7 @@ export function resolvedSelection(
     frontendKind: 'NONE',
     compositionVersion: 1,
     executionFunction: null,
+    persistenceKind: null,
     components: [],
     questions: [],
     unsupportedReason: null,

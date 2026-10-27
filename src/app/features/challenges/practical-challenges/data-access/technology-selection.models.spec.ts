@@ -51,6 +51,7 @@ describe('parseTechnologyOptions', () => {
       {
         challengeType: 'BUG_FIXING',
         frontendKind: 'none',
+        persistenceKind: 'none',
         available: false,
         reason: 'No template',
       },
@@ -64,6 +65,50 @@ describe('parseTechnologyOptions', () => {
   });
 });
 
+describe('persistence (H2)', () => {
+  const h2 = {
+    id: 'h2',
+    displayName: 'H2',
+    executionRoles: ['BACKEND'],
+    capabilities: ['PERSISTENCE', 'H2'],
+    available: false,
+    availabilityReason: 'H2 persistence needs a verified Java plus H2 base template',
+    language: null,
+    challengeTypes: [],
+  };
+
+  it('is its own kind, never a language, and stays unavailable as the backend publishes it', () => {
+    const [option] = parseTechnologyOptions([h2]);
+    expect(option?.kind).toBe('persistence');
+    expect(option?.language).toBeNull();
+    expect(option?.available).toBe(false);
+    expect(option ? disabledReasonOf(option, undefined) : null).toContain('verified Java plus H2');
+  });
+
+  it('reads the persistence of a combination and of a resolved answer', () => {
+    const [java] = parseTechnologyOptions([
+      {
+        id: 'java',
+        available: true,
+        executionRoles: ['BACKEND'],
+        challengeTypes: [
+          { challengeType: 'A', frontendKind: 'none', persistenceKind: 'h2', available: false },
+        ],
+      },
+    ]);
+    expect(java?.combinations[0]?.persistenceKind).toBe('h2');
+    const answer = parseSelectionResolution({
+      selection: ['java', 'h2'],
+      status: 'RESOLVED',
+      persistenceKind: 'H2',
+    });
+    expect(answer.persistenceKind).toBe('H2');
+    expect(
+      parseSelectionResolution({ selection: ['java'], status: 'RESOLVED' }).persistenceKind,
+    ).toBeNull();
+  });
+});
+
 describe('disabledReasonOf', () => {
   const option = parseTechnologyOptions([
     {
@@ -71,9 +116,21 @@ describe('disabledReasonOf', () => {
       available: true,
       executionRoles: ['BACKEND'],
       challengeTypes: [
-        { challengeType: 'A', frontendKind: 'none', available: false, availabilityReason: 'Off' },
+        {
+          challengeType: 'A',
+          frontendKind: 'none',
+          persistenceKind: 'none',
+          available: false,
+          availabilityReason: 'Off',
+        },
         { challengeType: 'A', frontendKind: 'angular', available: true },
-        { challengeType: 'B', frontendKind: 'none', available: false, availabilityReason: 'Off B' },
+        {
+          challengeType: 'B',
+          frontendKind: 'none',
+          persistenceKind: 'none',
+          available: false,
+          availabilityReason: 'Off B',
+        },
       ],
     },
   ])[0];

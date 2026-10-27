@@ -473,6 +473,9 @@ export class ChallengeAuthoringService {
             ...(composition.executionFunction
               ? { executionFunction: composition.executionFunction }
               : {}),
+            ...(composition.persistenceKind
+              ? { persistenceKind: composition.persistenceKind }
+              : {}),
           }
         : {}),
     }).pipe(
