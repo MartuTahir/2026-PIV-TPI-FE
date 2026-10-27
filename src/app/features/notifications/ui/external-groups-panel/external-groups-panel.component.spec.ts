@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -215,6 +215,21 @@ describe('ExternalGroupsPanelComponent', () => {
       discord_thread_name: null,
       discord_channel_id: null,
     });
+  });
+
+  it('tells a failed save once, in a callout next to the form', async () => {
+    const service = TestBed.inject(ExternalGroupsService);
+    service.save = (): Observable<ExternalGroupView> => throwError(() => new Error('down'));
+
+    await create(true);
+    host().querySelector('form')?.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    const callout = host().querySelector('generic-callout[tone="danger"]:last-of-type');
+    expect(host().textContent).toContain('No se pudieron guardar los grupos.');
+    expect(callout).not.toBeNull();
+    expect(toastSpy.show).not.toHaveBeenCalled();
+    expect(component.saving()).toBe(false);
   });
 
   it('renders ACTIVE badge when campaign is active and CLOSED badge when closed', async () => {

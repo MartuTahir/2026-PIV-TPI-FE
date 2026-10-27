@@ -168,11 +168,10 @@ export class ExternalGroupsPanelComponent {
         this.groupsResource.reload();
         this.toast.show('success', this.i18n.t('notifications.externalGroups.savedSuccess'));
       },
+      // The callout next to the form is the only message of a failed save.
       error: () => {
         this.saving.set(false);
-        const msg = this.i18n.t('notifications.externalGroups.saveError');
-        this.saveError.set(msg);
-        this.toast.show('error', msg);
+        this.saveError.set(this.i18n.t('notifications.externalGroups.saveError'));
       },
     });
   }
@@ -192,9 +191,7 @@ export class ExternalGroupsPanelComponent {
       },
       error: () => {
         this.saving.set(false);
-        const msg = this.i18n.t('notifications.externalGroups.bindCodeError');
-        this.saveError.set(msg);
-        this.toast.show('error', msg);
+        this.saveError.set(this.i18n.t('notifications.externalGroups.bindCodeError'));
       },
     });
   }

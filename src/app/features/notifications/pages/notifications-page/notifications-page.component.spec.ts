@@ -112,6 +112,7 @@ describe('NotificationsPageComponent', () => {
 
   let roles: string[];
   let pendingInvitations: ExternalInvitation[];
+  let invitationsFailure: unknown;
   let invitationsApi: {
     pending: () => unknown;
     managedCourses: () => unknown;
@@ -173,17 +174,24 @@ describe('NotificationsPageComponent', () => {
     };
     roles = [];
     pendingInvitations = [];
+    invitationsFailure = undefined;
     invitationsApi = {
+      // Like an Angular resource: reading the value of one that failed throws.
       pending: (): Record<string, () => unknown> => ({
-        value: (): ExternalInvitation[] => pendingInvitations,
+        value: (): ExternalInvitation[] => {
+          if (invitationsFailure) throw new Error('The resource is in error');
+          return pendingInvitations;
+        },
+        hasValue: (): boolean => !invitationsFailure,
         isLoading: (): boolean => false,
-        error: (): undefined => undefined,
+        error: (): unknown => invitationsFailure,
         reload: (): void => {
           invitationsApi.reloads++;
         },
       }),
       managedCourses: (): Record<string, () => unknown> => ({
         value: signal([]),
+        hasValue: (): boolean => true,
         isLoading: (): boolean => false,
         error: (): undefined => undefined,
         reload: (): void => undefined,
@@ -395,6 +403,17 @@ describe('NotificationsPageComponent', () => {
       expect(host().querySelectorAll('app-invitation-list article').length).toBe(2);
       expect(host().textContent).toContain('Grupo de Telegram de Programación II');
       expect(host().textContent).toContain('Servidor de Discord de Programación II');
+    });
+
+    it('shows the load error of the invitations without breaking the tabs', () => {
+      roles = ['STUDENT'];
+      invitationsFailure = new Error('down');
+      create({ tab: 'invitations' });
+
+      const tabs = fixture.debugElement.query(By.directive(GenericTabs))
+        .componentInstance as GenericTabs;
+      expect(tabs.tabs()[2].count).toBeUndefined();
+      expect(host().querySelector('app-invitation-list generic-callout')).not.toBeNull();
     });
 
     it('opens the group, records the acceptance and hides that invitation only', () => {

@@ -88,7 +88,7 @@
     }
 
     @if (saveError(); as message) {
-      <p class="panel-alert" role="alert">{{ message }}</p>
+      <generic-callout tone="danger" density="compact">{{ message }}</generic-callout>
     }
 
     <generic-confirm-modal

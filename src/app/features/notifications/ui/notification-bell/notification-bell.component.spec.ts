@@ -174,6 +174,7 @@ describe('NotificationBellComponent', () => {
           useValue: {
             pending: (): Record<string, unknown> => ({
               value: (): unknown[] => [],
+              hasValue: (): boolean => true,
               isLoading: (): boolean => false,
               error: (): undefined => undefined,
               reload: (): void => undefined,
