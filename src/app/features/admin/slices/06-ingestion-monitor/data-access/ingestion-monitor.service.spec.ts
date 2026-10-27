@@ -64,10 +64,9 @@ describe('IngestionMonitorService', () => {
     sourceTeam.set('T03');
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toEqual({
-      url: '/backoffice/reports/ingestion/events',
-      params: { limit: 50, sourceTeam: 'T03' },
-    });
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/backoffice/reports/ingestion/events');
+    expect(request.params).toEqual({ limit: 50, sourceTeam: 'T03' });
   });
 });
 
@@ -78,6 +77,8 @@ describe('buildEventsRequest', () => {
 
     // THEN
     expect(request?.params).toEqual({ limit: 50, sourceTeam: 'T02' });
+    // The monitor shows a failure in its own callout.
+    expect(request?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('buildEventsRequest_emptySourceTeam_returnsNoRequest', () => {

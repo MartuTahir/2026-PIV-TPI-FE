@@ -26,6 +26,7 @@ import {
   SourceIngestionStats,
 } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
+import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { IngestionEventsTableComponent } from '../../ui/ingestion-events-table/ingestion-events-table.component';
 import { sourceLabel } from '../../data-access/ingestion-labels';
 import {
@@ -184,7 +185,13 @@ export class IngestionMonitorPageComponent {
   /** Source from the `ingestion/:team` route; empty on `ingestion`, which shows every source. */
   readonly team = input('', { transform: (value: string | undefined) => value ?? '' });
 
-  readonly freshnessResource = this.service.freshnessResource();
+  /**
+   * Inside the Backoffice layout the freshness is the one its counters already read, so the page
+   * does not ask for it a second time; elsewhere (or for a role without the counters) it has its own.
+   */
+  readonly freshnessResource =
+    inject(BackofficeStatusService, { optional: true })?.freshness ??
+    this.service.freshnessResource();
   readonly eventsResource = this.service.eventsResource(() => this.team());
 
   // Resource.value() throws while the resource is in error, and the polling
