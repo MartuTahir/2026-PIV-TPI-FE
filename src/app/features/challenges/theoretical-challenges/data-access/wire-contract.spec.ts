@@ -10,6 +10,7 @@ import { caseConverterInterceptor } from '../../../../core/interceptors/case-con
 import { ComposedContent, EditableContent } from './content-catalog.models';
 import { ContentCatalogService } from './content-catalog.service';
 import { ManualCorrectionService } from './manual-correction.service';
+import { RecalculationConflictsService } from './recalculation-conflicts.service';
 import { AttemptResult, DraftSaved, StudentContent } from './student-attempt.models';
 import { TeacherAttemptReviewService } from './teacher-attempt-review.service';
 import { TeacherContentViewService } from './teacher-content-view.service';
@@ -990,5 +991,96 @@ describe('HU51 wire contract (snake_case)', () => {
     );
 
     expect(Object.values(parsed.fieldErrors).join(' ')).toContain(text);
+  });
+});
+
+describe('O-6 and HU53 recalculation conflicts wire contract (snake_case)', () => {
+  let controller: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    controller = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => controller.verify());
+
+  it('reads the total-grade conflicts by their snake_case keys, with no student field', async () => {
+    const service = TestBed.inject(RecalculationConflictsService);
+    TestBed.tick();
+
+    controller.expectOne('/api/theoretical-challenge/corrections/total-grade-conflicts').flush([
+      {
+        attempt_id: 'att-1',
+        content_id: 'c-1',
+        current_grade: 80,
+        calculated_grade: 60,
+        grade_scale: 10,
+      },
+    ]);
+    controller
+      .expectOne('/api/theoretical-challenge/corrections/recalculation-conflicts')
+      .flush([]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(service.totalGrades.value()).toEqual([
+      {
+        attemptId: 'att-1',
+        contentId: 'c-1',
+        currentGrade: 80,
+        calculatedGrade: 60,
+        gradeScale: 10,
+      },
+    ]);
+  });
+
+  it('reads the score conflicts by their snake_case keys, the correction id included', async () => {
+    const service = TestBed.inject(RecalculationConflictsService);
+    TestBed.tick();
+
+    controller.expectOne('/api/theoretical-challenge/corrections/total-grade-conflicts').flush([]);
+    controller.expectOne('/api/theoretical-challenge/corrections/recalculation-conflicts').flush([
+      {
+        correction_id: 'corr-1',
+        content_id: 'c-1',
+        statement: 'Explique la herencia',
+        points_obtained: 90,
+        current_points: 80,
+        pending_points: 50,
+        grade_scale: 10,
+      },
+    ]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(service.pointsConflicts.value()).toEqual([
+      {
+        correctionId: 'corr-1',
+        contentId: 'c-1',
+        statement: 'Explique la herencia',
+        pointsObtained: 90,
+        currentPoints: 80,
+        pendingPoints: 50,
+        gradeScale: 10,
+      },
+    ]);
+  });
+
+  it('reads the grade in force after a decision as camelCase, with a null audit when nothing changed', () => {
+    let result: unknown;
+    TestBed.inject(RecalculationConflictsService)
+      .resolveTotalGrade('att-1', 'KEEP_MANUAL')
+      .subscribe(value => (result = value));
+
+    const request = controller.expectOne(
+      '/api/theoretical-challenge/attempts/att-1/total-grade-conflict',
+    );
+    expect(request.request.body).toEqual({ choice: 'KEEP_MANUAL' });
+    request.flush({ grade: 80, grade_revision: 2, audit_id: null, changed: false });
+
+    expect(result).toEqual({ grade: 80, gradeRevision: 2, auditId: null, changed: false });
   });
 });

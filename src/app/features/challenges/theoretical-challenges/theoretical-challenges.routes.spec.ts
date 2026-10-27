@@ -34,6 +34,7 @@ const EXPECTED_TITLES: Record<string, string> = {
   'quizzes/:contentId/preview': 'Vista previa',
   integrity: 'Revisión de integridad',
   'integrity/:evaluationId': 'Detalle de integridad',
+  'recalculation-conflicts': 'Conflictos de recálculo',
 };
 
 /** Every route, whichever group it sits in. */

@@ -22115,7 +22115,50 @@
     "quizzes": "My theoretical challenges",
     "bank": "Question bank",
     "corrections": "Pending grading",
-    "integrity": "Integrity review"
+    "integrity": "Integrity review",
+    "recalculation": "Recalculation conflicts"
+  },
+  "recalculationConflicts": {
+    "title": "Recalculation conflicts",
+    "subtitle": "When a change to the questions recalculates grades, it can clash with a grade you set by hand or with a manual score. Resolve them here. The student does not appear on this screen.",
+    "emptyTitle": "No pending conflicts",
+    "emptyDescription": "When a recalculation clashes with a grade or score of yours, you will see it here.",
+    "loading": "Looking for recalculation conflicts…",
+    "loadErrorTitle": "We could not load the conflicts",
+    "loadErrorDescription": "Check your connection and try again.",
+    "retry": "Retry",
+    "errorTitle": "We could not save your decision",
+    "resolveFailed": "The decision was not applied. Check the list: if the conflict is gone, it was resolved somewhere else.",
+    "keptNotice": "You kept your grade.",
+    "usedCalculatedNotice": "The grade went back to the calculated one.",
+    "totalGrades": {
+      "title": "Total grades set by hand",
+      "description": "A recalculation proposes another total grade for these attempts. Choose which one stays in force.",
+      "attempt": "Attempt {{ id }}",
+      "content": "Content {{ id }}",
+      "yours": "Your grade: {{ grade }}",
+      "calculated": "Calculated grade: {{ grade }}",
+      "keep": "Keep my grade",
+      "keepAria": "Keep my grade for attempt {{ id }}",
+      "useCalculated": "Go back to the calculated one",
+      "useCalculatedAria": "Go back to the calculated grade for attempt {{ id }}",
+      "keepTitle": "Keep your grade?",
+      "keepMessage": "The grade you set by hand stays in force and the recalculation does not change it. The decision is recorded.",
+      "useCalculatedTitle": "Go back to the calculated grade?",
+      "useCalculatedMessage": "The grade set by hand is replaced by the calculated one, and the student sees the change. The decision is recorded.",
+      "confirm": "Confirm",
+      "cancel": "Cancel"
+    },
+    "points": {
+      "title": "Manual scores above the new maximum",
+      "description": "A recalculation lowered the maximum of these answers and your score no longer fits. Grade them again from the correction queue.",
+      "answer": "Answer {{ id }}",
+      "yours": "Your score: {{ points }}",
+      "newMax": "New maximum: {{ points }}",
+      "currentMax": "Current maximum: {{ points }}",
+      "hint": "Your score is above the new maximum, so the answer has to be graded again.",
+      "goCorrections": "Go to pending grading"
+    }
   },
   "teacherAppeals": {
     "title": "Pending appeals",

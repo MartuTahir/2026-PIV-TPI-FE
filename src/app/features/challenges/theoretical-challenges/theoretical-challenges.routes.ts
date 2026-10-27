@@ -170,6 +170,16 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    // O-6 y HU53: el profesor resuelve los conflictos de recalculo de sus notas, sin datos del alumno.
+    path: 'recalculation-conflicts',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('recalculationConflicts.title'),
+    loadComponent: () =>
+      import('./pages/recalculation-conflicts-page/recalculation-conflicts-page.component').then(
+        m => m.RecalculationConflictsPageComponent,
+      ),
+  },
+  {
     path: 'integrity',
     canActivate: [localRoleGuard('PROFESSOR')],
     title: () => inject(I18nPort).t('integrity.title'),

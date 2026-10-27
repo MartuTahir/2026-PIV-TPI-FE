@@ -22115,7 +22115,50 @@
     "quizzes": "Mis desafíos teóricos",
     "bank": "Banco de preguntas",
     "corrections": "Corrección pendiente",
-    "integrity": "Revisión de integridad"
+    "integrity": "Revisión de integridad",
+    "recalculation": "Conflictos de recálculo"
+  },
+  "recalculationConflicts": {
+    "title": "Conflictos de recálculo",
+    "subtitle": "Cuando un cambio en las preguntas recalcula notas, puede chocar con una nota que pusiste a mano o con un puntaje manual. Resolvelos acá. El alumno no aparece en esta pantalla.",
+    "emptyTitle": "No hay conflictos pendientes",
+    "emptyDescription": "Cuando un recálculo choque con una nota o un puntaje tuyo, lo vas a ver acá.",
+    "loading": "Buscando conflictos de recálculo…",
+    "loadErrorTitle": "No pudimos cargar los conflictos",
+    "loadErrorDescription": "Revisá tu conexión y volvé a intentar.",
+    "retry": "Reintentar",
+    "errorTitle": "No pudimos guardar tu decisión",
+    "resolveFailed": "La decisión no se aplicó. Revisá la lista: si el conflicto ya no está, desapareció porque se resolvió en otro lado.",
+    "keptNotice": "Conservaste tu nota.",
+    "usedCalculatedNotice": "La nota volvió a la calculada.",
+    "totalGrades": {
+      "title": "Notas totales cargadas a mano",
+      "description": "Un recálculo propone otra nota total para estos intentos. Elegí cuál queda vigente.",
+      "attempt": "Intento {{ id }}",
+      "content": "Contenido {{ id }}",
+      "yours": "Tu nota: {{ grade }}",
+      "calculated": "Nota calculada: {{ grade }}",
+      "keep": "Conservar mi nota",
+      "keepAria": "Conservar mi nota del intento {{ id }}",
+      "useCalculated": "Volver a la calculada",
+      "useCalculatedAria": "Volver a la nota calculada del intento {{ id }}",
+      "keepTitle": "¿Conservar tu nota?",
+      "keepMessage": "La nota que cargaste a mano sigue vigente y el recálculo no la cambia. La decisión queda registrada.",
+      "useCalculatedTitle": "¿Volver a la nota calculada?",
+      "useCalculatedMessage": "La nota cargada a mano se reemplaza por la calculada, y el alumno ve el cambio. La decisión queda registrada.",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar"
+    },
+    "points": {
+      "title": "Puntajes manuales por encima del máximo nuevo",
+      "description": "Un recálculo bajó el máximo de estas respuestas y tu puntaje ya no entra. Corregilas desde la cola de corrección.",
+      "answer": "Respuesta {{ id }}",
+      "yours": "Tu puntaje: {{ points }}",
+      "newMax": "Máximo nuevo: {{ points }}",
+      "currentMax": "Máximo vigente: {{ points }}",
+      "hint": "Tu puntaje supera el máximo nuevo, así que hay que volver a corregir la respuesta.",
+      "goCorrections": "Ir a la corrección pendiente"
+    }
   },
   "teacherAppeals": {
     "title": "Apelaciones pendientes",
