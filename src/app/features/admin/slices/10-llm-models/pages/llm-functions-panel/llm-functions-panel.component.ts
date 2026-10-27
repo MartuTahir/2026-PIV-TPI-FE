@@ -36,6 +36,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
+import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { LoggerService } from '../../../../../../core/logger/logger.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -232,6 +233,14 @@ export class LlmFunctionsPanelComponent {
   readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());
   readonly courseDeployments = this.models.courseDeploymentsResource(() => this.courseId());
 
+  /**
+   * What the list reads hold, empty while a read failed: value() throws then. A failure of any of
+   * them fails the screen (see `failed`), so the cards never show these empty lists as real.
+   */
+  private readonly cardList = computed(() => valueOr(this.cards, []));
+  private readonly assignmentList = computed(() => valueOr(this.courseAssignments, []));
+  private readonly deploymentList = computed(() => valueOr(this.courseDeployments, []));
+
   /** Models each provider offers, from one connection test per provider. */
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
@@ -278,34 +287,41 @@ export class LlmFunctionsPanelComponent {
 
   readonly choices = computed<ModelChoice[]>(() =>
     this.isCourse()
-      ? courseChoicesOf(this.cards.value(), this.discovered(), this.courseDeployments.value())
-      : choicesOf(this.cards.value(), this.discovered(), 'platform'),
+      ? courseChoicesOf(this.cardList(), this.discovered(), this.deploymentList())
+      : choicesOf(this.cardList(), this.discovered(), 'platform'),
   );
 
   readonly fullProviders = computed(() =>
-    this.cards
-      .value()
+    this.cardList()
       .filter(card => card.models.length >= MAX_MODELS_PER_PROVIDER)
       .map(card => card.id),
   );
 
   readonly loading = computed(() =>
     this.isCourse()
-      ? this.courseAssignments.isLoading() && this.courseAssignments.value().length === 0
-      : this.cards.isLoading() && this.cards.value().length === 0,
+      ? this.courseAssignments.isLoading() && this.assignmentList().length === 0
+      : this.cards.isLoading() && this.cardList().length === 0,
   );
 
-  /** A single-model read that failed for a reason other than "no model" (409) fails the screen. */
+  /**
+   * A read the cards are built from that failed fails the screen: the keys, the course lists, the
+   * evaluator in use and its candidate, and a Tutor or single-model read that failed for a reason
+   * other than "no model" (409). Shown empty instead, the cards would offer to replace what is saved.
+   */
   readonly failed = computed(() =>
     this.isCourse()
-      ? !!this.courseAssignments.error()
+      ? !!this.cards.error() || !!this.courseAssignments.error() || !!this.courseDeployments.error()
       : !!this.cards.error() ||
-        this.singles().some(single => !!single.error() && !isUnassigned(single.error())),
+        !!this.activeEvaluator.error() ||
+        !!this.evaluatorCandidate.error() ||
+        [this.tutor.error(), ...this.singles().map(single => single.error())].some(
+          error => !!error && !isUnassigned(error),
+        ),
   );
 
   readonly evaluatorState = computed<EvaluatorState>(() => {
-    const active = this.activeEvaluator.value();
-    const candidate = this.evaluatorCandidate.value();
+    const active = valueOr(this.activeEvaluator, null);
+    const candidate = valueOr(this.evaluatorCandidate, null);
     const isCandidate = !!candidate && candidate.id !== active?.id;
     const activeRef = active
       ? (this.refOf(active.id) ??
@@ -342,7 +358,7 @@ export class LlmFunctionsPanelComponent {
         return;
       }
       // A disabled key cannot be tested (404): it only offers what it already registered.
-      for (const card of this.cards.value().filter(item => item.state === 'ACTIVE')) {
+      for (const card of this.cardList().filter(item => item.state === 'ACTIVE')) {
         untracked(() => this.discover(scope, card, context));
       }
     });
@@ -418,7 +434,8 @@ export class LlmFunctionsPanelComponent {
     }
     switch (fn) {
       case 'TUTOR': {
-        const chain = this.tutor.value();
+        // Like the single functions: a Tutor without a model (409) shows empty, see `failed`.
+        const chain = valueOr(this.tutor, undefined);
         return chain
           ? {
               principal: this.refOf(chain.principalModelDeploymentId),
@@ -490,7 +507,10 @@ export class LlmFunctionsPanelComponent {
    * @returns how many courses override it
    */
   overridesOf(fn: LlmFunction): number {
-    return this.isCourse() ? 0 : this.overrides.value().filter(item => item.function === fn).length;
+    // A count that could not be read is left out (the card hides 0) instead of failing the screen.
+    return this.isCourse()
+      ? 0
+      : valueOr(this.overrides, []).filter(item => item.function === fn).length;
   }
 
   /**
@@ -850,9 +870,14 @@ export class LlmFunctionsPanelComponent {
       this.courseDeployments.reload();
       return;
     }
-    for (const single of this.singles()) {
-      if (single.error()) {
-        single.reload();
+    for (const read of [
+      this.tutor,
+      this.activeEvaluator,
+      this.evaluatorCandidate,
+      ...this.singles(),
+    ]) {
+      if (read.error()) {
+        read.reload();
       }
     }
   }
@@ -885,7 +910,7 @@ export class LlmFunctionsPanelComponent {
   }
 
   private assignmentOf(fn: LlmFunction): CourseAssignment | undefined {
-    return this.courseAssignments.value().find(item => item.function === fn);
+    return this.assignmentList().find(item => item.function === fn);
   }
 
   /** What is assigned to the chat moderation as selector values; empty before any assignment. */

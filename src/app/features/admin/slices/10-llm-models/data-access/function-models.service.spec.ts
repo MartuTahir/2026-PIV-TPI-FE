@@ -68,18 +68,24 @@ describe('FunctionModelsService', () => {
     const overrides = TestBed.runInInjectionContext(() => service.overridesResource(() => true));
     TestBed.tick();
 
-    http.expectOne('/api/llm/model-assignments/tutor/candidates').flush({
+    const tutorRequest = http.expectOne('/api/llm/model-assignments/tutor/candidates');
+    const activeRequest = http.expectOne('/api/llm/admin/evaluator-models/active');
+    const candidateRequest = http.expectOne('/api/llm/admin/evaluator-models/calibration-target');
+    const overridesRequest = http.expectOne('/api/llm/admin/course-model-overrides');
+    // The screen shows each failure itself (its load error, or the count left out): no toast.
+    for (const request of [tutorRequest, activeRequest, candidateRequest, overridesRequest]) {
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    }
+    tutorRequest.flush({
       function: 'TUTOR',
       enabled: true,
       principal_model_deployment_id: 'd1',
       backups: [{ model_deployment_id: 'd3', priority: 1 }],
     });
     http.expectOne('/api/llm/model-assignments/moderator').flush({ model_deployment_id: 'd2' });
-    http
-      .expectOne('/api/llm/admin/evaluator-models/active')
-      .flush({ id: 'd3', model_id: 'claude', credential_name: 'Anthropic' });
-    http.expectOne('/api/llm/admin/evaluator-models/calibration-target').flush(null);
-    http.expectOne('/api/llm/admin/course-model-overrides').flush({
+    activeRequest.flush({ id: 'd3', model_id: 'claude', credential_name: 'Anthropic' });
+    candidateRequest.flush(null);
+    overridesRequest.flush({
       items: [{ function: 'TUTOR', course_cohort_id: 'c1', activation_state: 'ACTIVE' }],
     });
     await TestBed.inject(ApplicationRef).whenStable();
@@ -417,7 +423,9 @@ describe('FunctionModelsService', () => {
         },
       ],
     });
-    http.expectOne('/api/llm/courses/c%201/model-deployments').flush({ items: [] });
+    const deploymentRequest = http.expectOne('/api/llm/courses/c%201/model-deployments');
+    expect(deploymentRequest.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    deploymentRequest.flush({ items: [] });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(assignments.value()[0].activationState).toBe('PENDING_CALIBRATION');
     expect(deployments.value()).toEqual([]);
