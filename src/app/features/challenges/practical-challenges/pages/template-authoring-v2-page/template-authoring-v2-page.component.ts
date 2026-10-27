@@ -473,7 +473,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 </div>
               }
               <div class="save-block">
-                @if (activeTab() !== 'execution') {
+                @if (activeTab() !== 'execution' || savePromptOpen()) {
                   <div class="action-group action-group-save" data-testid="action-group-save">
                     <generic-tooltip position="bottom" [text]="exitBlockedHint() ?? exitHint()">
                       <generic-button
@@ -3929,7 +3929,26 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       done(false);
       return;
     }
-    this.openSavePrompt(done, () => done(false));
+    const invokingControl =
+      this.document.activeElement instanceof HTMLElement ? this.document.activeElement : null;
+    const restoreFocus = (): void => {
+      afterNextRender(
+        () => {
+          if (invokingControl?.isConnected) invokingControl.focus();
+        },
+        { injector: this.injector },
+      );
+    };
+    this.openSavePrompt(
+      saved => {
+        done(saved);
+        restoreFocus();
+      },
+      () => {
+        done(false);
+        restoreFocus();
+      },
+    );
   }
 
   /**

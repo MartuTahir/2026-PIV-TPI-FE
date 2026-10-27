@@ -1447,6 +1447,69 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(answers).toEqual([true]);
     });
 
+    it('asks for the commit message from the execution tab and settles its callback', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([
+        { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }', 'Main.java');
+      fixture.componentInstance.selectTab('execution');
+      fixture.detectChanges();
+
+      const autoGrading = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+        .componentInstance as AutoGradingPageComponent;
+      const saveBar = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'app-save-bar .save-bar generic-button button',
+      )!;
+      const answers: boolean[] = [];
+      saveBar.focus();
+      autoGrading.saveRequested.emit(saved => answers.push(saved));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(popoverPanel()).not.toBeNull();
+      expect(commitField()).not.toBeNull();
+      expect(fixture.componentInstance.activeTab()).toBe('execution');
+
+      typeMessage('   ');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(answers).toEqual([]);
+      expect(commitField()?.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(commitField());
+
+      pressPopoverButton('Cancelar');
+
+      expect(answers).toEqual([false]);
+      expect(fixture.componentInstance.activeTab()).toBe('execution');
+      expect(
+        fixture.componentInstance.draftFiles().find(file => file.path === 'Main.java')?.content,
+      ).toBe('class Main { int answer = 42; }');
+      expect(document.activeElement).toBe(saveBar);
+
+      const sentAnswers: boolean[] = [];
+      autoGrading.saveRequested.emit(saved => sentAnswers.push(saved));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      typeMessage('fix: execution tab');
+      pressPopoverButton('Enviar');
+
+      expectSynced(
+        [
+          { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+          { path: 'Main.java', content: 'class Main { int answer = 42; }' },
+        ],
+        [],
+        'fix: execution tab',
+      );
+      expect(sentAnswers).toEqual([true]);
+    });
+
     it('asks again for each secondary save instead of reusing a previous message', async () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([{ path: 'Main.java', content: 'class Main {}' }]);
