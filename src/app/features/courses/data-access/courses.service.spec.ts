@@ -335,6 +335,19 @@ describe('CoursesService', () => {
     );
 
     expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    expect(httpService.resourceContext).toBeUndefined();
+  });
+
+  it('skips the global toast for a screen that shows the cohorts error itself', () => {
+    service.getMyCohortsResource(
+      () => 'ALL',
+      () => 0,
+      () => 10,
+      { quiet: true },
+    );
+
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('skips the global error toast in getMyCohortsResource only when asked to be quiet', () => {

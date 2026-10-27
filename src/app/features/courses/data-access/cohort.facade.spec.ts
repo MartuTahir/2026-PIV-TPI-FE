@@ -31,6 +31,7 @@ class MockCoursesService {
   });
 
   readonly mockLoading: WritableSignal<boolean> = signal(false);
+  lastOptions?: { quiet?: boolean };
   readonly mockError: WritableSignal<unknown> = signal(undefined);
   reloadCalled = false;
 
@@ -38,7 +39,9 @@ class MockCoursesService {
     _statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
     _pageSignal?: () => number,
     _sizeSignal?: () => number,
+    options?: { quiet?: boolean },
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    this.lastOptions = options;
     // Like Angular's httpResource, `value()` throws while the request is in error.
     const failed = (): boolean => this.mockError() !== undefined && this.mockError() !== null;
     return {
@@ -93,6 +96,10 @@ describe('CohortFacade', () => {
     expect(facade.isLoading()).toBe(false);
     expect(facade.error()).toBeUndefined();
     expect(facade.isEmpty()).toBe(false);
+  });
+
+  it('asks for the cohorts without the global toast: its screens show the error', () => {
+    expect(serviceMock.lastOptions).toEqual({ quiet: true });
   });
 
   describe('Tab Selection & Empty State Descriptions', () => {
