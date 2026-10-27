@@ -137,6 +137,22 @@ function resourceStub<T>(value: T | undefined): ResourceStub<T> {
   };
 }
 
+/** A stable backend refusal whose technical detail must never reach the screen. */
+function backendProblem(status: number, code: string): ApiError {
+  return new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Refused',
+      status,
+      detail: 'raw backend detail that must never be displayed',
+      instance: '/api/engine-challenge/challenges',
+      requestId: 'request-1',
+      code,
+    },
+    null,
+  );
+}
+
 /** A `validation-failed` problem naming these wire fields, as the interceptor hands it over. */
 function refusal(...fields: string[]): ApiError {
   const problem = {
@@ -633,6 +649,67 @@ describe('ChallengeCreatePageComponent', () => {
     await fixture.whenStable();
     expect(serviceStub.callCount).toBe(1);
     expect(ensureFromMotor).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the form and explains how to fix a practical refused for missing Git identity', () => {
+    fillRequired('Algoritmos');
+    component.description.set('Resolver ejercicios básicos');
+    serviceStub.failure = backendProblem(422, 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED');
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(serviceStub.callCount).toBe(1);
+    expect(ensureFromMotor).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.createdChallenge()).toBeNull();
+    expect(component.fieldsDisabled()).toBe(false);
+    expect(component.title()).toBe('Algoritmos');
+    expect(component.description()).toBe('Resolver ejercicios básicos');
+    expect(component.errorMessage()).toContain('GitHub');
+    expect(component.errorMessage()).not.toContain('raw backend detail');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('GitHub');
+    const gitLink = host.querySelector<HTMLAnchorElement>('generic-callout a[href="/profile"]');
+    expect(gitLink).not.toBeNull();
+    expect(gitLink?.getAttribute('target')).toBe('_blank');
+    expect(gitLink?.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('keeps the form and asks to retry when Git eligibility cannot be checked', () => {
+    fillRequired('Algoritmos');
+    component.description.set('Resolver ejercicios básicos');
+    serviceStub.failure = backendProblem(503, 'PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE');
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(serviceStub.callCount).toBe(1);
+    expect(ensureFromMotor).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.createdChallenge()).toBeNull();
+    expect(component.fieldsDisabled()).toBe(false);
+    expect(component.title()).toBe('Algoritmos');
+    expect(component.description()).toBe('Resolver ejercicios básicos');
+    expect(component.errorMessage().toLowerCase()).toContain('reintent');
+    expect(component.errorMessage()).not.toContain('raw backend detail');
+  });
+
+  it('creates the practical again after the Git refusal is fixed, without an invented id', async () => {
+    fillRequired('Algoritmos');
+    serviceStub.failure = backendProblem(422, 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED');
+
+    component.onSubmit();
+    expect(component.createdChallenge()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+
+    serviceStub.failure = null;
+    component.onSubmit();
+    await fixture.whenStable();
+
+    expect(serviceStub.callCount).toBe(2);
+    expect(ensureFromMotor).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 

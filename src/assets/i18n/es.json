@@ -66,6 +66,8 @@
       "action": "Volver al inicio"
     },
     "byCode": {
+      "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "Para crear o guardar un práctico necesitás vincular tu cuenta de GitHub y completar tu usuario y correo de autor. Vinculalos desde tu perfil y volvé a intentar.",
+      "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Ese formato no conserva todas las preguntas o sus criterios. Elegí JSON para descargar el banco completo.",
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "No se pudo descargar el banco: supera el máximo de {{ max }} preguntas por exportación. Consultá con quien administra el curso para continuar.",
       "FRONTEND_KIND_UNKNOWN": "El frontend elegido no está disponible. Recargá la página y elegí una opción del listado.",
@@ -1464,7 +1466,9 @@
       "publish": "No pudimos publicar el desafío. Verifica que la consigna y el contenido requerido estén completos y vuelve a intentarlo.",
       "sessionExpired": "Tu sesión ha vencido. Inicia sesión nuevamente para continuar.",
       "forbidden": "No tienes permisos para realizar esta acción sobre el desafío.",
-      "conflict": "El desafío cambió mientras lo editabas. Actualiza la página y revisa los cambios antes de volver a intentarlo."
+      "conflict": "El desafío cambió mientras lo editabas. Actualiza la página y revisa los cambios antes de volver a intentarlo.",
+      "gitNotConfigured": "Para crear o guardar un práctico necesitás vincular tu cuenta de GitHub y completar tu usuario y correo de autor. Vinculalos desde tu perfil y volvé a intentar.",
+      "gitEligibilityUnavailable": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
     "saveBlocked": "Para guardar, corregí los campos marcados.",
@@ -23104,6 +23108,10 @@
   },
   "practicalAuthoringV2": {
     "validatingSave": "Validando y guardando…",
+    "commitMessageLabel": "Mensaje del commit (obligatorio)",
+    "commitMessageRequired": "Escribí un mensaje para el commit.",
+    "send": "Enviar",
+    "linkGit": "Vincular GitHub",
     "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",
     "bugFixBaseline": {
       "saveGate": {

@@ -32,11 +32,13 @@ import {
   GenericText,
   GenericMenuItem,
   GenericConfirmModal,
+  GenericPopover,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
+  GenericTextarea,
   GenericTitle,
   GenericTooltip,
   GenericStatusIcon,
@@ -240,7 +242,9 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericStatusIcon,
     GenericInput,
     GenericConfirmModal,
+    GenericPopover,
     GenericSelect,
+    GenericTextarea,
     GenericTabs,
     RubricAuthoringTabComponent,
     AutoGradingPageComponent,
@@ -487,25 +491,90 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                       [text]="headerHint() ?? ''"
                       [disabled]="!headerHint()"
                     >
-                      <button
-                        genericButton
-                        type="button"
-                        variant="primary"
-                        size="md"
-                        class="save-button"
-                        [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
-                        [disabled]="saveNativeDisabled()"
-                        (click)="saveHeader()"
-                      >
-                        {{
-                          (headerSaving()
-                            ? isBugFixing()
-                              ? 'practicalAuthoringV2.validatingSave'
-                              : 'practicalAuthoringV2.saving'
-                            : 'practicalAuthoringV2.save'
-                          ) | t
-                        }}
-                      </button>
+                      @if (canSave()) {
+                        <generic-popover
+                          [triggerLabel]="'practicalAuthoringV2.save' | t"
+                          [panelLabel]="'practicalAuthoringV2.commitMessageLabel' | t"
+                          placement="bottom"
+                          alignment="end"
+                          [width]="360"
+                          [(open)]="savePromptOpen"
+                          (openChange)="onSavePromptOpenChange($event)"
+                          (opened)="focusCommitMessage()"
+                          [disabled]="saveNativeDisabled()"
+                        >
+                          <span
+                            popoverTrigger
+                            class="save-trigger save-button"
+                            aria-hidden="true"
+                            data-testid="save-challenge"
+                          >
+                            {{
+                              (headerSaving()
+                                ? isBugFixing()
+                                  ? 'practicalAuthoringV2.validatingSave'
+                                  : 'practicalAuthoringV2.saving'
+                                : 'practicalAuthoringV2.save'
+                              ) | t
+                            }}
+                          </span>
+                          <form class="save-prompt" novalidate (submit)="confirmSave($event)">
+                            <div #commitMessageField>
+                              <generic-textarea
+                                [label]="'practicalAuthoringV2.commitMessageLabel' | t"
+                                [required]="true"
+                                [error]="commitMessageError() ?? ''"
+                                [value]="commitMessage()"
+                                (valueChange)="onCommitMessageChange($event)"
+                                [rows]="3"
+                              />
+                            </div>
+                            <div class="save-prompt-actions">
+                              <generic-button
+                                variant="ghost"
+                                size="md"
+                                type="button"
+                                (click)="cancelSavePrompt()"
+                              >
+                                {{ 'common.actions.cancel' | t }}
+                              </generic-button>
+                              <generic-button
+                                variant="primary"
+                                size="md"
+                                type="submit"
+                                [disabled]="saving()"
+                              >
+                                {{
+                                  (saving()
+                                    ? 'practicalAuthoringV2.saving'
+                                    : 'practicalAuthoringV2.send'
+                                  ) | t
+                                }}
+                              </generic-button>
+                            </div>
+                          </form>
+                        </generic-popover>
+                      } @else {
+                        <button
+                          genericButton
+                          type="button"
+                          variant="primary"
+                          size="md"
+                          class="save-button"
+                          [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
+                          [disabled]="saveNativeDisabled()"
+                          (click)="saveHeader()"
+                        >
+                          {{
+                            (headerSaving()
+                              ? isBugFixing()
+                                ? 'practicalAuthoringV2.validatingSave'
+                                : 'practicalAuthoringV2.saving'
+                              : 'practicalAuthoringV2.save'
+                            ) | t
+                          }}
+                        </button>
+                      }
                     </generic-tooltip>
                   </div>
                 }
@@ -568,6 +637,18 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           @if (saveError(); as error) {
             <generic-callout tone="danger" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
               <p>{{ error }}</p>
+              @if (gitAuthoringError()) {
+                <a
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  href="/profile"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {{ 'practicalAuthoringV2.linkGit' | t }}
+                </a>
+              }
             </generic-callout>
           }
           @if (emptyFrontendWarning(); as warning) {
@@ -1734,6 +1815,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly saving = signal(false);
   readonly saveMessage = signal('');
   readonly saveError = signal('');
+  /** The header save prompt: the professor types the commit message for this save. */
+  readonly savePromptOpen = signal(false);
+  readonly commitMessage = signal('');
+  readonly commitMessageError = signal<string | null>(null);
+  /** Whether the last save failed because the professor still has to link GitHub. */
+  readonly gitAuthoringError = signal(false);
+  private pendingSaveOnSettled: ((saved: boolean) => void) | undefined;
+  private pendingSaveOnCancelled: (() => void) | undefined;
+  /** Identifies the current save so a late result from an old challenge cannot clear a new one. */
+  private saveToken = 0;
+  private readonly commitMessageField = viewChild<ElementRef<HTMLElement>>('commitMessageField');
   /** Where the tests of this challenge live, which the execution target is assigned to. */
   readonly testsScope = computed(() =>
     buildTestsScope(this.service.challenge.value()?.repositoryUrl),
@@ -2293,6 +2385,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.service.select(id);
       if (this.preSeedResetFor !== id) {
         this.preSeedResetFor = id;
+        this.savePromptOpen.set(false);
+        this.commitMessage.set('');
+        this.commitMessageError.set(null);
+        this.gitAuthoringError.set(false);
+        this.saveMessage.set('');
+        this.saveError.set('');
+        this.clearPendingSave();
         this.seededFor.set(undefined);
         this.selectedPath.set(null);
         this.openPaths.set([]);
@@ -3429,7 +3528,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const files = this.canSave();
     const rubric = this.rubricSavable();
     if (files && rubric) {
-      this.save(filesSaved => {
+      this.openSavePrompt(filesSaved => {
         // The rubric may have stopped being savable while the files were going out.
         if (!this.rubricSavable()) {
           this.reportPartialSave(filesSaved);
@@ -3442,7 +3541,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       });
     } else if (files) {
       // A rubric that is dirty but cannot be saved stays pending: say so instead of staying silent.
-      this.save(filesSaved => {
+      this.openSavePrompt(filesSaved => {
         if (filesSaved && this.rubricDirty()) this.reportPartialSave(true);
       });
     } else if (rubric) {
@@ -3451,6 +3550,83 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       // Nothing can be saved: announce why, since the button stays focusable.
       this.saveMessage.set(this.headerHint() ?? '');
     }
+  }
+
+  /**
+   * Opens the header commit-message prompt and keeps the intent of the save that asked for it.
+   * @param onSettled called once with whether the file save succeeded
+   * @param onCancelled called when the prompt is dismissed without saving
+   */
+  openSavePrompt(onSettled?: (saved: boolean) => void, onCancelled?: () => void): void {
+    if (this.headerSaving()) {
+      onCancelled?.();
+      return;
+    }
+    this.pendingSaveOnSettled = onSettled;
+    this.pendingSaveOnCancelled = onCancelled;
+    this.commitMessageError.set(null);
+    this.savePromptOpen.set(true);
+  }
+
+  /**
+   * Lets the popover open only when there is a file save to ask for; otherwise it announces the
+   * existing reason, so a blocked Save keeps its focusable behavior.
+   * @param open the requested visibility
+   */
+  onSavePromptOpenChange(open: boolean): void {
+    if (!open) {
+      this.cancelSavePrompt();
+      return;
+    }
+    // The popover is only rendered when a file save is eligible. Capture the header intent once;
+    // keep the kit trigger open instead of closing it while computing the intent.
+    if (!this.pendingSaveOnSettled && !this.pendingSaveOnCancelled) this.saveHeader();
+  }
+
+  /** Keeps the typed message and clears its error as soon as it becomes valid. */
+  onCommitMessageChange(value: string): void {
+    this.commitMessage.set(value);
+    if (value.trim()) this.commitMessageError.set(null);
+  }
+
+  /** Moves focus to the commit message, the first invalid field when the prompt is submitted. */
+  focusCommitMessage(): void {
+    const field =
+      this.commitMessageField()?.nativeElement.querySelector('textarea') ??
+      this.document.querySelector<HTMLTextAreaElement>('.save-prompt textarea');
+    field?.focus();
+  }
+
+  /** Closes the prompt without saving and keeps the working copy and typed message. */
+  cancelSavePrompt(): void {
+    this.savePromptOpen.set(false);
+    this.commitMessageError.set(null);
+    const cancelled = this.pendingSaveOnCancelled;
+    this.clearPendingSave();
+    cancelled?.();
+  }
+
+  /** Sends the save with the message typed in the prompt, after rejecting a blank one. */
+  confirmSave(event?: Event): void {
+    event?.preventDefault();
+    if (this.saving() || this.headerSaving()) return;
+    const message = this.commitMessage();
+    if (!message.trim()) {
+      this.commitMessageError.set(this.i18n.t('practicalAuthoringV2.commitMessageRequired'));
+      this.focusCommitMessage();
+      return;
+    }
+    const onSettled = this.pendingSaveOnSettled;
+    this.clearPendingSave();
+    this.commitMessageError.set(null);
+    this.savePromptOpen.set(false);
+    this.saveWithMessage(message, onSettled);
+  }
+
+  /** Drops the intent captured when the prompt opened, without running it. */
+  private clearPendingSave(): void {
+    this.pendingSaveOnSettled = undefined;
+    this.pendingSaveOnCancelled = undefined;
   }
 
   /** The rubric could not be saved with the files: tell what was saved and what is pending. */
@@ -3753,7 +3929,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       done(false);
       return;
     }
-    this.save(done);
+    this.openSavePrompt(done, () => done(false));
   }
 
   /**
@@ -4394,22 +4570,45 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * @param onSettled called once with whether the sync succeeded; not called when nothing is sent
    */
   save(onSettled?: (saved: boolean) => void): void {
+    if (!this.canSave()) {
+      onSettled?.(false);
+      return;
+    }
+    this.openSavePrompt(onSettled);
+  }
+
+  /**
+   * Commits one captured save. The message, files and deletions are frozen before the request, so
+   * editing the draft while a 202 validation runs cannot change what the continuation sends.
+   * @param commitMessage message captured when the save was confirmed
+   * @param onSettled called once with whether the sync succeeded
+   */
+  private saveWithMessage(commitMessage: string, onSettled?: (saved: boolean) => void): void {
     if (!this.canSave()) return;
+    const submittedId = this.challengeId();
+    const token = ++this.saveToken;
     this.saving.set(true);
     this.saveError.set('');
+    this.gitAuthoringError.set(false);
     if (this.isBugFixing())
       this.saveMessage.set(this.i18n.t('practicalAuthoringV2.validatingSave'));
     const savedFiles = this.draftFiles().map(file => ({ ...file }));
+    const deletedPaths = this.baseline()
+      .filter(file => !savedFiles.some(draft => draft.path === file.path))
+      .map(file => file.path);
     this.service
       .syncTemplate(
         savedFiles.map(file => ({ path: file.path, content: file.content })),
-        this.baseline()
-          .filter(file => !savedFiles.some(draft => draft.path === file.path))
-          .map(file => file.path),
+        deletedPaths,
+        commitMessage,
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
+          if (submittedId !== this.challengeId()) {
+            if (this.saveToken === token) this.saving.set(false);
+            return;
+          }
           this.baseline.set(savedFiles);
           this.conflictPaths.set([]);
           this.baselineNotice.set(false);
@@ -4437,6 +4636,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           onSettled?.(true);
         },
         error: (failure: unknown) => {
+          if (submittedId !== this.challengeId()) {
+            if (this.saveToken === token) this.saving.set(false);
+            return;
+          }
           if (this.isProvisioningRefusal(failure)) {
             // The repository is still being created: not a failure, the draft stays local.
             this.provisioning.markProvisioning(
@@ -4448,16 +4651,33 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
             onSettled?.(false);
             return;
           }
-          const problem = this.isRefactoring()
-            ? (refactoringSaveRequestProblem(failure) ?? bugFixSaveRequestProblem(failure))
-            : bugFixSaveRequestProblem(failure);
-          const error = this.i18n.t(problem ?? 'practicalAuthoringV2.saveError');
+          this.gitAuthoringError.set(this.isGitAuthoringFailure(failure));
+          const problem = this.isGitAuthoringFailure(failure)
+            ? null
+            : this.isRefactoring()
+              ? (refactoringSaveRequestProblem(failure) ?? bugFixSaveRequestProblem(failure))
+              : bugFixSaveRequestProblem(failure);
+          const error = this.i18n.t(
+            problem ??
+              (this.isGitAuthoringFailure(failure)
+                ? 'challengeForm.errors.gitNotConfigured'
+                : 'practicalAuthoringV2.saveError'),
+          );
           this.saveMessage.set(error);
           this.saveError.set(error);
           this.saving.set(false);
           onSettled?.(false);
         },
       });
+  }
+
+  /** Whether the failure is the stable Git-authoring refusal the professor can fix from the profile. */
+  private isGitAuthoringFailure(failure: unknown): boolean {
+    return (
+      failure instanceof ChallengeAuthoringWriteError &&
+      (failure.code === 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED' ||
+        failure.type?.endsWith('professor-git-not-configured') === true)
+    );
   }
 
   /**

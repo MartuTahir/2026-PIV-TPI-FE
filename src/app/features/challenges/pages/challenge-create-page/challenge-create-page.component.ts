@@ -76,7 +76,10 @@ import {
   CreateChallengeRequest,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
-import { challengeMutationErrorKey } from '../../data-access/challenge-page-errors';
+import {
+  challengeGitAuthoringErrorKey,
+  challengeMutationErrorKey,
+} from '../../data-access/challenge-page-errors';
 import { ChallengeDefinitionCardComponent } from '../../ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
 import { CdkScrollable } from '@angular/cdk/scrolling';
@@ -516,6 +519,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly submitting = signal(false);
   readonly hasSubmitted = signal(false);
   readonly errorMessage = signal('');
+  /** Whether the failure is a Git-authoring prerequisite the professor can fix from the profile. */
+  readonly gitAuthoringError = signal(false);
   /** Values the engine refused on the last submit; each field shows it until it changes. */
   readonly refused = signal<RefusedValues>({});
 
@@ -949,6 +954,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     }
     this.hasSubmitted.set(true);
     this.errorMessage.set('');
+    this.gitAuthoringError.set(false);
     this.refused.set({});
 
     if (!this.isFormValid()) {
@@ -996,11 +1002,15 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           this.submitting.set(false);
           const refusal = challengeRefusal(err);
           const keys = refusalMessageKeys(refusal);
+          const gitKey = challengeGitAuthoringErrorKey(err);
+          this.gitAuthoringError.set(gitKey === 'challengeForm.errors.gitNotConfigured');
           this.refused.set(refusedValues(refusal, sent));
           this.errorMessage.set(
-            keys.length
-              ? keys.map(key => this.i18n.t(key)).join(' ')
-              : this.i18n.t(challengeMutationErrorKey(err, 'challengeForm.errors.create')),
+            gitKey
+              ? this.i18n.t(gitKey)
+              : keys.length
+                ? keys.map(key => this.i18n.t(key)).join(' ')
+                : this.i18n.t(challengeMutationErrorKey(err, 'challengeForm.errors.create')),
           );
           if (refusal?.fields.length) {
             this.focusFirstInvalidField();
@@ -1071,6 +1081,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** Retain the created id on failure: retry preparation/navigation, never the Motor POST. */
   private continueCreatedChallenge(created: Challenge): void {
     this.errorMessage.set('');
+    this.gitAuthoringError.set(false);
     this.submitting.set(true);
     if (created.type !== 'PRACTICAL') {
       void this.navigateToAuthoring(created);
@@ -1110,6 +1121,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         error: (error: unknown) => {
           this.preparingPractical.set(false);
           this.submitting.set(false);
+          this.gitAuthoringError.set(
+            challengeGitAuthoringErrorKey(error) === 'challengeForm.errors.gitNotConfigured',
+          );
           this.errorMessage.set(
             this.i18n.t(
               error instanceof WriteHttpError

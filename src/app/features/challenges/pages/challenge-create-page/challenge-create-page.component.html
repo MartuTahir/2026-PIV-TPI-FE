@@ -28,6 +28,18 @@
         role="alert"
       >
         <p>{{ errorMessage() }}</p>
+        @if (gitAuthoringError()) {
+          <a
+            genericButton
+            variant="secondary"
+            size="sm"
+            href="/profile"
+            target="_blank"
+            rel="noopener"
+          >
+            {{ 'practicalAuthoringV2.linkGit' | t }}
+          </a>
+        }
       </generic-callout>
     }
     <p class="tpi-sr-only" role="status">
