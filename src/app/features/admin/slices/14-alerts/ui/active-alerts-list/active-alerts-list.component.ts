@@ -255,7 +255,7 @@ export class ActiveAlertsListComponent {
       { key: 'value', header: header('value') },
       { key: 'triggeredAt', header: header('triggeredAt') },
       { key: 'notification', header: header('notification') },
-      { key: 'actions', header: header('actions') },
+      { key: 'actions', header: header('actions'), align: 'right' },
     ];
   });
 

@@ -141,6 +141,7 @@
                 variant="primary"
                 size="sm"
                 class="notify-button"
+                [disabled]="deleting()"
                 (click)="notify.emit(alert)"
               >
                 {{ 'admin.alerts.list.notify' | t }}
@@ -195,6 +196,7 @@
             variant="secondary"
             size="sm"
             class="notify-button"
+            [disabled]="deleting()"
             (click)="notify.emit(alert)"
           >
             {{ 'admin.alerts.list.notify' | t }}

@@ -2,12 +2,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   GenericButton,
@@ -81,6 +83,7 @@ import { ALERTS_HELP_TOPICS } from '../../help-topics';
   providers: [CourseLookupService, UserLookupService],
 })
 export class AlertsPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly alertsList = viewChild(ActiveAlertsListComponent);
   readonly alertToDelete = signal<Alert | null>(null);
   readonly isDeleteAlertOpen = signal(false);
@@ -301,6 +304,8 @@ export class AlertsPageComponent {
    */
   selectTab(id: string): void {
     if (id === 'thresholds' || id === 'alerts' || id === 'manual') {
+      this.feedbackError.set(null);
+      this.feedbackSuccess.set(null);
       this.activeTab.set(id);
       if (id === 'thresholds') this.thresholdsResource.reload();
     }
@@ -388,6 +393,8 @@ export class AlertsPageComponent {
 
   requestDeleteAlert(alert: Alert): void {
     if (this.isDeletingAlert()) return;
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
     this.alertToDelete.set(alert);
     this.isDeleteAlertOpen.set(true);
   }
@@ -404,19 +411,34 @@ export class AlertsPageComponent {
     this.isDeletingAlert.set(true);
     this.feedbackError.set(null);
     this.feedbackSuccess.set(null);
-    this.alertsService.deleteAlert(alert.id).subscribe({
-      next: () => {
-        this.isDeletingAlert.set(false);
-        this.alertsList()?.focusResults();
-        this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.alertDeleted'));
-        this.alertsResource.reload();
-        this.summaryResource.reload();
-      },
-      error: () => {
-        this.isDeletingAlert.set(false);
-        this.feedbackError.set(this.i18n.t('admin.alerts.feedback.alertDeleteFailed'));
-      },
-    });
+    this.alertsService
+      .deleteAlert(alert.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.finishAlertDeletion(),
+        error: (error: unknown) => {
+          // Another administrator may have already removed the same alert.
+          if (backofficeErrorStatus(error) === 404) {
+            this.finishAlertDeletion();
+            return;
+          }
+          this.isDeletingAlert.set(false);
+          this.alertsList()?.focusResults();
+          if (this.activeTab() === 'alerts') {
+            this.feedbackError.set(this.i18n.t('admin.alerts.feedback.alertDeleteFailed'));
+          }
+        },
+      });
+  }
+
+  private finishAlertDeletion(): void {
+    this.isDeletingAlert.set(false);
+    this.alertsList()?.focusResults();
+    if (this.activeTab() === 'alerts') {
+      this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.alertDeleted'));
+    }
+    this.alertsResource.reload();
+    this.summaryResource.reload();
   }
 
   cancelDeleteThreshold(): void {
@@ -453,6 +475,7 @@ export class AlertsPageComponent {
   }
 
   openNotifyModal(alert: Alert): void {
+    if (this.isDeletingAlert()) return;
     this.alertToNotify.set(alert);
     this.feedbackError.set(null);
     this.feedbackSuccess.set(null);

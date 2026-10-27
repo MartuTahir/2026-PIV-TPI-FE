@@ -174,7 +174,34 @@ describe('AlertsPageComponent', () => {
   let component: AlertsPageComponent;
   let fixture: ComponentFixture<AlertsPageComponent>;
 
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AlertsPageComponent],
+      providers: [
+        { provide: AlertsService, useClass: AlertsServiceStub },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        provideSystemSettingsTesting(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            names: signal(new Map<string, string>()),
+            entries: signal([]),
+            ensureLoaded: vi.fn(),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AlertsPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
   it('deletes only after confirmation, blocks duplicates, and refreshes the window and counters', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
     const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
     const response = new Subject<void>();
     const remove = vi.spyOn(service, 'deleteAlert').mockReturnValue(response);
@@ -203,14 +230,21 @@ describe('AlertsPageComponent', () => {
   });
 
   it('keeps the list on a deletion error and allows another attempt', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
     const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
     const remove = vi
       .spyOn(service, 'deleteAlert')
       .mockReturnValue(throwError(() => new Error('private server detail')));
     const alert = service.alertsResource().value()?.[0];
+    const results = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'app-active-alerts-list',
+    )!;
+    const focus = vi.spyOn(results, 'focus');
     component.requestDeleteAlert(alert!);
     component.confirmDeleteAlert();
     expect(component.isDeletingAlert()).toBe(false);
+    expect(focus).toHaveBeenCalled();
     expect(component.feedbackError()).toBe('No pudimos eliminar la alerta. Intentá de nuevo.');
     expect(service.alertReloads).toBe(0);
     component.requestDeleteAlert(alert!);
@@ -218,29 +252,82 @@ describe('AlertsPageComponent', () => {
     expect(remove).toHaveBeenCalledTimes(2);
   });
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [AlertsPageComponent],
-      providers: [
-        { provide: AlertsService, useClass: AlertsServiceStub },
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideSpanishI18n(),
-        provideSystemSettingsTesting(),
-        {
-          provide: AdminCourseCatalogService,
-          useValue: {
-            names: signal(new Map<string, string>()),
-            entries: signal([]),
-            ensureLoaded: vi.fn(),
-          },
-        },
-      ],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(AlertsPageComponent);
-    component = fixture.componentInstance;
+  it('refreshes the window and counters when another admin already removed the alert', () => {
+    component.selectTab('alerts');
     fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    vi.spyOn(service, 'deleteAlert').mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
+    component.requestDeleteAlert(service.alertsResource().value()![0]);
+    const beforeAlerts = service.alertReloads;
+    const beforeSummary = service.summaryReloads;
+    component.confirmDeleteAlert();
+    expect(component.isDeletingAlert()).toBe(false);
+    expect(component.feedbackError()).toBeNull();
+    expect(component.feedbackSuccess()).toBe('Alerta eliminada.');
+    expect(service.alertReloads).toBe(beforeAlerts + 1);
+    expect(service.summaryReloads).toBe(beforeSummary + 1);
+  });
+
+  it('keeps the live announcer mounted, marks the panel busy and blocks notification during deletion', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const pending = new Subject<void>();
+    vi.spyOn(service, 'deleteAlert').mockReturnValue(pending);
+    const root = fixture.nativeElement as HTMLElement;
+    const announcer = root.querySelector('.tpi-sr-only[role="status"]');
+    expect(announcer).not.toBeNull();
+    component.requestDeleteAlert(service.alertsResource().value()![0]);
+    component.confirmDeleteAlert();
+    component.openNotifyModal(service.alertsResource().value()![0]);
+    fixture.detectChanges();
+    expect(root.querySelector('.tpi-sr-only[role="status"]')).toBe(announcer);
+    expect(announcer?.textContent).toContain('Eliminando');
+    expect(root.querySelector('[role="tabpanel"]')?.getAttribute('aria-busy')).toBe('true');
+    expect(component.isNotifyModalOpen()).toBe(false);
+    pending.next();
+    pending.complete();
+    fixture.detectChanges();
+    expect(announcer?.textContent?.trim()).toBe('');
+  });
+
+  it('clears stale feedback on opening deletion and changing tabs, including a late result', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const pending = new Subject<void>();
+    vi.spyOn(service, 'deleteAlert').mockReturnValue(pending);
+    component.feedbackError.set('Old error');
+    component.feedbackSuccess.set('Old success');
+    component.requestDeleteAlert(service.alertsResource().value()![0]);
+    expect(component.feedbackError()).toBeNull();
+    expect(component.feedbackSuccess()).toBeNull();
+    component.confirmDeleteAlert();
+    component.feedbackError.set('Old error');
+    component.selectTab('manual');
+    expect(component.feedbackError()).toBeNull();
+    pending.next();
+    pending.complete();
+    expect(component.feedbackSuccess()).toBeNull();
+  });
+
+  it('unsubscribes a pending deletion when the page is destroyed', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const pending = new Subject<void>();
+    vi.spyOn(service, 'deleteAlert').mockReturnValue(pending);
+    component.requestDeleteAlert(service.alertsResource().value()![0]);
+    component.confirmDeleteAlert();
+    const before = service.alertReloads;
+    expect(pending.observed).toBe(true);
+    fixture.destroy();
+    expect(pending.observed).toBe(false);
+    pending.next();
+    pending.complete();
+    expect(service.alertReloads).toBe(before);
   });
 
   describe('help', () => {

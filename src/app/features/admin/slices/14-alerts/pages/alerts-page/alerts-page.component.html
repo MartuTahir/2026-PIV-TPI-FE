@@ -15,9 +15,9 @@
     </div>
   </header>
 
-  @if (isDeletingAlert()) {
-    <p role="status">{{ 'common.actions.deleting' | t }}</p>
-  }
+  <p class="tpi-sr-only" role="status" aria-live="polite" aria-atomic="true">
+    {{ isDeletingAlert() ? ('common.actions.deleting' | t) : '' }}
+  </p>
 
   @if (feedbackSuccess(); as success) {
     <generic-callout tone="success">
@@ -45,6 +45,7 @@
     [id]="'alerts-tabs-panel-' + activeTab()"
     [attr.aria-labelledby]="'alerts-tabs-tab-' + activeTab()"
     [attr.aria-busy]="
+      isDeletingAlert() ||
       isLoading() ||
       (activeTab() === 'alerts' && alertsResource.isLoading()) ||
       (activeTab() === 'manual' && manualAlertsResource.isLoading())

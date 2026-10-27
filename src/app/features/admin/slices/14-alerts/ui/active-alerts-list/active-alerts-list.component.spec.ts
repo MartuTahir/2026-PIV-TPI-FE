@@ -341,6 +341,21 @@ describe('ActiveAlertsListComponent', () => {
   });
 
   describe('cards or table', () => {
+    it('disables notification in both views while deletion is pending', () => {
+      render(mockAlerts);
+      const notify = vi.fn();
+      component.notify.subscribe(notify);
+      fixture.componentRef.setInput('deleting', true);
+      for (const mode of ['cards', 'list'] as const) {
+        component.setMode(mode);
+        fixture.detectChanges();
+        const button = root().querySelector<HTMLButtonElement>('.notify-button button');
+        expect(button?.disabled).toBe(true);
+        button?.click();
+      }
+      expect(notify).not.toHaveBeenCalled();
+      expect(component.columns().find(column => column.key === 'actions')?.align).toBe('right');
+    });
     it('offers labelled delete controls for active and inactive alerts in both views', () => {
       const deleted = vi.fn();
       component.delete.subscribe(deleted);
