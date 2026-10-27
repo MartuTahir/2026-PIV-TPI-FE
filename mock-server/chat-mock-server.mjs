@@ -977,16 +977,14 @@ app.post('/api/notifications/chat/broadcasts', (req, res) => {
     messages: [msg],
   };
   BROADCASTS[broadcastId] = broadcast;
-  res
-    .status(201)
-    .json({
-      broadcast_id: broadcastId,
-      name: broadcast.name,
-      created_at: now,
-      recipient_count: broadcast.recipient_count,
-      course_names: broadcast.course_names,
-      message: { ...msg, broadcast_id: broadcastId, recipients: [] },
-    });
+  res.status(201).json({
+    broadcast_id: broadcastId,
+    name: broadcast.name,
+    created_at: now,
+    recipient_count: broadcast.recipient_count,
+    course_names: broadcast.course_names,
+    message: { ...msg, broadcast_id: broadcastId, recipients: [] },
+  });
 });
 
 app.get('/api/notifications/chat/broadcasts', (_req, res) => {
@@ -1125,33 +1123,29 @@ app.delete('/api/notifications/chat/groups/:groupId/members/me', (req, res) => {
 // ── Chat – audio stubs (accept upload, return minimal attachment) ─────────────
 
 app.post('/api/notifications/chat/channels/:channelId/audio', (_req, res) => {
-  res
-    .status(201)
-    .json({
-      attachment_id: randomUUID(),
-      url: '/api/notifications/chat/attachments/stub',
-      mime_type: 'audio/webm',
-      size_bytes: 0,
-      duration_ms: null,
-    });
+  res.status(201).json({
+    attachment_id: randomUUID(),
+    url: '/api/notifications/chat/attachments/stub',
+    mime_type: 'audio/webm',
+    size_bytes: 0,
+    duration_ms: null,
+  });
 });
 
 app.post('/api/notifications/chat/channels/:channelId/audio-messages', (req, res) => {
   const channelId = req.params.channelId;
   const messageId = randomUUID();
-  res
-    .status(201)
-    .json({
-      message_id: messageId,
-      channel_id: channelId,
-      audio: {
-        attachment_id: req.body?.attachment_id ?? randomUUID(),
-        url: '/stub',
-        mime_type: 'audio/webm',
-        size_bytes: 0,
-        duration_ms: null,
-      },
-    });
+  res.status(201).json({
+    message_id: messageId,
+    channel_id: channelId,
+    audio: {
+      attachment_id: req.body?.attachment_id ?? randomUUID(),
+      url: '/stub',
+      mime_type: 'audio/webm',
+      size_bytes: 0,
+      duration_ms: null,
+    },
+  });
 });
 
 app.get('/api/notifications/chat/attachments/:attachmentId', (_req, res) => {
