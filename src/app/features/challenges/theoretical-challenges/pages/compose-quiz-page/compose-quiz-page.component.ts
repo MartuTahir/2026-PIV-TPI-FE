@@ -24,6 +24,14 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import {
   catchError,
   concatMap,
@@ -304,6 +312,47 @@ export class ComposeQuizPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly title = inject(Title);
   private readonly i18n = inject(I18nPort);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  private readonly queryParamSignal = this.route?.queryParamMap
+    ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
+    : null;
+
+  readonly authoringContext = computed(() => {
+    this.challengeId();
+    const map = this.queryParamSignal?.() ?? this.route?.snapshot.queryParamMap ?? null;
+    return readChallengeAuthoringContext(map);
+  });
+
+  readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.courseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = course ? cohortDisplayName(course) : null;
+      const returnPath =
+        this.authoringContext().returnUrl ?? `/courses/${encodeURIComponent(courseId)}/general`;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: returnPath,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
   private previousChallengeId: string | undefined;
   private draftSequence = 0;
   private editorSession = 0;
@@ -767,6 +816,7 @@ export class ComposeQuizPageComponent {
   });
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       this.i18n.lang();
       this.title.setTitle(this.i18n.t('myQuiz.title'));
@@ -843,8 +893,13 @@ export class ComposeQuizPageComponent {
 
   /** Goes back to where the professor came from: the catalog, or the link that opened the composer. */
   leaveEdit(): void {
-    const context = readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null);
-    void this.router.navigateByUrl(context.returnUrl ?? '/challenges');
+    const context = this.authoringContext();
+    const target =
+      context.returnUrl ??
+      (context.courseCohortId
+        ? `/courses/${encodeURIComponent(context.courseCohortId)}/general`
+        : '/challenges');
+    void this.router.navigateByUrl(target);
   }
 
   // ── Bank ────────────────────────────────────────────────────────────

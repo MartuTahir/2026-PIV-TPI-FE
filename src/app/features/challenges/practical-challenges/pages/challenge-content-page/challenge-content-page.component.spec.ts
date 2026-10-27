@@ -40,6 +40,11 @@ import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { emptySqlAnswerKey, toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 import { ChallengesService } from '../../../data-access/challenges.service';
 
@@ -211,6 +216,19 @@ describe('ChallengeContentPageComponent', () => {
         { provide: TeachingOptionsService, useValue: teachingStub },
         { provide: ChallengesService, useValue: engineStub },
         provideSpanishI18n(),
+        {
+          provide: CoursesService,
+          useValue: {
+            getCohortById: vi.fn((id: string) =>
+              of({
+                id,
+                name: 'Programming',
+                courseBaseName: 'Programming',
+                code: '101',
+              }),
+            ),
+          },
+        },
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -2452,6 +2470,44 @@ describe('ChallengeContentPageComponent', () => {
       vi.advanceTimersByTime(100);
       fixture.detectChanges();
       expect(previewElement()?.querySelector('h2')?.textContent).toBe('Dos');
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds course hierarchy when opened from course context', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      setChallenge();
+      useContext();
+      fixture.detectChanges();
+
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programming', path: RETURN_URL },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
+    });
+
+    it('returns null when standalone without course context', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.componentRef.setInput('courseId', undefined);
+      fixture.componentRef.setInput('cohortId', undefined);
+      params.next(convertToParamMap({}));
+      fixture.detectChanges();
+
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toBeNull();
     });
   });
 });
