@@ -1,6 +1,108 @@
 .attempt {
   display: grid;
   gap: var(--page-gap);
+  min-width: 0;
+}
+
+.attempt-layout {
+  display: grid;
+  gap: var(--page-gap);
+  min-width: 0;
+}
+
+.attempt-layout-bug-hunting {
+  grid-template-columns: minmax(16rem, 0.5fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.attempt-sidebar {
+  display: grid;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--page-gap);
+  min-width: 0;
+  min-height: 0;
+}
+
+.attempt-actions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.card-content {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ranges {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bug-editor,
+.attempt-layout-bug-hunting > .attempt-actions {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.bug-list,
+.bug-editor {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bug-list .card-content,
+.bug-editor .card-content {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bug-list .card-content {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0;
+}
+
+.bug-list .ranges {
+  margin-block-start: var(--space-2);
+  padding-inline-start: var(--space-4);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  align-content: start;
+}
+
+.bug-editor .card-content {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.bug-editor app-code-line-picker {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+@media (width > 820px) {
+  :host([data-editor-viewport]) {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  :host([data-editor-viewport]) .attempt {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
 }
 
 .attempt-header {
@@ -34,12 +136,7 @@
 }
 
 .card {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
+  min-width: 0;
 }
 
 .card h2,
@@ -52,18 +149,22 @@
   color: var(--tpi-text-secondary);
 }
 
-.ranges {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .ranges-item {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.ranges-label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.ranges-label > span {
+  color: var(--tpi-warning);
 }
 
 .code-fill {
@@ -72,7 +173,7 @@
   overflow-x: auto;
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
-  background: var(--tpi-surface);
+  background: var(--tpi-surface-alt);
   color: var(--tpi-text);
   font-family: var(--font-mono);
   font-size: var(--fs-ui);
@@ -181,6 +282,10 @@
 }
 
 .submit {
+  min-width: 0;
+}
+
+.submit .card-content {
   justify-items: start;
 }
 
@@ -206,4 +311,31 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+@media (width <= 820px) {
+  .attempt-layout-bug-hunting {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  .attempt-sidebar,
+  .bug-editor,
+  .attempt-layout-bug-hunting > .attempt-actions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .attempt-sidebar {
+    grid-template-rows: auto auto;
+  }
+
+  .bug-list .ranges {
+    max-height: 18rem;
+  }
+
+  .bug-editor app-code-line-picker {
+    min-height: 18rem;
+    max-height: 60dvh;
+  }
 }

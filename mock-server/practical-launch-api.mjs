@@ -17,11 +17,13 @@ const ATTEMPT_OF_CHALLENGE = {
   'demo-slow': 'demo-provisioning',
   'demo-slow-failed': 'demo-failed',
   'demo-slow-no-fields': 'demo-launch',
+  'demo-bug-hunting': 'demo-bug-hunting-student',
 };
 
 export function registerPracticalLaunchMock(app, requireSession) {
   const base = '/api/practical-challenge';
   const firstRead = new Map();
+  const bugHuntingAnswers = new Map();
   for (const prefix of [base, '/api/engine-challenge', '/api/roadmap']) {
     app.use(prefix, (req, res, next) => {
       if (requireSession(req, res)) next();
@@ -68,10 +70,73 @@ export function registerPracticalLaunchMock(app, requireSession) {
   });
   // The attempt route probes inline support before rendering the desktop launch page.
   app.get(`${base}/attempts/:id/inline`, (req, res) => {
+    if (req.params.id === 'demo-bug-hunting-student') {
+      const saved = bugHuntingAnswers.get(req.params.id);
+      return res.json({
+        attempt_id: req.params.id,
+        challenge_id: 'demo-bug-hunting',
+        challenge_type: 'BUG_HUNTING',
+        title: 'Encuentra el bug: suma de enteros',
+        statement: 'Identificá la línea que impide calcular correctamente la suma de dos enteros.',
+        source: 'package ar.edu.utn;\n\npublic class Main {\n    public static int sum(int a, int b) {\n        return a - b;\n    }\n}',
+        line_count: 7,
+        blanks: [],
+        answer: saved?.answer ?? { bug_ranges: [], blanks: {} },
+        revision: saved?.revision ?? 0,
+        saved_at: saved?.savedAt ?? null,
+        status: saved?.submittedAt ? 'SUBMITTED' : 'IN_PROGRESS',
+        deadline: null,
+        submitted_at: saved?.submittedAt ?? null,
+      });
+    }
     res.status(409).json({
       type: 'https://tpi.utn.frc/errors/not-inline-attempt',
       title: 'This attempt uses the desktop app',
       status: 409,
+    });
+  });
+  app.put(`${base}/attempts/:id/answer`, (req, res) => {
+    if (req.params.id !== 'demo-bug-hunting-student') return res.sendStatus(404);
+    const revision = Number(req.body?.revision ?? 0);
+    const current = bugHuntingAnswers.get(req.params.id);
+    if (current?.submittedAt) return res.status(409).json({ status: 409, title: 'Attempt submitted' });
+    if (revision !== (current?.revision ?? 0)) {
+      return res.status(409).json({ status: 409, title: 'Revision conflict' });
+    }
+    const savedAt = new Date().toISOString();
+    bugHuntingAnswers.set(req.params.id, {
+      answer: { bug_ranges: req.body?.bug_ranges ?? [], blanks: {} },
+      revision: revision + 1,
+      savedAt,
+      submittedAt: null,
+    });
+    res.json({ revision: revision + 1, saved_at: savedAt });
+  });
+  app.post(`${base}/attempts/:id/answer/submit`, (req, res) => {
+    if (req.params.id !== 'demo-bug-hunting-student') return res.sendStatus(404);
+    const current = bugHuntingAnswers.get(req.params.id) ?? {
+      answer: { bug_ranges: [], blanks: {} }, revision: 0, savedAt: null,
+    };
+    const submittedAt = current.submittedAt ?? new Date().toISOString();
+    bugHuntingAnswers.set(req.params.id, { ...current, submittedAt });
+    res.json({
+      attempt_id: req.params.id,
+      status: 'GRADED',
+      quality: current.answer.bug_ranges.some(range => range.from <= 5 && range.to >= 5) ? 100 : 0,
+      submitted_at: submittedAt,
+      items: [{ item_id: 'bugs', correct: current.answer.bug_ranges.some(range => range.from <= 5 && range.to >= 5) }],
+    });
+  });
+  app.get(`${base}/attempts/:id/inline/result`, (req, res) => {
+    const current = bugHuntingAnswers.get(req.params.id);
+    if (req.params.id !== 'demo-bug-hunting-student' || !current?.submittedAt) return res.sendStatus(404);
+    const correct = current.answer.bug_ranges.some(range => range.from <= 5 && range.to >= 5);
+    res.json({
+      attempt_id: req.params.id,
+      status: 'GRADED',
+      quality: correct ? 100 : 0,
+      submitted_at: current.submittedAt,
+      items: [{ item_id: 'bugs', correct }],
     });
   });
   app.get(`${base}/attempts/:id`, (req, res) => {
