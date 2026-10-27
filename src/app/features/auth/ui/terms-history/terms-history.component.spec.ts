@@ -18,17 +18,28 @@ interface FakeResource<T> {
   value: () => T | undefined;
   isLoading: () => boolean;
   error: () => unknown;
+  hasValue: () => boolean;
 }
 
+/**
+ * Like Angular's `httpResource`, `value()` throws while `error()` is set, so a read before the
+ * error branch fails the spec. The current terms never fail here: the service hands those out
+ * through a view that does not throw.
+ */
 function fakeResource<T>(state: {
   value?: T;
   isLoading?: boolean;
   error?: unknown;
 }): FakeResource<T> {
   return {
-    value: () => state.value,
+    value: () => {
+      if (state.error)
+        throw new Error('Resource is currently in an error state', { cause: state.error });
+      return state.value;
+    },
     isLoading: () => state.isLoading ?? false,
     error: () => state.error,
+    hasValue: () => !state.error && state.value !== undefined,
   };
 }
 
@@ -172,6 +183,38 @@ describe('TermsHistoryComponent', () => {
     const root = elementOf(fixture);
     expect(root.querySelector('generic-pagination')).toBeTruthy();
     expect(root.querySelector('.count')).toBeNull();
+  });
+
+  it('shows its error instead of freezing when the retired versions cannot be read', async () => {
+    const fixture = await createFixture({
+      history: fakeResource<HistoryPage>({ error: new Error('history unavailable') }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.detectChanges();
+
+    const root = elementOf(fixture);
+    expect(root.querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
+      'termsHistory.loadError',
+    );
+    expect(rows(fixture)).toHaveLength(1);
+    clickRow(fixture, 0);
+    expect(root.querySelector('generic-drawer')?.textContent).toContain(
+      'Texto vigente para estudiantes.',
+    );
+  });
+
+  it('opens the current version even when the one it replaced cannot be read', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+      version: fakeResource<TermsOfServiceDocument>({ error: new Error('version unavailable') }),
+    });
+    fixture.detectChanges();
+
+    clickRow(fixture, 0);
+    expect(elementOf(fixture).querySelector('generic-drawer')?.textContent).toContain(
+      'Texto vigente para estudiantes.',
+    );
   });
 
   it('explains the section in the help button instead of under the title', async () => {
