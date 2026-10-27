@@ -169,7 +169,7 @@ describe('CohortGradesPageComponent', () => {
     const host = await render();
 
     expect(fixture.componentInstance.helpText()).toBe(
-      'Calculadas por el Motor de Desafíos. Nota final: promedio de los desafíos obligatorios; aprueba con más de 60.',
+      'Calculadas por el Motor de Desafíos. Nota final: promedio de los desafíos obligatorios; aprueba con 60 o más.',
     );
     expect(host.querySelector('.title-row .help-trigger')?.getAttribute('aria-label')).toBe(
       'Cómo se calculan las calificaciones',
@@ -243,6 +243,21 @@ describe('CohortGradesPageComponent', () => {
     expect(fixture.componentInstance.selectedStudentId()).toBe('u24');
     expect(fixture.componentInstance.challengeId()).toBe('c1');
     expect(fixture.componentInstance.challengeFilter()).toBe('c1');
+  });
+
+  it('does not reopen the student of the route after the drawer was closed', async () => {
+    await render();
+    fixture.componentRef.setInput('studentId', 'u1');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selectedStudentId()).toBe('u1');
+
+    fixture.componentInstance.selectStudent(null);
+    fixture.componentInstance.search.set('a');
+    fixture.detectChanges();
+    fixture.componentInstance.search.set('');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedStudentId()).toBeNull();
   });
 
   it('narrows the displayed grade details to the selected challenge without dropping students', async () => {

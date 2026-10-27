@@ -16882,7 +16882,7 @@
     "grades": {
       "heading": "Grades",
       "intro": "Computed by the Challenge Engine.",
-      "policy": "Final grade: {{ rule }}; passes above {{ threshold }}.",
+      "policy": "Final grade: {{ rule }}; passes at {{ threshold }} or above.",
       "rule": {
         "AVERAGE_MANDATORY": "average of the mandatory challenges",
         "AVERAGE_ALL": "average of every challenge"
@@ -17001,7 +17001,8 @@
         "retry": "Retry",
         "final": "Final grade",
         "status": "Status",
-        "threshold": "Passes above {{ threshold }}",
+        "threshold": "Passes at {{ threshold }} or above",
+        "untitled": "Untitled challenge",
         "attemptsProgress": "{{ used }} of {{ total }} attempts",
         "durationFormat": {
           "underMinute": "< 1 min",

@@ -16841,7 +16841,7 @@
     "grades": {
       "heading": "Avaliações",
       "intro": "Calculadas pelo Motor de Desafios.",
-      "policy": "Nota final: {{ rule }}; aprova com mais de {{ threshold }}.",
+      "policy": "Nota final: {{ rule }}; aprova com {{ threshold }} ou mais.",
       "rule": {
         "AVERAGE_MANDATORY": "média dos desafios obrigatórios",
         "AVERAGE_ALL": "média de todos os desafios"
@@ -16960,7 +16960,8 @@
         "retry": "Tentar novamente",
         "final": "Nota final",
         "status": "Estado",
-        "threshold": "Aprova com mais de {{ threshold }}",
+        "threshold": "Aprova com {{ threshold }} ou mais",
+        "untitled": "Desafio sem título",
         "mandatory": "Obrigatório",
         "optional": "Opcional",
         "attemptsProgress": "{{ used }} de {{ total }} tentativas",

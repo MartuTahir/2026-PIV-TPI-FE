@@ -285,7 +285,7 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(text(loops?.querySelector('.challenge-score') ?? null)).toBe('75,5 / 100');
     expect(text(loops?.querySelector('.challenge-state') ?? null)).toBe('Aprobado');
     expect(text(loops?.querySelector('.challenge-meta') ?? null)).toBe('Práctico · Obligatorio');
-    expect(text(loops?.querySelector('.challenge-note') ?? null)).toBe('Aprueba con más de 60');
+    expect(text(loops?.querySelector('.challenge-note') ?? null)).toBe('Aprueba con 60 o más');
     expect(primary?.querySelector('.challenge-meta')).toBeNull();
     expect(primary?.querySelector('.challenge-score')).toBeNull();
   });
@@ -348,6 +348,23 @@ describe('CohortGradeBreakdownComponent', () => {
     fixture.detectChanges();
 
     expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('names a challenge without a title after its column, never by its id', () => {
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      challenges: breakdown.challenges.map(challenge => ({ ...challenge, title: null })),
+    });
+    fixture.componentRef.setInput('columns', [
+      { ...column('c1'), title: 'TP de bucles' },
+      { ...column('c2'), title: '' },
+    ]);
+    fixture.detectChanges();
+
+    expect(
+      challengeCards().map(element => text(element.querySelector('.challenge-title'))),
+    ).toEqual(['TP de bucles', 'Desafío sin título']);
   });
 
   it('does not claim a challenge is mandatory when Motor does not know', () => {

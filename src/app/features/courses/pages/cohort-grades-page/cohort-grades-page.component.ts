@@ -144,12 +144,20 @@ export class CohortGradesPageComponent {
   });
   readonly studentId = input<string>();
 
-  /** A direct return from telemetry restores the student even on a later roster page. */
+  /** Student of the route already restored: closing the drawer must not bring it back. */
+  private restoredStudentId: string | undefined;
+
+  /**
+   * A direct return from telemetry restores the student even on a later roster page. It happens
+   * once per student of the route: a later search, group or challenge filter does not reopen it.
+   */
   private readonly restoreSelection = effect(() => {
     const id = this.studentId();
+    if (!id || id === this.restoredStudentId) return;
     const rows = this.visibleRows();
     const index = rows.findIndex(row => row.student.userId === id);
-    if (id && index >= 0) {
+    if (index >= 0) {
+      this.restoredStudentId = id;
       untracked(() => {
         this.page.set(Math.floor(index / this.pageSize));
         this.selectedStudentId.set(id);
