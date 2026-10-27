@@ -51,7 +51,6 @@ import {
 } from '../../ui/cohort-git-integration/cohort-git-integration.component';
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
-import { CourseAlertRulesComponent } from '../../../notifications/ui/course-alert-rules/course-alert-rules.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import {
   CourseCohortFormModalComponent,
@@ -175,7 +174,6 @@ function deleteCohortErrorKey(status: number): string {
   imports: [
     CohortArchiveCardComponent,
     CohortGitIntegrationComponent,
-    CourseAlertRulesComponent,
     CourseCohortFormModalComponent,
     OverlayFocusDirective,
     RouterLink,
@@ -367,11 +365,7 @@ function deleteCohortErrorKey(status: number): string {
             (linkedChange)="gitConnected.set($event)"
             (linkRequested)="startGitLink(current.id)"
           />
-          <app-course-alert-rules
-            settingsIntegrations
-            [courseId]="current.id"
-            [canConfigure]="readOnlyReason() === ''"
-          />
+          <!-- The inactivity alert rules stay hidden until notifications serves /alert-rules. -->
 
           <div settingsAi class="slot-stack">
             <div class="links">
