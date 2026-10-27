@@ -7,3 +7,4 @@ package-lock.json
 .skill-hub/
 # Local-only nginx configs, kept out of git via .git/info/exclude: prettier infers HTML for them.
 templates/
+nginx/
