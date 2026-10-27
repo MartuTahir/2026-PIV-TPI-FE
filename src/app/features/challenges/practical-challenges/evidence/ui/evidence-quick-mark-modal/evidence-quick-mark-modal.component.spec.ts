@@ -72,6 +72,20 @@ describe('EvidenceQuickMarkModalComponent', () => {
     expect(component.rationale()).toBe('Pegó la respuesta del tutor sin adaptarla.');
   });
 
+  it('starts from the draft written before for that fact, and hands it back when closed', () => {
+    const closed: string[] = [];
+    component.closed.subscribe(value => closed.push(value));
+    fixture.componentRef.setInput('context', 'mvn test · 20:24:32');
+    fixture.componentRef.setInput('draft', 'Lo que había escrito antes.');
+    fixture.detectChanges();
+    expect(component.rationale()).toBe('Lo que había escrito antes.');
+
+    component.rationale.set('Lo que había escrito antes, y algo más.');
+    component.cancel();
+
+    expect(closed).toEqual(['Lo que había escrito antes, y algo más.']);
+  });
+
   it('starts blank for another fact', () => {
     component.rationale.set('Pegó la respuesta del tutor sin adaptarla.');
     fixture.componentRef.setInput('context', 'mvn test · 20:24:32');
