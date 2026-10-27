@@ -103,6 +103,19 @@ describe('SokobanGateDialogComponent', () => {
 
       expect(component.code()).toBe('');
     });
+
+    it('gives back the draft of a gate that was closed without sending', () => {
+      component.code.set('half of the answer');
+
+      set('gate', null);
+      expect(component.code()).toBe('');
+
+      set('gate', gate);
+      expect(component.code()).toBe('half of the answer');
+
+      set('gate', otherGate);
+      expect(component.code()).toBe('');
+    });
   });
 
   describe('feedback', () => {
