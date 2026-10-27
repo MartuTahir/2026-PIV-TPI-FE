@@ -375,9 +375,20 @@ describe('Chat panel (student, end to end)', () => {
     result?.click();
     await settle();
 
+    // The request needs its first line, so the form opens before anything is sent.
     expect(chat.openRequests).toHaveLength(0);
+    expect(chat.messageRequestCreates).toHaveLength(0);
+    expect(element.querySelector('app-chat-first-message')).not.toBeNull();
+
+    fixture.componentInstance.sendFirstMessage('Hola Bruno');
+    await settle();
+
     expect(chat.messageRequestCreates).toHaveLength(1);
-    expect(chat.messageRequestCreates[0]).toMatchObject({ peerId: 'bruno', courseId: 'c-1' });
+    expect(chat.messageRequestCreates[0]).toMatchObject({
+      peerId: 'bruno',
+      courseId: 'c-1',
+      preview: 'Hola Bruno',
+    });
     expect(state.target()).toBeNull();
   });
 
