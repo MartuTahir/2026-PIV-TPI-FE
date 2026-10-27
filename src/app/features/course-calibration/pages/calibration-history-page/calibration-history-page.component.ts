@@ -55,7 +55,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 /** Runs per page of the history. */
 export const HISTORY_PAGE_SIZE = 20;
 
-/** State filters of the history: they apply to the page on screen. */
+/** State filters of the history, offered while the whole history fits on one page. */
 export const HISTORY_FILTERS = ['ALL', 'QUEUED', 'RUNNING', 'PASSED', 'FAILED'] as const;
 export type HistoryFilter = (typeof HISTORY_FILTERS)[number];
 
@@ -70,8 +70,9 @@ interface NamedVersion {
  * Calibration history of a course (`/courses/:cohortId/settings/calibration/history`).
  *
  * Every run of the course, newest first and one page at a time, with its state, its PAR-14
- * numbers and a link to its detail. The state filter only narrows the page on screen: the backend
- * pages the whole history and does not filter it.
+ * numbers and a link to its detail. The backend pages the whole history and does not filter it, so
+ * the state filter is only offered while every run is on screen: on one page of many it would say
+ * there are no runs of a state that other pages have.
  */
 @Component({
   selector: 'app-calibration-history-page',
@@ -128,10 +129,12 @@ export class CalibrationHistoryPageComponent {
 
   readonly items = computed(() => this.history.value()?.items ?? []);
   readonly total = computed(() => this.history.value()?.total_elements ?? 0);
-  /** How many pages the whole history has: the state filter only sees the one on screen. */
+  /** How many pages the whole history has. */
   readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize)));
+  /** Every run is on screen, so filtering them by state tells the truth about the history. */
+  readonly filterable = computed(() => this.pageCount() === 1);
   readonly filtered = computed(() => {
-    const filter = this.filter();
+    const filter = this.filterable() ? this.filter() : 'ALL';
     return filter === 'ALL' ? this.items() : this.items().filter(run => run.state === filter);
   });
   /** Nothing to show yet: the first load, before any page arrived. */

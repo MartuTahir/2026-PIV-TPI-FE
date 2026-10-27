@@ -201,8 +201,8 @@ describe('CalibrationHistoryPageComponent', () => {
     expect(page.stateTone(page.rows()[1])).toBe('danger');
   });
 
-  it('filters the page on screen by state and ignores unknown filters', () => {
-    render(PAGE);
+  it('filters the history by state while it fits on one page, and ignores unknown filters', () => {
+    render({ ...PAGE, total_elements: PAGE.items.length });
 
     page.setFilter('FAILED');
     expect(page.rows().map(row => row['id'])).toEqual(['run-bbbb2222']);
@@ -211,14 +211,23 @@ describe('CalibrationHistoryPageComponent', () => {
     expect(page.filterOptions().find(option => option.value === 'PASSED')?.count).toBe(1);
   });
 
-  it('filters the page on screen without asking the backend again', () => {
-    render(PAGE);
-    page.setPage(1);
+  it('filters without asking the backend again', () => {
+    render({ ...PAGE, total_elements: PAGE.items.length });
 
     page.setFilter('FAILED');
 
-    expect(page.page()).toBe(1);
-    expect(asked()).toEqual({ courseId: 'c1', page: 1, size: 20 });
+    expect(page.page()).toBe(0);
+    expect(asked()).toEqual({ courseId: 'c1', page: 0, size: 20 });
+  });
+
+  it('offers no state filter when the history spans more pages than the one on screen', () => {
+    const element = render(PAGE);
+    page.setFilter('FAILED');
+    fixture.detectChanges();
+
+    expect(page.filterable()).toBe(false);
+    expect(element.querySelector('generic-segmented')).toBeNull();
+    expect(page.rows()).toHaveLength(3);
   });
 
   it('moves to another page of the history', () => {
