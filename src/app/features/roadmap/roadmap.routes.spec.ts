@@ -1,10 +1,12 @@
 import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { Route, Router, UrlTree, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { TokenStoreService } from '../../core/services/token-store.service';
+import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { provideSessionRole } from './data-access/session/roadmap-role.testing';
 import { ROADMAP_ROUTES } from './roadmap.routes';
@@ -75,4 +77,53 @@ describe('ROADMAP_ROUTES for a student', () => {
       expect(TestBed.inject(Router).url).toBe('/courses');
     },
   );
+});
+
+describe('ROADMAP_ROUTES teacher subtree guard', () => {
+  const tokenStore = fakeTokenStore();
+  const TEACHER_PATHS = [
+    'teacher',
+    'teacher/course/:id/requirements',
+    'teacher/course/:id',
+    'teacher/progress/:id',
+  ];
+
+  const teacherRoutes = (): Route[] => {
+    const shell = ROADMAP_ROUTES.find(route => route.path === '' && route.children);
+    return TEACHER_PATHS.map(path => {
+      const route = shell?.children?.find(candidate => candidate.path === path);
+      if (!route) throw new Error(`Missing roadmap route ${path}`);
+      return route;
+    });
+  };
+
+  beforeEach(() => {
+    tokenStore.authenticated.set(true);
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: TokenStoreService, useValue: tokenStore }],
+    });
+  });
+
+  it('puts a single canMatch on every teacher route', () => {
+    for (const route of teacherRoutes()) expect(route.canMatch).toHaveLength(1);
+  });
+
+  it('sends a student away from the builder to the dashboard', () => {
+    tokenStore.role.set('STUDENT');
+    for (const route of teacherRoutes()) {
+      const result = runCanMatchGuard(route.canMatch?.[0]);
+      expect(result).toBeInstanceOf(UrlTree);
+      expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/dashboard');
+    }
+  });
+
+  it.each(['PROFESSOR', 'GESTOR', 'ADMIN'] as const)('lets a %s into the builder', role => {
+    tokenStore.role.set(role);
+    for (const route of teacherRoutes()) expect(runCanMatchGuard(route.canMatch?.[0])).toBe(true);
+  });
+
+  it('lets an anonymous visitor through so the shell keeps the deep link', () => {
+    tokenStore.authenticated.set(false);
+    for (const route of teacherRoutes()) expect(runCanMatchGuard(route.canMatch?.[0])).toBe(true);
+  });
 });

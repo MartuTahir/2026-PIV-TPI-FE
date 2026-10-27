@@ -47,10 +47,15 @@ const RULES = {
   readUsers: ['ADMIN', 'GESTOR'],
   manageUsers: ['ADMIN', 'GESTOR'],
   /**
-   * Entering `/admin` at all. The admin roles always do; anyone else does when a permission grants
-   * them at least one Backoffice screen (see BACKOFFICE_ENTRY_PERMISSIONS), whatever their role.
+   * Entering `/admin` at all: the same set as `manageUsers` (develop guards the parent route with
+   * it). A PROFESSOR pack holds Backoffice read codes too, but has no section to open there.
    */
   openBackoffice: ['ADMIN', 'GESTOR'],
+  /**
+   * The roadmap builder and the progress of a group (`/roadmap/teacher`): the staff that edits a
+   * roadmap (`roadmap.graph.write`). The STUDENT pack lacks it, so a typed URL leads nowhere.
+   */
+  editRoadmap: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   createStaffInvitations: ['ADMIN', 'GESTOR'],
   createUsers: ['ADMIN'],
   inviteUsers: ['ADMIN', 'GESTOR'],
@@ -260,6 +265,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
 const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readUsers: ['users.users.read'],
   manageUsers: ['users.users.write'],
+  openBackoffice: ['users.users.write'],
+  editRoadmap: ['roadmap.graph.write'],
   createStaffInvitations: ['users.staff-invitations.write'],
   createUsers: ['users.users.create'],
   inviteUsers: ['users.whitelist.write'],
@@ -339,29 +346,6 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   settleAuctions: ['market.auction-settlement.write'],
 };
 
-/** Permissions that each open a Backoffice screen; holding any one of them opens `/admin`. */
-const BACKOFFICE_ENTRY_PERMISSIONS: readonly string[] = [
-  'users.users.read',
-  'users.whitelist.read',
-  'users.whitelist-requests.read',
-  'users.organization.read',
-  'users.pack.read',
-  'users.access.read',
-  'backoffice.reports.read',
-  'backoffice.parameter.read',
-  'backoffice.alerts.read',
-  'backoffice.csat.read',
-  'llm.provider.read',
-  'llm.catalog.read',
-  'llm.consumption.read',
-  'llm.calibrations.read',
-  'llm.rubric.read',
-  'users.stats.read',
-  'course.stats.read',
-  'accounting.economy.read',
-  'accounting.cohort-economy.read',
-];
-
 /** Derived, never hand-written: a new rule is covered by the specs for free. */
 export const ALL_CAPABILITIES = Object.keys(RULES) as Capability[];
 
@@ -386,12 +370,6 @@ export class PermissionsService {
     }
     if (isPlatformCapability && organizationId !== null) return false;
     if (capability === 'followSourcesFreshness' && organizationId !== null) return false;
-    if (capability === 'openBackoffice') {
-      if (this.capabilities.state() === 'ready') {
-        return BACKOFFICE_ENTRY_PERMISSIONS.some(permission => this.capabilities.has(permission));
-      }
-      return this.tokenStore.hasAnyRole(RULES.openBackoffice);
-    }
     if (
       ROLE_BOUND_CAPABILITIES.includes(capability) &&
       !this.tokenStore.hasAnyRole(RULES[capability])

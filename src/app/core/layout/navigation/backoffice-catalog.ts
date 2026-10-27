@@ -173,7 +173,7 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'alerts',
         labelKey: `${NAV}.alerts`,
         route: '/admin/alerts',
-        capability: 'viewAlerts',
+        capability: 'manageAlertThresholds',
       },
       {
         // Outside the Backoffice shell (it is also the professor's console): the prefix keeps the

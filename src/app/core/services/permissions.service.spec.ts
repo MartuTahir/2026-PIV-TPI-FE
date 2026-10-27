@@ -56,6 +56,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortById',
   ],
   PROFESSOR: [
+    'editRoadmap',
     'readCourseContent',
     'readCourseAttendance',
     'configureCohortParameters',
@@ -79,6 +80,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewCohortEconomy',
   ],
   GESTOR: [
+    'editRoadmap',
     'readCourseContent',
     'readCourseAttendance',
     'configureCohortParameters',
@@ -105,6 +107,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewCourseStats',
   ],
   ADMIN: [
+    'editRoadmap',
     'readUsers',
     'manageUsers',
     'openBackoffice',
@@ -265,16 +268,42 @@ describe('PermissionsService · resource-level rules', () => {
     expect(permissionsFor('ADMIN', 'ready').can('openBackoffice')).toBe(false);
   });
 
-  it('grants Backoffice entry to any role with a read permission', () => {
+  it('keeps Backoffice entry closed to a role holding only read permissions', () => {
     expect(permissionsFor('PROFESSOR', 'ready', ['users.users.read']).can('openBackoffice')).toBe(
-      true,
+      false,
     );
   });
 
-  it('grants Backoffice entry to a teacher-panel reader', () => {
+  it('keeps Backoffice entry closed to a professor holding the reports permission', () => {
     expect(
       permissionsFor('PROFESSOR', 'ready', ['backoffice.reports.read']).can('openBackoffice'),
-    ).toBe(true);
+    ).toBe(false);
+  });
+
+  it('opens Backoffice entry to any pack holding the users write permission', () => {
+    for (const role of ['GESTOR', 'ADMIN'] as const) {
+      expect(permissionsFor(role, 'ready', ['users.users.write']).can('openBackoffice')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('opens the roadmap builder to the packs holding roadmap.graph.write only', () => {
+    for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+      expect(permissionsFor(role, 'ready', ['roadmap.graph.write']).can('editRoadmap')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    // The STUDENT pack holds roadmap.graph.read and roadmap.progress.self, never the write code.
+    expect(
+      permissionsFor('STUDENT', 'ready', ['roadmap.graph.read', 'roadmap.progress.self']).can(
+        'editRoadmap',
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps the alert thresholds closed to a GESTOR pack, which lacks backoffice.alerts.write', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['backoffice.alerts.read']).can('manageAlertThresholds'),
+    ).toBe(false);
   });
 
   it('uses the ready snapshot for teacher-panel access', () => {
@@ -318,7 +347,7 @@ describe('PermissionsService · resource-level rules', () => {
 
     expect(professor.can('readUsers')).toBe(false);
     expect(professor.can('viewTeacherPanel')).toBe(true);
-    expect(professor.can('openBackoffice')).toBe(true);
+    expect(professor.can('openBackoffice')).toBe(false);
   });
 
   it('denies the staff directory when a ready snapshot has no read permission', () => {
@@ -677,14 +706,14 @@ describe('PermissionsService · role-bound cohort and inventory screens', () => 
 describe('PermissionsService · aggregated statistics codes', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('opens the backoffice with any of the statistics and economy codes', () => {
+  it('does not open the backoffice by itself with a statistics or economy code', () => {
     for (const code of [
       'users.stats.read',
       'course.stats.read',
       'accounting.economy.read',
       'accounting.cohort-economy.read',
     ]) {
-      expect(permissionsFor('GESTOR', 'ready', [code]).can('openBackoffice')).toBe(true);
+      expect(permissionsFor('GESTOR', 'ready', [code]).can('openBackoffice')).toBe(false);
       TestBed.resetTestingModule();
     }
   });

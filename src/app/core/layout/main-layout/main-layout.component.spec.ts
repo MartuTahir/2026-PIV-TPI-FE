@@ -162,8 +162,8 @@ describe('MainLayoutComponent', () => {
     const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
       link.getAttribute('href'),
     );
-    // `viewAlerts` belongs to GESTOR too (backoffice.alerts.read), so Monitoring shows its alerts.
-    expect(links).toEqual(['/admin', '/admin/users', '/admin/alerts']);
+    // Alert thresholds need backoffice.alerts.write (ADMIN only), so Monitoring stays out of the rail.
+    expect(links).toEqual(['/admin', '/admin/users']);
   });
 
   it('gives an ADMIN the overview and every Backoffice group', () => {

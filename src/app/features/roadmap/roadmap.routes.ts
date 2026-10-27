@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import type { Routes } from '@angular/router';
 
+import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 import { RoadmapRoleService } from './data-access/session/roadmap-role.service';
@@ -17,6 +18,12 @@ function homeOfCurrentRole(): string {
 }
 
 /**
+ * The builder and the progress screens of the teacher: students are sent to the dashboard. Hiding
+ * the entry points is UX; this keeps a typed URL from opening the editing controls.
+ */
+const TEACHER_ONLY = [permissionGuard('editRoadmap')];
+
+/**
  * Routes of the roadmap feature, mounted by the app under `/roadmap`.
  * Every path below is relative to that prefix.
  */
@@ -30,6 +37,7 @@ export const ROADMAP_ROUTES: Routes = [
       { path: '', pathMatch: 'full', redirectTo: homeOfCurrentRole },
       {
         path: 'teacher',
+        canMatch: TEACHER_ONLY,
         title: () => inject(I18nPort).t('teacherHome.heading'),
         loadComponent: () =>
           import('./pages/teacher-home-page/teacher-home-page.component').then(
@@ -40,6 +48,7 @@ export const ROADMAP_ROUTES: Routes = [
       // and a minimum XP per group. It sits before the course editor so its own path wins.
       {
         path: 'teacher/course/:id/requirements',
+        canMatch: TEACHER_ONLY,
         title: () => inject(I18nPort).t('requirementsPicker.sideTitle'),
         // Back, the sidebar or a link with unsaved prerequisites ask before discarding them.
         canDeactivate: [unsavedChangesGuard],
@@ -51,6 +60,7 @@ export const ROADMAP_ROUTES: Routes = [
       // Map of the course roadmap. Its nodes are edited in the course content of Courses.
       {
         path: 'teacher/course/:id',
+        canMatch: TEACHER_ONLY,
         title: () => inject(I18nPort).t('breadcrumb.courseBuilder'),
         loadComponent: () =>
           import('./pages/course-editor-page/course-editor-page.component').then(
@@ -108,6 +118,7 @@ export const ROADMAP_ROUTES: Routes = [
       // Progress of the students of a group, for the teacher (HU-45, T-45.3).
       {
         path: 'teacher/progress/:id',
+        canMatch: TEACHER_ONLY,
         title: () => inject(I18nPort).t('groupProgress.title'),
         loadComponent: () =>
           import('./pages/group-progress-page/group-progress-page.component').then(

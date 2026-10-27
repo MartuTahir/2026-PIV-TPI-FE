@@ -77,7 +77,7 @@ const ORGANIZATION_SCREENS = [
   { permission: 'users.pack.read', capability: 'readOrganizationPacks', path: 'permissions' },
 ] as const satisfies readonly { permission: string; capability: Capability; path: string }[];
 
-describe('a loose permission opens its screen without any role', () => {
+describe('a loose permission opens its capability without any role', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   for (const screen of ORGANIZATION_SCREENS) {
@@ -90,26 +90,35 @@ describe('a loose permission opens its screen without any role', () => {
         expect(permissions.can(other.capability)).toBe(false);
       }
 
-      // /admin itself lets the person in, and only their own screen is open inside it.
-      const segments = ['admin', screen.path].map(path => new UrlSegment(path, {}));
-      expect(permissions.can('openBackoffice')).toBe(true);
+      // The capability is granted, but /admin itself needs the write code of the staff packs.
+      const segments = [new UrlSegment('admin', {})];
+      expect(permissions.can('openBackoffice')).toBe(false);
       expect(
         TestBed.runInInjectionContext(() =>
           organizationAdminAccessGuard({ path: 'admin' }, segments, {} as never),
         ),
-      ).toBe(true);
-      expect(opens(adminChild(screen.path))).toBe(true);
+      ).toBeInstanceOf(UrlTree);
+      expect(navigationForRole('PROFESSOR', capability => permissions.can(capability))).toEqual(
+        navigationForRole('PROFESSOR', () => false),
+      );
       for (const other of ORGANIZATION_SCREENS.filter(item => item !== screen)) {
         expect(opens(adminChild(other.path))).toBe(false);
       }
-
-      // The menu offers the screen to a professor who holds the permission.
-      const navigation = navigationForRole('PROFESSOR', capability => permissions.can(capability));
-      expect(navigation.secondary.flatMap(item => item.match ?? [item.path])).toContain(
-        `/admin/${screen.path}`,
-      );
     });
   }
+
+  it('opens /admin to a pack holding users.users.write, whatever its role', () => {
+    session(['users.users.write'], 'org-1');
+    const permissions = TestBed.inject(PermissionsService);
+    const segments = [new UrlSegment('admin', {})];
+
+    expect(permissions.can('openBackoffice')).toBe(true);
+    expect(
+      TestBed.runInInjectionContext(() =>
+        organizationAdminAccessGuard({ path: 'admin' }, segments, {} as never),
+      ),
+    ).toBe(true);
+  });
 
   it('keeps /admin shut and the menu unchanged for a person without any of them', () => {
     session(['users.courses.read'], 'org-1');

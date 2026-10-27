@@ -262,6 +262,8 @@ describe('ADMIN_ROUTES', () => {
       'llm/golden-set/rubric-templates',
       'llm/golden-set/rubric-templates/:id',
       'reports/kpis',
+      // Thresholds need backoffice.alerts.write, which the GESTOR pack lacks (develop: editGlobalConfig).
+      'alerts',
       // T07 llm-service answers /api/llm/admin/** to ADMIN only.
       'ai-consumption',
       'ai-consumption/providers',
@@ -438,19 +440,52 @@ describe('ADMIN_ROUTES', () => {
       expect((result as UrlTree).toString()).toBe('/dashboard');
     });
 
-    it('opens the existing /admin shell entry for a teacher-panel permission', () => {
-      signInWithPermissions(['PROFESSOR'], ['backoffice.reports.read']);
+    /** The `/admin` parent route of the authenticated shell, run as the router would. */
+    function runAdminEntry(): unknown {
       const permissionsRoute = AUTHENTICATED_SHELL_ROUTE.children?.find(route => route.path === '');
       const adminEntry = permissionsRoute?.children?.find(route => route.path === 'admin');
       const guard = adminEntry?.canMatch?.[0] as CanMatchFn | undefined;
 
       expect(adminEntry).toBeDefined();
       expect(guard).toBeDefined();
-      expect(
-        TestBed.runInInjectionContext(() =>
-          guard?.(adminEntry!, [], {} as PartialMatchRouteSnapshot),
-        ),
-      ).toBe(true);
+      return TestBed.runInInjectionContext(() =>
+        guard?.(adminEntry!, [], {} as PartialMatchRouteSnapshot),
+      );
+    }
+
+    it('keeps the /admin shell entry closed to a professor, even with Backoffice read codes', () => {
+      signInWithPermissions(
+        ['PROFESSOR'],
+        ['backoffice.reports.read', 'backoffice.alerts.read', 'users.users.read'],
+      );
+
+      const result = runAdminEntry();
+
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
+
+    for (const role of ['GESTOR', 'ADMIN'] as const) {
+      it(`opens the /admin shell entry to the ${role} pack (users.users.write)`, () => {
+        signInWithPermissions([role], ['users.users.write']);
+
+        expect(runAdminEntry()).toBe(true);
+      });
+    }
+
+    it('sends a GESTOR holding backoffice.alerts.read but not the write code away from the thresholds', () => {
+      signInWithPermissions(['GESTOR'], ['backoffice.alerts.read']);
+
+      const [result] = runCanMatch('alerts');
+
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
+
+    it('lets an ADMIN holding backoffice.alerts.write into the thresholds', () => {
+      signInWithPermissions(['ADMIN'], ['backoffice.alerts.write']);
+
+      expect(runCanMatch('alerts')).toEqual([true]);
     });
 
     it('keeps the Backoffice dashboard open to everyone who reaches /admin', () => {

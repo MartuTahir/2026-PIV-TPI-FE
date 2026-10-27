@@ -302,7 +302,7 @@ export const ADMIN_ROUTES: Routes = [
       // 14-alerts (HU14 / 14-T3): alert thresholds and active alerts monitoring (ADMIN-only)
       {
         path: 'alerts',
-        canMatch: [permissionGuard('viewAlerts')],
+        canMatch: [permissionGuard('manageAlertThresholds')],
         loadComponent: () =>
           import('./slices/14-alerts/pages/alerts-page/alerts-page.component').then(
             m => m.AlertsPageComponent,
