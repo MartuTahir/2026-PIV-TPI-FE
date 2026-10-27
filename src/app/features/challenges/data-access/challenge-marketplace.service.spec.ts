@@ -98,6 +98,8 @@ describe('ChallengeMarketplaceService', () => {
   it('reads the catalog with a GET and maps the snake_case page to camelCase', async () => {
     const request = pending();
     expect(request.request.method).toBe('GET');
+    // The page shows a failed catalog in its own callout.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(wirePage);
     await TestBed.inject(ApplicationRef).whenStable();
 
@@ -181,6 +183,7 @@ describe('ChallengeMarketplaceService', () => {
     TestBed.tick();
     const request = http.expectOne(previewUrl);
     expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(wirePreview);
     await TestBed.inject(ApplicationRef).whenStable();
 
