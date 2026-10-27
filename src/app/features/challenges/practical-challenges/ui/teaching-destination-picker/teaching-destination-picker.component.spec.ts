@@ -47,6 +47,19 @@ describe('TeachingDestinationPickerComponent', () => {
     });
   });
 
+  it('shows a failed load as an alert with its retry, as the only message', () => {
+    const retries: unknown[] = [];
+    fixture.componentInstance.retry.subscribe(() => retries.push(true));
+    fixture.componentRef.setInput('failed', true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const alert = host.querySelector('app-error-state [role="alert"]');
+    expect(alert?.textContent).toContain('No se pudieron cargar tus comisiones');
+    alert?.querySelector<HTMLButtonElement>('generic-button button')?.click();
+    expect(retries.length).toBe(1);
+  });
+
   it('clears destination when the selection is empty or unknown', () => {
     fixture.componentInstance.chooseCohort('cohort-a');
     fixture.componentInstance.chooseCohort('');

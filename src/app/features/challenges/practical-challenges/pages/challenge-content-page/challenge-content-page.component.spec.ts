@@ -715,11 +715,8 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveContent();
     fixture.detectChanges();
 
-    // The save failure goes to the toast at the bottom right, like the other errors.
-    expect(toastError).toHaveBeenCalledWith(
-      'No se pudo guardar el contenido',
-      fixture.componentInstance.statementError(),
-    );
+    // The field error is the one message: no toast repeats it.
+    expect(toastError).not.toHaveBeenCalled();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.save-area generic-callout'),
     ).toBeNull();
@@ -730,9 +727,7 @@ describe('ChallengeContentPageComponent', () => {
     const field = (fixture.nativeElement as HTMLElement).querySelector('generic-textarea textarea');
     expect(field?.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(field);
-    expect(fixture.componentInstance.contentError()).toBe(
-      fixture.componentInstance.statementError(),
-    );
+    expect(fixture.componentInstance.contentError()).toBeUndefined();
     expect(nativeText()).toContain('Escribí la consigna antes de guardar');
 
     fixture.componentInstance.onStatementChange('Consigna nueva');
@@ -745,6 +740,7 @@ describe('ChallengeContentPageComponent', () => {
     );
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
 
     fixture.componentInstance.onStatementChange('Nueva consigna');
     fixture.componentInstance.saveContent();
@@ -752,6 +748,8 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
     expect(fixture.componentInstance.savingContent()).toBe(false);
     expect(fixture.componentInstance.contentError()).toContain('guardar la consigna');
+    // Outside the SQL wizard the page's own toast is the one message (the request is quiet).
+    expect(toastError).toHaveBeenCalledTimes(1);
   });
 
   it('shows a small missing hint near the save button instead of a prominent banner', () => {
@@ -1865,11 +1863,15 @@ describe('ChallengeContentPageComponent', () => {
               ],
             }),
       });
+      const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
       page.saveContent();
+      fixture.detectChanges();
       expect(serviceStub.updateStatement).not.toHaveBeenCalled();
       expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
       expect(page.savingContent()).toBe(false);
-      expect(page.contentError()).toContain(duplicate ? 'identificador' : 'comparten líneas');
+      // The key editor lists the problem under it; no toast repeats it.
+      expect(nativeText()).toContain(duplicate ? 'identificador' : 'comparten líneas');
+      expect(toastError).not.toHaveBeenCalled();
     },
   );
 
@@ -2181,6 +2183,7 @@ describe('ChallengeContentPageComponent', () => {
     });
 
     it('rejects an incomplete SQL setup before any HTTP mutation', () => {
+      const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
       seedSql([]);
       const page = fixture.componentInstance;
       page.onStatementChange('');
@@ -2189,6 +2192,28 @@ describe('ChallengeContentPageComponent', () => {
       expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
       expect(page.contentError()).toBeTruthy();
       expect(page.savingContent()).toBe(false);
+      // The wizard's danger callout says it; no toast repeats it.
+      expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed SQL save only in the wizard callout', () => {
+      const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+      serviceStub.syncTemplate.mockReturnValue(
+        throwError(() => new ChallengeAuthoringWriteError(503, 'unavailable')),
+      );
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        reference: 'SELECT id FROM a',
+      });
+      page.saveSqlSetup();
+      fixture.detectChanges();
+
+      expect(page.contentError()).toBeTruthy();
+      expect(nativeText()).toContain(page.contentError() ?? '');
+      expect(toastError).not.toHaveBeenCalled();
     });
 
     it('does not silently replace a cleared exercise name', () => {
