@@ -5,6 +5,11 @@
   padding: var(--space-6);
 }
 
+/* Inside the shell the topbar already takes part of the screen: the page only fills its area. */
+:host-context(app-main-layout) .not-found {
+  min-height: 0;
+}
+
 .not-found-card {
   display: grid;
   justify-items: center;

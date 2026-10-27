@@ -5,6 +5,7 @@ import { gatesGuard } from './core/guards/gates.guard';
 import { permissionGuard } from './core/guards/permission.guard';
 import { I18nPort } from './core/i18n';
 import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
+import { TokenStoreService } from './core/services/token-store.service';
 import { onboardingGuard } from './features/onboarding/onboarding.guard';
 
 /**
@@ -195,12 +196,24 @@ export const routes: Routes = [
             loadChildren: () =>
               import('./features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
           },
+
+          // ── Unknown path with a session: the 404 keeps the topbar and the sidebar ──
+          // Without a session it does not match, and the public fallback below answers instead
+          // of a redirect to login.
+          {
+            path: '**',
+            canMatch: [(): boolean => inject(TokenStoreService).isAuthenticated()],
+            loadComponent: () =>
+              import('./core/ui/not-found-page/not-found-page.component').then(
+                m => m.NotFoundPageComponent,
+              ),
+          },
         ],
       },
     ],
   },
 
-  // ── Fallback ───────────────────────────────────────────────────
+  // ── Fallback (no session) ──────────────────────────────────────
   {
     path: '**',
     loadComponent: () =>

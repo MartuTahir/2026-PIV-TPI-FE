@@ -8,7 +8,8 @@ import { MascotComponent } from '../mascot/mascot.component';
 
 /**
  * Fallback screen for any URL that no route matches. It is public: an anonymous visitor sees it
- * too, and the way out (`/dashboard`) sends them to login when they have no session.
+ * too, and the way out (`/dashboard`) sends them to login when they have no session. With a
+ * session it opens inside the shell, so the topbar and the sidebar stay.
  */
 @Component({
   selector: 'app-not-found-page',
