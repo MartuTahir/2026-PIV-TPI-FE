@@ -641,7 +641,7 @@ export class GoalFormComponent {
    * Editing keys and shortcuts pass; whatever still gets in is flagged by validation, not coerced.
    */
   rejectNonDigits(event: KeyboardEvent | ClipboardEvent | InputEvent): void {
-    let inserted = '';
+    let inserted: string;
     if (event instanceof InputEvent) {
       inserted = event.data ?? '';
     } else if (event instanceof KeyboardEvent) {
