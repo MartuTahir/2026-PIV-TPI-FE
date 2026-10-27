@@ -11,7 +11,7 @@
         </generic-button>
       </generic-callout>
     }
-    <form [attr.aria-busy]="saving()" (submit)="$event.preventDefault(); review()">
+    <form novalidate [attr.aria-busy]="saving()" (submit)="$event.preventDefault(); review()">
       <fieldset class="recipients" [disabled]="!editable()">
         <legend class="recipients-label">{{ t('recipients') }}</legend>
         <generic-checkbox
@@ -116,7 +116,8 @@
       @if (success()) {
         <p role="status">{{ t('success') }}</p>
       }
-      <generic-button type="submit" variant="primary" [disabled]="!editable() || !valid()">
+      <!-- Pressing it with the form incomplete shows each field's error instead of doing nothing. -->
+      <generic-button type="submit" variant="primary" [disabled]="!editable()">
         {{ t(saving() ? 'saving' : 'review') }}
       </generic-button>
     </form>

@@ -329,6 +329,24 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(page.reasonError()).toBe('');
     expect(page.valid()).toBe(true);
   });
+  it('lets "Revisar" be pressed with the form incomplete and says what is missing', async () => {
+    await create();
+    const page = fixture.componentInstance;
+    page.mode.set('topUp');
+    fixture.detectChanges();
+    const submit = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'generic-button button[type="submit"]',
+    )!;
+
+    expect(submit.disabled).toBe(false);
+    submit.click();
+    fixture.detectChanges();
+
+    expect(page.recipientError()).toBe('Elegí al menos un alumno.');
+    expect(page.reasonError()).not.toBe('');
+    expect(page.confirming()).toBe(false);
+  });
+
   it('says an invalid amount as soon as it is typed, and an empty one only on review', async () => {
     await create();
     const page = draft();
