@@ -102,7 +102,8 @@ export class ChatService {
 
   /**
    * The single group channel of a course, with its state and members.
-   * The backend hides a DRAFT channel from students.
+   * The backend hides a DRAFT channel from students. The room shows its own load error, so there
+   * is no global toast.
    */
   courseChannel(courseId: () => string | undefined): HttpResourceRef<CourseChannel | undefined> {
     return this.http.resource<CourseChannel>(
@@ -111,7 +112,7 @@ export class ChatService {
         if (!id) {
           return undefined;
         }
-        return { url: `${CHAT_API}/courses/${id}/channel` };
+        return { url: `${CHAT_API}/courses/${id}/channel`, context: skipErrorToast() };
       },
       { parse: normalizeCourseChannel },
     );
@@ -122,6 +123,7 @@ export class ChatService {
    * The case converter reads `messages` and `next_cursor` as camelCase.
    * With a message to focus, it asks for the lines around it instead of the newest ones, so a
    * mention notification opens on that message however old it is (HU3/16).
+   * Every room shows its own load error, so there is no global toast.
    */
   history(
     channelId: () => string | undefined,
@@ -137,8 +139,9 @@ export class ChatService {
         ? {
             url: `${CHAT_API}/channels/${id}/messages`,
             params: { around, size: AROUND_PAGE_SIZE },
+            context: skipErrorToast(),
           }
-        : { url: `${CHAT_API}/channels/${id}/messages` };
+        : { url: `${CHAT_API}/channels/${id}/messages`, context: skipErrorToast() };
     });
   }
 
@@ -203,12 +206,14 @@ export class ChatService {
    *
    * The identity comes from the gateway header, so the body carries nothing but the
    * flag. The call is idempotent: asking for the state the channel already has is
-   * answered like the first time, not as an error.
+   * answered like the first time, not as an error. The room reports a failure itself, so there
+   * is no global toast.
    */
   setMuted(channelId: string, muted: boolean): Observable<ChannelMuteState> {
     return this.http.put<ChannelMuteState, { muted: boolean }>(
       `${CHAT_API}/channels/${channelId}/mute`,
       { muted },
+      { context: skipErrorToast() },
     );
   }
 
@@ -232,10 +237,14 @@ export class ChatService {
 
   /**
    * Hides all messages of a room for the signed-in person only.
-   * Messages after clearing remain visible.
+   * Messages after clearing remain visible. The room reports a failure itself.
    */
   clearRoom(roomId: string): Observable<void> {
-    return this.http.post<void, Record<string, never>>(`${CHAT_API}/rooms/${roomId}/clear`, {});
+    return this.http.post<void, Record<string, never>>(
+      `${CHAT_API}/rooms/${roomId}/clear`,
+      {},
+      { context: skipErrorToast() },
+    );
   }
 
   /**

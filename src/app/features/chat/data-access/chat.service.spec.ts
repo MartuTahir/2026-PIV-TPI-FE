@@ -69,9 +69,12 @@ class HttpGenericServiceStub {
     return of(this.postResult as unknown as T);
   }
 
-  put<T>(endpoint: string, body: unknown): Observable<T> {
+  putOptions: RequestOptions | undefined;
+
+  put<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.putEndpoint = endpoint;
     this.putBody = body;
+    this.putOptions = options;
     return of(this.putResult as unknown as T);
   }
 
@@ -118,7 +121,7 @@ describe('ChatService', () => {
 
     expect(history).toBeTruthy();
     expect(request.url).toBe('/notifications/chat/channels/room-1/messages');
-    expect(request.context).toBeUndefined();
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries access for the open conversation', () => {
@@ -135,7 +138,7 @@ describe('ChatService', () => {
     const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
 
     expect(request.url).toBe('/notifications/chat/courses/course-1/channel');
-    expect(request.context).toBeUndefined();
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('leaves the course channel idle without a courseId', () => {
@@ -179,6 +182,8 @@ describe('ChatService', () => {
 
     expect(httpStub.putEndpoint).toBe('/notifications/chat/channels/channel-7/mute');
     expect(httpStub.putBody).toEqual({ muted: true });
+    // The room reports a failed change itself: no global toast on top.
+    expect(httpStub.putOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual({ channelId: 'channel-7', muted: true });
   });
 
@@ -259,6 +264,7 @@ describe('ChatService', () => {
 
     expect(httpStub.postEndpoint).toBe('/notifications/chat/rooms/room-7/clear');
     expect(httpStub.postBody).toEqual({});
+    expect(httpStub.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries GET /chat/courses/{courseId}/channel for the group room', () => {
