@@ -47,11 +47,13 @@ function stubTermsService(): TermsService {
     value: (): TermsOfServiceDocument | undefined => undefined,
     isLoading: (): boolean => true,
     error: (): unknown => undefined,
+    hasValue: (): boolean => false,
   };
   const pageResource = {
     value: (): typeof emptyPage => emptyPage,
     isLoading: (): boolean => false,
     error: (): unknown => undefined,
+    hasValue: (): boolean => true,
   };
   return {
     currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
@@ -580,6 +582,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       value: () => ({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
       isLoading: () => false,
       error: () => undefined,
+      hasValue: () => true,
     };
   }
 
@@ -605,6 +608,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       value: (): TermsOfServiceDocument => fullUpcomingDoc,
       isLoading: (): boolean => false,
       error: (): unknown => undefined,
+      hasValue: (): boolean => true,
       reload: (): void => reloadUpcomingDoc(),
     };
 
