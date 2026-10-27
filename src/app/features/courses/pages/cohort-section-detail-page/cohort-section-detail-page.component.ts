@@ -310,10 +310,9 @@ export class CohortSectionDetailPageComponent {
   private readonly resource = this.service.getSectionById(() =>
     this.facade.canWrite() ? this.sectionId() : undefined,
   );
-  private readonly sectionsResource = this.service.listCohortSections(
+  /** Every section of the cohort: the section and its subsections may be past the first page. */
+  private readonly sectionsResource = this.service.listAllCohortSections(
     () => this.facade.cohort()?.id ?? this.section()?.courseCohortId,
-    () => 0,
-    () => 50,
   );
 
   /** Sections of the cohort, empty while they have not loaded or failed (`value()` throws then). */
