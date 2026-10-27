@@ -11,6 +11,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
+import { chestWarningCountText } from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
@@ -39,7 +40,7 @@ const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
           </generic-badge>
           @if (chest().warnings.length > 0) {
             <generic-badge size="sm" tone="gold">
-              {{ chest().warnings.length }}
+              {{ warningCountLabel() }}
             </generic-badge>
           }
         </div>
@@ -114,4 +115,8 @@ export class ChestManageRowComponent {
       period,
     });
   });
+
+  protected readonly warningCountLabel = computed(() =>
+    chestWarningCountText(this.chest().warnings.length, this.i18n),
+  );
 }

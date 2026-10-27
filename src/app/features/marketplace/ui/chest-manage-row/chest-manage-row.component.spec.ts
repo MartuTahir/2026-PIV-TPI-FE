@@ -64,6 +64,22 @@ describe('ChestManageRowComponent', () => {
     expect(host().textContent).toContain('1 premios');
   });
 
+  it('shows no warnings badge when the chest has no warnings', () => {
+    expect(host().textContent).not.toContain('aviso');
+  });
+
+  it('names the warnings badge with its count and plural', () => {
+    const one = { code: 'AVERAGE_RETURN_ABOVE_PRICE', message: 'x' } as const;
+    fixture.componentRef.setInput('chest', { ...MOCK_CHEST, warnings: [one] });
+    fixture.detectChanges();
+    expect(host().textContent).toContain('1 aviso');
+    expect(host().textContent).not.toContain('1 avisos');
+
+    fixture.componentRef.setInput('chest', { ...MOCK_CHEST, warnings: [one, one, one] });
+    fixture.detectChanges();
+    expect(host().textContent).toContain('3 avisos');
+  });
+
   it('renders the purchase limit if set', () => {
     expect(host().textContent).toContain('Hasta 2 por estudiante (por día)');
   });
