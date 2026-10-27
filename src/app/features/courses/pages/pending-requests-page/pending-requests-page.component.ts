@@ -273,9 +273,13 @@ export class PendingRequestsPageComponent {
 
   readonly statusFilter = signal<EnrollmentStatus>('PENDING');
 
+  /** The page shows a failed read in its own callout, with a retry: no global toast. */
   private readonly resource = this.service.getCohortEnrollmentsResource(
     () => this.cohortId(),
     this.statusFilter,
+    undefined,
+    undefined,
+    { quiet: true },
   );
 
   /** i18n key of the empty state title. */

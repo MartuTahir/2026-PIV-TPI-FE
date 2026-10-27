@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { ADD_ROSTER_ENTRY_ENDPOINT, AddRosterEntryRequest } from './csv-import.models';
 
 /**
@@ -26,6 +26,9 @@ export class CsvImportService {
     }
     const endpoint = ADD_ROSTER_ENTRY_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     const body: AddRosterEntryRequest = { institutionalEmail };
-    return this.httpService.post<void, AddRosterEntryRequest>(endpoint, body);
+    // The import page shows every failure (a duplicate, validation, access) in its callout.
+    return this.httpService.post<void, AddRosterEntryRequest>(endpoint, body, {
+      context: skipErrorToast(),
+    });
   }
 }

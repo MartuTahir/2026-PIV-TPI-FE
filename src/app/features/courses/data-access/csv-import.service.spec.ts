@@ -3,6 +3,7 @@ import { Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { CsvImportService } from './csv-import.service';
 
 class HttpGenericServiceStub {
@@ -40,7 +41,8 @@ describe('CsvImportService', () => {
         '/course/course-cohorts/cohort-123/student-roster/entries',
       );
       expect(httpService.postBody).toEqual({ institutionalEmail: 'ana@frc.utn.edu.ar' });
-      expect(httpService.postOptions).toBeUndefined();
+      // The import page shows the failure itself: no global toast.
+      expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('rejects with error when cohortId is missing', () => {

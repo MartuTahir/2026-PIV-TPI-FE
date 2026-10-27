@@ -54,6 +54,8 @@ describe('CohortMembershipService', () => {
 
     expect(httpService.getCalls).toEqual(['/course/course-cohorts/cohort-1/membership']);
     expect(membership?.role).toBe('STUDENT');
+    // The guards show the access-denied page themselves: no global toast.
+    expect(httpService.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends the options of the call that starts the request, such as a muted error toast', () => {
