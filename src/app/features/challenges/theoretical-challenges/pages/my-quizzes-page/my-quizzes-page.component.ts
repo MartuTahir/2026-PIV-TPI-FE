@@ -21,6 +21,7 @@ import { challengeLoadErrorKey } from '../../../data-access/challenge-page-error
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { Challenge } from '../../../types/challenge-response';
 import { formatChallengeDate } from '../../../utils/challenge-authoring.util';
+import { quizEditAvailability } from '../../../utils/quiz-edit-availability.util';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 
@@ -111,6 +112,16 @@ const PAGE_SIZE = 20;
                 >
                   {{ 'myQuizzes.open' | t }}
                 </generic-button>
+                @if (canEditQuiz(item)) {
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    [ariaLabel]="'myQuizzes.editQuizNamed' | t: { title: item.title }"
+                    (click)="editQuiz(item)"
+                  >
+                    {{ 'myQuizzes.editQuiz' | t }}
+                  </generic-button>
+                }
               </ng-template>
             </generic-table>
           </generic-card>
@@ -264,5 +275,25 @@ export class MyQuizzesPageComponent {
    */
   openChallenge(item: Challenge): void {
     void this.router.navigate(['/challenges', item.id]);
+  }
+
+  /**
+   * Whether the quiz of a row can still be edited: an archived challenge has its quiz closed. The listing
+   * only holds theoretical challenges, so the type needs no check here.
+   * @param item the challenge of the row
+   * @returns true when the "Edit quiz" action is offered
+   */
+  canEditQuiz(item: Challenge): boolean {
+    return quizEditAvailability(item) === 'available';
+  }
+
+  /**
+   * Opens the composer on the quiz the challenge already has; saving from there keeps the attempts' versions.
+   * @param item the challenge whose quiz is edited
+   */
+  editQuiz(item: Challenge): void {
+    void this.router.navigate(['/challenges/theoretical/authoring', item.id], {
+      queryParams: { edit: 1, returnUrl: '/challenges/theoretical/quizzes' },
+    });
   }
 }

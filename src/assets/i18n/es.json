@@ -2925,10 +2925,10 @@
     },
     "remove": "Archivar",
     "loadContent": "Cargar contenido",
-    "editQuestions": "Editar preguntas",
+    "editQuestions": "Editar cuestionario",
     "quizEdit": {
       "title": "Cuestionario",
-      "action": "Editar preguntas",
+      "action": "Editar cuestionario",
       "archived": "Este desafío está archivado: sus preguntas ya no se pueden editar."
     },
     "create": "Crear desafío",
@@ -4739,11 +4739,16 @@
       "title": "Editar cuestionario",
       "loading": "Cargando el cuestionario…",
       "attemptsTitle": "Este cuestionario ya tiene intentos",
-      "attempts": "En curso: {{ open }} · Entregados: {{ submitted }}. Conservan su versión y su nota; los próximos intentos reciben la que guardes.",
       "failedTitle": "No pudimos cargar el cuestionario",
       "failed": "Reintentá en unos momentos. Si el problema sigue, volvé al listado.",
       "retry": "Reintentar",
-      "backToCatalog": "Volver a los desafíos"
+      "backToCatalog": "Volver a los desafíos",
+      "submittedCount": "Este cuestionario tiene {{ count }} entregas.",
+      "submittedCountOne": "Este cuestionario tiene 1 entrega.",
+      "openCount": "{{ count }} intentos abiertos conservan las preguntas y puntajes con los que empezaron.",
+      "openCountOne": "1 intento abierto conserva las preguntas y puntajes con los que empezó.",
+      "addingQuestions": "Agregar preguntas no cambia las notas ya dadas: los intentos que empiecen después las reciben.",
+      "correctingKey": "Corregir la clave de una pregunta recalcula las notas de sus entregas: pueden subir o bajar. Antes de guardar vas a ver cuántas."
     },
     "information": {
       "title": "Información del cuestionario",
@@ -21729,7 +21734,27 @@
       "question": "Pregunta {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recálculos",
       "recalculationsOne": "1 recálculo",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "confirmQuiz": "Confirmar y recalcular",
+      "studentsTitle": "Entregas que cambian de nota",
+      "increased": "Suben {{ count }} entregas.",
+      "increasedOne": "Sube 1 entrega.",
+      "decreased": "Bajan {{ count }} entregas.",
+      "decreasedOne": "Baja 1 entrega.",
+      "unchanged": "Quedan igual {{ count }} entregas.",
+      "unchangedOne": "Queda igual 1 entrega.",
+      "passedToFailed": "Pasan de aprobado a desaprobado: {{ count }}.",
+      "passedToFailedOne": "Pasa de aprobado a desaprobado: 1.",
+      "failedToPassed": "Pasan de desaprobado a aprobado: {{ count }}.",
+      "failedToPassedOne": "Pasa de desaprobado a aprobado: 1.",
+      "incompatible": "{{ count }} entregas no se pueden recalcular.",
+      "incompatibleOne": "1 entrega no se puede recalcular.",
+      "studentsCaption": "Notas por entrega",
+      "studentsDelivery": "Entrega",
+      "studentsPrevious": "Nota anterior",
+      "studentsNext": "Nota nueva",
+      "studentsNoGrade": "Sin nota",
+      "studentsMore": "Y {{ count }} más, que no se listan."
     },
     "categories": {
       "manage": "Categorías",
@@ -22034,7 +22059,9 @@
     "emptyTitle": "Todavía no tenés desafíos teóricos",
     "emptyDescription": "Creá un desafío teórico desde el catálogo para verlo acá.",
     "open": "Abrir",
-    "openNamed": "Abrir {{ title }}"
+    "openNamed": "Abrir {{ title }}",
+    "editQuiz": "Editar cuestionario",
+    "editQuizNamed": "Editar el cuestionario de {{ title }}"
   },
   "presentationMode": {
     "legend": "Modo de juego",

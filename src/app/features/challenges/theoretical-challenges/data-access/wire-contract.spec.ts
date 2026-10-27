@@ -14,6 +14,7 @@ import { AttemptResult, DraftSaved, StudentContent } from './student-attempt.mod
 import { TeacherContentViewService } from './teacher-content-view.service';
 import { StudentAttemptService } from './student-attempt.service';
 import {
+  EditImpactPreview,
   FORWARD_ONLY_KEY,
   WIZARD_ARCADE_KEY,
   backendProblemValue,
@@ -764,6 +765,59 @@ describe('HU51 wire contract (snake_case)', () => {
       estimatedSubmissions: 20,
       requeuedAnswers: 0,
       affectedContents: [{ contentId: 'c-1', courseCohortId: null, submissions: 20 }],
+    });
+  });
+
+  it('asks for the deliveries an edit changes with POST /items/{id}/impact-preview in snake_case (fase 5.3.6)', () => {
+    let preview: EditImpactPreview | undefined;
+    TestBed.inject(TheoryBankService)
+      .previewEditImpact(7, {
+        item: {
+          statement: 'S',
+          type: 'TRUE_FALSE',
+          payload: {},
+          criterion: { correctValue: true },
+        },
+        passThreshold: 60,
+      })
+      .subscribe(value => (preview = value));
+
+    // TODO-WIRE: the `status` values are illustrative; the front does not read them yet.
+    const request = controller.expectOne('/api/theoretical-challenge/items/7/impact-preview');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      item: {
+        statement: 'S',
+        type: 'TRUE_FALSE',
+        payload: {},
+        criterion: { correct_value: true },
+      },
+      pass_threshold: 60,
+    });
+    request.flush({
+      increased: 1,
+      decreased: 1,
+      unchanged: 0,
+      passed_to_failed: 1,
+      failed_to_passed: null,
+      incompatible_count: 0,
+      students: [
+        { delivery_id: 'delivery-7f3a', previous_grade: 60, new_grade: 40, status: 'DECREASED' },
+        { delivery_id: 'delivery-9c1e', previous_grade: 30, new_grade: null, status: 'NO_GRADE' },
+      ],
+    });
+
+    expect(preview).toEqual({
+      increased: 1,
+      decreased: 1,
+      unchanged: 0,
+      passedToFailed: 1,
+      failedToPassed: null,
+      incompatibleCount: 0,
+      students: [
+        { deliveryId: 'delivery-7f3a', previousGrade: 60, newGrade: 40, status: 'DECREASED' },
+        { deliveryId: 'delivery-9c1e', previousGrade: 30, newGrade: null, status: 'NO_GRADE' },
+      ],
     });
   });
 

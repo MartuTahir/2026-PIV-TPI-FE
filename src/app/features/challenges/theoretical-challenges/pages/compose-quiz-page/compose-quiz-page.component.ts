@@ -103,9 +103,11 @@ import {
   WIZARD_ARCADE_KEY,
   backendProblemValue,
   hasBackendProblem,
+  EditImpactPreview,
   needsConfirmation,
   parseBackendError,
   requestLevelErrors,
+  summarizeEditImpacts,
   summarizeImpacts,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
@@ -162,6 +164,14 @@ function savedCopyEdits(writes: readonly BankWrite[], edit: QuizEditSeed): BankU
   return writes.filter(
     (write): write is BankUpdate => write.kind === 'update' && copies.has(write.itemId),
   );
+}
+
+/** HU51: the impact of one bank edit, with the edit it was asked for (its item and its body, fase 5.3.6). */
+interface EditPreview {
+  key: string;
+  itemId: number;
+  request: TheoryItemRequest;
+  impact: TheoryItemImpact;
 }
 
 /** HU51: a composition save held until the professor confirms the recalculation of its bank edits. */
@@ -370,6 +380,11 @@ export class ComposeQuizPageComponent {
   readonly submitError = signal<string | null>(null);
   /** HU51: the added-up impact of the bank edits waiting for the professor's confirmation. */
   readonly impact = signal<ImpactSummary | null>(null);
+  /**
+   * HU51 (fase 5.3.6): the deliveries the pending recalculation changes, from the impact preview of each
+   * recalculating edit. Shown by the confirmation next to the estimate; null when no save is waiting.
+   */
+  readonly studentImpact = signal<EditImpactPreview | null>(null);
   readonly isConfirmOpen = signal(false);
   /** HU48/HU51: optional reason typed in the confirmation, sent with every recalculating edit. */
   readonly reason = signal('');
@@ -1253,6 +1268,7 @@ export class ComposeQuizPageComponent {
     this.previewSubscription?.unsubscribe();
     this.previewSubscription = undefined;
     this.pendingSave = null;
+    this.studentImpact.set(null);
     this.isConfirmOpen.set(false);
     this.submitting.set(false);
   }
@@ -1332,11 +1348,16 @@ export class ComposeQuizPageComponent {
     // HU51 (CI-66): before writing anything, see what each bank edit would recalculate. With no edit
     // there is nothing to preview: of([]) emits once, forkJoin([]) would complete without emitting.
     const updates = writes.filter((write): write is BankUpdate => write.kind === 'update');
-    const previews$: Observable<{ key: string; impact: TheoryItemImpact }[]> = updates.length
+    const previews$: Observable<EditPreview[]> = updates.length
       ? forkJoin(
           updates.map(write =>
             this.bankService.previewImpact(write.itemId, write.request).pipe(
-              map(impact => ({ key: write.key, impact })),
+              map(impact => ({
+                key: write.key,
+                itemId: write.itemId,
+                request: write.request,
+                impact,
+              })),
               catchError((error: unknown) =>
                 throwError((): DraftSaveError => ({ draftKey: write.key, error })),
               ),
@@ -1344,52 +1365,68 @@ export class ComposeQuizPageComponent {
           ),
         )
       : of([]);
-    this.previewSubscription = previews$.subscribe({
-      next: previews => {
-        if (moved()) {
-          this.submitting.set(false);
-          return;
-        }
-        const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
-        const save: PendingSave = {
-          id,
-          context,
-          selections,
-          gradeScale,
-          navigation,
-          levelKind,
-          randomOrder,
-          writes,
-          confirmedKeys: new Set(recalculating.map(preview => preview.key)),
-        };
-        if (recalculating.length === 0) {
-          this.persist(save, '');
-          return;
-        }
-        this.pendingSave = save;
-        this.impact.set(
-          summarizeImpacts(
-            previews.map(preview => preview.impact),
-            previews.map(preview => this.impactLabel(selections, preview.key)),
-          ),
-        );
-        this.reason.set('');
-        this.isConfirmOpen.set(true);
-      },
-      error: (error: unknown) => {
-        if (moved()) {
-          this.submitting.set(false);
-          return;
-        }
-        this.showSaveError(error);
-      },
-    });
+    this.previewSubscription = previews$
+      .pipe(
+        // HU51 (fase 5.3.6): a recalculating edit also says which deliveries it changes, before the
+        // confirmation shows them. A failure stops the save here, as a failed impact does.
+        switchMap(previews => {
+          const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
+          if (recalculating.length === 0) return of({ previews, students: null });
+          return forkJoin(
+            recalculating.map(preview =>
+              this.bankService.previewEditImpact(preview.itemId, { item: preview.request }),
+            ),
+          ).pipe(map(details => ({ previews, students: summarizeEditImpacts(details) })));
+        }),
+      )
+      .subscribe({
+        next: ({ previews, students }) => {
+          if (moved()) {
+            this.submitting.set(false);
+            return;
+          }
+          const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
+          const save: PendingSave = {
+            id,
+            context,
+            selections,
+            gradeScale,
+            navigation,
+            levelKind,
+            randomOrder,
+            writes,
+            confirmedKeys: new Set(recalculating.map(preview => preview.key)),
+          };
+          if (recalculating.length === 0) {
+            this.persist(save, '');
+            return;
+          }
+          this.pendingSave = save;
+          this.impact.set(
+            summarizeImpacts(
+              previews.map(preview => preview.impact),
+              previews.map(preview => this.impactLabel(selections, preview.key)),
+            ),
+          );
+          this.studentImpact.set(students);
+          this.reason.set('');
+          this.isConfirmOpen.set(true);
+        },
+        error: (error: unknown) => {
+          if (moved()) {
+            this.submitting.set(false);
+            return;
+          }
+          this.showSaveError(error);
+        },
+      });
   }
 
   /** HU51: the professor confirmed the recalculation; the composition is saved with it. */
   confirmRecalculation(): void {
     const save = this.pendingSave;
     this.pendingSave = null;
+    this.studentImpact.set(null);
     if (!save) return;
     this.persist(save, this.reason().trim());
   }
@@ -1397,6 +1434,7 @@ export class ComposeQuizPageComponent {
   /** HU51: the professor cancelled (button or Esc): nothing is written, neither the edits nor the composition. */
   cancelRecalculation(): void {
     this.pendingSave = null;
+    this.studentImpact.set(null);
     this.submitting.set(false);
   }
 

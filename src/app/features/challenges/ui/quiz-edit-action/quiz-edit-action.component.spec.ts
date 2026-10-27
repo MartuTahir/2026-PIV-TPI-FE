@@ -33,7 +33,7 @@ describe('QuizEditActionComponent', () => {
     const { element, edit } = await setup('available');
 
     const button = nativeButton(element);
-    expect(button.textContent).toContain('Editar preguntas');
+    expect(button.textContent).toContain('Editar cuestionario');
     expect(button.disabled).toBe(false);
     expect(element.querySelector('generic-tooltip')).toBeNull();
 

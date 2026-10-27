@@ -626,6 +626,67 @@ export function summarizeImpacts(
 }
 
 /**
+ * Body of `POST /items/{id}/impact-preview`: the proposed edit, the same body the PUT would send, and the
+ * passing grade when the screen knows it (otherwise left out: the backend then sends no pass changes).
+ */
+export interface EditImpactRequest {
+  item: TheoryItemRequest;
+  passThreshold?: number;
+}
+
+/**
+ * One delivery whose grade the edit would change (`students` of the impact preview). Only the delivery
+ * id travels to the screen, never the student: the screen shows it shortened.
+ */
+export interface EditImpactStudent {
+  deliveryId: string;
+  /** The grade the delivery has now, on 100 (CI-69). */
+  previousGrade: number;
+  /** The grade after the edit, on 100; null when the delivery gets none. */
+  newGrade: number | null;
+  /** TODO-WIRE: the values of `status` are not confirmed by the front; the screen does not read them. */
+  status: string;
+}
+
+/**
+ * What a recalculating edit would do to the deliveries already graded, from
+ * `POST /items/{id}/impact-preview`. Nothing is saved. The pass counts are null when the request did not
+ * send `passThreshold`.
+ */
+export interface EditImpactPreview {
+  increased: number;
+  decreased: number;
+  unchanged: number;
+  passedToFailed: number | null;
+  failedToPassed: number | null;
+  /** TODO-WIRE: the meaning of "incompatible" (deliveries the edit cannot re-grade) is not confirmed by the front. */
+  incompatibleCount: number;
+  students: EditImpactStudent[];
+}
+
+/**
+ * Adds up the impact previews of several recalculating edits saved together. A pass count stays null when
+ * any of them has none, since the total would then be partial.
+ * @param previews the preview of each recalculating edit
+ * @returns the totals and the deliveries of all of them, in order
+ */
+export function summarizeEditImpacts(previews: readonly EditImpactPreview[]): EditImpactPreview {
+  const total = (values: readonly (number | null)[]): number | null =>
+    values.some(value => value === null)
+      ? null
+      : values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  return {
+    increased: total(previews.map(preview => preview.increased)) ?? 0,
+    decreased: total(previews.map(preview => preview.decreased)) ?? 0,
+    unchanged: total(previews.map(preview => preview.unchanged)) ?? 0,
+    passedToFailed: total(previews.map(preview => preview.passedToFailed)),
+    failedToPassed: total(previews.map(preview => preview.failedToPassed)),
+    incompatibleCount: total(previews.map(preview => preview.incompatibleCount)) ?? 0,
+    students: previews.flatMap(preview => preview.students),
+  };
+}
+
+/**
  * Map of field keys (e.g. 'statement', 'payload.options', 'criterion.pairs') to their validation message.
  */
 export type FieldErrors = Record<string, string>;

@@ -13,6 +13,8 @@ import {
   BANK_SEARCH_MAX_LENGTH,
   BankPage,
   BankSort,
+  EditImpactPreview,
+  EditImpactRequest,
   TheoryItem,
   TheoryItemImpact,
   TheoryItemRequest,
@@ -308,6 +310,22 @@ export class TheoryBankService {
   previewImpact(itemId: number, request: TheoryItemRequest): Observable<TheoryItemImpact> {
     return this.httpService.post<TheoryItemImpact>(
       `${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}/impact`,
+      request,
+      { context: inlineErrors() },
+    );
+  }
+
+  /**
+   * What an edit of a saved question would do to the deliveries already graded: how many go up, down or
+   * stay, the pass changes when the passing grade is known, and each delivery's grade before and after.
+   * The backend saves nothing. Used by the quiz editor before it confirms a recalculation.
+   * @param itemId the question being edited
+   * @param request the proposed edit and, when the screen knows it, the passing grade
+   * @returns observable with the preview
+   */
+  previewEditImpact(itemId: number, request: EditImpactRequest): Observable<EditImpactPreview> {
+    return this.httpService.post<EditImpactPreview, EditImpactRequest>(
+      `${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}/impact-preview`,
       request,
       { context: inlineErrors() },
     );

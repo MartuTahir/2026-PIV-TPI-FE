@@ -25,6 +25,7 @@ import { EditableContent, TeacherContent } from '../../data-access/content-catal
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import {
+  EditImpactPreview,
   TheoryItem,
   TheoryItemImpact,
   TheoryItemRequest,
@@ -102,6 +103,7 @@ describe('ComposeQuizPageComponent', () => {
   let createItem: ReturnType<typeof vi.fn>;
   let updateItem: ReturnType<typeof vi.fn>;
   let previewImpact: ReturnType<typeof vi.fn>;
+  let previewEditImpact: ReturnType<typeof vi.fn>;
   /** HU51: the authoring link of the page; a test swaps its snapshot to reuse the page elsewhere. */
   const route = {
     snapshot: { queryParamMap: convertToParamMap({}) },
@@ -114,6 +116,16 @@ describe('ComposeQuizPageComponent', () => {
     estimatedSubmissions: 0,
     requeuedAnswers: 0,
     affectedContents: [],
+  };
+  /** Fase 5.3.6: what the backend answers for the deliveries a recalculating edit changes; none here. */
+  const noStudents: EditImpactPreview = {
+    increased: 0,
+    decreased: 0,
+    unchanged: 0,
+    passedToFailed: null,
+    failedToPassed: null,
+    incompatibleCount: 0,
+    students: [],
   };
   let fetchAll: ReturnType<typeof vi.fn>;
   /** HU123: whether the course the composer writes for has AI; off unless a test says otherwise. */
@@ -132,6 +144,7 @@ describe('ComposeQuizPageComponent', () => {
     createItem = vi.fn().mockReturnValue(of(savedDetail));
     updateItem = vi.fn().mockReturnValue(of({ ...firstDetail, itemVersionId: 11 }));
     previewImpact = vi.fn().mockReturnValue(of(erratum));
+    previewEditImpact = vi.fn().mockReturnValue(of(noStudents));
     fetchAll = vi.fn().mockReturnValue(of([firstQuestion, secondQuestion]));
     courseAiEnabled = false;
     await TestBed.configureTestingModule({
@@ -147,7 +160,14 @@ describe('ComposeQuizPageComponent', () => {
         { provide: ContentCatalogService, useValue: { compose, reload, loadForEdit, update } },
         {
           provide: TheoryBankService,
-          useValue: { getItem, createItem, updateItem, fetchAll, previewImpact },
+          useValue: {
+            getItem,
+            createItem,
+            updateItem,
+            fetchAll,
+            previewImpact,
+            previewEditImpact,
+          },
         },
         { provide: ActivatedRoute, useValue: route },
         {
@@ -1150,6 +1170,75 @@ describe('ComposeQuizPageComponent', () => {
       expect(updateItem).not.toHaveBeenCalled();
     });
 
+    it('shows the deliveries a recalculation changes before it saves (fase 5.3.6)', async () => {
+      const students: EditImpactPreview = {
+        ...noStudents,
+        increased: 1,
+        decreased: 1,
+        students: [
+          {
+            deliveryId: 'delivery-aaaa-1111',
+            previousGrade: 60,
+            newGrade: 70,
+            status: 'INCREASED',
+          },
+          {
+            deliveryId: 'delivery-bbbb-2222',
+            previousGrade: 80,
+            newGrade: 50,
+            status: 'DECREASED',
+          },
+        ],
+      };
+      previewImpact.mockReturnValue(of(recalculationImpact()));
+      previewEditImpact.mockReturnValue(of(students));
+      await start();
+      editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+
+      page.save();
+      fixture.detectChanges();
+
+      const [previewedId, previewed] = previewEditImpact.mock.calls[0] as [
+        number,
+        { item: TheoryItemRequest },
+      ];
+      expect(previewedId).toBe(1);
+      expect(previewed.item.statement).toBe('¿Complejidad de la búsqueda binaria?');
+      expect(page.studentImpact()).toEqual(students);
+      expect(page.isConfirmOpen()).toBe(true);
+      expect(updateItem).not.toHaveBeenCalled();
+      const dialog = element.querySelector('[role="alertdialog"]');
+      expect(dialog?.textContent).toContain('Entregas que cambian de nota');
+      expect(dialog?.textContent).toContain('Confirmar y recalcular');
+      // Only the short delivery id and the grades: never the full id.
+      expect(dialog?.textContent).toContain('delivery');
+      expect(dialog?.textContent).not.toContain('delivery-aaaa-1111');
+      expect(dialog?.textContent).toContain('70,00');
+    });
+
+    it('asks for the deliveries only when the edit recalculates', async () => {
+      await start();
+      editBank(firstQuestion, 'Nuevo enunciado sin cambio de nota');
+
+      page.save();
+
+      expect(previewEditImpact).not.toHaveBeenCalled();
+      expect(page.studentImpact()).toBeNull();
+    });
+
+    it('writes nothing when the deliveries of a recalculation cannot be read', async () => {
+      previewImpact.mockReturnValue(of(recalculationImpact()));
+      previewEditImpact.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      await start();
+      editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+
+      page.save();
+
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
+    });
+
     it('a late impact while the question editor is open opens no dialog and writes nothing', async () => {
       const pending = new Subject<TheoryItemImpact>();
       previewImpact.mockReturnValue(pending);
@@ -2007,7 +2096,12 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editLoad()).toBe('ready');
       expect(page.selected().length).toBe(2);
       expect(page.editAttempts()).toEqual({ open: 1, submitted: 2 });
-      expect(element.textContent).toContain('En curso: 1 · Entregados: 2.');
+      expect(element.textContent).toContain('Este cuestionario tiene 2 entregas.');
+      expect(element.textContent).toContain(
+        '1 intento abierto conserva las preguntas y puntajes con los que empezó.',
+      );
+      expect(element.textContent).toContain('Agregar preguntas no cambia las notas ya dadas');
+      expect(element.textContent).toContain('pueden subir o bajar');
     });
 
     it('offers to try again when the quiz cannot be loaded', async () => {

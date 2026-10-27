@@ -2925,10 +2925,10 @@
     },
     "remove": "Archive",
     "loadContent": "Add content",
-    "editQuestions": "Edit questions",
+    "editQuestions": "Edit quiz",
     "quizEdit": {
       "title": "Quiz",
-      "action": "Edit questions",
+      "action": "Edit quiz",
       "archived": "This challenge is archived: its questions can no longer be edited."
     },
     "create": "Create challenge",
@@ -4739,11 +4739,16 @@
       "title": "Edit quiz",
       "loading": "Loading the quiz…",
       "attemptsTitle": "This quiz already has attempts",
-      "attempts": "In progress: {{ open }} · Submitted: {{ submitted }}. They keep their version and grade; the next attempts get the one you save.",
       "failedTitle": "We could not load the quiz",
       "failed": "Try again in a moment. If the problem continues, go back to the list.",
       "retry": "Try again",
-      "backToCatalog": "Back to the challenges"
+      "backToCatalog": "Back to the challenges",
+      "submittedCount": "This quiz has {{ count }} submissions.",
+      "submittedCountOne": "This quiz has 1 submission.",
+      "openCount": "{{ count }} open attempts keep the questions and points they started with.",
+      "openCountOne": "1 open attempt keeps the questions and points it started with.",
+      "addingQuestions": "Adding questions does not change the grades already given: attempts started afterwards get them.",
+      "correctingKey": "Correcting a question's answer key recalculates the grades of its submissions: they can go up or down. Before saving you will see how many."
     },
     "information": {
       "title": "Quiz information",
@@ -21729,7 +21734,27 @@
       "question": "Question {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recalculations",
       "recalculationsOne": "1 recalculation",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "confirmQuiz": "Confirm and recalculate",
+      "studentsTitle": "Submissions whose grade changes",
+      "increased": "{{ count }} submissions go up.",
+      "increasedOne": "1 submission goes up.",
+      "decreased": "{{ count }} submissions go down.",
+      "decreasedOne": "1 submission goes down.",
+      "unchanged": "{{ count }} submissions stay the same.",
+      "unchangedOne": "1 submission stays the same.",
+      "passedToFailed": "Pass to fail: {{ count }}.",
+      "passedToFailedOne": "Pass to fail: 1.",
+      "failedToPassed": "Fail to pass: {{ count }}.",
+      "failedToPassedOne": "Fail to pass: 1.",
+      "incompatible": "{{ count }} submissions cannot be recalculated.",
+      "incompatibleOne": "1 submission cannot be recalculated.",
+      "studentsCaption": "Grades per submission",
+      "studentsDelivery": "Submission",
+      "studentsPrevious": "Previous grade",
+      "studentsNext": "New grade",
+      "studentsNoGrade": "No grade",
+      "studentsMore": "{{ count }} more, not listed."
     },
     "categories": {
       "manage": "Categories",
@@ -22034,7 +22059,9 @@
     "emptyTitle": "You have no theoretical challenges yet",
     "emptyDescription": "Create a theoretical challenge from the catalog to see it here.",
     "open": "Open",
-    "openNamed": "Open {{ title }}"
+    "openNamed": "Open {{ title }}",
+    "editQuiz": "Edit quiz",
+    "editQuizNamed": "Edit the quiz of {{ title }}"
   },
   "presentationMode": {
     "legend": "Play mode",

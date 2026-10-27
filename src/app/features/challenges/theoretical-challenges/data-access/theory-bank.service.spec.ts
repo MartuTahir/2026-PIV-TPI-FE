@@ -1,11 +1,12 @@
-import { HttpContext, HttpResourceRequest } from '@angular/common/http';
+import { HttpContext, HttpResourceRequest, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
 
-import { isTheoryItemType, TheoryItemRequest } from './theory-bank.models';
+import { EditImpactPreview, isTheoryItemType, TheoryItemRequest } from './theory-bank.models';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import {
   ITEMS_PATH,
@@ -232,5 +233,58 @@ describe('TheoryBankService', () => {
     expect(service.currentPage()).toBe(0);
     expect(service.search()).toBe('');
     expect(service.sort()).toBeUndefined();
+  });
+});
+
+describe('TheoryBankService.previewEditImpact (HttpTestingController)', () => {
+  let controller: HttpTestingController;
+  let service: TheoryBankService;
+
+  const request: TheoryItemRequest = {
+    statement: 'S',
+    type: 'TRUE_FALSE',
+    payload: {},
+    criterion: { correctValue: true },
+  };
+  const preview: EditImpactPreview = {
+    increased: 1,
+    decreased: 0,
+    unchanged: 2,
+    passedToFailed: null,
+    failedToPassed: null,
+    incompatibleCount: 0,
+    students: [{ deliveryId: 'delivery-1', previousGrade: 40, newGrade: 65, status: 'INCREASED' }],
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    controller = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(TheoryBankService);
+  });
+
+  afterEach(() => controller.verify());
+
+  it('posts the proposed edit to impact-preview and reads the deliveries it would change', () => {
+    let result: EditImpactPreview | undefined;
+    service.previewEditImpact(42, { item: request }).subscribe(value => (result = value));
+
+    const pending = controller.expectOne('/api/theoretical-challenge/items/42/impact-preview');
+    expect(pending.request.method).toBe('POST');
+    expect(pending.request.body).toEqual({ item: request });
+    // The page explains a failure itself, so the global toast stays quiet.
+    expect(pending.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    pending.flush(preview);
+
+    expect(result).toEqual(preview);
+  });
+
+  it('sends the passing grade only when the screen knows it', () => {
+    service.previewEditImpact(42, { item: request, passThreshold: 60 }).subscribe();
+
+    const pending = controller.expectOne('/api/theoretical-challenge/items/42/impact-preview');
+    expect(pending.request.body).toEqual({ item: request, passThreshold: 60 });
+    pending.flush(preview);
   });
 });
