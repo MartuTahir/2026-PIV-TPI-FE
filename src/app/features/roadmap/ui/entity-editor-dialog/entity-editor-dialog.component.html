@@ -758,47 +758,7 @@
               </generic-tooltip>
             </legend>
             <p class="field-hint">{{ 'entityEditor.allowedItemsHint' | t }}</p>
-            <div class="item-offers-bulk">
-              <generic-checkbox
-                [label]="'entityEditor.allowedItemsSelectAll' | t"
-                [checked]="allItemEffectsSelected()"
-                (checkedChange)="setAllItemEffects($event)"
-              />
-            </div>
-            @if (selectableItemOffers().length) {
-              <div class="item-offers">
-                @for (offer of selectableItemOffers(); track offer.id) {
-                  <div class="item-offer">
-                    <generic-item-icon
-                      [kind]="itemKindOf(offer)"
-                      [tier]="offer.icon.shape"
-                      [variant]="offer.icon.variant"
-                      [size]="24"
-                    />
-                    <generic-checkbox
-                      [label]="offer.customName"
-                      [description]="
-                        offer.effectSummary ??
-                        ('entityEditor.itemEffects.' + itemEffectOf(offer) | t)
-                      "
-                      [checked]="hasItemOfferEffect(offer)"
-                      (checkedChange)="toggleItemOffer(offer)"
-                    />
-                  </div>
-                }
-              </div>
-            } @else {
-              @for (option of itemEffectOptions(); track option.effect) {
-                <div class="item-offer">
-                  <generic-item-icon [kind]="itemKindOfEffect(option.effect)" [size]="24" />
-                  <generic-checkbox
-                    [label]="option.labelKey | t"
-                    [checked]="hasItemEffect(option.effect)"
-                    (checkedChange)="toggleItemEffect(option.effect)"
-                  />
-                </div>
-              }
-            }
+            <app-allowed-items-picker [offers]="itemOffers()" [(selected)]="itemEffects" />
           </fieldset>
         }
 

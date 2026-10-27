@@ -20116,6 +20116,24 @@
     "allowedItems": "Ítems permitidos en el desafío",
     "allowedItemsHint": "Marcá los ítems del mercado que el alumno puede usar en este desafío.",
     "allowedItemsSelectAll": "Seleccionar todos",
+    "itemList": {
+      "search": "Buscar por nombre",
+      "searchPlaceholder": "Nombre del ítem…",
+      "type": "Tipo de ítem",
+      "emptyFilter": "Ningún ítem coincide con la búsqueda o el filtro.",
+      "columns": {
+        "icon": "Ítem",
+        "name": "Nombre",
+        "type": "Tipo",
+        "effect": "Efecto"
+      },
+      "types": {
+        "ALL": "Todos",
+        "SHIELD": "Escudo",
+        "BOOST_XP": "Potenciador de XP",
+        "BOOST_COINS": "Potenciador de monedas"
+      }
+    },
     "itemLifeNotAllowed": "Consumible fuera del intento: no se habilita acá.",
     "itemEffects": {
       "ABSORB_FAILURE": "Escudo: absorbe un fallo",

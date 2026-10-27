@@ -20116,6 +20116,24 @@
     "allowedItems": "Items allowed in the challenge",
     "allowedItemsHint": "Pick the market items the student may use in this challenge.",
     "allowedItemsSelectAll": "Select all",
+    "itemList": {
+      "search": "Search by name",
+      "searchPlaceholder": "Item name…",
+      "type": "Item type",
+      "emptyFilter": "No item matches the search or the filter.",
+      "columns": {
+        "icon": "Item",
+        "name": "Name",
+        "type": "Type",
+        "effect": "Effect"
+      },
+      "types": {
+        "ALL": "All",
+        "SHIELD": "Shield",
+        "BOOST_XP": "XP boost",
+        "BOOST_COINS": "Coin boost"
+      }
+    },
     "itemLifeNotAllowed": "Consumable outside the attempt: not enabled here.",
     "itemEffects": {
       "ABSORB_FAILURE": "Shield: absorbs one failure",

@@ -20114,6 +20114,24 @@
     "allowedItems": "Itens permitidos no desafio",
     "allowedItemsHint": "Marque os itens do mercado que o aluno pode usar neste desafio.",
     "allowedItemsSelectAll": "Selecionar todos",
+    "itemList": {
+      "search": "Buscar por nome",
+      "searchPlaceholder": "Nome do item…",
+      "type": "Tipo de item",
+      "emptyFilter": "Nenhum item corresponde à busca ou ao filtro.",
+      "columns": {
+        "icon": "Item",
+        "name": "Nome",
+        "type": "Tipo",
+        "effect": "Efeito"
+      },
+      "types": {
+        "ALL": "Todos",
+        "SHIELD": "Escudo",
+        "BOOST_XP": "Impulso de XP",
+        "BOOST_COINS": "Impulso de moedas"
+      }
+    },
     "itemLifeNotAllowed": "Consumível fora da tentativa: não é habilitado aqui.",
     "itemEffects": {
       "ABSORB_FAILURE": "Escudo: absorve uma falha",

@@ -1,0 +1,143 @@
+:host {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Same layout as the challenge filters of the editor: the search takes the extra width. */
+.item-filters {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+}
+
+@media (width >= 40rem) {
+  .item-filters {
+    grid-template-columns: 2fr 1fr;
+    align-items: end;
+  }
+}
+
+.item-table {
+  max-height: 18rem;
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+/* Same columns as each option, so every title sits over its value. */
+.item-columns,
+.item-option {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 7rem minmax(0, 1.4fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.item-columns {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+  text-transform: uppercase;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.item-list {
+  display: grid;
+}
+
+.list-empty {
+  margin: 0;
+  padding: var(--space-3);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  text-align: center;
+}
+
+.item-option {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: var(--border-subtle);
+}
+
+.item-option:last-child {
+  border-bottom: 0;
+}
+
+.item-option:hover,
+.item-option.selected {
+  /* Neutral surface: the row is a list item, not an action painted in the accent colour. */
+  background: var(--bg-surface);
+}
+
+.item-option.selected {
+  border-color: var(--border-subtle);
+  box-shadow: inset 3px 0 0 var(--accent-primary-fill);
+}
+
+.item-option:focus-visible {
+  outline: 2px solid var(--accent-primary-fill);
+  outline-offset: -2px;
+}
+
+.item-icon {
+  display: flex;
+  justify-content: center;
+}
+
+.item-option:not(.selected) .item-icon {
+  /* An unticked item fades so the allowed ones stand out in a long list. */
+  opacity: 0.45;
+}
+
+.item-name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.item-badge {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.item-effect {
+  min-width: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+/* On a phone the effect drops under the name instead of squeezing four columns. */
+@media (width < 40rem) {
+  .item-columns {
+    display: none;
+  }
+
+  .item-option {
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  }
+
+  .item-effect {
+    grid-column: 2 / -1;
+  }
+}
+
+.select-all {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--tpi-border);
+}

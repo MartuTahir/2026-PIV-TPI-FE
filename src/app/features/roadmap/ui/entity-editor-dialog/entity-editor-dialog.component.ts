@@ -25,8 +25,6 @@ import {
   GenericIcon,
   GenericInput,
   GenericImportButton,
-  GenericItemIcon,
-  type ItemKind,
   GenericModal,
   GenericOptionCards,
   type GenericOptionCard,
@@ -59,7 +57,6 @@ import type { ContentPreview } from '../../../courses/data-access/content-previe
 import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
-import { auctionItemKind } from '../../../marketplace/data-access/auction-manage-view';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import {
   challengePoolTypeOf,
@@ -107,6 +104,7 @@ import {
   type PrerequisiteOptions,
   type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
+import { AllowedItemsPickerComponent } from '../allowed-items-picker/allowed-items-picker.component';
 import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite-picker.component';
 import {
   RequirementsRulePanelComponent,
@@ -247,6 +245,7 @@ interface PublishedResource {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    AllowedItemsPickerComponent,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
@@ -260,7 +259,6 @@ interface PublishedResource {
     GenericIcon,
     GenericInput,
     GenericImportButton,
-    GenericItemIcon,
     GenericModal,
     GenericOptionCards,
     GenericSearchField,
@@ -427,11 +425,6 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Effects of the items the node allows, as the editor keeps them. */
   readonly itemEffects = signal<ItemEffect[]>([]);
   readonly itemOffers = input<readonly CourseCatalogManageOffer[]>([]);
-
-  /** Market items the Motor can actually restrict: life items are used outside an attempt. */
-  readonly selectableItemOffers = computed(() =>
-    this.itemOffers().filter(offer => this.itemEffectOf(offer) !== undefined),
-  );
 
   /** Open tab of the node editor; the other kinds show their whole form at once. */
   readonly activeTab = signal<NodeEditorTab>('identity');
@@ -1569,80 +1562,6 @@ export class EntityEditorDialogComponent implements OnInit {
   set nodeTypeValue(value: string) {
     const type = this.nodeTypes.includes(value as NodeType) ? (value as NodeType) : 'theory';
     if (type !== this.nodeType()) this.changeNodeType(type);
-  }
-
-  /**
-   * Motor effect an offer enables. A life item has none: it is a consumable the student uses at
-   * any moment, so it is not offered as an item the challenge allows.
-   */
-  itemEffectOf(offer: CourseCatalogManageOffer): ItemEffect | undefined {
-    if (offer.itemType === 'SHIELD') return 'ABSORB_FAILURE';
-    if (offer.itemType === 'BOOST_XP') return 'XP_MULTIPLIER';
-    if (offer.itemType === 'BOOST_COINS') return 'COIN_MULTIPLIER';
-    return undefined;
-  }
-
-  itemKindOf(offer: CourseCatalogManageOffer): ItemKind {
-    return auctionItemKind(offer.itemType);
-  }
-
-  itemKindOfEffect(effect: ItemEffect): ItemKind {
-    if (effect === 'ABSORB_FAILURE') return 'shield';
-    if (effect === 'XP_MULTIPLIER') return 'xp-boost';
-    return 'coins-boost';
-  }
-
-  hasItemOfferEffect(offer: CourseCatalogManageOffer): boolean {
-    const effect = this.itemEffectOf(offer);
-    return effect !== undefined && this.itemEffects().includes(effect);
-  }
-
-  toggleItemOffer(offer: CourseCatalogManageOffer): void {
-    const effect = this.itemEffectOf(offer);
-    if (effect) this.toggleItemEffect(effect);
-  }
-
-  hasItemEffect(effect: ItemEffect): boolean {
-    return this.itemEffects().includes(effect);
-  }
-
-  toggleItemEffect(effect: ItemEffect): void {
-    this.itemEffects.update(current =>
-      current.includes(effect) ? current.filter(item => item !== effect) : [...current, effect],
-    );
-  }
-
-  /** Catalog shown when the course has no offers yet: the effects the Motor understands. */
-  readonly itemEffectOptions = computed<{ effect: ItemEffect; labelKey: string }[]>(() =>
-    ITEM_EFFECTS.map(effect => ({ effect, labelKey: `entityEditor.itemEffects.${effect}` })),
-  );
-
-  /** Effects behind the checkboxes on screen: the course offers, or the whole catalog. */
-  readonly visibleItemEffects = computed<ItemEffect[]>(() => {
-    const offers = this.selectableItemOffers();
-    if (!offers.length) return [...ITEM_EFFECTS];
-    return [...new Set(offers.flatMap(offer => this.itemEffectOf(offer) ?? []))];
-  });
-
-  /**
-   * State of the "select all" checkbox: ticked only while every visible item is, so ticking or
-   * unticking the last item by hand moves it too.
-   */
-  readonly allItemEffectsSelected = computed(() => {
-    const selected = this.itemEffects();
-    return this.visibleItemEffects().every(effect => selected.includes(effect));
-  });
-
-  /**
-   * Ticking "select all" adds every visible effect; unticking it clears the whole list, so no
-   * effect hidden from the current catalog stays allowed.
-   */
-  setAllItemEffects(checked: boolean): void {
-    if (!checked) {
-      this.itemEffects.set([]);
-      return;
-    }
-    this.itemEffects.update(current => [...new Set([...current, ...this.visibleItemEffects()])]);
   }
 
   /** Value of the native color input (no `Generic*` colour picker exists yet). */
