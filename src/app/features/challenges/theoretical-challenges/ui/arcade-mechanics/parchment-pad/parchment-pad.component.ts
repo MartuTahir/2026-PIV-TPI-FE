@@ -56,7 +56,7 @@ export class ParchmentPadComponent {
   /** The student pressed the seal (or Ctrl+Enter): the text as written. */
   readonly confirm = output<string>();
 
-  /** The student left the pad: Escape, or "Volver". */
+  /** The student left the pad: Escape with nothing new written, or "Volver". */
   readonly dismissed = output<void>();
 
   protected readonly maxChars = MAX_CHARS;
@@ -87,9 +87,13 @@ export class ParchmentPadComponent {
 
   protected onKeydown(event: KeyboardEvent): void {
     if (event.isComposing) return;
+    // Escape leaves only when nothing new was written (an empty parchment, or the saved answer as
+    // it was), so a text being written is never thrown away by a key. The pad answers Escape
+    // itself: the machine does not close on it too.
     if (event.key === 'Escape') {
       event.preventDefault();
-      this.dismissed.emit();
+      event.stopPropagation();
+      if (!this.holdsText()) this.dismissed.emit();
       return;
     }
     // Enter alone is a new line; Ctrl+Enter (or Cmd+Enter) seals the answer.
@@ -111,6 +115,20 @@ export class ParchmentPadComponent {
   /** Presses the seal down, or lifts it: the seal shows the press while the pointer is on it. */
   protected pressSeal(pressed: boolean): void {
     this.sealPressed.set(pressed && !this.locked());
+  }
+
+  /**
+   * Whether the parchment holds text not sent yet, which Escape keeps: the machine does not close
+   * on it either.
+   * @returns true while an open pad shows something other than the saved answer
+   */
+  holdsText(): boolean {
+    return !this.locked() && this.text() !== (this.value() ?? '');
+  }
+
+  /** Puts the keyboard back on the parchment. */
+  focus(): void {
+    this.field().nativeElement.focus({ preventScroll: true });
   }
 
   /** Seals the answer, as Ctrl+Enter does: the "Entregar" button of the machine calls it. */

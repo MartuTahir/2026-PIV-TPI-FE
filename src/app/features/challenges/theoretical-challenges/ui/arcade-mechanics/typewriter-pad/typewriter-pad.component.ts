@@ -198,6 +198,20 @@ export class TypewriterPadComponent {
     });
   }
 
+  /**
+   * Whether the sheet holds text that Escape keeps: the machine does not close on it either, so
+   * what the student typed is never thrown away by a key.
+   * @returns true while something is typed on an open pad
+   */
+  holdsText(): boolean {
+    return !this.locked() && this.typed.length > 0;
+  }
+
+  /** Puts the keyboard back on the sheet. */
+  focus(): void {
+    this.field().nativeElement.focus({ preventScroll: true });
+  }
+
   /** Sends the text on the sheet, as Enter does: the "Entregar" button of the machine calls it. */
   send(): void {
     if (!this.locked()) {
@@ -216,9 +230,11 @@ export class TypewriterPadComponent {
     if (event.isComposing) return;
     this.sound.unlock();
     // Escape always leaves, and only when the sheet is empty does it leave an open pad by itself.
-    if (event.key === 'Escape' && (this.locked() || this.typed.length === 0)) {
+    // The pad answers Escape itself: the machine around it must not close on it too.
+    if (event.key === 'Escape') {
       event.preventDefault();
-      this.dismissed.emit();
+      event.stopPropagation();
+      if (!this.holdsText()) this.dismissed.emit();
       return;
     }
     if (this.locked()) {

@@ -458,7 +458,7 @@
           | t: { number: machine.index + 1, statement: machine.question.statement | statementText }
       "
       tabindex="-1"
-      (keydown.escape)="closeMachine()"
+      (keydown.escape)="leaveMachine()"
       (keydown)="$event.stopPropagation()"
     >
       <img class="dialog-portrait" [src]="character(machine.index).portrait" alt="" />

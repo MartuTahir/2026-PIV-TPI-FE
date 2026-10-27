@@ -31,6 +31,7 @@ import {
   AUTOSAVE_DELAY_MS,
   AttemptPageComponent,
   MIN_SENDING_MS,
+  SAVE_RETRY_DELAYS_MS,
   SENT_MS,
 } from './attempt-page.component';
 
@@ -725,6 +726,81 @@ describe('AttemptPageComponent', () => {
     expect(page.saveState()).toBe('error');
   });
 
+  it('tries a failed save again by itself, waiting longer each time, until it goes through', () => {
+    service.saveDraft
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+      .mockReturnValue(of({ savedAt: '2026-09-26T15:00:00Z' }));
+    const page = render();
+
+    page.answer(7, { value: true });
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    expect(page.saveState()).toBe('error');
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(SAVE_RETRY_DELAYS_MS[0]);
+    expect(service.saveDraft).toHaveBeenCalledTimes(2);
+    expect(page.saveState()).toBe('error');
+
+    vi.advanceTimersByTime(SAVE_RETRY_DELAYS_MS[0]);
+    expect(service.saveDraft).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(SAVE_RETRY_DELAYS_MS[1] - SAVE_RETRY_DELAYS_MS[0]);
+    expect(service.saveDraft).toHaveBeenCalledTimes(3);
+    expect(page.saveState()).toBe('saved');
+    expect(page.saveError()).toBeNull();
+  });
+
+  it('offers "Reintentar" next to a failed save, which sends the answers at once', () => {
+    service.saveDraft
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
+      .mockReturnValue(of({ savedAt: '2026-09-26T15:00:00Z' }));
+    const page = render();
+
+    page.answer(7, { value: true });
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    fixture.detectChanges();
+    const retry = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.slot-save generic-button'),
+    ]
+      .find(button => button.textContent?.includes('common.actions.retry'))
+      ?.querySelector('button');
+    expect(retry).toBeTruthy();
+
+    retry!.click();
+
+    expect(service.saveDraft).toHaveBeenCalledTimes(2);
+    expect(page.saveState()).toBe('saved');
+  });
+
+  it('in the arcade, shows a failed save over the scene, not in a footer below it', () => {
+    service.view.mockReturnValue(of({ ...view, presentationMode: 'ARCADE' as const }));
+    service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const page = render();
+    expect(page.arcade()).toBe(true);
+
+    page.answer(7, { value: true });
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-arcade-walkway .scene-notice')?.textContent).toContain(
+      'theoretical.attempt.errors.save',
+    );
+    expect(host.querySelector('.attempt-footer')).toBeNull();
+  });
+
+  it('does not try again by itself a save the backend refused for good', () => {
+    service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+    const page = render();
+
+    page.answer(7, { value: true });
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    vi.advanceTimersByTime(SAVE_RETRY_DELAYS_MS[SAVE_RETRY_DELAYS_MS.length - 1] * 2);
+
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    expect(page.saveState()).toBe('error');
+  });
+
   it('translates the 409 of a forward only draft by its key (HU74)', () => {
     service.saveDraft.mockReturnValue(
       throwError(
@@ -999,6 +1075,29 @@ describe('AttemptPageComponent', () => {
   });
 
   describe('when the engine closes the attempt itself (HU102 pt2)', () => {
+    it('sends the answers whose save failed once more before waiting for the engine', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      service.saveDraft
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+        .mockReturnValue(of({ savedAt: '2026-09-26T15:00:00Z' }));
+      const page = render();
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      expect(page.saveState()).toBe('error');
+      service.result.mockReset();
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+
+      page.timeUp();
+
+      expect(service.saveDraft).toHaveBeenCalledTimes(2);
+      expect(page.saveState()).toBe('saved');
+      expect(service.awaitEngineClosure).toHaveBeenCalled();
+      expect(service.saveDraft.mock.invocationCallOrder[1]).toBeLessThan(
+        service.awaitEngineClosure.mock.invocationCallOrder[0],
+      );
+      expect(service.submit).not.toHaveBeenCalled();
+    });
+
     it('does not submit at zero with SUBMIT: it waits for the engine and then shows the result', () => {
       service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
       const page = render();
