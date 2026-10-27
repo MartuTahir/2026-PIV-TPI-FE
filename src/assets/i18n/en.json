@@ -396,7 +396,7 @@
       "COHORT_NOT_ACTIVE": "Only an active course can be archived.",
       "PENDING_ENROLLMENTS": "There are pending enrollment requests. Approve or reject them before archiving.",
       "MISSING_FINAL_ACADEMIC_STATUS": "Some students have no final academic status. Set it for everyone before archiving.",
-      "PENDING_BLOCKING_QUIZZES": "Some students haven't submitted a quiz marked as blocking yet.",
+      "PENDING_BLOCKING_QUIZZES": "Some students haven't submitted a quiz marked as blocking yet. Wait until everyone submits it before archiving.",
       "OPEN_CHALLENGE_ATTEMPTS": "Some challenges still have open or ungraded attempts. Wait until they are closed and graded before archiving.",
       "PENDING_LLM_EVALUATIONS": "The evaluator still has attempts without a published grade. Wait until they are graded before archiving.",
       "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "That invitation is no longer available: the teacher paused or changed the group. Refresh the list.",
@@ -13991,8 +13991,9 @@
         "active": "The course must be active.",
         "noPending": "No pending enrollment requests.",
         "finalStatus": "Every student has a final academic status.",
-        "quizzes": "Blocking quizzes submitted and no open challenges.",
-        "evaluations": "No attempts waiting for a grade in the evaluator."
+        "quizzes": "Every student submitted the blocking quizzes.",
+        "challenges": "No challenge has open or ungraded attempts.",
+        "evaluations": "The AI evaluator has no attempts waiting for a grade."
       },
       "alreadyArchived": "The course is already archived.",
       "noPermission": "Only a Manager or a professor with edit permission can archive.",
@@ -14488,7 +14489,7 @@
     "archiveErrors": {
       "forbidden": "You don't have permission to archive this course.",
       "notFound": "The course doesn't exist or was removed.",
-      "conflict": "The course doesn't meet the requirements to be archived yet.",
+      "conflict": "The course doesn't meet the requirements to be archived yet. Check the requirements listed on the Archive course card.",
       "unavailable": "The Challenge Engine or the evaluator is unavailable, so we can't confirm there are no open challenges or ungraded attempts. Try again later.",
       "generic": "Couldn't archive the course. Try again in a few minutes.",
       "PENDING_LLM_EVALUATIONS_COUNT": "The evaluator still has {{ count }} attempt(s) without a published grade. Wait until they are graded before archiving.",
@@ -14661,17 +14662,19 @@
         "confirm": "Leave without saving",
         "cancel": "Keep editing"
       },
-      "aiRequested": "AI request recorded. AI turns on by itself once the calibration is active.",
-      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active.",
+      "aiRequested": "AI is requested: it turns on by itself once the evaluator calibration is approved.",
+      "aiRequestOnSave": "The evaluator calibration is not approved yet. If you save with AI on, it stays requested and turns on by itself once it is approved.",
       "activationReadiness": {
         "title": "Activation readiness status",
         "description": "Review the conditions before setting this cohort to Active.",
         "datesValid": "Course date range configured",
         "datesInvalid": "Valid start and end dates are required",
         "calibrationApproved": "AI calibration approved",
-        "calibrationPending": "AI calibration pending approval",
+        "calibrationPending": "The evaluator calibration still needs approval, or turn AI off to activate the course without it",
         "calibrationNotRequired": "AI calibration not required (AI disabled)",
-        "rosterInfo": "Student roster (optional to activate)"
+        "rosterReady": "The roster has at least one active student",
+        "rosterMissing": "Enroll at least one active student in the roster",
+        "rosterUnknown": "At least one active student is needed in the roster (could not be checked)"
       }
     },
     "settingsForm": {

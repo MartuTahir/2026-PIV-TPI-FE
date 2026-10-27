@@ -59,6 +59,7 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
         <li>{{ 'courses.archive.requirements.noPending' | t }}</li>
         <li>{{ 'courses.archive.requirements.finalStatus' | t }}</li>
         <li>{{ 'courses.archive.requirements.quizzes' | t }}</li>
+        <li>{{ 'courses.archive.requirements.challenges' | t }}</li>
         <li>{{ 'courses.archive.requirements.evaluations' | t }}</li>
       </ul>
 

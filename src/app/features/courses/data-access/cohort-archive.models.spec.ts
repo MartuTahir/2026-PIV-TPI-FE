@@ -126,16 +126,16 @@ describe('cohort archive models', () => {
       'No se pudo archivar el curso. Intentá nuevamente en unos minutos.',
     );
     expect(archiveErrorMessage(problem(409, { code: 'SOMETHING_ELSE' }))).toBe(
-      'El curso todavía no cumple los requisitos para archivarse.',
+      'El curso todavía no cumple los requisitos para archivarse. Revisá la lista de requisitos de la tarjeta Archivar curso.',
     );
   });
 
   it('falls back to a generic message for an unknown 409 code', () => {
     expect(archiveErrorMessage(failure(409, { code: 'SOMETHING_ELSE' }))).toBe(
-      'El curso todavía no cumple los requisitos para archivarse.',
+      'El curso todavía no cumple los requisitos para archivarse. Revisá la lista de requisitos de la tarjeta Archivar curso.',
     );
     expect(archiveErrorMessage(failure(409))).toBe(
-      'El curso todavía no cumple los requisitos para archivarse.',
+      'El curso todavía no cumple los requisitos para archivarse. Revisá la lista de requisitos de la tarjeta Archivar curso.',
     );
   });
 

@@ -265,7 +265,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
     expect(saveStatus()).toBe('Cambios guardados');
     expect(saveBarButton('Guardar cambios').disabled).toBe(true);
     expect(aiSwitch?.checked).toBe(true);
-    expect(section('ai').textContent).toContain('Pedido de IA registrado');
+    expect(section('ai').textContent).toContain('La IA quedó pedida');
     expect(disclosureToggle(section('ai'))?.textContent).toContain('Pedido de IA pendiente');
 
     aiSwitch!.click();
@@ -718,7 +718,7 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
     expect(facade.authoringAvailable()).toBe(false);
     expect(page.calibrationRequirement()).toBe('unmet');
     expect(page.aiCalibrationHint()).toBe(
-      'Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.',
+      'La calibración del evaluador todavía no está aprobada. Si guardás con la IA encendida, queda pedida y se enciende sola cuando se apruebe.',
     );
     expect(page.saveSuccess()).toBe(true);
     expect(page.saveError()).toBe('');

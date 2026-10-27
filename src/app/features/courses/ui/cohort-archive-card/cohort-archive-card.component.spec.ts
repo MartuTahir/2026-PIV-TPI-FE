@@ -57,15 +57,18 @@ describe('CohortArchiveCardComponent', () => {
     expect(component.confirmDisabled()).toBe(false);
   });
 
-  it('lists every requirement checked by the backend', () => {
+  it('lists every requirement checked by the backend, one per line', () => {
     render({});
+    const items = (fixture.nativeElement as HTMLElement).querySelectorAll('.requirements li');
 
-    expect(text()).toContain('El curso debe estar activo.');
-    expect(text()).toContain('solicitudes de matrícula pendientes');
-    expect(text()).toContain('situación académica final');
-    expect(text()).toContain('Cuestionarios bloqueantes entregados');
-    expect(text()).toContain('sin desafíos abiertos');
-    expect(text()).toContain('Sin intentos esperando nota en el evaluador.');
+    expect(Array.from(items, item => item.textContent?.trim())).toEqual([
+      'El curso debe estar activo.',
+      'Sin solicitudes de matrícula pendientes.',
+      'Todos los alumnos con situación académica final.',
+      'Todos los alumnos entregaron los cuestionarios bloqueantes.',
+      'Ningún desafío tiene intentos abiertos o sin calificar.',
+      'El evaluador de IA no tiene intentos esperando nota.',
+    ]);
   });
 
   it('does not let a read-only user archive', () => {

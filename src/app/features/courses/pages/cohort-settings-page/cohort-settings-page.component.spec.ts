@@ -347,6 +347,59 @@ describe('CohortSettingsPageComponent', () => {
     });
   });
 
+  describe('draft checklist on the page', () => {
+    function showDraft(overrides: Partial<CourseCohortDetail> = {}): HTMLElement {
+      facade.setCohort({
+        ...cohort,
+        status: 'DRAFT',
+        professorRole: 'GESTOR',
+        calibrationStatus: 'APPROVED',
+        ...overrides,
+      });
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '.activation-readiness-list',
+      )!;
+    }
+
+    it('reads the roster while the draft checklist is shown, not only in the confirmation', () => {
+      showDraft();
+      const [cohortId] = service.getCohortRosterResource.mock.calls[0] as unknown as [
+        () => string | null | undefined,
+      ];
+
+      expect(cohortId()).toBe('cohort-1');
+    });
+
+    it('says the roster is a requirement and whether it is met, never that it is optional', () => {
+      expect(showDraft().textContent).toContain('Hay al menos un alumno activo en el padrón');
+
+      service.rosterValue.set({ content: [], page: 0, size: 1, totalElements: 0, totalPages: 0 });
+      fixture.detectChanges();
+      const list = showDraft();
+
+      expect(list.textContent).toContain('Falta inscribir al menos un alumno activo en el padrón');
+      expect(list.textContent).not.toContain('opcional');
+    });
+
+    it('says the roster could not be checked when reading it fails', () => {
+      service.rosterError.set(new HttpErrorResponse({ status: 503 }));
+
+      expect(showDraft().textContent).toContain('(no se pudo verificar)');
+    });
+
+    it('tells how to solve a pending calibration and links to it', () => {
+      const list = showDraft({ calibrationStatus: 'PENDING' });
+
+      expect(list.textContent).toContain('Falta aprobar la calibración del evaluador');
+      expect(list.querySelector('a.ai-link')?.textContent).toContain('Calibración del evaluador');
+    });
+
+    it('drops the calibration link once it is approved', () => {
+      expect(showDraft().querySelector('a.ai-link')).toBeNull();
+    });
+  });
+
   describe('refreshing the course on entry', () => {
     const draft: CourseCohortDetail = {
       ...cohort,
@@ -1098,7 +1151,7 @@ describe('CohortSettingsPageComponent', () => {
 
     expect(component.aiSwitchOn()).toBe(false);
     expect(component.aiCalibrationHint()).toBe(
-      'Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.',
+      'La calibración del evaluador todavía no está aprobada. Si guardás con la IA encendida, queda pedida y se enciende sola cuando se apruebe.',
     );
 
     facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'APPROVED' });
@@ -1117,7 +1170,7 @@ describe('CohortSettingsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.aiCalibrationHint()).toBe(
-      'Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.',
+      'La calibración del evaluador todavía no está aprobada. Si guardás con la IA encendida, queda pedida y se enciende sola cuando se apruebe.',
     );
   });
 

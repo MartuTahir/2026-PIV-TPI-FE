@@ -396,7 +396,7 @@
       "COHORT_NOT_ACTIVE": "Solo se puede archivar un curso que esté activo.",
       "PENDING_ENROLLMENTS": "Hay solicitudes de matrícula pendientes. Aprobalas o rechazalas antes de archivar.",
       "MISSING_FINAL_ACADEMIC_STATUS": "Hay alumnos sin situación académica final. Cargala para todos antes de archivar.",
-      "PENDING_BLOCKING_QUIZZES": "Hay alumnos que todavía no entregaron un cuestionario marcado como bloqueante.",
+      "PENDING_BLOCKING_QUIZZES": "Hay alumnos que todavía no entregaron un cuestionario marcado como bloqueante. Esperá a que todos lo entreguen antes de archivar.",
       "OPEN_CHALLENGE_ATTEMPTS": "Hay desafíos con intentos abiertos o sin calificar. Esperá a que se cierren y se califiquen antes de archivar.",
       "PENDING_LLM_EVALUATIONS": "El evaluador todavía tiene intentos sin nota publicada. Esperá a que se califiquen antes de archivar.",
       "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esa invitación ya no está disponible: el docente pausó o cambió el grupo. Actualizá la lista.",
@@ -13991,8 +13991,9 @@
         "active": "El curso debe estar activo.",
         "noPending": "Sin solicitudes de matrícula pendientes.",
         "finalStatus": "Todos los alumnos con situación académica final.",
-        "quizzes": "Cuestionarios bloqueantes entregados y sin desafíos abiertos.",
-        "evaluations": "Sin intentos esperando nota en el evaluador."
+        "quizzes": "Todos los alumnos entregaron los cuestionarios bloqueantes.",
+        "challenges": "Ningún desafío tiene intentos abiertos o sin calificar.",
+        "evaluations": "El evaluador de IA no tiene intentos esperando nota."
       },
       "alreadyArchived": "El curso ya está archivado.",
       "noPermission": "Solo un Gestor o un profesor con permiso de edición puede archivar.",
@@ -14488,7 +14489,7 @@
     "archiveErrors": {
       "forbidden": "No tenés permiso para archivar este curso.",
       "notFound": "El curso no existe o fue dado de baja.",
-      "conflict": "El curso todavía no cumple los requisitos para archivarse.",
+      "conflict": "El curso todavía no cumple los requisitos para archivarse. Revisá la lista de requisitos de la tarjeta Archivar curso.",
       "unavailable": "El Motor de Desafíos o el evaluador no están disponibles y no se puede confirmar que no queden desafíos abiertos ni intentos sin nota. Intentá más tarde.",
       "generic": "No se pudo archivar el curso. Intentá nuevamente en unos minutos.",
       "PENDING_LLM_EVALUATIONS_COUNT": "El evaluador todavía tiene {{ count }} intento(s) sin nota publicada. Esperá a que se califiquen antes de archivar.",
@@ -14661,17 +14662,19 @@
         "confirm": "Salir sin guardar",
         "cancel": "Seguir editando"
       },
-      "aiRequested": "Pedido de IA registrado. La IA se enciende sola cuando la calibración quede activa.",
-      "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.",
+      "aiRequested": "La IA quedó pedida: se enciende sola cuando se apruebe la calibración del evaluador.",
+      "aiRequestOnSave": "La calibración del evaluador todavía no está aprobada. Si guardás con la IA encendida, queda pedida y se enciende sola cuando se apruebe.",
       "activationReadiness": {
         "title": "Estado de requisitos para activar",
         "description": "Revisá las condiciones previas antes de pasar la cohorte a estado Activo.",
         "datesValid": "Rango de fechas de cursada configurado",
         "datesInvalid": "Falta definir fechas de inicio y fin válidas",
         "calibrationApproved": "Calibración de IA aprobada",
-        "calibrationPending": "Calibración de IA pendiente de aprobación",
+        "calibrationPending": "Falta aprobar la calibración del evaluador, o desactivá la IA para activar el curso sin ella",
         "calibrationNotRequired": "Calibración de IA no requerida (IA desactivada)",
-        "rosterInfo": "Padrón de estudiantes (opcional para activar)"
+        "rosterReady": "Hay al menos un alumno activo en el padrón",
+        "rosterMissing": "Falta inscribir al menos un alumno activo en el padrón",
+        "rosterUnknown": "Se necesita al menos un alumno activo en el padrón (no se pudo verificar)"
       }
     },
     "settingsForm": {

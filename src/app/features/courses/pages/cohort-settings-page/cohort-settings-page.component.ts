@@ -321,6 +321,11 @@ function deleteCohortErrorKey(status: number): string {
                       : 'courses.settings.activationReadiness.calibrationPending'
                     ) | t
                   }}
+                  @if (calibrationRequirement() !== 'met') {
+                    <a class="ai-link" routerLink="calibration">
+                      {{ 'courses.calibration.settingsLink' | t }}
+                    </a>
+                  }
                 </span>
               </li>
             } @else {
@@ -329,9 +334,9 @@ function deleteCohortErrorKey(status: number): string {
                 <span>{{ 'courses.settings.activationReadiness.calibrationNotRequired' | t }}</span>
               </li>
             }
-            <li class="readiness-item is-info">
-              <generic-status-icon tone="info" [size]="16" />
-              <span>{{ 'courses.settings.activationReadiness.rosterInfo' | t }}</span>
+            <li class="readiness-item" [class.is-valid]="rosterRequirement() === 'met'">
+              <generic-status-icon [tone]="rosterReadinessTone()" [size]="16" />
+              <span>{{ rosterReadinessKey() | t }}</span>
             </li>
           </ul>
         </generic-callout>
@@ -616,10 +621,14 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly authoringEnabled = computed(() => this.cohort()?.authoringEnabled === true);
   /**
    * One page of a single active roster entry, read only while the activation
-   * confirmation is open: it tells whether the roster requirement is met.
+   * requirements are on screen (the draft checklist or the confirmation): it tells
+   * whether the roster requirement is met.
    */
   private readonly rosterCheck = this.service.getCohortRosterResource(
-    () => (this.isConfirmationOpen() ? this.cohort()?.id : null),
+    () =>
+      this.isConfirmationOpen() || (this.isDraft() && this.canActivate())
+        ? this.cohort()?.id
+        : null,
     () => '',
     () => 0,
     () => 1,
@@ -631,6 +640,25 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     const page = this.rosterCheck.value();
     if (!page) return 'checking';
     return page.totalElements > 0 ? 'met' : 'unmet';
+  });
+  /** Draft checklist line for the roster: says what is missing instead of calling it optional. */
+  readonly rosterReadinessKey = computed(() => {
+    switch (this.rosterRequirement()) {
+      case 'met':
+        return 'courses.settings.activationReadiness.rosterReady';
+      case 'unmet':
+        return 'courses.settings.activationReadiness.rosterMissing';
+      case 'unknown':
+        return 'courses.settings.activationReadiness.rosterUnknown';
+      default:
+        return 'courses.settings.requirements.roster';
+    }
+  });
+  /** Same tones as the other checklist lines: a missing requirement warns, a pending check informs. */
+  readonly rosterReadinessTone = computed<GenericStatusTone>(() => {
+    const state = this.rosterRequirement();
+    if (state === 'met') return 'success';
+    return state === 'unmet' ? 'warning' : 'info';
   });
   /** Approved calibration; only required when the cohort uses AI. */
   readonly calibrationRequirement = computed<RequirementState>(() => {
