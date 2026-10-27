@@ -156,17 +156,6 @@
         </div>
       </section>
 
-      @if (actionError()) {
-        <generic-callout tone="danger">
-          <div class="alert-row">
-            <span>{{ actionError() }}</span>
-            <generic-button variant="quiet" size="sm" (click)="dismissActionError()">
-              {{ 'common.actions.close' | t }}
-            </generic-button>
-          </div>
-        </generic-callout>
-      }
-
       @let initialLoading = isLoading() && paginatedParticipants().length === 0;
       <p class="tpi-sr-only" role="status">
         {{ initialLoading ? ('courses.participants.loading' | t) : '' }}
@@ -267,13 +256,9 @@
                 [maxLength]="500"
                 [disabled]="isSubmittingStatus()"
                 [value]="statusWithdrawReason()"
+                [error]="withdrawReasonError()"
                 (valueChange)="onWithdrawReasonChange($event)"
               />
-              @if (statusReasonTouched() && !statusWithdrawReason().trim()) {
-                <span role="alert" class="reason-error-msg">
-                  {{ 'courses.participants.reasonRequired' | t }}
-                </span>
-              }
             </div>
           </div>
 

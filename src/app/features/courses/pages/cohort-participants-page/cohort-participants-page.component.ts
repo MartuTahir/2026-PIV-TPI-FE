@@ -308,6 +308,13 @@ export class CohortParticipantsPageComponent {
   /** Whether the user touched or attempted to submit the withdrawal reason. */
   readonly statusReasonTouched = signal<boolean>(false);
 
+  /** Error of the reason field: a withdrawal needs one, said once, on the field itself. */
+  readonly withdrawReasonError = computed(() =>
+    this.statusReasonTouched() && !this.statusWithdrawReason().trim()
+      ? this.i18n.t('courses.participants.reasonRequired')
+      : '',
+  );
+
   /** Specific error text for status modal. */
   readonly statusModalError = signal<string>('');
 
@@ -321,7 +328,6 @@ export class CohortParticipantsPageComponent {
   readonly isSubmittingReactivation = signal<boolean>(false);
 
   /** Action error banner text. */
-  readonly actionError = signal<string>('');
 
   /** Whether the user has write/edit permissions. */
   readonly canWrite = this.contextFacade.canWrite;
@@ -412,8 +418,14 @@ export class CohortParticipantsPageComponent {
    * Declarative query resource using Angular 22 httpResource for cohort participants.
    * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
    */
-  readonly participantsResource = this.participantsService.getCohortParticipantsResource(() =>
-    this.effectiveCohortId(),
+  readonly participantsResource = this.participantsService.getCohortParticipantsResource(
+    () => this.effectiveCohortId(),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    // The page shows its own error state when the roster fails: no global toast.
+    { quiet: true },
   );
 
   /**
@@ -806,7 +818,6 @@ export class CohortParticipantsPageComponent {
     this.statusWithdrawReason.set('');
     this.statusReasonTouched.set(false);
     this.statusModalError.set('');
-    this.actionError.set('');
   }
 
   closeStatusModal(): void {
@@ -833,17 +844,14 @@ export class CohortParticipantsPageComponent {
 
     this.statusReasonTouched.set(true);
     const reason = this.statusWithdrawReason().trim();
-    if (!reason) {
-      this.statusModalError.set(this.i18n.t('courses.participants.reasonRequired'));
-      return;
-    }
+    // A missing reason is the field's own error (`withdrawReasonError`).
+    if (!reason) return;
 
     const targetKey = participant.id;
     const userKey = participant.userId;
 
     this.isSubmittingStatus.set(true);
     this.statusModalError.set('');
-    this.actionError.set('');
 
     // Apply optimistic override to INACTIVE
     this.localStatusOverrides.update(map => {
@@ -858,10 +866,12 @@ export class CohortParticipantsPageComponent {
     // A student leaves through the enrollment; the teaching staff through its assignment.
     const withdraw$: Observable<unknown> = this.isStudentParticipant(participant)
       ? this.coursesService.withdrawEnrollment(participant.id, reason)
-      : this.participantsService.updateProfessorStatus(cohortId, participant.id, {
-          active: false,
-          reason,
-        });
+      : this.participantsService.updateProfessorStatus(
+          cohortId,
+          participant.id,
+          { active: false, reason },
+          { quiet: true },
+        );
 
     withdraw$.subscribe({
       next: () => {
@@ -890,21 +900,16 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message = userErrorMessage(
-          err,
-          this.i18n,
-          this.i18n.t('courses.participants.errors.withdraw'),
+        // The modal is the only channel: both requests skip the global toast.
+        this.statusModalError.set(
+          userErrorMessage(err, this.i18n, this.i18n.t('courses.participants.errors.withdraw')),
         );
-        this.statusModalError.set(message);
-        this.actionError.set(message);
-        this.toast.show(message, { tone: 'danger' });
       },
     });
   }
 
   openReactivateModal(participant: CohortParticipant): void {
     this.reactivateModalParticipant.set(participant);
-    this.actionError.set('');
   }
 
   closeReactivateModal(): void {
@@ -925,7 +930,6 @@ export class CohortParticipantsPageComponent {
     const userKey = participant.userId;
 
     this.isSubmittingReactivation.set(true);
-    this.actionError.set('');
 
     // Apply optimistic override to ACTIVE
     this.localStatusOverrides.update(map => {
@@ -956,7 +960,8 @@ export class CohortParticipantsPageComponent {
         this.participantsResource.reload();
         this.toast.show(this.i18n.t('courses.participants.toasts.reactivated'), { tone: 'green' });
       },
-      error: (err: unknown) => {
+      // A one-off action: the global toast reports the failure, the page adds nothing.
+      error: () => {
         this.isSubmittingReactivation.set(false);
         this.localStatusOverrides.update(map => {
           const next = new Map(map);
@@ -966,13 +971,6 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message = userErrorMessage(
-          err,
-          this.i18n,
-          this.i18n.t('courses.participants.errors.reactivate'),
-        );
-        this.actionError.set(message);
-        this.toast.show(message, { tone: 'danger' });
       },
     });
   }
@@ -991,7 +989,6 @@ export class CohortParticipantsPageComponent {
       return;
     }
 
-    this.actionError.set('');
     const targetKey = participant.id;
     const userKey = participant.userId;
 
@@ -1055,7 +1052,6 @@ export class CohortParticipantsPageComponent {
       return;
     }
 
-    this.actionError.set('');
     const targetKey = participant.id;
     const userKey = participant.userId;
 
@@ -1085,7 +1081,8 @@ export class CohortParticipantsPageComponent {
         const actionLabel = selected ? `Agregado a ${group.name}` : `Removido de ${group.name}`;
         this.toast.show(actionLabel, { tone: 'green' });
       },
-      error: (err: unknown) => {
+      // A one-off action: the global toast reports the failure, the page adds nothing.
+      error: () => {
         // Revert optimistic override
         this.localGroupOverrides.update(map => {
           const next = new Map(map);
@@ -1095,19 +1092,8 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message = userErrorMessage(
-          err,
-          this.i18n,
-          this.i18n.t('courses.participants.errors.group'),
-        );
-        this.actionError.set(message);
-        this.toast.show(message, { tone: 'danger' });
       },
     });
-  }
-
-  dismissActionError(): void {
-    this.actionError.set('');
   }
 
   getDisplayName(participant: CohortParticipant): string {

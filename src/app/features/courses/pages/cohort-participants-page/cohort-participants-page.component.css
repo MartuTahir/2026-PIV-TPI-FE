@@ -122,12 +122,6 @@
   gap: 0.25rem;
 }
 
-.reason-error-msg {
-  font-size: 0.8125rem;
-  color: var(--tpi-danger);
-  font-weight: 500;
-}
-
 /* Secondary context under the header: no card, just a label and one row. */
 .invitation-section {
   display: grid;

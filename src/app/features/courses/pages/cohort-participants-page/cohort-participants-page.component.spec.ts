@@ -312,7 +312,12 @@ class MockCohortParticipantsService {
   readonly error = signal<unknown>(null);
   reloaded = false;
 
-  getCohortParticipantsResource(): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+  resourceOptions?: { quiet?: boolean };
+
+  getCohortParticipantsResource(
+    ..._args: [unknown?, unknown?, unknown?, unknown?, unknown?, { quiet?: boolean }?]
+  ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+    this.resourceOptions = _args[5];
     return {
       value: this.mockData,
       isLoading: this.loading,
@@ -373,14 +378,16 @@ class MockCohortParticipantsService {
     cohortId: string;
     professorId: string;
     req: UpdateCohortProfessorStatusRequest;
+    options?: { quiet?: boolean };
   };
 
   updateProfessorStatus(
     cohortId: string,
     professorId: string,
     req: UpdateCohortProfessorStatusRequest,
+    options?: { quiet?: boolean },
   ): Observable<CohortParticipant> {
-    this.lastProfessorStatusCall = { cohortId, professorId, req };
+    this.lastProfessorStatusCall = { cohortId, professorId, req, options };
     return of({
       id: professorId,
       status: req.active ? 'ACTIVE' : 'WITHDRAWN',
@@ -1306,6 +1313,8 @@ describe('CohortParticipantsPageComponent', () => {
         active: false,
         reason: 'Cambio de comisión',
       });
+      // The withdrawal modal shows the failure itself: no global toast.
+      expect(participantsService.lastProfessorStatusCall?.options).toEqual({ quiet: true });
       expect(component.statusModalParticipant()).toBeNull();
     });
 
@@ -1318,6 +1327,8 @@ describe('CohortParticipantsPageComponent', () => {
       expect(coursesService.lastReactivated).toBeUndefined();
       expect(participantsService.lastProfessorStatusCall?.professorId).toBe(professor.id);
       expect(participantsService.lastProfessorStatusCall?.req).toEqual({ active: true });
+      // A one-off action: its failure is left to the global toast.
+      expect(participantsService.lastProfessorStatusCall?.options).toBeUndefined();
     });
 
     it('displays error in modal callout on withdrawEnrollment failure', () => {
@@ -1330,6 +1341,19 @@ describe('CohortParticipantsPageComponent', () => {
 
       expect(component.statusModalError()).toContain('No se pudo dar de baja');
       expect(component.statusModalParticipant()).not.toBeNull();
+      // One channel: no toast of the page on top of the modal callout.
+      expect(toastService.lastMessage).not.toContain('No se pudo dar de baja');
+    });
+
+    it('asks for the reason on the field itself, once', () => {
+      const student = participantsService.mockData().content[0];
+      component.openStatusModal(student);
+
+      component.confirmStatusChange();
+
+      expect(component.withdrawReasonError()).toBe('El motivo de la baja es obligatorio.');
+      expect(component.statusModalError()).toBe('');
+      expect(coursesService.lastWithdrawn).toBeUndefined();
     });
 
     it('opens and closes reactivate confirmation modal via GenericConfirmModal handlers', () => {
@@ -1356,7 +1380,7 @@ describe('CohortParticipantsPageComponent', () => {
       expect(participantsService.reloaded).toBe(true);
     });
 
-    it('performs rollback on reactivation failure and displays action error', () => {
+    it('rolls back a failed reactivation and leaves the message to the global toast', () => {
       coursesService.failReactivate = true;
       const student = participantsService.mockData().content[0];
       component.openReactivateModal(student);
@@ -1365,8 +1389,7 @@ describe('CohortParticipantsPageComponent', () => {
 
       expect(component.isSubmittingReactivation()).toBe(false);
       expect(component.localStatusOverrides().has(student.id)).toBe(false);
-      expect(component.actionError()).toContain('No se pudo volver a activar');
-      expect(toastService.lastMessage).toContain('No se pudo volver a activar');
+      expect(toastService.lastMessage).not.toContain('No se pudo volver a activar');
     });
 
     it('displays non-blocking reload error warning with retry button when reloading fails with existing data', () => {
