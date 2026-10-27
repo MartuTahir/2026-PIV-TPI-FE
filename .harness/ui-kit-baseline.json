@@ -23,9 +23,7 @@
     "button": 3
   },
   "src/app/features/challenges/practical-challenges/pages/challenge-content-page/challenge-content-page.component.ts": {
-    "input": 3,
-    "select": 2,
-    "button": 3
+    "select": 2
   },
   "src/app/features/challenges/practical-challenges/ui/template-file-editor/template-file-editor.component.ts": {
     "button": 1
