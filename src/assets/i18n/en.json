@@ -13545,8 +13545,10 @@
       "jsonHint": "Use valid JSON.",
       "selectHint": "Choose a parameter to edit it.",
       "save": "Save change",
+      "saveSuccessToast": "The parameter was updated successfully.",
       "saving": "Saving...",
       "restore": "Restore default",
+      "restoreSuccessToast": "The parameter was restored to its default value.",
       "invalidTitle": "Check the value",
       "invalidJson": "The value must be valid JSON.",
       "dynamicValue": {
