@@ -429,8 +429,15 @@ export class IntegrityReviewDetailPageComponent {
   protected readonly review = inject(IntegrityReviewService);
   protected readonly detail = this.review.detail(this.evaluationId);
   private readonly resolutions = inject(IntegrityResolutionService);
+  /**
+   * The detail once it loaded, or `undefined`. A failed read makes `value()` throw, and the title and
+   * the history read it on every render: read through this, the error state renders instead.
+   */
+  private readonly attempt = computed(() =>
+    this.detail.error() ? undefined : this.detail.value(),
+  );
   protected readonly orderedQuestions = computed(() =>
-    [...(this.detail.value()?.questions ?? [])].sort((a, b) => a.order - b.order),
+    [...(this.attempt()?.questions ?? [])].sort((a, b) => a.order - b.order),
   );
   /** The state of each decision, by alert id or by scope (a question, the attempt). */
   private readonly resolutionByFlag = signal<Readonly<Record<string, FlagResolutionState>>>({});
@@ -441,13 +448,13 @@ export class IntegrityReviewDetailPageComponent {
   protected readonly annulAttempt: readonly IntegrityResolutionAction[] = ['ANNUL_ATTEMPT'];
 
   protected readonly pageTitle = computed(() => {
-    const attempt = this.detail.value();
+    const attempt = this.attempt();
     return attempt
       ? this.i18n.t('integrity.detailTitle', { attempt: attempt.attemptLabel })
       : this.i18n.t('integrity.detailTitleShort');
   });
   protected readonly pageSubtitle = computed(() => {
-    const attempt = this.detail.value();
+    const attempt = this.attempt();
     return attempt
       ? `${this.challengeTitle(attempt.challengeId)} · ${this.formatDate(attempt.submittedAt)}`
       : undefined;
@@ -549,7 +556,7 @@ export class IntegrityReviewDetailPageComponent {
   >({});
   /** The alerts that take a contact, as one string: the history is read again only when that set changes. */
   private readonly contactableFlagIds = computed(() =>
-    (this.detail.value()?.questions ?? [])
+    (this.attempt()?.questions ?? [])
       .flatMap(question => question.flags)
       .filter(flag => this.canContact(flag))
       .map(flag => flag.flagId)
