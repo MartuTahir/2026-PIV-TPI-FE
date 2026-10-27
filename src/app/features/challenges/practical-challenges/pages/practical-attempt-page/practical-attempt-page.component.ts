@@ -56,6 +56,7 @@ import { PracticalChallengesService } from '../../data-access/practical-challeng
 import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-picker.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
+import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 
 /**
  * Debounce of the autosave, in milliseconds: each edit restarts it, so the answer is saved once
@@ -126,6 +127,7 @@ interface CodeSegment {
     GenericTitle,
     SqlAttemptComponent,
     TPipe,
+    AttemptItemsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -133,6 +135,15 @@ interface CodeSegment {
       [title]="'inlineAttempt.loading' | t"
       [loading]="!attemptDetail() || (!notInline() && viewResource.isLoading() && !view())"
     />
+    <!-- With which equipped items the student entered, and once graded which were spent. -->
+    @if (attemptId(); as id) {
+      <app-attempt-items
+        [courseId]="entryCourseId"
+        [challengeId]="entryChallengeId"
+        [attemptId]="id"
+        [settled]="result() !== undefined"
+      />
+    }
     @if (attemptResource.error()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
@@ -778,6 +789,11 @@ export class PracticalAttemptPageComponent {
     const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
     return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
   }
+
+  /** Course the attempt was opened from, when the entry point provided it. */
+  protected readonly entryCourseId = this.route.snapshot.queryParamMap.get('courseId');
+  /** Challenge of the attempt, as the roadmap opens it. */
+  protected readonly entryChallengeId = this.route.snapshot.queryParamMap.get('desafioId');
 
   /** Options still in the pool, without the chosen one. */
   poolOf(blank: InlineBlank): readonly string[] {

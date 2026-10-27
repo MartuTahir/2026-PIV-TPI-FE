@@ -21548,6 +21548,19 @@
     "confirm": "Entrar com os itens",
     "cancel": "Agora não"
   },
+  "attemptItems": {
+    "enteredTitle": "Você entrou com estes itens",
+    "noneTitle": "Você entrou sem itens",
+    "settledTitle": "Itens da tentativa",
+    "spentNote": "Ficam reservados para esta tentativa e são gastos conforme o resultado.",
+    "pendingNote": "A tentativa ainda está sendo liquidada: os itens continuam reservados.",
+    "refresh": "Atualizar",
+    "outcome": {
+      "consumed": "Usado",
+      "returned": "Voltou para a sua mochila",
+      "pending": "Liquidando"
+    }
+  },
   "avatarEditor": {
     "toCourses": "Meus cursos",
     "title": "Seu personagem"

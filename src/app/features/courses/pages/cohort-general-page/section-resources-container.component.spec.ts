@@ -866,7 +866,10 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
         provideHttpClientTesting(),
         { provide: CourseContentService, useValue: new CourseContentServiceStub() },
         // No equipped items: the attempt opens without the entry question.
-        { provide: ChallengeEntryItemsService, useValue: { forChallenge: () => of([]) } },
+        {
+          provide: ChallengeEntryItemsService,
+          useValue: { forChallenge: (): Observable<never[]> => of([]) },
+        },
         {
           provide: AuthService,
           useValue: {

@@ -418,7 +418,10 @@ describe('PlayComponent', () => {
           provideHttpClientTesting(),
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           // No equipped items: the attempt opens without the entry question.
-          { provide: ChallengeEntryItemsService, useValue: { forChallenge: () => of([]) } },
+          {
+            provide: ChallengeEntryItemsService,
+            useValue: { forChallenge: (): Observable<never[]> => of([]) },
+          },
           {
             provide: AuthService,
             useValue: {

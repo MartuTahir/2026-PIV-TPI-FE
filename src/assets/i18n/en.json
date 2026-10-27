@@ -21548,6 +21548,19 @@
     "confirm": "Enter with the items",
     "cancel": "Not now"
   },
+  "attemptItems": {
+    "enteredTitle": "You entered with these items",
+    "noneTitle": "You entered without items",
+    "settledTitle": "Items of the attempt",
+    "spentNote": "They are reserved for this attempt and spent by its result.",
+    "pendingNote": "The attempt is still being settled: the items are still reserved.",
+    "refresh": "Refresh",
+    "outcome": {
+      "consumed": "Used",
+      "returned": "Back in your backpack",
+      "pending": "Settling"
+    }
+  },
   "avatarEditor": {
     "toCourses": "My courses",
     "title": "Your character"

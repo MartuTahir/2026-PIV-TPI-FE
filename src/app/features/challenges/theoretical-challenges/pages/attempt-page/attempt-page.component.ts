@@ -84,6 +84,7 @@ import { PresentationMode } from '../../data-access/content-catalog.models';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
+import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { SentCheckComponent } from '../../ui/sent-check/sent-check.component';
 import {
@@ -200,6 +201,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     SentCheckComponent,
     TPipe,
     NgTemplateOutlet,
+    AttemptItemsComponent,
   ],
   host: {
     '[class.arcade]': 'shownArcade()',
@@ -361,6 +363,13 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           <p>{{ message }}</p>
         </generic-callout>
       } @else {
+        <!-- With which equipped items the student entered, and once submitted which were spent. -->
+        <app-attempt-items
+          [courseId]="entryCourseId"
+          [challengeId]="view()?.challengeId ?? null"
+          [attemptId]="attemptId()"
+          [settled]="submitted()"
+        />
         <!-- HU102: the wait for the engine's closure, in both modes and whatever the result says,
              so a failed request at the deadline never leaves the student without a way out. -->
         @if (engineNotice(); as attempt) {
@@ -1096,6 +1105,9 @@ export class AttemptPageComponent {
     const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
     return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
   }
+
+  /** Course the attempt was opened from, when the entry point provided it. */
+  protected readonly entryCourseId = this.route.snapshot.queryParamMap.get('courseId');
 
   /** Returns to the unit (roadmap world) the challenge was opened from. */
   backToRoadmap(): void {

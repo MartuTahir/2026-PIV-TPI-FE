@@ -48,6 +48,11 @@ export interface BackendInventoryItem {
   maxCharges?: number;
   /** Uses left before the instance is consumed. */
   remainingUses?: number;
+  // Proposed to Accounting for the entry confirmation; absent until it sends them.
+  /** Challenge the instance is reserved for, while it is RESERVED. */
+  reservedChallengeId?: string | null;
+  /** Challenge that consumed the instance, once it is CONSUMED. */
+  consumedChallengeId?: string | null;
 }
 
 /** Inventory of one student in one course (`InventoryResponse`). */
