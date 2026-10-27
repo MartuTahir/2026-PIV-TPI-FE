@@ -73,4 +73,14 @@ describe('readGradeDraft', () => {
 
     expect(readGradeDraft('80', emojis).reasonProblem).toBeNull();
   });
+
+  it('sends the waiver of the minimums only when it is checked', () => {
+    expect(readGradeDraft('80', 'Motivo', true).change).toEqual({
+      quality: 80,
+      reason: 'Motivo',
+      minimumsWaived: true,
+    });
+    expect(readGradeDraft('80', 'Motivo', false).change).toEqual({ quality: 80, reason: 'Motivo' });
+    expect(readGradeDraft('80', '', true).change).toBeNull();
+  });
 });

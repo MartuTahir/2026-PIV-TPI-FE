@@ -1101,9 +1101,18 @@
           "finalHint": "É a nota antes das penalidades (por exemplo, atraso na entrega). Até duas casas decimais. Deixe em branco para publicar sem alterar a nota.",
           "reasonLabel": "Motivo da nota",
           "line": "Nota vigente: {{ quality }} (revisão {{ revision }})",
+          "lineWaived": "Nota vigente: {{ quality }} (revisão {{ revision }}, mínimos dispensados)",
           "adjustAction": "Ajustar nota",
           "adjustTitle": "Ajustar a nota",
           "confirm": "Confirmar nota",
+          "minimums": {
+            "failedNotice": "Esta tentativa não cumpriu os mínimos obrigatórios do plano de correção. Se você só mudar a nota, o aluno continuará reprovado.",
+            "waiveLabel": "Aprovar mesmo sem cumprir os mínimos obrigatórios",
+            "waiveNotice": "Você vai dispensar os mínimos obrigatórios desta tentativa. Se a nota atingir o limite de aprovação, o aluno é aprovado, recebe as moedas e a experiência, e os desafios que dependem deste são desbloqueados. A decisão fica registrada com seu nome e o motivo.",
+            "confirmTitle": "Aprovar sem cumprir os mínimos?",
+            "confirmMessage": "Revise a nota e o motivo. Um ajuste posterior sem esta opção volta a aplicar os mínimos.",
+            "confirmAction": "Aprovar mesmo assim"
+          },
           "errors": {
             "quality": {
               "required": "Insira a nota da solução.",
