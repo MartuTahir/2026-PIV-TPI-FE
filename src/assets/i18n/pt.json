@@ -9423,7 +9423,6 @@
         "list": "Não foi possível carregar a lista de permissões.",
         "requests": "Não conseguimos carregar as solicitações."
       },
-      "serviceHint": "Verifique se o serviço está ativo.",
       "remove": "Remover",
       "removeAria": "Remover {{ email }}",
       "noMatchEnabled": {

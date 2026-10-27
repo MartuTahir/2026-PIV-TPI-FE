@@ -9423,7 +9423,6 @@
         "list": "No pudimos cargar la lista blanca.",
         "requests": "No pudimos cargar las solicitudes."
       },
-      "serviceHint": "Revisá que el servicio esté activo.",
       "remove": "Quitar",
       "removeAria": "Quitar {{ email }}",
       "noMatchEnabled": {

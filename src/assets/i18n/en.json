@@ -9423,7 +9423,6 @@
         "list": "We could not load the allowlist.",
         "requests": "We could not load the requests."
       },
-      "serviceHint": "Check that the service is up.",
       "remove": "Remove",
       "removeAria": "Remove {{ email }}",
       "noMatchEnabled": {
