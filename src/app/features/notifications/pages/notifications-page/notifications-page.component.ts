@@ -29,6 +29,7 @@ import {
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -137,7 +138,9 @@ export class NotificationsPageComponent {
   /** Invitations answered in this visit, hidden at once while the list reloads. */
   private readonly answered = signal<ReadonlySet<string>>(new Set());
   protected readonly pendingInvitations = computed(() =>
-    (this.invitations.value() ?? []).filter(item => !this.answered().has(invitationKey(item))),
+    (valueOr(this.invitations, undefined) ?? []).filter(
+      item => !this.answered().has(invitationKey(item)),
+    ),
   );
   /** Invitation whose answer is on its way. */
   protected readonly answering = signal<string | null>(null);

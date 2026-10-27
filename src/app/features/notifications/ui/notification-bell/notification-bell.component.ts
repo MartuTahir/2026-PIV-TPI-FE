@@ -25,6 +25,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { scopeOrganizationPath } from '../../../../core/organization/organization-route.util';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -136,7 +137,7 @@ export class NotificationBellComponent {
   private readonly pendingInvitations = this.invitationsApi.pending(this.isStudent);
   /** Pending course-group invites, shown on the invitations shortcut. */
   protected readonly invitationCount = computed(() =>
-    this.isStudent() ? (this.pendingInvitations.value()?.length ?? 0) : 0,
+    this.isStudent() ? (valueOr(this.pendingInvitations, undefined)?.length ?? 0) : 0,
   );
 
   /**
