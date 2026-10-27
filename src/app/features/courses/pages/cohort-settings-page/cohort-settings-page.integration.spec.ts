@@ -35,7 +35,8 @@ import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosu
 class GeneralPageStub {}
 
 class CoursesServiceStub {
-  getCohortById = vi.fn<(id: string) => Observable<CourseCohortDetail>>();
+  getCohortById =
+    vi.fn<(id: string, options?: { quiet?: boolean }) => Observable<CourseCohortDetail>>();
   updateCohortConfiguration =
     vi.fn<
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
@@ -221,7 +222,8 @@ describe('CohortSettingsPageComponent (integration)', () => {
     );
     await settle();
 
-    expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1');
+    // The cohort shell shows the load error itself: the read skips the global toast.
+    expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1', { quiet: true });
     expect(approved.calibrationRequirement()).toBe('met');
     expect(approved.aiCalibrationHint()).toBe('');
 
