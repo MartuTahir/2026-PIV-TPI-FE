@@ -66,6 +66,12 @@ const buildDetail = (): IntegrityReviewDetail => ({
           clientTs: '2026-10-20T11:00:00Z',
           data: { length: 60, internal: false },
         },
+        {
+          seq: 2,
+          type: 'ANSWER_SNAPSHOT',
+          clientTs: '2026-10-20T11:00:05Z',
+          data: {},
+        },
       ],
       snapshots: [],
     },
@@ -85,7 +91,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
 
   // The alert section of one flag, found by its label.
   const flagSection = (host: HTMLElement, label: string): HTMLElement =>
-    Array.from(host.querySelectorAll<HTMLElement>('section.flag')).find(
+    Array.from(host.querySelectorAll<HTMLElement>('li.flag')).find(
       section => section.getAttribute('aria-label') === label,
     )!;
 
@@ -150,7 +156,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
   it('shows the unavailable-student label when the name is null', () => {
     detail.update(value => value && { ...value, studentName: null });
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Alumno no disponible');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Nombre no disponible');
   });
 
   it('says the text snapshots are no longer kept when retention cleared them (HU118)', () => {
@@ -170,17 +176,84 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.snapshots-purged')).toBeNull();
   });
 
-  it('offers the decisions for an OPEN alert and not for a DISMISSED one (HU116)', () => {
+  it('offers only Discard on an OPEN alert and nothing on a DISMISSED one (HU116)', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     const open = flagSection(host, 'Pegado desde afuera');
-    expect(buttonWith(open, 'Descartar')).toBeTruthy();
-    expect(buttonWith(open, 'Anular pregunta')).toBeTruthy();
-    expect(buttonWith(open, 'Anular intento')).toBeTruthy();
+    expect(buttonWith(open, 'Descartar')?.getAttribute('aria-label')).toBe(
+      'Descartar: Pegado desde afuera',
+    );
+    expect(buttonWith(open, 'Anular pregunta')).toBeUndefined();
+    expect(buttonWith(open, 'Anular intento')).toBeUndefined();
 
     const dismissed = flagSection(host, 'Salió del examen');
     expect(dismissed.querySelector('app-integrity-flag-actions')).toBeNull();
     expect(dismissed.querySelector('button')).toBeNull();
+    expect(dismissed.textContent).toContain('Descartada');
+  });
+
+  it('offers each annulment once: per question with an open alert and once for the attempt', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    const voidQuestion = host.querySelectorAll('button[aria-label="Anular pregunta: Pregunta 1"]');
+    expect(voidQuestion.length).toBe(1);
+    expect(host.querySelectorAll('button[aria-label="Anular pregunta: Pregunta 2"]').length).toBe(
+      0,
+    );
+    const voidAttempt = Array.from(host.querySelectorAll('button')).filter(button =>
+      button.textContent?.includes('Anular intento'),
+    );
+    expect(voidAttempt.length).toBe(1);
+  });
+
+  it('voiding a question sends the annulment for its first open alert', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    host
+      .querySelector<HTMLButtonElement>('button[aria-label="Anular pregunta: Pregunta 1"]')!
+      .click();
+    fixture.detectChanges();
+    const dialog = host.querySelector<HTMLElement>('[role="alertdialog"]')!;
+    dialog.querySelector('textarea')!.value = 'Pegó la respuesta completa';
+    dialog.querySelector('textarea')!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    buttonWith(dialog, 'Confirmar')!.click();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const request = http.expectOne(
+      req => req.method === 'PATCH' && req.url.endsWith('/integrity/eval-1/flags/f-1'),
+    );
+    expect(request.request.body).toEqual({
+      action: 'ANNUL_ITEM',
+      reason: 'Pegó la respuesta completa',
+    });
+    request.flush({ ...RESOLUTION, status: 'CONFIRMED' });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('says what backs each alert and marks its events in the timeline', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(flagSection(host, 'Pegado desde afuera').textContent).toContain(
+      'Pegó 60 caracteres de afuera ·',
+    );
+    expect(host.querySelector('.events .is-evidence')?.textContent).toContain(
+      'Evidencia de: Pegado desde afuera',
+    );
+  });
+
+  it('never shows a raw translation key and leaves the text snapshots to the playback', () => {
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).not.toContain('integrity.events');
+    expect(text).not.toContain('Se guardó una copia del texto');
+  });
+
+  it('links back to the integrity queue', () => {
+    const back = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+
+    expect(back?.getAttribute('href')).toBe('/challenges/theoretical/integrity');
   });
 
   it('a confirmed discard sends the PATCH for that alert and reloads the review (HU116)', () => {

@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
   GenericPagination,
@@ -22,6 +23,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
     GenericPagination,
@@ -72,26 +74,48 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
           @for (item of service.list.value()?.items ?? []; track item.evaluationId) {
             <li>
               <generic-card padding="md">
-                <article>
+                <article class="review">
                   <div class="review-head">
                     <h3>{{ challengeTitle(item.challengeId) }}</h3>
-                    <generic-badge tone="neutral" appearance="outline">
+                    <generic-badge tone="neutral" appearance="outline" size="sm">
                       {{ item.attemptLabel }}
                     </generic-badge>
                   </div>
-                  <p class="student-name">
-                    <strong>{{ 'integrity.studentNameLabel' | t }}</strong>
-                    {{ studentDisplayName(item.studentName) }}
+                  <p class="student">
+                    <span class="student-label">{{ 'integrity.studentNameLabel' | t }}</span>
+                    @if (studentName(item.studentName); as name) {
+                      <span class="student-name">{{ name }}</span>
+                    } @else {
+                      <span class="student-missing">{{ 'integrity.studentUnavailable' | t }}</span>
+                    }
                   </p>
-                  <p>
-                    {{ countLabel('integrity.openAlerts', item.openFlags) }} ·
-                    {{ countLabel('integrity.flaggedQuestions', item.flaggedQuestions) }}
-                  </p>
+                  <div class="review-counts">
+                    <generic-badge tone="gold" appearance="soft" size="sm">
+                      {{ countLabel('integrity.openAlerts', item.openFlags) }}
+                    </generic-badge>
+                    <span>
+                      {{ countLabel('integrity.flaggedQuestions', item.flaggedQuestions) }}
+                    </span>
+                  </div>
                   <footer class="review-foot">
                     <time [attr.datetime]="item.submittedAt">
                       {{ formatDate(item.submittedAt) }}
                     </time>
-                    <a class="detail-link" [routerLink]="[item.evaluationId]">
+                    <a
+                      genericButton
+                      variant="secondary"
+                      size="sm"
+                      [routerLink]="[item.evaluationId]"
+                      [attr.aria-label]="
+                        'integrityResolution.actionOn'
+                          | t
+                            : {
+                                action: ('integrity.viewDetail' | t),
+                                subject:
+                                  studentName(item.studentName) ?? formatDate(item.submittedAt),
+                              }
+                      "
+                    >
                       {{ 'integrity.viewDetail' | t }}
                     </a>
                   </footer>
@@ -133,29 +157,46 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
       }
       .reviews {
         display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
         gap: var(--space-3);
         list-style: none;
         margin: 0;
         padding: 0;
       }
-      .review-head {
+      .reviews generic-card {
+        display: block;
+        height: 100%;
+      }
+      .review {
+        display: grid;
+        gap: var(--space-2);
+        height: 100%;
+        align-content: start;
+      }
+      .review-head,
+      .review-counts {
         display: flex;
         align-items: center;
-        gap: var(--space-3);
+        gap: var(--space-2);
         flex-wrap: wrap;
+      }
+      h3 {
+        margin: 0;
+        font-size: var(--fs-body);
+      }
+      p {
+        margin: 0;
+      }
+      .student-label {
+        margin-inline-end: var(--space-1);
+        color: var(--tpi-text-secondary);
       }
       .student-name {
         font-weight: 600;
       }
-      h3 {
-        margin: 0;
-      }
-      article {
-        display: grid;
-        gap: var(--space-2);
-      }
-      p {
-        margin: 0;
+      .student-missing,
+      .review-counts span {
+        color: var(--tpi-text-secondary);
       }
       .review-foot {
         display: flex;
@@ -163,14 +204,11 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
         justify-content: space-between;
         gap: var(--space-2) var(--space-4);
         flex-wrap: wrap;
+        margin-top: var(--space-2);
       }
       .review-foot time {
         color: var(--tpi-text-secondary);
-      }
-      .detail-link {
-        color: var(--tpi-primary);
-        font-weight: 600;
-        text-decoration: underline;
+        font-variant-numeric: tabular-nums;
       }
     `,
   ],
@@ -200,8 +238,9 @@ export class IntegrityReviewPageComponent {
   protected formatDate(value: string): string {
     return new Date(value).toLocaleString(this.i18n.locale());
   }
-  protected studentDisplayName(value: string | null): string {
+  /** The student's name, or `null` when the back could not resolve it. */
+  protected studentName(value: string | null): string | null {
     const name = value?.trim();
-    return name && name.length > 0 ? name : this.i18n.t('integrity.studentUnavailable');
+    return name && name.length > 0 ? name : null;
   }
 }

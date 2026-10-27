@@ -21638,9 +21638,9 @@
       "dismissTitle": "Dismiss this alert?",
       "dismissMessage": "The grade does not change. The alert is dismissed.",
       "annulItemTitle": "Void this question?",
-      "annulItemMessage": "The question's score becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "annulItemMessage": "The question's score becomes 0 and the grade is recalculated. All its open alerts are confirmed. If the grade changes, it is recorded as a rectification with your reason.",
       "annulAttemptTitle": "Void this attempt?",
-      "annulAttemptMessage": "Every question in the attempt becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "annulAttemptMessage": "Every question in the attempt becomes 0 and the grade is recalculated. All open alerts of the attempt are confirmed. If the grade changes, it is recorded as a rectification with your reason.",
       "confirm": "Confirm",
       "cancel": "Cancel"
     },
@@ -21656,7 +21656,10 @@
       "forbidden": "You are not allowed to resolve this alert.",
       "notFound": "We could not find the alert. It may no longer exist.",
       "generic": "The alert could not be resolved. Try again."
-    }
+    },
+    "actionOn": "{{ action }}: {{ subject }}",
+    "questionActionsLabel": "Resolve question {{ order }}",
+    "attemptActionsLabel": "Resolve the whole attempt"
   },
   "theoryBankUi": {
     "searchTooShort": "Type at least {{ n }} letters to search.",
@@ -26694,7 +26697,7 @@
     "challengeFilterAll": "All challenges",
     "untitledChallenge": "Untitled challenge",
     "studentNameLabel": "Student:",
-    "studentUnavailable": "Student unavailable",
+    "studentUnavailable": "Name unavailable",
     "loading": "Loading integrity alerts…",
     "errorTitle": "We couldn't load the review",
     "errorDescription": "Try again in a few seconds.",
@@ -26738,7 +26741,9 @@
       "input": "Added {{ count }} characters without typing",
       "VISIBILITY_VISIBLE": "Returned to the tab",
       "WINDOW_BLUR": "The window lost focus",
-      "WINDOW_FOCUS": "The window regained focus"
+      "WINDOW_FOCUS": "The window regained focus",
+      "answerSnapshot": "A copy of the text was saved",
+      "unknown": "Recorded activity"
     },
     "player": {
       "label": "Answer playback",
@@ -26748,7 +26753,18 @@
       "pause": "Pause",
       "progress": "Answer playback progress",
       "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved."
-    }
+    },
+    "alertsTitle": "Alerts",
+    "evidence": "Evidence",
+    "evidenceOf": "Evidence for: {{ alerts }}",
+    "noEvidence": "No linked events in the recorded activity.",
+    "flagStatus": {
+      "OPEN": "Open",
+      "CONTACTED": "Student contacted",
+      "DISMISSED": "Dismissed",
+      "CONFIRMED": "Confirmed"
+    },
+    "contactHint": "The message is recorded on the first open alert of this question."
   },
   "npcDialogue": {
     "talkWith": "Talk with {{ name }}",

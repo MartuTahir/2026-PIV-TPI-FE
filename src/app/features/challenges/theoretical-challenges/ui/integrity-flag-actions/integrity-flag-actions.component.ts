@@ -44,8 +44,25 @@ const DIALOG_KEYS: Readonly<Record<IntegrityResolutionAction, { title: string; m
     },
   };
 
+/** Every decision, in the order the buttons show them. */
+const ALL_ACTIONS: readonly IntegrityResolutionAction[] = [
+  'DISMISS',
+  'ANNUL_ITEM',
+  'ANNUL_ATTEMPT',
+];
+
+/** The button label of each decision. */
+const ACTION_LABEL_KEYS: Readonly<Record<IntegrityResolutionAction, string>> = {
+  DISMISS: 'integrityResolution.dismiss',
+  ANNUL_ITEM: 'integrityResolution.annulItem',
+  ANNUL_ATTEMPT: 'integrityResolution.annulAttempt',
+};
+
 /**
  * HU116: the professor's three decisions about one integrity alert, Discard, Void question and Void attempt.
+ * The page picks which ones a host shows with `decisions`: the detail offers Discard on each alert and the
+ * two annulments once per question and once per attempt, because the back resolves the other open alerts
+ * of that scope with them.
  * Every decision asks for confirmation in an accessible `GenericConfirmModal`; annulling also asks for a
  * reason of 10 to 500 characters, and the reason is optional when discarding.
  *
@@ -66,6 +83,15 @@ export class IntegrityFlagActionsComponent {
 
   /** The alert to resolve. */
   readonly flag = input.required<IntegrityFlagTarget>();
+  /** The decisions this host offers, in display order. */
+  readonly decisions = input<readonly IntegrityResolutionAction[]>(ALL_ACTIONS);
+  /**
+   * What the decisions act on, already translated ("Pegado desde afuera", "Pregunta 1"). Added to each
+   * button's accessible name, so repeated buttons on one screen are told apart.
+   */
+  readonly subject = input<string | null>(null);
+  /** Accessible name of the group, already translated; the generic one when left out. */
+  readonly groupLabel = input<string | null>(null);
   /** A decision for this alert is on its way to the back. */
   readonly busy = input(false);
   /** The i18n key of the message to show when the last decision failed, or `null`. */
@@ -78,6 +104,7 @@ export class IntegrityFlagActionsComponent {
   }>();
 
   readonly maxReasonLength = MAX_RESOLUTION_REASON_LENGTH;
+  readonly actionLabelKeys = ACTION_LABEL_KEYS;
 
   /** Whether the confirmation dialog is open. Two-way with `GenericConfirmModal`. */
   readonly open = signal(false);

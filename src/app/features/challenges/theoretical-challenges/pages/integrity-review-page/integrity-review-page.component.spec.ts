@@ -68,7 +68,7 @@ describe('IntegrityReviewPageComponent', () => {
         value && { ...value, items: value.items.map(item => ({ ...item, studentName: null })) },
     );
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Alumno no disponible');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Nombre no disponible');
   });
   it('uses the singular for one open alert and one flagged question', () => {
     result.update(
