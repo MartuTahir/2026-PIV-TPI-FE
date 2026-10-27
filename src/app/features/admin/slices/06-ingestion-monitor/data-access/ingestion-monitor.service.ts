@@ -43,7 +43,11 @@ export class IngestionMonitorService {
   }
 }
 
-/** Builds the request for `GET /backoffice/reports/ingestion/events`; no source, no request. */
+/**
+ * Builds the request for `GET /backoffice/reports/ingestion/events`; no source, no request. The
+ * monitor shows a failure in its own callout and reads it again every minute, so it raises no
+ * global toast.
+ */
 export function buildEventsRequest(sourceTeam: string): HttpResourceRequest | undefined {
   if (sourceTeam === '') {
     return undefined;
@@ -51,5 +55,6 @@ export function buildEventsRequest(sourceTeam: string): HttpResourceRequest | un
   return {
     url: '/backoffice/reports/ingestion/events',
     params: { limit: INGESTION_EVENTS_LIMIT, sourceTeam },
+    context: skipErrorToast(),
   };
 }
