@@ -14,7 +14,7 @@ El muelle crea un `AnimationMixer` sobre `AvatarBuild.body`, mientras que el ran
 
 ## Implementación
 
-El ranking carga `assets/harbor/world/characters/Rig_Medium_General.glb` y selecciona `Idle_A`,
+El ranking obtiene los clips de `AvatarAnimationsService` y selecciona `Idle_A`,
 con el primer clip como alternativa si falta ese nombre. La instancia del mixer pertenece al
 componente y anima solamente el cuerpo. Se evalúa el instante inicial antes de encuadrar el modelo;
 después se actualiza junto con mascotas y cosméticos en el ciclo fuera de Angular.
@@ -22,12 +22,27 @@ después se actualiza junto con mascotas y cosméticos en el ciclo fuera de Angu
 Si el GLB no carga o no contiene clips, se conserva la visualización del avatar disponible.
 Sin WebGL continúa mostrándose la foto o las iniciales. No cambia el contrato del backend.
 
+### Caché de animaciones compartida con el muelle
+
+`AvatarAnimationsService`, provisto en la raíz de Angular, carga
+`assets/harbor/world/characters/Rig_Medium_General.glb` una sola vez por sesión de la aplicación.
+Cachea la promesa en curso, por lo que las solicitudes simultáneas de ranking y muelle comparten
+también la descarga y el parseo. Si falla, descarta esa promesa para permitir un nuevo intento.
+
+La caché conserva únicamente los clips. Al terminar la carga se liberan las geometrías, materiales,
+texturas directas y esqueletos de todas las escenas auxiliares, deduplicando recursos compartidos.
+El GLB actual tiene seis mallas y un material, sin texturas. Ni la escena ni su parser quedan
+guardados en el servicio. Cada personaje conserva su propio mixer y sus bindings: desmontar ranking
+no invalida los clips ni interrumpe la animación del muelle.
+
 ### Tamaño y apoyo sobre el podio
 
 El encuadre usa una cámara ortográfica y los límites de las mallas visibles. Excluye las alternativas
 modulares ocultas y recalcula las cajas de las mallas con esqueleto después de aplicar la pose;
 esas cajas podían conservar la extensión de la T-pose. La altura visible y el ancho necesario para
 la mascota determinan el encuadre, con un margen superior del 4 % y el piso en el borde inferior.
+La proyección del personaje y su mascota se reduce un 20 % respecto de la versión anterior,
+únicamente en el podio del ranking, conservando los pies en el mismo piso. No se cambia la escala del muelle.
 
 El canvas ocupa todo el ancho del escalón y mide 280 px de alto en oro y 240 px en los otros escalones.
 En escritorio, el personaje de oro dispone del 180 % del ancho de su columna, centrado en el aire
@@ -61,9 +76,9 @@ WebGL y la carga del GLB para poder ejecutarse sin GPU ni red.
 ```powershell
 New-Item -ItemType Directory -Force node_modules/.cache | Out-Null
 @'
-{"extends":"../../tsconfig.spec.json","include":["../../src/app/features/ranking/ui/ranking-own-character/*.spec.ts","../../src/**/*.d.ts"]}
+{"extends":"../../tsconfig.spec.json","include":["../../src/app/features/ranking/ui/ranking-own-character/*.spec.ts","../../src/app/features/harbor/data-access/avatar-animations.service.spec.ts","../../src/**/*.d.ts"]}
 '@ | Set-Content node_modules/.cache/ranking-tsconfig.json
-node node_modules/@angular/cli/bin/ng.js test --no-watch --include 'src/app/features/ranking/ui/ranking-own-character/*.spec.ts' --ts-config node_modules/.cache/ranking-tsconfig.json --progress=false
+node node_modules/@angular/cli/bin/ng.js test --no-watch --include 'src/app/features/ranking/ui/ranking-own-character/*.spec.ts' --include 'src/app/features/harbor/data-access/avatar-animations.service.spec.ts' --ts-config node_modules/.cache/ranking-tsconfig.json --progress=false
 ```
 
 La configuración temporal, ignorada por Git, limita también la compilación TypeScript a estas
@@ -78,7 +93,12 @@ Se verifica además que la mascota esté posicionada antes del primer render y q
 espacio sobre su posición inicial y en el extremo opuesto de la órbita.
 El margen de vuelo contempla la inclinación real de la mascota, sin reservar un haz de abducción
 invertido encima del OVNI. Una regresión con un haz asimétrico comprueba que el cuerpo conserve
-aproximadamente el 65 % de la altura del encuadre ancho y los pies sigan en el borde inferior.
+aproximadamente el 52 % de la altura del encuadre ancho tras la reducción solicitada del 20 %,
+y los pies sigan en el borde inferior. Otra prueba verifica directamente el factor 0.8 de proyección.
+
+La caché se prueba con cargas secuenciales y concurrentes, reintento tras un fallo, clips vacíos,
+liberación única de recursos de varias escenas y reproducción con mixers independientes.
+Una regresión del componente desmonta y vuelve a montar el personaje y comprueba una sola carga.
 
 ### Comprobación visual
 
@@ -94,7 +114,7 @@ aproximadamente el 65 % de la altura del encuadre ancho y los pies sigan en el b
 - Confirmado en el GLB local: contiene `Idle_A` e `Idle_B`.
 - Regresión comprobada antes del ajuste: siete pruebas fallaban por ausencia de pose, mixer o
   control de cargas tardías; tres escenarios existentes pasaban.
-- Después del ajuste de pose y encuadre: dos archivos de pruebas, dieciséis casos aprobados.
+- Después del ajuste de pose, encuadre, tamaño y caché: tres archivos de pruebas, veinticinco casos aprobados.
 - ESLint focalizado sobre el componente y las nuevas pruebas: aprobado.
 - El usuario confirmó la pose idle y revisó los ajustes de tamaño, apoyo y espacio de la mascota en
   el servidor local. Tras la última iteración solicitó actualizar la rama y la PR #1659.

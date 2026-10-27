@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { AvatarAnimationsService } from '../../../harbor/data-access/avatar-animations.service';
 
 // Avatar assembly stays owned by the harbor editor; reuse its cache and backend contract here.
 import {
@@ -23,7 +23,7 @@ import {
 
 /** Width of the canvas against its height: the whole body and the pet beside it. */
 const ASPECT = 1.35;
-const IDLE_ANIMATIONS_URL = 'assets/harbor/world/characters/Rig_Medium_General.glb';
+const PODIUM_SCALE = 0.8;
 
 /**
  * The student's own 3D character, with its pet, as "My character" draws it, standing on its step
@@ -115,10 +115,9 @@ export class RankingOwnCharacterComponent {
     const { group, groundPet } = this.build;
     // As in the harbor, animate the body: the assembler alone leaves the rig in T-pose.
     try {
-      const animations = await new GLTFLoader().loadAsync(IDLE_ANIMATIONS_URL);
+      const animations = await this.injector.get(AvatarAnimationsService).loadClips();
       if (this.destroyed) return;
-      const idle =
-        THREE.AnimationClip.findByName(animations.animations, 'Idle_A') ?? animations.animations[0];
+      const idle = THREE.AnimationClip.findByName(animations, 'Idle_A') ?? animations[0];
       if (idle) {
         this.mixer = new THREE.AnimationMixer(this.build.body);
         this.mixer.clipAction(idle).play();
@@ -211,7 +210,7 @@ export class RankingOwnCharacterComponent {
     box.min.y = bodyBox.min.y;
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
-    const viewHeight = Math.max(size.y, size.x / this.viewAspect) * 1.04;
+    const viewHeight = (Math.max(size.y, size.x / this.viewAspect) * 1.04) / PODIUM_SCALE;
     this.camera.left = (-viewHeight * this.viewAspect) / 2;
     this.camera.right = (viewHeight * this.viewAspect) / 2;
     this.camera.bottom = -size.y / 2;

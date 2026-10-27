@@ -59,7 +59,8 @@ describe('Ranking character idle animation', () => {
     new THREE.AnimationClip(name, 1, [
       new THREE.NumberKeyframeTrack('Arm.rotation[z]', [0, 1], [value, value + 0.2]),
     ]);
-  const gltf = (animations: THREE.AnimationClip[]): GLTF => ({ animations }) as GLTF;
+  const gltf = (animations: THREE.AnimationClip[]): GLTF =>
+    ({ animations, scene: new THREE.Group(), scenes: [] }) as unknown as GLTF;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -149,6 +150,24 @@ describe('Ranking character idle animation', () => {
     expect(group.rotation.y).toBe(0);
   });
 
+  it('reuses animation clips when the ranking character is mounted again', async () => {
+    await component.draw();
+    component.cleanup();
+    const next = TestBed.createComponent(RankingOwnCharacterComponent);
+    const instance = next.componentInstance as unknown as typeof component;
+    instance.canvas = (): { nativeElement: HTMLCanvasElement } => ({
+      nativeElement: document.createElement('canvas'),
+    });
+    const draw = instance.draw.bind(instance);
+    vi.spyOn(instance, 'draw').mockResolvedValue(undefined);
+    try {
+      await draw();
+      expect(loadAnimations).toHaveBeenCalledOnce();
+    } finally {
+      instance.cleanup();
+    }
+  });
+
   it('advances the idle and cosmetics on animation frames', async () => {
     await component.draw();
     tick.mockClear();
@@ -232,7 +251,7 @@ describe('Ranking character idle animation', () => {
     const feet = new THREE.Vector3(0, -1, 0).project(component.camera);
     const head = new THREE.Vector3(0, 1, 0).project(component.camera);
     expect(feet.y).toBeCloseTo(-1, 4);
-    expect(head.y).toBeGreaterThan(0.8);
+    expect(head.y).toBeGreaterThan(0.5);
     expect(head.y).toBeLessThan(1);
   });
 
@@ -243,7 +262,7 @@ describe('Ranking character idle animation', () => {
     component.frameBody([group]);
     const head = new THREE.Vector3(0, 1, 0).project(component.camera);
     const feet = new THREE.Vector3(0, -1, 0).project(component.camera);
-    expect(head.y - feet.y).toBeGreaterThan(1.8);
+    expect(head.y - feet.y).toBeGreaterThan(1.5);
   });
 
   it('keeps a ground pet in frame while retaining the shared floor', () => {
@@ -288,7 +307,15 @@ describe('Ranking character idle animation', () => {
     component.frameBody([group]);
     const feet = new THREE.Vector3(0, -1, 0).project(component.camera);
     const head = new THREE.Vector3(0, 1, 0).project(component.camera);
-    expect(Math.round(((head.y - feet.y) / 2) * 100)).toBeGreaterThanOrEqual(65);
+    expect(Math.round(((head.y - feet.y) / 2) * 100)).toBeGreaterThanOrEqual(52);
+    expect(feet.y).toBeCloseTo(-1, 4);
+  });
+
+  it('reduces the podium projection by twenty percent while keeping the feet on the floor', () => {
+    component.frameBody([group]);
+    const feet = new THREE.Vector3(0, -1, 0).project(component.camera);
+    const head = new THREE.Vector3(0, 1, 0).project(component.camera);
+    expect((head.y - feet.y) / 2).toBeCloseTo(0.8 / 1.04, 4);
     expect(feet.y).toBeCloseTo(-1, 4);
   });
 });
