@@ -11586,6 +11586,11 @@
         "notOffered": "El proveedor ya no ofrece este modelo",
         "notApplied": "Los cambios no se aplican hasta que guardes.",
         "discard": "Descartar",
+        "discardConfirm": {
+          "title": "¿Descartar los cambios sin guardar?",
+          "message": "Los modelos que elegiste se pierden y la función sigue con los que tiene guardados.",
+          "stay": "Seguir editando"
+        },
         "save": "Guardar",
         "saveReindex": "Guardar y reindexar",
         "saving": "Guardando…",

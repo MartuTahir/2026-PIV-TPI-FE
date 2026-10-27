@@ -11547,6 +11547,11 @@
         "notOffered": "O provedor não oferece mais este modelo",
         "notApplied": "As alterações não serão aplicadas até que você salve.",
         "discard": "Descartar",
+        "discardConfirm": {
+          "title": "Descartar as alterações não salvas?",
+          "message": "Os modelos que você escolheu serão perdidos e a função continua com os que tem salvos.",
+          "stay": "Continuar editando"
+        },
         "save": "Salvar",
         "saveReindex": "Salvar e reindexar",
         "saving": "Salvando…",

@@ -11586,6 +11586,11 @@
         "notOffered": "The provider no longer offers this model",
         "notApplied": "Changes do not apply until you save.",
         "discard": "Discard",
+        "discardConfirm": {
+          "title": "Discard the unsaved changes?",
+          "message": "The models you picked are lost and the function keeps the ones it has saved.",
+          "stay": "Keep editing"
+        },
         "save": "Save",
         "saveReindex": "Save and reindex",
         "saving": "Saving…",
