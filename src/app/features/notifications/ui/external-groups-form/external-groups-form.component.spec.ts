@@ -167,7 +167,7 @@ describe('ExternalGroupsFormComponent', () => {
   it('displays bind code deep link and expiration when bind response is provided', async () => {
     const bindData: TelegramBindCodeResponse = {
       deep_link: 'https://t.me/tpi_utn_bot?start=secret_bind',
-      expires_at: '2026-10-25 18:00',
+      expires_at: '2026-10-25T21:00:00Z',
     };
     fixture.componentRef.setInput('bind', bindData);
     fixture.detectChanges();
@@ -177,6 +177,8 @@ describe('ExternalGroupsFormComponent', () => {
     expect(link).not.toBeNull();
     // The t.me link opens straight in the Telegram app.
     expect(link?.getAttribute('href')).toBe('tg://resolve?domain=tpi_utn_bot&start=secret_bind');
-    expect(host().textContent).toContain(bindData.expires_at);
+    // The expiry is shown with the platform's date format and zone, never as the raw ISO text.
+    expect(host().textContent).not.toContain(bindData.expires_at);
+    expect(host().textContent).toContain('25/10/2026 18:00');
   });
 });
