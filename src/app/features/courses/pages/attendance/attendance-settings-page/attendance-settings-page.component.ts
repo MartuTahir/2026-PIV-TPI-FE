@@ -426,8 +426,16 @@ export class AttendanceSettingsPageComponent {
   private readonly toast = inject(ToastService);
   /** Settings held when a failed save asked for a reload; the number texts follow the next ones. */
   private resyncFrom: { settings: unknown } | undefined;
-  private thresholdTimer: ReturnType<typeof setTimeout> | undefined;
-  private qrTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Number saves waiting for the professor to stop typing. Leaving the page sends them at once,
+   * so a value typed just before leaving is not lost.
+   */
+  private readonly pendingCommits = new Map<
+    'qr' | 'threshold',
+    { timer: ReturnType<typeof setTimeout>; commit: () => void }
+  >();
+  /** Set when the page is gone: a save that fails afterwards can only be told with a toast. */
+  private destroyed = false;
 
   protected readonly maxStatuses = MAX_ATTENDANCE_STATUSES;
   protected readonly alertTypes = ATTENDANCE_ALERT_TYPES;
@@ -504,8 +512,12 @@ export class AttendanceSettingsPageComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
-      clearTimeout(this.thresholdTimer);
-      clearTimeout(this.qrTimer);
+      this.destroyed = true;
+      for (const { timer, commit } of this.pendingCommits.values()) {
+        clearTimeout(timer);
+        commit();
+      }
+      this.pendingCommits.clear();
     });
     this.syncNumberText();
 
@@ -555,7 +567,7 @@ export class AttendanceSettingsPageComponent {
       },
       error: (error: unknown) => {
         const field = this.fieldOfCode(attendanceErrorCode(error));
-        if (field) {
+        if (field && !this.destroyed) {
           this.setStatusError(edit.statusId, {
             [field]: attendanceErrorMessage(error, this.i18n),
           });
@@ -663,8 +675,7 @@ export class AttendanceSettingsPageComponent {
 
   protected onQrStep(raw: string): void {
     this.qrText.set(raw);
-    clearTimeout(this.qrTimer);
-    this.qrTimer = setTimeout(() => this.commitQrStep(raw), NUMBER_SAVE_DELAY_MS);
+    this.scheduleCommit('qr', () => this.commitQrStep(raw));
   }
 
   // ------------------------------------------------------------------ threshold
@@ -678,8 +689,7 @@ export class AttendanceSettingsPageComponent {
 
   protected onThresholdValue(type: AbsenceThresholdType, raw: string): void {
     (type === 'COUNT' ? this.countText : this.percentText).set(raw);
-    clearTimeout(this.thresholdTimer);
-    this.thresholdTimer = setTimeout(() => this.commitThreshold(type, raw), NUMBER_SAVE_DELAY_MS);
+    this.scheduleCommit('threshold', () => this.commitThreshold(type, raw));
   }
 
   /** Puts the statuses' companions back to their defaults; how the list is marked stays as it is. */
@@ -691,6 +701,16 @@ export class AttendanceSettingsPageComponent {
   }
 
   // ------------------------------------------------------------------ internals
+
+  /** Sends a number once the professor stops typing, replacing a save of the same field. */
+  private scheduleCommit(key: 'qr' | 'threshold', commit: () => void): void {
+    clearTimeout(this.pendingCommits.get(key)?.timer);
+    const timer = setTimeout(() => {
+      this.pendingCommits.delete(key);
+      commit();
+    }, NUMBER_SAVE_DELAY_MS);
+    this.pendingCommits.set(key, { timer, commit });
+  }
 
   private commitQrStep(raw: string): void {
     const value = Number(raw);
@@ -801,6 +821,11 @@ export class AttendanceSettingsPageComponent {
   }
 
   private fail(error: unknown): void {
+    // A save sent while leaving fails with the page gone: its callout is no longer on screen.
+    if (this.destroyed) {
+      this.toast.error(attendanceErrorMessage(error, this.i18n));
+      return;
+    }
     this.feedbackIsError.set(true);
     this.feedback.set(attendanceErrorMessage(error, this.i18n));
   }

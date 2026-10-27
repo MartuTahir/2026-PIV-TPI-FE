@@ -1,7 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
+  OnDestroy,
   computed,
   inject,
   input,
@@ -144,9 +144,13 @@ type TextField = 'name' | 'letter';
     }
   `,
 })
-export class AttendanceStatusesEditorComponent {
+export class AttendanceStatusesEditorComponent implements OnDestroy {
   private readonly i18n = inject(I18nPort);
-  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Texts waiting for the professor to stop typing, by status and field. */
+  private readonly timers = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; statusId: string; field: TextField }
+  >();
 
   readonly statuses = input.required<AttendanceStatus[]>();
   readonly readOnly = input<boolean>(false);
@@ -183,8 +187,16 @@ export class AttendanceStatusesEditorComponent {
     })),
   );
 
-  constructor() {
-    inject(DestroyRef).onDestroy(() => this.timers.forEach(timer => clearTimeout(timer)));
+  /**
+   * Leaving the page sends what is still waiting, so a name or letter typed just before leaving
+   * is not lost. It runs in `ngOnDestroy` because there the page still listens to `edit`.
+   */
+  ngOnDestroy(): void {
+    for (const { timer, statusId, field } of this.timers.values()) {
+      clearTimeout(timer);
+      this.commit(statusId, field);
+    }
+    this.timers.clear();
   }
 
   protected isSystem(statusId: unknown): boolean {
@@ -222,11 +234,12 @@ export class AttendanceStatusesEditorComponent {
     this.drafts.update(all => ({ ...all, [id]: { ...all[id], [field]: text } }));
 
     const timerKey = `${id}:${field}`;
-    clearTimeout(this.timers.get(timerKey));
-    this.timers.set(
-      timerKey,
-      setTimeout(() => this.commit(id, field), SAVE_DELAY_MS),
-    );
+    clearTimeout(this.timers.get(timerKey)?.timer);
+    const timer = setTimeout(() => {
+      this.timers.delete(timerKey);
+      this.commit(id, field);
+    }, SAVE_DELAY_MS);
+    this.timers.set(timerKey, { timer, statusId: id, field });
   }
 
   private commit(statusId: string, field: TextField): void {

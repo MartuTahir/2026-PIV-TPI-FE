@@ -16,6 +16,7 @@ import {
   UpdateAttendanceSettingsRequest,
 } from '../../../data-access/attendance/attendance.models';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { ToastService as AppToastService } from '../../../../../core/services/toast.service';
 import { AttendanceSettingsPageComponent } from './attendance-settings-page.component';
 import { isDisclosureOpen } from '../../../../../testing/disclosure.testing';
 
@@ -265,6 +266,39 @@ describe('AttendanceSettingsPageComponent', () => {
       }
     });
 
+    it('sends the seconds typed just before leaving the page', async () => {
+      vi.useFakeTimers();
+      try {
+        await create();
+
+        type('5');
+        fixture.destroy();
+
+        expect(store.saveSettings).toHaveBeenCalledTimes(1);
+        expect(store.saveSettings.mock.calls[0][0].qrStepSeconds).toBe(5);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('tells with a toast that a save sent while leaving failed', async () => {
+      vi.useFakeTimers();
+      try {
+        await create();
+        const error = vi.spyOn(TestBed.inject(AppToastService), 'error');
+        store.saveSettings.mockReturnValueOnce(
+          throwError(() => new HttpErrorResponse({ status: 500 })),
+        );
+
+        type('5');
+        fixture.destroy();
+
+        expect(error).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('rejects a time out of range', async () => {
       vi.useFakeTimers();
       try {
@@ -380,6 +414,28 @@ describe('AttendanceSettingsPageComponent', () => {
         vi.useRealTimers();
       }
     });
+  });
+
+  it('sends a status letter typed just before leaving the page', async () => {
+    vi.useFakeTimers();
+    try {
+      await create();
+      store.updateStatus.mockReturnValue(of({ ...statuses[0], letter: 'Q' }));
+      const letter = Array.from(
+        dom().querySelectorAll<HTMLInputElement>(
+          'app-attendance-statuses-editor generic-input input',
+        ),
+      ).find(input => input.maxLength === 1)!;
+
+      letter.value = 'q';
+      letter.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+      fixture.destroy();
+
+      expect(store.updateStatus).toHaveBeenCalledWith('present', { letter: 'Q' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does not offer colors and locks the name of present and absent', async () => {
