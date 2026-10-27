@@ -71,6 +71,9 @@ export class FunctionModelsService {
   private readonly http = inject(HttpGenericService);
 
   /**
+   * The screen shows a failure itself (empty without a model, else its load error), so it raises
+   * no toast.
+   *
    * @param when whether to fetch (only the platform scope reads platform assignments)
    * @returns the Tutor principal and backups of the platform
    */
@@ -141,6 +144,8 @@ export class FunctionModelsService {
   }
 
   /**
+   * The screen shows a failure as its load error, so it raises no toast.
+   *
    * @param when whether to fetch
    * @returns the evaluator in use, or null when there is none
    */
@@ -148,11 +153,13 @@ export class FunctionModelsService {
     when: () => boolean,
   ): HttpResourceRef<EvaluatorDeployment | null | undefined> {
     return this.http.resource<EvaluatorDeployment | null>(() =>
-      when() ? `${EVALUATOR_MODELS_BASE}/active` : undefined,
+      when() ? { url: `${EVALUATOR_MODELS_BASE}/active`, context: quiet() } : undefined,
     );
   }
 
   /**
+   * The screen shows a failure as its load error, so it raises no toast.
+   *
    * @param when whether to fetch
    * @returns the candidate waiting for calibration, or null
    */
@@ -160,17 +167,19 @@ export class FunctionModelsService {
     when: () => boolean,
   ): HttpResourceRef<EvaluatorDeployment | null | undefined> {
     return this.http.resource<EvaluatorDeployment | null>(() =>
-      when() ? `${EVALUATOR_MODELS_BASE}/calibration-target` : undefined,
+      when() ? { url: `${EVALUATOR_MODELS_BASE}/calibration-target`, context: quiet() } : undefined,
     );
   }
 
   /**
+   * A count the screen reads on its own: a failure only leaves the count out, so it raises no toast.
+   *
    * @param when whether to fetch
    * @returns which courses override which function ("N cursos lo personalizan")
    */
   overridesResource(when: () => boolean): HttpResourceRef<readonly CourseOverride[]> {
     return this.http.resource<readonly CourseOverride[]>(
-      () => (when() ? '/llm/admin/course-model-overrides' : undefined),
+      () => (when() ? { url: '/llm/admin/course-model-overrides', context: quiet() } : undefined),
       {
         defaultValue: [],
         parse: itemsOf<CourseOverride>,
@@ -406,6 +415,8 @@ export class FunctionModelsService {
   }
 
   /**
+   * Both screens that read it show a failure themselves, so it raises no toast.
+   *
    * @param courseId course (cohort) id
    * @returns every model the course may pick: platform ones and its own keys' ones
    */
@@ -415,7 +426,7 @@ export class FunctionModelsService {
     return this.http.resource<readonly CourseDeployment[]>(
       () => {
         const id = courseId();
-        return id ? `${coursePath(id)}/model-deployments` : undefined;
+        return id ? { url: `${coursePath(id)}/model-deployments`, context: quiet() } : undefined;
       },
       { defaultValue: [], parse: itemsOf<CourseDeployment> },
     ) as HttpResourceRef<readonly CourseDeployment[]>;
