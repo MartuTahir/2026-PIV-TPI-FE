@@ -8,6 +8,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import { CohortContextFacade } from '../../courses/data-access/cohort-context.facade';
+import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 
 import { GENERATOR_ROUTES, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
 
@@ -112,10 +114,27 @@ describe('Question generator, from the request to the bank (HU92)', () => {
           ],
           withComponentInputBinding(),
         ),
-        { provide: TokenStoreService, useValue: { hasAnyRole: (): boolean => true } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            hasAnyRole: (): boolean => true,
+            isAuthenticated: (): boolean => true,
+            userId: (): string => 'prof-1',
+          },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    // The review route asks for the professor's membership of the course (cohortProfessorGuard).
+    // The course is already in context, as when the professor comes from the course.
+    const course = TestBed.inject(CohortContextFacade);
+    course.setCohort({ id: COHORT, aiEnabled: true } as CourseCohortDetail);
+    course.setMembership({
+      courseCohortId: COHORT,
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
   });
 
   afterEach(() => {
