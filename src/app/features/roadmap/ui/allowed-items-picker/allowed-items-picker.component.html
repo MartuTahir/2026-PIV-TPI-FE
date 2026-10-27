@@ -28,6 +28,7 @@
   <div class="item-table">
     <!-- Column titles; hidden from readers, each option already says what it holds. -->
     <div class="item-columns" aria-hidden="true">
+      <span></span>
       <span>{{ 'entityEditor.itemList.columns.icon' | t }}</span>
       <span>{{ 'entityEditor.itemList.columns.name' | t }}</span>
       <span>{{ 'entityEditor.itemList.columns.type' | t }}</span>
@@ -50,6 +51,12 @@
           [attr.aria-selected]="isSelected(row)"
           (click)="toggle(row)"
         >
+          <!-- Painted tick: the row is the control and aria-selected already announces it. -->
+          <span class="item-check" aria-hidden="true">
+            @if (isSelected(row)) {
+              <generic-icon name="check" [size]="12" />
+            }
+          </span>
           <span class="item-icon">
             <generic-item-icon
               [kind]="row.kind"

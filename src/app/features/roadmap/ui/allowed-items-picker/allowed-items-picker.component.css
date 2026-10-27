@@ -17,20 +17,28 @@
   }
 }
 
+/*
+ * One grid for the whole table and subgrid rows, so the type column is as wide as its longest
+ * badge ("Potenciador de monedas") on every row instead of a fixed width it overflows.
+ */
 .item-table {
+  display: grid;
   max-height: 18rem;
   overflow-y: auto;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
+  grid-template-columns: 1.25rem 2.5rem minmax(0, 1fr) max-content minmax(0, 1.4fr);
+  align-content: start;
+  column-gap: var(--space-2);
 }
 
-/* Same columns as each option, so every title sits over its value. */
 .item-columns,
+.item-list,
 .item-option {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) 7rem minmax(0, 1.4fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--space-2);
 }
 
 .item-columns {
@@ -44,10 +52,6 @@
   text-transform: uppercase;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
-}
-
-.item-list {
-  display: grid;
 }
 
 .list-empty {
@@ -90,6 +94,23 @@
   outline-offset: -2px;
 }
 
+/* Same box and tick as a kit checkbox, painted because a button cannot hold an input. */
+.item-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.item-option.selected .item-check {
+  color: var(--on-accent-primary);
+  background: var(--accent-primary-fill);
+  border-color: var(--accent-primary-fill);
+}
+
 .item-icon {
   display: flex;
   justify-content: center;
@@ -114,26 +135,29 @@
 .item-badge {
   display: flex;
   justify-content: flex-start;
+  white-space: nowrap;
 }
 
 .item-effect {
   min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
-/* On a phone the effect drops under the name instead of squeezing four columns. */
+/* On a phone the type and the effect drop under the name instead of squeezing five columns. */
 @media (width < 40rem) {
+  .item-table {
+    grid-template-columns: 1.25rem 2.5rem minmax(0, 1fr);
+  }
+
   .item-columns {
     display: none;
   }
 
-  .item-option {
-    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
-  }
-
+  .item-badge,
   .item-effect {
-    grid-column: 2 / -1;
+    grid-column: 3;
   }
 }
 
