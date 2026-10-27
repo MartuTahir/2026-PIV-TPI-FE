@@ -94,6 +94,7 @@ export const COURSES_ROUTES: Routes = [
         path: 'general/resources/new',
         title: titleOf('courses.resourcesEditor.addTitle'),
         canActivate: [cohortProfessorGuard],
+        canDeactivate: [leaveConfirmationGuard],
         loadComponent: () =>
           import('./pages/cohort-material-create-page/cohort-material-create-page.component').then(
             m => m.CohortMaterialCreatePageComponent,
